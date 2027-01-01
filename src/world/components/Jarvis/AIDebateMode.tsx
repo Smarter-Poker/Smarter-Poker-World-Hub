@@ -135,7 +135,7 @@ Format your response exactly like this with clear separators:
                     <div style={{
                         width: '50px',
                         height: '50px',
-                        background: 'linear-gradient(135deg, #2196F3, #4CAF50)',
+                        background: 'linear-gradient(135deg, #2196F3, #0284C7)',
                         borderRadius: '50%',
                         display: 'flex',
                         alignItems: 'center',
@@ -147,7 +147,7 @@ Format your response exactly like this with clear separators:
                     </div>
                     <span style={{
                         fontSize: '10px',
-                        color: '#4CAF50',
+                        color: '#38A6EE',
                         fontWeight: 600
                     }}>
                         SAFE

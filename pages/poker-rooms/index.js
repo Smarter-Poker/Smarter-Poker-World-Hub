@@ -523,13 +523,13 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
           aria-labelledby="commander-operator-callout"
           style={{
             background: '#0a1a2b',
-            border: '1px solid rgba(52, 211, 153, 0.35)',
+            border: '1px solid rgba(92, 200, 251, 0.35)',
             borderRadius: 0,
             padding: 20,
             marginBottom: 24,
           }}
         >
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
             For Poker Room Managers &amp; Cardroom Operators
           </div>
           <h2 id="commander-operator-callout" style={{ fontSize: 20, color: '#f8fafc', margin: '0 0 8px' }}>
@@ -623,9 +623,9 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: {
     fontSize: 'clamp(26px, 3.6vw, 36px)',
@@ -653,7 +653,7 @@ const styles = {
   crossBtnEmerald: {
     padding: '9px 15px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#04131d',
     fontWeight: 700,
     fontSize: 13,
@@ -726,7 +726,7 @@ const styles = {
     padding: 18,
   },
   tagCyan: { fontSize: 11, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.05em', marginBottom: 10 },
-  tagEmerald: { fontSize: 11, fontWeight: 800, color: '#34d399', letterSpacing: '0.05em', marginBottom: 10 },
+  tagEmerald: { fontSize: 11, fontWeight: 800, color: '#5cc8fb', letterSpacing: '0.05em', marginBottom: 10 },
   linkList: { margin: 0, paddingLeft: 18, display: 'grid', gap: 8 },
   inlineLink: { color: '#38bdf8', fontSize: 13.5, fontWeight: 600, textDecoration: 'none' },
   pillCloud: { display: 'flex', flexWrap: 'wrap', gap: 8 },
@@ -743,9 +743,9 @@ const styles = {
   cloudChipEmerald: {
     padding: '6px 11px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.12)',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
-    color: '#34d399',
+    background: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
+    color: '#5cc8fb',
     fontSize: 12.5,
     fontWeight: 600,
     textDecoration: 'none',

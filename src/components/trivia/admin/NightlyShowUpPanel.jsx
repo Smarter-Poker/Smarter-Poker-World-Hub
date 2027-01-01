@@ -30,12 +30,12 @@ function resolveShowUpSlotBadge(event, hour24) {
         return { label: '1 PM Matinee', color: '#86daff' };
     }
     if (event?.slotKey === 'nightly' || event?.localStartTime === '20:00' || String(event?.scheduleKey || '').startsWith('nightly:')) {
-        return { label: '8 PM Nightly', color: '#4ade80' };
+        return { label: '8 PM Nightly', color: '#5b9dff' };
     }
     if (hour24 !== null && hour24 < 17) {
         return { label: '1 PM Matinee', color: '#86daff' };
     }
-    return { label: '8 PM Nightly', color: '#4ade80' };
+    return { label: '8 PM Nightly', color: '#5b9dff' };
 }
 
 /**
@@ -198,7 +198,7 @@ export default function NightlyShowUpPanel({ fetchWithAuth = null }) {
                             <td style={cell}>{event.openedRoundOne}</td>
                             <td style={cell}>{event.answeredAny}</td>
                             <td style={{ ...cell, color: event.roundOneNoShows > 0 ? '#ff5b6e' : '#f2f7ff' }}>{event.roundOneNoShows}</td>
-                            <td style={{ ...cell, color: event.showUpRate !== null && event.showUpRate >= 80 ? '#4ade80' : '#f2f7ff' }}>{event.showUpRate === null ? 'No Humans' : `${event.showUpRate}%`}</td>
+                            <td style={{ ...cell, color: event.showUpRate !== null && event.showUpRate >= 80 ? '#5b9dff' : '#f2f7ff' }}>{event.showUpRate === null ? 'No Humans' : `${event.showUpRate}%`}</td>
                             <td style={cell}>
                                 <button
                                     type="button"

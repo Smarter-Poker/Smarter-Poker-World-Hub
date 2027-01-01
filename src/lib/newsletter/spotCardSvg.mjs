@@ -163,9 +163,9 @@ function cardBack(x, y, w, h, id) {
         `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="${rx}" fill="#0d1e2d" stroke="#1e3448" stroke-width="1"/>` +
         `<clipPath id="${id}-clip"><rect x="${n(ix)}" y="${n(iy)}" width="${n(iw)}" height="${n(ih)}" rx="${n(rx * 0.6)}"/></clipPath>` +
         `<g clip-path="url(#${id}-clip)"><path d="${lines.join(' ')}" fill="none" stroke="#60a5fa" stroke-opacity="0.32" stroke-width="0.8"/></g>` +
-        `<rect x="${n(ix)}" y="${n(iy)}" width="${n(iw)}" height="${n(ih)}" rx="${n(rx * 0.6)}" fill="none" stroke="#4fc1b3" stroke-opacity="0.75" stroke-width="1"/>` +
-        `<polygon points="${n(cx)},${n(cy - d)} ${n(cx + d * 0.72)},${n(cy)} ${n(cx)},${n(cy + d)} ${n(cx - d * 0.72)},${n(cy)}" fill="#0d1e2d" stroke="#4fc1b3" stroke-width="1.2"/>` +
-        `<polygon points="${n(cx)},${n(cy - d * 0.5)} ${n(cx + d * 0.36)},${n(cy)} ${n(cx)},${n(cy + d * 0.5)} ${n(cx - d * 0.36)},${n(cy)}" fill="#4fc1b3" fill-opacity="0.85"/>` +
+        `<rect x="${n(ix)}" y="${n(iy)}" width="${n(iw)}" height="${n(ih)}" rx="${n(rx * 0.6)}" fill="none" stroke="#62b6e4" stroke-opacity="0.75" stroke-width="1"/>` +
+        `<polygon points="${n(cx)},${n(cy - d)} ${n(cx + d * 0.72)},${n(cy)} ${n(cx)},${n(cy + d)} ${n(cx - d * 0.72)},${n(cy)}" fill="#0d1e2d" stroke="#62b6e4" stroke-width="1.2"/>` +
+        `<polygon points="${n(cx)},${n(cy - d * 0.5)} ${n(cx + d * 0.36)},${n(cy)} ${n(cx)},${n(cy + d * 0.5)} ${n(cx - d * 0.36)},${n(cy)}" fill="#62b6e4" fill-opacity="0.85"/>` +
         `</g>`
     );
 }
@@ -217,8 +217,8 @@ export function buildSpotFeltSvg(spot, { width = 600, height = 240 } = {}) {
     const divSvg =
         `<line x1="${divX}" y1="52" x2="${divX}" y2="${H / 2 - 22}" stroke="url(#spot-divider)" stroke-width="1.5"/>` +
         `<line x1="${divX}" y1="${H / 2 + 22}" x2="${divX}" y2="${H - 52}" stroke="url(#spot-divider)" stroke-width="1.5"/>` +
-        `<polygon points="${divX},${H / 2 - 17} ${divX + 13},${H / 2} ${divX},${H / 2 + 17} ${divX - 13},${H / 2}" fill="#0d1e2d" stroke="#4fc1b3" stroke-width="1.6"/>` +
-        `<polygon points="${divX},${H / 2 - 9} ${divX + 7},${H / 2} ${divX},${H / 2 + 9} ${divX - 7},${H / 2}" fill="#4fc1b3" fill-opacity="0.9"/>` +
+        `<polygon points="${divX},${H / 2 - 17} ${divX + 13},${H / 2} ${divX},${H / 2 + 17} ${divX - 13},${H / 2}" fill="#0d1e2d" stroke="#62b6e4" stroke-width="1.6"/>` +
+        `<polygon points="${divX},${H / 2 - 9} ${divX + 7},${H / 2} ${divX},${H / 2 + 9} ${divX - 7},${H / 2}" fill="#62b6e4" fill-opacity="0.9"/>` +
         `<polygon points="${divX},${H / 2 - 3.5} ${divX + 2.6},${H / 2} ${divX},${H / 2 + 3.5} ${divX - 2.6},${H / 2}" fill="#0d1e2d"/>`;
 
     return (
@@ -226,8 +226,8 @@ export function buildSpotFeltSvg(spot, { width = 600, height = 240 } = {}) {
         `<defs>` +
         `<linearGradient id="spot-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#060d14"/><stop offset="1" stop-color="#0b1622"/></linearGradient>` +
         `<radialGradient id="spot-felt" cx="0.5" cy="0.45" r="0.7"><stop offset="0" stop-color="#0a242c"/><stop offset="1" stop-color="#06151c"/></radialGradient>` +
-        `<linearGradient id="spot-rail" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fc1b3"/><stop offset="1" stop-color="#1d4d5c"/></linearGradient>` +
-        `<linearGradient id="spot-divider" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fc1b3" stop-opacity="0"/><stop offset="1" stop-color="#4fc1b3" stop-opacity="0.65"/></linearGradient>` +
+        `<linearGradient id="spot-rail" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#62b6e4"/><stop offset="1" stop-color="#1d4d5c"/></linearGradient>` +
+        `<linearGradient id="spot-divider" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#62b6e4" stop-opacity="0"/><stop offset="1" stop-color="#62b6e4" stop-opacity="0.65"/></linearGradient>` +
         `</defs>` +
         `<rect width="${W}" height="${H}" rx="14" fill="url(#spot-bg)"/>` +
         `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="13" fill="none" stroke="#1e3448" stroke-width="2"/>` +

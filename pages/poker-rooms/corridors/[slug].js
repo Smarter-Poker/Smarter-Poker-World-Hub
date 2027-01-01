@@ -589,9 +589,9 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: {
     fontSize: 'clamp(25px, 3.5vw, 34px)',
@@ -629,7 +629,7 @@ const styles = {
   personaNote: {
     fontSize: 13.5,
     lineHeight: 1.55,
-    color: '#34d399',
+    color: '#5cc8fb',
   },
   quickCrossLinks: { display: 'flex', flexWrap: 'wrap', gap: 10 },
   crossBtnCyan: {
@@ -644,7 +644,7 @@ const styles = {
   crossBtnEmerald: {
     padding: '9px 15px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#04131d',
     fontWeight: 700,
     fontSize: 13,
@@ -677,7 +677,7 @@ const styles = {
   tdTitle: { padding: '11px 12px', fontWeight: 700, color: '#f8fafc' },
   td: { padding: '11px 12px', color: '#cbd5e1' },
   tdCyan: { padding: '11px 12px', color: '#38bdf8', fontWeight: 700 },
-  tdEmerald: { padding: '11px 12px', color: '#34d399', fontWeight: 700 },
+  tdEmerald: { padding: '11px 12px', color: '#5cc8fb', fontWeight: 700 },
   venueGrid: { display: 'grid', gap: 14 },
   venueCard: {
     background: '#0d1f33',
@@ -693,7 +693,7 @@ const styles = {
     gap: 8,
   },
   tagCyan: { fontSize: 11, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.05em' },
-  tagEmerald: { fontSize: 11, fontWeight: 800, color: '#34d399', letterSpacing: '0.05em' },
+  tagEmerald: { fontSize: 11, fontWeight: 800, color: '#5cc8fb', letterSpacing: '0.05em' },
   peerGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',

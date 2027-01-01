@@ -164,7 +164,7 @@ function RangeMemorizationDrill() {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h3 style={{ margin: 0, fontSize: 18, color: '#10b981' }}>Range Memorization Drill</h3>
+          <h3 style={{ margin: 0, fontSize: 18, color: '#38bdf8' }}>Range Memorization Drill</h3>
           <button
             onClick={resetStats}
             style={{ padding: '5px 12px', borderRadius: 6, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: 'rgba(239,68,68,0.15)', color: '#ef4444' }}
@@ -179,7 +179,7 @@ function RangeMemorizationDrill() {
               onClick={() => { setRangeName(r); setResult(null); setHand(generateHand()); }}
               style={{
                 padding: '6px 14px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                background: rangeName === r ? '#10b981' : 'rgba(255,255,255,0.06)',
+                background: rangeName === r ? '#38bdf8' : 'rgba(255,255,255,0.06)',
                 color: rangeName === r ? '#000' : 'rgba(255,255,255,0.7)',
                 border: 'none',
               }}
@@ -188,11 +188,11 @@ function RangeMemorizationDrill() {
         </div>
 
         {/* Stats Bar */}
-        <div style={{ display: 'flex', gap: 16, marginBottom: 20, padding: 12, background: 'rgba(16,185,129,0.06)', borderRadius: 8, border: '1px solid rgba(16,185,129,0.15)', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 16, marginBottom: 20, padding: 12, background: 'rgba(56,189,248,0.06)', borderRadius: 8, border: '1px solid rgba(56,189,248,0.15)', flexWrap: 'wrap' }}>
           {[
-            { label: 'Correct', value: stats.correct, color: '#10b981' },
+            { label: 'Correct', value: stats.correct, color: '#38bdf8' },
             { label: 'Wrong', value: stats.wrong, color: '#ef4444' },
-            { label: 'Accuracy', value: `${accuracy}%`, color: accuracy >= 80 ? '#10b981' : accuracy >= 60 ? '#86daff' : '#ef4444' },
+            { label: 'Accuracy', value: `${accuracy}%`, color: accuracy >= 80 ? '#38bdf8' : accuracy >= 60 ? '#86daff' : '#ef4444' },
             { label: 'Streak', value: stats.streak, color: '#86daff' },
             { label: 'Best', value: stats.bestStreak, color: '#86daff' },
           ].map(s => (
@@ -207,14 +207,14 @@ function RangeMemorizationDrill() {
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <div style={{
             display: 'inline-block', padding: '30px 50px', borderRadius: 0,
-            background: result ? (result.correct ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)') : 'rgba(255,255,255,0.05)',
-            border: `2px solid ${result ? (result.correct ? 'rgba(16,185,129,0.4)' : 'rgba(239,68,68,0.4)') : 'rgba(255,255,255,0.1)'}`,
+            background: result ? (result.correct ? 'rgba(56,189,248,0.12)' : 'rgba(239,68,68,0.12)') : 'rgba(255,255,255,0.05)',
+            border: `2px solid ${result ? (result.correct ? 'rgba(56,189,248,0.4)' : 'rgba(239,68,68,0.4)') : 'rgba(255,255,255,0.1)'}`,
           }}>
             <div style={{ fontSize: 48, fontWeight: 900, color: '#fff', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', letterSpacing: 4 }}>
               {handDisplay}
             </div>
             <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', marginTop: 6 }}>
-              Is This Hand In The <span style={{ color: '#10b981', fontWeight: 700 }}>{rangeName}</span> Range?
+              Is This Hand In The <span style={{ color: '#38bdf8', fontWeight: 700 }}>{rangeName}</span> Range?
             </div>
           </div>
         </div>
@@ -223,14 +223,14 @@ function RangeMemorizationDrill() {
         {result && (
           <div style={{
             textAlign: 'center', marginBottom: 16, padding: 12, borderRadius: 8,
-            background: result.correct ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-            border: `1px solid ${result.correct ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+            background: result.correct ? 'rgba(56,189,248,0.1)' : 'rgba(239,68,68,0.1)',
+            border: `1px solid ${result.correct ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)'}`,
           }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: result.correct ? '#10b981' : '#ef4444' }}>
+            <div style={{ fontSize: 16, fontWeight: 800, color: result.correct ? '#38bdf8' : '#ef4444' }}>
               {result.correct ? '✓ Correct!': '✕ Wrong!'}
             </div>
             <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>
-              {handDisplay} Is <span style={{ fontWeight: 700, color: isInRange ? '#10b981' : '#ef4444' }}>{result.answer}</span>
+              {handDisplay} Is <span style={{ fontWeight: 700, color: isInRange ? '#38bdf8' : '#ef4444' }}>{result.answer}</span>
             </div>
           </div>
         )}
@@ -251,7 +251,7 @@ function RangeMemorizationDrill() {
                 onClick={() => handleAnswer(true)}
                 style={{
                   padding: '14px 32px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700,
-                  cursor: 'pointer', background: '#10b981', color: '#fff', flex: 1, maxWidth: 200,
+                  cursor: 'pointer', background: '#0369a1', color: '#fff', flex: 1, maxWidth: 200,
                 }}
               >✓ In Range</button>
               <button
@@ -273,9 +273,9 @@ function RangeMemorizationDrill() {
               {history.map((h, i) => (
                 <div key={i} style={{
                   padding: '4px 10px', borderRadius: 6, fontSize: 12, fontWeight: 600, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                  background: h.correct ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
-                  color: h.correct ? '#10b981' : '#ef4444',
-                  border: `1px solid ${h.correct ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}`,
+                  background: h.correct ? 'rgba(56,189,248,0.12)' : 'rgba(239,68,68,0.12)',
+                  color: h.correct ? '#38bdf8' : '#ef4444',
+                  border: `1px solid ${h.correct ? 'rgba(56,189,248,0.2)' : 'rgba(239,68,68,0.2)'}`,
                 }}>
                   {h.hand} {h.correct ? '✓': '✕'}
                 </div>

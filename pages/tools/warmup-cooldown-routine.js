@@ -186,11 +186,11 @@ export default function WarmupCooldownRoutinePage({
     const readinessScore = Math.max(15, Math.min(100, Math.round(rawReadiness)));
 
     let grade = 'A-Game Peak Readiness';
-    let gradeColor = '#34d399';
+    let gradeColor = '#f4f8ff';
     let stopLossBi = '3.0 Buy-Ins';
     if (readinessScore >= 88) {
       grade = 'A-Game Peak Readiness';
-      gradeColor = '#34d399';
+      gradeColor = '#f4f8ff';
       stopLossBi = '3.0 Buy-Ins';
     } else if (readinessScore >= 74) {
       grade = 'B+ Solid Grind State';

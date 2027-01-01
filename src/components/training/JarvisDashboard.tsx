@@ -144,7 +144,7 @@ export function JarvisDashboard({ userId, compact = false }) {
                         <div key={idx} style={styles.gameRow}>
                             <div style={styles.gameName}>{game.gameName}</div>
                             <div style={styles.gameStats}>
-                                <span style={{ color: parseFloat(game.accuracy) >= 80 ? '#22c55e' : '#86daff' }}>
+                                <span style={{ color: parseFloat(game.accuracy) >= 80 ? '#38bdf8' : '#86daff' }}>
                                     {game.accuracy}%
                                 </span>
                                 <span style={{ color: '#888' }}>Level {game.highestLevel}</span>

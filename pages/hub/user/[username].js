@@ -184,7 +184,7 @@ const C = {
   border: '#30363d',
   blue: '#00f2fe', // Smarter.Poker Cyan
   gold: '#86daff',
-  green: '#31a24c',
+  green: '#1d9bf0',
 };
 
 // Helper: Time ago
@@ -1011,7 +1011,7 @@ function PokerResumeBadge({ hendonData, isOwnProfile = false, onOpenResume }) {
               textAlign: 'center',
             }}
           >
-            <div style={{ fontSize: 24, fontWeight: 800, color: '#00ff88' }}>
+            <div style={{ fontSize: 24, fontWeight: 800, color: '#74dfff' }}>
               ${hendonData.hendon_total_earnings?.toLocaleString() || '-'}
             </div>
             <div style={{ fontSize: 10, opacity: 0.6, textTransform: 'uppercase' }}>Earnings</div>
@@ -1470,7 +1470,7 @@ function PostCard({
                 right: 0,
                 width: 10,
                 height: 10,
-                background: '#31a24c',
+                background: '#1d9bf0',
                 border: '2px solid white',
                 borderRadius: '50%',
               }}
@@ -4441,7 +4441,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                       right: 4,
                       width: 18,
                       height: 18,
-                      background: '#31a24c',
+                      background: '#1d9bf0',
                       border: `3px solid ${C.bg}`,
                       borderRadius: '50%',
                       zIndex: 5,
@@ -4981,7 +4981,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                   }}
                   style={{
                     padding: '10px 14px',
-                    background: shareCopied ? '#31a24c' : '#21262d',
+                    background: shareCopied ? '#0369a1' : '#21262d',
                     color: shareCopied ? 'white' : C.text,
                     borderRadius: 20,
                     border: 'none',
@@ -5360,8 +5360,8 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                       borderRadius: 3,
                       background:
                         pct >= 80
-                          ? 'linear-gradient(90deg, #31a24c, #2d8c1f)'
-                          : 'linear-gradient(90deg, #00f2fe, #31a24c)',
+                          ? 'linear-gradient(90deg, #1d9bf0, #017dba)'
+                          : 'linear-gradient(90deg, #00f2fe, #1d9bf0)',
                       transition: 'width 0.6s ease',
                     }}
                   />
@@ -6379,7 +6379,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                       {
                         val: checkinStats.totalCheckins,
                         label: 'Total Check-Ins',
-                        color: '#22c55e',
+                        color: '#38bdf8',
                       },
                       { val: checkinStats.uniqueVenues, label: 'Venues Visited', color: '#3b82f6' },
                       { val: checkinStats.uniqueStates, label: 'States', color: '#a78bfa' },
@@ -6506,7 +6506,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                       var intensity = dt.total / maxT;
                       var barColor =
                         intensity > 0.7
-                          ? '#22c55e'
+                          ? '#0284c7'
                           : intensity > 0.3
                             ? '#60a5fa'
                             : intensity > 0
@@ -6625,8 +6625,8 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                                 width: 40,
                                 height: 40,
                                 borderRadius: 8,
-                                background: 'rgba(66,183,42,0.1)',
-                                color: '#31a24c',
+                                background: 'rgba(29,155,240,0.1)',
+                                color: '#1d9bf0',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',

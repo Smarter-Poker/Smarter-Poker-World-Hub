@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 
 const BOARDS = [
   {
-    texture: 'A♠ 7♦ 2♣', type: 'Dry A-high', color: '#10b981',
+    texture: 'A♠ 7♦ 2♣', type: 'Dry A-high', color: '#38bdf8',
     ip: { freq: '75%', size: '25-33%', reason: 'Massive range advantage. Small size works because villain folds or has very few continues.' },
     oop: { freq: '50%', size: '33%', reason: 'Still good range advantage but OOP means less fold equity. Check more medium hands.' },
     tip: 'Range bet small on dry A-high boards. Villain has almost no raising range.',

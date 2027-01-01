@@ -318,7 +318,7 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
           >
             <div className="px-5 py-4 border-b border-[#445E77] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <ShieldCheck className="w-5 h-5 text-[#10B981] shrink-0" aria-hidden="true" />
+                <ShieldCheck className="w-5 h-5 text-[#5B9DFF] shrink-0" aria-hidden="true" />
                 <h2 id="express-door-modal-title" className="text-base font-bold text-[#F2F7FF] truncate">
                   {tr('express_door_title', 'Express Door Pre-Check & QR Pass')}
                 </h2>
@@ -375,7 +375,7 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
                 </div>
               ) : memberPass ? (
                 <div data-testid="express-door-qr-ready" className="space-y-4 text-center">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/40 text-xs font-bold text-[#10B981]">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#5B9DFF]/15 border border-[#5B9DFF]/40 text-xs font-bold text-[#5B9DFF]">
                     <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>
                       {memberPass.membership_payment_required
@@ -424,8 +424,8 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
                     >
                       {copiedCode ? (
                         <>
-                          <CheckCircle className="w-3.5 h-3.5 text-[#10B981]" aria-hidden="true" />
-                          <span className="text-[#10B981]">Copied</span>
+                          <CheckCircle className="w-3.5 h-3.5 text-[#5B9DFF]" aria-hidden="true" />
+                          <span className="text-[#5B9DFF]">Copied</span>
                         </>
                       ) : (
                         <>

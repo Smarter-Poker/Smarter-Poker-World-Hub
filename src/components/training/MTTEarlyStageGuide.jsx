@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const EARLY_TOPICS = [
-  { title: 'Chip Accumulation vs Survival', icon: '◇', color: '#22c55e',
+  { title: 'Chip Accumulation vs Survival', icon: '◇', color: '#38bdf8',
     detail: 'In the early stages (100-200bb deep), play for chip EV. ICM is negligible with 1000+ players left. Build a stack for later stages.',
     do_this: 'Play speculative hands (suited connectors, small pairs) to flop big. Set-mining and implied odds are at their best.',
     avoid: 'Don\'t play scared. A double-up early gives you ammunition for the entire tournament. Risk chips to build a stack.' },
@@ -34,7 +34,7 @@ export default function MTTEarlyStageGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #0284c7, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         MTT Early Stage Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Build Your Stack In The First Levels Of A Tournament.</p>
@@ -55,8 +55,8 @@ export default function MTTEarlyStageGuide() {
         <div style={{ fontSize: 16, fontWeight: 800, color: t.color, marginBottom: 8 }}>{t.icon} {t.title}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{t.detail}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>DO THIS</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>DO THIS</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{t.do_this}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

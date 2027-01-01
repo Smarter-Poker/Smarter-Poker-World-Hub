@@ -171,7 +171,7 @@
 .emptyCell { padding: 30px !important; color: #70869a; text-align: center !important; }
 
 .status { display: inline-flex; padding: 3px 7px; border: 1px solid #334656; border-radius: 999px; color: #9cafc0; font: 700 9px ui-monospace, monospace; text-transform: uppercase; }
-.status_sent, .status_active { border-color: rgba(80, 222, 162, .35); background: rgba(40, 130, 93, .14); color: #67e7ae; }
+.status_sent, .status_active { border-color: rgba(103, 206, 255, .35); background: rgba(46, 118, 166, .14); color: #85d7fe; }
 .status_partial, .status_sending { border-color: rgba(0, 167, 255, .38); background: rgba(0, 113, 190, .14); color: #59c6ff; }
 .status_failed, .status_inactive { border-color: rgba(255, 92, 116, .35); background: rgba(120, 14, 35, .15); color: #ff91a3; }
 
@@ -191,9 +191,9 @@
   gap: 9px;
   margin: 0 auto 18px;
   padding: 11px 13px;
-  border: 1px solid rgba(80, 222, 162, .38);
-  background: rgba(16, 72, 50, .22);
-  color: #7bf0bd;
+  border: 1px solid rgba(103, 206, 255, .38);
+  background: rgba(28, 63, 95, .22);
+  color: #a0dfff;
   font-size: 13px;
 }
 
@@ -325,9 +325,9 @@
 }
 
 .inlineSuccess {
-  border: 1px solid rgba(80, 222, 162, .42);
-  background: rgba(16, 72, 50, .26);
-  color: #7bf0bd;
+  border: 1px solid rgba(103, 206, 255, .42);
+  background: rgba(28, 63, 95, .26);
+  color: #a0dfff;
 }
 
 .emailPreviewCard {
@@ -339,7 +339,7 @@
 }
 
 .emailPreviewBrand {
-  color: #4fc1b3;
+  color: #62b6e4;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 2.5px;
@@ -367,8 +367,8 @@
   margin: 4px 0 14px;
   padding: 10px 20px;
   border-radius: 7px;
-  background: #4fc1b3;
-  color: #041e1b;
+  background: #62b6e4;
+  color: #0e1a28;
   font-size: 13px;
   font-weight: 800;
 }

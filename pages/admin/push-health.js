@@ -33,7 +33,7 @@ const REASON_LABEL = {
 
 // user_choice and not_enrolled are EXPECTED. Only `fault` means we are broken.
 const KIND_COLOR = {
-    user_choice: '#10B981',
+    user_choice: '#38BDF8',
     not_enrolled: '#AABCC4',
     throttled: '#ff8a93',
     fault: '#EF4444',
@@ -46,7 +46,7 @@ const KIND_LABEL = {
 };
 
 const STATUS_COLOR = {
-    ok: '#10B981',
+    ok: '#38BDF8',
     zombie: '#ff8a93',
     subscription_dead: '#EF4444',
     never_enabled: '#AABCC4',
@@ -155,7 +155,7 @@ export default function PushHealthPage() {
 
                             <h2 style={{ fontSize: 18, fontWeight: 600, marginTop: 32 }}>Why Pushes Were Suppressed</h2>
                             <p style={{ color: '#AABCC4', fontSize: 13, marginTop: 4 }}>
-                                Last 7 Days. Green And Grey Are Working As Intended -- A Suppressed
+                                Last 7 Days. Blue And Grey Are Working As Intended -- A Suppressed
                                 Push Is Only A Problem When It Is Red.
                             </p>
                             <div className={consoleStyles.panel} style={{ marginTop: 12, border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, overflow: 'hidden' }}>

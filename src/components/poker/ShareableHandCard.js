@@ -136,9 +136,9 @@ export default function ShareableHandCard({ hand, onClose }) {
                         onClick={copyLink}
                         style={{
                             flex: 1, padding: '12px 16px', borderRadius: 10,
-                            background: copied ? 'rgba(46,204,113,0.15)' : 'rgba(255,255,255,0.05)',
-                            border: `1px solid ${copied ? '#2ECC71' : T.border}`,
-                            color: copied ? '#2ECC71' : T.text, fontWeight: 700, fontSize: 14,
+                            background: copied ? 'rgba(56,189,248,0.15)' : 'rgba(255,255,255,0.05)',
+                            border: `1px solid ${copied ? '#38BDF8' : T.border}`,
+                            color: copied ? '#38BDF8' : T.text, fontWeight: 700, fontSize: 14,
                             cursor: 'pointer', minWidth: 120,
                         }}
                     >

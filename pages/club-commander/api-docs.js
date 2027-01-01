@@ -113,7 +113,7 @@ export default function ClubCommanderApiDocsPage() {
             {ENDPOINTS.map((ep) => (
               <div key={ep.route} style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', padding: 14 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
-                  <span style={{ background: '#0a2b22', color: '#34d399', padding: '2px 8px', fontWeight: 800, fontSize: 12 }}>{ep.method}</span>
+                  <span style={{ background: '#152638', color: '#5cc8fb', padding: '2px 8px', fontWeight: 800, fontSize: 12 }}>{ep.method}</span>
                   <code style={{ color: '#00d4ff', fontSize: 13.5, fontWeight: 700 }}>{ep.route}</code>
                 </div>
                 <p style={{ fontSize: 13.5, color: '#cbd5e1', margin: 0, lineHeight: 1.55 }}>{ep.desc}</p>

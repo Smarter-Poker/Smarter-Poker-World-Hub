@@ -139,7 +139,7 @@ export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
                 </div>
             ) : null}
             {feedback ? (
-                <p role="status" aria-live="polite" style={{ margin: 0, color: '#4ade80', fontSize: '0.88rem' }}>{feedback}</p>
+                <p role="status" aria-live="polite" style={{ margin: 0, color: '#5b9dff', fontSize: '0.88rem' }}>{feedback}</p>
             ) : null}
 
             {loading && reports.length === 0 ? (
@@ -197,7 +197,7 @@ export default function AdminPlayerReportsPanel({ fetchWithAuth, onTriaged }) {
                                 {Array.isArray(report.options) && report.options.length > 0 ? (
                                     <ol style={{ margin: '2px 0 0', paddingLeft: '18px', color: '#bdd0e2', fontSize: '0.82rem', display: 'grid', gap: '2px' }}>
                                         {report.options.map((opt, idx) => (
-                                            <li key={idx} style={{ color: idx === report.correct_index ? '#4ade80' : '#bdd0e2' }}>
+                                            <li key={idx} style={{ color: idx === report.correct_index ? '#5b9dff' : '#bdd0e2' }}>
                                                 {opt}{idx === report.correct_index ? ' (Keyed Answer)' : ''}
                                             </li>
                                         ))}

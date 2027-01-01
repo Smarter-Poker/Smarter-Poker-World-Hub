@@ -131,7 +131,7 @@ function HandRankingQuiz() {
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Hand Ranking Quiz</h3>
           <div style={{ display: 'flex', gap: 12, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
             <span>Q{currentQ + 1}/{QUESTIONS.length}</span>
-            <span style={{ color: accuracy >= 70 ? '#10b981' : '#86daff' }}>{stats.correct}/{stats.total} ({accuracy}%)</span>
+            <span style={{ color: accuracy >= 70 ? '#bdd0e2' : '#86daff' }}>{stats.correct}/{stats.total} ({accuracy}%)</span>
           </div>
         </div>
 
@@ -153,7 +153,7 @@ function HandRankingQuiz() {
             let border = 'rgba(255,255,255,0.08)';
             let color = 'rgba(255,255,255,0.8)';
             if (showResult) {
-              if (idx === question.answer) { bg = 'rgba(16,185,129,0.12)'; border = 'rgba(16,185,129,0.4)'; color = '#10b981'; }
+              if (idx === question.answer) { bg = 'rgba(189,208,226,0.12)'; border = 'rgba(189,208,226,0.4)'; color = '#bdd0e2'; }
               else if (idx === selected) { bg = 'rgba(239,68,68,0.12)'; border = 'rgba(239,68,68,0.4)'; color = '#ef4444'; }
             } else if (idx === selected) {
               bg = 'rgba(96, 165, 250, 0.1)'; border = 'rgba(96, 165, 250, 0.3)';
@@ -177,10 +177,10 @@ function HandRankingQuiz() {
           <div style={{ marginBottom: 16 }}>
             <div style={{
               padding: 12, borderRadius: 8,
-              background: selected === question.answer ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)',
-              border: `1px solid ${selected === question.answer ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}`,
+              background: selected === question.answer ? 'rgba(189,208,226,0.08)' : 'rgba(239,68,68,0.08)',
+              border: `1px solid ${selected === question.answer ? 'rgba(189,208,226,0.2)' : 'rgba(239,68,68,0.2)'}`,
             }}>
-              <div style={{ fontSize: 14, fontWeight: 800, color: selected === question.answer ? '#10b981' : '#ef4444', marginBottom: 6 }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: selected === question.answer ? '#bdd0e2' : '#ef4444', marginBottom: 6 }}>
                 {selected === question.answer ? '✓ Correct!': '✕ Incorrect'}
               </div>
               <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>{question.explanation}</div>
@@ -200,7 +200,7 @@ function HandRankingQuiz() {
             {Object.entries(stats.byCategory || {}).map(([cat, s]) => (
               <div key={cat} style={{ padding: '6px 12px', borderRadius: 6, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', fontSize: 12 }}>
                 <span style={{ color: 'rgba(255,255,255,0.5)' }}>{cat}: </span>
-                <span style={{ fontWeight: 700, color: (s.correct / s.total) >= 0.7 ? '#10b981' : '#86daff' }}>{s.correct}/{s.total}</span>
+                <span style={{ fontWeight: 700, color: (s.correct / s.total) >= 0.7 ? '#bdd0e2' : '#86daff' }}>{s.correct}/{s.total}</span>
               </div>
             ))}
           </div>

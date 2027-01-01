@@ -126,7 +126,7 @@ export default function HighHandDisplay({
               {promotion?.prize_amount && (
                 <div className="text-right">
                   <p className="text-sm text-[#9FB3C8]">Prize</p>
-                  <p className="text-2xl font-bold text-[#10B981]">
+                  <p className="text-2xl font-bold text-[#38BDF8]">
                     ${promotion.prize_amount.toLocaleString()}
                   </p>
                 </div>
@@ -278,7 +278,7 @@ export default function HighHandDisplay({
           <div className="grid grid-cols-2 gap-3 text-sm">
             {promotion.prize_amount && (
               <div className="flex items-center gap-2">
-                <DollarSign size={14} className="text-[#10B981]" />
+                <DollarSign size={14} className="text-[#38BDF8]" />
                 <span className="text-[#9FB3C8]">Prize:</span>
                 <span className="text-white font-medium">${promotion.prize_amount.toLocaleString()}</span>
               </div>
@@ -346,7 +346,7 @@ export default function HighHandDisplay({
                   )}
                 </div>
                 {hand.payout_amount > 0 && (
-                  <span className="text-[#10B981] font-medium text-sm flex-shrink-0">
+                  <span className="text-[#38BDF8] font-medium text-sm flex-shrink-0">
                     ${hand.payout_amount.toLocaleString()}
                   </span>
                 )}

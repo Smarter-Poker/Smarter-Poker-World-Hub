@@ -273,7 +273,7 @@ export default function StartHubClient({ initialLang = 'en' }) {
 
       <section style={{ ...S.banner, marginTop: '6px', marginBottom: '18px' }}>
         <div style={{ maxWidth: '680px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
             {tr('Live Public Event Directory', 'Directorio Publico De Eventos', 'Diretorio Publico De Eventos')}
           </div>
           <h2 style={{ margin: '4px 0', fontSize: '19px', fontWeight: 900 }}>
@@ -315,8 +315,8 @@ export default function StartHubClient({ initialLang = 'en' }) {
                       borderRadius: '999px',
                       fontSize: '11.5px',
                       fontWeight: 800,
-                      background: card.cobalt ? 'rgba(56, 189, 248, 0.14)' : 'rgba(16, 185, 129, 0.14)',
-                      color: card.cobalt ? '#38bdf8' : '#10b981',
+                      background: card.cobalt ? 'rgba(56, 189, 248, 0.14)' : 'rgba(244, 248, 255, 0.14)',
+                      color: card.cobalt ? '#38bdf8' : '#f4f8ff',
                     }}
                   >
                     {card.badge[lang] || card.badge.en}
@@ -336,8 +336,8 @@ export default function StartHubClient({ initialLang = 'en' }) {
                   width: '100%',
                   boxSizing: 'border-box',
                   background: card.cobalt ? '#1d4ed8' : '#0c192e',
-                  border: card.cobalt ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(16, 185, 129, 0.45)',
-                  color: card.cobalt ? '#f8fafc' : '#10b981',
+                  border: card.cobalt ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(244, 248, 255, 0.45)',
+                  color: card.cobalt ? '#f8fafc' : '#38bdf8',
                 }}
               >
                 {card.cta[lang] || card.cta.en}

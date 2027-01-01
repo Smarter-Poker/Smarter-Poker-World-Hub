@@ -110,7 +110,7 @@ const BOARD_TEXTURES = ['All', 'Monotone', 'Paired', 'Broadway', 'Low-Connected'
 const TEXTURE_FILTER_COLORS = {
   All: '#00D4FF',
   Monotone: '#38BDF8',
-  Paired: '#22C55E',
+  Paired: '#8FA6BE',
   Broadway: '#00D4FF',
   'Low-Connected': '#38BDF8',
   'Ace-High': '#E4E6EB',
@@ -482,7 +482,7 @@ function AuditedProvenanceSeal({ spot = null }) {
         padding: '9px 12px',
         marginTop: spot ? 0 : 12,
         marginBottom: spot ? 12 : 0,
-        background: 'linear-gradient(135deg, rgba(0,212,255,0.10), rgba(34,197,94,0.06))',
+        background: 'linear-gradient(135deg, rgba(0,212,255,0.10), rgba(143,166,190,0.06))',
         border: '1px solid rgba(0,212,255,0.28)',
         borderRadius: 8,
         color: 'var(--sp-fg-muted)',
@@ -559,7 +559,7 @@ function AuditedStrategyReport({ spot, classificationGroups }) {
       </div>
 
       {evSummary && (
-        <div style={{ marginBottom: 14, padding: 10, background: 'rgba(34,197,94,0.045)', border: '1px solid rgba(34,197,94,0.12)', borderRadius: 6 }}>
+        <div style={{ marginBottom: 14, padding: 10, background: 'rgba(143,166,190,0.045)', border: '1px solid rgba(143,166,190,0.12)', borderRadius: 6 }}>
           <div style={{ fontSize: 12, color: 'var(--sp-fg-dim)', marginBottom: 4 }}>Returned Hand-Class EV Values (BB)</div>
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, fontWeight: 700 }}>
             <span>Mean {evSummary.mean.toFixed(2)}</span>

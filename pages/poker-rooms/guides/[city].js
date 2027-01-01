@@ -239,7 +239,7 @@ function PokerMarketCityGuidePage({ guide }) {
             <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
               Peak Season &amp; Flagship Series
             </div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: '#34d399', marginTop: 6 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#5cc8fb', marginTop: 6 }}>
               {guide.peakSeasonAndSeries}
             </div>
           </div>
@@ -445,7 +445,7 @@ function PokerMarketCityGuidePage({ guide }) {
                   padding: '0 14px',
                   fontSize: 12,
                   fontWeight: 700,
-                  background: copiedMarketEmbed === 'badge' ? '#10b981' : '#1d4ed8',
+                  background: copiedMarketEmbed === 'badge' ? '#0369a1' : '#1d4ed8',
                   color: '#ffffff',
                   border: '1px solid #2b4663',
                   borderRadius: 0,
@@ -464,7 +464,7 @@ function PokerMarketCityGuidePage({ guide }) {
                   padding: '0 14px',
                   fontSize: 12,
                   fontWeight: 700,
-                  background: copiedMarketEmbed === 'snapshot' ? '#10b981' : '#060d1a',
+                  background: copiedMarketEmbed === 'snapshot' ? '#0369a1' : '#060d1a',
                   color: copiedMarketEmbed === 'snapshot' ? '#ffffff' : '#38bdf8',
                   border: '1px solid #2b4663',
                   borderRadius: 0,
@@ -536,7 +536,7 @@ function PokerMarketCityGuidePage({ guide }) {
             <Link href="/poker-rooms/guides" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#cbd5e1', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               All 12 US Regional Market Guides
             </Link>
-            <Link href="/hub/training/academy/phase-2/course-2-2" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: 'rgba(16, 185, 129, 0.14)', color: '#86efac', border: '1px solid rgba(74, 222, 128, 0.45)', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 800 }}>
+            <Link href="/hub/training/academy/phase-2/course-2-2" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: 'rgba(56, 189, 248, 0.14)', color: '#bae6fd', border: '1px solid rgba(125, 211, 252, 0.45)', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 800 }}>
               First Time Playing Live? Free Live Room Etiquette Course
             </Link>
             <Link href="/hub/poker-academy" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#0d1f33', color: '#86daff', border: '1px solid #38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 800 }}>

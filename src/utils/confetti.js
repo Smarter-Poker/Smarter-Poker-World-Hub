@@ -123,7 +123,7 @@ export const confettiPresets = {
             ? ['#ff1744', '#ff6b35', '#ffd700']
             : streakCount >= 7
                 ? ['#ff6b35', '#ffd700']
-                : ['#00ff88', '#00d4ff'];
+                : ['#74dfff', '#00d4ff'];
 
         fire({
             particleCount: 50 + (streakCount * 5),
@@ -160,7 +160,7 @@ export const confettiPresets = {
                     angle: 120,
                     spread: 55,
                     origin: { x: 1 },
-                    colors: ['#00ff88', '#00cc66'],
+                    colors: ['#74dfff', '#0cb9fc'],
                 });
             } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
         }, 50);
@@ -191,7 +191,7 @@ export const confettiPresets = {
                     ...defaults,
                     particleCount,
                     origin: { x: randomInRange(0.1, 0.9), y: randomInRange(0.1, 0.5) },
-                    colors: ['#00d4ff', '#00ff88', '#ffd700', '#ff6b35', '#ff1744'],
+                    colors: ['#00d4ff', '#f4f8ff', '#ffd700', '#ff6b35', '#ff1744'],
                 });
             } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
         }, 250);

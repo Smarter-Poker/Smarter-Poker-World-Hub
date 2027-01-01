@@ -28,7 +28,7 @@ export default function AdvancedSolverMimicryUI({ question, onAnswer, showFeedba
 
     // Range strength colors
     const strengthColors = {
-        'Strong': '#22c55e',
+        'Strong': '#f4f8ff',
         'Medium': '#38bdf8',
         'Weak': '#ef4444',
         'Capped': '#60a5fa'
@@ -67,7 +67,7 @@ export default function AdvancedSolverMimicryUI({ question, onAnswer, showFeedba
 
                     <div style={styles.metricCard}>
                         <span style={styles.metricLabel}>EV Difference</span>
-                        <span style={{ ...styles.metricValue, color: evDifference.startsWith('+') ? '#22c55e' : '#ef4444' }}>
+                        <span style={{ ...styles.metricValue, color: evDifference.startsWith('+') ? '#f4f8ff' : '#ef4444' }}>
                             {evDifference}
                         </span>
                     </div>

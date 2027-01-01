@@ -175,7 +175,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.12), transparent 42%), #070b14',
+            'radial-gradient(circle at top left, rgba(56, 189, 248, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.12), transparent 42%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 72px',
@@ -200,7 +200,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
                   display: 'inline-flex',
                   alignItems: 'center',
                   minHeight: '46px',
-                  color: '#34d399',
+                  color: '#5cc8fb',
                   textDecoration: 'none',
                   fontWeight: 800,
                   fontSize: '14.5px',
@@ -220,7 +220,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
                   minHeight: '46px',
                   padding: '0 16px',
                   borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #10b981, #34d399)',
+                  background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                   color: '#070b14',
                   textDecoration: 'none',
                   fontWeight: 900,
@@ -275,12 +275,12 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
                   padding: '5px 12px',
                   borderRadius: '999px',
                   background: isRecommendedInKind
-                    ? 'rgba(16, 185, 129, 0.16)'
+                    ? 'rgba(244, 248, 255, 0.16)'
                     : 'rgba(56, 189, 248, 0.16)',
                   border: isRecommendedInKind
-                    ? '1px solid rgba(16, 185, 129, 0.4)'
+                    ? '1px solid rgba(244, 248, 255, 0.4)'
                     : '1px solid rgba(56, 189, 248, 0.4)',
-                  color: isRecommendedInKind ? '#34d399' : '#38bdf8',
+                  color: isRecommendedInKind ? '#f4f8ff' : '#38bdf8',
                   fontSize: '12px',
                   fontWeight: 800,
                 }}
@@ -364,7 +364,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
           <section
             style={{
               background: '#111827',
-              border: '1px solid rgba(16, 185, 129, 0.38)',
+              border: '1px solid rgba(56, 189, 248, 0.38)',
               borderRadius: '20px',
               padding: '24px 22px',
               marginBottom: '26px',
@@ -381,7 +381,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
               }}
             >
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                   {`Interactive ${safeGuide.name} Fundraiser Revenue Simulator`}
                 </div>
                 <h2 style={{ margin: '4px 0 0', fontSize: '22px', fontWeight: 900 }}>
@@ -397,9 +397,9 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
                     minHeight: '42px',
                     padding: '0 14px',
                     borderRadius: '10px',
-                    border: prizeMode === 'prize_in_kind' ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
-                    background: prizeMode === 'prize_in_kind' ? 'rgba(16, 185, 129, 0.18)' : '#070b14',
-                    color: prizeMode === 'prize_in_kind' ? '#34d399' : '#cbd5e1',
+                    border: prizeMode === 'prize_in_kind' ? '2px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.16)',
+                    background: prizeMode === 'prize_in_kind' ? 'rgba(56, 189, 248, 0.18)' : '#070b14',
+                    color: prizeMode === 'prize_in_kind' ? '#5cc8fb' : '#cbd5e1',
                     fontWeight: 800,
                     fontSize: '13px',
                     cursor: 'pointer',
@@ -438,13 +438,13 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
             >
               <div
                 style={{
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  border: '1px solid rgba(16, 185, 129, 0.4)',
+                  background: 'rgba(56, 189, 248, 0.12)',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
                   borderRadius: '14px',
                   padding: '16px',
                 }}
               >
-                <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                   Projected Net Charity Raise
                 </div>
                 <div style={{ fontSize: '30px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
@@ -507,7 +507,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
                   <label htmlFor="st-players">Expected Donor Players</label>
-                  <span style={{ color: '#34d399', fontWeight: 900 }}>{plan.expectedPlayers}</span>
+                  <span style={{ color: '#5cc8fb', fontWeight: 900 }}>{plan.expectedPlayers}</span>
                 </div>
                 <input
                   id="st-players"
@@ -517,7 +517,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
                   step="9"
                   value={expectedPlayers}
                   onChange={(e) => setExpectedPlayers(Number(e.target.value))}
-                  style={{ width: '100%', accentColor: '#10b981', cursor: 'pointer' }}
+                  style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
                 />
               </div>
 
@@ -601,7 +601,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
                   minHeight: '48px',
                   padding: '0 22px',
                   borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #10b981, #34d399)',
+                  background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                   color: '#070b14',
                   textDecoration: 'none',
                   fontWeight: 900,
@@ -668,8 +668,8 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
                       width: '30px',
                       height: '30px',
                       borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.18)',
-                      color: '#34d399',
+                      background: 'rgba(56, 189, 248, 0.18)',
+                      color: '#5cc8fb',
                       fontWeight: 900,
                       fontSize: '14px',
                       flexShrink: 0,
@@ -743,7 +743,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
                   }}
                 >
                   <span>{`${st.name} (${st.code})`}</span>
-                  <span style={{ color: '#34d399', fontSize: '12px' }}>Guide -&gt;</span>
+                  <span style={{ color: '#5cc8fb', fontSize: '12px' }}>Guide -&gt;</span>
                 </Link>
               ))}
             </div>

@@ -618,12 +618,12 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                             borderRadius: 6,
                             fontSize: 12,
                             fontWeight: 700,
-                            color: pkoAdjustment.coversVillain ? '#22C55E' : '#EF4444',
+                            color: pkoAdjustment.coversVillain ? '#F4F8FF' : '#EF4444',
                             background: pkoAdjustment.coversVillain
-                              ? 'rgba(34, 197, 94, 0.14)'
+                              ? 'rgba(244, 248, 255, 0.14)'
                               : 'rgba(239, 68, 68, 0.14)',
                             border: pkoAdjustment.coversVillain
-                              ? '1px solid rgba(34, 197, 94, 0.4)'
+                              ? '1px solid rgba(244, 248, 255, 0.4)'
                               : '1px solid rgba(239, 68, 68, 0.4)',
                           }}
                         >
@@ -755,7 +755,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                         </div>
                         <div className={`sd-metric ${sd.metric}`} style={{ borderRadius: 6 }}>
                           <span className={sd.metricLabel}>Bounty-Adjusted Odds (Estimate)</span>
-                          <strong className={sd.metricValue} style={{ color: '#22C55E' }}>
+                          <strong className={sd.metricValue} style={{ color: '#F4F8FF' }}>
                             {pkoAdjustment.bountyAdjustedOddsPct.toFixed(1)}%
                           </strong>
                         </div>
@@ -805,7 +805,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                                 }}
                               >
                                 Vs Seat {pair.villainIndex + 1}:{' '}
-                                <strong style={{ color: pair.covers ? '#22C55E' : '#EF4444' }}>
+                                <strong style={{ color: pair.covers ? '#F4F8FF' : '#EF4444' }}>
                                   BF {pair.bubbleFactor === null ? 'N/A' : pair.bubbleFactor.toFixed(2)}
                                 </strong>{' '}
                                 {pair.riskPremiumPct === null ? '(Nothing To Gain)' : `(${pair.riskPremiumPct >= 0 ? '+' : ''}${pair.riskPremiumPct.toFixed(1)}% RP)`}
@@ -923,8 +923,8 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                     style={{
                       flex: '0 1 auto',
                       borderRadius: 6,
-                      borderColor: shareCopied ? '#22C55E' : '#00D4FF',
-                      color: shareCopied ? '#22C55E' : '#00D4FF',
+                      borderColor: shareCopied ? '#F4F8FF' : '#00D4FF',
+                      color: shareCopied ? '#F4F8FF' : '#00D4FF',
                       fontWeight: 700,
                       padding: '0 16px',
                       minHeight: 44,

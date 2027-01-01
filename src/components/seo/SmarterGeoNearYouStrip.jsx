@@ -181,9 +181,9 @@ export default function SmarterGeoNearYouStrip({ mode = 'daily-tournaments' }) {
           onClick={handleUnlockClick}
           data-testid="geo-near-you-unlock-btn"
           style={{
-            background: 'rgba(16, 185, 129, 0.16)',
-            border: '1px solid rgba(52, 211, 153, 0.5)',
-            color: '#6ee7b7',
+            background: 'rgba(56, 189, 248, 0.16)',
+            border: '1px solid rgba(92, 200, 251, 0.5)',
+            color: '#a5dcfb',
             fontWeight: 800,
             fontSize: 13,
             padding: '9px 14px',

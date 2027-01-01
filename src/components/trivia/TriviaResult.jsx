@@ -153,7 +153,7 @@ export default function TriviaResult({
                 spread: 70,
                 origin: { y: 0.6 },
                 // Schema inks only; canvas-confetti's default palette is off-schema.
-                colors: isPerfect ? ['#86daff', '#f02849', '#c8ffd2', '#45adff'] : ['#45adff', '#86daff', '#e4e7ec'],
+                colors: isPerfect ? ['#86daff', '#f02849', '#5b9dff', '#45adff'] : ['#45adff', '#86daff', '#e4e7ec'],
                 disableForReducedMotion: true,
             });
         }

@@ -51,7 +51,7 @@ export function RatingStars({ rating, onRate }: RatingStarsProps) {
             {rating > 0 && (
                 <span style={{
                     fontSize: '10px',
-                    color: 'rgba(100, 255, 100, 0.7)',
+                    color: 'rgba(171, 227, 254, 0.7)',
                     marginLeft: '4px'
                 }}>
                     ✓

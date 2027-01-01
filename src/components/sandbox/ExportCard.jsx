@@ -21,15 +21,15 @@ const C = {
     woodMid: '#6E3F21',
     woodHighlight: '#8F5832',
     woodInner: '#3E2111',
-    feltCenter: '#1B6B44',
-    feltMid: '#104B2E',
-    feltEdge: '#072C1A',
+    feltCenter: '#1E608E',
+    feltMid: '#184266',
+    feltEdge: '#0F253D',
     goldPinstripe: 'rgba(212, 175, 85, 0.58)',
     text: '#EEF8FF',
     sub: '#B7D0DD',
     dim: '#8295A2',
     accent: '#63E7FF',
-    success: '#4DE0A5',
+    success: '#F4F8FF',
     danger: '#FF6B7A',
     suitS: '#151B26',
     suitH: '#D92B3A',
@@ -177,7 +177,7 @@ function drawCard(results, scenario, equity, villainRange) {
     ctx.fillRect(0, 0, W, H);
 
     const spot = ctx.createRadialGradient(W / 2, 235, 30, W / 2, 235, 420);
-    spot.addColorStop(0, 'rgba(30, 128, 86, 0.22)');
+    spot.addColorStop(0, 'rgba(35, 115, 167, 0.22)');
     spot.addColorStop(0.6, 'rgba(8, 124, 250, 0.08)');
     spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = spot;
@@ -331,7 +331,7 @@ function drawCard(results, scenario, equity, villainRange) {
             bx += boardCardW + boardGap;
         });
     } else {
-        ctx.fillStyle = 'rgba(4, 16, 12, 0.42)';
+        ctx.fillStyle = 'rgba(7, 14, 22, 0.42)';
         roundRect(ctx, tableCx - 96, boardY + 14, 192, 36, 10);
         ctx.fill();
         ctx.strokeStyle = 'rgba(212, 175, 85, 0.32)';
@@ -404,7 +404,7 @@ function drawCard(results, scenario, equity, villainRange) {
     ctx.fillStyle = 'rgba(7, 20, 34, 0.86)';
     roundRect(ctx, panelX, panelY, panelW, panelH, 12);
     ctx.fill();
-    ctx.strokeStyle = hasVerifiedResult ? 'rgba(77, 224, 165, 0.36)' : 'rgba(99, 231, 255, 0.30)';
+    ctx.strokeStyle = hasVerifiedResult ? 'rgba(244, 248, 255, 0.36)' : 'rgba(99, 231, 255, 0.30)';
     ctx.lineWidth = 1;
     ctx.stroke();
 

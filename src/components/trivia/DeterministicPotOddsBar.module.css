@@ -42,9 +42,9 @@
 }
 
 .verdictCall {
-    border: 1px solid #4ade80;
-    background: rgb(74 222 128 / 16%);
-    color: #c8ffd2;
+    border: 1px solid #5b9dff;
+    background: rgb(91 157 255 / 16%);
+    color: #5b9dff;
 }
 
 .verdictFold {
@@ -93,7 +93,7 @@
     font-family: var(--sd-type, 'Arial Narrow', sans-serif);
     font-size: 16px;
     font-weight: 800;
-    color: #4ade80;
+    color: #5b9dff;
 }
 
 .metricValueRed {
@@ -122,7 +122,7 @@
 }
 
 .fillGreen {
-    background: #4ade80;
+    background: #5b9dff;
 }
 
 .fillRed {

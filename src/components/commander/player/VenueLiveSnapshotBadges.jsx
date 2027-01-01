@@ -194,7 +194,7 @@ export default function VenueLiveSnapshotBadges({
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#1054AE]/30 border border-[#86DAFF]/50 text-[11px] font-bold text-[#F2F7FF]">
-          <Radio className="w-3 h-3 text-[#31A24C]" aria-hidden="true" />
+          <Radio className="w-3 h-3 text-[#1D9BF0]" aria-hidden="true" />
           <span>{t('live_room_live_badge')}</span>
         </span>
 
@@ -211,9 +211,9 @@ export default function VenueLiveSnapshotBadges({
         {snapshot.seats_open > 0 && (
           <span
             data-testid="live-snapshot-open-seats-pill"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0A1829] border border-[#31A24C]/60 text-[11px] font-bold text-[#F2F7FF]"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0A1829] border border-[#1D9BF0]/60 text-[11px] font-bold text-[#F2F7FF]"
           >
-            <Armchair className="w-3 h-3 text-[#31A24C]" aria-hidden="true" />
+            <Armchair className="w-3 h-3 text-[#1D9BF0]" aria-hidden="true" />
             <span>{t('live_room_open_seats', { count: snapshot.seats_open })}</span>
           </span>
         )}

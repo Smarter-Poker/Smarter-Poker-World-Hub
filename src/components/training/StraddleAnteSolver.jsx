@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const STRUCTURES = [
-  { name: 'Standard (No Ante)', ante: 0, straddle: false, blinds: '1/2', icon: '■', color: '#22c55e',
+  { name: 'Standard (No Ante)', ante: 0, straddle: false, blinds: '1/2', icon: '■', color: '#38bdf8',
     adjustments: [
       { spot: 'Preflop Opens', change: 'Baseline. Standard 2.5-3x opens. No adjustments needed.' },
       { spot: 'Steal Ranges', change: 'Standard steal frequencies. CO/BTN open their normal ranges.' },
@@ -111,7 +111,7 @@ export default function StraddleAnteSolver() {
               <span style={{ fontSize: 12, color: '#e2e8f0' }}>{row.structure}</span>
               <span style={{ fontSize: 12, color: '#86daff', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.deadMoney}</span>
               <span style={{ fontSize: 12, color: '#3b82f6', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.openSize}</span>
-              <span style={{ fontSize: 12, color: '#22c55e', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.potPreflop}</span>
+              <span style={{ fontSize: 12, color: '#38bdf8', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.potPreflop}</span>
               <span style={{ fontSize: 12, color: '#86daff', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontWeight: 700 }}>{row.adjust}</span>
             </div>
           ))}

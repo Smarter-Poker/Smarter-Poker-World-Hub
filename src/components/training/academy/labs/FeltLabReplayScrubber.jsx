@@ -203,14 +203,14 @@ export default function FeltLabReplayScrubber({
                     padding: '3px 8px',
                     borderRadius: 4,
                     background: activeSnapshot.isCorrect
-                      ? 'rgba(74, 222, 128, 0.16)'
+                      ? 'rgba(125, 211, 252, 0.16)'
                       : 'rgba(248, 113, 113, 0.16)',
                     border: `1px solid ${
                       activeSnapshot.isCorrect
-                        ? 'rgba(74, 222, 128, 0.45)'
+                        ? 'rgba(125, 211, 252, 0.45)'
                         : 'rgba(248, 113, 113, 0.45)'
                     }`,
-                    color: activeSnapshot.isCorrect ? '#4ADE80' : '#FCA5A5',
+                    color: activeSnapshot.isCorrect ? '#7DD3FC' : '#FCA5A5',
                   }}
                 >
                   {activeSnapshot.action === 'RAISE' ? 'RAISE TO' : activeSnapshot.action}

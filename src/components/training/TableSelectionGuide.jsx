@@ -33,7 +33,7 @@ export default function TableSelectionGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #10b981)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0284c7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Table Selection Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>The Easiest Way To Increase Your Win Rate - Play At Better Tables.</p>
@@ -44,13 +44,13 @@ export default function TableSelectionGuide() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: '#e2e8f0' }}>{ind.indicator}</span>
               <span style={{ fontSize: 12, fontWeight: 800, padding: '2px 8px', borderRadius: 4,
-                background: ind.weight === 'HIGH' ? 'rgba(34,197,94,0.15)' : ind.weight === 'MEDIUM' ? 'rgba(56, 189, 248,0.15)' : 'rgba(100,116,139,0.15)',
-                color: ind.weight === 'HIGH' ? '#22c55e' : ind.weight === 'MEDIUM' ? '#86daff' : '#64748b' }}>
+                background: ind.weight === 'HIGH' ? 'rgba(244,248,255,0.15)' : ind.weight === 'MEDIUM' ? 'rgba(56, 189, 248,0.15)' : 'rgba(100,116,139,0.15)',
+                color: ind.weight === 'HIGH' ? '#f4f8ff' : ind.weight === 'MEDIUM' ? '#86daff' : '#64748b' }}>
                 {ind.weight}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 4 }}>
-              <span style={{ fontSize: 12, color: '#22c55e'}}>✓ {ind.good}</span>
+              <span style={{ fontSize: 12, color: '#f4f8ff'}}>✓ {ind.good}</span>
               <span style={{ fontSize: 12, color: '#ef4444'}}>✕ {ind.bad}</span>
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{ind.desc}</div>
@@ -60,7 +60,7 @@ export default function TableSelectionGuide() {
 
       <button onClick={() => setShowSignals(!showSignals)}
         style={{ width: '100%', padding: '10px 16px', borderRadius: 10, border: 'none', fontWeight: 700, cursor: 'pointer',
-          background: 'linear-gradient(135deg, #22c55e, #10b981)', color: '#fff', fontSize: 14, marginBottom: 8 }}>
+          background: 'linear-gradient(135deg, #0369a1, #075985)', color: '#fff', fontSize: 14, marginBottom: 8 }}>
         {showSignals ? '▼' : '▶'} Fish Detection Signals
       </button>
 
@@ -68,9 +68,9 @@ export default function TableSelectionGuide() {
         <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
           style={{ display: 'grid', gap: 6 }}>
           {FISH_SIGNALS.map((s, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: '6px 10px' }}>
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: '6px 10px' }}>
               <div style={{ width: 40, textAlign: 'center' }}>
-                <span style={{ fontSize: 14, fontWeight: 800, color: s.confidence > 80 ? '#22c55e' : s.confidence > 70 ? '#86daff' : '#3b82f6' }}>
+                <span style={{ fontSize: 14, fontWeight: 800, color: s.confidence > 80 ? '#f4f8ff' : s.confidence > 70 ? '#86daff' : '#3b82f6' }}>
                   {s.confidence}%
                 </span>
               </div>

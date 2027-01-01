@@ -9,7 +9,7 @@
 export const NOTE_COLORS = Object.freeze([
     { stored: '#B0B3B8', ink: '#c3d2e0', label: 'Neutral' },
     { stored: '#E74C3C', ink: '#f0495a', label: 'Aggressive' },
-    { stored: '#2ECC71', ink: '#2ecc71', label: 'Passive/Calling Station' },
+    { stored: '#2ECC71', ink: '#38bdf8', label: 'Passive/Calling Station' },
     { stored: '#F39C12', ink: '#74dfff', label: 'Unpredictable' },
     { stored: '#9B59B6', ink: '#9b59d6', label: 'Shark/Pro' },
     { stored: '#3498DB', ink: '#1f6fe0', label: 'Tight/Nit' },

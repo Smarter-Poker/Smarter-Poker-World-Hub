@@ -124,25 +124,25 @@ function EVComparisonBar({ chipEV, dollarEV }) {
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
       <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 10, textAlign: 'center' }}>
         <div style={{ color: '#64748b', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Chip EV</div>
-        <div style={{ color: chipEV >= 0 ? '#22c55e' : '#ef4444', fontSize: 24, fontWeight: 800 }}>
+        <div style={{ color: chipEV >= 0 ? '#38bdf8' : '#ef4444', fontSize: 24, fontWeight: 800 }}>
           {chipEV >= 0 ? '+' : ''}{chipEV}
         </div>
         <div style={{ height: 8, background: 'rgba(0,0,0,0.2)', borderRadius: 4, marginTop: 6, overflow: 'hidden' }}>
           <div style={{
             width: `${Math.abs(chipPct) + 50}%`, height: '100%', borderRadius: 4,
-            background: chipEV >= 0 ? '#22c55e' : '#ef4444', opacity: 0.6,
+            background: chipEV >= 0 ? '#38bdf8' : '#ef4444', opacity: 0.6,
           }} />
         </div>
       </div>
       <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 10, textAlign: 'center' }}>
         <div style={{ color: '#64748b', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Dollar $EV</div>
-        <div style={{ color: dollarEV >= 0 ? '#22c55e' : '#ef4444', fontSize: 24, fontWeight: 800 }}>
+        <div style={{ color: dollarEV >= 0 ? '#38bdf8' : '#ef4444', fontSize: 24, fontWeight: 800 }}>
           {dollarEV >= 0 ? '+' : ''}${Math.abs(dollarEV)}
         </div>
         <div style={{ height: 8, background: 'rgba(0,0,0,0.2)', borderRadius: 4, marginTop: 6, overflow: 'hidden' }}>
           <div style={{
             width: `${Math.abs(dollarPct) + 50}%`, height: '100%', borderRadius: 4,
-            background: dollarEV >= 0 ? '#22c55e' : '#ef4444', opacity: 0.6,
+            background: dollarEV >= 0 ? '#38bdf8' : '#ef4444', opacity: 0.6,
           }} />
         </div>
       </div>
@@ -209,7 +209,7 @@ export default function ChipEVCalculator() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 16 }}>
           <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 10, textAlign: 'center' }}>
             <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>Bubble Factor</div>
-            <div style={{ color: selectedScenario.bubbleFactor > 1.5 ? '#ef4444' : selectedScenario.bubbleFactor > 1.2 ? '#86daff' : '#22c55e', fontSize: 22, fontWeight: 800 }}>
+            <div style={{ color: selectedScenario.bubbleFactor > 1.5 ? '#ef4444' : selectedScenario.bubbleFactor > 1.2 ? '#86daff' : '#38bdf8', fontSize: 22, fontWeight: 800 }}>
               {selectedScenario.bubbleFactor.toFixed(2)}x
             </div>
             <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>
@@ -218,7 +218,7 @@ export default function ChipEVCalculator() {
           </div>
           <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 10, textAlign: 'center' }}>
             <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>Risk Premium</div>
-            <div style={{ color: selectedScenario.riskPremium > 25 ? '#ef4444' : selectedScenario.riskPremium > 12 ? '#86daff' : '#22c55e', fontSize: 22, fontWeight: 800 }}>
+            <div style={{ color: selectedScenario.riskPremium > 25 ? '#ef4444' : selectedScenario.riskPremium > 12 ? '#86daff' : '#38bdf8', fontSize: 22, fontWeight: 800 }}>
               {selectedScenario.riskPremium}%
             </div>
             <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>
@@ -238,11 +238,11 @@ export default function ChipEVCalculator() {
 
         {/* Optimal Play */}
         <div style={{
-          background: selectedScenario.dollarEV >= 0 ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)',
+          background: selectedScenario.dollarEV >= 0 ? 'rgba(56,189,248,0.06)' : 'rgba(239,68,68,0.06)',
           borderRadius: 8, padding: 12,
-          border: selectedScenario.dollarEV >= 0 ? '1px solid rgba(34,197,94,0.15)' : '1px solid rgba(239,68,68,0.15)',
+          border: selectedScenario.dollarEV >= 0 ? '1px solid rgba(56,189,248,0.15)' : '1px solid rgba(239,68,68,0.15)',
         }}>
-          <div style={{ color: selectedScenario.dollarEV >= 0 ? '#22c55e' : '#ef4444', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>
+          <div style={{ color: selectedScenario.dollarEV >= 0 ? '#38bdf8' : '#ef4444', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>
             Optimal Play
           </div>
           <div style={{ color: '#cbd5e1', fontSize: 12, lineHeight: 1.6 }}>{selectedScenario.optimalPlay}</div>

@@ -23,7 +23,7 @@ import LedgerTimeline from './LedgerTimeline';
 import toast from '../../stores/toastStore';
 
 const CATEGORY_META = {
-    poker_cash: { label: 'Cash Games', single: 'Cash Game', color: '#22c55e' },
+    poker_cash: { label: 'Cash Games', single: 'Cash Game', color: '#f4f8ff' },
     poker_mtt: { label: 'Tournaments', single: 'Tournament', color: '#a9c6e6' },
     casino_table: { label: 'Table Games', single: 'Table Game', color: '#61d0e8' },
     slots: { label: 'Slots', single: 'Slots Session', color: '#a1bbd5' },
@@ -119,7 +119,7 @@ export default function CategoryOverview({ userId, categoryFilter, onAddEntry, o
             <div style={styles.statsRow}>
                 <div style={styles.statCard}>
                     <span style={styles.statLabel}>Total P&L</span>
-                    <span style={{ ...styles.statValue, color: totalCents >= 0 ? '#22c55e' : '#ef4444' }}>
+                    <span style={{ ...styles.statValue, color: totalCents >= 0 ? '#f4f8ff' : '#ef4444' }}>
                         {!userId || loadFailed || isLoading ? '-' : formatCentsCurrency(totalCents, displayEUR, { signed: true })}
                     </span>
                 </div>
@@ -129,7 +129,7 @@ export default function CategoryOverview({ userId, categoryFilter, onAddEntry, o
                 </div>
                 <div style={styles.statCard}>
                     <span style={styles.statLabel}>Avg Result</span>
-                    <span style={{ ...styles.statValue, color: avgCents >= 0 ? '#22c55e' : '#ef4444' }}>
+                    <span style={{ ...styles.statValue, color: avgCents >= 0 ? '#f4f8ff' : '#ef4444' }}>
                         {!userId || loadFailed || isLoading ? '-' : formatCentsCurrency(avgCents, displayEUR, { signed: true })}
                     </span>
                 </div>

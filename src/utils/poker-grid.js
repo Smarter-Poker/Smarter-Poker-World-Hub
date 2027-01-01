@@ -169,9 +169,9 @@ export function getActionColor(action) {
             label: 'FOLD'
         },
         Call: {
-            bg: 'rgba(16, 185, 129, 0.5)',
-            border: '#10B981',
-            text: '#10B981',
+            bg: 'rgba(56, 189, 248, 0.5)',
+            border: '#38BDF8',
+            text: '#38BDF8',
             label: 'CALL'
         },
         Raise: {

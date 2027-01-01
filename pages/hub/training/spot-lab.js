@@ -1295,7 +1295,7 @@ export default function SpotLabPage() {
               </div>
               <div style={{ display: 'flex', gap: 12, fontSize: 12, fontWeight: 700 }}>
                 <span style={{ color: '#38bdf8' }}>■ IP Curve ({equityCdf.ipAvgEquityPct}%)</span>
-                <span style={{ color: '#34d399' }}>■ OOP Curve ({equityCdf.oopAvgEquityPct}%)</span>
+                <span style={{ color: '#f4f8ff' }}>■ OOP Curve ({equityCdf.oopAvgEquityPct}%)</span>
               </div>
             </div>
             <div className={`${at.metrics} ${at.metrics3}`}>
@@ -1349,7 +1349,7 @@ export default function SpotLabPage() {
                     {[0, 20, 40, 60, 80, 100].map((tick) => (
                       <text key={tick} x={xFor(tick)} y={h - 10} textAnchor="middle" fill="#94a3b8" fontSize="12">{tick}%</text>
                     ))}
-                    <polyline fill="none" stroke="#34d399" strokeWidth="2.5" points={oopPts} />
+                    <polyline fill="none" stroke="#f4f8ff" strokeWidth="2.5" points={oopPts} />
                     <polyline fill="none" stroke="#38bdf8" strokeWidth="2.5" points={ipPts} />
                   </svg>
                 );
@@ -1416,7 +1416,7 @@ export default function SpotLabPage() {
               <button type="button" className="sd-button" onClick={handleCopyRangeIo}>
                 Copy Range String
               </button>
-              {rangeIoNotice && <span role="status" className={at.small} style={{ color: '#34d399' }}>{rangeIoNotice}</span>}
+              {rangeIoNotice && <span role="status" className={at.small} style={{ color: '#f4f8ff' }}>{rangeIoNotice}</span>}
               {parsedRangeIo.invalidTokens.length > 0 && (
                 <span className={at.small} style={{ color: '#f87171' }}>
                   Skipped Tokens: {parsedRangeIo.invalidTokens.slice(0, 5).join(', ')}
@@ -1485,7 +1485,7 @@ export default function SpotLabPage() {
                           13x13 Equilibrium Vs Node-Lock Aggression Delta: {activeSample.board} ({activeSample.heroPosition})
                         </strong>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                          <span className={at.small} style={{ color: '#6ee7b7' }}>Green = More Bet (+)</span>
+                          <span className={at.small} style={{ color: '#f4f8ff' }}>White Rim = More Bet (+)</span>
                           <span className={at.small} style={{ color: '#f87171' }}>Red = Less Bet (-)</span>
                           <button
                             type="button"
@@ -1517,14 +1517,14 @@ export default function SpotLabPage() {
                             const bg = !d
                               ? 'rgba(15, 23, 42, 0.35)'
                               : delta >= 8
-                                ? `rgba(34, 197, 94, ${mag.toFixed(2)})`
+                                ? `rgba(3, 105, 161, ${mag.toFixed(2)})`
                                 : delta <= -8
                                   ? `rgba(239, 68, 68, ${mag.toFixed(2)})`
                                   : 'rgba(30, 41, 59, 0.78)';
                             const border = !d
                               ? '1px solid rgba(148, 163, 184, 0.12)'
                               : delta >= 8
-                                ? '1px solid #22c55e'
+                                ? '1px solid #f4f8ff'
                                 : delta <= -8
                                   ? '1px solid #ef4444'
                                   : '1px solid rgba(148, 163, 184, 0.25)';
@@ -1713,10 +1713,10 @@ export default function SpotLabPage() {
                       let badgeColor = '#e2e8f0';
                       if (diff) {
                         if (diff.status === 'tp') {
-                          cellBorder = '2px solid #22c55e';
-                          cellBg = 'rgba(34, 197, 94, 0.36)';
+                          cellBorder = '2px solid #f4f8ff';
+                          cellBg = 'rgba(244, 248, 255, 0.36)';
                           badgeText = 'TP';
-                          badgeColor = '#6ee7b7';
+                          badgeColor = '#f4f8ff';
                         } else if (diff.status === 'fp') {
                           cellBorder = '2px solid #ef4444';
                           cellBg = 'rgba(239, 68, 68, 0.44)';
@@ -1807,7 +1807,7 @@ export default function SpotLabPage() {
                         fontSize: 12,
                       }}
                     >
-                      <span style={{ color: '#6ee7b7', fontWeight: 700 }}>■ TP Hit ({paintGraded.tp})</span>
+                      <span style={{ color: '#f4f8ff', fontWeight: 700 }}>■ TP Hit ({paintGraded.tp})</span>
                       <span style={{ color: '#f87171', fontWeight: 700 }}>■ FP Over-Bet ({paintGraded.fp})</span>
                       <span style={{ color: '#38bdf8', fontWeight: 700 }}>□ FN Missed Bet ({paintGraded.fn})</span>
                       <span style={{ color: '#94a3b8' }}>■ TN Correct Check ({paintGraded.tn})</span>
@@ -1935,7 +1935,7 @@ export default function SpotLabPage() {
                     <div style={{ display: 'flex', gap: 10, fontSize: 12 }}>
                       <span style={{ color: '#38bdf8' }}>■ High Bet (55%+)</span>
                       <span style={{ color: '#94a3b8' }}>■ Mixed (36-54%)</span>
-                      <span style={{ color: '#6ee7b7' }}>■ Check-Heavy (0-35%)</span>
+                      <span style={{ color: '#f4f8ff' }}>■ Check-Heavy (0-35%)</span>
                     </div>
                   </div>
                   <div
@@ -2003,7 +2003,7 @@ export default function SpotLabPage() {
                               : bet >= 55
                                 ? 'rgba(14, 165, 233, 0.44)'
                                 : bet <= 35
-                                  ? 'rgba(34, 197, 94, 0.36)'
+                                  ? 'rgba(244, 248, 255, 0.36)'
                                   : 'rgba(30, 41, 59, 0.88)';
                             const isFilteredMatch = runoutFilterSummary.matchingKeys.has(cardKey);
                             return (
@@ -2069,7 +2069,7 @@ export default function SpotLabPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className={at.small} style={{ margin: 0, color: '#22C55E' }}>
+                    <p className={at.small} style={{ margin: 0, color: '#F4F8FF' }}>
                       All Tracked Solver Families Currently Meet Target Coverage Floors.
                     </p>
                   )}

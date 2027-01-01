@@ -51,8 +51,8 @@ function PreFlopAllInEquity() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {filtered.map((m, i) => {
-            const h1Color = m.eq1 > 60 ? '#10b981' : m.eq1 > 50 ? '#38bdf8' : '#ef4444';
-            const h2Color = m.eq2 > 60 ? '#10b981' : m.eq2 > 50 ? '#38bdf8' : '#ef4444';
+            const h1Color = m.eq1 > 60 ? '#f4f8ff' : m.eq1 > 50 ? '#38bdf8' : '#ef4444';
+            const h2Color = m.eq2 > 60 ? '#f4f8ff' : m.eq2 > 50 ? '#38bdf8' : '#ef4444';
             return (
               <div key={i} role="button" tabIndex={0} aria-expanded={showDetail === i} onClick={() => setShowDetail(showDetail === i ? null : i)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setShowDetail(showDetail === i ? null : i); } }} style={{
                 padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, cursor: 'pointer',

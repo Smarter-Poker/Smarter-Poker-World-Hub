@@ -1190,9 +1190,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                     gap: 6px;
                 }
                 .tf-pill[aria-pressed="true"] {
-                    background: rgba(74, 222, 128, 0.14);
-                    border-color: #4ADE80;
-                    color: #4ADE80;
+                    background: rgba(125, 211, 252, 0.14);
+                    border-color: #7DD3FC;
+                    color: #7DD3FC;
                 }
                 .tf-complete-banner {
                     display: flex;
@@ -1201,9 +1201,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                     padding: 10px 14px;
                     margin-bottom: 14px;
                     border-radius: 8px;
-                    background: rgba(74, 222, 128, 0.12);
-                    border: 1px solid rgba(74, 222, 128, 0.4);
-                    color: #4ADE80;
+                    background: rgba(125, 211, 252, 0.12);
+                    border: 1px solid rgba(125, 211, 252, 0.4);
+                    color: #7DD3FC;
                     font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
@@ -1234,9 +1234,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                     color: #00D4FF;
                 }
                 .tf-street-step.done {
-                    background: rgba(74, 222, 128, 0.12);
-                    border-color: rgba(74, 222, 128, 0.4);
-                    color: #4ADE80;
+                    background: rgba(125, 211, 252, 0.12);
+                    border-color: rgba(125, 211, 252, 0.4);
+                    color: #7DD3FC;
                 }
                 .tf-felt {
                     background: radial-gradient(ellipse at center, #132C2E 0%, #0D1A29 72%, #06101F 100%);
@@ -1282,8 +1282,8 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                     text-align: center;
                 }
                 .tf-hand-panel.winner {
-                    border-color: #4ADE80;
-                    box-shadow: 0 0 16px rgba(74, 222, 128, 0.2);
+                    border-color: #7DD3FC;
+                    box-shadow: 0 0 16px rgba(125, 211, 252, 0.2);
                 }
                 .tf-note-box {
                     background: var(--sp-surface-1, #111A2E);
@@ -1337,9 +1337,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                     color: #040D18;
                 }
                 .tf-act-btn.green {
-                    background: rgba(74, 222, 128, 0.16);
-                    border-color: #4ADE80;
-                    color: #4ADE80;
+                    background: rgba(125, 211, 252, 0.16);
+                    border-color: #7DD3FC;
+                    color: #7DD3FC;
                 }
                 .tf-act-btn.cyan {
                     background: rgba(56, 189, 248, 0.16);
@@ -1393,8 +1393,8 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                     border: 1px solid var(--sp-border, #283654);
                 }
                 .tf-bucket.main-active {
-                    border-color: #4ADE80;
-                    background: rgba(74, 222, 128, 0.08);
+                    border-color: #7DD3FC;
+                    background: rgba(125, 211, 252, 0.08);
                 }
                 .tf-bucket.side-active {
                     border-color: #38BDF8;
@@ -1452,9 +1452,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                     background: var(--sp-surface-2, #18233C);
                 }
                 .tf-opt-btn.correct {
-                    border-color: #4ADE80;
-                    background: rgba(74, 222, 128, 0.16);
-                    color: #4ADE80;
+                    border-color: #7DD3FC;
+                    background: rgba(125, 211, 252, 0.16);
+                    color: #7DD3FC;
                 }
                 .tf-opt-btn.wrong {
                     border-color: #F87171;
@@ -1518,7 +1518,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                                 {blitzStreak}
                             </span>
                             <span className="tf-stat-pill">
-                                <Award size={14} color="#4ADE80" />
+                                <Award size={14} color="#7DD3FC" />
                                 {scoreOwner ? 'Personal Best' : 'Device Best'} {personalBestStreak}
                             </span>
                         </>
@@ -1907,7 +1907,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                                                 style={{
                                                     marginTop: 6,
                                                     fontSize: '0.75rem',
-                                                    color: '#4ADE80',
+                                                    color: '#7DD3FC',
                                                     fontWeight: 700,
                                                 }}
                                             >
@@ -1927,7 +1927,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                                         style={{
                                             fontSize: '1.35rem',
                                             fontWeight: 800,
-                                            color: sidePotStage >= 1 ? '#4ADE80' : '#64748B',
+                                            color: sidePotStage >= 1 ? '#7DD3FC' : '#64748B',
                                             margin: '4px 0',
                                         }}
                                     >
@@ -1944,7 +1944,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                                                 marginTop: 8,
                                                 fontSize: '0.82rem',
                                                 fontWeight: 700,
-                                                color: '#4ADE80',
+                                                color: '#7DD3FC',
                                             }}
                                         >
                                             Winner: {currentSidePot.mainWinner}
@@ -2010,10 +2010,10 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                             </div>
 
                             {sidePotStage >= 3 && (
-                                <div className="tf-note-box" style={{ borderColor: 'rgba(74, 222, 128, 0.45)' }}>
+                                <div className="tf-note-box" style={{ borderColor: 'rgba(125, 211, 252, 0.45)' }}>
                                     <CheckCircle2
                                         size={15}
-                                        color="#4ADE80"
+                                        color="#7DD3FC"
                                         style={{ verticalAlign: '-2px', marginRight: 6 }}
                                     />
                                     {currentSidePot.takeaway}
@@ -2149,7 +2149,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                                 marginTop: 12,
                                 borderColor:
                                     chipChoice === currentChipDrill.answer
-                                        ? 'rgba(74, 222, 128, 0.5)'
+                                        ? 'rgba(125, 211, 252, 0.5)'
                                         : 'rgba(248, 113, 113, 0.5)',
                             }}
                             role="status"
@@ -2158,7 +2158,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                                 style={{
                                     fontWeight: 700,
                                     color:
-                                        chipChoice === currentChipDrill.answer ? '#4ADE80' : '#F87171',
+                                        chipChoice === currentChipDrill.answer ? '#7DD3FC' : '#F87171',
                                     marginBottom: 4,
                                 }}
                             >
@@ -2277,7 +2277,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                                 marginTop: 12,
                                 borderColor:
                                     blitzChoice === blitzQ.answer
-                                        ? 'rgba(74, 222, 128, 0.5)'
+                                        ? 'rgba(125, 211, 252, 0.5)'
                                         : 'rgba(248, 113, 113, 0.5)',
                             }}
                             role="status"
@@ -2285,7 +2285,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
                             <div
                                 style={{
                                     fontWeight: 700,
-                                    color: blitzChoice === blitzQ.answer ? '#4ADE80' : '#F87171',
+                                    color: blitzChoice === blitzQ.answer ? '#7DD3FC' : '#F87171',
                                     marginBottom: 4,
                                 }}
                             >

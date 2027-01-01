@@ -139,7 +139,7 @@ function FrequencyDial({ score, grade, size = 100 }) {
     const strokeDashoffset = circumference - (score / 100) * circumference;
 
     const gradeColors = {
-        'A+': '#22c55e', 'A': '#4ade80', 'B+': '#86efac',
+        'A+': '#f4f8ff', 'A': '#8fa6be', 'B+': '#5b9dff',
         'B': '#86daff', 'C+': '#38bdf8', 'C': '#ef4444',
         'D': '#dc2626', 'F': '#991b1b',
     };
@@ -196,7 +196,7 @@ function FrequencyComparisonBar({ action, targetPct, actualPct, deviation, devia
     const isMedium = deviation >= 8 && deviation < 15;
     const isBad = deviation >= 15;
 
-    const deviationColor = isGood ? '#22c55e' : isMedium ? '#86daff' : '#ef4444';
+    const deviationColor = isGood ? '#f4f8ff' : isMedium ? '#86daff' : '#ef4444';
 
     // Get display label for action
     const actionLabel = (action || '').length > 15
@@ -241,7 +241,7 @@ function FrequencyComparisonBar({ action, targetPct, actualPct, deviation, devia
                     style={{
                         height: '100%', borderRadius: 4,
                         background: isGood
-                            ? 'rgba(34, 197, 94, 0.4)'
+                            ? 'rgba(244, 248, 255, 0.4)'
                             : isMedium
                                 ? 'rgba(134, 218, 255, 0.35)'
                                 : 'rgba(239, 68, 68, 0.35)',
@@ -304,7 +304,7 @@ function MixingTips({ analysis }) {
     if (analysis.mixingScore >= 80) {
         tips.push({
             text: 'Great mixing! Your frequencies closely match the solver.',
-            color: '#22c55e',
+            color: '#f4f8ff',
         });
     }
 

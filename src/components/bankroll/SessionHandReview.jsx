@@ -521,7 +521,7 @@ const styles = {
         alignItems: 'center',
         gap: 4,
         padding: '6px 10px',
-        background: 'rgba(34,197,94,0.15)',
+        background: 'rgba(56,189,248,0.15)',
         border: `2px solid ${METAL.success}`,
         borderRadius: 6,
         fontFamily: "'Rajdhani', sans-serif",

@@ -727,7 +727,7 @@ test('anti-regression Phase 6: 1:1 Club Arena semantic action button colors, Her
   assert.ok(rule2Match && rule2Match[0].includes('[data-action]'), 'training.css Rule 2 must exclude [data-action]');
   assert.match(worldCss, /\[data-action='fold'\][\s\S]{0,400}#ff4b52[\s\S]{0,120}#f00819/, 'Fold button must render Club Arena Red gradient inside #SMARTERDESIGN chrome');
   assert.match(worldCss, /\[data-action='call'\][\s\S]{0,400}#1aa2ff[\s\S]{0,120}#0879ef/, 'Check/Call button must render Club Arena Blue gradient inside #SMARTERDESIGN chrome');
-  assert.match(worldCss, /\[data-action='raise'\][\s\S]{0,400}#14df75[\s\S]{0,120}#00ad4e/, 'Bet/Raise button must render Club Arena Green gradient inside #SMARTERDESIGN chrome');
+  assert.match(worldCss, /\[data-action='raise'\][\s\S]{0,400}#8fa6be[\s\S]{0,120}#5f7690/, 'Bet/Raise button must render a chrome steel gradient, apart from the blue Check/Call, inside #SMARTERDESIGN chrome');
   assert.match(worldCss, /\[data-action='allin'\][\s\S]{0,400}#51c9ff[\s\S]{0,120}#0873ff/, 'All-In button must render Club Arena Electric-Cyan gradient inside #SMARTERDESIGN chrome');
 
   // 2. Daily Challenge poker action buttons must carry semantic data-action attributes before reveal

@@ -30,8 +30,8 @@
 }
 
 .glassAction[data-ink='green'] {
-  color: #c8ffd2;
-  text-shadow: 0 0 1cqw rgb(53 217 90 / 56%);
+  color: #ddf3fe;
+  text-shadow: 0 0 1cqw rgb(73 197 254 / 56%);
 }
 
 .glassAction[data-ink='red'] {

@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const DEAL_SCENARIOS = [
-  { scenario: '3 Players - You\'re Chip Leader', icon: '★', color: '#22c55e',
+  { scenario: '3 Players - You\'re Chip Leader', icon: '★', color: '#38bdf8',
     stacks: 'You: 500K | P2: 300K | P3: 200K',
     prizes: '1st: $5,000 | 2nd: $3,000 | 3rd: $2,000',
     icmEquity: 'You: $3,920 | P2: $3,450 | P3: $2,630',

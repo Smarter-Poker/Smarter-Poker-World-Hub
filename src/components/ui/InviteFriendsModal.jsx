@@ -277,7 +277,7 @@ export default function InviteFriendsModal({
                         }}>
                             {customUrl
                                 ? <span>{shareMsg}</span>
-                                : <>Earn <strong style={{ color: '#31A24C' }}>500 Diamonds</strong> For Every Friend, Once They Verify Phone And Email And Join The KINGS CLUB</>
+                                : <>Earn <strong style={{ color: '#1D9BF0' }}>500 Diamonds</strong> For Every Friend, Once They Verify Phone And Email And Join The KINGS CLUB</>
                             }
                         </p>
                     </div>
@@ -365,7 +365,7 @@ export default function InviteFriendsModal({
                         style={{
                             flex: 1,
                             padding: '14px 16px',
-                            background: copied ? '#31A24C' : 'rgba(255,255,255,0.06)',
+                            background: copied ? '#0369A1' : 'rgba(255,255,255,0.06)',
                             border: '1px solid rgba(255,255,255,0.1)',
                             borderRadius: 12,
                             color: '#fff',
@@ -378,7 +378,7 @@ export default function InviteFriendsModal({
                             gap: 8,
                             transition: 'all 0.3s',
                             boxShadow: copied
-                                ? '0 4px 16px rgba(49, 162, 76, 0.4)'
+                                ? '0 4px 16px rgba(29, 155, 240, 0.4)'
                                 : 'none',
                         }}
                     >
@@ -607,7 +607,7 @@ export default function InviteFriendsModal({
                                     <div key={c.id} onClick={() => { onOpenChat(c); onClose(); }} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', cursor: 'pointer', borderRadius: 6, transition: 'background 0.2s', ':hover': { background: 'rgba(255,255,255,0.05)' } }}>
                                         <div style={{ position: 'relative' }}>
                                             <img src={c.avatar || '/default-avatar.png'} style={{ width: 36, height: 36, borderRadius: '50%' }} alt="User avatar" />
-                                            {c.online && <div style={{ position: 'absolute', bottom: 0, right: 0, width: 10, height: 10, borderRadius: '50%', background: '#42B72A', border: '2px solid #18191A' }} />}
+                                            {c.online && <div style={{ position: 'absolute', bottom: 0, right: 0, width: 10, height: 10, borderRadius: '50%', background: '#1D9BF0', border: '2px solid #18191A' }} />}
                                         </div>
                                         <span style={{ fontSize: 13, fontWeight: 500, color: 'white' }}>{c.name}</span>
                                     </div>

@@ -1,7 +1,7 @@
 /* Daily Strategy Quiz - #SMARTERDESIGN console surface.
    One steel rim per surface (Club Arena chrome nine-slices), ink-navy fills,
    square corners, cobalt + white for the active category, white titles,
-   silver copy, ice (#86daff) emphasis. Green / red only for graded answers. */
+   silver copy, ice (#86daff) emphasis. Success ink and red only for graded answers. */
 
 .quiz {
   position: relative;
@@ -120,14 +120,14 @@
 .options button:disabled:not([data-correct], [data-incorrect]) { color: #a7b7c8 !important; }
 .options button[data-correct] {
   border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch !important;
-  background: linear-gradient(180deg, #0f5a3c, #083724 60%, #0b4a31) !important;
+  background: linear-gradient(180deg, #1c4f78, #142f4b 60%, #194163) !important;
 }
 .options button[data-incorrect] {
   background: linear-gradient(180deg, #5a1820, #33090f 60%, #4a1218) !important;
 }
 .optionHeading { display: flex; justify-content: space-between; gap: 12px; font: 700 16px/1.2 var(--font-rajdhani, 'Arial Narrow'), sans-serif; letter-spacing: 0.01em; }
 .optionHeading span:last-child { color: #bdd0e2; font: 650 13px/1.2 var(--font-inter, Inter), sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.options button[data-correct] .optionHeading span:last-child { color: #8ff0c8; }
+.options button[data-correct] .optionHeading span:last-child { color: #a9e2ff; }
 .options button[data-incorrect] .optionHeading span:last-child { color: #ffb3b9; }
 .explanation { margin-top: 6px; color: #dbe7f2; font-size: 13px; line-height: 1.45; }
 

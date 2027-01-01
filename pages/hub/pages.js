@@ -851,8 +851,8 @@ export default function PokerPagesPage() {
                     color: #E67E22;
                 }
                 .meta-tag.buyin {
-                    background: #E8F5E9;
-                    color: #2E7D32;
+                    background: #E3F4FC;
+                    color: #0070AB;
                 }
                 .meta-tag.established {
                     background: #F3E5F5;

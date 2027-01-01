@@ -83,16 +83,16 @@ export function buildVanguardEditorialPlateSvg(width = 1200, height = 800, seedI
     }
     for (let y = pad; y <= h - pad; y += step) {
         gridLines.push(
-            `<line x1="${pad}" y1="${y}" x2="${w - pad}" y2="${y}" stroke="#4fc1b3" stroke-opacity="0.07" stroke-width="1"/>`
+            `<line x1="${pad}" y1="${y}" x2="${w - pad}" y2="${y}" stroke="#62b6e4" stroke-opacity="0.07" stroke-width="1"/>`
         );
     }
 
     const accentBeams =
         variant % 2 === 0
-            ? `<polygon points="0,${h} ${Math.round(w * 0.42)},0 ${Math.round(w * 0.56)},0 ${Math.round(w * 0.14)},${h}" fill="#4fc1b3" fill-opacity="0.06"/>` +
+            ? `<polygon points="0,${h} ${Math.round(w * 0.42)},0 ${Math.round(w * 0.56)},0 ${Math.round(w * 0.14)},${h}" fill="#f4f8ff" fill-opacity="0.06"/>` +
               `<polygon points="${Math.round(w * 0.54)},${h} ${w},${Math.round(h * 0.18)} ${w},${Math.round(h * 0.38)} ${Math.round(w * 0.72)},${h}" fill="#60a5fa" fill-opacity="0.07"/>`
             : `<polygon points="0,0 ${Math.round(w * 0.36)},0 0,${Math.round(h * 0.58)}" fill="#60a5fa" fill-opacity="0.07"/>` +
-              `<polygon points="${w},${h} ${Math.round(w * 0.62)},${h} ${w},${Math.round(h * 0.42)}" fill="#4fc1b3" fill-opacity="0.07"/>`;
+              `<polygon points="${w},${h} ${Math.round(w * 0.62)},${h} ${w},${Math.round(h * 0.42)}" fill="#f4f8ff" fill-opacity="0.07"/>`;
 
     return [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`,
@@ -103,7 +103,7 @@ export function buildVanguardEditorialPlateSvg(width = 1200, height = 800, seedI
         `<stop offset="100%" stop-color="#05070a"/>`,
         `</linearGradient>`,
         `<linearGradient id="vp-acc" x1="0" y1="0" x2="1" y2="0">`,
-        `<stop offset="0%" stop-color="#4fc1b3"/>`,
+        `<stop offset="0%" stop-color="#62b6e4"/>`,
         `<stop offset="100%" stop-color="#60a5fa"/>`,
         `</linearGradient>`,
         `</defs>`,
@@ -112,7 +112,7 @@ export function buildVanguardEditorialPlateSvg(width = 1200, height = 800, seedI
         gridLines.join(''),
         `<rect x="0" y="0" width="${w}" height="${Math.max(6, Math.round(h * 0.01))}" fill="url(#vp-acc)"/>`,
         `<rect x="${pad}" y="${pad}" width="${w - pad * 2}" height="${h - pad * 2}" rx="14" fill="none" stroke="#9fb3c8" stroke-opacity="0.22" stroke-width="2"/>`,
-        `<circle cx="${cx}" cy="${cy}" r="${outerR}" fill="#0b1520" stroke="#4fc1b3" stroke-width="${Math.max(3, Math.round(unit * 0.005))}"/>`,
+        `<circle cx="${cx}" cy="${cy}" r="${outerR}" fill="#0b1520" stroke="#62b6e4" stroke-width="${Math.max(3, Math.round(unit * 0.005))}"/>`,
         `<circle cx="${cx}" cy="${cy}" r="${midR}" fill="none" stroke="#60a5fa" stroke-width="${Math.max(2, Math.round(unit * 0.003))}" stroke-dasharray="${Math.round(unit * 0.02)} ${Math.round(unit * 0.012)}"/>`,
         `<polygon points="${cx},${cy - diamondR} ${cx + Math.round(diamondR * 0.78)},${cy} ${cx},${cy + diamondR} ${cx - Math.round(diamondR * 0.78)},${cy}" fill="url(#vp-acc)"/>`,
         `<polygon points="${cx},${cy - innerDiamondR} ${cx + Math.round(innerDiamondR * 0.78)},${cy} ${cx},${cy + innerDiamondR} ${cx - Math.round(innerDiamondR * 0.78)},${cy}" fill="#05070a"/>`,

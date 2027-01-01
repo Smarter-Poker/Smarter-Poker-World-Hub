@@ -21,7 +21,7 @@ const POSITIONS = [
     advantage: 'Only BTN and blinds left. High chance of playing IP postflop. Great steal position.',
     disadvantage: 'BTN has position on you if they call. Blinds may defend wide vs your steals.',
     keyTip: 'The CO is where you start opening wide. Attack the blinds but respect 3-bets from BTN.' },
-  { pos: 'Button (BTN)', seats: '9-max: Seat 5', color: '#22c55e', icon: '★',
+  { pos: 'Button (BTN)', seats: '9-max: Seat 5', color: '#f4f8ff', icon: '★',
     openRange: '~40% (22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 97s+, 87s, A2o+, K8o+, Q9o+, JTo)',
     advantage: 'Best seat at the table. Always in position postflop (except vs BB). Maximum information advantage.',
     disadvantage: 'Blinds know you\'re stealing. Expect wider 3-bets.',
@@ -39,7 +39,7 @@ export default function PositionalAwareness() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         · Positional Awareness
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Every Seat Demands A Different Strategy.</p>
@@ -66,8 +66,8 @@ export default function PositionalAwareness() {
           <div style={{ fontSize: 12, color: pos.color }}>{pos.openRange}</div>
         </div>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Advantage</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Advantage</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{pos.advantage}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

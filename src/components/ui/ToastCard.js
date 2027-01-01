@@ -75,7 +75,7 @@ export default function ToastCard({ toast: t, removeToast, as: Wrapper = 'div', 
                 userSelect: 'none',
             }}
         >
-            <span style={{ fontSize: 20, fontWeight: 700, flexShrink: 0, color: t.type === 'success' ? '#10b981' : 'inherit' }}>{style.icon}</span>
+            <span style={{ fontSize: 20, fontWeight: 700, flexShrink: 0, color: t.type === 'success' ? '#38bdf8' : 'inherit' }}>{style.icon}</span>
             <span style={{ flex: 1, fontSize: 14, fontWeight: 600, lineHeight: 1.4 }}>
                 {t.type === 'success' ? toTitleCase(t.message) : t.message}
                 {isActionable && (

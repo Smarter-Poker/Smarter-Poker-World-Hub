@@ -87,7 +87,7 @@ const WORLDS: WorldCase[] = [
     id: 'training',
     label: 'Training Games',
     path: '/hub/training',
-    accent: '#22e67a',
+    accent: '#7cc9ff',
     primary: items([
       ['/hub/training', 'Library'],
       ['/hub/training/arena/cash-001?level=1', 'Play'],

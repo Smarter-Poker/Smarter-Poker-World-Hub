@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const SRP_SPOTS = [
-  { title: 'IP as PFR', icon: '◆', color: '#22c55e',
+  { title: 'IP as PFR', icon: '◆', color: '#38bdf8',
     situations: [
       { board: 'Dry (K72r)', cbet: '70-80%', size: '25-33%', note: 'Range bet small. You have massive range advantage.' },
       { board: 'Wet (JT8ss)', cbet: '40-50%', size: '55-75%', note: 'Selective + larger. Need to charge draws.' },
@@ -35,7 +35,7 @@ export default function SingleRaisedPotGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Single Raised Pot Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>SRPs Are 70%+ Of All Pots. Master These And You Master Poker.</p>

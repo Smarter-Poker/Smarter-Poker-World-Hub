@@ -30,19 +30,19 @@ export default function SmallBallStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #10b981)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0284c7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Small Ball Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Low-Variance, High-Frequency Poker - Win Many Small Pots With Controlled Risk.</p>
 
       {/* Sizing guide */}
       <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 12, marginBottom: 16 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#22c55e', marginBottom: 8 }}>Sizing Blueprint</div>
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 8 }}>Sizing Blueprint</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
           {SIZING_GUIDE.map((s, i) => (
-            <div key={i} style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
+            <div key={i} style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
               <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{s.street}</div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: '#22c55e' }}>{s.size}</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: '#38bdf8' }}>{s.size}</div>
               <div style={{ fontSize: 12, color: '#94a3b8' }}>{s.freq}</div>
             </div>
           ))}
@@ -54,8 +54,8 @@ export default function SmallBallStrategy() {
         {PRINCIPLES.map((p, i) => (
           <motion.div key={i} layout
             onClick={() => setExpandedIdx(expandedIdx === i ? null : i)}
-            style={{ background: expandedIdx === i ? 'rgba(34,197,94,0.08)' : 'rgba(0,0,0,0.2)',
-              borderRadius: 10, padding: 12, cursor: 'pointer', border: expandedIdx === i ? '1px solid rgba(34,197,94,0.3)' : '1px solid transparent' }}>
+            style={{ background: expandedIdx === i ? 'rgba(56,189,248,0.08)' : 'rgba(0,0,0,0.2)',
+              borderRadius: 10, padding: 12, cursor: 'pointer', border: expandedIdx === i ? '1px solid rgba(56,189,248,0.3)' : '1px solid transparent' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20 }}>{p.icon}</span>
               <div style={{ flex: 1 }}>
@@ -66,7 +66,7 @@ export default function SmallBallStrategy() {
             </div>
             {expandedIdx === i && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                style={{ marginTop: 8, padding: 8, background: 'rgba(34,197,94,0.06)', borderRadius: 6, fontSize: 12, color: '#cbd5e1', borderLeft: '3px solid #22c55e' }}>
+                style={{ marginTop: 8, padding: 8, background: 'rgba(56,189,248,0.06)', borderRadius: 6, fontSize: 12, color: '#cbd5e1', borderLeft: '3px solid #38bdf8' }}>
                  {p.example}
               </motion.div>
             )}

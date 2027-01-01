@@ -51,9 +51,9 @@ const NOTIFICATION_ICONS = {
 };
 
 const NOTIFICATION_COLORS = {
-  seat_available: '#10B981',
-  seat_called: '#10B981',
-  waitlist_called: '#10B981',
+  seat_available: '#F4F8FF',
+  seat_called: '#F4F8FF',
+  waitlist_called: '#F4F8FF',
   promotion: '#22D3EE',
   tournament: '#5AA9FF',
   tournament_starting: '#5AA9FF',
@@ -95,7 +95,7 @@ function NotificationCard({ notification, onMarkRead, onDelete, onNavigate }) {
                   className={
                     isWorldHub
                       ? 'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#0C55C0]/30 border border-[#86DAFF]/50 text-[#86DAFF]'
-                      : 'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]'
+                      : 'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#F4F8FF]/15 border border-[#F4F8FF]/40 text-[#F4F8FF]'
                   }
                 >
                   {sourceLabel}
@@ -142,7 +142,7 @@ function NotificationCard({ notification, onMarkRead, onDelete, onNavigate }) {
                   type="button"
                   onClick={() => onMarkRead?.(normalized)}
                   aria-label="Mark Notification As Read"
-                  className="min-h-[44px] min-w-[44px] p-2 text-[#9FB3C8] hover:text-[#10B981] hover:bg-[#10B981]/10 rounded-lg inline-flex items-center justify-center transition-colors"
+                  className="min-h-[44px] min-w-[44px] p-2 text-[#9FB3C8] hover:text-[#F4F8FF] hover:bg-[#F4F8FF]/10 rounded-lg inline-flex items-center justify-center transition-colors"
                   title="Mark As Read"
                 >
                   <Check className="w-4 h-4" />

@@ -13,7 +13,7 @@ import MicroTaskPartnerProfit from '../../src/components/admin/MicroTaskPartnerP
 import { adminFetch } from '../../src/lib/admin/adminClientFetch';
 
 function statusTone(health) {
-  if (health === 'ok') return '#10B981';
+  if (health === 'ok') return '#38BDF8';
   if (health === 'error') return '#EF4444';
   return '#AABCC4';
 }
@@ -235,7 +235,7 @@ export default function MicroTaskHealthPage() {
                           <td>{provider.lastRawCount}</td>
                           <td>{provider.lastGatedCount}</td>
                           <td>{provider.lastSyncAt || 'Never'}</td>
-                          <td style={{ color: warnings.length ? '#EF4444' : '#10B981' }}>
+                          <td style={{ color: warnings.length ? '#EF4444' : '#38BDF8' }}>
                             {warnings.length ? warnings.map((w) => w.detail).join('; ') : 'None'}
                           </td>
                           <td>{provider.lastError || ''}</td>
@@ -275,7 +275,7 @@ export default function MicroTaskHealthPage() {
                           <td>{row.conversion}%</td>
                           <td>{row.starts.toLocaleString()}</td>
                           <td>{(row.consolationRatio * 100).toFixed(1)}%</td>
-                          <td style={{ color: row.marginFlagged ? '#EF4444' : '#10B981' }}>{row.marginFlagged ? 'Over 20%' : 'Within 20%'}</td>
+                          <td style={{ color: row.marginFlagged ? '#EF4444' : '#38BDF8' }}>{row.marginFlagged ? 'Over 20%' : 'Within 20%'}</td>
                         </tr>
                       ))}
                     </tbody>

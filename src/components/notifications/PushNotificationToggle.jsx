@@ -388,7 +388,7 @@ function DevicePreferences({
     const blocked = permission === 'denied';
     const needsIosInstall = !supported && isIos() && !isIosStandalonePwa();
 
-    const dotClass = blocked ? 'bg-red-500' : subscribed ? 'bg-teal-400' : 'bg-gray-500';
+    const dotClass = blocked ? 'bg-red-500' : subscribed ? 'bg-sky-400' : 'bg-gray-500';
     const statusText = blocked
         ? 'Blocked in browser settings'
         : subscribed ? 'On for this device' : 'Off';
@@ -466,7 +466,7 @@ function DevicePreferences({
                     type="button"
                     onClick={handleTest}
                     disabled={testing}
-                    className="mt-4 rounded-lg border border-teal-500/40 bg-teal-500/10 px-4 py-2 text-sm font-medium text-teal-200 hover:bg-teal-500/20 disabled:opacity-50"
+                    className="mt-4 rounded-lg border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm font-medium text-sky-200 hover:bg-sky-500/20 disabled:opacity-50"
                 >
                     {testing ? 'Sending...' : 'Send Test Notification'}
                 </button>

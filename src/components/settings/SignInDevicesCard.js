@@ -162,7 +162,7 @@ export default function SignInDevicesCard({ onSignedOutEverywhere, openConfirm =
                                     </span>
                                 </div>
                                 {status && (
-                                    <span style={{ fontSize: 12, fontWeight: 600, color: device.signedIn ? '#31A24C' : 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap', marginLeft: 12 }}>
+                                    <span style={{ fontSize: 12, fontWeight: 600, color: device.signedIn ? '#1D9BF0' : 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap', marginLeft: 12 }}>
                                         {status}
                                     </span>
                                 )}
@@ -212,7 +212,7 @@ export default function SignInDevicesCard({ onSignedOutEverywhere, openConfirm =
             )}
 
             {feedback && (
-                <div role="status" style={{ marginTop: 10, fontSize: 13, color: feedback.type === 'success' ? '#31A24C' : DANGER }}>
+                <div role="status" style={{ marginTop: 10, fontSize: 13, color: feedback.type === 'success' ? '#1D9BF0' : DANGER }}>
                     {feedback.message}
                 </div>
             )}

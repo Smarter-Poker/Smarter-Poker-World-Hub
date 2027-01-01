@@ -3045,7 +3045,7 @@ export default function PersonalAssistantReviewPage() {
                   </div>
                   <div>
                     <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Final Pot &amp; Result</div>
-                    <strong style={{ color: '#86EFAC' }}>
+                    <strong style={{ color: '#F4F8FF' }}>
                       {formatChips(academyPrefillHand.finalPot)} Chips · {academyPrefillHand.heroLabel}
                     </strong>
                   </div>

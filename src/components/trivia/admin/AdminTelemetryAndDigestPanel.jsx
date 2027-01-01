@@ -92,7 +92,7 @@ function renderVerticalSpotCardDataUrl(questionRow, { revealAnswer = false } = {
     ctx.fillText(`${catLabel}  |  ${diffLabel}  |  ${accLabel}`, 128, 238);
 
     // Mode tag
-    ctx.fillStyle = revealAnswer ? '#4ade80' : '#86daff';
+    ctx.fillStyle = revealAnswer ? '#5b9dff' : '#86daff';
     ctx.font = '800 28px system-ui, -apple-system, sans-serif';
     ctx.fillText(revealAnswer ? 'Answer Reveal Slide' : 'Can You Find The Best Play?', 96, 336);
 
@@ -118,15 +118,15 @@ function renderVerticalSpotCardDataUrl(questionRow, { revealAnswer = false } = {
         const isCorrect = revealAnswer && idx === correctIndex;
         const boxHeight = 148;
         drawRoundedRect(ctx, 96, cursorY, width - 192, boxHeight, 22);
-        ctx.fillStyle = isCorrect ? 'rgba(74, 222, 128, 0.18)' : '#040d18';
+        ctx.fillStyle = isCorrect ? 'rgba(91, 157, 255, 0.18)' : '#040d18';
         ctx.fill();
         ctx.lineWidth = isCorrect ? 4 : 2;
-        ctx.strokeStyle = isCorrect ? '#4ade80' : '#445e77';
+        ctx.strokeStyle = isCorrect ? '#5b9dff' : '#445e77';
         ctx.stroke();
 
         // Option letter circle
         drawRoundedRect(ctx, 124, cursorY + 40, 68, 68, 16);
-        ctx.fillStyle = isCorrect ? '#4ade80' : '#0c55c0';
+        ctx.fillStyle = isCorrect ? '#5b9dff' : '#0c55c0';
         ctx.fill();
         ctx.fillStyle = isCorrect ? '#040d18' : '#f2f7ff';
         ctx.font = '800 34px system-ui, -apple-system, sans-serif';
@@ -142,7 +142,7 @@ function renderVerticalSpotCardDataUrl(questionRow, { revealAnswer = false } = {
         }
 
         if (revealAnswer && optionPcts[idx] !== undefined) {
-            ctx.fillStyle = isCorrect ? '#4ade80' : '#86daff';
+            ctx.fillStyle = isCorrect ? '#5b9dff' : '#86daff';
             ctx.font = '800 28px system-ui, -apple-system, sans-serif';
             ctx.fillText(`${optionPcts[idx]}%`, width - 210, cursorY + 84);
         }
@@ -617,7 +617,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
             </div>
 
             {obsCopyStatus ? (
-                <p role="status" aria-live="polite" style={{ margin: 0, color: '#4ade80', fontSize: '0.84rem', wordBreak: 'break-all' }}>
+                <p role="status" aria-live="polite" style={{ margin: 0, color: '#5b9dff', fontSize: '0.84rem', wordBreak: 'break-all' }}>
                     {obsCopyStatus}
                 </p>
             ) : null}
@@ -629,8 +629,8 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                     className="sd-panel"
                     style={{
                         padding: '10px 14px',
-                        borderColor: actionFeedback.kind === 'error' ? '#ff5b6e' : '#4ade80',
-                        color: actionFeedback.kind === 'error' ? '#ff5b6e' : '#4ade80',
+                        borderColor: actionFeedback.kind === 'error' ? '#ff5b6e' : '#5b9dff',
+                        color: actionFeedback.kind === 'error' ? '#ff5b6e' : '#5b9dff',
                         fontSize: '0.86rem',
                         fontWeight: 600,
                         display: 'flex',
@@ -790,7 +790,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
             </div>
 
             {exportStatus ? (
-                <p role="status" aria-live="polite" style={{ margin: 0, color: '#4ade80', fontSize: '0.86rem' }}>
+                <p role="status" aria-live="polite" style={{ margin: 0, color: '#5b9dff', fontSize: '0.86rem' }}>
                     {exportStatus}
                 </p>
             ) : null}
@@ -808,7 +808,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                 {`${slotSummary.matinee.settled}/${slotSummary.matinee.events} Settled | ${slotSummary.matinee.totalTickets} Tickets | ${slotSummary.matinee.totalPool.toLocaleString()} Pool`}
                             </div>
                         </div>
-                        <div className="sd-metric" style={{ padding: '14px', borderLeft: '3px solid #4ade80' }}>
+                        <div className="sd-metric" style={{ padding: '14px', borderLeft: '3px solid #5b9dff' }}>
                             <div style={{ fontSize: '12px', color: '#bdd0e2' }}>8:00 PM CT Nightly ({days}d)</div>
                             <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#f2f7ff', marginTop: '4px' }}>
                                 {slotSummary.nightly.avgHumans} Avg Humans
@@ -841,7 +841,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                     {digestRows.map((row) => (
                                         <tr key={row.tournamentId} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                                             <td style={{ padding: '10px', color: '#f2f7ff' }}>{row.localDate || 'TBD'}</td>
-                                            <td style={{ padding: '10px', fontWeight: 700, color: row.slotKey === 'matinee' ? '#86daff' : '#4ade80' }}>
+                                            <td style={{ padding: '10px', fontWeight: 700, color: row.slotKey === 'matinee' ? '#86daff' : '#5b9dff' }}>
                                                 {row.slotLabel}
                                             </td>
                                             <td style={{ padding: '10px', textAlign: 'right', color: '#f2f7ff', fontVariantNumeric: 'tabular-nums' }}>
@@ -850,10 +850,10 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                             <td style={{ padding: '10px', textAlign: 'right', color: '#86daff', fontVariantNumeric: 'tabular-nums' }}>
                                                 {row.seatTicketRedemptions.toLocaleString()}
                                             </td>
-                                            <td style={{ padding: '10px', color: row.lifecycleState === 'settled' ? '#4ade80' : '#bdd0e2' }}>
+                                            <td style={{ padding: '10px', color: row.lifecycleState === 'settled' ? '#5b9dff' : '#bdd0e2' }}>
                                                 {formatToken(row.lifecycleState, 'Scheduled')}
                                             </td>
-                                            <td style={{ padding: '10px', textAlign: 'right', color: '#4ade80', fontVariantNumeric: 'tabular-nums' }}>
+                                            <td style={{ padding: '10px', textAlign: 'right', color: '#5b9dff', fontVariantNumeric: 'tabular-nums' }}>
                                                 {row.prizePool.toLocaleString()}
                                             </td>
                                             <td style={{ padding: '10px', textAlign: 'right', color: '#bdd0e2', fontVariantNumeric: 'tabular-nums' }}>
@@ -910,9 +910,9 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                 fontSize: '12.5px',
                                 fontWeight: 700,
                                 cursor: 'pointer',
-                                border: '1px solid #4ade80',
-                                background: 'rgba(74, 222, 128, 0.14)',
-                                color: '#bbf7d0',
+                                border: '1px solid #5b9dff',
+                                background: 'rgba(91, 157, 255, 0.14)',
+                                color: '#c7dcff',
                             }}
                         >
                             {batchBusy ? 'Checking Mismatches...' : 'Batch Apply Human Mismatches (>=30 Human)'}
@@ -952,8 +952,8 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                             minHeight: '44px',
                                             padding: '6px 14px',
                                             borderRadius: '6px',
-                                            border: '1px solid #4ade80',
-                                            background: '#166534',
+                                            border: '1px solid #5b9dff',
+                                            background: '#075985',
                                             color: '#f2f7ff',
                                             fontWeight: 700,
                                             fontSize: '12.5px',
@@ -1022,7 +1022,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                                 </td>
                                                 <td style={{ padding: '10px', color: row.difficultyMismatched ? '#86daff' : '#bdd0e2' }}>
                                                     <div>{`Labeled: ${formatToken(row.labeledDifficulty)}`}</div>
-                                                    <div style={{ fontWeight: 700, color: row.difficultyMismatched ? '#4ade80' : '#bdd0e2' }}>
+                                                    <div style={{ fontWeight: 700, color: row.difficultyMismatched ? '#5b9dff' : '#bdd0e2' }}>
                                                         {`Empirical: ${formatToken(row.empiricalDifficulty)}`}
                                                     </div>
                                                 </td>
@@ -1058,7 +1058,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                                             </span>
                                                         ) : null}
                                                         {!row.reportSpike && !row.difficultyMismatched && row.deadDistractorCount === 0 ? (
-                                                            <span style={{ color: '#4ade80', fontSize: '12px', fontWeight: 700 }}>Calibrated</span>
+                                                            <span style={{ color: '#5b9dff', fontSize: '12px', fontWeight: 700 }}>Calibrated</span>
                                                         ) : null}
                                                     </div>
                                                 </td>
@@ -1075,8 +1075,8 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                                                     minHeight: '44px',
                                                                     padding: '6px 10px',
                                                                     fontSize: '12px',
-                                                                    border: '1px solid #4ade80',
-                                                                    color: '#4ade80',
+                                                                    border: '1px solid #5b9dff',
+                                                                    color: '#5b9dff',
                                                                 }}
                                                             >
                                                                 {applyStatus === 'busy'
@@ -1175,7 +1175,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                                 </div>
                                             </td>
                                             <td style={{ padding: '10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                                                <div style={{ fontWeight: 800, color: row.trustScore < 40 ? '#ff5b6e' : row.trustScore < 70 ? '#86daff' : '#4ade80' }}>
+                                                <div style={{ fontWeight: 800, color: row.trustScore < 40 ? '#ff5b6e' : row.trustScore < 70 ? '#86daff' : '#5b9dff' }}>
                                                     {`Trust ${row.trustScore}/100`}
                                                 </div>
                                                 <div style={{ fontSize: '12px', color: '#bdd0e2' }}>{`Risk ${row.riskScore}`}</div>

@@ -197,7 +197,7 @@ async function downloadSpoilerFreeSpotCardPng(item, categoryLabel = 'Poker Trivi
     });
 
     // Footer CTA
-    ctx.fillStyle = '#4ade80';
+    ctx.fillStyle = '#5b9dff';
     ctx.font = '700 34px system-ui, -apple-system, sans-serif';
     ctx.fillText("What's Your Play?  smarter.poker/hub/trivia", 130, height - 175);
 
@@ -626,7 +626,7 @@ export default function PostSettlementReviewDrawer({
                                                 const isCorrectOpt = optionIndex === item.correctIndex;
                                                 const isPickedOpt = optionIndex === item.selectedIndex;
                                                 const optInk = isCorrectOpt
-                                                    ? '#35d95a'
+                                                    ? '#49c5fe'
                                                     : isPickedOpt
                                                         ? '#ff5b6e'
                                                         : '#9aa5b3';
@@ -645,7 +645,7 @@ export default function PostSettlementReviewDrawer({
                                                             padding: '6px 8px',
                                                             borderRadius: '6px',
                                                             background: '#040d18',
-                                                            border: isCorrectOpt ? '1px solid #35d95a' : isPickedOpt ? '1px solid #f02849' : '1px solid #243951',
+                                                            border: isCorrectOpt ? '1px solid #49c5fe' : isPickedOpt ? '1px solid #f02849' : '1px solid #243951',
                                                             display: 'flex',
                                                             flexDirection: 'column',
                                                             gap: '4px',
@@ -684,7 +684,7 @@ export default function PostSettlementReviewDrawer({
                                                                         width: `${Math.max(2, clampedOptPct)}%`,
                                                                         height: '100%',
                                                                         borderRadius: '999px',
-                                                                        background: isCorrectOpt ? '#35d95a' : isPickedOpt ? '#ff5b6e' : '#1981ec',
+                                                                        background: isCorrectOpt ? '#49c5fe' : isPickedOpt ? '#ff5b6e' : '#1981ec',
                                                                     }}
                                                                 />
                                                             </div>
@@ -745,9 +745,9 @@ export default function PostSettlementReviewDrawer({
                                                         alignItems: 'center',
                                                         padding: '0 12px',
                                                         borderRadius: '6px',
-                                                        border: '1px solid #4ade80',
+                                                        border: '1px solid #5b9dff',
                                                         background: '#040d18',
-                                                        color: '#4ade80',
+                                                        color: '#5b9dff',
                                                         fontWeight: 700,
                                                         fontSize: '12px',
                                                     }}
@@ -768,7 +768,7 @@ export default function PostSettlementReviewDrawer({
                                                         style={{
                                                             minHeight: '44px',
                                                             padding: '0 10px',
-                                                            border: bookmarkedIdSet.has(item.questionId) ? '1px solid #4ade80' : '1px solid #445e77',
+                                                            border: bookmarkedIdSet.has(item.questionId) ? '1px solid #5b9dff' : '1px solid #445e77',
                                                             borderRadius: '6px',
                                                             background: '#040d18',
                                                             cursor: 'pointer',

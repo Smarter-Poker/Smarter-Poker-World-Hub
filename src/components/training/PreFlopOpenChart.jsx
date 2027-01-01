@@ -31,7 +31,7 @@ function PreFlopOpenChart() {
   const totalHands = 169;
   const pct = Math.round((count / totalHands) * 100);
 
-  const posColors = { UTG: '#ef4444', HJ: '#38bdf8', CO: '#84cc16', BTN: '#10b981', SB: '#3b82f6' };
+  const posColors = { UTG: '#ef4444', HJ: '#38bdf8', CO: '#f4f8ff', BTN: '#bdd0e2', SB: '#3b82f6' };
 
   try {
     return (

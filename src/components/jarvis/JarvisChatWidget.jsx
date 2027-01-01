@@ -93,7 +93,7 @@ export default function JarvisChatWidget({ user }) {
                         width: 14,
                         height: 14,
                         borderRadius: '50%',
-                        background: '#4CAF50',
+                        background: '#38A6EE',
                         border: '2px solid white',
                     }}
                 />

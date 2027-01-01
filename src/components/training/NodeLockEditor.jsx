@@ -123,7 +123,7 @@ function TreeNode({ node, depth, selectedNode, onSelect, locks, onToggleLock, on
         {/* EV */}
         {node.ev !== undefined && !isBoard && (
           <span style={{
-            color: node.ev >= 0 ? '#22c55e' : '#ef4444',
+            color: node.ev >= 0 ? '#38bdf8' : '#ef4444',
             fontSize: 12, fontWeight: 600, minWidth: 40, textAlign: 'right',
           }}>
             {node.ev >= 0 ? '+' : ''}{node.ev.toFixed(1)}
@@ -247,7 +247,7 @@ export default function NodeLockEditor() {
                         GTO: {selected.freq}% → Locked: {locks[selected.id].freq}%
                         <span style={{
                           marginLeft: 4,
-                          color: locks[selected.id].freq > selected.freq ? '#22c55e' : '#ef4444',
+                          color: locks[selected.id].freq > selected.freq ? '#38bdf8' : '#ef4444',
                         }}>
                           ({locks[selected.id].freq > selected.freq ? '+' : ''}{locks[selected.id].freq - selected.freq}%)
                         </span>
@@ -262,7 +262,7 @@ export default function NodeLockEditor() {
                         Expected Value
                       </div>
                       <div style={{
-                        color: selected.ev >= 0 ? '#22c55e' : '#ef4444',
+                        color: selected.ev >= 0 ? '#38bdf8' : '#ef4444',
                         fontSize: 20, fontWeight: 800,
                       }}>
                         {selected.ev >= 0 ? '+' : ''}{selected.ev.toFixed(2)} BB

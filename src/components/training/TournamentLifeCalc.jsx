@@ -46,7 +46,7 @@ function TournamentLifeCalc() {
 
     // Zone classification
     let zone, zoneColor;
-    if (mRatio > 20) { zone = 'Green Zone'; zoneColor = '#10b981'; }
+    if (mRatio > 20) { zone = 'Green Zone'; zoneColor = '#f4f8ff'; }
     else if (mRatio > 10) { zone = 'Yellow Zone'; zoneColor = '#38bdf8'; }
     else if (mRatio > 5) { zone = 'Orange Zone'; zoneColor = '#38bdf8'; }
     else if (mRatio > 2) { zone = 'Red Zone'; zoneColor = '#ef4444'; }
@@ -66,14 +66,14 @@ function TournamentLifeCalc() {
   try {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#22c55e' }}>Tournament Life Calculator</h3>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#8fa6be' }}>Tournament Life Calculator</h3>
 
         {/* Structure Selector */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
           {STRUCTURES.map((s, i) => (
             <button key={i} onClick={() => setStructIdx(i)} style={{
               padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: structIdx === i ? '#22c55e' : 'rgba(255,255,255,0.06)',
+              background: structIdx === i ? '#8fa6be' : 'rgba(255,255,255,0.06)',
               color: structIdx === i ? '#000' : 'rgba(255,255,255,0.7)', border: 'none',
             }}>{s.name}</button>
           ))}
@@ -83,12 +83,12 @@ function TournamentLifeCalc() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
           <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8 }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Hero Stack</div>
-            <input type="range" min={1000} max={200000} step={1000} value={heroStack} onChange={e => setHeroStack(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#22c55e' }} />
+            <input type="range" min={1000} max={200000} step={1000} value={heroStack} onChange={e => setHeroStack(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#8fa6be' }} />
             <div style={{ fontSize: 16, fontWeight: 700, color: '#fff', textAlign: 'center' }}>{heroStack.toLocaleString()} ({stats.bbStack} BB)</div>
           </div>
           <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8 }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Players Remaining</div>
-            <input type="range" min={2} max={structure.entries} step={1} value={playersLeft} onChange={e => setPlayersLeft(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#22c55e' }} />
+            <input type="range" min={2} max={structure.entries} step={1} value={playersLeft} onChange={e => setPlayersLeft(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#8fa6be' }} />
             <div style={{ fontSize: 16, fontWeight: 700, color: '#fff', textAlign: 'center' }}>{playersLeft} / {structure.entries}</div>
           </div>
         </div>
@@ -105,14 +105,14 @@ function TournamentLifeCalc() {
         {/* Stats Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 8, marginBottom: 16 }}>
           {[
-            { label: 'BB Stack', value: stats.bbStack, color: stats.bbStack > 30 ? '#10b981' : stats.bbStack > 15 ? '#86daff' : '#ef4444' },
+            { label: 'BB Stack', value: stats.bbStack, color: stats.bbStack > 30 ? '#f4f8ff' : stats.bbStack > 15 ? '#86daff' : '#ef4444' },
             { label: 'M-Ratio', value: stats.mRatio, color: stats.zoneColor },
-            { label: 'Chip Ratio', value: `${(stats.chipRatio * 100).toFixed(0)}%`, color: stats.chipRatio >= 1 ? '#10b981' : '#86daff' },
+            { label: 'Chip Ratio', value: `${(stats.chipRatio * 100).toFixed(0)}%`, color: stats.chipRatio >= 1 ? '#f4f8ff' : '#86daff' },
             { label: 'Field Done', value: `${stats.pctField.toFixed(0)}%`, color: '#86daff' },
             { label: 'ITM Prob', value: `${(stats.survivalToMoney * 100).toFixed(0)}%`, color: '#3b82f6' },
             { label: 'FT Prob', value: `${(stats.survivalToFT * 100).toFixed(0)}%`, color: '#86daff' },
-            { label: 'Exp Finish', value: `#${stats.expectedFinish}`, color: '#22c55e' },
-            { label: 'Proj ROI', value: `${stats.roi > 0 ? '+' : ''}${stats.roi}%`, color: stats.roi >= 0 ? '#10b981' : '#ef4444' },
+            { label: 'Exp Finish', value: `#${stats.expectedFinish}`, color: '#8fa6be' },
+            { label: 'Proj ROI', value: `${stats.roi > 0 ? '+' : ''}${stats.roi}%`, color: stats.roi >= 0 ? '#f4f8ff' : '#ef4444' },
           ].map(s => (
             <div key={s.label} style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 6, textAlign: 'center' }}>
               <div style={{ fontSize: 16, fontWeight: 800, color: s.color }}>{s.value}</div>
@@ -122,8 +122,8 @@ function TournamentLifeCalc() {
         </div>
 
         {/* Strategy */}
-        <div style={{ padding: 12, background: 'rgba(34,197,94,0.06)', borderRadius: 8, border: '1px solid rgba(34,197,94,0.12)' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e', marginBottom: 4 }}>Recommended Strategy</div>
+        <div style={{ padding: 12, background: 'rgba(143,166,190,0.06)', borderRadius: 8, border: '1px solid rgba(143,166,190,0.12)' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#8fa6be', marginBottom: 4 }}>Recommended Strategy</div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>{stats.strategy}</div>
         </div>
       </div>

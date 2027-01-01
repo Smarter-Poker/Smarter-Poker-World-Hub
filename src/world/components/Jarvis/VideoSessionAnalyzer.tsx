@@ -74,7 +74,7 @@ Please analyze:
 
     const getCategoryColor = (cat: VideoMoment['category']) => {
         switch (cat) {
-            case 'good': return '#4CAF50';
+            case 'good': return '#F4F8FF';
             case 'bad': return '#f44336';
             case 'question': return '#2196F3';
             case 'review': return '#86daff';

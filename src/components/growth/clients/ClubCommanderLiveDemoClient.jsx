@@ -435,7 +435,7 @@ export default function ClubCommanderLiveDemoClient({
           data-testid="personalized-live-floor-mirror"
           style={{
             background: '#071426',
-            border: '2px solid #10b981',
+            border: '2px solid #38bdf8',
             borderRadius: '16px',
             padding: '24px',
             display: 'grid',
@@ -450,9 +450,9 @@ export default function ClubCommanderLiveDemoClient({
                     display: 'inline-block',
                     padding: '5px 12px',
                     borderRadius: '999px',
-                    background: 'rgba(16, 185, 129, 0.18)',
-                    border: '1px solid #10b981',
-                    color: '#34d399',
+                    background: 'rgba(56, 189, 248, 0.18)',
+                    border: '1px solid #38bdf8',
+                    color: '#5cc8fb',
                     fontSize: '12px',
                     fontWeight: 900,
                     textTransform: 'uppercase',
@@ -522,7 +522,7 @@ export default function ClubCommanderLiveDemoClient({
               data-testid="preview-example-cost"
               style={{
                 background: '#050d1a',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
                 borderRadius: '12px',
                 padding: '12px 16px',
                 flex: '1 1 260px',
@@ -563,7 +563,7 @@ export default function ClubCommanderLiveDemoClient({
               </div>
             </div>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-              <span style={{ padding: '5px 10px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.16)', border: '1px solid #10b981', color: '#34d399', fontSize: '12px', fontWeight: 900 }}>
+              <span style={{ padding: '5px 10px', borderRadius: '8px', background: 'rgba(56, 189, 248, 0.16)', border: '1px solid #38bdf8', color: '#5cc8fb', fontSize: '12px', fontWeight: 900 }}>
                 {`${activePreviewDemand.activePlayers25Mi.toLocaleString()} Local Players (25 Mi)`}
               </span>
               <span style={{ padding: '5px 10px', borderRadius: '8px', background: 'rgba(56, 189, 248, 0.14)', border: '1px solid #38bdf8', color: '#7dd3fc', fontSize: '12px', fontWeight: 900 }}>
@@ -577,7 +577,7 @@ export default function ClubCommanderLiveDemoClient({
             data-testid="whale-video-preview-card"
             style={{
               background: 'linear-gradient(135deg, #050d1a 0%, #0a1b31 100%)',
-              border: '1px solid rgba(16, 185, 129, 0.42)',
+              border: '1px solid rgba(56, 189, 248, 0.42)',
               borderRadius: '14px',
               padding: '16px',
               display: 'grid',
@@ -586,7 +586,7 @@ export default function ClubCommanderLiveDemoClient({
           >
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
               <div>
-                <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                   {localizedPreview.whaleEyebrow}
                 </div>
                 <div style={{ fontSize: '16px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
@@ -626,15 +626,15 @@ export default function ClubCommanderLiveDemoClient({
                       textAlign: 'left',
                       padding: '10px 12px',
                       borderRadius: '10px',
-                      border: selected ? '1.5px solid #10b981' : '1px solid rgba(148, 184, 224, 0.24)',
-                      background: selected ? 'rgba(16, 185, 129, 0.14)' : '#071324',
+                      border: selected ? '1.5px solid #38bdf8' : '1px solid rgba(148, 184, 224, 0.24)',
+                      background: selected ? 'rgba(56, 189, 248, 0.14)' : '#071324',
                       color: '#f8fafc',
                       cursor: 'pointer',
                       display: 'grid',
                       gap: '4px',
                     }}
                   >
-                    <span style={{ fontSize: '11px', fontWeight: 900, color: selected ? '#34d399' : '#38bdf8' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 900, color: selected ? '#f4f8ff' : '#38bdf8' }}>
                       {`SCREEN ${reel.step}`}
                     </span>
                     <strong style={{ fontSize: '13px', color: '#f8fafc' }}>{reel.title}</strong>
@@ -711,7 +711,7 @@ export default function ClubCommanderLiveDemoClient({
                     <span style={{ fontWeight: 800, color: '#f8fafc' }}>
                       {`${entry.player} · ${entry.game}`}
                     </span>
-                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#34d399' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#5cc8fb' }}>
                       {entry.status}
                     </span>
                   </div>
@@ -723,7 +723,7 @@ export default function ClubCommanderLiveDemoClient({
               data-testid="preview-simulated-lobby-clock"
               style={{
                 background: '#050d1a',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
                 borderRadius: '12px',
                 padding: '16px',
                 display: 'flex',
@@ -733,7 +733,7 @@ export default function ClubCommanderLiveDemoClient({
                 gap: '8px',
               }}
             >
-              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 {`${activePreview.name} · 4K Smart TV Tournament Clock`}
               </div>
               <div style={{ fontSize: '38px', fontWeight: 900, color: '#38bdf8', fontVariantNumeric: 'tabular-nums' }}>
@@ -760,7 +760,7 @@ export default function ClubCommanderLiveDemoClient({
                 minHeight: '48px',
                 padding: '0 20px',
                 borderRadius: '11px',
-                background: '#10b981',
+                background: '#38bdf8',
                 color: '#04101d',
                 fontWeight: 900,
                 fontSize: '14.5px',
@@ -829,9 +829,9 @@ export default function ClubCommanderLiveDemoClient({
                 minHeight: '48px',
                 padding: '0 18px',
                 borderRadius: '11px',
-                border: '1px solid rgba(16, 185, 129, 0.5)',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
                 background: '#050d1a',
-                color: '#34d399',
+                color: '#5cc8fb',
                 fontWeight: 800,
                 fontSize: '14px',
                 cursor: 'pointer',
@@ -865,9 +865,9 @@ export default function ClubCommanderLiveDemoClient({
               gap: '8px',
               padding: '5px 12px',
               borderRadius: '999px',
-              background: 'rgba(16, 185, 129, 0.16)',
-              border: '1px solid rgba(16, 185, 129, 0.45)',
-              color: '#34d399',
+              background: 'rgba(56, 189, 248, 0.16)',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              color: '#5cc8fb',
               fontSize: '12px',
               fontWeight: 900,
               textTransform: 'uppercase',
@@ -917,12 +917,12 @@ export default function ClubCommanderLiveDemoClient({
           <div
             style={{
               background: '#050d1a',
-              border: '1px solid rgba(16, 185, 129, 0.4)',
+              border: '1px solid rgba(56, 189, 248, 0.4)',
               borderRadius: '12px',
               padding: '14px 16px',
             }}
           >
-            <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
               Running Cash Games
             </div>
             <div style={{ fontSize: '28px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
@@ -982,7 +982,7 @@ export default function ClubCommanderLiveDemoClient({
             <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
               Floor
             </div>
-            <div style={{ fontSize: '28px', fontWeight: 900, color: '#34d399', marginTop: '4px' }}>
+            <div style={{ fontSize: '28px', fontWeight: 900, color: '#5cc8fb', marginTop: '4px' }}>
               {`${telemetry.floorTablesCount} Floor Tables`}
             </div>
             <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
@@ -1011,7 +1011,7 @@ export default function ClubCommanderLiveDemoClient({
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <div>
-            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
               Setup Help · We Call Between 9 AM And 9 PM Central
             </div>
             <div style={{ fontSize: '16px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
@@ -1054,7 +1054,7 @@ export default function ClubCommanderLiveDemoClient({
                 padding: '0 16px',
                 borderRadius: '10px',
                 border: 'none',
-                background: '#10b981',
+                background: '#38bdf8',
                 color: '#04101d',
                 fontWeight: 900,
                 fontSize: '13.5px',
@@ -1074,9 +1074,9 @@ export default function ClubCommanderLiveDemoClient({
               style={{
                 padding: '12px 14px',
                 borderRadius: '10px',
-                background: 'rgba(16, 185, 129, 0.16)',
-                border: '1px solid #10b981',
-                color: '#34d399',
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1px solid #38bdf8',
+                color: '#5cc8fb',
                 fontSize: '13.5px',
                 fontWeight: 800,
               }}
@@ -1114,7 +1114,7 @@ export default function ClubCommanderLiveDemoClient({
                 <button
                   type="submit"
                   disabled={whisperBusy}
-                  style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#04101d', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
+                  style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#38bdf8', color: '#04101d', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
                 >
                   {whisperBusy ? 'Sending' : 'Ask Us To Call You'}
                 </button>
@@ -1136,9 +1136,9 @@ export default function ClubCommanderLiveDemoClient({
               style={{
                 padding: '12px 14px',
                 borderRadius: '10px',
-                background: 'rgba(16, 185, 129, 0.16)',
-                border: '1px solid #10b981',
-                color: '#34d399',
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1px solid #38bdf8',
+                color: '#5cc8fb',
                 fontSize: '13.5px',
                 fontWeight: 800,
               }}
@@ -1297,7 +1297,7 @@ export default function ClubCommanderLiveDemoClient({
         data-testid="club-jaqk-sample-login-card"
         style={{
           background: '#081526',
-          border: '1px solid rgba(16, 185, 129, 0.4)',
+          border: '1px solid rgba(56, 189, 248, 0.4)',
           borderRadius: '16px',
           padding: '22px',
           display: 'grid',
@@ -1306,7 +1306,7 @@ export default function ClubCommanderLiveDemoClient({
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
           <div>
-            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
               Manual Tablet Or Desktop Sign-In Option
             </div>
             <h2 style={{ margin: '4px 0 4px', fontSize: '20px', fontWeight: 900, color: '#f8fafc' }}>
@@ -1387,7 +1387,7 @@ export default function ClubCommanderLiveDemoClient({
                   padding: '0 14px',
                   borderRadius: '9px',
                   border: '1px solid rgba(56, 189, 248, 0.45)',
-                  background: copiedKey === cred.key ? '#10b981' : '#0c213b',
+                  background: copiedKey === cred.key ? '#38bdf8' : '#0c213b',
                   color: copiedKey === cred.key ? '#04101d' : '#f8fafc',
                   fontWeight: 800,
                   fontSize: '12.5px',

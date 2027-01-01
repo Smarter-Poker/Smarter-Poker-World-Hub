@@ -6,7 +6,7 @@ const HANDS = [
   { rank: 3, name: 'Four of a Kind', example: 'K♠ K♥ K♦ K♣ 7♠', probability: '0.024%', odds: '4,164:1', combos: 624, color: '#ef4444', description: 'Four cards same rank.' },
   { rank: 4, name: 'Full House', example: 'A♠ A♥ A♦ K♠ K♥', probability: '0.144%', odds: '693:1', combos: 3744, color: '#86daff', description: 'Three of a kind plus a pair.' },
   { rank: 5, name: 'Flush', example: 'A♣ J♣ 8♣ 6♣ 2♣', probability: '0.197%', odds: '508:1', combos: 5108, color: '#3b82f6', description: 'Five cards same suit, not sequential.' },
-  { rank: 6, name: 'Straight', example: 'T♠ 9♥ 8♣ 7♦ 6♠', probability: '0.392%', odds: '254:1', combos: 10200, color: '#10b981', description: 'Five sequential cards mixed suits.' },
+  { rank: 6, name: 'Straight', example: 'T♠ 9♥ 8♣ 7♦ 6♠', probability: '0.392%', odds: '254:1', combos: 10200, color: '#38bdf8', description: 'Five sequential cards mixed suits.' },
   { rank: 7, name: 'Three of a Kind', example: 'Q♠ Q♥ Q♦ 9♠ 4♣', probability: '2.11%', odds: '46.3:1', combos: 54912, color: '#86daff', description: 'Three cards same rank.' },
   { rank: 8, name: 'Two Pair', example: 'J♠ J♥ 5♣ 5♦ A♠', probability: '4.75%', odds: '20:1', combos: 123552, color: '#86daff', description: 'Two different pairs.' },
   { rank: 9, name: 'One Pair', example: 'A♠ A♥ K♣ 9♦ 4♠', probability: '42.3%', odds: '1.37:1', combos: 1098240, color: '#6b7280', description: 'Two cards same rank.' },

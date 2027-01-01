@@ -192,7 +192,7 @@ export default function BankrollProjection({ userId, currentBankroll = 0, bankro
                                 </div>
                                 <div style={styles.rangeLabel}>
                                     <span style={styles.rangeLabelTitle}>Expected</span>
-                                    <span style={{ color: '#22c55e', fontWeight: 700, fontSize: 20 }}>
+                                    <span style={{ color: '#38bdf8', fontWeight: 700, fontSize: 20 }}>
                                         {money(projection.projection.expected)}
                                     </span>
                                 </div>
@@ -210,7 +210,7 @@ export default function BankrollProjection({ userId, currentBankroll = 0, bankro
                             <span style={styles.gainLabel}>Expected Gain</span>
                             <span style={{
                                 ...styles.gainValue,
-                                color: projection.projection.expectedGain >= 0 ? '#22c55e' : '#ef4444'
+                                color: projection.projection.expectedGain >= 0 ? '#38bdf8' : '#ef4444'
                             }}>
                                 {signedMoney(projection.projection.expectedGain)}
                                 <span style={styles.gainPercent}>
@@ -444,7 +444,7 @@ const styles = {
     },
     rangeBar: {
         height: 12,
-        background: 'linear-gradient(90deg, #ef4444, #94e7ff, #22c55e, #2374e1)',
+        background: 'linear-gradient(90deg, #ef4444, #94e7ff, #38bdf8, #2374e1)',
         borderRadius: 6,
         marginBottom: 12,
     },
@@ -501,7 +501,7 @@ const styles = {
         display: 'block',
         fontSize: 18,
         fontWeight: 700,
-        color: '#22c55e',
+        color: '#38bdf8',
         marginBottom: 4,
     },
     probLabel: {

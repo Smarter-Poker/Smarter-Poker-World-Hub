@@ -317,7 +317,7 @@ export default function KingsClubAdOfferBanner() {
 
     const isTicket = statusData.offer.offerType === 'ticket35';
     const rewardTitle = isTicket ? '35 Free Tournament Ticket' : '25 Free Bankroll Builder Chips';
-    const accent = isTicket ? '#38bdf8' : '#10b981';
+    const accent = isTicket ? '#38bdf8' : '#f4f8ff';
 
     if (unlocked) {
         const playHref = unlocked.playUrl || (isTicket ? '/hub/club-arena/' : '/hub/club-arena/?welcome=chips');
@@ -328,10 +328,10 @@ export default function KingsClubAdOfferBanner() {
                 data-testid="kc-ad-offer-unlocked-banner"
                 style={{
                     width: '100%',
-                    background: 'linear-gradient(90deg, #064e3b 0%, #0b1322 100%)',
-                    borderBottom: '1px solid #10b981',
+                    background: 'linear-gradient(90deg, #0c4a6e 0%, #0b1322 100%)',
+                    borderBottom: '1px solid #38bdf8',
                     padding: '10px 14px',
-                    color: '#ecfdf5',
+                    color: '#f0f9ff',
                     fontSize: 13,
                     display: 'flex',
                     flexWrap: 'wrap',
@@ -345,8 +345,8 @@ export default function KingsClubAdOfferBanner() {
                 <a
                     href={playHref}
                     style={{
-                        background: '#10b981',
-                        color: '#052e16',
+                        background: '#38bdf8',
+                        color: '#082f49',
                         fontWeight: 800,
                         padding: '6px 12px',
                         borderRadius: 6,
@@ -376,7 +376,7 @@ export default function KingsClubAdOfferBanner() {
                     type="button"
                     onClick={handleDismiss}
                     aria-label="Close Banner"
-                    style={{ background: 'transparent', border: 0, color: '#a7f3d0', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
+                    style={{ background: 'transparent', border: 0, color: '#bae6fd', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
                 >
                     ×
                 </button>
@@ -402,7 +402,7 @@ export default function KingsClubAdOfferBanner() {
             <div style={{ maxWidth: 920, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                     <div>
-                        <span style={{ color: isTicket ? '#7dd3fc' : '#6ee7b7', fontWeight: 800 }}>
+                        <span style={{ color: isTicket ? '#7dd3fc' : '#f4f8ff', fontWeight: 800 }}>
                             {`Reserved In KINGS CLUB: ${rewardTitle}`}
                         </span>
                         <span style={{ color: '#cbd5e1', marginLeft: 8 }}>
@@ -597,7 +597,7 @@ export default function KingsClubAdOfferBanner() {
                     </div>
                 )}
                 {errMsg && <div style={{ color: '#fda4af', fontSize: 12, fontWeight: 600 }}>{errMsg}</div>}
-                {msg && <div style={{ color: '#6ee7b7', fontSize: 12, fontWeight: 600 }}>{msg}</div>}
+                {msg && <div style={{ color: '#a5dcfb', fontSize: 12, fontWeight: 600 }}>{msg}</div>}
             </div>
         </div>
     );

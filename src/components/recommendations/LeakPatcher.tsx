@@ -244,14 +244,14 @@ export function LeakPatcher({
     if (recommendations.length === 0) {
         return (
             <div style={{
-                background: 'linear-gradient(135deg, rgba(34,197,94,0.1), rgba(20,20,40,0.8))',
+                background: 'linear-gradient(135deg, rgba(56,189,248,0.1), rgba(20,20,40,0.8))',
                 borderRadius: '16px',
-                border: '1px solid rgba(34,197,94,0.3)',
+                border: '1px solid rgba(56,189,248,0.3)',
                 padding: '20px',
                 textAlign: 'center'
             }}>
                 <div style={{ fontSize: '32px', marginBottom: '8px' }}>✨</div>
-                <h3 style={{ fontSize: '16px', color: '#22c55e', margin: '0 0 8px' }}>
+                <h3 style={{ fontSize: '16px', color: '#38bdf8', margin: '0 0 8px' }}>
                     No Leaks Detected!
                 </h3>
                 <p style={{ fontSize: '12px', color: '#888', margin: 0 }}>
@@ -337,9 +337,9 @@ function RecommendationCard({ recommendation, onPlay }: RecommendationCardProps)
             icon: '⚠️'
         },
         tip: {
-            bg: 'rgba(34,197,94,0.1)',
-            border: 'rgba(34,197,94,0.3)',
-            color: '#22c55e',
+            bg: 'rgba(56,189,248,0.1)',
+            border: 'rgba(56,189,248,0.3)',
+            color: '#38bdf8',
             icon: '💡'
         }
     };

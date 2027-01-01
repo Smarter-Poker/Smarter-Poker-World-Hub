@@ -236,16 +236,16 @@ function buildVanguardFallbackSvg(width, height) {
       <stop offset="100%" stop-color="#081018"/>
     </linearGradient>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#4fc1b3"/>
+      <stop offset="0%" stop-color="#62b6e4"/>
       <stop offset="100%" stop-color="#60a5fa"/>
     </linearGradient>
   </defs>
   <rect width="${width}" height="${height}" fill="url(#bg)"/>
   <rect x="0" y="0" width="${width}" height="${Math.max(3, Math.round(4 * scale))}" fill="url(#accent)"/>
   <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="${Math.round(8 * scale)}" fill="none" stroke="#1e3448" stroke-width="2"/>
-  <circle cx="${cx}" cy="${cy - Math.round(6 * scale)}" r="${rOuter}" fill="#0d2230" stroke="#4fc1b3" stroke-width="${Math.max(2, Math.round(2.2 * scale))}"/>
+  <circle cx="${cx}" cy="${cy - Math.round(6 * scale)}" r="${rOuter}" fill="#0d2230" stroke="#62b6e4" stroke-width="${Math.max(2, Math.round(2.2 * scale))}"/>
   <circle cx="${cx}" cy="${cy - Math.round(6 * scale)}" r="${rInner}" fill="none" stroke="#60a5fa" stroke-width="${Math.max(1, Math.round(1.4 * scale))}" stroke-dasharray="${Math.max(3, Math.round(4 * scale))} ${Math.max(2, Math.round(3 * scale))}"/>
-  <polygon points="${cx},${cy - Math.round(6 * scale) - diamondHalf} ${cx + diamondHalf},${cy - Math.round(6 * scale)} ${cx},${cy - Math.round(6 * scale) + diamondHalf} ${cx - diamondHalf},${cy - Math.round(6 * scale)}" fill="#4fc1b3"/>
+  <polygon points="${cx},${cy - Math.round(6 * scale) - diamondHalf} ${cx + diamondHalf},${cy - Math.round(6 * scale)} ${cx},${cy - Math.round(6 * scale) + diamondHalf} ${cx - diamondHalf},${cy - Math.round(6 * scale)}" fill="#62b6e4"/>
   <polygon points="${cx},${cy - Math.round(6 * scale) - Math.round(diamondHalf * 0.52)} ${cx + Math.round(diamondHalf * 0.52)},${cy - Math.round(6 * scale)} ${cx},${cy - Math.round(6 * scale) + Math.round(diamondHalf * 0.52)} ${cx - Math.round(diamondHalf * 0.52)},${cy - Math.round(6 * scale)}" fill="#ffffff"/>
   <rect x="${cx - barW}" y="${cy + rOuter + Math.round(6 * scale)}" width="${barW * 2}" height="${barH}" rx="${Math.round(barH / 2)}" fill="url(#accent)" opacity="0.85"/>
 </svg>`;
@@ -259,7 +259,7 @@ function buildMastheadCrestSvg() {
       <stop offset="100%" stop-color="#09131d"/>
     </linearGradient>
     <linearGradient id="cacc" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#4fc1b3"/>
+      <stop offset="0%" stop-color="#62b6e4"/>
       <stop offset="100%" stop-color="#60a5fa"/>
     </linearGradient>
   </defs>

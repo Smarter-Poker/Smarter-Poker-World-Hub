@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const POSTFLOP_TOPICS = [
-  { title: 'Flop Play: Bet or Check?', icon: '◆', color: '#22c55e',
+  { title: 'Flop Play: Bet or Check?', icon: '◆', color: '#38bdf8',
     detail: 'In PLO, c-bet frequency is much lower than NLHE (~35% vs ~65%). Ranges are wider, and equity runs closer. Only bet when you have a clear advantage.',
     when_bet: 'Bet with: nut draws, sets, top two pair, wraps with backup equity. Bet 50-75% pot to charge draws.',
     when_check: 'Check with: bare overpairs, non-nut draws, marginal hands. PLO flops hit both ranges hard.' },
@@ -55,8 +55,8 @@ export default function PLOPostflopGuide() {
         <div style={{ fontSize: 16, fontWeight: 800, color: t.color, marginBottom: 8 }}>{t.icon} {t.title}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{t.detail}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>WHEN TO BET</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>WHEN TO BET</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{t.when_bet}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

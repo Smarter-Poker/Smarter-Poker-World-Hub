@@ -119,7 +119,7 @@ export default function ArenaTrustAndJarvisDrawer({
                 <strong>Pot:</strong> {prov.potBb ?? '--'} BB · <strong>Stack:</strong> {prov.effStackBb ?? '--'} BB · <strong>Rake:</strong> {prov.rakePct ?? 0}% (Cap {prov.rakeCapBb ?? 0} BB) · <strong>Node:</strong> {prov.nodePath || 'r:0'}
               </div>
               {prov.icmModelId && (
-                <div style={{ color: '#6ee7b7' }}>
+                <div style={{ color: '#a5dcfb' }}>
                   <strong>Verified ICM Snapshot:</strong> {prov.icmModelId}
                 </div>
               )}
@@ -187,7 +187,7 @@ export default function ArenaTrustAndJarvisDrawer({
           data-jarvis-why-drawer="true"
           style={{
             background: 'rgba(15, 23, 42, 0.94)',
-            border: '1px solid rgba(34, 197, 94, 0.45)',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
             borderRadius: 8,
             padding: 12,
             color: '#f8fafc',
@@ -196,7 +196,7 @@ export default function ArenaTrustAndJarvisDrawer({
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong style={{ fontSize: 13, color: '#6ee7b7' }}>Ask Jarvis: Deterministic Solver Reasoning</strong>
+            <strong style={{ fontSize: 13, color: '#a5dcfb' }}>Ask Jarvis: Deterministic Solver Reasoning</strong>
             <button
               type="button"
               onClick={onCloseJarvis}
@@ -240,8 +240,8 @@ export default function ArenaTrustAndJarvisDrawer({
                       <div
                         key={act.id}
                         style={{
-                          background: act.isBest ? 'rgba(34, 197, 94, 0.16)' : 'rgba(15, 23, 42, 0.75)',
-                          border: `1px solid ${act.isBest ? 'rgba(34, 197, 94, 0.55)' : 'rgba(148, 163, 184, 0.25)'}`,
+                          background: act.isBest ? 'rgba(56, 189, 248, 0.16)' : 'rgba(15, 23, 42, 0.75)',
+                          border: `1px solid ${act.isBest ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.25)'}`,
                           borderRadius: 6,
                           padding: '6px 8px',
                           fontSize: 12,
@@ -249,7 +249,7 @@ export default function ArenaTrustAndJarvisDrawer({
                       >
                         <div style={{ fontWeight: 700, color: '#f8fafc' }}>{act.label}</div>
                         <div style={{ color: '#cbd5e1' }}>Freq: {act.frequencyPct}%</div>
-                        <div style={{ color: act.isBest ? '#6ee7b7' : '#f87171', fontWeight: 600 }}>
+                        <div style={{ color: act.isBest ? '#a5dcfb' : '#f87171', fontWeight: 600 }}>
                           EV: {act.evBb >= 0 ? `+${act.evBb}` : act.evBb} BB ({act.evDeltaBb === 0 ? 'Best' : `${act.evDeltaBb} BB`})
                         </div>
                       </div>
@@ -274,7 +274,7 @@ export default function ArenaTrustAndJarvisDrawer({
                     Bluff-Catcher Indifference Boundary
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 12, color: '#e2e8f0' }}>
-                    <span>Pure Call: <strong style={{ color: '#6ee7b7' }}>{boundary.pureCallPct}%</strong></span>
+                    <span>Pure Call: <strong style={{ color: '#a5dcfb' }}>{boundary.pureCallPct}%</strong></span>
                     <span>0-EV Mixed Boundary: <strong style={{ color: '#38bdf8' }}>{boundary.indifferentMixedPct}%</strong></span>
                     <span>Pure Fold: <strong style={{ color: '#f87171' }}>{boundary.pureFoldPct}%</strong></span>
                     {boundary.raisePct > 0 && (

@@ -51,9 +51,9 @@ export default function RiverValueOwnedGuide() {
         <div style={{ fontSize: 14, fontWeight: 700, color: '#e2e8f0', marginBottom: 8 }}>{spot.hand}</div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
-          <div style={{ background: 'rgba(34,197,94,0.08)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
+          <div style={{ background: 'rgba(56,189,248,0.08)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Correct</div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#22c55e' }}>{spot.action}</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#38bdf8' }}>{spot.action}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.08)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Mistake</div>

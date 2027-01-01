@@ -205,7 +205,7 @@ export default function PokerPlayerTypeDetailPage({ archetype, allArchetypes = [
             <button
               type="button"
               onClick={() => handleCopyFactSheet('reddit', redditFactSheet)}
-              style={{ ...styles.crossBtnOutline, cursor: 'pointer', color: '#34d399', borderColor: 'rgba(52, 211, 153, 0.45)' }}
+              style={{ ...styles.crossBtnOutline, cursor: 'pointer', color: '#5cc8fb', borderColor: 'rgba(92, 200, 251, 0.45)' }}
             >
               {copiedCard === 'reddit' ? 'Copied Reddit Markdown!' : 'Copy Reddit / Forum Markdown'}
             </button>
@@ -393,9 +393,9 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: {
     fontSize: 'clamp(25px, 3.5vw, 35px)',
@@ -424,7 +424,7 @@ const styles = {
   },
   metricLabel: { fontSize: 12, color: '#bdd0e2', fontWeight: 600, marginBottom: 6 },
   metricValueCyan: { fontSize: 18, fontWeight: 800, color: '#38bdf8' },
-  metricValueEmerald: { fontSize: 18, fontWeight: 800, color: '#34d399' },
+  metricValueEmerald: { fontSize: 18, fontWeight: 800, color: '#5cc8fb' },
   quickCrossLinks: { display: 'flex', flexWrap: 'wrap', gap: 10 },
   crossBtnCyan: {
     padding: '9px 15px',
@@ -438,7 +438,7 @@ const styles = {
   crossBtnEmerald: {
     padding: '9px 15px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#071321',
     fontWeight: 700,
     fontSize: 13,
@@ -486,7 +486,7 @@ const styles = {
     display: 'inline-block',
     fontSize: 11,
     fontWeight: 800,
-    color: '#34d399',
+    color: '#5cc8fb',
     letterSpacing: '0.05em',
   },
   bulletList: { margin: 0, paddingLeft: 18, display: 'grid', gap: 10 },

@@ -211,9 +211,9 @@ function GtoMiniTryout() {
             style={{
               fontSize: 14,
               fontWeight: 800,
-              color: '#22C55E',
+              color: '#38BDF8',
               background: '#040d18',
-              border: '1px solid rgba(34,197,94,0.45)',
+              border: '1px solid rgba(56,189,248,0.45)',
               padding: '10px 12px',
               minHeight: 44,
               display: 'inline-flex',
@@ -255,7 +255,7 @@ function GtoMiniTryout() {
                 background: '#040d18',
                 border: picked
                   ? isCorrect
-                    ? '1px solid #22C55E'
+                    ? '1px solid #38BDF8'
                     : '1px solid #EF4444'
                   : '1px solid rgba(148,184,224,0.28)',
                 padding: 16,
@@ -277,13 +277,13 @@ function GtoMiniTryout() {
                       onClick={() => setAnswers((prev) => ({ ...prev, [spot.id]: opt.id }))}
                       style={{
                         background: best
-                          ? '#22C55E'
+                          ? '#38BDF8'
                           : selected
                             ? '#EF4444'
                             : '#0a1a2b',
                         color: best || selected ? '#040d18' : '#e2e8f0',
                         border: best
-                          ? '1px solid #22C55E'
+                          ? '1px solid #F4F8FF'
                           : selected
                             ? '1px solid #EF4444'
                             : '1px solid rgba(56,189,248,0.45)',
@@ -302,7 +302,7 @@ function GtoMiniTryout() {
               <div aria-live="polite">
                 {picked ? (
                   <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(148,184,224,0.2)' }}>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: isCorrect ? '#22C55E' : '#EF4444', marginBottom: 4 }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: isCorrect ? '#38BDF8' : '#EF4444', marginBottom: 4 }}>
                       {isCorrect ? 'Solver Approved Line' : 'Leak Detected - Review Solver Line'}
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#38BDF8', marginBottom: 4 }}>
@@ -391,9 +391,9 @@ function PreflopMiniTryout() {
             style={{
               fontSize: 14,
               fontWeight: 800,
-              color: '#22C55E',
+              color: '#38BDF8',
               background: '#040d18',
-              border: '1px solid rgba(34,197,94,0.45)',
+              border: '1px solid rgba(56,189,248,0.45)',
               padding: '10px 12px',
               minHeight: 44,
               display: 'inline-flex',
@@ -453,7 +453,7 @@ function PreflopMiniTryout() {
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12, color: '#cbd5e1', marginBottom: 8 }}>
             <span><strong style={{ color: '#00D4FF' }}>Cyan Box:</strong> Quizzed Spot Hand (A5s, KJs, 97s)</span>
-            <span><strong style={{ color: '#22C55E' }}>Green Cell:</strong> Core 6-Max UTG RFI Baseline</span>
+            <span><strong style={{ color: '#38BDF8' }}>Blue Cell:</strong> Core 6-Max UTG RFI Baseline</span>
             <span><strong style={{ color: '#64748b' }}>Dark Cell:</strong> Fold / Situational Defense</span>
           </div>
           <div
@@ -484,17 +484,17 @@ function PreflopMiniTryout() {
                       background: isQuizHand
                         ? '#00D4FF'
                         : isUtgCore
-                          ? 'rgba(34,197,94,0.22)'
+                          ? 'rgba(244,248,255,0.22)'
                           : '#0a1a2b',
                       color: isQuizHand
                         ? '#040d18'
                         : isUtgCore
-                          ? '#86efac'
+                          ? '#bae6fd'
                           : '#64748b',
                       border: isQuizHand
                         ? '1px solid #f8fafc'
                         : isUtgCore
-                          ? '1px solid rgba(34,197,94,0.4)'
+                          ? '1px solid rgba(56,189,248,0.4)'
                           : '1px solid rgba(148,163,184,0.14)',
                     }}
                   >
@@ -518,7 +518,7 @@ function PreflopMiniTryout() {
                 background: '#040d18',
                 border: picked
                   ? isCorrect
-                    ? '1px solid #22C55E'
+                    ? '1px solid #38BDF8'
                     : '1px solid #EF4444'
                   : '1px solid rgba(148,184,224,0.28)',
                 padding: 16,
@@ -540,13 +540,13 @@ function PreflopMiniTryout() {
                       onClick={() => setAnswers((prev) => ({ ...prev, [spot.id]: opt.id }))}
                       style={{
                         background: best
-                          ? '#22C55E'
+                          ? '#38BDF8'
                           : selected
                             ? '#EF4444'
                             : '#0a1a2b',
                         color: best || selected ? '#040d18' : '#e2e8f0',
                         border: best
-                          ? '1px solid #22C55E'
+                          ? '1px solid #F4F8FF'
                           : selected
                             ? '1px solid #EF4444'
                             : '1px solid rgba(56,189,248,0.45)',
@@ -565,7 +565,7 @@ function PreflopMiniTryout() {
               <div aria-live="polite">
                 {picked ? (
                   <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(148,184,224,0.2)' }}>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: isCorrect ? '#22C55E' : '#EF4444', marginBottom: 4 }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: isCorrect ? '#38BDF8' : '#EF4444', marginBottom: 4 }}>
                       {isCorrect ? 'Preflop Chart Match' : 'Chart Deviation - Review GTO Baseline'}
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#38BDF8', marginBottom: 4 }}>
@@ -800,7 +800,7 @@ function PloMiniTryout() {
           <div
             style={{
               background: '#040d18',
-              border: '1px solid rgba(34,197,94,0.45)',
+              border: '1px solid rgba(56,189,248,0.45)',
               padding: 16,
               marginBottom: 16,
             }}
@@ -823,7 +823,7 @@ function PloMiniTryout() {
               </div>
               <div>
                 <div style={{ fontSize: 11, color: '#94a3b8', textTransform: 'uppercase' }}>Nut-Flush Blocker</div>
-                <div style={{ fontSize: 15, fontWeight: 800, color: analysis.hasNutFlushBlocker ? '#22C55E' : '#94a3b8' }}>
+                <div style={{ fontSize: 15, fontWeight: 800, color: analysis.hasNutFlushBlocker ? '#38BDF8' : '#94a3b8' }}>
                   {analysis.hasNutFlushBlocker ? 'Yes (Active)' : 'No'}
                 </div>
               </div>
@@ -834,7 +834,7 @@ function PloMiniTryout() {
                 </div>
               </div>
             </div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#22C55E', marginBottom: 4 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#38BDF8', marginBottom: 4 }}>
               Hand Class: {toTitleCase(analysis.bucketLabel)}
             </div>
             <p style={{ fontSize: 13, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>{noteLabel}</p>
@@ -1019,7 +1019,7 @@ function PkoMiniTryout() {
         aria-live="polite"
         style={{
           background: '#040d18',
-          border: result.coversVillain ? '1px solid #22C55E' : '1px solid #EF4444',
+          border: result.coversVillain ? '1px solid #38BDF8' : '1px solid #EF4444',
           padding: 16,
           marginBottom: 16,
         }}
@@ -1034,7 +1034,7 @@ function PkoMiniTryout() {
         >
           <div>
             <div style={{ fontSize: 11, color: '#94a3b8', textTransform: 'uppercase' }}>Covering Status</div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: result.coversVillain ? '#22C55E' : '#EF4444' }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: result.coversVillain ? '#38BDF8' : '#EF4444' }}>
               {result.coversVillain ? 'Hero Covers Villain' : 'Covered By Villain'}
             </div>
           </div>
@@ -1052,7 +1052,7 @@ function PkoMiniTryout() {
           </div>
           <div>
             <div style={{ fontSize: 11, color: '#94a3b8', textTransform: 'uppercase' }}>Calling-Equity Discount</div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: result.coversVillain ? '#22C55E' : '#EF4444' }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: result.coversVillain ? '#38BDF8' : '#EF4444' }}>
               {result.coversVillain
                 ? `-${result.oddsDiscountPct} Points Of Required Equity`
                 : 'Uncovered - 0% Bounty Discount'}

@@ -979,7 +979,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
 
   const qualityColor =
     connectionQuality === 'excellent' || connectionQuality === 'good'
-      ? '#42B72A'
+      ? '#1D9BF0'
       : connectionQuality === 'poor'
         ? '#86daff'
         : '#FA383E';
@@ -1513,7 +1513,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
                 position: 'absolute',
                 top: 60,
                 left: 12,
-                background: 'rgba(0,200,100,0.9)',
+                background: 'rgba(3,105,161,0.9)',
                 color: 'white',
                 padding: '6px 16px',
                 borderRadius: 20,
@@ -1574,7 +1574,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
                       : 'Tap to start recording the last 60s of this stream so you can clip it.'
                   }
                   style={{
-                    background: clipBufferArmed ? 'rgba(0,160,80,0.85)' : 'rgba(0,0,0,0.6)',
+                    background: clipBufferArmed ? 'rgba(3,105,161,0.85)' : 'rgba(0,0,0,0.6)',
                     border: 'none',
                     color: 'white',
                     padding: '6px 12px',

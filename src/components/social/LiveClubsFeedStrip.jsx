@@ -177,8 +177,8 @@ export default function LiveClubsFeedStrip() {
                 width: 9,
                 height: 9,
                 borderRadius: '50%',
-                background: '#22C55E',
-                boxShadow: '0 0 8px rgba(34, 197, 94, 0.8)',
+                background: '#38BDF8',
+                boxShadow: '0 0 8px rgba(56, 189, 248, 0.8)',
                 display: 'inline-block',
                 flexShrink: 0,
               }}
@@ -250,7 +250,7 @@ export default function LiveClubsFeedStrip() {
                 style={{
                   flex: '0 0 264px',
                   background: '#1E293B',
-                  border: tablesRunning > 0 ? '1px solid rgba(34, 197, 94, 0.45)' : '1px solid #334155',
+                  border: tablesRunning > 0 ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid #334155',
                   borderRadius: 12,
                   padding: 12,
                   display: 'flex',
@@ -336,8 +336,8 @@ export default function LiveClubsFeedStrip() {
                         fontSize: 10,
                         fontWeight: 800,
                         whiteSpace: 'nowrap',
-                        background: tablesRunning > 0 ? 'rgba(34, 197, 94, 0.18)' : totalWaiting > 0 ? 'rgba(34, 211, 238, 0.18)' : '#0F172A',
-                        color: tablesRunning > 0 ? '#34D399' : totalWaiting > 0 ? '#22D3EE' : '#94A3B8',
+                        background: tablesRunning > 0 ? 'rgba(244, 248, 255, 0.18)' : totalWaiting > 0 ? 'rgba(34, 211, 238, 0.18)' : '#0F172A',
+                        color: tablesRunning > 0 ? '#F4F8FF' : totalWaiting > 0 ? '#22D3EE' : '#94A3B8',
                       }}
                     >
                       {tablesRunning > 0
@@ -370,7 +370,7 @@ export default function LiveClubsFeedStrip() {
                     </div>
                     <div>
                       <div style={{ fontSize: 10, color: '#94A3B8', fontWeight: 600 }}>Open</div>
-                      <div style={{ fontSize: 13, fontWeight: 800, color: openSeats > 0 ? '#34D399' : '#CBD5E1' }}>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: openSeats > 0 ? '#5CC8FB' : '#CBD5E1' }}>
                         {openSeats}
                       </div>
                     </div>

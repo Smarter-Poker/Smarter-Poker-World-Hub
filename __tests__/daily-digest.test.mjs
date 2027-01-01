@@ -1411,7 +1411,7 @@ test('all-fixed attention card renders green resolved styling without screaming 
     const html = buildHtml(digest);
     assert.ok(html.includes('Needs Your Attention (1)'));
     assert.ok(html.includes('Resolved / Verified (1)'));
-    assert.ok(html.includes('background:#0d1a12'));
+    assert.ok(html.includes('background:#0f1722'));
     assert.ok(!html.includes('Still Open'));
 });
 

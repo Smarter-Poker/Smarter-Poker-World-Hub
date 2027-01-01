@@ -45,7 +45,7 @@ const CATEGORY_META = {
   CASH: {
     title: 'Cash Games',
     Icon: DollarSign,
-    accent: '#62e9a6',
+    accent: '#f4f8ff',
     description: 'Practice pot math and study specific flop decisions from solved hands.',
   },
   SPINS: {

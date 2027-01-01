@@ -183,7 +183,7 @@ export default function TournamentCalendar({ bankrollTotal = 0, displayEUR = fal
                 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                         <div style={{ fontSize: 12, fontWeight: 800, color: '#e2e8f0' }}>Budget Planner - {plan.length} {plan.length === 1 ? 'Event' : 'Events'}</div>
-                        <div style={{ fontSize: 14, fontWeight: 900, color: budgetHealth >= 100 ? '#4ade80' : budgetHealth >= 50 ? '#94e7ff' : '#f45142' }}>
+                        <div style={{ fontSize: 14, fontWeight: 900, color: budgetHealth >= 100 ? '#f4f8ff' : budgetHealth >= 50 ? '#94e7ff' : '#f45142' }}>
                             {formatCurrency(totalBudgetNeeded, displayEUR)} Needed
                         </div>
                     </div>
@@ -192,7 +192,7 @@ export default function TournamentCalendar({ bankrollTotal = 0, displayEUR = fal
                             initial={{ width: 0 }} animate={{ width: `${Math.min(budgetHealth, 100)}%` }}
                             style={{
                                 height: '100%', borderRadius: 3,
-                                background: budgetHealth >= 100 ? 'linear-gradient(90deg, #22c55e, #4ade80)' :
+                                background: budgetHealth >= 100 ? 'linear-gradient(90deg, #f4f8ff, #f5f9ff)' :
                                     budgetHealth >= 50 ? 'linear-gradient(90deg, #61d0e8, #94e7ff)' :
                                         'linear-gradient(90deg, #ef4444, #f87171)',
                             }}
@@ -355,7 +355,7 @@ export default function TournamentCalendar({ bankrollTotal = 0, displayEUR = fal
                         {selectedEvent.guaranteed && (
                             <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px 14px', borderRadius: 10 }}>
                                 <div style={{ fontSize: 12, color: '#9aaec3', fontWeight: 800 }}>Guaranteed</div>
-                                <div style={{ fontSize: 13, fontWeight: 800, color: '#4ade80', marginTop: 4 }}>{selectedEvent.guaranteedAmount != null ? formatCurrencyCompact(selectedEvent.guaranteedAmount, displayEUR) : selectedEvent.guaranteed}</div>
+                                <div style={{ fontSize: 13, fontWeight: 800, color: '#7dd3fc', marginTop: 4 }}>{selectedEvent.guaranteedAmount != null ? formatCurrencyCompact(selectedEvent.guaranteedAmount, displayEUR) : selectedEvent.guaranteed}</div>
                             </div>
                         )}
                         {selectedEvent.eventCount && (

@@ -364,7 +364,7 @@ export function LinkedClubsAndPromoPrefsSection() {
             data-testid="promo-prefs-status"
             className={`rounded-xl p-3 border text-xs font-bold flex items-center gap-2 ${
               statusBanner.kind === 'success'
-                ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                ? 'bg-[#38BDF8]/15 border-[#38BDF8]/50 text-[#38BDF8]'
                 : 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
             }`}
           >
@@ -656,7 +656,7 @@ export default function PlayerProfilePage() {
                 <Star className="w-5 h-5 text-[#22D3EE] fill-[#22D3EE]" />
                 <span>{stats.memberLevel} Member</span>
                 {stats.compBalance > 0 && (
-                  <span className="ml-2 px-2 py-0.5 bg-[#10B981] text-white text-xs rounded font-bold">
+                  <span className="ml-2 px-2 py-0.5 bg-[#0369A1] text-white text-xs rounded font-bold">
                     ${stats.compBalance} Comps
                   </span>
                 )}
@@ -689,7 +689,7 @@ export default function PlayerProfilePage() {
                 icon={Clock}
                 label="Hours Played"
                 value={`${stats?.totalHours || 0}h`}
-                color="#10B981"
+                color="#38BDF8"
               />
               <StatCard
                 icon={DollarSign}

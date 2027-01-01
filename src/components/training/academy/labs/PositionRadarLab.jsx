@@ -834,9 +834,9 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
                     padding: 10px 14px;
                     margin-bottom: 12px;
                     border-radius: 8px;
-                    background: rgba(74, 222, 128, 0.12);
-                    border: 1px solid rgba(74, 222, 128, 0.4);
-                    color: #4ADE80;
+                    background: rgba(125, 211, 252, 0.12);
+                    border: 1px solid rgba(125, 211, 252, 0.4);
+                    color: #7DD3FC;
                     font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
@@ -903,11 +903,11 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
                     opacity: 0.42;
                 }
                 .pr-seat-btn.correct {
-                    border-color: #4ADE80;
-                    background: rgba(20, 83, 45, 0.9);
-                    color: #4ADE80;
+                    border-color: #7DD3FC;
+                    background: rgba(12, 74, 110, 0.9);
+                    color: #7DD3FC;
                     opacity: 1;
-                    box-shadow: 0 0 18px rgba(74, 222, 128, 0.45);
+                    box-shadow: 0 0 18px rgba(125, 211, 252, 0.45);
                 }
                 .pr-seat-btn.wrong {
                     border-color: #F87171;
@@ -982,9 +982,9 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
                     background: #18233C;
                 }
                 .pr-blitz-opt.correct {
-                    border-color: #4ADE80;
-                    background: rgba(74, 222, 128, 0.16);
-                    color: #4ADE80;
+                    border-color: #7DD3FC;
+                    background: rgba(125, 211, 252, 0.16);
+                    color: #7DD3FC;
                 }
                 .pr-blitz-opt.wrong {
                     border-color: #F87171;
@@ -998,7 +998,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
                     padding: 14px;
                 }
                 .pr-feedback.ok {
-                    border-color: rgba(74, 222, 128, 0.5);
+                    border-color: rgba(125, 211, 252, 0.5);
                 }
                 .pr-feedback.bad {
                     border-color: rgba(248, 113, 113, 0.5);
@@ -1049,7 +1049,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
                     </span>
                     {isBlitz && (
                         <span className="pr-stat-pill">
-                            <Award size={14} color="#4ADE80" />
+                            <Award size={14} color="#7DD3FC" />
                             {scoreOwner ? 'Personal Best' : 'Device Best'} {personalBestStreak}
                         </span>
                     )}
@@ -1286,7 +1286,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
                             gap: 8,
                             fontWeight: 700,
                             fontSize: '0.94rem',
-                            color: isCorrect ? '#4ADE80' : '#F87171',
+                            color: isCorrect ? '#7DD3FC' : '#F87171',
                             marginBottom: 6,
                         }}
                     >

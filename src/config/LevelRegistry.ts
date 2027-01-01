@@ -96,7 +96,7 @@ export const LEVEL_REGISTRY: Record<number, LevelDefinition> = {
         evToleranceBB: 0.50, timeLimitSeconds: 30,
         scenarioTypes: ['PREFLOP_RANGES', 'POSTFLOP_DECISION', 'BOARD_TEXTURE', 'SIZING_LOGIC', 'POSITION_BATTLE'], scenarioComplexity: 1,
         xpMultiplier: 1.0, diamondMultiplier: 1.0,
-        accentColor: '#4ADE80', glowIntensity: 0.3, unlockAnimation: 'fade_in',
+        accentColor: '#F4F8FF', glowIntensity: 0.3, unlockAnimation: 'fade_in',
     },
     2: {
         id: 2, name: 'Opening Ranges', tier: 'BEGINNER',
@@ -105,7 +105,7 @@ export const LEVEL_REGISTRY: Record<number, LevelDefinition> = {
         evToleranceBB: 0.40, timeLimitSeconds: 25,
         scenarioTypes: ['PREFLOP_RANGES', 'POSTFLOP_DECISION', 'BOARD_TEXTURE', 'SIZING_LOGIC', 'POSITION_BATTLE'], scenarioComplexity: 2,
         xpMultiplier: 1.1, diamondMultiplier: 1.0,
-        accentColor: '#34D399', glowIntensity: 0.35, unlockAnimation: 'slide_up',
+        accentColor: '#8FA6BE', glowIntensity: 0.35, unlockAnimation: 'slide_up',
     },
 
     // STANDARD (Levels 3-4)

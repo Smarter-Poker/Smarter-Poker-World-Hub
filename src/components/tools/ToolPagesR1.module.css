@@ -32,9 +32,9 @@
   flex: 1 1 100%;
 }
 .actionGrid > :global(.sd-button) { display: flex; align-items: center; justify-content: center; padding-inline: 12px; font-size: 0.92rem; }
-.actionGrid > [data-state='done'] { color: #dfffe6; }
+.actionGrid > [data-state='done'] { color: #eaf8ff; }
 
-/* Quiz questions: each a sub-panel on the lighter stat rim. Green and red
+/* Quiz questions: each a sub-panel on the lighter stat rim. Success ink and red
    mark an answered question right or wrong, never anything else. */
 .questionList { display: grid; gap: 14px; }
 .question {
@@ -78,8 +78,8 @@
 .drillOption.drillOption.isRight {
   border-image-source: url('/images/smarterdesign/chrome-row.webp');
   border-image-slice: 13;
-  background: linear-gradient(180deg, #1d5b34, #0f3a20 60%, #0b2c18);
-  color: #e6ffec;
+  background: linear-gradient(180deg, #1a517b, #16324e 60%, #0f263e);
+  color: #f0f9fe;
 }
 .drillOption.drillOption.isWrong {
   border-image-source: url('/images/smarterdesign/chrome-row.webp');
@@ -222,8 +222,8 @@
 .choice.choice.isRight, .choice.choice.isRight:disabled {
   border-image-source: url('/images/smarterdesign/chrome-row.webp');
   border-image-slice: 13;
-  background: linear-gradient(180deg, #1d5b34, #0f3a20 60%, #0b2c18);
-  color: #e6ffec;
+  background: linear-gradient(180deg, #1a517b, #16324e 60%, #0f263e);
+  color: #f0f9fe;
 }
 .choice.choice.isWrong, .choice.choice.isWrong:disabled {
   border-image-source: url('/images/smarterdesign/chrome-row.webp');
@@ -425,7 +425,7 @@
 .codeShort { height: 64px; }
 .code:focus-visible { outline: 2px solid #9ee3ff; outline-offset: 2px; }
 .iconButton.iconButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 14px; font-size: 0.92rem; }
-.iconButton[data-state='done'] { color: #dfffe6; }
+.iconButton[data-state='done'] { color: #eaf8ff; }
 .builderActions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
 .config {
   display: grid;

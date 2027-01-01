@@ -358,9 +358,9 @@
 }
 
 .auditSourceRail span[data-ready='true'] {
-  border-color: #198d6d;
-  color: #4de0a5;
-  background: rgba(21, 126, 95, 0.14);
+  border-color: #2f80b3;
+  color: #6ecffe;
+  background: rgba(42, 114, 161, 0.14);
 }
 
 .auditReceiptNote {
@@ -437,9 +437,9 @@
   gap: 5px;
   padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(77, 224, 165, 0.55);
-  background: rgba(77, 224, 165, 0.14);
-  color: #4DE0A5;
+  border: 1px solid rgba(110, 207, 254, 0.55);
+  background: rgba(110, 207, 254, 0.14);
+  color: #6ECFFE;
   font-size: 12px;
   font-weight: 800;
   line-height: 1.2;

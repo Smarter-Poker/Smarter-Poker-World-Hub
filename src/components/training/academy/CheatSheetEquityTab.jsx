@@ -127,14 +127,14 @@ function ShowdownCardChip({ code, fourColor, colorBlind = false, selected, highl
         border: selected
           ? '2px solid #00D4FF'
           : highlighted
-            ? '2px solid #4ADE80'
+            ? '2px solid #F4F8FF'
             : colorBlind
               ? `2px solid ${palette.fg}`
               : '1px solid #CBD5E1',
         boxShadow: selected
           ? '0 0 0 2px rgba(0, 212, 255, 0.35)'
           : highlighted
-            ? '0 0 0 2px rgba(74, 222, 128, 0.25)'
+            ? '0 0 0 2px rgba(244, 248, 255, 0.25)'
             : 'none',
         color: palette.fg,
         display: 'inline-flex',
@@ -329,7 +329,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
               background: '#0B1220',
               border:
                 showdownResult?.winner === 'A'
-                  ? '1px solid #4ADE80'
+                  ? '1px solid #F4F8FF'
                   : '1px solid rgba(148, 163, 184, 0.2)',
               display: 'grid',
               gap: 8,
@@ -338,7 +338,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <strong style={{ fontSize: 13, color: '#F8FAFC' }}>Player A (2 Cards)</strong>
               {showdownResult?.winner === 'A' && (
-                <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', background: 'rgba(74,222,128,0.16)', padding: '2px 6px', borderRadius: 4 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', background: 'rgba(244,248,255,0.16)', padding: '2px 6px', borderRadius: 4 }}>
                   WINNER
                 </span>
               )}
@@ -366,7 +366,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
               background: '#0B1220',
               border:
                 showdownResult?.winner === 'B'
-                  ? '1px solid #4ADE80'
+                  ? '1px solid #F4F8FF'
                   : '1px solid rgba(148, 163, 184, 0.2)',
               display: 'grid',
               gap: 8,
@@ -375,7 +375,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <strong style={{ fontSize: 13, color: '#F8FAFC' }}>Player B (2 Cards)</strong>
               {showdownResult?.winner === 'B' && (
-                <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', background: 'rgba(74,222,128,0.16)', padding: '2px 6px', borderRadius: 4 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', background: 'rgba(244,248,255,0.16)', padding: '2px 6px', borderRadius: 4 }}>
                   WINNER
                 </span>
               )}
@@ -548,11 +548,11 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
               background:
                 showdownResult.winner === 'split'
                   ? 'rgba(56, 189, 248, 0.14)'
-                  : 'rgba(74, 222, 128, 0.12)',
+                  : 'rgba(244, 248, 255, 0.12)',
               border:
                 showdownResult.winner === 'split'
                   ? '1px solid rgba(56, 189, 248, 0.42)'
-                  : '1px solid rgba(74, 222, 128, 0.42)',
+                  : '1px solid rgba(244, 248, 255, 0.42)',
               display: 'grid',
               gap: 10,
             }}
@@ -560,13 +560,13 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Trophy
                 size={16}
-                color={showdownResult.winner === 'split' ? '#38BDF8' : '#4ADE80'}
+                color={showdownResult.winner === 'split' ? '#38BDF8' : '#F4F8FF'}
                 aria-hidden="true"
               />
               <strong
                 style={{
                   fontSize: 14,
-                  color: showdownResult.winner === 'split' ? '#BAE6FD' : '#86EFAC',
+                  color: showdownResult.winner === 'split' ? '#BAE6FD' : '#F4F8FF',
                 }}
               >
                 {showdownResult.winner === 'A'
@@ -585,7 +585,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
               <div style={{ padding: '8px 10px', borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.2)', display: 'grid', gap: 4 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <strong style={{ fontSize: 12.5, color: '#BAE6FD' }}>Player A Best 5-Card Hand</strong>
-                  <span style={{ fontSize: 12, color: '#4ADE80', fontWeight: 700 }}>{showdownResult.playerA.categoryName}</span>
+                  <span style={{ fontSize: 12, color: '#F4F8FF', fontWeight: 700 }}>{showdownResult.playerA.categoryName}</span>
                 </div>
                 <div style={{ fontSize: 12.5, color: '#E2E8F0' }}>{showdownResult.playerA.description}</div>
                 <SuitAwareHand text={showdownResult.playerA.bestFive.join(' ')} fourColor={fourColorDeck} colorBlind={colorBlindDeck} />
@@ -594,7 +594,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
               <div style={{ padding: '8px 10px', borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.2)', display: 'grid', gap: 4 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <strong style={{ fontSize: 12.5, color: '#BAE6FD' }}>Player B Best 5-Card Hand</strong>
-                  <span style={{ fontSize: 12, color: '#4ADE80', fontWeight: 700 }}>{showdownResult.playerB.categoryName}</span>
+                  <span style={{ fontSize: 12, color: '#F4F8FF', fontWeight: 700 }}>{showdownResult.playerB.categoryName}</span>
                 </div>
                 <div style={{ fontSize: 12.5, color: '#E2E8F0' }}>{showdownResult.playerB.description}</div>
                 <SuitAwareHand text={showdownResult.playerB.bestFive.join(' ')} fourColor={fourColorDeck} colorBlind={colorBlindDeck} />
@@ -749,11 +749,11 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
             style={{
               padding: '3px 8px',
               borderRadius: 4,
-              background: equityResult?.exact ? 'rgba(74, 222, 128, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+              background: equityResult?.exact ? 'rgba(244, 248, 255, 0.14)' : 'rgba(56, 189, 248, 0.14)',
               border: equityResult?.exact
-                ? '1px solid rgba(74, 222, 128, 0.42)'
+                ? '1px solid rgba(244, 248, 255, 0.42)'
                 : '1px solid rgba(56, 189, 248, 0.36)',
-              color: equityResult?.exact ? '#86EFAC' : '#BAE6FD',
+              color: equityResult?.exact ? '#F4F8FF' : '#BAE6FD',
               fontSize: 12,
               fontWeight: 800,
             }}
@@ -824,9 +824,9 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
                     minHeight: 44,
                     padding: '0 10px',
                     borderRadius: 6,
-                    border: active ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.25)',
-                    background: active ? 'rgba(74, 222, 128, 0.16)' : '#0B1220',
-                    color: active ? '#86EFAC' : '#CBD5E1',
+                    border: active ? '1px solid #F4F8FF' : '1px solid rgba(148, 163, 184, 0.25)',
+                    background: active ? 'rgba(244, 248, 255, 0.16)' : '#0B1220',
+                    color: active ? '#F4F8FF' : '#CBD5E1',
                     fontSize: 12,
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -869,7 +869,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 800, color: '#4ADE80' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 800, color: '#F4F8FF' }}>
                 Hero Win: {equityResult.winAPct.toFixed(1)}% (Eq {equityResult.equityAPct.toFixed(1)}%)
               </span>
               <span style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD' }}>
@@ -896,7 +896,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
                 <div
                   style={{
                     width: `${equityResult.winAPct}%`,
-                    background: '#4ADE80',
+                    background: '#F4F8FF',
                     transition: 'width 0.2s ease',
                   }}
                 />
@@ -922,8 +922,8 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
-                <div style={{ fontSize: 12, color: '#86EFAC', fontWeight: 700 }}>Hero Win</div>
+              <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(244, 248, 255, 0.1)', border: '1px solid rgba(244, 248, 255, 0.3)' }}>
+                <div style={{ fontSize: 12, color: '#F4F8FF', fontWeight: 700 }}>Hero Win</div>
                 <strong style={{ fontSize: 16, color: '#F8FAFC' }}>{equityResult.winAPct.toFixed(1)}%</strong>
               </div>
               <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
@@ -945,12 +945,12 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
               padding: 10,
               borderRadius: 8,
               background: '#0B1220',
-              border: '1px solid rgba(74, 222, 128, 0.32)',
+              border: '1px solid rgba(244, 248, 255, 0.32)',
               display: 'grid',
               gap: 8,
             }}
           >
-            <strong style={{ fontSize: 13, color: '#86EFAC' }}>Hero Hand (2 Cards)</strong>
+            <strong style={{ fontSize: 13, color: '#F4F8FF' }}>Hero Hand (2 Cards)</strong>
             <div style={{ display: 'flex', gap: 8 }}>
               {equityHero.map((code, idx) => (
                 <ShowdownCardChip
@@ -1404,13 +1404,13 @@ export function SidePotSplitterPanel() {
           padding: '9px 12px',
           borderRadius: 6,
           background: isPotConserved
-            ? 'rgba(74, 222, 128, 0.12)'
+            ? 'rgba(244, 248, 255, 0.12)'
             : 'rgba(248, 113, 113, 0.14)',
           border: isPotConserved
-            ? '1px solid rgba(74, 222, 128, 0.38)'
+            ? '1px solid rgba(244, 248, 255, 0.38)'
             : '1px solid rgba(248, 113, 113, 0.4)',
           fontSize: 12.5,
-          color: isPotConserved ? '#86EFAC' : '#FCA5A5',
+          color: isPotConserved ? '#F4F8FF' : '#FCA5A5',
           fontWeight: 700,
           display: 'flex',
           alignItems: 'center',

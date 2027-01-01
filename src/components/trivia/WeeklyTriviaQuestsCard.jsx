@@ -181,9 +181,9 @@ export default function WeeklyTriviaQuestsCard({ userId = null, className = '' }
                             style={{
                                 padding: '4px 10px',
                                 borderRadius: '999px',
-                                border: '1px solid #4ade80',
+                                border: '1px solid #5b9dff',
                                 background: '#040d18',
-                                color: '#4ade80',
+                                color: '#5b9dff',
                                 fontSize: '12px',
                                 fontWeight: 700,
                             }}
@@ -239,7 +239,7 @@ export default function WeeklyTriviaQuestsCard({ userId = null, className = '' }
                             data-weekly-quest-id={quest.id}
                             data-quest-completed={quest.completed ? 'true' : 'false'}
                             style={{
-                                border: quest.completed ? '1px solid #4ade80' : '1px solid #445e77',
+                                border: quest.completed ? '1px solid #5b9dff' : '1px solid #445e77',
                                 borderRadius: '8px',
                                 background: '#040d18',
                                 padding: '10px 12px',
@@ -254,7 +254,7 @@ export default function WeeklyTriviaQuestsCard({ userId = null, className = '' }
                                     <strong style={{ color: '#f2f7ff', fontSize: '14px' }}>{quest.title}</strong>
                                     <span
                                         style={{
-                                            color: quest.completed ? '#4ade80' : '#86daff',
+                                            color: quest.completed ? '#5b9dff' : '#86daff',
                                             fontSize: '12px',
                                             fontWeight: 700,
                                             whiteSpace: 'nowrap',
@@ -293,7 +293,7 @@ export default function WeeklyTriviaQuestsCard({ userId = null, className = '' }
                                             width: `${quest.pct}%`,
                                             height: '100%',
                                             borderRadius: '999px',
-                                            background: quest.completed ? '#4ade80' : '#86daff',
+                                            background: quest.completed ? '#5b9dff' : '#86daff',
                                         }}
                                     />
                                 </div>
@@ -305,9 +305,9 @@ export default function WeeklyTriviaQuestsCard({ userId = null, className = '' }
                                         minHeight: '44px',
                                         padding: '0 12px',
                                         borderRadius: '6px',
-                                        border: quest.completed ? '1px solid #4ade80' : '1px solid #445e77',
+                                        border: quest.completed ? '1px solid #5b9dff' : '1px solid #445e77',
                                         background: '#050607',
-                                        color: quest.completed ? '#4ade80' : '#86daff',
+                                        color: quest.completed ? '#5b9dff' : '#86daff',
                                         display: 'inline-flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',

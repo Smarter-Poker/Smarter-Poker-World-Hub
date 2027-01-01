@@ -97,7 +97,7 @@ const SQUEEZE_RANGES = {
 
 // ●● Range Grid ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
-const RangeGrid = memo(({ range, color = '#22c55e' }) => (
+const RangeGrid = memo(({ range, color = '#38bdf8' }) => (
     <div data-allow-small="true" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(13, 1fr)',
@@ -300,7 +300,7 @@ export default function ThreeBetTrainer() {
             }}>
                 <div>
                     <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>RANGE %</div>
-                    <div style={{ fontSize: 16, fontWeight: 700, color: '#22c55e', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: '#38bdf8', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         {currentData.pct?.toFixed(1) || '0.0'}%
                     </div>
                 </div>

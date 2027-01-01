@@ -56,7 +56,7 @@ test('A3: spread turns are announced and the controls are labelled', () => {
 test('A4: visible focus ring and reduced motion', () => {
     assert.match(reader, /className="sp-mag-reader"/);
     assert.match(reader, /\.sp-mag-reader button:focus-visible/);
-    assert.match(reader, /outline: 2px solid #4fc1b3/);
+    assert.match(reader, /outline: 2px solid #62b6e4/);
     assert.match(reader, /@media \(prefers-reduced-motion: reduce\) \{ \.sp-mag-reader \*/);
 });
 

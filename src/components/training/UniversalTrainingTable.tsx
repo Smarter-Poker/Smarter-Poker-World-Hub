@@ -279,7 +279,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
         }
 
         // VISUAL FEEDBACK: Screen flash
-        setFlashColor(correct ? 'rgba(34, 197, 94, 0.4)' : 'rgba(239, 68, 68, 0.4)');
+        setFlashColor(correct ? 'rgba(56, 189, 248, 0.4)' : 'rgba(239, 68, 68, 0.4)');
 
         // Clear flash after 300ms
         setTimeout(() => {
@@ -431,12 +431,12 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                     background: 'linear-gradient(135deg, #1a2744, #0a1628)',
                     padding: '40px 50px',
                     borderRadius: 0,
-                    border: passed ? '3px solid #4ade80' : '3px solid #ff7a86',
+                    border: passed ? '3px solid #f4f8ff' : '3px solid #ff7a86',
                     textAlign: 'center',
                     maxWidth: 520,
                     width: '100%',
                     boxShadow: passed
-                        ? '0 0 60px rgba(74, 222, 128, 0.3)'
+                        ? '0 0 60px rgba(244, 248, 255, 0.3)'
                         : '0 0 60px rgba(255, 122, 134, 0.2)'
                 }}>
                     {/* Level Badge */}
@@ -461,7 +461,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                     <h1 style={{
                         fontSize: 28,
                         fontWeight: 'bold',
-                        color: passed ? '#4ade80' : '#86daff',
+                        color: passed ? '#f4f8ff' : '#86daff',
                         marginBottom: 20,
                         margin: 0
                     }}>
@@ -472,7 +472,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                     <div style={{
                         fontSize: 56,
                         fontWeight: 'bold',
-                        color: passed ? '#4ade80' : '#86daff',
+                        color: passed ? '#f4f8ff' : '#86daff',
                         marginBottom: 4
                     }}>
                         {accuracy}%
@@ -526,14 +526,14 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                                 onClick={handleNextLevel}
                                 style={{
                                     padding: '18px 32px',
-                                    background: 'linear-gradient(135deg, #4ade80, #22c55e)',
+                                    background: 'linear-gradient(135deg, #0369a1, #075985)',
                                     border: 'none',
                                     borderRadius: 0,
                                     color: '#fff',
                                     fontSize: 18,
                                     fontWeight: 'bold',
                                     cursor: 'pointer',
-                                    boxShadow: '0 4px 20px rgba(74, 222, 128, 0.4)'
+                                    boxShadow: '0 4px 20px rgba(244, 248, 255, 0.4)'
                                 }}
                             >
                                  NEXT LEVEL
@@ -609,7 +609,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                 <div style={{
                     width: 700,
                     height: 400,
-                    background: arenaTheme ? arenaTheme.feltLayers : 'linear-gradient(135deg, #166534, #14532d)',
+                    background: arenaTheme ? arenaTheme.feltLayers : 'linear-gradient(135deg, #075985, #0c4a6e)',
                     borderRadius: '50%',
                     border: '8px solid #1e3a5f',
                     animation: 'pulse 1.5s ease-in-out infinite'
@@ -666,7 +666,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                 }}>
                     <span style={{ color: '#60a5fa' }}>L{levelIndex + 1}/{totalLevels}</span>
                     <span>Q: {questionIndex + 1}/{questions.length}</span>
-                    <span style={{ color: '#4ade80' }}>✓ {score}</span>
+                    <span style={{ color: '#f4f8ff' }}>✓ {score}</span>
                 </div>
             </div>
 
@@ -678,7 +678,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                 transform: 'translate(-50%, -50%)',
                 width: 700,
                 height: 400,
-                background: arenaTheme ? arenaTheme.feltLayers : 'linear-gradient(135deg, #166534, #14532d)',
+                background: arenaTheme ? arenaTheme.feltLayers : 'linear-gradient(135deg, #075985, #0c4a6e)',
                 borderRadius: '50%',
                 border: '8px solid #1e3a5f',
                 boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
@@ -823,7 +823,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                 />
                 <ActionButton
                     label="RAISE"
-                    color="#16a34a"
+                    color="#0284c7"
                     onClick={() => handleAction('raise')}
                     disabled={!buttonsActive}
                 />
@@ -841,7 +841,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                         left: 0,
                         right: 0,
                         background: isCorrect
-                            ? 'linear-gradient(135deg, #166534, #14532d)'
+                            ? 'linear-gradient(135deg, #075985, #0c4a6e)'
                             : 'linear-gradient(135deg, #991b1b, #7f1d1d)',
                         padding: '40px 20px',
                         borderRadius: 0,

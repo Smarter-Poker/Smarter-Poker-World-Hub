@@ -10,7 +10,7 @@ const MATRIX = [
   {
     handStrength: 'Nuts / Near-Nuts',
     icon: '◆',
-    color: '#10b981',
+    color: '#38bdf8',
     vsCheck: { action: 'Value Bet Large', sizing: '75-150% pot', note: 'Extract maximum. Villain cant have better - bet big.' },
     vsBet: { action: 'Raise for Value', sizing: '2.5-3x', note: 'Raise to extract max from villains value range and get called by worse.' },
     examples: 'Top set+, nut flush, nut straight, full house',

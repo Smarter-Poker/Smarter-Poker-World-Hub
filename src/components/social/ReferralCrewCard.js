@@ -17,7 +17,7 @@ const T = {
     textSec: '#B0B3B8',
     gold: '#86daff',
     accent: '#4facfe',
-    green: '#2ECC71',
+    green: '#38BDF8',
 };
 
 function getAccessToken() {
@@ -141,7 +141,7 @@ export default function ReferralCrewCard() {
                     onClick={copyCode}
                     style={{
                         flex: 1, padding: '10px 16px', borderRadius: 10,
-                        background: copied ? 'rgba(46,204,113,0.15)' : 'rgba(79,172,254,0.1)',
+                        background: copied ? 'rgba(244,248,255,0.15)' : 'rgba(79,172,254,0.1)',
                         border: `1px solid ${copied ? T.green : T.accent + '44'}`,
                         color: copied ? T.green : T.accent, fontWeight: 700, fontSize: 13,
                         cursor: 'pointer',
@@ -218,7 +218,7 @@ export default function ReferralCrewCard() {
                                 </span>
                                 <span style={{
                                     color: T.green, fontSize: 12, fontWeight: 700,
-                                    background: 'rgba(46,204,113,0.1)', padding: '2px 8px', borderRadius: 6,
+                                    background: 'rgba(56,189,248,0.1)', padding: '2px 8px', borderRadius: 6,
                                 }}>
                                     +{data.bonusPerReferral}
                                 </span>

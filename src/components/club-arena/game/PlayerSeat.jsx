@@ -8,10 +8,10 @@ import { resolveAvatarDisplay } from '../../../lib/resolveAvatarDisplay';
 
 const ACTION_COLORS = {
   fold: 'bg-gray-500',
-  check: 'bg-green-500',
+  check: 'bg-sky-500',
   bet: 'bg-orange-500',
   raise: 'bg-orange-500',
-  call: 'bg-green-500',
+  call: 'bg-sky-500',
   allin: 'bg-red-500',
 };
 
@@ -155,7 +155,7 @@ export default function PlayerSeat({
           </span>
         )}
         {isBB && (
-          <span className="absolute -top-0.5 -left-0.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-emerald-500 text-white text-[10px] sm:text-xs font-bold flex items-center justify-center shadow-md">
+          <span className="absolute -top-0.5 -left-0.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-sky-700 text-white text-[10px] sm:text-xs font-bold flex items-center justify-center shadow-md">
             BB
           </span>
         )}

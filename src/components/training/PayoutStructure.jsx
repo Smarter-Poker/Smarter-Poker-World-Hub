@@ -11,7 +11,7 @@ const PAYOUT_TYPES = [
     strategy: 'Play to WIN. Maximum aggression. Chip EV > ICM. Gamble for the title.',
     adjust: 'This is basically a cash game. No ICM. Play for maximum chips at all times.',
     examples: 'Heads-up SNGs, winner-take-all satellites, bounty tournaments (bounties portion).' },
-  { structure: 'Standard MTT (Top 15% Paid)', icon: '●', color: '#22c55e',
+  { structure: 'Standard MTT (Top 15% Paid)', icon: '●', color: '#f4f8ff',
     distribution: '1st: 20-25% | 2nd: 12-15% | 3rd: 8-10% | Top 15% paid',
     strategy: 'Balanced approach. Play for chips early, ICM awareness near money. Go for the win after cashing.',
     adjust: 'Early: chip accumulation. Near bubble: ICM discipline. After bubble: accumulate for final table.',
@@ -39,7 +39,7 @@ export default function PayoutStructure() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0284c7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Payout Structures
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>How Prize Distribution Shapes Your Strategy.</p>
@@ -66,8 +66,8 @@ export default function PayoutStructure() {
           <div style={{ fontSize: 12, color: struct.color }}>{struct.distribution}</div>
         </div>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Strategy</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Strategy</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{struct.strategy}</div>
           </div>
           <div style={{ background: 'rgba(59,130,246,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #3b82f6' }}>

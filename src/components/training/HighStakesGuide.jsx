@@ -18,7 +18,7 @@ const HIGH_CONCEPTS = [
     detail: 'High stakes is a repeated game. Your opponents adjust to you, and you must adjust to their adjustments. It\'s an infinite loop.',
     principle: 'Track how specific opponents adjust to your recent lines. If you bluffed the river last time and got caught, they\'ll call wider next time.',
     warning: 'Don\'t be predictable in your adjustments. Mix the timing and direction of your exploits.' },
-  { title: 'Advanced Sizing Strategies', icon: '■', color: '#22c55e',
+  { title: 'Advanced Sizing Strategies', icon: '■', color: '#38bdf8',
     detail: 'At high stakes, sizing IS information. Use geometric sizing, overbets, and micro-bets to manipulate opponent ranges.',
     principle: 'Geometric sizing across streets to get all-in by river with value hands. Overbet rivers to maximize fold equity with bluffs.',
     warning: 'Inconsistent sizing is a massive tell. If you overbet only with bluffs or only with nuts, you\'re exploitable.' },

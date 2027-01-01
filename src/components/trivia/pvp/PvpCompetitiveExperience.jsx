@@ -428,10 +428,10 @@ function ResultReceipts({ result, match = null, headingId = 'pvp-receipts-title'
                         style={{
                             minHeight: '44px',
                             padding: '6px 12px',
-                            border: '1px solid #4ade80',
+                            border: '1px solid #5b9dff',
                             borderRadius: '8px',
                             background: '#050607',
-                            color: '#4ade80',
+                            color: '#5b9dff',
                             cursor: 'pointer',
                         }}
                     >
@@ -779,10 +779,10 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
                                         style={{
                                             minHeight: '44px',
                                             padding: '6px 12px',
-                                            border: '1px solid #4ade80',
+                                            border: '1px solid #5b9dff',
                                             borderRadius: '8px',
                                             background: '#050607',
-                                            color: '#4ade80',
+                                            color: '#5b9dff',
                                             cursor: 'pointer',
                                             alignSelf: 'flex-start',
                                         }}
@@ -2742,9 +2742,9 @@ export default function PvpCompetitiveExperience({
                                             style={{
                                                 minHeight: '44px',
                                                 padding: '8px 14px',
-                                                border: '1px solid #4ade80',
+                                                border: '1px solid #5b9dff',
                                                 background: '#0a1829',
-                                                color: '#4ade80',
+                                                color: '#5b9dff',
                                                 cursor: 'pointer',
                                                 fontWeight: 700,
                                             }}
@@ -2885,7 +2885,7 @@ export default function PvpCompetitiveExperience({
                     style={{
                         marginBottom: '12px',
                         padding: '12px 14px',
-                        border: '1px solid #4ade80',
+                        border: '1px solid #5b9dff',
                         borderRadius: '10px',
                         background: 'rgba(10, 24, 41, 0.96)',
                         display: 'flex',

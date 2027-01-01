@@ -392,7 +392,7 @@ function GlobalControlsHUD({ onSitOutAll }) {
               background: 'transparent',
               border: 'none',
               padding: '12px 16px',
-              color: '#2ECC71',
+              color: '#38BDF8',
               fontSize: 14,
               fontWeight: 600,
               borderRadius: 8,
@@ -579,7 +579,7 @@ function BBJOverlay({ bbjData, onDismiss }) {
           </div>
           <div>
             <div style={{ color: T.textDim, fontSize: 12 }}>Winner Payout</div>
-            <div style={{ color: '#4ade80', fontSize: 22, fontWeight: 700 }}>
+            <div style={{ color: '#7dd3fc', fontSize: 22, fontWeight: 700 }}>
               {Number(bbjData.winnerPayout || 0).toLocaleString()}
             </div>
           </div>

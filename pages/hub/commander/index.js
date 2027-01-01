@@ -366,7 +366,7 @@ export default function CommanderHub() {
                           {formatMyLeagueRank(league.rank, league.total_players)}
                         </span>
                         {league.clinched ? (
-                          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#4DC660]/20 text-[#4DC660] border border-[#4DC660]/40">
+                          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#5B9DFF]/20 text-[#5B9DFF] border border-[#5B9DFF]/40">
                             Clinched
                           </span>
                         ) : league.qualified ? (
@@ -446,7 +446,7 @@ export default function CommanderHub() {
                               {game.waitlist_count} Waiting
                             </span>
                           )}
-                          <span className={`text-xs font-medium ${game.status === 'running' ? 'text-[#10B981]' : 'text-[#22D3EE]'}`}>
+                          <span className={`text-xs font-medium ${game.status === 'running' ? 'text-[#F4F8FF]' : 'text-[#22D3EE]'}`}>
                             {game.status === 'running' ? 'Running' : 'Starting'}
                           </span>
                         </div>

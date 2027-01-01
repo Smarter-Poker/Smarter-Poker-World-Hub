@@ -218,9 +218,9 @@ export const EFFECT_STYLES = `
     }
     
     @keyframes flashGreen {
-        0% { box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.8); }
-        50% { box-shadow: 0 0 40px 20px rgba(76, 175, 80, 0.4); }
-        100% { box-shadow: 0 0 0 0 rgba(76, 175, 80, 0); }
+        0% { box-shadow: 0 0 0 0 rgba(56, 166, 238, 0.8); }
+        50% { box-shadow: 0 0 40px 20px rgba(56, 166, 238, 0.4); }
+        100% { box-shadow: 0 0 0 0 rgba(56, 166, 238, 0); }
     }
     
     @keyframes flashRed {

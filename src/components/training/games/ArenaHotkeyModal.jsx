@@ -171,7 +171,7 @@ export default function ArenaHotkeyModal({
             gap: 8,
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#6ee7b7' }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#a5dcfb' }}>
             Export Coach Dossier ({countLabel(hands.length, 'Hand')} Logged)
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -195,10 +195,10 @@ export default function ArenaHotkeyModal({
               type="button"
               onClick={handleExportJson}
               style={{
-                background: 'rgba(34, 197, 94, 0.18)',
-                border: '1px solid rgba(34, 197, 94, 0.5)',
+                background: 'rgba(56, 189, 248, 0.18)',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
                 borderRadius: 6,
-                color: '#6ee7b7',
+                color: '#a5dcfb',
                 fontSize: 12,
                 fontWeight: 600,
                 padding: '8px 14px',

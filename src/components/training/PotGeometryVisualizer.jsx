@@ -65,7 +65,7 @@ function PotGeometryVisualizer() {
           {[
             { label: 'Start Pot', value: startPot, set: setStartPot, min: 2, max: 50, step: 1, color: '#86daff', display: `${startPot} bb` },
             { label: 'Eff. Stack', value: stack, set: setStack, min: 20, max: 300, step: 5, color: '#3b82f6', display: `${stack} bb` },
-            { label: 'Flop %', value: flopPct, set: setFlopPct, min: 0, max: 150, step: 1, color: '#10b981', display: `${flopPct}%` },
+            { label: 'Flop %', value: flopPct, set: setFlopPct, min: 0, max: 150, step: 1, color: '#f4f8ff', display: `${flopPct}%` },
             { label: 'Turn %', value: turnPct, set: setTurnPct, min: 0, max: 150, step: 1, color: '#86daff', display: `${turnPct}%` },
             { label: 'River %', value: riverPct, set: setRiverPct, min: 0, max: 200, step: 1, color: '#ef4444', display: `${riverPct}%` },
           ].map(s => (
@@ -81,7 +81,7 @@ function PotGeometryVisualizer() {
         <div style={{ display: 'flex', gap: 8, marginBottom: 16, alignItems: 'flex-end', height: 180 }}>
           {calc.streets.map((st, i) => {
             const height = Math.max(8, (st.pot / maxPot) * 160);
-            const colors = ['#60a5fa', '#10b981', '#38bdf8', '#ef4444'];
+            const colors = ['#60a5fa', '#f4f8ff', '#38bdf8', '#ef4444'];
             return (
               <div key={st.name} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{Math.round(st.pot * 10) / 10} BB</div>
@@ -98,12 +98,12 @@ function PotGeometryVisualizer() {
         <div style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
             <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Stack Commitment</span>
-            <span style={{ fontSize: 12, fontWeight: 700, color: calc.allIn ? '#ef4444' : '#10b981' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: calc.allIn ? '#ef4444' : '#f4f8ff' }}>
               {Math.round(calc.totalInvested * 10) / 10} / {stack} BB ({calc.pctStackUsed}%)
             </span>
           </div>
           <div style={{ height: 12, background: 'rgba(255,255,255,0.06)', borderRadius: 6, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${calc.pctStackUsed}%`, borderRadius: 6, background: calc.allIn ? '#ef4444' : calc.pctStackUsed > 70 ? '#38bdf8' : '#10b981', transition: 'width 0.3s' }} />
+            <div style={{ height: '100%', width: `${calc.pctStackUsed}%`, borderRadius: 6, background: calc.allIn ? '#ef4444' : calc.pctStackUsed > 70 ? '#38bdf8' : '#f4f8ff', transition: 'width 0.3s' }} />
           </div>
           {calc.allIn && <div style={{ fontSize: 12, color: '#ef4444', marginTop: 4, fontWeight: 700, textAlign: 'center' }}>ALL-IN Before River Completes!</div>}
         </div>
@@ -114,9 +114,9 @@ function PotGeometryVisualizer() {
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Final Pot</div>
             <div style={{ fontSize: 18, fontWeight: 900, color: '#86daff' }}>{Math.round(calc.potAfterRiver)} BB</div>
           </div>
-          <div style={{ padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, textAlign: 'center' }}>
+          <div style={{ padding: 10, background: 'rgba(244,248,255,0.06)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Pot Growth</div>
-            <div style={{ fontSize: 18, fontWeight: 900, color: '#10b981' }}>{Math.round(calc.potAfterRiver / startPot * 10) / 10}x</div>
+            <div style={{ fontSize: 18, fontWeight: 900, color: '#f4f8ff' }}>{Math.round(calc.potAfterRiver / startPot * 10) / 10}x</div>
           </div>
           <div style={{ padding: 10, background: 'rgba(59,130,246,0.06)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Geo Size</div>

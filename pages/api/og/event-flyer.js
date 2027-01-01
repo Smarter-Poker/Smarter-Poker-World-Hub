@@ -292,7 +292,7 @@ export default async function handler(req) {
           left: 0,
           width: '100%',
           height: 14,
-          background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 50%, #10b981 100%)',
+          background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 50%, #0284c7 100%)',
         }),
         // Header block
         box(
@@ -319,8 +319,8 @@ export default async function handler(req) {
               {
                 padding: '12px 22px',
                 background: '#0f172a',
-                border: '2px solid #10b981',
-                color: '#10b981',
+                border: '2px solid #38bdf8',
+                color: '#38bdf8',
                 fontSize: 22,
                 fontWeight: 900,
                 letterSpacing: 1.8,
@@ -381,8 +381,8 @@ export default async function handler(req) {
               marginTop: 18,
               padding: '16px 24px',
               background: '#081121',
-              border: '2px solid #10b981',
-              color: '#10b981',
+              border: '2px solid #38bdf8',
+              color: '#38bdf8',
               fontSize: 25,
               fontWeight: 900,
               letterSpacing: 1.2,
@@ -445,7 +445,7 @@ export default async function handler(req) {
                 {
                   fontSize: 22,
                   fontWeight: 800,
-                  color: '#10b981',
+                  color: '#38bdf8',
                   marginBottom: 10,
                   justifyContent: 'center',
                   width: '100%',

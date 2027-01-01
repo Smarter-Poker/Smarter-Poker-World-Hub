@@ -53,9 +53,9 @@ export default function AnimatedButton({
             border: '1px solid rgba(255, 255, 255, 0.2)',
         },
         success: {
-            background: 'linear-gradient(135deg, #00ff88, #00cc66)',
+            background: 'linear-gradient(135deg, #74dfff, #0cb9fc)',
             color: '#000',
-            boxShadow: '0 4px 15px rgba(0, 255, 136, 0.3)',
+            boxShadow: '0 4px 15px rgba(116, 223, 255, 0.3)',
         },
         danger: {
             background: 'linear-gradient(135deg, #ff4444, #cc0000)',

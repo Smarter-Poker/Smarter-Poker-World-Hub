@@ -684,9 +684,9 @@ export default function PokerRoomRoiCalculatorClient() {
                 display: 'inline-block',
                 padding: '5px 12px',
                 borderRadius: '999px',
-                background: 'rgba(16, 185, 129, 0.14)',
-                border: '1px solid rgba(16, 185, 129, 0.38)',
-                color: '#10b981',
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.38)',
+                color: '#38bdf8',
                 fontSize: '12px',
                 fontWeight: 800,
                 textTransform: 'uppercase',
@@ -803,7 +803,7 @@ export default function PokerRoomRoiCalculatorClient() {
                 <label htmlFor="roi-legacy-fee-slider" style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>
                   Legacy Monthly Fee Per Table
                 </label>
-                <span data-testid="roi-legacy-fee-value" style={{ fontSize: '20px', fontWeight: 900, color: '#10b981' }}>
+                <span data-testid="roi-legacy-fee-value" style={{ fontSize: '20px', fontWeight: 900, color: '#38bdf8' }}>
                   {`$${legacyPerTableFee} / Table`}
                 </span>
               </div>
@@ -817,7 +817,7 @@ export default function PokerRoomRoiCalculatorClient() {
                 value={legacyPerTableFee}
                 onChange={(e) => setLegacyPerTableFee(clampInt(e.target.value, 20, 250, 85))}
                 aria-label="Legacy Monthly Fee Per Table"
-                style={{ width: '100%', accentColor: '#10b981', cursor: 'pointer' }}
+                style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
                 <span>$20 Basic</span>
@@ -892,7 +892,7 @@ export default function PokerRoomRoiCalculatorClient() {
                 gap: '10px',
               }}
             >
-              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 Personalize Your Self-Serve Trial Or Sample Floor (Optional)
               </div>
               <input
@@ -972,12 +972,12 @@ export default function PokerRoomRoiCalculatorClient() {
             <div
               style={{
                 background: 'linear-gradient(135deg, #0c192e 0%, #071b24 100%)',
-                border: '1px solid rgba(16, 185, 129, 0.5)',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
                 borderRadius: '14px',
                 padding: '18px',
               }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
                 {remainingContractMonths > 0
                   ? `Net Year-1 Savings After ${remainingContractMonths}-Month Legacy Contract Overlap`
                   : 'Net Year-1 Room Software Savings (Includes $1 First Month)'}
@@ -996,15 +996,15 @@ export default function PokerRoomRoiCalculatorClient() {
             <div
               data-testid="roi-first-month-parallel-banner"
               style={{
-                background: 'rgba(16, 185, 129, 0.14)',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
                 borderRadius: '12px',
                 padding: '12px 14px',
                 display: 'grid',
                 gap: '4px',
               }}
             >
-              <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 $1 First-Month Parallel Floor Trial
               </div>
               <div style={{ fontSize: '13px', color: '#e2e8f0', lineHeight: 1.45 }}>
@@ -1058,7 +1058,7 @@ export default function PokerRoomRoiCalculatorClient() {
               <div
                 style={{
                   background: '#0c192e',
-                  border: '1px solid rgba(16, 185, 129, 0.45)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
                   borderRadius: '12px',
                   padding: '14px',
                 }}
@@ -1066,7 +1066,7 @@ export default function PokerRoomRoiCalculatorClient() {
                 <div style={{ fontSize: '12px', fontWeight: 800, color: '#e2e8f0' }}>
                   Club Commander Flat Tier
                 </div>
-                <div style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
+                <div style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
                   {`$${metrics.commanderMonthly.toLocaleString()} / Mo`}
                 </div>
                 <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '4px' }}>
@@ -1100,8 +1100,8 @@ export default function PokerRoomRoiCalculatorClient() {
                 <strong style={{ color: '#f8fafc' }}>{`$${legacyServerSupportMonthly.toLocaleString()}/Mo`}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(148, 184, 224, 0.18)', paddingTop: '8px' }}>
-                <span style={{ color: '#10b981', fontWeight: 800 }}>Club Commander All-Inclusive Cloud Rate</span>
-                <strong style={{ color: '#10b981' }}>{`$${metrics.commanderMonthly}/Mo Flat`}</strong>
+                <span style={{ color: '#38bdf8', fontWeight: 800 }}>Club Commander All-Inclusive Cloud Rate</span>
+                <strong style={{ color: '#38bdf8' }}>{`$${metrics.commanderMonthly}/Mo Flat`}</strong>
               </div>
             </div>
 
@@ -1116,7 +1116,7 @@ export default function PokerRoomRoiCalculatorClient() {
                   minHeight: '50px',
                   padding: '0 18px',
                   borderRadius: '12px',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '15px',
@@ -1161,10 +1161,10 @@ export default function PokerRoomRoiCalculatorClient() {
                   padding: '0 16px',
                   borderRadius: '10px',
                   border: copiedShareLink
-                    ? '1.5px solid #10b981'
+                    ? '1.5px solid #38bdf8'
                     : '1px solid rgba(148, 184, 224, 0.36)',
-                  background: copiedShareLink ? 'rgba(16, 185, 129, 0.18)' : '#0c192e',
-                  color: copiedShareLink ? '#34d399' : '#f8fafc',
+                  background: copiedShareLink ? 'rgba(56, 189, 248, 0.18)' : '#0c192e',
+                  color: copiedShareLink ? '#5cc8fb' : '#f8fafc',
                   fontWeight: 800,
                   fontSize: '13.5px',
                   cursor: 'pointer',
@@ -1185,9 +1185,9 @@ export default function PokerRoomRoiCalculatorClient() {
                   minHeight: '46px',
                   padding: '0 16px',
                   borderRadius: '10px',
-                  border: '1px solid rgba(16, 185, 129, 0.45)',
-                  background: showPrintableProposal ? 'rgba(16, 185, 129, 0.2)' : '#0c192e',
-                  color: '#34d399',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: showPrintableProposal ? 'rgba(56, 189, 248, 0.2)' : '#0c192e',
+                  color: '#5cc8fb',
                   fontWeight: 800,
                   fontSize: '13.5px',
                   cursor: 'pointer',
@@ -1204,7 +1204,7 @@ export default function PokerRoomRoiCalculatorClient() {
                   data-testid="roi-printable-owner-proposal"
                   style={{
                     background: '#060d1a',
-                    border: '1.5px solid #10b981',
+                    border: '1.5px solid #38bdf8',
                     borderRadius: '12px',
                     padding: '16px',
                     display: 'grid',
@@ -1229,7 +1229,7 @@ export default function PokerRoomRoiCalculatorClient() {
                         padding: '0 12px',
                         borderRadius: '8px',
                         border: 'none',
-                        background: '#10b981',
+                        background: '#38bdf8',
                         color: '#060d1a',
                         fontWeight: 900,
                         fontSize: '12px',
@@ -1248,7 +1248,7 @@ export default function PokerRoomRoiCalculatorClient() {
                   <div>
                     {`Remaining Legacy Contract Overlap: ${remainingContractMonths} Months ($${metrics.legacyOverlapCost.toLocaleString()} Overlap) · Year-1 Commander Billing: $${metrics.commanderYear1Spend.toLocaleString()}`}
                   </div>
-                  <div style={{ fontWeight: 900, color: '#34d399' }}>
+                  <div style={{ fontWeight: 900, color: '#5cc8fb' }}>
                     {`Net Year-1 Savings After Transition Overlap: $${metrics.netYear1SavingsAfterOverlap.toLocaleString()} · Year-2+ Annual Savings: $${metrics.annualSavings.toLocaleString()}/Yr`}
                   </div>
                   <div style={{ color: '#7dd3fc', fontWeight: 700 }}>
@@ -1298,9 +1298,9 @@ export default function PokerRoomRoiCalculatorClient() {
                     gap: '8px',
                     padding: '10px 14px',
                     borderRadius: '10px',
-                    background: 'rgba(16, 185, 129, 0.16)',
-                    border: '1px solid #10b981',
-                    color: '#34d399',
+                    background: 'rgba(56, 189, 248, 0.16)',
+                    border: '1px solid #38bdf8',
+                    color: '#5cc8fb',
                     fontSize: '13px',
                     fontWeight: 800,
                   }}
@@ -1368,7 +1368,7 @@ export default function PokerRoomRoiCalculatorClient() {
                         padding: '0 16px',
                         borderRadius: '10px',
                         border: 'none',
-                        background: '#10b981',
+                        background: '#38bdf8',
                         color: '#060d1a',
                         fontWeight: 900,
                         fontSize: '13.5px',
@@ -1429,9 +1429,9 @@ export default function PokerRoomRoiCalculatorClient() {
                     minHeight: '46px',
                     padding: '0 14px',
                     borderRadius: '10px',
-                    border: '1px solid #10b981',
-                    background: 'rgba(16, 185, 129, 0.16)',
-                    color: '#34d399',
+                    border: '1px solid #38bdf8',
+                    background: 'rgba(56, 189, 248, 0.16)',
+                    color: '#5cc8fb',
                     fontWeight: 900,
                     fontSize: '13.5px',
                     cursor: 'pointer',
@@ -1449,9 +1449,9 @@ export default function PokerRoomRoiCalculatorClient() {
                     style={{
                       padding: '10px 14px',
                       borderRadius: '10px',
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      border: '1px solid #10b981',
-                      color: '#34d399',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      border: '1px solid #38bdf8',
+                      color: '#5cc8fb',
                       fontSize: '13px',
                       fontWeight: 800,
                     }}
@@ -1464,7 +1464,7 @@ export default function PokerRoomRoiCalculatorClient() {
                     onSubmit={handleRequestWhisperCallback}
                     style={{
                       background: '#060d1a',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       borderRadius: '12px',
                       padding: '12px',
                       display: 'grid',
@@ -1483,7 +1483,7 @@ export default function PokerRoomRoiCalculatorClient() {
                     <button
                       type="submit"
                       disabled={whisperBusy}
-                      style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
+                      style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#38bdf8', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
                     >
                       {whisperBusy ? 'Sending' : 'Ask Us To Call You'}
                     </button>
@@ -1504,9 +1504,9 @@ export default function PokerRoomRoiCalculatorClient() {
                     style={{
                       padding: '10px 14px',
                       borderRadius: '10px',
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      border: '1px solid #10b981',
-                      color: '#34d399',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      border: '1px solid #38bdf8',
+                      color: '#5cc8fb',
                       fontSize: '13px',
                       fontWeight: 800,
                     }}

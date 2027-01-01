@@ -362,7 +362,7 @@ export function LinkedClubsAndPromoPrefsSection() {
             data-testid="promo-prefs-status"
             className={`rounded-xl p-3 border text-xs font-bold flex items-center gap-2 ${
               statusBanner.kind === 'success'
-                ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                ? 'bg-[#38BDF8]/15 border-[#38BDF8]/50 text-[#38BDF8]'
                 : 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
             }`}
           >
@@ -629,7 +629,7 @@ function Settings({ playerId }) {
               </button>
             </div>
             {autoSyncNotice && (
-              <p role="status" className="text-xs text-[#10B981] font-medium">{autoSyncNotice}</p>
+              <p role="status" className="text-xs text-[#38BDF8] font-medium">{autoSyncNotice}</p>
             )}
           </section>
 
@@ -682,7 +682,7 @@ function Settings({ playerId }) {
           {/* Privacy */}
           <section className="cmd-panel p-4">
             <div className="flex items-center gap-2 mb-3">
-              <Shield size={18} className="text-[#10B981]" />
+              <Shield size={18} className="text-[#38BDF8]" />
               <h2 className="font-bold text-white text-sm uppercase tracking-wide">Privacy</h2>
             </div>
             <div className="divide-y divide-[#445E77]/50">
@@ -725,7 +725,7 @@ function Settings({ playerId }) {
 
           {failure && <p role="alert">Save Unconfirmed. Your Edits Are Still Here.</p>}
           {success && (
-            <div className="p-3 rounded-lg bg-[#10B981]/10 border border-[#10B981]/30 text-[#10B981] text-sm text-center">
+            <div className="p-3 rounded-lg bg-[#38BDF8]/10 border border-[#38BDF8]/30 text-[#38BDF8] text-sm text-center">
               Settings Saved
             </div>
           )}

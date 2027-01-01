@@ -83,7 +83,7 @@
 .courseMeter progress::-moz-progress-bar { background: #30bbf5; }
 .readingProgress { flex: 1 0 100%; height: 3px; overflow: hidden; background: #12283a; }
 .readingProgress > div { height: 100%; background: #518aa8; }
-.offline { display: inline-flex; align-items: center; gap: 5px; color: #8de0a4; font-size:.85rem; }
+.offline { display: inline-flex; align-items: center; gap: 5px; color: #82d6fe; font-size:.85rem; }
 .courseOutline, .optionalTutor { min-width: 0; }
 .courseOutline > summary, .optionalTutor > summary {
   display: list-item;

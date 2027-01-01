@@ -58,10 +58,10 @@ const MENU_PALETTE_BY_WORLD = Object.freeze({
     texture: 'circuit',
   }),
   training: Object.freeze({
-    scheme: 'training-pulse', accent: '#22E67A', accentPressed: '#13BFF2',
-    secondary: '#18D5D5', focus: '#86FFD0', canvas: '#020B08', canvasRaised: '#071B14',
-    rail: '#04140E', panel: '#092219', tile: '#061A13', tileActive: '#0D3221',
-    border: '#32745B', text: '#F0FFF7', muted: '#98CBB1', glow: 'rgba(34,230,122,.3)',
+    scheme: 'training-pulse', accent: '#7CC9FF', accentPressed: '#13BFF2',
+    secondary: '#18D5D5', focus: '#BFE6FF', canvas: '#020B14', canvasRaised: '#0A1829',
+    rail: '#061221', panel: '#0F2236', tile: '#0A1829', tileActive: '#14314F',
+    border: '#3F6285', text: '#F2F7FF', muted: '#A9C3DD', glow: 'rgba(124,201,255,.3)',
     texture: 'pulse',
   }),
   news: Object.freeze({
@@ -80,14 +80,14 @@ const MENU_PALETTE_BY_WORLD = Object.freeze({
   }),
   'social-media': Object.freeze({
     scheme: 'facebook', accent: '#1877F2', accentPressed: '#166FE5',
-    secondary: '#42B72A', focus: '#1877F2', canvas: '#FFFFFF', canvasRaised: '#F7F9FC',
+    secondary: '#1D9BF0', focus: '#1877F2', canvas: '#FFFFFF', canvasRaised: '#F7F9FC',
     rail: '#FFFFFF', panel: '#E7F3FF', tile: '#FFFFFF', tileActive: '#E7F3FF',
     border: '#DADDE1', text: '#050505', muted: '#65676B', glow: 'rgba(24,119,242,.22)',
     texture: 'facebook-clean',
   }),
   'my-clubs': Object.freeze({
-    scheme: 'club-crest', accent: '#28C9FF', accentPressed: '#24C980',
-    secondary: '#37D18A', focus: '#8DE8FF', canvas: '#02090E', canvasRaised: '#071B26',
+    scheme: 'club-crest', accent: '#28C9FF', accentPressed: '#1FA0E0',
+    secondary: '#7CC9FF', focus: '#8DE8FF', canvas: '#02090E', canvasRaised: '#071B26',
     rail: '#04131B', panel: '#092332', tile: '#061924', tileActive: '#0C3040',
     border: '#387189', text: '#F0FBFF', muted: '#91B8C8', glow: 'rgba(40,201,255,.31)',
     texture: 'crest',
@@ -107,8 +107,8 @@ const MENU_PALETTE_BY_WORLD = Object.freeze({
     texture: 'analytic-grid',
   }),
   'bankroll-manager': Object.freeze({
-    scheme: 'ledger', accent: '#F15AFF', accentPressed: '#49D17D',
-    secondary: '#49D17D', focus: '#F7A3FF', canvas: '#0A030D', canvasRaised: '#210A27',
+    scheme: 'ledger', accent: '#F15AFF', accentPressed: '#5B9DFF',
+    secondary: '#5B9DFF', focus: '#F7A3FF', canvas: '#0A030D', canvasRaised: '#210A27',
     rail: '#16061A', panel: '#2A0E30', tile: '#1C0A20', tileActive: '#3D1547',
     border: '#824B88', text: '#FFF3FF', muted: '#C6A0CA', glow: 'rgba(241,90,255,.3)',
     texture: 'ledger',

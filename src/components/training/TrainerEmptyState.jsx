@@ -27,7 +27,7 @@ import React from 'react';
 
 const TONE = {
   neutral: { color: '#94a3b8', glow: 'rgba(148,163,184,0.18)' },
-  success: { color: '#4ade80', glow: 'rgba(74,222,128,0.18)' },
+  success: { color: '#f4f8ff', glow: 'rgba(244,248,255,0.18)' },
   warning: { color: '#86daff', glow: 'rgba(134,218,255,0.13)' },
   danger:  { color: '#f87171', glow: 'rgba(248,113,113,0.18)' },
 };

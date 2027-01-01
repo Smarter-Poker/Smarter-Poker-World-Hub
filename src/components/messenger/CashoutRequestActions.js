@@ -153,7 +153,7 @@ export default function CashoutRequestActions({ cashoutId, currentUserId, theme:
         : escalated && ['approved', 'completed'].includes(status) ? 'Accepted · Chips Sent To The Club Chip Bank' : STATUS_COPY[status] || status;
     const button = (primary) => ({
         flex: 1, minHeight: 40, borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: busy ? 'default' : 'pointer',
-        border: primary ? 'none' : `1px solid ${C.border}`, background: primary ? '#1f9d55' : 'transparent',
+        border: primary ? 'none' : `1px solid ${C.border}`, background: primary ? '#0369a1' : 'transparent',
         color: primary ? '#fff' : '#d64545',
     });
     return <div data-testid="cashout-request-actions" style={{ marginTop: 10 }}>

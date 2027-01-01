@@ -424,7 +424,7 @@ function StickyYourRankBar({ validBoard, currentUserId, pageRows, soloViewer, pv
                 </strong>
                 <span style={{ fontSize: 13, color: '#bdd0e2', fontVariantNumeric: 'tabular-nums' }}>{primaryMetric}</span>
             </div>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#4ade80', fontVariantNumeric: 'tabular-nums' }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#5b9dff', fontVariantNumeric: 'tabular-nums' }}>
                 {nextTierHint}
             </span>
         </aside>
@@ -944,9 +944,9 @@ export default function TriviaLeaderboard() {
                                                     alignItems: 'center',
                                                     padding: '4px 10px',
                                                     borderRadius: 999,
-                                                    border: '1px solid #4ade80',
-                                                    background: 'rgba(74, 222, 128, 0.14)',
-                                                    color: '#4ade80',
+                                                    border: '1px solid #5b9dff',
+                                                    background: 'rgba(91, 157, 255, 0.14)',
+                                                    color: '#5b9dff',
                                                     fontSize: 12,
                                                     fontWeight: 700,
                                                 }}

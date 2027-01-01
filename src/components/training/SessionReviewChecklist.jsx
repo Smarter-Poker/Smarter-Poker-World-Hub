@@ -18,7 +18,7 @@ const CATEGORIES = [
     ],
   },
   {
-    name: 'Postflop Play', color: '#10b981',
+    name: 'Postflop Play', color: '#38bdf8',
     items: [
       { text: 'Did I c-bet at the right frequency for each board?', key: 'po1' },
       { text: 'Were my bet sizes aligned with my range?', key: 'po2' },
@@ -69,9 +69,9 @@ function SessionReviewChecklist() {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h3 style={{ margin: 0, fontSize: 18, color: '#14b8a6' }}>Session Review</h3>
+          <h3 style={{ margin: 0, fontSize: 18, color: '#0ea5e9' }}>Session Review</h3>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 20, fontWeight: 900, color: score >= 70 ? '#10b981' : score >= 40 ? '#86daff' : '#ef4444' }}>{score}%</div>
+            <div style={{ fontSize: 20, fontWeight: 900, color: score >= 70 ? '#38bdf8' : score >= 40 ? '#86daff' : '#ef4444' }}>{score}%</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>{positives} Yes / {negatives} No</div>
           </div>
         </div>
@@ -84,13 +84,13 @@ function SessionReviewChecklist() {
                 const state = checks[item.key] || 0;
                 return (
                   <div key={item.key} role="checkbox" tabIndex={0} aria-checked={state === 1 ? true : state === -1 ? 'mixed' : false} onClick={() => toggle(item.key)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(item.key); } }} style={{
-                    padding: '8px 10px', background: state === 1 ? 'rgba(16,185,129,0.06)' : state === -1 ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)',
+                    padding: '8px 10px', background: state === 1 ? 'rgba(56,189,248,0.06)' : state === -1 ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)',
                     borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
-                    border: state === 1 ? '1px solid rgba(16,185,129,0.2)' : state === -1 ? '1px solid rgba(239,68,68,0.2)' : '1px solid rgba(255,255,255,0.04)',
+                    border: state === 1 ? '1px solid rgba(56,189,248,0.2)' : state === -1 ? '1px solid rgba(239,68,68,0.2)' : '1px solid rgba(255,255,255,0.04)',
                   }}>
                     <div style={{
                       width: 20, height: 20, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      background: state === 1 ? '#10b981' : state === -1 ? '#ef4444' : 'rgba(255,255,255,0.1)',
+                      background: state === 1 ? '#0369a1' : state === -1 ? '#ef4444' : 'rgba(255,255,255,0.1)',
                       fontSize: 12, fontWeight: 700, color: '#fff',
                     }}>
                       {state === 1 ? '✓': state === -1 ? '✕': ''}
@@ -111,8 +111,8 @@ function SessionReviewChecklist() {
           }} />
         </div>
 
-        <div style={{ marginTop: 10, padding: 8, background: 'rgba(20,184,166,0.06)', borderRadius: 6, border: '1px solid rgba(20,184,166,0.12)' }}>
-          <div style={{ fontSize: 12, color: '#14b8a6', fontWeight: 600 }}>
+        <div style={{ marginTop: 10, padding: 8, background: 'rgba(14,165,233,0.06)', borderRadius: 6, border: '1px solid rgba(14,165,233,0.12)' }}>
+          <div style={{ fontSize: 12, color: '#0ea5e9', fontWeight: 600 }}>
             {score >= 80 ? 'Excellent session discipline. Keep it up!' :
              score >= 60 ? 'Good session overall. A few areas to improve.' :
              score >= 40 ? 'Mixed session. Focus on the red areas next time.' :

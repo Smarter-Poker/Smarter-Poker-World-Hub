@@ -953,7 +953,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 .fr-progress-fill {
                     height: 100%;
                     border-radius: 4px;
-                    background: linear-gradient(90deg, #38BDF8, #4ADE80);
+                    background: linear-gradient(90deg, #38BDF8, #7DD3FC);
                     transition: width 0.25s ease;
                 }
                 .fr-complete-banner {
@@ -963,9 +963,9 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     padding: 10px 14px;
                     margin-bottom: 14px;
                     border-radius: 8px;
-                    background: rgba(74, 222, 128, 0.12);
-                    border: 1px solid rgba(74, 222, 128, 0.4);
-                    color: #4ADE80;
+                    background: rgba(125, 211, 252, 0.12);
+                    border: 1px solid rgba(125, 211, 252, 0.4);
+                    color: #7DD3FC;
                     font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
@@ -1043,9 +1043,9 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     background: var(--sp-surface-2, #18233C);
                 }
                 .fr-opt-btn.correct {
-                    border-color: #4ADE80;
-                    background: rgba(74, 222, 128, 0.15);
-                    color: #4ADE80;
+                    border-color: #7DD3FC;
+                    background: rgba(125, 211, 252, 0.15);
+                    color: #7DD3FC;
                 }
                 .fr-opt-btn.wrong {
                     border-color: #F87171;
@@ -1059,7 +1059,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     padding: 14px;
                 }
                 .fr-ruling-box.ok {
-                    border-color: rgba(74, 222, 128, 0.5);
+                    border-color: rgba(125, 211, 252, 0.5);
                 }
                 .fr-ruling-box.bad {
                     border-color: rgba(248, 113, 113, 0.5);
@@ -1139,9 +1139,9 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     gap: 6px;
                 }
                 .fr-challenge-btn.copied {
-                    border-color: #4ADE80;
-                    background: rgba(74, 222, 128, 0.16);
-                    color: #86EFAC;
+                    border-color: #7DD3FC;
+                    background: rgba(125, 211, 252, 0.16);
+                    color: #BAE6FD;
                 }
                 .fr-timer-bar {
                     display: flex;
@@ -1488,7 +1488,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                                 gap: 6,
                                 fontWeight: 800,
                                 fontSize: '0.94rem',
-                                color: isCorrect ? '#4ADE80' : '#F87171',
+                                color: isCorrect ? '#7DD3FC' : '#F87171',
                             }}
                         >
                             {isCorrect ? <CheckCircle2 size={18} /> : <XCircle size={18} />}

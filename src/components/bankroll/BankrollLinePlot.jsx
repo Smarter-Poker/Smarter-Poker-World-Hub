@@ -218,7 +218,7 @@ export default function BankrollLinePlot({ model, axis, displayEUR }) {
               activeDot={false}
             />
           )}
-          {marker(peak, 'Peak', '#67cba0', true)}
+          {marker(peak, 'Peak', '#60c0f1', true)}
           {marker(lowest, 'Low', '#f68487', false)}
         </AreaChart>
       </ResponsiveContainer>

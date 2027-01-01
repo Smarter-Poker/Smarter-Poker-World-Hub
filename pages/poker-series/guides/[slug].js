@@ -62,7 +62,7 @@ export default function PokerSeriesDetailPage({ guide, peerGuides = [] }) {
   const icsFeedPath = `/api/seo/series-calendar?slug=${encodeURIComponent(guide.slug)}`;
   const webcalFeedUrl = `webcal://smarter.poker/api/seo/series-calendar?slug=${encodeURIComponent(guide.slug)}`;
   const googleCalTemplateUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`${guide.name} (${guide.cityState})`)}&details=${encodeURIComponent(`${guide.name} At ${guide.hostVenue}. Buy-Ins: ${guide.buyInRange} (Main Event: ${guide.mainEventBuyIn}). Full Structure & Strategy Guide: ${canonicalUrl}`)}&location=${encodeURIComponent(`${guide.hostVenue}, ${guide.cityState}`)}`;
-  const seriesTableHtml = `<div style="padding:14px;background:#071321;border:1px solid #2b4663;border-radius:0;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;"><div style="font-size:14px;font-weight:700;color:#38bdf8;margin-bottom:6px;">${guide.name} (${guide.cityState}) - Structure &amp; Schedule</div><p style="margin:0 0 8px 0;font-size:12.5px;color:#cbd5e1;">Venue: ${guide.hostVenue} | Window: ${guide.typicalMonths} | Buy-Ins: ${guide.buyInRange} | Main Event: ${guide.mainEventBuyIn}</p><a href="${canonicalUrl}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:#34d399;text-decoration:none;">View Full ${guide.shortName} Schedule, Late-Reg EV &amp; Bankroll Guide At Smarter.Poker</a></div>`;
+  const seriesTableHtml = `<div style="padding:14px;background:#071321;border:1px solid #2b4663;border-radius:0;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;"><div style="font-size:14px;font-weight:700;color:#38bdf8;margin-bottom:6px;">${guide.name} (${guide.cityState}) - Structure &amp; Schedule</div><p style="margin:0 0 8px 0;font-size:12.5px;color:#cbd5e1;">Venue: ${guide.hostVenue} | Window: ${guide.typicalMonths} | Buy-Ins: ${guide.buyInRange} | Main Event: ${guide.mainEventBuyIn}</p><a href="${canonicalUrl}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:#5cc8fb;text-decoration:none;">View Full ${guide.shortName} Schedule, Late-Reg EV &amp; Bankroll Guide At Smarter.Poker</a></div>`;
 
   const handleCopySeriesWidget = async () => {
     try {
@@ -236,7 +236,7 @@ export default function PokerSeriesDetailPage({ guide, peerGuides = [] }) {
               style={{
                 ...styles.crossBtnOutline,
                 cursor: 'pointer',
-                background: copiedSeriesEmbed ? '#10b981' : 'transparent',
+                background: copiedSeriesEmbed ? '#38bdf8' : 'transparent',
                 color: copiedSeriesEmbed ? '#04131d' : '#e2e8f0',
               }}
             >
@@ -432,9 +432,9 @@ const styles = {
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    border: '1px solid #10b981',
-    color: '#10b981',
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
@@ -482,7 +482,7 @@ const styles = {
   kpiValEmerald: {
     fontSize: '15px',
     fontWeight: 800,
-    color: '#10b981',
+    color: '#38bdf8',
     lineHeight: 1.35,
   },
   quickCrossLinks: {
@@ -500,7 +500,7 @@ const styles = {
     textDecoration: 'none',
   },
   crossBtnEmerald: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#38bdf8',
     color: '#0a0f18',
     fontWeight: 700,
     fontSize: '13px',
@@ -557,7 +557,7 @@ const styles = {
   },
   tdBuyIn: {
     padding: '12px',
-    color: '#10b981',
+    color: '#38bdf8',
     fontWeight: 700,
     whiteSpace: 'nowrap',
   },
@@ -593,7 +593,7 @@ const styles = {
   cardBadgeEmerald: {
     fontSize: '11px',
     fontWeight: 700,
-    color: '#10b981',
+    color: '#38bdf8',
     marginBottom: '6px',
     letterSpacing: '0.05em',
   },
@@ -623,7 +623,7 @@ const styles = {
   inlineLinkEmerald: {
     fontSize: '12.5px',
     fontWeight: 700,
-    color: '#10b981',
+    color: '#38bdf8',
     textDecoration: 'none',
   },
   peerGrid: {
@@ -645,7 +645,7 @@ const styles = {
   peerLoc: {
     fontSize: '11.5px',
     fontWeight: 700,
-    color: '#10b981',
+    color: '#38bdf8',
   },
   peerTitle: {
     fontSize: '14px',

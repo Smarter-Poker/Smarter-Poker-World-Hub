@@ -86,10 +86,10 @@ export default function JarvisRecommendations({ userId, onGameClick }) {
                             <div style={styles.gameMeta}>
                                 <span style={{
                                     ...styles.difficultyBadge,
-                                    background: game.difficulty === 'beginner' ? 'rgba(49, 162, 76, 0.2)' :
+                                    background: game.difficulty === 'beginner' ? 'rgba(29, 155, 240, 0.2)' :
                                         game.difficulty === 'intermediate' ? 'rgba(134, 218, 255, 0.2)' :
                                             'rgba(255, 68, 68, 0.2)',
-                                    color: game.difficulty === 'beginner' ? '#31A24C' :
+                                    color: game.difficulty === 'beginner' ? '#1D9BF0' :
                                         game.difficulty === 'intermediate' ? '#86daff' :
                                             '#FF4444'
                                 }}>

@@ -175,7 +175,7 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
             <Link href={getCityTournamentsHref(market)} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.5)', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}>
               Live {market.city} Tournaments
             </Link>
-            <Link href="/club-commander/room-audit" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#34d399', border: '1px solid rgba(52, 211, 153, 0.45)', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}>
+            <Link href="/club-commander/room-audit" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#5cc8fb', border: '1px solid rgba(92, 200, 251, 0.45)', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}>
               Free Room Audit Score
             </Link>
             {market.stateCode && (
@@ -202,8 +202,8 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
         </section>
 
         {topRooms.length > 0 && (
-          <section style={{ background: '#0a1a2b', border: '1px solid rgba(52, 211, 153, 0.35)', borderRadius: 0, padding: 22, marginBottom: 24 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
+          <section style={{ background: '#0a1a2b', border: '1px solid rgba(92, 200, 251, 0.35)', borderRadius: 0, padding: 22, marginBottom: 24 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
               Live Verified {isCityExact ? market.city : market.stateCode} Directory ({liveRoomCount} Tracked Rooms)
             </div>
             <h2 style={{ fontSize: 20, color: '#f8fafc', margin: '0 0 12px' }}>
@@ -221,7 +221,7 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
                     <Link href={`/hub/venues/${room.id}`} style={{ color: '#38bdf8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
                       View Listing
                     </Link>
-                    <Link href={`/hub/poker-near-me/claim-venue?venueId=${room.id}`} style={{ color: '#34d399', fontSize: 13, fontWeight: 800, textDecoration: 'none' }}>
+                    <Link href={`/hub/poker-near-me/claim-venue?venueId=${room.id}`} style={{ color: '#5cc8fb', fontSize: 13, fontWeight: 800, textDecoration: 'none' }}>
                       Claim Room Free
                     </Link>
                   </div>

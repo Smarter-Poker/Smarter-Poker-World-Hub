@@ -532,7 +532,7 @@ export default function TriviaGame({
                 particleCount: isFireModeRef.current ? 36 : 18,
                 spread: 58,
                 origin: { y: 0.7 },
-                colors: ['#4ade80', '#86daff', '#f2f7ff'],
+                colors: ['#5b9dff', '#86daff', '#f2f7ff'],
                 disableForReducedMotion: true,
             });
 
@@ -836,7 +836,7 @@ export default function TriviaGame({
 
         fireConfetti({
             particleCount: 100, spread: 70, origin: { y: 0.5 },
-            colors: ['#86daff', '#1877f2', '#35d95a'],
+            colors: ['#86daff', '#1877f2', '#49c5fe'],
             disableForReducedMotion: true,
         });
 

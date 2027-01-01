@@ -194,7 +194,7 @@ export default function SquadJoinPage() {
 
             {status === 'joined' && (
               <>
-                <CheckCircle size={48} className="mx-auto text-[#10B981] mb-4" />
+                <CheckCircle size={48} className="mx-auto text-[#38BDF8] mb-4" />
                 <h2 className="text-xl font-bold text-white">Joined</h2>
                 <p className="text-sm text-[#9FB3C8] mt-2">Redirecting To Your Squad...</p>
               </>

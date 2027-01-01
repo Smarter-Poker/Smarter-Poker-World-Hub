@@ -216,7 +216,7 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                 }}>
                                     {config.icon} {config.label}
                                 </div>
-                                <div style={{ color: selectedHand.evLoss > 0 ? '#ef4444' : '#22c55e', fontWeight: 'bold', fontSize: 14, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
+                                <div style={{ color: selectedHand.evLoss > 0 ? '#ef4444' : '#f4f8ff', fontWeight: 'bold', fontSize: 14, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                                     {selectedHand.evLoss > 0 ? `-${selectedHand.evLoss.toFixed(2)}` : '0.00'} BB
                                 </div>
                             </div>
@@ -239,10 +239,10 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                         <span style={{
                                             fontSize: 12, fontWeight: 600, marginLeft: 6, padding: '1px 5px', borderRadius: 3,
                                             background: handData.street === 'preflop' ? 'rgba(96, 165, 250, 0.15)' :
-                                                handData.street === 'flop' ? 'rgba(74,222,128,0.15)' :
+                                                handData.street === 'flop' ? 'rgba(244,248,255,0.15)' :
                                                 handData.street === 'turn' ? 'rgba(56, 189, 248, 0.15)' : 'rgba(248,113,113,0.15)',
                                             color: handData.street === 'preflop' ? '#86daff' :
-                                                handData.street === 'flop' ? '#4ade80' :
+                                                handData.street === 'flop' ? '#f4f8ff' :
                                                 handData.street === 'turn' ? '#38bdf8' : '#f87171',
                                         }}>
                                             {handData.street}
@@ -257,10 +257,10 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                     <div style={{
                                         marginTop: 6, fontSize: 12, fontWeight: 600, fontStyle: 'italic',
                                         color: handData.handCategory.includes('monster') ? '#86daff' :
-                                            handData.handCategory.includes('nut') ? '#22c55e' :
+                                            handData.handCategory.includes('nut') ? '#f4f8ff' :
                                             handData.handCategory.includes('combo') ? '#60a5fa' :
                                             handData.handCategory.includes('draw') ? '#3b82f6' :
-                                            handData.handCategory.includes('top pair') ? '#4ade80' :
+                                            handData.handCategory.includes('top pair') ? '#8fa6be' :
                                             handData.handCategory.includes('overpair') ? '#22d3ee' :
                                             handData.handCategory.includes('air') ? '#64748b' : '#cbd5e1',
                                     }}>
@@ -281,7 +281,7 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                     {handData.correctAction && handData.action !== handData.correctAction && (
                                         <div>
                                             <div style={styles.sectionLabel}>OPTIMAL</div>
-                                            <div style={{ color: '#22c55e', fontWeight: 'bold', fontSize: 14 }}>
+                                            <div style={{ color: '#f4f8ff', fontWeight: 'bold', fontSize: 14 }}>
                                                 {handData.correctAction}
                                             </div>
                                         </div>
@@ -309,7 +309,7 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                                                 background: action === handData.action
                                                                     ? config.color
                                                                     : action === handData.correctAction
-                                                                        ? '#22c55e'
+                                                                        ? '#38bdf8'
                                                                         : '#475569',
                                                             }}
                                                         />
@@ -378,7 +378,7 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                                 }}>
                                                     <div style={{
                                                         width: 55, fontSize: 12, fontWeight: 600,
-                                                        color: isOptimal ? '#22c55e' : isSelected ? config.color : '#94a3b8',
+                                                        color: isOptimal ? '#f4f8ff' : isSelected ? config.color : '#94a3b8',
                                                         textAlign: 'right',
                                                     }}>
                                                         {isOptimal && '✓ '}{isSelected && !isOptimal && '✕ '}{action}
@@ -386,7 +386,7 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                                     <div style={{
                                                         fontSize: 12, fontWeight: 700,
                                                         fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                                                        color: ev >= 0 ? '#22c55e' : '#ef4444',
+                                                        color: ev >= 0 ? '#f4f8ff' : '#ef4444',
                                                     }}>
                                                         {ev >= 0 ? '+' : ''}{typeof ev === 'number' ? ev.toFixed(2) : ev} BB
                                                     </div>
@@ -470,12 +470,12 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                     {/* Phase 27: Show action taken + correct action in list view */}
                                     <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 1, whiteSpace: 'normal', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                         {hd.action && (
-                                            <span style={{ color: entry.classification === 'best' || entry.classification === 'correct' ? '#22c55e' : c.color }}>
+                                            <span style={{ color: entry.classification === 'best' || entry.classification === 'correct' ? '#f4f8ff' : c.color }}>
                                                 {hd.action}
                                             </span>
                                         )}
                                         {hd.correctAction && hd.action !== hd.correctAction && (
-                                            <span style={{ color: '#64748b' }}> → <span style={{ color: '#22c55e' }}>{hd.correctAction}</span></span>
+                                            <span style={{ color: '#64748b' }}> → <span style={{ color: '#f4f8ff' }}>{hd.correctAction}</span></span>
                                         )}
                                         {/* Phase 51: Hand category in list */}
                                         {hd.handCategory && (
@@ -487,7 +487,7 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                 </div>
                                 <div style={{
                                     ...styles.listEV,
-                                    color: entry.evLoss > 0 ? '#ef4444' : '#22c55e',
+                                    color: entry.evLoss > 0 ? '#ef4444' : '#f4f8ff',
                                 }}>
                                     {entry.evLoss > 0 ? `-${entry.evLoss.toFixed(1)}` : '0.0'}
                                 </div>

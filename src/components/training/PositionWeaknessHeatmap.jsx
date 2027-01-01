@@ -146,8 +146,8 @@ export default function PositionWeaknessHeatmap({ mistakes, totalAnswers, showCu
                     position: 'absolute',
                     left: centerX - 35, top: centerY - 18,
                     width: 70, height: 36,
-                    background: 'rgba(0,100,0,0.25)',
-                    border: '2px solid rgba(0,150,0,0.3)',
+                    background: 'rgba(0,85,138,0.25)',
+                    border: '2px solid rgba(3,132,193,0.3)',
                     borderRadius: '50%',
                 }} />
 
@@ -201,7 +201,7 @@ export default function PositionWeaknessHeatmap({ mistakes, totalAnswers, showCu
                 display: 'flex', justifyContent: 'center', gap: 12, marginTop: 4,
                 fontSize: 12, color: '#bdd0e2',
             }}>
-                {[['Clean', '#39e9a5'], ['Weak', '#38bdf8'], ['Leaking', '#ff5c74']].map(([name, dot]) => (
+                {[['Clean', '#7dd4ff'], ['Weak', '#38bdf8'], ['Leaking', '#ff5c74']].map(([name, dot]) => (
                     <span key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                         <i aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', background: dot, display: 'inline-block' }} />
                         {name}

@@ -652,9 +652,9 @@ export default function CreatorStartClient() {
                 minHeight: '42px',
                 padding: '0 14px',
                 borderRadius: '10px',
-                border: '1px solid rgba(16, 185, 129, 0.42)',
-                background: 'rgba(16, 185, 129, 0.12)',
-                color: '#10b981',
+                border: '1px solid rgba(56, 189, 248, 0.42)',
+                background: 'rgba(56, 189, 248, 0.12)',
+                color: '#38bdf8',
                 textDecoration: 'none',
                 fontSize: '13px',
                 fontWeight: 800,
@@ -711,8 +711,8 @@ export default function CreatorStartClient() {
                 marginBottom: '14px',
                 padding: '14px 18px',
                 borderRadius: '14px',
-                background: 'rgba(16, 185, 129, 0.16)',
-                border: '1.5px solid #10b981',
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1.5px solid #38bdf8',
                 color: '#f8fafc',
                 fontSize: '14.5px',
                 fontWeight: 900,
@@ -984,7 +984,7 @@ export default function CreatorStartClient() {
                     <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>
                       {tr('Seated Capacity', 'Asientos Activos', 'Assentos Ativos')}
                     </div>
-                    <div style={{ fontSize: '21px', fontWeight: 900, color: '#10b981', marginTop: '3px' }}>
+                    <div style={{ fontSize: '21px', fontWeight: 900, color: '#38bdf8', marginTop: '3px' }}>
                       {`${viewerCalc.maxSeatedPlayers} Seats`}
                     </div>
                   </div>
@@ -1163,13 +1163,13 @@ export default function CreatorStartClient() {
                 <div
                   style={{
                     background: '#0c192e',
-                    borderLeft: '3px solid #10b981',
+                    borderLeft: '3px solid #38bdf8',
                     padding: '8px 10px',
                     color: '#cbd5e1',
                     lineHeight: 1.45,
                   }}
                 >
-                  <span style={{ color: '#10b981', fontWeight: 800 }}>SmarterPokerBot: </span>
+                  <span style={{ color: '#38bdf8', fontWeight: 800 }}>SmarterPokerBot: </span>
                   <span>
                     {activeBotCmd.id === 'join'
                       ? activeBotCmd.botReply.replace('CR-LIVE01', activeCode)
@@ -1334,9 +1334,9 @@ export default function CreatorStartClient() {
                             minHeight: '42px',
                             padding: '0 14px',
                             borderRadius: '10px',
-                            border: '1px solid #10b981',
-                            background: 'rgba(16, 185, 129, 0.18)',
-                            color: '#10b981',
+                            border: '1px solid #38bdf8',
+                            background: 'rgba(56, 189, 248, 0.18)',
+                            color: '#38bdf8',
                             fontWeight: 800,
                             cursor: 'pointer',
                           }}
@@ -1455,7 +1455,7 @@ export default function CreatorStartClient() {
                         type="checkbox"
                         checked={smsOptIn}
                         onChange={(e) => setSmsOptIn(e.target.checked)}
-                        style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                        style={{ width: '18px', height: '18px', accentColor: '#38bdf8', flexShrink: 0 }}
                       />
                       <span>
                         {tr(
@@ -1497,12 +1497,12 @@ export default function CreatorStartClient() {
                 <div
                   style={{
                     background: '#0c192e',
-                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
                     borderRadius: '14px',
                     padding: '16px',
                   }}
                 >
-                  <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#10b981' }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
                     {`CREATOR PARTNER CODE: ${resolvedCreatorCode} | OVERLAY: ${activeCode}`}
                   </div>
                   <div style={{ fontSize: '19px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
@@ -1607,9 +1607,9 @@ export default function CreatorStartClient() {
                           justifyContent: 'center',
                           minHeight: '44px',
                           borderRadius: '10px',
-                          border: '1px solid rgba(16, 185, 129, 0.45)',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
                           background: '#081121',
-                          color: '#10b981',
+                          color: '#38bdf8',
                           textDecoration: 'none',
                           fontWeight: 900,
                           fontSize: '13px',
@@ -1672,9 +1672,9 @@ export default function CreatorStartClient() {
                           justifyContent: 'center',
                           minHeight: '44px',
                           borderRadius: '10px',
-                          border: '1px solid rgba(16, 185, 129, 0.42)',
+                          border: '1px solid rgba(56, 189, 248, 0.42)',
                           background: '#081121',
-                          color: '#10b981',
+                          color: '#38bdf8',
                           textDecoration: 'none',
                           fontWeight: 800,
                           fontSize: '13px',
@@ -1761,9 +1761,9 @@ export default function CreatorStartClient() {
                   {step2Saved ? (
                     <div
                       style={{
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        border: '1px solid rgba(16, 185, 129, 0.45)',
-                        color: '#10b981',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        color: '#38bdf8',
                         padding: '10px 12px',
                         borderRadius: '10px',
                         fontSize: '13px',
@@ -1878,7 +1878,7 @@ export default function CreatorStartClient() {
                         width: '100%',
                         minHeight: '46px',
                         borderRadius: '10px',
-                        border: '1px solid rgba(16, 185, 129, 0.4)',
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
                         background: '#060d1a',
                         color: '#f8fafc',
                         padding: '0 10px',
@@ -1901,7 +1901,7 @@ export default function CreatorStartClient() {
                       padding: '8px 12px',
                       borderRadius: '10px',
                       background: '#060d1a',
-                      border: '1px solid rgba(16, 185, 129, 0.35)',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
                       fontSize: '12.5px',
                       color: '#cbd5e1',
                       cursor: 'pointer',
@@ -1911,7 +1911,7 @@ export default function CreatorStartClient() {
                       type="checkbox"
                       checked={isPublicLeague}
                       onChange={(e) => setIsPublicLeague(e.target.checked)}
-                      style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                      style={{ width: '18px', height: '18px', accentColor: '#38bdf8', flexShrink: 0 }}
                     />
                     <span>List Viewer League In Public Leagues Directory</span>
                   </label>

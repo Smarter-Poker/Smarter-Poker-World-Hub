@@ -16,7 +16,7 @@ export default function VerifiedCommanderSeal({
       data-testid="verified-commander-seal"
       data-seal-version={sealVersion}
       title="Session Buy-In And Cash-Out Verified By Club Commander Floor Ledger"
-      className={`inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981] font-bold tracking-wide ${
+      className={`inline-flex items-center gap-1.5 rounded-full border border-[#38BDF8]/50 bg-[#38BDF8]/15 text-[#38BDF8] font-bold tracking-wide ${
         compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
       } ${className}`}
     >

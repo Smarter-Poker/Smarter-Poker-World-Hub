@@ -1277,7 +1277,7 @@ export default function MultiTablePage() {
                 </span>
                 <span>
                   Combined Accuracy:{' '}
-                  <strong style={{ color: liveTickerStats.accuracyPct >= 75 ? '#22C55E' : '#38BDF8' }}>
+                  <strong style={{ color: liveTickerStats.accuracyPct >= 75 ? '#F4F8FF' : '#38BDF8' }}>
                     {liveTickerStats.accuracyPct}%
                   </strong>
                 </span>

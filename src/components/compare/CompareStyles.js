@@ -18,7 +18,7 @@ export const COMPARE_CSS = `
 .cmp-h3 { font-size: 16px; font-weight: 600; color: #ffffff; margin: 20px 0 6px; }
 .cmp-lead { font-size: 17px; line-height: 1.7; color: #d4ddea; margin: 0 0 12px; }
 .cmp-body { font-size: 15px; line-height: 1.7; color: #b8c4d6; margin: 0 0 10px; }
-.cmp-checked { font-size: 13px; color: #7fd1a8; margin: 0 0 20px; font-weight: 600; }
+.cmp-checked { font-size: 13px; color: #76c8f2; margin: 0 0 20px; font-weight: 600; }
 .cmp-disclosure { font-size: 14px; line-height: 1.6; color: #e6ecf5; background: rgba(0, 198, 255, 0.08); border: 1px solid rgba(0, 198, 255, 0.25); border-radius: 10px; padding: 12px 14px; margin: 16px 0 8px; }
 .cmp-list { margin: 0 0 10px; padding-left: 20px; }
 .cmp-list li { font-size: 15px; line-height: 1.65; color: #b8c4d6; margin: 0 0 8px; }

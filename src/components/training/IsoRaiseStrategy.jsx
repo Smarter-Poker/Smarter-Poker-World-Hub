@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const ISO_SPOTS = [
-  { limpers: '1 Limper (Fish)', position: 'CO/BTN', sizing: '3x + 1x/limper = 4x', color: '#22c55e',
+  { limpers: '1 Limper (Fish)', position: 'CO/BTN', sizing: '3x + 1x/limper = 4x', color: '#38bdf8',
     range: '22+, A2s+, K8s+, Q9s+, J9s+, T9s, 98s, ATo+, KJo+',
     reason: 'Wide ISO range in position vs one fish. You have skill edge + position. Print money post-flop.' },
   { limpers: '2 Limpers', position: 'CO/BTN', sizing: '3x + 2x = 5x', color: '#3b82f6',
@@ -26,7 +26,7 @@ export default function IsoRaiseStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Isolation Raise Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Isolate The Fish. Get Heads-Up In Position. Profit.</p>

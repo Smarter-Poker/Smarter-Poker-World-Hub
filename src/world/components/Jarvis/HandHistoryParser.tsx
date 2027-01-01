@@ -289,15 +289,15 @@ Dealt to Hero [Ah Kh]
             {parsedHand && (
                 <div style={{
                     padding: '12px',
-                    background: 'rgba(100, 255, 100, 0.1)',
-                    border: '1px solid rgba(100, 255, 100, 0.3)',
+                    background: 'rgba(171, 227, 254, 0.1)',
+                    border: '1px solid rgba(171, 227, 254, 0.3)',
                     borderRadius: '8px',
                     marginBottom: '12px'
                 }}>
                     <p style={{
                         margin: '0 0 8px 0',
                         fontSize: '12px',
-                        color: '#4CAF50',
+                        color: '#38A6EE',
                         fontWeight: 600
                     }}>
                         ✓ Hand Parsed Successfully

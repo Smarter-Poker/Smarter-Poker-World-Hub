@@ -26,7 +26,7 @@ const DANGEROUS_METHOD_ERROR = (method: string) => `
 
 This method can throw AbortError and cause the 0/0/LV1 bug.
 
-✅ INSTEAD USE:
+INSTEAD USE:
    import { getAuthUser, getAuthUserId } from '@/lib/authUtils';
    const user = getAuthUser();
 

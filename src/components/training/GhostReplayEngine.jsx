@@ -120,9 +120,9 @@ export default function GhostReplayEngine({ sessionName, handHistory = [], onClo
                             <span style={styles.actionLabel}>YOUR MOVE:</span>
                             <span style={{
                                 ...styles.actionTag,
-                                background: currentHand.evLoss > 0 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.2)',
-                                color: currentHand.evLoss > 0 ? '#ef4444' : '#22c55e',
-                                border: `1px solid ${currentHand.evLoss > 0 ? 'rgba(239, 68, 68, 0.4)' : 'rgba(34, 197, 94, 0.4)'}`
+                                background: currentHand.evLoss > 0 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(56, 189, 248, 0.2)',
+                                color: currentHand.evLoss > 0 ? '#ef4444' : '#38bdf8',
+                                border: `1px solid ${currentHand.evLoss > 0 ? 'rgba(239, 68, 68, 0.4)' : 'rgba(56, 189, 248, 0.4)'}`
                             }}>
                                 {data.action || 'Unknown'}
                             </span>
@@ -130,7 +130,7 @@ export default function GhostReplayEngine({ sessionName, handHistory = [], onClo
                         {currentHand.evLoss > 0 && data.correctAction && (
                             <div style={{ ...styles.actionRow, marginTop: 8 }}>
                                 <span style={styles.actionLabel}>GTO OPTIMAL:</span>
-                                <span style={{ ...styles.actionTag, background: 'rgba(34, 197, 94, 0.2)', color: '#22c55e', border: '1px solid rgba(34, 197, 94, 0.4)' }}>
+                                <span style={{ ...styles.actionTag, background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.4)' }}>
                                     {data.correctAction}
                                 </span>
                             </div>

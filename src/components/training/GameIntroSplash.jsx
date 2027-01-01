@@ -224,7 +224,7 @@ export default function GameIntroSplash({ isVisible, game, onComplete }) {
 function getCategoryColor(category) {
     const colors = {
         MTT: '#38bdf8',
-        CASH: '#4CAF50',
+        CASH: '#F4F8FF',
         SPINS: '#86daff',
         PSYCHOLOGY: '#1d8fe0',
         ADVANCED: '#2196F3',
@@ -370,7 +370,7 @@ const styles = {
 
     skillCheck: {
         fontSize: 14,
-        color: '#4CAF50',
+        color: '#F4F8FF',
         fontWeight: 700,
     },
 

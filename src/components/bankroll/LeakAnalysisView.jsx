@@ -21,7 +21,7 @@ import { leakValueText } from '../../lib/bankroll/leakMath.mjs';
 const RISK_TONE = {
   HIGH: { color: '#ef4444', background: 'rgba(239, 68, 68, 0.1)', word: 'Alert', label: 'High Risk' },
   MEDIUM: { color: '#61d0e8', background: 'rgba(97, 208, 232, 0.1)', word: 'Warning', label: 'Medium Risk' },
-  LOW: { color: '#22c55e', background: 'rgba(34, 197, 94, 0.1)', word: 'OK', label: 'Low Risk' },
+  LOW: { color: '#f4f8ff', background: 'rgba(244, 248, 255, 0.1)', word: 'OK', label: 'Low Risk' },
 };
 
 export default function LeakAnalysisView({ userId, locationId = null, locationName = null, displayEUR = false, analyze = runLeakAnalysis }) {
@@ -73,7 +73,7 @@ export default function LeakAnalysisView({ userId, locationId = null, locationNa
 
       {analysis && leaks.length === 0 && (
         <div style={{ padding: '32px 16px', textAlign: 'center' }}>
-          <p style={{ fontSize: 16, fontWeight: 600, color: '#22c55e', margin: '0 0 8px' }}>No Leaks Detected</p>
+          <p style={{ fontSize: 16, fontWeight: 600, color: '#f4f8ff', margin: '0 0 8px' }}>No Leaks Detected</p>
           <p style={{ fontSize: 14, color: 'rgba(255, 255, 255, 0.6)', margin: 0 }}>Keep Logging Sessions To Build Your Analysis History.</p>
         </div>
       )}

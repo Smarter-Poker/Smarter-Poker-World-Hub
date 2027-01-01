@@ -1158,7 +1158,7 @@ export default function VillainStoryLab({
                             height: '100%',
                             borderRadius: 4,
                             background: isActive
-                              ? 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)'
+                              ? 'linear-gradient(90deg, #00D4FF 0%, #F4F8FF 100%)'
                               : 'rgba(56, 189, 248, 0.55)',
                             transition: 'width 0.25s ease',
                           }}
@@ -1247,8 +1247,8 @@ export default function VillainStoryLab({
                   let bg = '#111A2E';
                   if (choiceId !== null) {
                     if (right) {
-                      border = '1px solid #4ADE80';
-                      bg = 'rgba(74, 222, 128, 0.16)';
+                      border = '1px solid #F4F8FF';
+                      bg = 'rgba(244, 248, 255, 0.16)';
                     } else if (picked) {
                       border = '1px solid #F87171';
                       bg = 'rgba(248, 113, 113, 0.16)';
@@ -1285,7 +1285,7 @@ export default function VillainStoryLab({
                         </span>
                       </div>
                       {choiceId !== null && right && (
-                        <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} aria-hidden="true" />
+                        <CheckCircle2 size={18} color="#F4F8FF" style={{ flexShrink: 0 }} aria-hidden="true" />
                       )}
                       {choiceId !== null && picked && !right && (
                         <XCircle size={18} color="#F87171" style={{ flexShrink: 0 }} aria-hidden="true" />
@@ -1324,11 +1324,11 @@ export default function VillainStoryLab({
                   borderRadius: 8,
                   background:
                     choiceId === spot.correctId
-                      ? 'rgba(74, 222, 128, 0.12)'
+                      ? 'rgba(244, 248, 255, 0.12)'
                       : 'rgba(248, 113, 113, 0.12)',
                   border:
                     choiceId === spot.correctId
-                      ? '1px solid rgba(74, 222, 128, 0.45)'
+                      ? '1px solid rgba(244, 248, 255, 0.45)'
                       : '1px solid rgba(248, 113, 113, 0.45)',
                   display: 'grid',
                   gap: 10,
@@ -1336,14 +1336,14 @@ export default function VillainStoryLab({
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   {choiceId === spot.correctId ? (
-                    <CheckCircle2 size={18} color="#4ADE80" aria-hidden="true" />
+                    <CheckCircle2 size={18} color="#F4F8FF" aria-hidden="true" />
                   ) : (
                     <XCircle size={18} color="#F87171" aria-hidden="true" />
                   )}
                   <strong
                     style={{
                       fontSize: 'var(--academy-copy, 1.125rem)',
-                      color: choiceId === spot.correctId ? '#86EFAC' : '#FCA5A5',
+                      color: choiceId === spot.correctId ? '#BAE6FD' : '#FCA5A5',
                     }}
                   >
                     {choiceId === spot.correctId
@@ -1413,20 +1413,20 @@ export default function VillainStoryLab({
               padding: 20,
               borderRadius: 8,
               background: '#06101F',
-              border: '1px solid rgba(74, 222, 128, 0.45)',
+              border: '1px solid rgba(244, 248, 255, 0.45)',
               display: 'grid',
               gap: 14,
               textAlign: 'center',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <Award size={36} color="#4ADE80" aria-hidden="true" />
+              <Award size={36} color="#F4F8FF" aria-hidden="true" />
             </div>
             <h4 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#F8FAFC' }}>
               3-Street Hand-Reading Lab Complete!
             </h4>
             <p style={{ margin: 0, fontSize: 'var(--academy-copy, 1.125rem)', color: '#CBD5E1', lineHeight: 1.55 }}>
-              You Scored <strong style={{ color: '#4ADE80' }}>{score} / {VILLAIN_STORY_SPOTS.length} ({accuracyPct}%)</strong> With A Best Streak Of <strong style={{ color: '#00D4FF' }}>{bestStreak}</strong>.
+              You Scored <strong style={{ color: '#F4F8FF' }}>{score} / {VILLAIN_STORY_SPOTS.length} ({accuracyPct}%)</strong> With A Best Streak Of <strong style={{ color: '#00D4FF' }}>{bestStreak}</strong>.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
               <button
@@ -1456,7 +1456,7 @@ export default function VillainStoryLab({
                   minHeight: 44,
                   padding: '0 16px',
                   borderRadius: 6,
-                  background: '#4ADE80',
+                  background: '#F4F8FF',
                   color: '#06101F',
                   fontSize: 'var(--academy-copy, 1.125rem)',
                   fontWeight: 900,

@@ -68,7 +68,7 @@ export default function handler(req) {
           >
             {category}
           </div>
-          <div style={{ display: 'flex', color: '#34d399', fontSize: 22, fontWeight: 800 }}>
+          <div style={{ display: 'flex', color: '#5cc8fb', fontSize: 22, fontWeight: 800 }}>
             SMARTER.POKER / CLUB COMMANDER
           </div>
         </div>
@@ -107,7 +107,7 @@ export default function handler(req) {
           }}
         >
           <div style={{ display: 'flex', gap: '24px', fontSize: 20, fontWeight: 700, color: '#94a3b8' }}>
-            <span style={{ color: '#34d399' }}>$0 Server CapEx</span>
+            <span style={{ color: '#5cc8fb' }}>$0 Server CapEx</span>
             <span>Any Smart TV &amp; Tablet</span>
             <span>Free Venue Claim &amp; Embeds</span>
           </div>

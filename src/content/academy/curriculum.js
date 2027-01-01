@@ -359,7 +359,7 @@ export function getGoalTrackPhase5Note(goalTrackId, courseId) {
 export const FIVE_PILLARS = Object.freeze([
   { id: 'rules', phaseId: 'phase-1', name: 'Rules & Mechanics', color: '#00D4FF' },
   { id: 'etiquette', phaseId: 'phase-2', name: 'Lingo & Etiquette', color: '#38BDF8' },
-  { id: 'preflop_math', phaseId: 'phase-3', name: 'Preflop & Math', color: '#4ADE80' },
+  { id: 'preflop_math', phaseId: 'phase-3', name: 'Preflop & Math', color: '#F4F8FF' },
   { id: 'postflop', phaseId: 'phase-4', name: 'Postflop Tactics', color: '#60A5FA' },
   { id: 'winning_mindset', phaseId: 'phase-5', name: 'Exploits & Mindset', color: '#60A5FA' },
 ]);
@@ -525,7 +525,7 @@ export const ACADEMY_PHASES = Object.freeze([
     subtitle: 'Choose starting hands and work out the price of a call.',
     daysLabel: 'Days 11-16',
     dayRange: [11, 16],
-    color: '#4ADE80',
+    color: '#7DD3FC',
     badgeSlug: 'math-and-range-architect',
     badgeName: 'Math & Range Architect',
     rewardActionKey: 'academy_phase_3_complete',

@@ -27,7 +27,7 @@ const T = {
   bgHover: '#14141c',
   accent: '#86daff',
   accentDim: '#5fa8d3',
-  green: '#16a34a',
+  green: '#0284c7',
   red: '#dc2626',
   blue: '#2563eb',
   textPrimary: '#f0f0f0',
@@ -55,8 +55,8 @@ const VARIANT_LABELS = {
 };
 
 const VARIANT_COLORS = {
-  holdem: '#22c55e',
-  nlh: '#22c55e',
+  holdem: '#38bdf8',
+  nlh: '#38bdf8',
   omaha: '#86daff',
   omaha4: '#86daff',
   plo: '#86daff',
@@ -546,7 +546,7 @@ export default function PokerLobby({ supabase, userId, onJoinTable }) {
               whileTap={{ scale: 0.97 }}
               onClick={handleQuickSeat}
               style={{
-                background: `linear-gradient(135deg, ${T.green}, #15803d)`,
+                background: `linear-gradient(135deg, ${T.green}, #0369a1)`,
                 color: '#fff',
                 border: 'none',
                 borderRadius: 10,

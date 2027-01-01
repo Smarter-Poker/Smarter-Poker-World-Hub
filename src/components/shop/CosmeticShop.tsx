@@ -174,7 +174,7 @@ export const SHOP_INVENTORY: CosmeticItem[] = [
         price: 1500,
         rarity: 'rare',
         previewImage: '/cosmetics/avatars/animals.png',
-        previewColor: '#84cc16'
+        previewColor: '#f4f8ff'
     },
     {
         id: 'avatar_mythical',
@@ -480,8 +480,8 @@ function ShopItemCard({
             style={{
                 background: 'rgba(20, 20, 40, 0.8)',
                 borderRadius: '16px',
-                border: `2px solid ${isEquipped ? '#22c55e' : rarityStyle.bg}`,
-                boxShadow: `0 0 20px ${isEquipped ? 'rgba(34,197,94,0.4)' : rarityStyle.glow}`,
+                border: `2px solid ${isEquipped ? '#38bdf8' : rarityStyle.bg}`,
+                boxShadow: `0 0 20px ${isEquipped ? 'rgba(56,189,248,0.4)' : rarityStyle.glow}`,
                 overflow: 'hidden',
                 cursor: 'pointer'
             }}
@@ -519,7 +519,7 @@ function ShopItemCard({
                         top: '10px',
                         right: '10px',
                         padding: '3px 10px',
-                        background: '#22c55e',
+                        background: '#0369a1',
                         borderRadius: '10px',
                         fontSize: '10px',
                         fontWeight: 700,
@@ -574,7 +574,7 @@ function ShopItemCard({
                         style={{
                             width: '100%',
                             padding: '10px',
-                            background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+                            background: 'linear-gradient(135deg, #0369a1, #075985)',
                             border: 'none',
                             borderRadius: '8px',
                             color: '#fff',
@@ -593,13 +593,13 @@ function ShopItemCard({
                             width: '100%',
                             padding: '10px',
                             background: isEquipped
-                                ? 'rgba(34,197,94,0.2)'
+                                ? 'rgba(56,189,248,0.2)'
                                 : 'rgba(255,255,255,0.1)',
                             border: isEquipped
-                                ? '1px solid #22c55e'
+                                ? '1px solid #38bdf8'
                                 : '1px solid rgba(255,255,255,0.2)',
                             borderRadius: '8px',
-                            color: isEquipped ? '#22c55e' : '#fff',
+                            color: isEquipped ? '#38bdf8' : '#fff',
                             fontWeight: 600,
                             fontSize: '12px',
                             cursor: isEquipped ? 'default' : 'pointer'

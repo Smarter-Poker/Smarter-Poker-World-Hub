@@ -13,7 +13,7 @@ import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import { toTitleCase } from '../../lib/trivia/titleCase';
 
 // Confetti uses the #SMARTERDESIGN palette only.
-const CONFETTI_COLORS = ['#86daff', '#45adff', '#c8ffd2', '#e4e7ec', '#f4f7fb', '#1877f2'];
+const CONFETTI_COLORS = ['#86daff', '#45adff', '#8fa6be', '#e4e7ec', '#f4f7fb', '#1877f2'];
 const CONFETTI_COUNT = 100;
 const CONFETTI_COUNT_MOBILE = 60;
 

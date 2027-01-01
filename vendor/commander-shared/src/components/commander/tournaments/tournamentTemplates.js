@@ -282,7 +282,7 @@ export const TOURNAMENT_TEMPLATES = [
         addon_at_break: 2,
         bounty_amount: 0,
         icon: 'RefreshCw',
-        color: '#10B981',
+        color: '#F4F8FF',
     },
     {
         id: 'satellite-qualifier',

@@ -2937,7 +2937,7 @@ export function SharedPostCreator({
               style={{
                 height: '100%',
                 borderRadius: 4,
-                background: 'linear-gradient(90deg, #1877F2, #42B72A)',
+                background: 'linear-gradient(90deg, #1877F2, #1D9BF0)',
                 width: `${Math.min(uploadProgress.pct || 0, 100)}%`,
                 transition: 'width 0.3s ease',
               }}

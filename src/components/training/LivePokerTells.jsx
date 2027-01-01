@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const TELLS = [
-  { tell: 'Chip Handling After Looking at Cards', icon: '●', color: '#22c55e',
+  { tell: 'Chip Handling After Looking at Cards', icon: '●', color: '#f4f8ff',
     reliable: 'Medium-High',
     strong: 'Immediately touches/plays with chips after seeing hole cards → usually a strong hand. Ready to bet.',
     weak: 'Looks at cards, then carefully places them down, no chip movement → weak/marginal hand.',
@@ -67,8 +67,8 @@ export default function LivePokerTells() {
           </div>
         </div>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Indicates Strength</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Indicates Strength</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{tell.strong}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

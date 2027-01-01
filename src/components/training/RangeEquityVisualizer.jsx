@@ -105,7 +105,7 @@ const EquityCell = memo(({ hand, equity, inHeroRange, inVilRange, isSelected, on
     if (equity === null || !inHeroRange) {
         bgColor = 'rgba(30,41,59,0.4)';
     } else if (equity >= 0.65) {
-        bgColor = `rgba(34,197,94,${0.15 + equity * 0.5})`;
+        bgColor = `rgba(244,248,255,${0.15 + equity * 0.5})`;
     } else if (equity >= 0.50) {
         bgColor = `rgba(56, 189, 248,${0.15 + (equity - 0.4) * 1.5})`;
     } else if (equity >= 0.35) {
@@ -144,7 +144,7 @@ const EquityCell = memo(({ hand, equity, inHeroRange, inVilRange, isSelected, on
             {equity !== null && inHeroRange && (
                 <div style={{
                     fontSize: 7, fontWeight: 600, lineHeight: 1, marginTop: 1,
-                    color: equity >= 0.55 ? '#86efac' : equity >= 0.45 ? '#86daff' : '#fca5a5',
+                    color: equity >= 0.55 ? '#f4f8ff' : equity >= 0.45 ? '#86daff' : '#fca5a5',
                 }}>
                     {(equity * 100).toFixed(0)}%
                 </div>
@@ -183,7 +183,7 @@ const EquityDistribution = memo(({ equityData }) => {
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 50 }}>
                 {bins.map((count, i) => {
                     const pct = i * 10;
-                    const color = pct >= 60 ? '#22c55e' : pct >= 40 ? '#86daff' : '#ef4444';
+                    const color = pct >= 60 ? '#f4f8ff' : pct >= 40 ? '#86daff' : '#ef4444';
                     return (
                         <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                             <motion.div
@@ -223,7 +223,7 @@ const BoardTextureSummary = memo(({ board }) => {
     if (texture.paired) tags.push({ label: 'Paired', color: '#86daff' });
     if (texture.connected) tags.push({ label: 'Connected', color: '#86daff' });
     if (texture.highCard) tags.push({ label: `High: ${texture.highCard}`, color: '#22d3ee' });
-    if (texture.dry) tags.push({ label: 'Dry', color: '#22c55e' });
+    if (texture.dry) tags.push({ label: 'Dry', color: '#f4f8ff' });
     if (texture.wet) tags.push({ label: 'Wet', color: '#ef4444' });
 
     return (
@@ -332,7 +332,7 @@ export default function RangeEquityVisualizer({ board: propBoard, heroRange: pro
                     </div>
                     {stats && (
                         <div style={{
-                            fontSize: 12, fontWeight: 700, color: stats.avgEquity >= 0.55 ? '#22c55e' : stats.avgEquity >= 0.45 ? '#86daff' : '#ef4444',
+                            fontSize: 12, fontWeight: 700, color: stats.avgEquity >= 0.55 ? '#f4f8ff' : stats.avgEquity >= 0.45 ? '#86daff' : '#ef4444',
                             fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         }}>
                             Avg: {(stats.avgEquity * 100).toFixed(1)}%
@@ -388,8 +388,8 @@ export default function RangeEquityVisualizer({ board: propBoard, heroRange: pro
                         <span style={{ color: '#e2e8f0', fontWeight: 700 }}>{stats.combos}</span>
                     </div>
                     <div style={{ fontSize: 12 }}>
-                        <span style={{ color: '#22c55e' }}>Strong: </span>
-                        <span style={{ color: '#22c55e', fontWeight: 700 }}>{stats.crushers}</span>
+                        <span style={{ color: '#f4f8ff' }}>Strong: </span>
+                        <span style={{ color: '#f4f8ff', fontWeight: 700 }}>{stats.crushers}</span>
                     </div>
                     <div style={{ fontSize: 12 }}>
                         <span style={{ color: '#86daff' }}>Marginal: </span>
@@ -435,7 +435,7 @@ export default function RangeEquityVisualizer({ board: propBoard, heroRange: pro
                         marginTop: 8, flexWrap: 'wrap',
                     }}>
                         {[
-                            { label: '>65%', color: '#22c55e' },
+                            { label: '>65%', color: '#f4f8ff' },
                             { label: '50-65%', color: '#86daff' },
                             { label: '35-50%', color: '#86daff' },
                             { label: '<35%', color: '#ef4444' },
@@ -487,14 +487,14 @@ export default function RangeEquityVisualizer({ board: propBoard, heroRange: pro
                                                 animate={{ width: `${selectedDetail.equity * 100}%` }}
                                                 style={{
                                                     height: '100%', borderRadius: 4,
-                                                    background: selectedDetail.equity >= 0.55 ? '#22c55e'
+                                                    background: selectedDetail.equity >= 0.55 ? '#f4f8ff'
                                                         : selectedDetail.equity >= 0.45 ? '#38bdf8' : '#ef4444',
                                                 }}
                                             />
                                         </div>
                                         <div style={{
                                             fontSize: 20, fontWeight: 700, marginTop: 4,
-                                            color: selectedDetail.equity >= 0.55 ? '#22c55e'
+                                            color: selectedDetail.equity >= 0.55 ? '#f4f8ff'
                                                 : selectedDetail.equity >= 0.45 ? '#38bdf8' : '#ef4444',
                                             fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                                         }}>

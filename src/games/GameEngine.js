@@ -172,7 +172,7 @@ export const EffectsEngine = {
     },
 
     // Particle burst (CSS-based)
-    particles(x, y, count = 10, color = '#00ff88') {
+    particles(x, y, count = 10, color = '#f4f8ff') {
         if (typeof document === 'undefined') return;
         // No particle burst for players who ask for less motion.
         if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -287,7 +287,7 @@ export class TimerEngine {
     }
 
     getColor() {
-        if (this.currentTime > 30) return '#00ff88';
+        if (this.currentTime > 30) return '#f4f8ff';
         if (this.currentTime > 10) return '#86daff';
         return '#ff4444';
     }

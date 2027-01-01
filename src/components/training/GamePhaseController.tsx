@@ -693,8 +693,8 @@ export function SessionReport({
                 maxWidth: '600px',
                 background: 'linear-gradient(135deg, #0a0a1a, #1a1a3a)',
                 borderRadius: 0,
-                border: `2px solid ${passed ? '#22c55e' : '#38bdf8'}`,
-                boxShadow: `0 0 60px ${passed ? 'rgba(34,197,94,0.3)' : 'rgba(56, 189, 248, 0.3)'}`,
+                border: `2px solid ${passed ? '#f4f8ff' : '#38bdf8'}`,
+                boxShadow: `0 0 60px ${passed ? 'rgba(244,248,255,0.3)' : 'rgba(56, 189, 248, 0.3)'}`,
                 overflow: 'hidden'
             }}>
                 {/* Header */}
@@ -702,7 +702,7 @@ export function SessionReport({
                     padding: '32px',
                     textAlign: 'center',
                     background: passed
-                        ? 'linear-gradient(135deg, rgba(34,197,94,0.2), transparent)'
+                        ? 'linear-gradient(135deg, rgba(244,248,255,0.2), transparent)'
                         : 'linear-gradient(135deg, rgba(56, 189, 248, 0.2), transparent)'
                 }}>
                     <div style={{ fontSize: '64px', marginBottom: '16px' }}>
@@ -711,7 +711,7 @@ export function SessionReport({
                     <h2 style={{
                         fontSize: '28px',
                         fontWeight: 800,
-                        color: passed ? '#22c55e' : '#86daff',
+                        color: passed ? '#f4f8ff' : '#86daff',
                         margin: 0
                     }}>
                         {passed ? 'Level Complete!' : 'Keep Practicing'}
@@ -732,7 +732,7 @@ export function SessionReport({
                     background: 'rgba(255,255,255,0.1)',
                     padding: '1px'
                 }}>
-                    <StatBox label="Correct" value={stats.correctCount} color="#22c55e" />
+                    <StatBox label="Correct" value={stats.correctCount} color="#f4f8ff" />
                     <StatBox label="Mistakes" value={stats.mistakeCount} color="#86daff" />
                     <StatBox label="Critical" value={stats.criticalMistakes} color="#ef4444" />
                     <StatBox label="Diamonds" value={`+${stats.diamondsEarned}`} color="#00d4ff" />

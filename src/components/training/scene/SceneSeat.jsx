@@ -18,11 +18,11 @@ import SceneCards from './SceneCards';
 const ACTION_COLORS = {
     fold: { bg: '#6b7280', text: '#fff', label: 'Fold' },
     check: { bg: '#3b82f6', text: '#fff', label: 'Check' },
-    call: { bg: '#22c55e', text: '#fff', label: 'Call' },
+    call: { bg: '#0369a1', text: '#fff', label: 'Call' },
     bet: { bg: '#38bdf8', text: '#000', label: 'Bet' },
     raise: { bg: '#86daff', text: '#000', label: 'Raise' },
     allin: { bg: '#1d8fe0', text: '#fff', label: 'All-In' },
-    post: { bg: '#22c55e', text: '#fff', label: 'Post' },
+    post: { bg: '#0369a1', text: '#fff', label: 'Post' },
 };
 
 function ActionTag({ action, amount }) {

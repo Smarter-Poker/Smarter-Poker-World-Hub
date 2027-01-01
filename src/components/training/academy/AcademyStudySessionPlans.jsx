@@ -194,14 +194,14 @@ export default function AcademyStudySessionPlans({ courseLang, weakestWarmupOpen
               padding: 12,
               borderRadius: 8,
               background: 'rgba(6, 12, 24, 0.82)',
-              border: '1px solid rgba(74, 222, 128, 0.36)',
-              color: '#DCFCE7',
+              border: '1px solid rgba(125, 211, 252, 0.36)',
+              color: '#E0F2FE',
               textDecoration: 'none',
               display: 'grid',
               gap: 4,
             }}
           >
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#7DD3FC' }}>
               {t("MIN 3 · WEAKEST PILLAR REVIEW", "MIN 3 · REPASA EL ÁREA QUE MÁS TE CUESTA")} ({weakestSpotPlan.weakestPillar.scorePct}%)
             </span>
             <strong style={{ fontSize: 13.5 }}>{academyNavigationTitle(courseLang, weakestSpotPlan.reviewLesson.id, weakestSpotPlan.reviewLesson.title)}</strong>
@@ -220,15 +220,15 @@ export default function AcademyStudySessionPlans({ courseLang, weakestWarmupOpen
         style={{
           padding: 18,
           borderRadius: 8,
-          background: 'linear-gradient(135deg, rgba(74, 222, 128, 0.12) 0%, rgba(11, 18, 32, 0.96) 65%)',
-          border: '1px solid rgba(74, 222, 128, 0.42)',
+          background: 'linear-gradient(135deg, rgba(125, 211, 252, 0.12) 0%, rgba(11, 18, 32, 0.96) 65%)',
+          border: '1px solid rgba(125, 211, 252, 0.42)',
           display: 'grid',
           gap: 12,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <Zap size={16} color="#4ADE80" aria-hidden="true" />
+            <Zap size={16} color="#7DD3FC" aria-hidden="true" />
             <strong style={{ fontSize: 15, color: '#F8FAFC' }}>
               {t("Your Personalized 5-Minute Smart Session Queue", "Tu sesión de estudio de cinco minutos")}
             </strong>
@@ -303,14 +303,14 @@ export default function AcademyStudySessionPlans({ courseLang, weakestWarmupOpen
               padding: 12,
               borderRadius: 8,
               background: 'rgba(6, 12, 24, 0.78)',
-              border: '1px solid rgba(74, 222, 128, 0.36)',
-              color: '#DCFCE7',
+              border: '1px solid rgba(125, 211, 252, 0.36)',
+              color: '#E0F2FE',
               textDecoration: 'none',
               display: 'grid',
               gap: 4,
             }}
           >
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>{t("STEP 3 · 2 MIN MICRO-LESSON", "PASO 3 · 2 MIN PARA UNA LECCIÓN BREVE")}</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#7DD3FC' }}>{t("STEP 3 · 2 MIN MICRO-LESSON", "PASO 3 · 2 MIN PARA UNA LECCIÓN BREVE")}</span>
             <strong style={{ fontSize: 13.5 }}>{academyNavigationTitle(courseLang, nextLesson.id, nextLesson.title)}</strong>
             <span style={{ fontSize: 12, color: '#94A3B8' }}>{t("Advance Your 30-Day Journey Streak", "Continúa tu plan de estudio de 30 días")}</span>
           </Link>

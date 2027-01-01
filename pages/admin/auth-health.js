@@ -85,7 +85,7 @@ function FlowCard({ name, runs, ok, failed, lastRun, expectedCadenceMin, nowMs }
     let status, color, msg;
     if (Number(failed) > 0) { status = 'FAILED'; color = '#991b1b'; msg = `${failed} failure(s) in last hour`; }
     else if (stale) { status = 'STALE'; color = '#713f12'; msg = `last run ${fmtAge(lastRun, refMs)} (cadence ~${expectedCadenceMin}m)`; }
-    else { status = 'OK'; color = '#166534'; msg = `${ok}/${runs} ok in last 15m`; }
+    else { status = 'OK'; color = '#075985'; msg = `${ok}/${runs} ok in last 15m`; }
     return (
         <div className={consoleStyles.metric} style={{ background: '#1a2433', border: `1px solid ${color}`, borderRadius: 8, padding: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -254,8 +254,8 @@ export default function AuthHealthDashboard(props) {
                         role={diagCopyStatus.ok ? 'status' : 'alert'}
                         style={{
                             padding: '4px 10px',
-                            border: `1px solid ${diagCopyStatus.ok ? '#65e8aa' : '#991b1b'}`,
-                            color: diagCopyStatus.ok ? '#65e8aa' : '#fca5a5',
+                            border: `1px solid ${diagCopyStatus.ok ? '#86d7fe' : '#991b1b'}`,
+                            color: diagCopyStatus.ok ? '#86d7fe' : '#fca5a5',
                             fontSize: 12,
                             fontWeight: 600,
                         }}
@@ -302,7 +302,7 @@ export default function AuthHealthDashboard(props) {
                             <tr key={h.id}>
                                 <td style={S.td}>{fmtAge(h.occurred_at, nowMs)}</td>
                                 <td style={S.td}><code>{h.probe_name}</code></td>
-                                <td style={S.td}><span style={{ background: h.status === 'ok' ? '#166534' : h.status === 'failed' ? '#991b1b' : h.status === 'skipped' ? '#475569' : '#713f12', color: '#fff', padding: '2px 8px', borderRadius: 8, fontSize: 12 }}>{h.status}</span></td>
+                                <td style={S.td}><span style={{ background: h.status === 'ok' ? '#1d4ed8' : h.status === 'failed' ? '#991b1b' : h.status === 'skipped' ? '#475569' : '#713f12', color: '#fff', padding: '2px 8px', borderRadius: 8, fontSize: 12 }}>{h.status}</span></td>
                                 <td style={S.td}>{h.duration_ms ? `${h.duration_ms}ms` : '-'}</td>
                             </tr>
                         ))}

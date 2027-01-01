@@ -136,7 +136,7 @@ export default async function handler(req) {
               left: 0,
               width: '100%',
               height: 6,
-              background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 52%, #10b981 100%)',
+              background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 52%, #0284c7 100%)',
               display: 'flex',
             }}
           />
@@ -186,9 +186,9 @@ export default async function handler(req) {
                 alignItems: 'center',
                 padding: '8px 16px',
                 borderRadius: 0,
-                background: 'rgba(16,185,129,0.14)',
-                border: '1px solid #10b981',
-                color: '#10b981',
+                background: 'rgba(56,189,248,0.14)',
+                border: '1px solid #38bdf8',
+                color: '#38bdf8',
                 fontSize: 14,
                 fontWeight: 800,
                 letterSpacing: 1,
@@ -324,7 +324,7 @@ export default async function handler(req) {
                     display: 'flex',
                     fontSize: 24,
                     fontWeight: 900,
-                    color: '#10b981',
+                    color: '#38bdf8',
                     marginTop: 5,
                   }}
                 >

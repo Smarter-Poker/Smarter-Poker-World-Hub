@@ -46,14 +46,14 @@ export default function LevelUpOverlay({
                     angle: 60,
                     spread: 55,
                     origin: { x: 0, y: 0.7 },
-                    colors: ['#FFD700', '#00D4FF', '#00ff88'],
+                    colors: ['#FFD700', '#00D4FF', '#f4f8ff'],
                 });
                 fireConfetti({
                     particleCount: 3,
                     angle: 120,
                     spread: 55,
                     origin: { x: 1, y: 0.7 },
-                    colors: ['#FFD700', '#00D4FF', '#00ff88'],
+                    colors: ['#FFD700', '#00D4FF', '#f4f8ff'],
                 });
 
                 if (Date.now() < end) {
@@ -68,7 +68,7 @@ export default function LevelUpOverlay({
                     particleCount: 100,
                     spread: 100,
                     origin: { y: 0.5 },
-                    colors: ['#FFD700', '#00D4FF', '#00ff88', '#ff6600'],
+                    colors: ['#FFD700', '#00D4FF', '#f4f8ff', '#ff6600'],
                 });
             }, 500);
 

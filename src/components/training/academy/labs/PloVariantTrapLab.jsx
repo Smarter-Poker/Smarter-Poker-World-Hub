@@ -837,8 +837,8 @@ export default function PloVariantTrapLab({
                 let bg = '#111A2E';
                 if (ploChoice !== null) {
                   if (right) {
-                    border = '1px solid #4ADE80';
-                    bg = 'rgba(74, 222, 128, 0.16)';
+                    border = '1px solid #7DD3FC';
+                    bg = 'rgba(125, 211, 252, 0.16)';
                   } else if (picked) {
                     border = '1px solid #F87171';
                     bg = 'rgba(248, 113, 113, 0.16)';
@@ -871,7 +871,7 @@ export default function PloVariantTrapLab({
                       <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 8 }}>[{idx + 1}]</span>
                       {opt.label}
                     </span>
-                    {ploChoice !== null && right && <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} />}
+                    {ploChoice !== null && right && <CheckCircle2 size={18} color="#7DD3FC" style={{ flexShrink: 0 }} />}
                     {ploChoice !== null && picked && !right && (
                       <XCircle size={18} color="#F87171" style={{ flexShrink: 0 }} />
                     )}
@@ -906,18 +906,18 @@ export default function PloVariantTrapLab({
                   borderRadius: 8,
                   background:
                     ploChoice === ploSpot.correctId
-                      ? 'rgba(74, 222, 128, 0.1)'
+                      ? 'rgba(125, 211, 252, 0.1)'
                       : 'rgba(248, 113, 113, 0.1)',
                   border: `1px solid ${
                     ploChoice === ploSpot.correctId
-                      ? 'rgba(74, 222, 128, 0.45)'
+                      ? 'rgba(125, 211, 252, 0.45)'
                       : 'rgba(248, 113, 113, 0.45)'
                   }`,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   {ploChoice === ploSpot.correctId ? (
-                    <CheckCircle2 size={18} color="#4ADE80" />
+                    <CheckCircle2 size={18} color="#7DD3FC" />
                   ) : (
                     <XCircle size={18} color="#F87171" />
                   )}
@@ -963,15 +963,15 @@ export default function PloVariantTrapLab({
               padding: 24,
               borderRadius: 8,
               background: '#111A2E',
-              border: '1px solid rgba(74, 222, 128, 0.45)',
+              border: '1px solid rgba(125, 211, 252, 0.45)',
               textAlign: 'center',
               display: 'grid',
               justifyItems: 'center',
               gap: 12,
             }}
           >
-            <Sparkles size={32} color="#4ADE80" />
-            <div style={{ fontSize: 26, fontWeight: 900, color: '#4ADE80' }}>
+            <Sparkles size={32} color="#7DD3FC" />
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#7DD3FC' }}>
               {ploScore} / {PLO_TRAP_SPOTS.length} PLO Traps Spotted
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
@@ -1092,8 +1092,8 @@ export default function PloVariantTrapLab({
                 let bg = '#111A2E';
                 if (varChoice !== null) {
                   if (right) {
-                    border = '1px solid #4ADE80';
-                    bg = 'rgba(74, 222, 128, 0.16)';
+                    border = '1px solid #7DD3FC';
+                    bg = 'rgba(125, 211, 252, 0.16)';
                   } else if (picked) {
                     border = '1px solid #F87171';
                     bg = 'rgba(248, 113, 113, 0.16)';
@@ -1126,7 +1126,7 @@ export default function PloVariantTrapLab({
                       <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 8 }}>[{idx + 1}]</span>
                       {opt.label}
                     </span>
-                    {varChoice !== null && right && <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} />}
+                    {varChoice !== null && right && <CheckCircle2 size={18} color="#7DD3FC" style={{ flexShrink: 0 }} />}
                     {varChoice !== null && picked && !right && (
                       <XCircle size={18} color="#F87171" style={{ flexShrink: 0 }} />
                     )}
@@ -1161,18 +1161,18 @@ export default function PloVariantTrapLab({
                   borderRadius: 8,
                   background:
                     varChoice === varSpot.correctId
-                      ? 'rgba(74, 222, 128, 0.1)'
+                      ? 'rgba(125, 211, 252, 0.1)'
                       : 'rgba(248, 113, 113, 0.1)',
                   border: `1px solid ${
                     varChoice === varSpot.correctId
-                      ? 'rgba(74, 222, 128, 0.45)'
+                      ? 'rgba(125, 211, 252, 0.45)'
                       : 'rgba(248, 113, 113, 0.45)'
                   }`,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   {varChoice === varSpot.correctId ? (
-                    <CheckCircle2 size={18} color="#4ADE80" />
+                    <CheckCircle2 size={18} color="#7DD3FC" />
                   ) : (
                     <XCircle size={18} color="#F87171" />
                   )}
@@ -1218,15 +1218,15 @@ export default function PloVariantTrapLab({
               padding: 24,
               borderRadius: 8,
               background: '#111A2E',
-              border: '1px solid rgba(74, 222, 128, 0.45)',
+              border: '1px solid rgba(125, 211, 252, 0.45)',
               textAlign: 'center',
               display: 'grid',
               justifyItems: 'center',
               gap: 12,
             }}
           >
-            <Award size={32} color="#4ADE80" />
-            <div style={{ fontSize: 26, fontWeight: 900, color: '#4ADE80' }}>
+            <Award size={32} color="#7DD3FC" />
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#7DD3FC' }}>
               {varScore} / {VARIANT_SCENARIOS.length} Correct Variant Decisions
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>

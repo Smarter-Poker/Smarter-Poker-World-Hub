@@ -410,7 +410,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
 
   const verdictStyle =
     preflopResult.tone === 'green'
-      ? { bg: 'rgba(74, 222, 128, 0.16)', border: '1px solid #4ADE80', fg: '#86EFAC' }
+      ? { bg: 'rgba(244, 248, 255, 0.16)', border: '1px solid #F4F8FF', fg: '#F5F9FF' }
       : preflopResult.tone === 'cyan'
         ? { bg: 'rgba(0, 212, 255, 0.16)', border: '1px solid #00D4FF', fg: '#00D4FF' }
         : preflopResult.tone === 'sky'
@@ -589,9 +589,9 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
                     minHeight: 38,
                     padding: '0 10px',
                     borderRadius: 6,
-                    border: active ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.24)',
-                    background: active ? 'rgba(74, 222, 128, 0.14)' : '#0B1220',
-                    color: active ? '#86EFAC' : '#CBD5E1',
+                    border: active ? '1px solid #F4F8FF' : '1px solid rgba(148,163,184,0.24)',
+                    background: active ? 'rgba(244, 248, 255, 0.14)' : '#0B1220',
+                    color: active ? '#F4F8FF' : '#CBD5E1',
                     fontSize: 12,
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -704,9 +704,9 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
                     minHeight: 38,
                     padding: '4px 6px',
                     borderRadius: 6,
-                    border: active ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.24)',
-                    background: active ? 'rgba(74, 222, 128, 0.14)' : '#0B1220',
-                    color: active ? '#86EFAC' : '#CBD5E1',
+                    border: active ? '1px solid #F4F8FF' : '1px solid rgba(148,163,184,0.24)',
+                    background: active ? 'rgba(244, 248, 255, 0.14)' : '#0B1220',
+                    color: active ? '#F4F8FF' : '#CBD5E1',
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -733,9 +733,9 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
               {rakeResult.drag100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}
             </strong>
           </div>
-          <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(74, 222, 128, 0.12)', border: '1px solid rgba(74, 222, 128, 0.4)' }}>
-            <div style={{ fontSize: 12, color: '#86EFAC', fontWeight: 700 }}>Difference At 22% VPIP</div>
-            <strong style={{ fontSize: 16, color: '#4ADE80' }}>
+          <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(244, 248, 255, 0.12)', border: '1px solid rgba(244, 248, 255, 0.4)' }}>
+            <div style={{ fontSize: 12, color: '#F4F8FF', fontWeight: 700 }}>Difference At 22% VPIP</div>
+            <strong style={{ fontSize: 16, color: '#F4F8FF' }}>
               {rakeResult.hourlySaved.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr
             </strong>
           </div>
@@ -745,8 +745,8 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
           {rakeResult.hourlySaved > 0 ? (
             <>
               Tightening From <strong>{userVpip}%</strong> To <strong>22%</strong> Reduces Estimated Costs By{' '}
-              <strong style={{ color: '#4ADE80' }}>{rakeResult.hourlySaved.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr</strong> (
-              <strong style={{ color: '#4ADE80' }}>{rakeResult.saved100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}</strong> Over 100 Hours).
+              <strong style={{ color: '#F4F8FF' }}>{rakeResult.hourlySaved.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr</strong> (
+              <strong style={{ color: '#F4F8FF' }}>{rakeResult.saved100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}</strong> Over 100 Hours).
             </>
           ) : (
             <>
@@ -764,15 +764,15 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
           padding: 14,
           borderRadius: 8,
           background: '#06101F',
-          border: '1px solid rgba(74, 222, 128, 0.36)',
+          border: '1px solid rgba(244, 248, 255, 0.36)',
           display: 'grid',
           gap: 12,
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-            <Coins size={16} color="#4ADE80" aria-hidden="true" />
-            <h3 id="sp-home-builder-h" style={{ margin: 0, fontSize: 15, color: '#86EFAC' }}>
+            <Coins size={16} color="#F4F8FF" aria-hidden="true" />
+            <h3 id="sp-home-builder-h" style={{ margin: 0, fontSize: 15, color: '#F4F8FF' }}>
               Home-Game Chip Set &amp; Blind-Clock Builder
             </h3>
           </div>
@@ -800,9 +800,9 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
                     style={{
                       minHeight: 36,
                       borderRadius: 6,
-                      border: active ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.24)',
-                      background: active ? 'rgba(74, 222, 128, 0.16)' : '#0B1220',
-                      color: active ? '#86EFAC' : '#CBD5E1',
+                      border: active ? '1px solid #F4F8FF' : '1px solid rgba(148,163,184,0.24)',
+                      background: active ? 'rgba(244, 248, 255, 0.16)' : '#0B1220',
+                      color: active ? '#F4F8FF' : '#CBD5E1',
                       fontSize: 12.5,
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -912,7 +912,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
         <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.2)', display: 'grid', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <strong style={{ fontSize: 12.5, color: '#F8FAFC' }}>{homeGamePlan.stackLabel}</strong>
-            <span style={{ fontSize: 12, color: '#4ADE80', fontWeight: 800 }}>
+            <span style={{ fontSize: 12, color: '#F4F8FF', fontWeight: 800 }}>
               {homeGamePlan.totalChipsPerPlayer} Chips / Seat
             </span>
           </div>
@@ -931,7 +931,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
                   <td style={{ padding: '5px 2px', fontWeight: 700, color: '#F8FAFC' }}>{chip.color}</td>
                   <td style={{ padding: '5px 2px', textAlign: 'right', color: '#BAE6FD' }}>{chip.value.toLocaleString()}</td>
                   <td style={{ padding: '5px 2px', textAlign: 'right', color: '#E2E8F0' }}>{chip.count}x</td>
-                  <td style={{ padding: '5px 2px', textAlign: 'right', fontWeight: 800, color: '#4ADE80' }}>
+                  <td style={{ padding: '5px 2px', textAlign: 'right', fontWeight: 800, color: '#F4F8FF' }}>
                     {chip.count * homeGamePlan.players} Chips
                   </td>
                 </tr>
@@ -1001,9 +1001,9 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
               minHeight: 42,
               padding: '0 14px',
               borderRadius: 6,
-              border: '1px solid rgba(74, 222, 128, 0.42)',
-              background: 'rgba(74, 222, 128, 0.14)',
-              color: '#86EFAC',
+              border: '1px solid rgba(244, 248, 255, 0.42)',
+              background: 'rgba(244, 248, 255, 0.14)',
+              color: '#F4F8FF',
               fontSize: 13,
               fontWeight: 800,
               textDecoration: 'none',

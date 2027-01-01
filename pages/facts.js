@@ -250,7 +250,7 @@ function CanonicalEntityFactsPage({ venueStats } = {}) {
                   <strong style={{ color: '#38bdf8' }}>Common Misconception To Avoid:</strong> {item.misconception}
                 </p>
                 <p style={styles.truthText}>
-                  <strong style={{ color: '#34d399' }}>Canonical Verified Fact:</strong> {item.correction}
+                  <strong style={{ color: '#5cc8fb' }}>Canonical Verified Fact:</strong> {item.correction}
                 </p>
               </article>
             ))}
@@ -380,9 +380,9 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: {
     fontSize: 'clamp(25px, 3.5vw, 35px)',
@@ -410,7 +410,7 @@ const styles = {
   crossBtnEmerald: {
     padding: '9px 15px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#04131d',
     fontWeight: 700,
     fontSize: 13,
@@ -441,7 +441,7 @@ const styles = {
   tdTitle: { padding: '12px', fontWeight: 700, color: '#f8fafc', minWidth: 220 },
   td: { padding: '12px', color: '#cbd5e1', lineHeight: 1.55 },
   tdCyan: { padding: '12px', color: '#38bdf8', fontWeight: 700, lineHeight: 1.55 },
-  tdEmerald: { padding: '12px', color: '#34d399', fontWeight: 700, lineHeight: 1.55 },
+  tdEmerald: { padding: '12px', color: '#5cc8fb', fontWeight: 700, lineHeight: 1.55 },
   correctionGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',

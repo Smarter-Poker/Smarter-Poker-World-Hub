@@ -31,7 +31,7 @@ function PokerTableMesh() {
             <mesh position={[0, 0, 0]} castShadow receiveShadow>
                 <cylinderGeometry args={[3, 3, 0.2, 64]} />
                 <meshStandardMaterial
-                    color="#0a4d2e"
+                    color="#14436a"
                     roughness={0.8}
                     metalness={0.1}
                 />

@@ -319,7 +319,7 @@ function CompareHubPage() {
           }}>
             <div>
               <div style={{ fontSize: '12px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Freerolls Guarantee</div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: '#00E676' }}>Five Free Tournaments Daily</div>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: '#5CC8FB' }}>Five Free Tournaments Daily</div>
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>ICM Solver Price</div>
@@ -552,23 +552,23 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Daily Guaranteed Prize Money</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Five Free Tournaments Daily</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Five Free Tournaments Daily</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Deposit Requirements</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Zero Deposit Ever Required</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Zero Deposit Ever Required</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Software Installation</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% In-Browser On Web & Mobile</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>100% In-Browser On Web & Mobile</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Diamond VIP Freerolls</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Funded Diamond Games Are Not Open For Play Yet</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Funded Diamond Games Are Not Open For Play Yet</td>
                 </tr>
                 <tr>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>United States Legal Status</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% Free-To-Play In All 50 States</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>100% Free-To-Play In All 50 States</td>
                 </tr>
               </tbody>
             </table>
@@ -629,12 +629,12 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Price / Subscription</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free, No Account Needed</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Free, No Account Needed</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{icmizer.facts.price.value}</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Mobile Device Support</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Full Touch Support (IOS & Android)</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Full Touch Support (IOS & Android)</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{icmizer.facts.platforms.value}</td>
                 </tr>
               </tbody>
@@ -696,17 +696,17 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Operating System Support</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Mac, Windows, IOS, Android, Linux</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Mac, Windows, IOS, Android, Linux</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{equilab.facts.platforms.value}</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Installation Required</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Zero Download (Instant Browser Tool)</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Zero Download (Instant Browser Tool)</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Browser Version, Or An Optional Windows Download</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Supported Game Variants</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Texas Hold\'Em, PLO, Stud, & Razz</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Texas Hold\'Em, PLO, Stud, & Razz</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{equilab.facts.games.value}</td>
                 </tr>
               </tbody>
@@ -768,12 +768,12 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Card Room Management Suite</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Club Commander: Free For Home Games, From $199 A Month For Rooms</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Club Commander: Free For Home Games, From $199 A Month For Rooms</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>PokerAtlas: {pokeratlas.facts.roomPrice.value}. Bravo: {bravo.facts.roomPrice.value}.</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Daily Tournament Database</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>1,800+ Listed Weekly Tournaments</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>1,800+ Listed Weekly Tournaments</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>PokerAtlas: {pokeratlas.facts.coverage.value}. Bravo: {bravo.facts.coverage.value}.</td>
                 </tr>
               </tbody>
@@ -835,22 +835,22 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Subscription Price</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free Logging; Pro Tools With VIP Or 25 Diamonds Per 24 Hours</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Free Logging; Pro Tools With VIP Or 25 Diamonds Per 24 Hours</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Pokerbase: {pokerbase.facts.price.value}. Poker Bankroll Tracker: {tracker.facts.price.value}.</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Staking & Backing Tracker</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Included With VIP Or A Day Pass</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Included With VIP Or A Day Pass</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Pokerbase: {pokerbase.facts.staking.value}. Poker Bankroll Tracker: {tracker.facts.staking.value}.</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>CSV Data Export</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>CSV, JSON And PDF With VIP Or A Day Pass</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>CSV, JSON And PDF With VIP Or A Day Pass</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Pokerbase: {pokerbase.facts.export.value}. Poker Bankroll Tracker: {tracker.facts.export.value}.</td>
                 </tr>
                 <tr>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Cross-Device Synchronization</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Web, Apple Mac, IOS, Android & PC</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Web, Apple Mac, IOS, Android & PC</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Pokerbase: {pokerbase.facts.platforms.value}. Poker Bankroll Tracker: {tracker.facts.platforms.value}.</td>
                 </tr>
               </tbody>
@@ -911,23 +911,23 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Platform Portability</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% In-Browser On All Mobile & Desktop</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>100% In-Browser On All Mobile & Desktop</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Down & Hourly Tip Rates</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Real-Time $/Down & $/Hour Tip Metrics</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Real-Time $/Down & $/Hour Tip Metrics</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Dealer Scheduling Integration</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Shift Rotation & Room Roster Calendar</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Shift Rotation & Room Roster Calendar</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>IRS Tip Reporting Ledger</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Annual Summary To Print Or Save As PDF</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Annual Summary To Print Or Save As PDF</td>
                 </tr>
                 <tr>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Price / Cost</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free With Diamonds Or VIP; Document Scanning With VIP Or A Day Pass</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Free With Diamonds Or VIP; Document Scanning With VIP Or A Day Pass</td>
                 </tr>
               </tbody>
             </table>
@@ -988,22 +988,22 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Monthly Subscription Cost</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Hand Replay And 3 Training Levels Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Hand Replay And 3 Training Levels Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{gtoWizard.facts.price.value}</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Coaching Explanations</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Plain-English Tactical Leak Analysis</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Plain-English Tactical Leak Analysis</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{gtoWizard.facts.training.value}</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Interactive Training Games</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>107 Structured Training Games</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>107 Structured Training Games</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{gtoWizard.facts.free.value}</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Hand History Upload Analysis</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free Multi-Site Hand History Upload</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#5CC8FB' }}>Free Multi-Site Hand History Upload</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{gtoWizard.facts.handReview.value}</td>
                 </tr>
               </tbody>
@@ -1127,7 +1127,7 @@ function CompareHubPage() {
                   fontWeight: 700,
                   letterSpacing: '0.06em',
                   textTransform: 'uppercase',
-                  color: '#4ADE80',
+                  color: '#7DD3FC',
                   marginBottom: '6px'
                 }}>
                   Free Course Comparison

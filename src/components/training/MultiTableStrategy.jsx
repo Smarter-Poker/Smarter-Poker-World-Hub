@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const TABLE_TIERS = [
-  { tables: '1-2', label: 'Beginner', color: '#22c55e', icon: '◇',
+  { tables: '1-2', label: 'Beginner', color: '#38bdf8', icon: '◇',
     focus: 'Maximum attention per hand. Study every spot. Take notes.',
     advice: 'Perfect for learning. Focus on decision quality over volume. Review every session.',
     hourlyBB: '8-12 bb/100', volume: 'Low' },

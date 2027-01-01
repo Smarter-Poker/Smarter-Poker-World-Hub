@@ -59,7 +59,7 @@ const COMBO_THRESHOLD = 5;
 
 const ACTION_COLORS = {
     Fold: { bg: 'bg-gray-700', border: 'border-gray-500', text: 'text-gray-300' },
-    Call: { bg: 'bg-emerald-600', border: 'border-emerald-400', text: 'text-emerald-100' },
+    Call: { bg: 'bg-sky-700', border: 'border-sky-400', text: 'text-sky-100' },
     Raise: { bg: 'bg-red-600', border: 'border-red-400', text: 'text-red-100' },
 };
 
@@ -506,7 +506,7 @@ export default function MemoryGameClient({
 
                             <div className="text-center">
                                 <div className="text-sm text-slate-400">Accuracy</div>
-                                <div className="text-2xl font-bold text-emerald-400">
+                                <div className="text-2xl font-bold text-sky-400">
                                     {Math.round((gameState.correctCount / Math.max(gameState.sessionResults.length, 1)) * 100)}%
                                 </div>
                             </div>
@@ -632,14 +632,14 @@ export default function MemoryGameClient({
         const isSpeedBonus = responseTime < SPEED_BONUS_THRESHOLD;
 
         return (
-            <div className={`min-h-screen ${isCorrect ? 'bg-gradient-to-br from-emerald-900 via-slate-900 to-emerald-900' : 'bg-gradient-to-br from-red-900 via-slate-900 to-red-900'} text-white p-8 transition-all duration-300`}>
+            <div className={`min-h-screen ${isCorrect ? 'bg-gradient-to-br from-sky-900 via-slate-900 to-sky-900' : 'bg-gradient-to-br from-red-900 via-slate-900 to-red-900'} text-white p-8 transition-all duration-300`}>
                 <div className="max-w-4xl mx-auto">
                     {/* Result Header */}
                     <div className="text-center mb-8">
                         <div className={`text-8xl mb-4 ${isCorrect ? 'animate-bounce' : 'animate-pulse'}`}>
                             {isCorrect ? '✓' : '✗'}
                         </div>
-                        <h2 className={`text-4xl font-black mb-2 ${isCorrect ? 'text-emerald-400' : 'text-red-400'}`}>
+                        <h2 className={`text-4xl font-black mb-2 ${isCorrect ? 'text-sky-400' : 'text-red-400'}`}>
                             {isCorrect ? 'CORRECT!' : 'WRONG!'}
                         </h2>
 
@@ -654,7 +654,7 @@ export default function MemoryGameClient({
                     <div className="bg-slate-800 rounded-xl p-6 mb-6">
                         <div className="text-center mb-4">
                             <div className="text-5xl font-black text-white mb-2">{gameState.currentHand.hand}</div>
-                            <div className="text-slate-400">Your Answer: <span className={isCorrect ? 'text-emerald-400' : 'text-red-400'}>{gameState.userAnswer}</span></div>
+                            <div className="text-slate-400">Your Answer: <span className={isCorrect ? 'text-sky-400' : 'text-red-400'}>{gameState.userAnswer}</span></div>
                         </div>
 
                         {!isCorrect && (
@@ -684,7 +684,7 @@ export default function MemoryGameClient({
 
                                 <div className="mb-4">
                                     <div className="text-sm text-slate-400 mb-2">✓ Correct GTO Line:</div>
-                                    <div className="text-2xl font-bold text-emerald-400">
+                                    <div className="text-2xl font-bold text-sky-400">
                                         {gameState.currentHand.correctAction}
                                     </div>
                                 </div>
@@ -757,7 +757,7 @@ export default function MemoryGameClient({
                     <div className="bg-slate-800 rounded-xl p-6 mb-6 space-y-4">
                         <div className="flex justify-between border-b border-slate-700 pb-3">
                             <span className="text-slate-400">Correct Answers</span>
-                            <span className="font-bold text-emerald-400">{gameState.correctCount}/{HANDS_PER_SESSION}</span>
+                            <span className="font-bold text-sky-400">{gameState.correctCount}/{HANDS_PER_SESSION}</span>
                         </div>
                         <div className="flex justify-between border-b border-slate-700 pb-3">
                             <span className="text-slate-400">Best Streak</span>

@@ -3418,13 +3418,13 @@ export function GoLiveModal({
                     borderRadius: '50%',
                     background:
                       connectionQuality === 'excellent'
-                        ? '#42B72A'
+                        ? '#1D9BF0'
                         : connectionQuality === 'good'
-                          ? '#42B72A'
+                          ? '#1D9BF0'
                           : connectionQuality === 'poor'
                             ? '#86daff'
                             : '#FA383E',
-                    boxShadow: `0 0 6px ${connectionQuality === 'excellent' || connectionQuality === 'good' ? '#42B72A' : connectionQuality === 'poor' ? '#86daff' : '#FA383E'}`,
+                    boxShadow: `0 0 6px ${connectionQuality === 'excellent' || connectionQuality === 'good' ? '#1D9BF0' : connectionQuality === 'poor' ? '#86daff' : '#FA383E'}`,
                   }}
                 />
               </div>
@@ -4209,7 +4209,7 @@ export function GoLiveModal({
                     top: 70,
                     left: '50%',
                     transform: 'translateX(-50%)',
-                    background: 'rgba(0,200,100,0.9)',
+                    background: 'rgba(3,105,161,0.9)',
                     color: 'white',
                     padding: '8px 20px',
                     borderRadius: 20,

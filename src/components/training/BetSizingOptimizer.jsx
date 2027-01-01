@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 
 const SITUATIONS = [
   {
-    name: 'Value Bet - Thin', hand: 'Top Pair Good Kicker', color: '#10b981',
+    name: 'Value Bet - Thin', hand: 'Top Pair Good Kicker', color: '#f4f8ff',
     sizes: [
       { pct: '25%', verdict: 'Best', reason: 'Small bet gets called by most worse hands. Maximizes call frequency.' },
       { pct: '50%', verdict: 'OK', reason: 'Reasonable but loses some calls from marginal hands.' },
@@ -67,12 +67,12 @@ const SITUATIONS = [
 function BetSizingOptimizer() {
   const [selected, setSelected] = useState(1);
   const sit = SITUATIONS[selected];
-  const verdictColors = { 'Best': '#10b981', 'Good': '#3b82f6', 'OK': '#38bdf8', 'Weak': '#38bdf8', 'Bad': '#ef4444', 'Terrible': '#dc2626', 'Situational': '#60a5fa', 'Risky': '#38bdf8' };
+  const verdictColors = { 'Best': '#f4f8ff', 'Good': '#3b82f6', 'OK': '#38bdf8', 'Weak': '#38bdf8', 'Bad': '#ef4444', 'Terrible': '#dc2626', 'Situational': '#60a5fa', 'Risky': '#38bdf8' };
 
   try {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#14b8a6' }}>Bet Sizing Optimizer</h3>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#0ea5e9' }}>Bet Sizing Optimizer</h3>
 
         <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
           {SITUATIONS.map((s, i) => (
@@ -107,8 +107,8 @@ function BetSizingOptimizer() {
           ))}
         </div>
 
-        <div style={{ padding: 10, background: 'rgba(20,184,166,0.06)', borderRadius: 8, border: '1px solid rgba(20,184,166,0.12)' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#14b8a6', marginBottom: 2 }}>Key Principle</div>
+        <div style={{ padding: 10, background: 'rgba(14,165,233,0.06)', borderRadius: 8, border: '1px solid rgba(14,165,233,0.12)' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#0ea5e9', marginBottom: 2 }}>Key Principle</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>{sit.tip}</div>
         </div>
       </div>

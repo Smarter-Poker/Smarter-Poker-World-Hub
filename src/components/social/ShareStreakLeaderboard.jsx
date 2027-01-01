@@ -42,7 +42,7 @@ async function getSupabase() {
 const TIER_CONFIG = {
     legend: { label: 'Legend', color: '#22d3ee', min: 30, multiplier: '2.0×' },
     master:  { label: 'Master',  color: '#818cf8', min: 14, multiplier: '1.75×' },
-    expert:  { label: 'Expert',  color: '#34d399', min: 7,  multiplier: '1.5×'  },
+    expert:  { label: 'Expert',  color: '#5cc8fb', min: 7,  multiplier: '1.5×'  },
     streak:  { label: 'Streak',  color: '#60a5fa', min: 3,  multiplier: '1.2×'  },
     base:    { label: 'Base',    color: '#9ca3af', min: 1,  multiplier: '1.0×'  },
 };

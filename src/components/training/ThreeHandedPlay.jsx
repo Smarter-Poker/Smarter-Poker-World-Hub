@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const THREE_HANDED = [
-  { concept: 'Opening Ranges Expand', icon: '▲', color: '#22c55e',
+  { concept: 'Opening Ranges Expand', icon: '▲', color: '#f4f8ff',
     detail: 'With only 2 opponents, your opening ranges widen by ~40% compared to full ring.',
     btnRange: 'Button: Open ~55-65%. Any pair, any suited, most broadways, connected hands.',
     sbRange: 'Small Blind: 3-bet or fold ~35-45%. Don\'t flat call from SB 3-handed.',
@@ -63,8 +63,8 @@ export default function ThreeHandedPlay() {
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{concept.detail}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Button</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Button</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{concept.btnRange}</div>
           </div>
           <div style={{ background: 'rgba(59,130,246,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #3b82f6' }}>

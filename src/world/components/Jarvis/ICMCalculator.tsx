@@ -232,7 +232,7 @@ What hands should I push all-in with?`;
                     <div style={{
                         fontSize: '18px',
                         fontWeight: 700,
-                        color: heroM < 5 ? '#f44336' : heroM < 10 ? '#86daff' : '#4CAF50'
+                        color: heroM < 5 ? '#f44336' : heroM < 10 ? '#86daff' : '#38A6EE'
                     }}>
                         {heroM.toFixed(1)}
                     </div>

@@ -506,13 +506,13 @@ function ComparePage({ slug }) {
                 margin: '22px 0',
                 padding: '18px 20px',
                 background: '#081526',
-                border: '1.5px solid #10b981',
+                border: '1.5px solid #38bdf8',
                 borderRadius: 0,
                 display: 'grid',
                 gap: '10px',
               }}
             >
-              <div style={{ fontSize: 11.5, fontWeight: 900, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Club Commander Flat-Rate Economics &amp; 24/7 Floor Sandbox
               </div>
               <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#f8fafc' }}>
@@ -527,7 +527,7 @@ function ComparePage({ slug }) {
                     justifyContent: 'center',
                     minHeight: 44,
                     padding: '0 16px',
-                    background: '#10b981',
+                    background: '#38bdf8',
                     color: '#04101d',
                     fontWeight: 900,
                     fontSize: 13.5,
@@ -704,7 +704,7 @@ function ComparePage({ slug }) {
               <Link href="/compare/decision-matrix" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
                 20-Scenario Poker Decision Matrix
               </Link>
-              <Link href="/compare/free-poker-academy-vs-paid-poker-courses" style={{ color: '#86efac', fontWeight: 700, textDecoration: 'none' }}>
+              <Link href="/compare/free-poker-academy-vs-paid-poker-courses" style={{ color: '#bae6fd', fontWeight: 700, textDecoration: 'none' }}>
                 Free Poker Academy Vs Paid Courses
               </Link>
               <Link href="/hub/poker-academy" style={{ color: '#86daff', fontWeight: 700, textDecoration: 'none' }}>

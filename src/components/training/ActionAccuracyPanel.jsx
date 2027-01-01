@@ -10,7 +10,7 @@ import { motion } from 'framer-motion';
 
 const ACTION_CONFIG = {
     FOLD:    { label: 'Fold',    color: '#94a3b8', icon: '×',  desc: 'Folding accuracy' },
-    CALL:    { label: 'Call',    color: '#22c55e', icon: '=',  desc: 'Calling accuracy' },
+    CALL:    { label: 'Call',    color: '#38bdf8', icon: '=',  desc: 'Calling accuracy' },
     RAISE:   { label: 'Raise',   color: '#86daff', icon: '↑',  desc: 'Raising accuracy' },
     BET:     { label: 'Bet',     color: '#3b82f6', icon: '►',  desc: 'Betting accuracy' },
     CHECK:   { label: 'Check',   color: '#86daff', icon: '✓',  desc: 'Checking accuracy' },
@@ -101,7 +101,7 @@ export default function ActionAccuracyPanel({ actionAccuracy }) {
                                 <div style={styles.gaugeCenter}>
                                     <span style={{
                                         fontSize: 13, fontWeight: 'bold',
-                                        color: action.accuracy >= 75 ? '#22c55e' : action.accuracy >= 50 ? '#86daff' : '#ef4444',
+                                        color: action.accuracy >= 75 ? '#38bdf8' : action.accuracy >= 50 ? '#86daff' : '#ef4444',
                                     }}>
                                         {action.accuracy}
                                     </span>

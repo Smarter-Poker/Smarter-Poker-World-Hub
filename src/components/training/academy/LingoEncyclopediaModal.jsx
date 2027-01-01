@@ -513,9 +513,9 @@ export default function LingoEncyclopediaModal({
                       minWidth: 44,
                       padding: '0 8px',
                       borderRadius: 6,
-                      border: active ? '1px solid #4ADE80' : '1px solid transparent',
-                      background: active ? 'rgba(74, 222, 128, 0.16)' : 'transparent',
-                      color: active ? '#86EFAC' : '#CBD5E1',
+                      border: active ? '1px solid #F4F8FF' : '1px solid transparent',
+                      background: active ? 'rgba(244, 248, 255, 0.16)' : 'transparent',
+                      color: active ? '#F4F8FF' : '#CBD5E1',
                       fontWeight: 800,
                       fontSize: 12,
                       cursor: 'pointer',
@@ -573,9 +573,9 @@ export default function LingoEncyclopediaModal({
                   minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
-                  border: mode === 'flashcards' ? '1px solid #4ADE80' : '1px solid transparent',
-                  background: mode === 'flashcards' ? 'rgba(74, 222, 128, 0.16)' : 'transparent',
-                  color: mode === 'flashcards' ? '#86EFAC' : '#CBD5E1',
+                  border: mode === 'flashcards' ? '1px solid #F4F8FF' : '1px solid transparent',
+                  background: mode === 'flashcards' ? 'rgba(244, 248, 255, 0.16)' : 'transparent',
+                  color: mode === 'flashcards' ? '#F4F8FF' : '#CBD5E1',
                   fontWeight: 700,
                   fontSize: 12.5,
                   cursor: 'pointer',
@@ -692,7 +692,7 @@ export default function LingoEncyclopediaModal({
               }}
             >
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#86EFAC' }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#F4F8FF' }}>
                   Mastered: {masteredInFiltered} / {filtered.length} ({masteryPct}%)
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -758,7 +758,7 @@ export default function LingoEncyclopediaModal({
                   style={{
                     width: `${masteryPct}%`,
                     height: '100%',
-                    background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
+                    background: 'linear-gradient(90deg, #00D4FF 0%, #38BDF8 100%)',
                     transition: 'width 0.25s ease',
                   }}
                 />
@@ -779,15 +779,15 @@ export default function LingoEncyclopediaModal({
                 style={{
                   padding: 26,
                   borderRadius: 8,
-                  background: 'rgba(74, 222, 128, 0.1)',
-                  border: '1px solid rgba(74, 222, 128, 0.4)',
+                  background: 'rgba(244, 248, 255, 0.1)',
+                  border: '1px solid rgba(244, 248, 255, 0.4)',
                   display: 'grid',
                   gap: 12,
                   textAlign: 'center',
                   justifyItems: 'center',
                 }}
               >
-                <CheckCircle2 size={32} color="#4ADE80" aria-hidden="true" />
+                <CheckCircle2 size={32} color="#F4F8FF" aria-hidden="true" />
                 <strong style={{ fontSize: 18, color: '#F8FAFC' }}>
                   Deck Mastered: {masteredInFiltered} / {filtered.length} Terms Cleared!
                 </strong>
@@ -886,7 +886,7 @@ export default function LingoEncyclopediaModal({
                     minHeight: 230,
                     padding: 24,
                     borderRadius: 8,
-                    border: flipped ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.38)',
+                    border: flipped ? '1px solid #F4F8FF' : '1px solid rgba(0, 212, 255, 0.38)',
                     background: '#06101F',
                     color: '#F8FAFC',
                     display: 'grid',
@@ -909,7 +909,7 @@ export default function LingoEncyclopediaModal({
                       >
                         {activeCard.category}
                       </span>
-                      <span style={{ fontSize: 12, fontWeight: 800, color: flipped ? '#86EFAC' : '#00D4FF', textTransform: 'uppercase' }}>
+                      <span style={{ fontSize: 12, fontWeight: 800, color: flipped ? '#F4F8FF' : '#00D4FF', textTransform: 'uppercase' }}>
                         {flipped ? 'Answer Revealed' : 'Active Recall Prompt'}
                       </span>
                     </div>
@@ -923,7 +923,7 @@ export default function LingoEncyclopediaModal({
                       if (!localizedCard?.isTranslated) return null;
                       const langShort = ACADEMY_LANG_META[lingoLang]?.shortLabel || lingoLang.toUpperCase();
                       return (
-                        <div style={{ fontSize: 14, fontWeight: 800, color: '#86EFAC' }}>
+                        <div style={{ fontSize: 14, fontWeight: 800, color: '#F4F8FF' }}>
                           {langShort}: {localizedCard.label}
                         </div>
                       );
@@ -946,8 +946,8 @@ export default function LingoEncyclopediaModal({
                           if (!localizedCard?.isTranslated) return null;
                           const langLabel = ACADEMY_LANG_META[lingoLang]?.label || lingoLang.toUpperCase();
                           return (
-                            <div style={{ padding: 12, borderRadius: 6, background: 'rgba(74, 222, 128, 0.08)', border: '1px solid rgba(74, 222, 128, 0.34)' }}>
-                              <div style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', textTransform: 'uppercase', marginBottom: 4 }}>
+                            <div style={{ padding: 12, borderRadius: 6, background: 'rgba(244, 248, 255, 0.08)', border: '1px solid rgba(244, 248, 255, 0.34)' }}>
+                              <div style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase', marginBottom: 4 }}>
                                 {langLabel} Translation · {localizedCard.label}
                               </div>
                               <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: '#F1F5F9' }}>
@@ -968,8 +968,8 @@ export default function LingoEncyclopediaModal({
                           </div>
                         )}
 
-                        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(74, 222, 128, 0.08)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
-                          <div style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', textTransform: 'uppercase', marginBottom: 4 }}>
+                        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(244, 248, 255, 0.08)', border: '1px solid rgba(244, 248, 255, 0.3)' }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase', marginBottom: 4 }}>
                             Why It Matters
                           </div>
                           <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#E2E8F0' }}>
@@ -1042,7 +1042,7 @@ export default function LingoEncyclopediaModal({
                       padding: '0 16px',
                       borderRadius: 6,
                       border: 'none',
-                      background: '#4ADE80',
+                      background: '#F4F8FF',
                       color: '#06101F',
                       fontWeight: 800,
                       fontSize: 13.5,
@@ -1087,7 +1087,7 @@ export default function LingoEncyclopediaModal({
                       border: isSpeaking
                         ? '1px solid #00D4FF'
                         : isMastered
-                          ? '1px solid rgba(74, 222, 128, 0.35)'
+                          ? '1px solid rgba(244, 248, 255, 0.35)'
                           : '1px solid rgba(148,163,184,0.18)',
                       display: 'grid',
                       gap: 6,
@@ -1105,9 +1105,9 @@ export default function LingoEncyclopediaModal({
                               style={{
                                 fontSize: 12,
                                 fontWeight: 800,
-                                color: '#86EFAC',
-                                background: 'rgba(74, 222, 128, 0.14)',
-                                border: '1px solid rgba(74, 222, 128, 0.32)',
+                                color: '#F4F8FF',
+                                background: 'rgba(244, 248, 255, 0.14)',
+                                border: '1px solid rgba(244, 248, 255, 0.32)',
                                 padding: '1px 6px',
                                 borderRadius: 4,
                               }}
@@ -1120,8 +1120,8 @@ export default function LingoEncyclopediaModal({
                               style={{
                                 fontSize: 12,
                                 fontWeight: 800,
-                                color: '#86EFAC',
-                                background: 'rgba(74, 222, 128, 0.14)',
+                                color: '#F4F8FF',
+                                background: 'rgba(244, 248, 255, 0.14)',
                                 padding: '1px 6px',
                                 borderRadius: 4,
                               }}
@@ -1169,14 +1169,14 @@ export default function LingoEncyclopediaModal({
                         style={{
                           padding: '7px 9px',
                           borderRadius: 6,
-                          background: 'rgba(74, 222, 128, 0.08)',
-                          border: '1px solid rgba(74, 222, 128, 0.28)',
+                          background: 'rgba(244, 248, 255, 0.08)',
+                          border: '1px solid rgba(244, 248, 255, 0.28)',
                           fontSize: 12.5,
-                          color: '#DCFCE7',
+                          color: '#E0F2FE',
                           lineHeight: 1.45,
                         }}
                       >
-                        <strong style={{ color: '#86EFAC' }}>{langShort}:</strong> <AcademyCopy text={localized.shortDef} />
+                        <strong style={{ color: '#F4F8FF' }}>{langShort}:</strong> <AcademyCopy text={localized.shortDef} />
                       </div>
                     )}
                     {entry.example && (

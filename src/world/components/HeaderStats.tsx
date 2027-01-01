@@ -245,7 +245,7 @@ export function StreakStat() {
                         fontFamily: 'Rajdhani, monospace',
                         fontSize: 11,
                         fontWeight: 600,
-                        color: '#00ff88',
+                        color: '#74dfff',
                     }}
                 >
                     {streakMultiplier}x

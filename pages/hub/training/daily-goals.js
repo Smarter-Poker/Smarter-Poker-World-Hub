@@ -101,7 +101,7 @@ function generateGoals(sessionsParams) {
       target: 75,
       current: todayHands >= 10 ? Math.round((todayCorrect / todayHands) * 100) : 0,
       type: 'percent',
-      color: '#39d59b',
+      color: '#f4f8ff',
       icon: '▲',
     },
     {

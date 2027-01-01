@@ -28,8 +28,8 @@ import {
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const POSITION_COLORS = [
-    '#3b82f6', '#22c55e', '#38bdf8', '#ef4444',
-    '#60a5fa', '#06b6d4', '#38bdf8', '#1d8fe0', '#84cc16',
+    '#3b82f6', '#f4f8ff', '#38bdf8', '#ef4444',
+    '#60a5fa', '#06b6d4', '#38bdf8', '#1d8fe0', '#bdd0e2',
 ];
 
 // ●● Stack Input Row ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -82,7 +82,7 @@ const StackInput = memo(({ index, stack, onUpdate, icmEquity, isHero, color }) =
 
 const PushFoldGrid = memo(({ pushRange, callRange, mode = 'push' }) => {
     const range = mode === 'push' ? pushRange : callRange;
-    const color = mode === 'push' ? '#22c55e' : '#3b82f6';
+    const color = mode === 'push' ? '#f4f8ff' : '#3b82f6';
 
     return (
         <div data-allow-small="true" style={{
@@ -123,7 +123,7 @@ const PushFoldGrid = memo(({ pushRange, callRange, mode = 'push' }) => {
 // ●● Pressure Gauge ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 const PressureGauge = memo(({ pressure, bubbleFactor, riskPremium }) => {
-    const gaugeColor = pressure >= 0.7 ? '#ef4444' : pressure >= 0.4 ? '#38bdf8' : '#22c55e';
+    const gaugeColor = pressure >= 0.7 ? '#ef4444' : pressure >= 0.4 ? '#38bdf8' : '#f4f8ff';
     const angle = -90 + pressure * 180; // -90 to 90 degrees
 
     return (
@@ -398,7 +398,7 @@ export default function ICMTournamentPanel() {
                             <div style={{ fontSize: 12, color: '#64748b' }}>Hands</div>
                             <div style={{
                                 fontSize: 14, fontWeight: 700,
-                                color: rangeMode === 'push' ? '#22c55e' : '#3b82f6',
+                                color: rangeMode === 'push' ? '#f4f8ff' : '#3b82f6',
                                 fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                             }}>
                                 {(rangeMode === 'push' ? pushRange : callRange).handCount}
@@ -408,7 +408,7 @@ export default function ICMTournamentPanel() {
                             <div style={{ fontSize: 12, color: '#64748b' }}>Range %</div>
                             <div style={{
                                 fontSize: 14, fontWeight: 700,
-                                color: rangeMode === 'push' ? '#22c55e' : '#3b82f6',
+                                color: rangeMode === 'push' ? '#f4f8ff' : '#3b82f6',
                                 fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                             }}>
                                 {(rangeMode === 'push' ? pushRange : callRange).percentage.toFixed(1)}%

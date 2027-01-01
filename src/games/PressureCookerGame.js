@@ -224,7 +224,7 @@ export default function PressureCookerGame({ level = 1, onExit, onSelectMode, on
     }, [DiamondEngine, usedPowerUps, onScoreUpdate, currentHand]);
 
     const timerSec = (timeRemaining / 1000).toFixed(1);
-    const timerColor = timeRemaining > 15000 ? '#00ff88' : timeRemaining > 7000 ? '#ff8a3d' : '#ff4444';
+    const timerColor = timeRemaining > 15000 ? '#74dfff' : timeRemaining > 7000 ? '#ff8a3d' : '#ff4444';
     const isLowTime = timeRemaining < 7000;
 
     return (
@@ -261,7 +261,7 @@ export default function PressureCookerGame({ level = 1, onExit, onSelectMode, on
                         <div style={{
                             width: 140, height: 90,
                             background: isLowTime ? 'linear-gradient(180deg, #3a1420, #14060b)' : 'linear-gradient(180deg, #0f2236, #050e18)',
-                            border: `3px solid ${gameState === 'revealed' ? (lastAnswerCorrect ? '#00ff88' : '#ff4444') : timerColor}`,
+                            border: `3px solid ${gameState === 'revealed' ? (lastAnswerCorrect ? '#74dfff' : '#ff4444') : timerColor}`,
                             borderRadius: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                             boxShadow: isLowTime ? '0 0 40px rgba(255,68,68,0.4)' : '0 10px 40px rgba(0,0,0,0.5)',
                         }}>
@@ -271,12 +271,12 @@ export default function PressureCookerGame({ level = 1, onExit, onSelectMode, on
                         <div style={{ fontSize: 12, color: '#bdd0e2', marginTop: 4 }}>{handsCompleted}/{handsRequired} Hands</div>
                     </CircularTimer>
                     {gameState === 'revealed' && (
-                        <div aria-live="assertive" style={{ marginBottom: 16, border: `2px solid ${lastAnswerCorrect ? '#00ff88' : '#ff5c74'}`, background: lastAnswerCorrect ? 'rgba(0,255,136,0.1)' : 'rgba(255,68,92,0.12)', padding: 14, borderRadius: 0 }}>
-                            <div style={{ fontSize: 24, fontWeight: 900, color: lastAnswerCorrect ? '#00ff88' : '#ff5c74', marginBottom: 10, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                        <div aria-live="assertive" style={{ marginBottom: 16, border: `2px solid ${lastAnswerCorrect ? '#74dfff' : '#ff5c74'}`, background: lastAnswerCorrect ? 'rgba(116,223,255,0.1)' : 'rgba(255,68,92,0.12)', padding: 14, borderRadius: 0 }}>
+                            <div style={{ fontSize: 24, fontWeight: 900, color: lastAnswerCorrect ? '#74dfff' : '#ff5c74', marginBottom: 10, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
                                 {lastAnswerCorrect ? 'Correct' : 'Incorrect'}
                             </div>
                             <div style={{ color: 'rgba(255,255,255,0.78)', fontSize: 13 }}>Your Answer: {String(userAnswer).toUpperCase()}</div>
-                            <div style={{ color: '#72ffd0', fontSize: 13, marginTop: 3 }}>Correct Answer: {currentHand.correctAction.toUpperCase()}</div>
+                            <div style={{ color: '#bde9ff', fontSize: 13, marginTop: 3 }}>Correct Answer: {currentHand.correctAction.toUpperCase()}</div>
                             <div style={{ color: 'rgba(255,255,255,0.52)', fontSize: 11, marginTop: 8 }}>This Result Will Stay Open Until You Click Next.</div>
                             {!lastAnswerCorrect && (
                                 <img src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gto-panels/panels/gto_${(currentHand.scenario?.position || 'utg').toLowerCase()}_${currentHand.correctAction}_${currentHand.scenario?.stackDepth || 100}bb.png`}
@@ -287,7 +287,7 @@ export default function PressureCookerGame({ level = 1, onExit, onSelectMode, on
                     )}
                     <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
                         {[{ action: 'fold', bg: 'rgba(100,100,100,0.3)', border: '#666', color: '#fff', label: 'FOLD', key: '1' },
-                          { action: 'call', bg: 'rgba(16,185,129,0.3)', border: '#10B981', color: '#10B981', label: 'CALL', key: '2' },
+                          { action: 'call', bg: 'rgba(56,189,248,0.3)', border: '#38BDF8', color: '#38BDF8', label: 'CALL', key: '2' },
                           { action: 'raise', bg: 'rgba(239,68,68,0.3)', border: '#EF4444', color: '#EF4444', label: 'RAISE', key: '3' },
                           { action: 'allin', bg: 'rgba(168,85,247,0.3)', border: '#A855F7', color: '#f2f7ff', label: 'ALL-IN', key: '4' }].map(btn => {
                             const isElim = eliminatedAction === btn.action;

@@ -28,7 +28,7 @@ const TEXTURES = [
   {
     name: 'Monotone (3 flush)',
     example: 'J♠ 8♠ 3♠',
-    color: '#10b981',
+    color: '#38bdf8',
     sizing: '3x bet',
     value: { hands: 'Nut flush, sets, two pair (must have a spade often)', note: 'Size standard. Nut flush is the key hand. Sets need to size to protect. Without a flush blocker, be cautious.' },
     bluff: { hands: 'A♠x (nut flush blocker), bare high spade', note: 'Bluff with nut flush blockers. A♠ is the best blocker - it removes villains nut flush combos.' },
@@ -90,8 +90,8 @@ function XRaiseSizingGuide() {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-          <div style={{ padding: 12, background: 'rgba(16,185,129,0.06)', borderRadius: 8, borderLeft: '4px solid #10b981' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 6 }}>Value X/R Hands</div>
+          <div style={{ padding: 12, background: 'rgba(56,189,248,0.06)', borderRadius: 8, borderLeft: '4px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 6 }}>Value X/R Hands</div>
             <div style={{ fontSize: 12, fontWeight: 600, color: '#fff', marginBottom: 4 }}>{tex.value.hands}</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', lineHeight: 1.4 }}>{tex.value.note}</div>
           </div>

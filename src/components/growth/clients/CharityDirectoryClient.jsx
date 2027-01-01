@@ -411,8 +411,8 @@ export default function CharityDirectoryClient({
                 padding: '0 18px',
                 borderRadius: '12px',
                 background: '#0c192e',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
-                color: '#10b981',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                color: '#38bdf8',
                 textDecoration: 'none',
                 fontWeight: 900,
                 fontSize: '14px',
@@ -430,9 +430,9 @@ export default function CharityDirectoryClient({
               display: 'inline-block',
               padding: '5px 12px',
               borderRadius: '999px',
-              background: 'rgba(16, 185, 129, 0.14)',
-              border: '1px solid rgba(16, 185, 129, 0.36)',
-              color: '#10b981',
+              background: 'rgba(56, 189, 248, 0.14)',
+              border: '1px solid rgba(56, 189, 248, 0.36)',
+              color: '#38bdf8',
               fontSize: '12px',
               fontWeight: 800,
               textTransform: 'uppercase',
@@ -561,7 +561,7 @@ export default function CharityDirectoryClient({
           data-testid="directory-player-capture-bar"
           style={{
             background: 'linear-gradient(135deg, #0c192e 0%, #081121 100%)',
-            border: '1px solid rgba(16, 185, 129, 0.45)',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
             borderRadius: '16px',
             padding: '16px 18px',
             marginBottom: '22px',
@@ -583,7 +583,7 @@ export default function CharityDirectoryClient({
                 style={{
                   fontSize: '11.5px',
                   fontWeight: 800,
-                  color: '#10b981',
+                  color: '#38bdf8',
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
                 }}
@@ -606,12 +606,12 @@ export default function CharityDirectoryClient({
                 justifyContent: 'space-between',
                 gap: '12px',
                 background: '#060d1a',
-                border: '1px solid rgba(16, 185, 129, 0.5)',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
                 borderRadius: '12px',
                 padding: '12px 14px',
               }}
             >
-              <span style={{ fontSize: '14px', fontWeight: 800, color: '#34d399' }}>
+              <span style={{ fontSize: '14px', fontWeight: 800, color: '#5cc8fb' }}>
                 Local Poker Alerts Activated! Jump Into Practice &amp; Warmup Tables Anytime.
               </span>
               <a
@@ -623,7 +623,7 @@ export default function CharityDirectoryClient({
                   minHeight: '44px',
                   padding: '0 18px',
                   borderRadius: '10px',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   textDecoration: 'none',
                   fontWeight: 900,
@@ -693,7 +693,7 @@ export default function CharityDirectoryClient({
                   padding: '0 16px',
                   borderRadius: '10px',
                   border: 'none',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '13.5px',
@@ -771,9 +771,9 @@ export default function CharityDirectoryClient({
                   minHeight: '44px',
                   padding: '0 16px',
                   borderRadius: '10px',
-                  border: '1px solid rgba(16, 185, 129, 0.45)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
                   background: '#081121',
-                  color: '#10b981',
+                  color: '#38bdf8',
                   textDecoration: 'none',
                   fontWeight: 800,
                   fontSize: '13.5px',
@@ -896,8 +896,8 @@ export default function CharityDirectoryClient({
                               style={{
                                 padding: '4px 10px',
                                 borderRadius: '999px',
-                                background: 'rgba(16, 185, 129, 0.15)',
-                                color: '#10b981',
+                                background: 'rgba(56, 189, 248, 0.15)',
+                                color: '#38bdf8',
                                 fontSize: '11.5px',
                                 fontWeight: 800,
                               }}
@@ -948,7 +948,7 @@ export default function CharityDirectoryClient({
                         >
                           <div>
                             <div style={{ fontSize: '11px', color: '#94a3b8' }}>Goal</div>
-                            <div style={{ fontSize: '15px', fontWeight: 900, color: '#10b981' }}>
+                            <div style={{ fontSize: '15px', fontWeight: 900, color: '#38bdf8' }}>
                               {`$${Number(ev.target_raise_dollars || 5000).toLocaleString()}`}
                             </div>
                           </div>
@@ -1068,9 +1068,9 @@ export default function CharityDirectoryClient({
                     minHeight: '48px',
                     padding: '0 20px',
                     borderRadius: '12px',
-                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
                     background: '#0c192e',
-                    color: '#10b981',
+                    color: '#38bdf8',
                     textDecoration: 'none',
                     fontWeight: 900,
                     fontSize: '14.5px',
@@ -1122,9 +1122,9 @@ export default function CharityDirectoryClient({
                               display: 'inline-block',
                               padding: '3px 10px',
                               borderRadius: '999px',
-                              background: 'rgba(16, 185, 129, 0.16)',
-                              border: '1px solid rgba(16, 185, 129, 0.45)',
-                              color: '#34d399',
+                              background: 'rgba(56, 189, 248, 0.16)',
+                              border: '1px solid rgba(56, 189, 248, 0.45)',
+                              color: '#5cc8fb',
                               fontSize: '11px',
                               fontWeight: 900,
                             }}
@@ -1243,9 +1243,9 @@ export default function CharityDirectoryClient({
                 minHeight: '46px',
                 padding: '10px 16px',
                 borderRadius: '12px',
-                border: '1px solid #10b981',
-                background: 'rgba(16, 185, 129, 0.16)',
-                color: '#34d399',
+                border: '1px solid #38bdf8',
+                background: 'rgba(56, 189, 248, 0.16)',
+                color: '#5cc8fb',
                 textDecoration: 'none',
                 fontWeight: 800,
                 fontSize: '13px',
@@ -1287,7 +1287,7 @@ export default function CharityDirectoryClient({
                   >
                     {partner.badge}
                   </span>
-                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#10b981' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8' }}>
                     {partner.coverage}
                   </span>
                 </div>
@@ -1315,7 +1315,7 @@ export default function CharityDirectoryClient({
             background: '#081121',
             border:
               filteredCharities.length + filteredBarLeagues.length === 0
-                ? '2px solid #10b981'
+                ? '2px solid #f4f8ff'
                 : '1px solid rgba(56, 189, 248, 0.36)',
             borderRadius: '18px',
             padding: '20px',
@@ -1428,7 +1428,7 @@ export default function CharityDirectoryClient({
                 padding: '0 16px',
                 borderRadius: '10px',
                 border: 'none',
-                background: '#10b981',
+                background: '#38bdf8',
                 color: '#060d1a',
                 fontWeight: 900,
                 fontSize: '13.5px',
@@ -1447,7 +1447,7 @@ export default function CharityDirectoryClient({
             <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>{demandError}</div>
           ) : null}
           {demandResult ? (
-            <div role="status" style={{ fontSize: '13.5px', fontWeight: 900, color: '#10b981' }}>
+            <div role="status" style={{ fontSize: '13.5px', fontWeight: 900, color: '#38bdf8' }}>
               {`${demandResult.playerRequestCount} Local ${
                 demandResult.playerRequestCount === 1 ? 'Player' : 'Players'
               } Waiting In ${demandResult.city}`}
@@ -1532,7 +1532,7 @@ export default function CharityDirectoryClient({
                     style={{
                       fontSize: '11px',
                       fontWeight: 800,
-                      color: g.recommendedPrizeMode === 'prize_in_kind' ? '#38bdf8' : '#10b981',
+                      color: g.recommendedPrizeMode === 'prize_in_kind' ? '#38bdf8' : '#f4f8ff',
                     }}
                   >
                     {g.recommendedPrizeMode === 'prize_in_kind' ? 'Prize-In-Kind' : 'Cash Split'}

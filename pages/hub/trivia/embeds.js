@@ -246,8 +246,8 @@ export default function TriviaEmbedBuilderPage({ topics = [] }) {
                                     fontSize: 13.5,
                                     fontWeight: 700,
                                     cursor: 'pointer',
-                                    border: activeTab === 'obs' ? '1px solid #4ade80' : '1px solid #445e77',
-                                    background: activeTab === 'obs' ? 'rgba(22, 101, 52, 0.7)' : '#040d18',
+                                    border: activeTab === 'obs' ? '1px solid #5b9dff' : '1px solid #445e77',
+                                    background: activeTab === 'obs' ? 'rgba(7, 89, 133, 0.7)' : '#040d18',
                                     color: '#f2f7ff',
                                 }}
                             >
@@ -458,7 +458,7 @@ export default function TriviaEmbedBuilderPage({ topics = [] }) {
                                 </div>
 
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                                    <span style={{ fontSize: 12.5, fontWeight: 700, color: '#4ade80' }}>OBS Presets:</span>
+                                    <span style={{ fontSize: 12.5, fontWeight: 700, color: '#5b9dff' }}>OBS Presets:</span>
                                     {OBS_SIZE_PRESETS.map((preset) => (
                                         <button
                                             key={preset.id}
@@ -505,7 +505,7 @@ export default function TriviaEmbedBuilderPage({ topics = [] }) {
                         }}
                     >
                         {copyNotice ? (
-                            <div role="status" aria-live="polite" style={{ fontSize: 13, fontWeight: 700, color: '#4ade80' }}>
+                            <div role="status" aria-live="polite" style={{ fontSize: 13, fontWeight: 700, color: '#5b9dff' }}>
                                 {copyNotice}
                             </div>
                         ) : null}
@@ -556,7 +556,7 @@ export default function TriviaEmbedBuilderPage({ topics = [] }) {
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                                <strong style={{ fontSize: 13.5, color: '#4ade80' }}>{'oEmbed API Endpoint (WordPress, Ghost, Notion, Substack)'}</strong>
+                                <strong style={{ fontSize: 13.5, color: '#5b9dff' }}>{'oEmbed API Endpoint (WordPress, Ghost, Notion, Substack)'}</strong>
                                 <div style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
                                     <button
                                         type="button"
@@ -567,9 +567,9 @@ export default function TriviaEmbedBuilderPage({ topics = [] }) {
                                             minHeight: 44,
                                             padding: '8px 14px',
                                             borderRadius: 8,
-                                            border: '1px solid #4ade80',
+                                            border: '1px solid #5b9dff',
                                             background: '#040d18',
-                                            color: '#4ade80',
+                                            color: '#5b9dff',
                                             fontWeight: 700,
                                             fontSize: 13,
                                             cursor: 'pointer',

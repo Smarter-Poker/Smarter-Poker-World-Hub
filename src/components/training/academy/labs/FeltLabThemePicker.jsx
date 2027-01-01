@@ -126,9 +126,9 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
               fontWeight: 800,
               padding: '3px 8px',
               borderRadius: 6,
-              background: 'rgba(74, 222, 128, 0.14)',
-              border: '1px solid rgba(74, 222, 128, 0.45)',
-              color: '#86EFAC',
+              background: 'rgba(125, 211, 252, 0.14)',
+              border: '1px solid rgba(125, 211, 252, 0.45)',
+              color: '#BAE6FD',
             }}
           >
             Synced 1:1 With Club Arena
@@ -347,9 +347,9 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
                   padding: '8px 10px',
                   borderRadius: 6,
                   border: selected
-                    ? '1px solid #4ADE80'
+                    ? '1px solid #7DD3FC'
                     : '1px solid rgba(148, 163, 184, 0.28)',
-                  background: selected ? 'rgba(74, 222, 128, 0.14)' : '#0B1220',
+                  background: selected ? 'rgba(125, 211, 252, 0.14)' : '#0B1220',
                   color: selected ? '#F8FAFC' : '#CBD5E1',
                   fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
@@ -382,7 +382,7 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
                     {ctrl.label}
                   </span>
                 </span>
-                {selected && <Check size={14} color="#4ADE80" aria-hidden="true" />}
+                {selected && <Check size={14} color="#7DD3FC" aria-hidden="true" />}
               </button>
             );
           })}

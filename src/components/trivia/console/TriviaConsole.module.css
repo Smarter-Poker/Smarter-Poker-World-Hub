@@ -194,11 +194,11 @@
 }
 
 .plateBorderGreen {
-    border: 2px solid #4ade80;
+    border: 2px solid #5b9dff;
     border-image: none;
     border-radius: 10px;
     background: #0e2236;
-    box-shadow: 0 0 12px rgb(74 222 128 / 28%), inset 0 1px 0 rgb(242 247 255 / 20%);
+    box-shadow: 0 0 12px rgb(91 157 255 / 28%), inset 0 1px 0 rgb(242 247 255 / 20%);
 }
 
 .plateBorderRed {
@@ -276,7 +276,7 @@
     outline-offset: 2px;
 }
 
-/* #SMARTERDESIGN canonical inks (white, silver, ice blue, semantic green/red). */
+/* #SMARTERDESIGN canonical inks (white, silver, ice blue, semantic success ink/red). */
 .ink_silver {
     color: var(--sd-silver, #bdd0e2);
 }
@@ -290,7 +290,7 @@
 }
 
 .ink_green {
-    color: #4ade80;
+    color: #5b9dff;
 }
 
 .ink_red {

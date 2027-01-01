@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const BALANCE_SPOTS = [
-  { spot: 'Flop C-Bet (IP, SRP, Dry)', betFreq: 70, checkFreq: 30, color: '#22c55e',
+  { spot: 'Flop C-Bet (IP, SRP, Dry)', betFreq: 70, checkFreq: 30, color: '#38bdf8',
     betRange: 'All pairs, draws, overcards, air with backdoors',
     checkRange: 'Some medium pairs for protection, air without backdoors',
     note: 'On dry boards, you can bet at very high frequency with small sizing.' },

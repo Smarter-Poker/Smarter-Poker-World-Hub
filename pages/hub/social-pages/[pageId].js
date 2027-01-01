@@ -3060,8 +3060,8 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                             {f.role && f.role !== 'member' && (
                                                                 <span style={{
                                                                     fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 8,
-                                                                    background: f.role === 'owner' ? '#E7F3FF' : f.role === 'admin' ? '#FFF3E0' : '#E8F5E9',
-                                                                    color: f.role === 'owner' ? C.blue : f.role === 'admin' ? '#E65100' : '#2E7D32',
+                                                                    background: f.role === 'owner' ? '#E7F3FF' : f.role === 'admin' ? '#FFF3E0' : '#E3F4FC',
+                                                                    color: f.role === 'owner' ? C.blue : f.role === 'admin' ? '#E65100' : '#0070AB',
                                                                     textTransform: 'capitalize',
                                                                 }}>{f.role}</span>
                                                             )}
@@ -3316,7 +3316,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                 const isPast = startDate && startDate < new Date();
                                                 const statusColors = {
                                                     scheduled: { bg: 'rgba(35,116,225,0.12)', text: '#2374e1' },
-                                                    registration: { bg: 'rgba(49,162,76,0.12)', text: '#31a24c' },
+                                                    registration: { bg: 'rgba(29,155,240,0.12)', text: '#1d9bf0' },
                                                     running: { bg: 'rgba(240,40,73,0.12)', text: '#f02849' },
                                                     paused: { bg: 'rgba(71,85,105,0.12)', text: '#475569' },
                                                     final_table: { bg: 'rgba(139,92,246,0.12)', text: '#8b5cf6' },
@@ -3396,17 +3396,17 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                                 {t.remaining > 0 && t.status === 'running' && (
                                                                     <div>
                                                                         <div style={{ fontSize: 11, color: C.textSec, fontWeight: 600 }}>Remaining</div>
-                                                                        <div style={{ fontSize: 13, fontWeight: 700, color: '#31a24c' }}>{t.remaining}</div>
+                                                                        <div style={{ fontSize: 13, fontWeight: 700, color: '#1d9bf0' }}>{t.remaining}</div>
                                                                     </div>
                                                                 )}
                                                             </div>
                                                             {t.guaranteed > 0 && (
                                                                 <div style={{
                                                                     padding: '4px 10px', borderRadius: 8,
-                                                                    background: 'rgba(49,162,76,0.1)', border: '1px solid rgba(49,162,76,0.2)',
+                                                                    background: 'rgba(29,155,240,0.1)', border: '1px solid rgba(29,155,240,0.2)',
                                                                 }}>
-                                                                    <div style={{ fontSize: 10, color: '#31a24c', fontWeight: 600 }}>GTD</div>
-                                                                    <div style={{ fontSize: 14, fontWeight: 800, color: '#31a24c' }}>${t.guaranteed.toLocaleString()}</div>
+                                                                    <div style={{ fontSize: 10, color: '#1d9bf0', fontWeight: 600 }}>GTD</div>
+                                                                    <div style={{ fontSize: 14, fontWeight: 800, color: '#1d9bf0' }}>${t.guaranteed.toLocaleString()}</div>
                                                                 </div>
                                                             )}
                                                         </div>
@@ -3531,7 +3531,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                 <h3 style={{ fontSize: 15, fontWeight: 700, color: C.text, margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: 6 }}>
                                     <span style={{
                                         display: 'inline-block', width: 8, height: 8, borderRadius: '50%',
-                                        background: (games.length > 0 || tournaments.some(t => t.status === 'running')) ? '#42B72A' : '#CCC',
+                                        background: (games.length > 0 || tournaments.some(t => t.status === 'running')) ? '#1D9BF0' : '#CCC',
                                         animation: (games.length > 0 || tournaments.some(t => t.status === 'running')) ? 'pulseActivity 1.5s ease-in-out infinite' : 'none',
                                     }} />
                                     Activity
@@ -3539,7 +3539,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: C.text }}>
                                         <span>Live Games</span>
-                                        <span style={{ fontWeight: 700, color: games.length > 0 ? '#42B72A' : C.textSec }}>{games.length || 0}</span>
+                                        <span style={{ fontWeight: 700, color: games.length > 0 ? '#1D9BF0' : C.textSec }}>{games.length || 0}</span>
                                     </div>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: C.text }}>
                                         <span>Tournaments</span>
@@ -4033,7 +4033,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
               {toastMsg && (
                   <div style={{
                       position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)',
-                      background: toastMsg.type === 'error' ? '#d32f2f' : '#2e7d32', color: '#fff', padding: '10px 24px', borderRadius: 8,
+                      background: toastMsg.type === 'error' ? '#d32f2f' : '#0070ab', color: '#fff', padding: '10px 24px', borderRadius: 8,
                       fontSize: 14, fontWeight: 600, zIndex: 10000, boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
                       animation: 'sp-toast-in 0.3s ease',
                   }}>
@@ -4162,7 +4162,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                             left: `${10 + Math.random() * 80}%`,
                             width: 8, height: 8,
                             borderRadius: Math.random() > 0.5 ? '50%' : '2px',
-                            background: ['#F5A623', '#E74C3C', '#3498DB', '#2ECC71', '#9B59B6', '#E91E63'][i % 6],
+                            background: ['#F5A623', '#E74C3C', '#3498DB', '#38BDF8', '#9B59B6', '#E91E63'][i % 6],
                             animation: `sp-confetti-fall ${1.5 + Math.random()}s ease-out ${Math.random() * 0.5}s forwards`,
                         }} />
                     ))}

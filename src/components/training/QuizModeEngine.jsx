@@ -14,7 +14,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const DIFFICULTIES = [
-  { id: 'quick', label: 'Quick', timer: 15, questions: 10, color: '#22c55e' },
+  { id: 'quick', label: 'Quick', timer: 15, questions: 10, color: '#38bdf8' },
   { id: 'standard', label: 'Standard', timer: 30, questions: 15, color: '#3b82f6' },
   { id: 'expert', label: 'Expert', timer: 0, questions: 20, color: '#ef4444' },
 ];
@@ -198,7 +198,7 @@ export default function QuizModeEngine() {
         <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: '0 0 16px 0' }}>Quiz Results</h3>
 
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <div style={{ color: accuracy >= 80 ? '#22c55e' : accuracy >= 60 ? '#86daff' : '#ef4444', fontSize: 48, fontWeight: 800 }}>
+          <div style={{ color: accuracy >= 80 ? '#38bdf8' : accuracy >= 60 ? '#86daff' : '#ef4444', fontSize: 48, fontWeight: 800 }}>
             {totalScore}
           </div>
           <div style={{ color: '#94a3b8', fontSize: 14 }}>Points</div>
@@ -206,7 +206,7 @@ export default function QuizModeEngine() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
           {[
-            { label: 'Accuracy', value: `${accuracy}%`, color: accuracy >= 80 ? '#22c55e' : '#86daff' },
+            { label: 'Accuracy', value: `${accuracy}%`, color: accuracy >= 80 ? '#38bdf8' : '#86daff' },
             { label: 'Correct', value: `${correctCount}/${questions.length}`, color: '#3b82f6' },
             { label: 'Best Streak', value: bestStreak.toString(), color: '#86daff' },
             { label: 'Difficulty', value: difficulty.label, color: difficulty.color },
@@ -225,7 +225,7 @@ export default function QuizModeEngine() {
             {Object.entries(typeBreakdown || {}).map(([type, data]) => (
               <div key={type} style={{ padding: '6px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
                 <div style={{ color: '#94a3b8', fontSize: 12, fontWeight: 600, textTransform: 'capitalize' }}>{type}</div>
-                <div style={{ color: data.correct === data.total ? '#22c55e' : '#86daff', fontSize: 14, fontWeight: 700 }}>
+                <div style={{ color: data.correct === data.total ? '#38bdf8' : '#86daff', fontSize: 14, fontWeight: 700 }}>
                   {data.correct}/{data.total}
                 </div>
               </div>
@@ -309,13 +309,13 @@ export default function QuizModeEngine() {
               padding: '12px 16px', borderRadius: 8,
               cursor: selected !== null ? 'default' : 'pointer', textAlign: 'left',
               background: showResult
-                ? isCorrect ? 'rgba(34,197,94,0.15)' : isSelected ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.03)'
+                ? isCorrect ? 'rgba(56,189,248,0.15)' : isSelected ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.03)'
                 : 'rgba(255,255,255,0.06)',
               border: showResult
-                ? isCorrect ? '1px solid rgba(34,197,94,0.3)' : isSelected ? '1px solid rgba(239,68,68,0.3)' : '1px solid transparent'
+                ? isCorrect ? '1px solid rgba(56,189,248,0.3)' : isSelected ? '1px solid rgba(239,68,68,0.3)' : '1px solid transparent'
                 : '1px solid rgba(255,255,255,0.06)',
               color: showResult
-                ? isCorrect ? '#22c55e' : isSelected ? '#ef4444' : '#64748b'
+                ? isCorrect ? '#38bdf8' : isSelected ? '#ef4444' : '#64748b'
                 : '#f1f5f9',
               fontSize: 13, fontWeight: 600, transition: 'all 0.2s',
             }}>

@@ -214,7 +214,7 @@ export default function PokerRulesIndexPage() {
               onClick={handleCopyTopRulings}
               style={{
                 padding: '9px 14px',
-                background: copiedQuickSheet ? '#10b981' : '#081118',
+                background: copiedQuickSheet ? '#38bdf8' : '#081118',
                 color: copiedQuickSheet ? '#020608' : '#25c8ff',
                 border: '1px solid #25c8ff',
                 borderRadius: '2px',

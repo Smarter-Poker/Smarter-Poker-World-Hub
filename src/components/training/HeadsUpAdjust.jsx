@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const HU_ADJUSTMENTS = [
-  { area: 'Preflop Ranges', icon: '◇', color: '#22c55e',
+  { area: 'Preflop Ranges', icon: '◇', color: '#f4f8ff',
     adjust: 'Open nearly every hand from the button (80-100%). Defend BB very wide (~70%). 3-bet BB ~25%.',
     why: 'With only one opponent, hand values increase dramatically. Even K2o has value on the button.',
     mistake: 'Playing too tight. If you fold more than 30% from the button HU, you\'re bleeding chips.',
@@ -39,7 +39,7 @@ export default function HeadsUpAdjust() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Heads-Up Adjustments
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Dominate 1V1 Situations With These Adjustments.</p>
@@ -62,8 +62,8 @@ export default function HeadsUpAdjust() {
           <span style={{ fontSize: 16, fontWeight: 800, color: area.color }}>{area.area}</span>
         </div>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Adjustment</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Adjustment</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{area.adjust}</div>
           </div>
           <div style={{ background: `${area.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${area.color}` }}>

@@ -10,13 +10,13 @@ import { formatCentsCurrency } from '../../lib/bankroll/currencyUtils';
 import { foreignEntryNote } from '../../lib/bankroll/entryCurrency.mjs';
 
 const CATEGORY_COLORS = {
-  poker_cash: '#22c55e',
+  poker_cash: '#f4f8ff',
   poker_mtt: '#61d0e8',
   casino_table: '#dc2626',
   slots: '#a1bbd5',
   sports: '#a1bbd5',
   expense: '#6b7280',
-  deposit: '#22c55e',
+  deposit: '#f4f8ff',
   withdrawal: '#a1bbd5',
   trip_summary: '#3b82f6',
 };
@@ -211,7 +211,7 @@ function EntryRow({ entry, index, onEdit: editHandler, onDelete: deleteHandler, 
         <span
           style={{
             ...styles.entryAmount,
-            color: cents >= 0 ? '#22c55e' : '#ef4444',
+            color: cents >= 0 ? '#f4f8ff' : '#ef4444',
           }}
         >
           {formatCentsCurrency(cents, displayEUR, { signed: true })}
@@ -240,7 +240,7 @@ function EntryRow({ entry, index, onEdit: editHandler, onDelete: deleteHandler, 
               entry.emotional_tag === 'tilted'
                 ? 'rgba(239, 68, 68, 0.2)'
                 : entry.emotional_tag === 'confident'
-                  ? 'rgba(34, 197, 94, 0.2)'
+                  ? 'rgba(244, 248, 255, 0.2)'
                   : 'rgba(255, 255, 255, 0.1)',
           }}
         >

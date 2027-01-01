@@ -73,7 +73,7 @@ const DEPTH_PROFILES = [
     range: [50, 100],
     name: 'Deep Stack',
     label: '50-100 BB',
-    color: '#22c55e',
+    color: '#38bdf8',
     spr: '6-12',
     preflop: 'Full GTO opening ranges. 3-bet with balanced range. Speculative hands gain value.',
     postflop: 'Multi-street play. Sets become premium. Draws have great implied odds. Can make sophisticated plays.',
@@ -181,7 +181,7 @@ export default function StackDepthAdvisor() {
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
             <span style={{ color: '#ef4444', fontSize: 12 }}>5 BB</span>
             <span style={{ color: '#86daff', fontSize: 12 }}>50 BB</span>
-            <span style={{ color: '#22c55e', fontSize: 12 }}>100 BB</span>
+            <span style={{ color: '#38bdf8', fontSize: 12 }}>100 BB</span>
             <span style={{ color: '#3b82f6', fontSize: 12 }}>200 BB</span>
           </div>
         </div>
@@ -230,7 +230,7 @@ export default function StackDepthAdvisor() {
             <div style={{ color: '#cbd5e1', fontSize: 12, lineHeight: 1.5 }}>{activeProfile.preflop}</div>
           </div>
           <div style={{ background: 'rgba(0,0,0,0.1)', borderRadius: 8, padding: 10 }}>
-            <div style={{ color: '#22c55e', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>POSTFLOP</div>
+            <div style={{ color: '#38bdf8', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>POSTFLOP</div>
             <div style={{ color: '#cbd5e1', fontSize: 12, lineHeight: 1.5 }}>{activeProfile.postflop}</div>
           </div>
         </div>

@@ -159,7 +159,7 @@ export default function FeltLabChampionRun({ onComplete }) {
         <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 8 }}>
           {receipt.review.map((row) => (
             <li key={row.index}>
-              <strong style={{ color: row.correct ? '#86EFAC' : '#FCA5A5' }}>
+              <strong style={{ color: row.correct ? '#BAE6FD' : '#FCA5A5' }}>
                 {row.correct ? 'Right' : 'Missed'}
               </strong>
               {' · '}Your Action: {run?.spots?.[row.index]?.options.find(option => option.action === row.answer)?.label || ACTION_NAMES[row.answer] || 'None'}

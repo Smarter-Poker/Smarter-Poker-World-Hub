@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 const RANGE_TYPES = [
   {
     name: 'Opening Range',
-    color: '#10b981',
+    color: '#38bdf8',
     steps: [
       { step: 'Start with Premium Pairs', hands: 'AA, KK, QQ, JJ, TT', pct: 4, reason: 'Always open from any position. Core of every range.' },
       { step: 'Add Strong Broadway', hands: 'AKs, AKo, AQs, AQo, AJs', pct: 8, reason: 'High card strength + straight potential. Dominate weaker hands.' },
