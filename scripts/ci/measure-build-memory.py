@@ -181,10 +181,13 @@ def main():
             table = read_proc_table()
             tree = descendants(proc.pid, table)
             rss_sum = pss_sum = 0
+            big = {}
             for pid in tree:
                 rss, pss = mem_of(pid)
                 rss_sum += rss
                 pss_sum += pss
+                if pss > 102400:
+                    big[pid] = pss // 1024
                 if pid in table and rss:
                     key = (pid, label_for(table[pid][1]))
                     if rss > per_proc_peak.get(key, 0):
@@ -193,6 +196,7 @@ def main():
                 't': round(time.time() - start, 2),
                 'phase': state['phase'],
                 'procs': len(tree),
+                'big': big,
                 'rss_kb': rss_sum,
                 'pss_kb': pss_sum,
                 'sys_used_delta_kb': system_used_kb() - baseline_used,
@@ -216,6 +220,7 @@ def main():
     code = proc.wait()
     state['done'] = True
     thread.join(timeout=5)
+    subprocess.run(['node', 'scripts/ci/measure-outputs.mjs'], check=False)
 
     max_rss_single_kb = None
     try:
