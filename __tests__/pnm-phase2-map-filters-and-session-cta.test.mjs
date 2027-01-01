@@ -43,7 +43,7 @@ test('MapTabPanel openNow, plo, and age18 filters exclude tour stops and match a
     { id: 'fl-bigo', state: 'FL', venue_type: 'card_room', games_offered: ['Big O'], hours: 'Closed', timezone: 'America/New_York' },
     { id: 'tour-stop', state: 'TX', venue_type: 'tour_stop', games_offered: ['PLO'], hours: '24/7', timezone: 'America/Chicago' },
   ];
-  const baseFilters = { cashGames: false, tournaments: false, openNow: false, is24Hours: false, plo: false, lowStakes: false, age18: false, topRated: false };
+  const baseFilters = { cashGames: false, tournaments: false, openNow: false, is24Hours: false, plo: false, lowStakes: false, age18: false, gamesNow: false };
   const run = (override) => {
     renderToStaticMarkup(MapTabPanel({
       allVenuesForMap: fixtures,

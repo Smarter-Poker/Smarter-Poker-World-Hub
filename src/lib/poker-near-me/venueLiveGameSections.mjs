@@ -74,6 +74,7 @@ export function venueLiveGameSections(entry) {
     tablesRunning: running.reduce((sum, g) => sum + g.tables, 0),
     observedCheckedAt: newest(observed),
     estimated: modeled,
+    tablesEstimated: modeled.reduce((sum, g) => sum + g.tables, 0),
     estimatedCheckedAt: newest(estimated),
     spread,
     spreadCheckedAt: entry?.last_catalog_updated || newest(catalogGames),

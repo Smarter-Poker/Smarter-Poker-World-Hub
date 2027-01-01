@@ -1194,10 +1194,11 @@ body.world-poker-near-me .pnm-map-surface .pnm-map-dossier .pnm-map-dossier__log
   border: 1px solid #8fb4d8;
   border-image: none;
   border-radius: 10px;
-  background: #ffffff;
+  background: #0d1a29; /* the white plate is the logo's own, so a slow one is not a blank white box */
   box-shadow: 0 3px 8px #0008;
   line-height: 0;
 }
+body.world-poker-near-me .pnm-map-surface .pnm-map-dossier .pnm-map-dossier__logo-machine:has(img[data-arrived]) {background:#ffffff}
 body.world-poker-near-me .pnm-map-surface .pnm-map-dossier .pnm-map-dossier__logo-machine img {
   position: static;
   display: block;
@@ -1518,3 +1519,12 @@ body.world-poker-near-me .tournament-card > .card-actions {display:grid;grid-tem
 body.world-poker-near-me .tournament-card .card-link.card-link {display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px 10px;border:1px solid #497497;border-radius:12px;background:linear-gradient(164deg,#254771,#102745 60%,#071321);color:#f3faff;font:650 14px/1.2 system-ui;white-space:normal}
 body.world-poker-near-me .tournament-card .card-link[aria-pressed="true"] {border-color:#78c2ff;background:linear-gradient(180deg,#2c6ea5,#14406a)}
 body.world-poker-near-me .tournament-card > .card-actions > :is(.card-more[open],[role="status"],.pnm-tournament-note) {grid-column:1/-1}
+
+/* A room's usual day, hour by hour. */
+.pnm-usual-day {margin:12px 0 4px}
+.pnm-usual-day figcaption {font-size:15px;font-weight:700;color:#eef7ff;margin-bottom:8px}
+.pnm-usual-day__bars {display:flex;align-items:flex-end;gap:2px;height:64px}
+.pnm-usual-day__bars i {flex:1;border-radius:3px 3px 0 0;background:#2f6fd0}
+.pnm-usual-day__bars i[data-now] {background:#a5d9ff}
+.pnm-usual-day__hours {display:flex;justify-content:space-between;margin-top:4px;font-size:13px;color:#adc5da}
+.prd-none {margin:0;font-size:14px;color:#adc5da}

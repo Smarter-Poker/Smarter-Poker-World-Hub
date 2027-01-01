@@ -12,6 +12,7 @@ import ReportGameModal from './ReportGameModal';
 import useDistanceUnit from '../../hooks/useDistanceUnit';
 import { formatDistance } from '../../lib/poker-near-me/constants.mjs';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
+import { USUAL_TABLES_NOTE } from '../../lib/poker-near-me/usualTablesNote.mjs';
 import {
     buildLiveCashGameEntry,
     buildVenueDirectoryIdentityIndex,
@@ -154,7 +155,7 @@ function SourceBadge({ source, dataMode }) {
                 padding: '2px 6px',
                 borderRadius: 4,
                 fontWeight: 800,
-            }} title="Modeled From Qualified Saved Observations, Not A Current Live Report">
+            }} title={USUAL_TABLES_NOTE}>
                 Estimated
             </span>
         );
@@ -189,7 +190,7 @@ function CashGameLine({ facts }) {
     const { label, status, tables, waiting, seats, seated, buyin, schedule, updated } = facts;
     const quantity = tables === 1 ? '1 Table' : tables + ' Tables';
     const activity = status === 'running' ? quantity + ' Running'
-        : status === 'estimated' ? quantity + ' Estimated'
+        : status === 'estimated' ? 'Approx. ' + quantity
         : status === 'interest' ? 'Interest List'
         : status === 'inactive' ? 'No Tables Running' : 'Listed';
     return (
@@ -857,10 +858,6 @@ function LiveGamesFeed({
             if (openVenueModal) openVenueModal(`/hub/venues/${detailId}`);
             else router.push(`/hub/venues/${detailId}`);
         };
-        const trustScore = v.trust_score || 0;
-        const trustPct = Math.round((trustScore / 5) * 100);
-        const trustColor = trustScore >= 4.5 ? '#7dd3fc' : trustScore >= 4.0 ? '#3b82f6' : trustScore >= 3.0 ? '#94a3b8' : '#ef4444';
-        const trustLabel = trustScore >= 4.5 ? 'Excellent' : trustScore >= 4.0 ? 'Good' : trustScore >= 3.0 ? 'Moderate' : 'Low';
         // Venue type border — full color frames per mockup
         const vType = (v.venue_type || '').toLowerCase();
         let venueAccentColor = 'rgba(255,255,255,0.28)';
@@ -994,12 +991,12 @@ function LiveGamesFeed({
                         ) : v._hasPublishedActivity && isModelled ? (
                             /* Modelled counts: no pulsing "live" dot, no "Running" claim. */
                             <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: LGF_ADVISORY.well, color: LGF_ADVISORY.ink, border: `1px solid ${LGF_ADVISORY.edge}`, display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                                title="Modeled From Qualified Saved Observations, Not A Current Live Report">
-                                {v.totalTables} {v.totalTables !== 1 ? 'Tables' : 'Table'} Estimated
+                                title={USUAL_TABLES_NOTE}>
+                                Approx. {v.totalTables} {v.totalTables !== 1 ? 'Tables' : 'Table'}
                             </span>
                         ) : v._hasPublishedActivity && isMixed ? (
                             <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: LGF_ADVISORY.well, color: LGF_ADVISORY.inkSoft, border: `1px solid ${LGF_ADVISORY.edge}`, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                {v.totalTables} Tables Observed + Estimated
+                                {v.totalTables} Tables, Some Estimated
                             </span>
                         ) : v._isLive ? (
                             <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(56,189,248,0.15)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.35)', boxShadow: '0 0 12px rgba(56,189,248,0.2)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -1039,7 +1036,7 @@ function LiveGamesFeed({
                                     : v.data_mode === 'live'
                                       ? 'No Tables Reported'
                                       : v.data_mode === 'estimated'
-                                        ? 'No Tables Estimated'
+                                        ? 'Usually No Tables At This Hour'
                                         : 'No Live Data'}
                             </span>
                         )}
@@ -1122,18 +1119,6 @@ function LiveGamesFeed({
                         </div>
                     </div>
 
-                    {/* === TRUST SCORE BAR === */}
-                    {trustScore > 0 && (
-                        <div style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.07)', marginTop: 6 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                                <span style={{ fontSize: 12, fontWeight: 700, color: trustColor }}>Trust: {trustLabel}</span>
-                                <span style={{ fontSize: 12, fontWeight: 800, color: trustColor }}>{trustScore}/5</span>
-                            </div>
-                            <div style={{ height: 6, background: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' }}>
-                                <div style={{ height: '100%', width: `${trustPct}%`, borderRadius: 3, background: `linear-gradient(90deg, ${trustColor}, ${trustColor}77)`, boxShadow: `0 0 8px ${trustColor}33`, transition: 'width 0.8s cubic-bezier(0.4, 0, 0.2, 1)' }} />
-                            </div>
-                        </div>
-                    )}
 
                     {/* Last Updated — RELATIVE TIME with Stale Indicator */}
                     {v.last_updated && (() => {
@@ -1311,10 +1296,10 @@ function LiveGamesFeed({
                     </svg>
                     <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 12, fontWeight: 700, color: LGF_ADVISORY.ink }}>
-                            {globalStats.dataMode === 'estimated' ? 'Estimated Table Counts' : 'Some Table Counts Are Estimated'}
+                            {globalStats.dataMode === 'estimated' ? 'About How Many Tables Are Going' : 'Some Table Counts Are Estimated'}
                         </div>
                         <div style={{ fontSize: 12, color: LGF_ADVISORY.inkSoft, marginTop: 1 }}>
-                            Cards Marked ESTIMATED Use Qualified Saved Observations, Not A Current Live Report.
+                            {USUAL_TABLES_NOTE}. Call The Room Before You Go.
                         </div>
                     </div>
                 </div>

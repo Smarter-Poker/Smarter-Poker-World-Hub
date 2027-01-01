@@ -10,5 +10,5 @@
  */
 export const DISABLED_SCRAPERS = Object.freeze({
   bravo: 'Intentionally disabled. The Bravo live scraper is switched off by owner policy (.agent/workflows/live-cash-games-policy.md). Absence of Bravo heartbeats is the expected state, not a fault.',
-  'bravo-simulator': 'Intentionally disabled. The estimator only publishes from observed Bravo history, which holds no rows while the Bravo live scraper is off, so every cycle since 2026-09-18 published nothing.',
+  'bravo-simulator': 'Intentionally disabled. The site works out about how many tables are going by itself (src/lib/poker-near-me/usualTables.mjs), so this program has nothing left to do.',
 });

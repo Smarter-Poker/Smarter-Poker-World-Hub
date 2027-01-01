@@ -340,7 +340,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
                       <span style={{
                         fontSize: 12, color: '#bfe6ff', fontWeight: 700,
                         background: 'rgba(191,230,255,0.12)', padding: '1px 6px', borderRadius: 4,
-                      }} title="Modelled from historical activity, not a live count">Likely Running, Estimated</span>
+                      }} title="Estimated From Usual Games And Hours, Not A Live Count">Likely Running, Estimated</span>
                     )}
                   </div>
                 </div>
@@ -375,7 +375,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
                 background: estimated ? 'rgba(191,230,255,0.07)' : 'rgba(0,212,255,0.08)',
                 border: `1px solid ${estimated ? 'rgba(191,230,255,0.18)' : 'rgba(0,212,255,0.15)'}`,
                 color: '#94a3b8', cursor: 'default',
-              }} title={estimated ? 'Estimated from historical activity' : 'Reported table count'}>
+              }} title={estimated ? 'Estimated From Usual Games And Hours' : 'Reported table count'}>
                 {game}{' '}
                 <span style={{ color: estimated ? '#bfe6ff' : '#00d4ff', fontWeight: 600 }}>
                   ({count}{estimated ? ' est.' : ''})
@@ -384,7 +384,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
             ))}
           </div>
           <div style={{ marginTop: 6, fontSize: 12, color: 'rgba(148,163,184,0.55)' }}>
-            Counts Marked &quot;Est.&quot; Are Modelled From Historical Activity, Not A Live Table Count.
+            Counts Marked &quot;Est.&quot; Are Estimated From Each Room&rsquo;s Usual Games And Hours, Not A Live Count.
           </div>
         </div>
       )}

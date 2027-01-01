@@ -20,7 +20,6 @@ export default function VenueTrustBreakdown({
   const promoCount = Array.isArray(promotions) ? promotions.length : 0;
   const reviewCount = Number(totalReviews) || 0;
   const ratingVal = Number(avgRating) || 0;
-  const trustScore = Number(venue.trust_score);
 
   const items = [];
   if (freshness?.status === 'current') {
@@ -29,10 +28,6 @@ export default function VenueTrustBreakdown({
     items.push({ id: 'freshness', label: 'Schedule Status', value: 'Recently Checked', tone: 'neutral' });
   } else if (freshness?.status === 'stale') {
     items.push({ id: 'freshness', label: 'Schedule Status', value: 'Call Room To Confirm', tone: 'warn' });
-  }
-
-  if (Number.isFinite(trustScore) && trustScore > 0) {
-    items.push({ id: 'trust', label: 'Directory Trust', value: `${trustScore.toFixed(1)} / 5.0`, tone: trustScore >= 4.2 ? 'good' : 'neutral' });
   }
 
   if (reviewCount > 0) {

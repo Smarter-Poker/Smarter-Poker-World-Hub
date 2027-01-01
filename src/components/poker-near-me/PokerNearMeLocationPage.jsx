@@ -177,7 +177,6 @@ function VenueCard({ venue }) {
             {(venue.commander_enabled === true || Boolean(venue.commander_venue_id)) && (
               <span data-testid="location-commander-badge">Club Commander Live</span>
             )}
-            {venue.trust_score > 0 && <span>Trust {Math.round(venue.trust_score)}</span>}
             {venue.location_quality?.status === 'verified' && <span>State-Coordinate Match</span>}
             {updatedLabel && <span>Updated {updatedLabel}</span>}
             <span>Open Venue Profile</span>

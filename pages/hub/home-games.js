@@ -1,5 +1,5 @@
 import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly, manualArea } from '../../src/lib/poker-near-me/manualOrigin.mjs';
+import { areaName, manualOnly, manualArea } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  *  HOME GAMES - Find Poker Home Games Near You
@@ -518,7 +518,7 @@ export default function HomeGamesPage() {
                     const point = manualArea();
                     if (point) {
                         setUserLocation(coarsePoint(point));
-                        setGpsLocationLabel(point.source === 'zip' ? point.label : 'Dropped Pin');
+                        setGpsLocationLabel(point.source === 'zip' ? areaName(point) : 'Dropped Pin');
                         setFilters(prev => prev.tripCity ? prev : ({...prev,radius:point.radius}));
                     }
                     return;

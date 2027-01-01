@@ -16,6 +16,7 @@ const isTour = (v) => v.venue_type === 'tour_stop' || v.venue_type === 'poker_to
 // symbol keeps coordinates out of the shared localStorage filter record.
 const AREA = Symbol('selectedViewport');
 const MAP_FILTER_OPTIONS = [
+    ['gamesNow', 'Games Going Now'],
     ['cashGames', 'Cash Games'],
     ['tournaments', 'Tournaments'],
     ['openNow', 'Open Now'],
@@ -23,7 +24,6 @@ const MAP_FILTER_OPTIONS = [
     ['plo', 'PLO / Omaha'],
     ['lowStakes', 'Low Stakes'],
     ['age18', '18+ Poker'],
-    ['topRated', 'Top Rated'],
 ];
 
 const isOpen24Hours = venue => getVenueOpenStatus(venue).is24Hours;
@@ -114,8 +114,9 @@ export default function MapTabPanel({
         if (mapFilters.age18) {
             list = list.filter(v => !isTour(v) && isAge18Venue(v));
         }
-        if (mapFilters.topRated) {
-            list = list.filter(v => (v.trust_score || 0) >= 4.0);
+        if (mapFilters.gamesNow) {
+            // Reported or estimated: the card says which.
+            list = list.filter(v => !isTour(v) && Number(v.live_data?.tables_running) > 0);
         }
         return list;
     }, [allVenuesForMap, mapFilters, boundsFilter]);

@@ -483,7 +483,6 @@ function DetailModal({ item, type, onClose, onNavigate }) {
   const name = item.name || item.tour_name || item.series_name || '';
   const initials = (item.name || item.tour_name || item.series_name || 'V')
     .split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
-  const trustScore = isVenue ? parseFloat(item.trust_score) : NaN;
   // Directions routes through the shared device-aware helper — the
   // hardcoded maps.apple.com link sent Android and desktop users
   // through Apple Maps regardless of platform or saved preference.
@@ -565,7 +564,6 @@ function DetailModal({ item, type, onClose, onNavigate }) {
             {isSeries && item.total_events > 0 && <DetailRow label="Events" value={`${item.total_events} Event${item.total_events === 1 ? '' : 's'}`} />}
             {isSeries && item.main_event_buyin && <DetailRow label="Main Event Buy-In" value={formatMoney(item.main_event_buyin)} />}
             {isSeries && item.main_event_guaranteed && <DetailRow label="Main Event Guarantee" value={formatMoney(item.main_event_guaranteed)} />}
-            {Number.isFinite(trustScore) && trustScore > 0 && <DetailRow label="Trust Score" value={`${trustScore.toFixed(1)} Of 5`} />}
           </dl>
           {/* Tour stops */}
           {isTour && Array.isArray(item.stops_2026) && item.stops_2026.length > 0 && (

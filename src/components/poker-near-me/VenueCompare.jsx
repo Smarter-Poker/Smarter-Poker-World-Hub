@@ -21,7 +21,6 @@ const COMPARE_FIELDS = [
   { key: 'distance', label: 'Distance' },
   { key: 'live_games', label: 'Cash Game Tables' },
   { key: 'waiting_list', label: 'Waitlist' },
-  { key: 'trust_score', label: 'Trust Score' },
   { key: 'tables_count', label: 'Total Tables' },
   { key: 'venue_type', label: 'Type' },
   { key: 'games_offered', label: 'Games' },
@@ -72,10 +71,6 @@ function getFieldValue(venue, field, userLocation, liveDataMap = {}, liveLoading
         ? <span className="pnm-venue-compare__provenance" data-mode={isModeledCashGameData(live) ? 'estimated' : 'reported'}>{wait}{suffix}</span>
         : <span className="pnm-venue-compare__muted">0</span>;
     }
-    // BUG FIX: trust_score is recalculate_venue_trust_score()'s AVG(rating) on the
-    // 1-5 review scale (LiveGamesFeed/VenueCard both render it as "/5"). Rendering
-    // it as "/100" made a top venue read "4.8/100".
-    case 'trust_score': return venue.trust_score ? `${Number(venue.trust_score).toFixed(1)}/5` : '-';
     // SCHEMA FIX: neither `tables_count` nor `total_tables` exists on poker_venues — the
     // column is `poker_tables` — so the "Total Tables" row was always an em-dash.
     case 'tables_count': return venue.poker_tables ?? venue.tables_count ?? venue.total_tables ?? '-';
