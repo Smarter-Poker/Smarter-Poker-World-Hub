@@ -5071,14 +5071,6 @@ const nextConfig = {
           destination: '/club-commander/poker-room-roi-calculator?format=md',
         },
         {
-          source: '/embed/blind-clock',
-          destination: '/embed/home-game-clock',
-        },
-        {
-          source: '/embed/charity-thermometer',
-          destination: '/embed/charity-calculator',
-        },
-        {
           source: '/preview/:slug',
           destination: '/club-commander/demo?preview=:slug',
         },

@@ -525,16 +525,12 @@ test('#219: /embed/clock/[code] SSR renders steel/cyan palette (zero green), nex
   assert.ok(html.includes('Join Waitlist / Seat Status'));
   assert.ok(html.includes('/table-scan/HG-LIVE01'));
 
-  // 2. next.config.js rewrites /embed/blind-clock and /embed/charity-thermometer
+  // 2. Zero-rewrite page aliases serve /embed/blind-clock & /embed/charity-thermometer while keeping next.config.js <= 695 source: routes
+  assert.match(read('pages/embed/blind-clock.js'), /from\s+'\.\/home-game-clock'/);
+  assert.match(read('pages/embed/charity-thermometer.js'), /from\s+'\.\/charity-calculator'/);
   const nextCfgSrc = read('next.config.js');
-  assert.match(
-    nextCfgSrc,
-    /source:\s*'\/embed\/blind-clock'[\s\S]{0,120}destination:\s*'\/embed\/home-game-clock'/
-  );
-  assert.match(
-    nextCfgSrc,
-    /source:\s*'\/embed\/charity-thermometer'[\s\S]{0,120}destination:\s*'\/embed\/charity-calculator'/
-  );
+  const sourceEntryCount = (nextCfgSrc.match(/source:\s*['"]/g) || []).length;
+  assert.ok(sourceEntryCount <= 695, `next.config.js source: budget exceeded (${sourceEntryCount} > 695)`);
 
   // 3. public/embed/live-floor.js accepts BOTH data-clock and data-clock-code and links to /table-scan/<CODE>
   const widgetCode = read('public/embed/live-floor.js');
