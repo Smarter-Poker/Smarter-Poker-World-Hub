@@ -382,6 +382,9 @@ for (const route of ROUTES) {
         await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
 
         await expectChrome(page, route.path, vp.height);
+        // Two of the five tabs are buttons, and a site-wide phone rule made those two larger.
+        const tabSizes = await page.locator('nav.pnm-explore > a, nav.pnm-explore > button').evaluateAll((tabs) => tabs.map((tab) => getComputedStyle(tab).font));
+        expect(new Set(tabSizes).size, `${route.path} top tabs share one type: ${tabSizes.join(' | ')}`).toBeLessThanOrEqual(1);
         await scrollThrough(page);
         await pageSpecificFixes(page, route.key);
 
