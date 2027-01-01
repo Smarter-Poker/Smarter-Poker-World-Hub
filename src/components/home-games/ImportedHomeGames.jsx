@@ -86,6 +86,8 @@ function localDate(value, includeTime) {
   });
 }
 
+// A lodge or a senior center may keep its table for members. Its page rarely says so.
+const ASK_FIRST = { senior: 'Ask About Age Or Membership Before You Go', ...Object.fromEntries(['vfw', 'legion', 'elks', 'moose', 'eagles', 'kofc'].map(kind => [kind, 'Ask If Guests Can Play Before You Go'])) };
 const safePage = value => typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/.test(value) ? value : null;
 const phoneLabel = value => { const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(value || ''); return m && `(${m[1]}) ${m[2]}-${m[3]}`; };
 function Organizer({ contact }) {
@@ -110,6 +112,7 @@ function ListingCard({ row, detail = false }) {
     <p>{[row.game_type, row.stakes, row.frequency?.replace(/^./, letter => letter.toUpperCase())].filter(Boolean).join(' · ')}</p>
     {starts && <p>Advertised Start · {starts}</p>}
     <Organizer contact={row.contact} />
+    {ASK_FIRST[row.contact?.kind] && <p>{ASK_FIRST[row.contact.kind]}</p>}
     {freshness && <p className="text-slate-300" title={'Ad Last Seen ' + seen}>
       {freshness.aging && <strong className="text-white">Needs Confirmation · </strong>}Ad {freshness.label}
     </p>}

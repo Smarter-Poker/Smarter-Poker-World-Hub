@@ -230,7 +230,7 @@ export async function publicImports(db, filters, now = new Date()) {
   const fields = 'id,name,city,state,country,game_type,stakes,frequency,starts_at,last_seen_at';
   let q = db
     .from('pnm_game_imports')
-    .select(fields + ',pnm_game_sources!inner(enabled),pnm_game_contacts(organizer,phone,contact_url)')
+    .select(fields + ',pnm_game_sources!inner(enabled),pnm_game_contacts(organizer,kind,phone,contact_url)')
     .eq('status', 'published')
     .eq('pnm_game_sources.enabled', true)
     .gt('expires_at', now.toISOString());
@@ -253,7 +253,7 @@ export async function publicImports(db, filters, now = new Date()) {
         // The organizer's email stays with staff. Players get the published phone and page.
         const contact = [row.pnm_game_contacts].flat()[0];
         return { ...Object.fromEntries(fields.split(',').map((k) => [k, row[k]])),
-          ...(contact && { contact: { organizer: contact.organizer, phone: contact.phone, url: contact.contact_url } }) };
+          ...(contact && { contact: { organizer: contact.organizer, kind: contact.kind, phone: contact.phone, url: contact.contact_url } }) };
       }),
     hasMore: data.length > limit,
   };

@@ -113,10 +113,10 @@ test('a page is read again after two weeks: what it still advertises stays, the 
 });
 
 test('players see the published phone and page, never the email', async () => {
-  const row = { id: ACTOR, name: 'x', pnm_game_sources: { enabled: true }, pnm_game_contacts: { organizer: 'League', phone: '+17085550142', contact_url: 'https://league.example/', email: 'info@league.example' } };
+  const row = { id: ACTOR, name: 'x', pnm_game_sources: { enabled: true }, pnm_game_contacts: { organizer: 'League', kind: 'bar', phone: '+17085550142', contact_url: 'https://league.example/', email: 'info@league.example' } };
   const db = new Proxy({}, { get: (_, key) => (...args) => (key === 'range' ? { data: [row] } : (key === 'select' && assert.doesNotMatch(args[0], /email/), db)) });
   const { listings } = await publicImports(db, { limit: 20, offset: 0 });
-  assert.deepEqual(listings[0].contact, { organizer: 'League', phone: '+17085550142', url: 'https://league.example/' });
+  assert.deepEqual(listings[0].contact, { organizer: 'League', kind: 'bar', phone: '+17085550142', url: 'https://league.example/' });
   const asked = [];
   const log = new Proxy({}, { get: (_, key) => (...args) => { asked.push([key, ...args]); return key === 'range' ? { data: [] } : log; } });
   await publicImports(log, publicFilters({ state: 'IL', day: 'Friday' }));
