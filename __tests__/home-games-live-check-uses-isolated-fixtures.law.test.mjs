@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import {
-  HOME_GAMES_QA_FIXTURES, assertHomeGamesQaUser, assertHomeGamesQaProfile, HOME_GAMES_QA_FORBIDDEN_ACCOUNT_IDS, runHostLoopCanary,
+  HOME_GAMES_QA_FIXTURES, assertHomeGamesQaUser, assertHomeGamesQaProfile, HOME_GAMES_QA_FORBIDDEN_ACCOUNT_IDS, runHostLoopCanary, findPublicTestClubs,
 } from '../scripts/ci/home-games-qa-identity.mjs';
 import { anHourFromNowInChicago, runHomeGamesLiveCheck, seatsOf, tomorrowInChicago, QA_SEAT } from '../scripts/qualification/homeGamesLive.mjs';
 
@@ -441,4 +441,15 @@ test('staff roster exposure stops the walkthrough before a seat claim',async()=>
   assert.match(report.failure,/other players/);
   assert.equal(report.cancelled,true);
   assert.ok(!h.calls.includes('POST /api/home-games/seats/claim'));
+});
+
+// 2026-12-31: The Midway Club was hidden as a room, and its home game stayed public.
+test('a test club left public fails the live check by name', async () => {
+  const db = (answers) => { const asked = []; return { asked, from: (table) => { const q = new Proxy({}, { get: (_, key) => (key === 'then' ? (done) => done(answers[table]) : (...args) => { asked.push([table, key, ...args]); return q; }) }); return q; } }; };
+  const shown = db({ poker_venues: { data: [{ home_group_id: 'g' }] }, commander_home_groups: { data: [{ name: 'The Midway Club' }] } });
+  assert.deepEqual(await findPublicTestClubs(shown), ['The Midway Club']);
+  assert.ok(shown.asked.some(([t, k, c, v]) => t === 'commander_home_groups' && k === 'eq' && c === 'is_private' && v === false));
+  assert.deepEqual(await findPublicTestClubs(db({ poker_venues: { data: [] } })), []);
+  await assert.rejects(findPublicTestClubs(db({ poker_venues: { data: null, error: { message: 'down' } } })), /could not be read: down/);
+  assert.match(readFileSync(new URL('../scripts/ci/home-games-qa-identity.mjs', import.meta.url), 'utf8'), /a test club is public: [\s\S]{0,80}runHostLoopCanary\(admin\)/);
 });

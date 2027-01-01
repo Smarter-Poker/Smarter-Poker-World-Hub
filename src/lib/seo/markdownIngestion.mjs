@@ -1931,7 +1931,7 @@ export function renderHomeGamesDirectoryMarkdown({
     lines.push(`## Public Home Games (${games.length})`, '');
     for (const g of games.slice(0, 60)) {
       const gSlug = g.slug || g.club_code || g.id;
-      const gUrl = `https://smarter.poker/hub/home-games/${encodeURIComponent(String(gSlug))}`;
+      const gUrl = `https://smarter.poker${g.href || `/hub/home-games/${encodeURIComponent(String(gSlug))}`}`;
       const loc = [clean(g.city), clean(g.state)].filter(Boolean).join(', ');
       const stakes = clean(g.default_stakes || g.stakes || '');
       const gameType = clean(g.default_game_type || g.game_type || '');

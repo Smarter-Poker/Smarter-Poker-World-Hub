@@ -11,6 +11,10 @@
  *   DC 2  no stock deck is left in the compiler; a compiled page's deck comes from its stories
  *   DC 3  among the top-rated stories the biggest money figure leads; a pin overrides
  *   DC 4  a personal dispute never fills a feature slot, and still prints as news
+ *   DC 5  a feature lead has a story of its own, never only a deck
+ *   DC 6  only money a player won sizes a story; operator money, pools, guarantees and series totals never lead
+ *   DC 7  a count is never a deck subject, and confrontations count as disputes
+ *   DC 8  a series total, a career total, a prize still to be won and a past winner never size a story
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -114,7 +118,8 @@ test('DC 2: no stock deck is left, and a compiled page\'s deck comes from its ow
 
 test('DC 3: among the top-rated stories the biggest money figure leads, and a pin overrides', () => {
     assert.equal(storyPrizeSize({ headline: 'Alex Foxen Captures $8M Super Main' }), 8_000_000);
-    assert.equal(storyPrizeSize({ body_text: 'a $7.1 million prize pool and a top prize of $1,751,050' }), 7_100_000);
+    // A pool is not a prize (DC 6): the top prize is the story's size.
+    assert.equal(storyPrizeSize({ body_text: 'a $7.1 million prize pool and a top prize of $1,751,050' }), 1_751_050);
     assert.equal(storyPrizeSize({ body_text: 'no money here' }), 0);
 
     const vault = decemberLikeVault();
@@ -162,4 +167,87 @@ test('DC 5: a feature lead has a story of its own, never only a deck (December 2
     assert.equal(rankFeatureLeads([brief, story], { hasPhoto: () => true })[0].id, 'story', 'the story with a body leads, though the brief rates higher');
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/magazine/magazineCompiler.mjs'), 'utf8');
     assert.match(src, /hasCopy = \(it\) => featureBodyParagraphs\(it\)/);
+});
+
+// Dec 25, 5:20 PM draft: the cover went to "WSOP Paradise Generated $9.3 Million
+// Net Profit" over Alex Foxen's $8 million win, because every dollar figure
+// counted as a story's size. A Final Table deck read "Clemen Deng And Six Advance",
+// and three Negreanu and Kabrhel confrontation stories were not caught as disputes.
+test('DC 6: only money a player won sizes a story; operator money never leads', () => {
+    assert.equal(storyPrizeSize({ headline: 'WSOP Paradise Generated $9.3 Million Net Profit' }), 0);
+    assert.equal(storyPrizeSize({ headline: 'WSOP Paradise GGMillion Event Misses $20 Million Guarantee' }), 0);
+    assert.equal(storyPrizeSize({ headline: 'KPC Poker Returns With A $50 Million Guarantee' }), 0);
+    // Dec 30, 5:21 PM draft: a whole series' payouts led the cover.
+    assert.equal(storyPrizeSize({ headline: 'Triton Awards Over $473 Million Across 97 Events', summary: 'Triton distributed more than $473 million in 2026 through 97 tournaments.' }), 0);
+    assert.equal(storyPrizeSize({ headline: 'Chenxiang Miao Wins The WPT World Championship', body_text: 'The event built a prize pool of $16.8 million, with Miao earning $2,018,000.' }), 2018000);
+    assert.equal(storyPrizeSize({ headline: 'Alex Foxen Captures $8M Super Main Event' }), 8000000);
+    assert.equal(storyPrizeSize({ headline: 'Foxen Wins The Super Main', body_text: 'He won the $26,000 buy-in event, banking $8,000,000.' }), 8000000);
+    const long = (lead) => `${lead} The result changes the shape of the season, and the numbers from the final day tell the rest of the story in plain terms for every reader.`;
+    const leads = rankFeatureLeads([
+        { id: 'profit', headline: 'WSOP Paradise Generated $9.3 Million Net Profit', body_text: long('The festival made $9.3 million in net profit.'), editorial_score: 93 },
+        { id: 'foxen', headline: 'Foxen Wins 2026 Super Main Event', body_text: long('Alex Foxen won the Super Main Event and banked $8,000,000.'), editorial_score: 93 },
+    ]);
+    assert.equal(leads[0].id, 'foxen');
+});
+
+test('DC 7: a count is never a deck subject, and confrontations are disputes', () => {
+    assert.equal(headlineSubject('Six Advance In Wynn Las Vegas WPT Title Event'), '');
+    assert.equal(headlineSubject('Two Bubbles Burst As Just 100 Remain'), '');
+    assert.equal(storiesDeck([{ headline: 'Clemen Deng Wins First WSOP Bracelet' }, { headline: 'Six Advance In Wynn Las Vegas WPT Title Event' }]), '');
+    for (const h of [
+        'Daniel Negreanu erupts at Martin Kabrhel in extraordinary WSOP spot',
+        "WSOP Paradise Revokes Kabrhel's Media Passes; Negreanu Blamed",
+        'Did Negreanu deserve a penalty for his WSOP confrontation with Kabrhel',
+    ]) assert.equal(isPersonalDisputeStory({ headline: h }), true, h);
+    assert.equal(isPersonalDisputeStory({ headline: 'Martin Kabrhel and Stake Partner Up at WSOP Paradise' }), false);
+});
+
+// Dec 30, 5:21 PM draft: "Triton Awards Over $473 Million Across 97 Events" led
+// the cover on a whole year's payouts. Refusing that alone handed the lead to a
+// career total, a prize still to be won and a past winner deep in a body, so a
+// story is sized only by the prize a player won in its own news.
+test('DC 8: a series total, a career total, a prize still to be won and a past winner never size a story', () => {
+    const triton = {
+        id: 'triton',
+        headline: 'Triton Awards Over $473 Million Across 97 Events',
+        summary: 'Triton distributed more than $473 million in 2026 through 97 tournaments.',
+        body_text: 'Triton handed out more than $473 million during 2026. The series ran 97 events with over $103.6 million going to first place finishers. Ben Tollerene earned the largest single payout. He won the $100,000 main event and collected $3,766,000.',
+        editorial_score: 93,
+    };
+    const career = {
+        id: 'career',
+        headline: 'Foxen Advances In WSOP Paradise With Major Money List Implications',
+        summary: 'Alex Foxen reached the final stages among seven players. A win would bring $8 million and fourth position on the all time money list.',
+        body_text: 'Alex Foxen collected over $64 million throughout nearly fifteen years in the professional poker arena. The seventeenth of December represented a potentially historic moment for Foxen.',
+        editorial_score: 93,
+    };
+    const preview = {
+        id: 'preview',
+        headline: 'Nine Left in WSOP Paradise Super Main Event',
+        summary: 'Nine players remain from 2,033 entries, where the winner will receive an $8 million top prize.',
+        body_text: 'Nine players reached the final table. The event drew 2,033 total entries.',
+        editorial_score: 93,
+    };
+    const start = {
+        id: 'start',
+        headline: 'Super Main Event Begins at Baha Mar',
+        summary: 'Flight A of the $26,000 Super Main Event with its $50 million guarantee started December 10.',
+        body_text: 'Cards went in the air for Flight A. The tournament carries a $50 million guarantee. Last year the event drew 2,891 entries and produced a $72,275,000 prize pool. Bernhard Binder won $10 million after qualifying online.',
+        editorial_score: 93,
+    };
+    const win = {
+        id: 'win',
+        headline: 'Foxen Wins 2026 Super Main Event And Player Of Year Title',
+        summary: 'Alex Foxen defeated 2,033 entries to capture the 2026 WSOP Paradise $26,000 Super Main Event. The victory delivered $8,000,000 along with his first Player of the Year award.',
+        body_text: 'Alex Foxen defeated a field of 2,033 entries. He collected a career best $8,000,000 and his fifth WSOP bracelet.',
+        editorial_score: 93,
+    };
+    assert.equal(storyPrizeSize(triton), 0, 'a year of payouts is not a prize');
+    assert.equal(storyPrizeSize(career), 0, 'a career total and a hoped-for prize are not a prize');
+    assert.equal(storyPrizeSize(preview), 0, 'a prize still to be won is not a prize');
+    assert.equal(storyPrizeSize(start), 0, 'a past winner deep in the body is not this story');
+    assert.equal(storyPrizeSize(win), 8_000_000);
+    assert.equal(storyPrizeSize({ headline: 'Miao Wins', body_text: 'The event built a prize pool of $16.8 million. Miao banked $2,018,000.' }), 2_018_000, 'a decimal figure does not end a sentence');
+    const leads = rankFeatureLeads([triton, career, preview, start, win], { hasCopy: () => true });
+    assert.equal(leads[0].id, 'win', "the month's biggest win leads the cover");
 });

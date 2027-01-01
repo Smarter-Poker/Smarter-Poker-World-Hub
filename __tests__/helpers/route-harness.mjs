@@ -26,6 +26,7 @@ import * as realClubMembership from '../../src/lib/clubMembership.mjs';
 import * as realExactEmailPattern from '../../src/lib/security/exactEmailPattern.mjs';
 import * as realPlayerBlocks from '../../src/lib/home-games/playerBlocks.server.mjs';
 import * as realPrivatePageViewer from '../../src/lib/social/privatePageViewer.mjs';
+import * as realVipCheckoutError from '../../src/lib/store/vipCheckoutError.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -113,6 +114,7 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
       // Who is blocked is one rule shared by the Home Games routes; a route under test gets the real one.
       || (name === 'playerBlocks.server' ? realPlayerBlocks : undefined)
       || (name === 'pokerNewsCache' ? realPokerNewsCache : undefined)
+      || (name === 'vipCheckoutError' ? realVipCheckoutError : undefined)
       || (name === 'locationPages' ? { invalidatePokerVenueLocationCache: () => {}, getPokerVenueLocationCacheGeneration: () => 0 } : undefined);
     if (!exports) throw new Error(`Unexpected import in ${routePath}: ${specifier}`);
     return new vm.SyntheticModule(Object.keys(exports), function () {

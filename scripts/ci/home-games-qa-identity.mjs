@@ -328,6 +328,20 @@ export async function setupHomeGamesQa({ admin, anon, createClient }) {
   };
 }
 
+/**
+ * The owner's test clubs stay out of sight. One was hidden as a room on 2026-12-31 while
+ * its home game, a second record, stayed public and was offered as a Chicago cash game.
+ */
+export async function findPublicTestClubs(admin) {
+  const { data: rooms, error } = await admin.from('poker_venues').select('home_group_id').eq('source', 'commander_owner_test').not('home_group_id', 'is', null).limit(100);
+  if (error) throw new Error(`the test clubs could not be read: ${error.message}`);
+  if (!rooms.length) return [];
+  // in-list: bounded to the 100 rooms read above
+  const { data: groups, error: unread } = await admin.from('commander_home_groups').select('name').in('id', rooms.map((room) => room.home_group_id)).eq('is_private', false).eq('is_active', true);
+  if (unread) throw new Error(`the test clubs could not be read: ${unread.message}`);
+  return groups.map((group) => group.name);
+}
+
 /** Plays the notices the database sends on a schedule, for this pair only. Every row is undone. */
 export async function runHostLoopCanary(admin) {
   const ids = {};
@@ -364,7 +378,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       }
       console.log(JSON.stringify(receipt));
     } else if (command === 'host-loop-canary') {
-      const report = await runHostLoopCanary(admin).catch((error) => ({ ok: false, failure: error.message }));
+      const check = async () => {
+        const shown = await findPublicTestClubs(admin);
+        return shown.length ? { ok: false, failure: `a test club is public: ${shown.join(', ')}` } : runHostLoopCanary(admin);
+      };
+      const report = await check().catch((error) => ({ ok: false, failure: error.message }));
       // The alert step reads this file; the passing game night is kept as it is.
       if (!report.ok && env.HOME_GAMES_LIVE_REPORT) fs.writeFileSync(env.HOME_GAMES_LIVE_REPORT, JSON.stringify(report, null, 2));
       assert.ok(report.ok, report.failure);

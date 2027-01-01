@@ -89,3 +89,32 @@ export function resolveCheckoutFailureReason(error) {
   }
   return 'CLIENT_CHECKOUT_ERROR';
 }
+
+export const FAILURE_FUNNEL_EVENTS = Object.freeze(
+  new Set([
+    'store_checkout_failed',
+    'store_club_purchase_failed',
+    'store_diamond_purchase_failed',
+    'store_checkout_verification_failed',
+  ])
+);
+
+/**
+ * Guarantee every failure receipt stored in `marketplace_funnel_events` carries
+ * a normalized non-empty uppercase `properties.reason` — never missing or `'unknown'`.
+ */
+export function normalizeFailureFunnelProperties(eventName, cleanedProperties) {
+  const next =
+    cleanedProperties && typeof cleanedProperties === 'object' && !Array.isArray(cleanedProperties)
+      ? { ...cleanedProperties }
+      : {};
+  if (FAILURE_FUNNEL_EVENTS.has(eventName)) {
+    const rawReason = typeof next.reason === 'string' ? next.reason.trim() : '';
+    const normalized =
+      rawReason && rawReason.toLowerCase() !== 'unknown'
+        ? normalizeVipCheckoutErrorCode(rawReason) || rawReason.slice(0, 64)
+        : null;
+    next.reason = normalized || 'UNSPECIFIED_CLIENT_ERROR';
+  }
+  return next;
+}

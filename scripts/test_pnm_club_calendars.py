@@ -99,6 +99,29 @@ class Readers(unittest.TestCase):
         self.assertEqual(cal.read_club(ship, [month(), ""], TODAY), ([], False, False))
         self.assertEqual(cal.read_club(ship, [month(), month({**BOARD, "buyin": None})], TODAY), ([], False, False))
 
+    def test_a_dated_cell_takes_its_price_from_the_night_it_names(self):
+        royale = cal.CLUBS[3734]
+        def cell(day, name, notes="", kind="", key="", clock="6:30 PM &middot; doors 4:30 PM", tail=""):
+            tie = f' data-w="{key}.name"' if key else ""
+            return (f'<div class="cd{kind}" data-d="{day}" id="d-{day}"><span class="num">1</span><div class="body">'
+                    f'<span class="tm">{clock}</span><span class="ev"{tie}>{name}</span><span class="cs">{notes}</span></div>{tail}</div>')
+        def page(*cells, price="$15 for 20K chips. Late registration through level 8."):
+            return " ".join(royale["proof"]) + f'<span data-w="week.5.blurb">{price}</span>' + "".join(cells)
+        played = cell("2026-12-29", "$1,500 GTD", kind=" past", key="week.2", tail='<span class="past">played</span>')
+        whole = page(played, cell("2026-12-31", "$2/$5 No-Limit Hold&#39;em", key="week.1"),
+                     cell("2027-01-01", "$3,000 GTD", key="week.5"), cell("2027-01-02", "$60 Mystery Bounty", "$60 / 40K", " hot", "week.6"),
+                     cell("2027-02-06", "Winter Royale Points Freeroll", "Top 20 on the board \u00b7 $1,000 GTD"),
+                     cell("2027-02-14", "Winter Royale Series Final", "$250 / 50K \u00b7 $15,000 GTD", clock="2:00 PM"))
+        events, complete, lists_none = cal.read_club(royale, [whole], TODAY)
+        self.assertEqual([(e["day"].isoformat(), e["clock"], e["buy_in"], e.get("guaranteed")) for e in events],
+                         [("2027-01-01", "6:30 PM", 15, 3000), ("2027-01-02", "6:30 PM", 60, None), ("2027-02-14", "2:00 PM", 250, 15000)])
+        self.assertEqual((complete, lists_none), (True, False))
+        # No price on the page for that night, or a day it cannot read: never retire what we hold.
+        for bad in (page(cell("2027-01-01", "$3,000 GTD", key="week.5"), price="Ask us."),
+                    page(cell("2027-01-01", "$3,000 GTD", key="week.5"), cell("soon", "$60 Mystery Bounty", "$60 / 40K"))):
+            self.assertFalse(cal.read_club(royale, [bad], TODAY)[1])
+        self.assertEqual(cal.read_club(royale, [whole.replace("South Point", "Elsewhere")], TODAY), ([], False, False))
+
     def test_a_booking_page_must_be_this_club_and_todays_page(self):
         for vid in (2807, 3733, 3739):
             page = cardopz(vid)

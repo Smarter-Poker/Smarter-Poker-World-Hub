@@ -78,14 +78,17 @@ export async function probePartnerFeeds({ env = process.env, fetchImpl = fetch }
     }
     try {
       const adapter = adapterById.get(provider.id);
-      const rows = await fetchProviderCatalog({ provider, adapter, env, fetchImpl });
+      const missing = new Set();
+      const rows = await fetchProviderCatalog({
+        provider, adapter, env, fetchImpl, onIncomplete: (reason) => missing.add(reason),
+      });
       const count = Array.isArray(rows) ? rows.length : 0;
       reports.push({
         provider: provider.id,
         enabled: true,
         ok: count > 0,
         count,
-        error: count > 0 ? null : 'empty_feed',
+        error: count > 0 ? null : [...missing].join(', ') || 'empty_feed',
       });
     } catch (error) {
       reports.push({
@@ -131,7 +134,8 @@ export async function recordDailyHealthAlerts(health, {
       payload: {
         problem_key: `${FEED_LOAD_ALERT}:${row.provider}`,
         provider: row.provider,
-        summary: `${row.provider} offer feed did not load this morning.`,
+        reason: row.error || 'unknown',
+        summary: `${row.provider} offer feed did not load this morning (${row.error || 'unknown'}).`,
       },
     });
   }

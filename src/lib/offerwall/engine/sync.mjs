@@ -258,6 +258,8 @@ export async function pullPartners({ env = process.env, fetchImpl = fetch, kille
       health: provider.wallOnly ? 'wall_only' : 'ok',
       adapterPresent: Boolean(adapter),
       ...(missing.size ? { incomplete: [...missing] } : {}),
+      // No list and a stated reason is a failure, not a partner with no tasks.
+      ...(missing.size && rows.length === 0 ? { health: 'no_answer', error: [...missing].join(', ') } : {}),
     });
   }
   return { providerReports, pulled };
