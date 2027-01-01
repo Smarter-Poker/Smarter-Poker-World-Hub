@@ -25,6 +25,7 @@ import {
 } from '../../../../../src/lib/home-games/locationUtils';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import LookingForGame from '../../../../../src/components/home-games/LookingForGame';
+import ImportedHomeGames from '../../../../../src/components/home-games/ImportedHomeGames';
 import FaqSection from '../../../../../src/components/seo/FaqSection';
 import HomeGameSeoFooterKit from '../../../../../src/components/home-games/HomeGameSeoFooterKit';
 import { isHomeGameStatePageIndexable } from '../../../../../src/lib/seo/homeGameIndexing.mjs';
@@ -716,6 +717,7 @@ export default function HomeGamesByState({
                   )}
                 </div>
               )}
+              <div className="mt-6"><ImportedHomeGames defaultState={stateSlugToCode(stateSlug)} startOpen /></div>
             </section>
 
             {/* Side nav */}
