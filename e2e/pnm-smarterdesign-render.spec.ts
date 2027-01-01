@@ -623,3 +623,21 @@ test('an outside link opens its own page, never the viewer with a refusal in it'
   expect(page.url()).toContain('/hub/venues/');
   expect(proxied).toEqual([]);
 });
+
+test('the events page on a phone has one filter box, and no button against the edge', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/events-calendar', { waitUntil: 'load' });
+  const summary = page.locator('.ec-map-filter-disclosure > summary');
+  await expect(summary).toBeVisible({ timeout: 30_000 });
+  await summary.click();
+  const found = await page.evaluate(() => {
+    const box = document.querySelector('.ec-map-filter-disclosure')!;
+    const painted = (el: Element) => { const s = getComputedStyle(el); return s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none' || parseFloat(s.borderTopWidth) > 0; };
+    return {
+      boxes: [...box.children].filter(painted).map((el) => el.className || el.tagName),
+      edge: [...document.querySelectorAll('.ec-map-view-controls ~ button')].filter((el) => el.getBoundingClientRect().left < 8).map((el) => el.textContent),
+    };
+  });
+  expect(found).toEqual({ boxes: [], edge: [] });
+});
