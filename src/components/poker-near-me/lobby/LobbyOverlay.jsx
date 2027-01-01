@@ -6,6 +6,7 @@ import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritize
 import PokerIdentityMark from '../PokerIdentityMark';
 import { NearbyPokerNights } from '../NearestRooms';
 import { AlertPrompt, HowDidItGo } from '../TournamentTogether';
+import { cashGameCountLabel } from '../../../lib/poker-near-me/liveCashGameData';
 import { DiscoveryArt } from '../PokerNearMeFamilyNav';
 import { getVenueLogoUrl } from '../pnm-utils';
 
@@ -103,6 +104,8 @@ export default function LobbyOverlay({
     const today = new Set(tonight.map(({row}) => row));
     return [...tonight, ...upcomingPicks(events, searchQuery, now).filter(({row}) => !today.has(row))];
   }, [events, searchQuery, now, tonight]);
+  // The rooms a player saved come first, with tonight's next start at each.
+  const mine = nearby.filter(room => favorites?.['venue-'+room.id]).slice(0,2);
   const evening = new Date(now).getHours() >= 15;
   const picks = starts.filter(entry=>eligibleTournament(entry,choices,favorites,now));
   const expandTo = [10,25,50,100,150].find(value => value > Number(radius));
@@ -166,6 +169,15 @@ export default function LobbyOverlay({
       </button> : <>
         {previewAt && <p role="status" className={styles.preview}>Saved Listings · {new Date(previewAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} · {roomsError || status === 'error' ? 'Offline Copy' : 'Refreshing'}</p>}
         <HowDidItGo/>
+        {mine.length>0 && <div data-testid="my-rooms"><h2>Your Rooms <a href="/hub/poker-near-me/saved">All Saved</a></h2>
+          {mine.map(room => {
+            const next = tonight.find(({row}) => String(row.venue_id) === String(room.id));
+            return <a className="pnm-pick pnm-game" key={room.id} href={venueLink(room)}>
+              <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={44}/>
+              <span><strong>{room.name}</strong>{next ? `${next.row.start_time}${next.row.buy_in ? ' \u00b7 $'+next.row.buy_in : ''} Tournament Today` : 'No More Tournaments Today'}</span>
+              <span className="pnm-facts"><b>{distance(room)}</b>{cashGameCountLabel(room.live_data)}</span>
+            </a>;
+          })}</div>}
         <h2>Cash Games <a href="/hub/poker-near-me/live-games">All Cash</a></h2>
         {cash.slice(0,moreCash ? 20 : 2).map(({room, labels, status: report}) =>
           <a className="pnm-pick pnm-game" key={room.id} href={venueLink(room)}>

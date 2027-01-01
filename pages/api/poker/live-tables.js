@@ -46,6 +46,7 @@ import {
 } from '../../../src/lib/poker-near-me/dataTruth';
 import { operatorRows } from '../../../src/lib/poker-near-me/operatorRows.server.mjs';
 import { fetchCommanderLiveBridge } from '../../../src/lib/poker-near-me/commanderBridge.mjs';
+import { LEARN_DAYS, learnedScales } from '../../../src/lib/poker-near-me/learnedTables.mjs';
 import { usualTablesThroughTheDay, withUsualTables } from '../../../src/lib/poker-near-me/usualTables.mjs';
 
 // Decode HTML entities and fix pipe separators in venue names
@@ -161,9 +162,23 @@ function resolveSnapshotMetaForLiveVenue(v) {
 }
 
 // Rooms that report their own count keep it; every other listed room gets the estimate.
-function estimateListedRooms(rows, reports, now) {
+// What players reported, read at most every five minutes. Without it every room keeps its plain estimate.
+let playerReports = { at: 0, rows: [] };
+async function recentPlayerReports(supabase, now) {
+  if (now - playerReports.at < 5 * 60 * 1000) return playerReports.rows;
+  const { data, error } = await supabase.from('live_games').select('venue_id, user_id, stakes, game_type, table_count, created_at')
+    .gte('created_at', new Date(now - LEARN_DAYS * 86400000).toISOString()).order('created_at', { ascending: false }).limit(1000);
+  playerReports = { at: now, rows: error ? playerReports.rows : data || [] };
+  return playerReports.rows;
+}
+const withLearned = (scales) => (row) => {
+  const room = resolveSnapshotMetaForLiveVenue(row);
+  return room && scales[String(room.id)] ? { ...room, usual_scale: scales[String(room.id)] } : room;
+};
+
+function estimateListedRooms(rows, reports, now, scales = {}) {
   const reporting = new Set(reports.map((row) => String(row.venue_id ?? resolveSnapshotMetaForLiveVenue(row)?.id ?? '')));
-  return withUsualTables(rows, resolveSnapshotMetaForLiveVenue, now, (_row, room) => reporting.has(String(room.id)));
+  return withUsualTables(rows, withLearned(scales), now, (_row, room) => reporting.has(String(room.id)));
 }
 
 function parseBoundingBox(raw) {
@@ -305,7 +320,8 @@ export default async function handler(req, res) {
       const liveRooms = await operatorRows(supabase, VENUE_META_BY_ID, {}).catch(() => []);
       listNow = Date.now();
       const bySlug = new Map();
-      for (const row of [...liveRooms, ...estimateListedRooms(rows, liveRooms, listNow)]) {
+      const learned = learnedScales(await recentPlayerReports(supabase, listNow).catch(() => []), rows, resolveSnapshotMetaForLiveVenue);
+      for (const row of [...liveRooms, ...estimateListedRooms(rows, liveRooms, listNow, learned)]) {
         if (!row.bravo_slug) continue;
         const basis = activityRowBasis(row);
         if (basis === 'unqualified') continue;
@@ -427,7 +443,8 @@ export default async function handler(req, res) {
       venue, venueIdParam, parsedState, parsedBbox, search,
     }).catch(() => []);
     responseNow = Date.now();
-    const batchFiltered = latestActivityRowsByVenueAndBasis([...reports, ...estimateListedRooms(data || [], reports, responseNow)]);
+    const learned = learnedScales(await recentPlayerReports(supabase, responseNow).catch(() => []), data || [], resolveSnapshotMetaForLiveVenue);
+    const batchFiltered = latestActivityRowsByVenueAndBasis([...reports, ...estimateListedRooms(data || [], reports, responseNow, learned)]);
     const batchFilteredRows = Math.max(0, reports.length + (data || []).length - batchFiltered.length);
 
     // ═══════════════════════════════════════════════════════════
@@ -944,7 +961,7 @@ export default async function handler(req, res) {
     // One room asked for by name also says how its day usually goes.
     if ((venue || venueIdParam) && !countsOnlyMode && !compactMode) {
       outputVenues = outputVenues.map((v) => (v.data_mode === 'estimated'
-        ? { ...v, usual_tables_by_hour: usualTablesThroughTheDay(v.games || [], resolveSnapshotMetaForLiveVenue(v), now) }
+        ? { ...v, usual_tables_by_hour: usualTablesThroughTheDay(v.games || [], withLearned(learned)(v), now) }
         : v));
     }
     if (countsOnlyMode) {

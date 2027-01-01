@@ -64,7 +64,9 @@ export function usualTablesByGame(games, room, now = Date.now()) {
   const most = going.reduce((sum, { rule }) => sum + rule[1], 0);
   const steady = going.some(({ rule }) => rule[0] <= 1) ? 1 : 0;
   const limit = Number(room.poker_tables) > 0 ? Number(room.poker_tables) : Infinity;
-  let left = Math.min(limit, Math.max(steady, Math.round(most * Math.min(1, HOUR[at.hour] * DAY[at.day]))));
+  // What players in the room have reported, against what the listing suggested (learnedTables.mjs).
+  const busier = Number(room.usual_scale) > 0 ? Number(room.usual_scale) : 1;
+  let left = Math.min(limit, Math.max(steady, Math.round(most * Math.min(1, HOUR[at.hour] * DAY[at.day]) * busier)));
   const tables = [...none];
   if (!left) { tables[known[0].index] = 0; return tables; }
   for (let round = 1; left > 0 && round <= 2; round += 1) {
