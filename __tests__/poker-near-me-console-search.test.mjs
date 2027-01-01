@@ -146,6 +146,18 @@ test('actual search parser keeps stakes, cities and longest state identity witho
   assert.equal(parse("Hold'em tournaments in Chicago").cleanQuery, 'chicago');
 });
 
+test('a question about a place looks up the place, not a room with that whole name', () => {
+  // "poker in tampa" answered No Results Found in a city with three rooms (2026-12-31).
+  const { parseNaturalLanguageQuery: parse } = searchHelpers();
+  for (const [asked, place] of [['poker in tampa', 'tampa'], ['poker rooms near reno', 'reno'], ['best poker rooms in las vegas', 'las vegas'], ['Where can I play poker in Tampa?', 'tampa'], ['card rooms in san jose', 'san jose'], ['casinos around biloxi', 'biloxi']]) {
+    assert.equal(parse(asked).cleanQuery.toLowerCase(), place, asked);
+  }
+  for (const name of ['Silks Poker Room', 'Casino M8trix', 'The Lodge Poker Club', 'World Series of Poker']) assert.equal(parse(name).cleanQuery, name);
+  const source = read(SEARCH);
+  assert.match(source, /handleSubmit\(null, submittedRaw, \{ widerMiles: furthest \}\)/, 'nothing nearby looks further out before giving up');
+  assert.match(source, /Showing Matches Within \$\{widenedTo\} Miles/, 'and says so');
+});
+
 test('spoken prompts remove only the question words, preserving the room, state, blind and guarantee filters', () => {
   const { parseNaturalLanguageQuery: parse } = searchHelpers();
   const game = parse('Find a $1/$3 game within 30 miles.');
@@ -217,9 +229,9 @@ test('the actual submit callback refuses an older cached failure after a newer r
     matchTours: () => [], matchSeries: () => [], loadCatalog: async () => true, useCallback: fn => fn,
     recentScope: ':account:test', recentSearches: [], setRecentSearches: () => {},
     ...discoverySearch, buildLiveCashGameIndex, findLiveCashGameEntry,
-    viewerTodayIso: () => '2026-12-01', recordSearchGap: () => true, locationLabel: '',
+    viewerTodayIso: () => '2026-12-01', recordSearchGap: () => true, pnmDevice: () => 'phone', locationLabel: '',
   });
-  for (const name of ['Phase', 'IsLoading', 'SearchError', 'MissingFilterCoverage', 'VisibleResultCount', 'NameMatchFallback', 'WidenedFrom', 'CitySuggestions', 'DetailItem', 'NlIntent', 'SelectedIndex', 'VenueResults', 'TourResults', 'SeriesResults', 'DailyResults', 'LastNoResultKind']) {
+  for (const name of ['Phase', 'IsLoading', 'SearchError', 'MissingFilterCoverage', 'VisibleResultCount', 'NameMatchFallback', 'WidenedFrom', 'WidenedTo', 'CitySuggestions', 'DetailItem', 'NlIntent', 'SelectedIndex', 'VenueResults', 'TourResults', 'SeriesResults', 'DailyResults', 'LastNoResultKind']) {
     scope[`set${name}`] = value => { state[name] = value; };
   }
   vm.runInContext(src.slice(src.indexOf('const US_STATES ='), src.indexOf('// ─── Painted system'))
@@ -391,8 +403,13 @@ test('the actual submit callback refuses an older cached failure after a newer r
   assert.equal(state.WidenedFrom, null);
   reads.length = 0;
   await scope.submit(null, 'Bellagio near me');
-  assert.ok(reads.every(p => p.get('radius') === '50'), 'near me is never widened');
+  // The area first, then as far as 150 miles, never the whole country.
+  assert.ok(reads.every(p => ['50', '150'].includes(p.get('radius'))), 'near me stays near');
+  assert.equal(reads[0].get('radius'), '50');
   assert.equal(state.VenueResults.length, 0);
+  reads.length = 0;
+  await scope.submit(null, 'Bellagio within 30 miles');
+  assert.ok(reads.length && reads.every(p => p.get('radius') === '30'), 'a distance the player gave is never widened');
   scope.loadCatalog = async () => false;
   scope.cachedFetch = async () => ({ data: [], has_more: false });
   await scope.submit(null, 'poker series in Florida');
