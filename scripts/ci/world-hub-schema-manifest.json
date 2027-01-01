@@ -274,6 +274,8 @@
       "columns": [
         "ad_key",
         "advertiser_id",
+        "approved_at",
+        "approved_by",
         "body",
         "campaign_id",
         "category",
