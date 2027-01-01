@@ -311,6 +311,7 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | Places Nobody Can Find Could Hold Back New Ones For Good. | The same first fifteen were asked every night. | Each night starts where the last one stopped. | `__tests__/found-games.law.test.mjs` |
 | The Live Check Kept A Real Night Listed For Good. | It answered Still Running every four hours on a real listing. | It answers Closed on a night nobody has answered on, which hides nothing, takes it back, and clears what a cut-off run left. | `__tests__/what-players-save-is-tried-for-real.law.test.mjs` |
 | One Bar Was Listed Twice Under Its Name Turned Around. | Names were compared letter by letter. | The same words in any order are one name. | `__tests__/found-games.law.test.mjs` |
+| The Live Player Check Called Room Photos Broken. | A player may add twelve a day. The schedule uses six, and runs started by hand used the rest. | The check clears its own test player's photo counter before it starts, and no other. | `__tests__/what-players-save-is-tried-for-real.law.test.mjs` |
 
 ## Club Commander
 
