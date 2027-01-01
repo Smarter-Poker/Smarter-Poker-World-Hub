@@ -214,6 +214,20 @@ export function describeLateRegWindow(t, timeZone, now = new Date(), { allowUnda
 }
 
 /**
+ * Minutes until a player can no longer enter: the published close of registration, or the
+ * start when none is published. Endless for a later day, and 0 once it is too late. A close
+ * worked out from levels is a guess (breaks move it), so it never promises anyone a seat.
+ */
+export function minutesUntilDoorsClose(t, timeZone, now = new Date()) {
+  const window = describeLateRegWindow(t, timeZone, now);
+  if (window.status === 'scheduled') return Infinity;
+  const registration = publishedWindow(t);
+  const extra = registration && !registration.estimate ? registration.mins : 0;
+  if (window.status === 'upcoming' || window.status === 'starting_soon') return window.minutesRemaining + extra;
+  return window.status === 'late_reg_open' && !window.estimated ? window.minutesRemaining : 0;
+}
+
+/**
  * When a reminder for one dated tournament is sent: 30 minutes before a
  * published clock cut-off, otherwise 60 minutes before the start. The database
  * sender applies the same rule (smarter_private.pnm_tournament_reminder_due).

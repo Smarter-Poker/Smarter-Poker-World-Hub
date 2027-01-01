@@ -44,6 +44,7 @@ import { playingToday } from '../../src/lib/poker-near-me/lobbyGames.mjs';
 import { TOURNAMENT_FORMATS, matchesTournamentFormat, describeLateRegWindow, gradeTournamentStructure, findBustOutBackups, parseTimeToMinutes } from '../../src/lib/poker-near-me/tournamentValue.mjs';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
+import { driveFrom, rankByDrive } from '../../src/lib/poker-near-me/worthTheDrive.mjs';
 import { parseSmartDiscoveryQuery } from '../../src/lib/poker-near-me/smartSearch.mjs';
 import { formatRoomTimezoneAbbr, buildBankrollSessionHandoffUrl } from '../../src/lib/poker-near-me/tournamentIntelligence.mjs';
 
@@ -940,6 +941,13 @@ export default function DailyTournaments() {
         }
     };
 
+    // A drive needs a start.
+    const driveSort = (sortBy !== 'start_time' ? sortBy : smartSearchParsed?.sortBy) === 'worth_the_drive';
+    const chooseSort = (value) => {
+        setSortBy(value);
+        if (value === 'worth_the_drive' && !userLocation) handleDistanceChange('150');
+    };
+
     // Auto-request GPS on mount (silent — just pre-fetches for when user picks a distance)
     useEffect(() => {
         const scope = savedDiscovery();
@@ -1032,6 +1040,8 @@ export default function DailyTournaments() {
             list.sort((a, b) => (Number(b.guaranteed || 0) - Number(a.guaranteed || 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
         } else if (effectiveSortBy === 'structure_desc') {
             list.sort((a, b) => ((gradeTournamentStructure(b)?.score ?? 0) - (gradeTournamentStructure(a)?.score ?? 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
+        } else if (effectiveSortBy === 'worth_the_drive') {
+            list = rankByDrive(list, userLocation, viewerNow || new Date());
         } else if (effectiveSortBy === 'buyin_asc') {
             list.sort((a, b) => (Number(a.buy_in || 999999) - Number(b.buy_in || 999999)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
         } else if (effectiveSortBy === 'buyin_desc') {
@@ -1430,12 +1440,13 @@ export default function DailyTournaments() {
                         </select>
 
                         <label htmlFor="dt-sort-filter" className="dt-sr-only">Sort Tournaments</label>
-                        <select id="dt-sort-filter" className="pnm-filter-select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                        <select id="dt-sort-filter" className="pnm-filter-select" value={sortBy} onChange={(e) => chooseSort(e.target.value)}>
                             <option value="start_time">Sort: Start Time</option>
                             <option value="guaranteed_desc">Sort: Highest GTD</option>
                             <option value="buyin_asc">Sort: Lowest Buy-In</option>
                             <option value="buyin_desc">Sort: Highest Buy-In</option>
                             <option value="structure_desc">Sort: Best Structure</option>
+                            <option value="worth_the_drive">Sort: Worth The Drive</option>
                         </select>
 
                         <button
@@ -1820,7 +1831,7 @@ export default function DailyTournaments() {
                             </div>
                         ) : sortedTournaments.length === 0 ? (
                             <div className="empty-state">
-                                <p>{tonightOnly ? 'Nothing Left To Enter Today' + (distanceFilter !== 'all' ? ` Within ${distanceFilter} Mi` : '') : `No Tournaments Found For ${selectedDay}`}</p>
+                                <p>{driveSort ? (userLocation ? 'Nothing You Can Reach In Time' : 'Choose Your Location') : tonightOnly ? 'Nothing Left To Enter Today' + (distanceFilter !== 'all' ? ` Within ${distanceFilter} Mi` : '') : `No Tournaments Found For ${selectedDay}`}</p>
                                 <button onClick={clearFilters}>Clear Filters</button>
                             </div>
                         ) : (
@@ -1853,6 +1864,7 @@ export default function DailyTournaments() {
                                                     liveCashTables={liveCashByVenueId.get(Number(t.venue_id)) || 0}
                                                     estimatedCashTables={estimatedCashByVenueId.get(Number(t.venue_id)) || 0}
                                                     viewerNow={viewerNow}
+                                                    origin={driveSort ? userLocation : null}
                                                     onTogglePlan={togglePlannedEvent}
                                                     onReportOutdated={handleReportOutdated}
                                                 />
@@ -2965,7 +2977,7 @@ export default function DailyTournaments() {
 }
 
 // Tournament Card Component (memoized to prevent full-list re-renders on filter ticks)
-const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, liveCashTables = 0, estimatedCashTables = 0, viewerNow = null, onTogglePlan = null, onReportOutdated = null }) {
+const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, liveCashTables = 0, estimatedCashTables = 0, viewerNow = null, origin = null, onTogglePlan = null, onReportOutdated = null }) {
     const t = tournament;
     const isHomeGame = Boolean(t.is_home_game);
     const isRealVenue = Number.isFinite(Number(t.venue_id)) && Number(t.venue_id) > 0;
@@ -2974,6 +2986,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
         ? String(t.structure_sheet_url).trim()
         : null;
     const lateRegWin = viewerNow ? describeLateRegWindow(t, t.timezone || t.venue_timezone, viewerNow) : null;
+    const trip = driveFrom(origin, t, viewerNow);
     const isBountyEvt = Number(t.bounty_amount) > 0 || /bounty|pko/i.test(`${t.tournament_name || ''} ${t.format || ''}`);
     const isTurboEvt = Number(t.level_duration_minutes) > 0 && Number(t.level_duration_minutes) <= 15;
     const warmupHref = isBountyEvt
@@ -3012,6 +3025,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         <h4 className="card-venue">{t.venue_name}</h4>
                     )}
                     {(t.city || t.state) && <p className="card-location">{[t.city, t.state].filter(Boolean).join(', ')}</p>}
+                    {trip && <p className="card-location" data-testid="daily-worth-the-drive">{trip.line}</p>}
                     <div className="card-tags">
                         {t.is_commander_tournament && (
                             <span
