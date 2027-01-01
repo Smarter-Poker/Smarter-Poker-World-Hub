@@ -177,6 +177,7 @@ const PeakHoursHeatmap = dynamic(
   { ssr: false }
 );
 
+const VenuePhotos = dynamic(() => import('../../../src/components/poker-near-me/VenuePhotos'), { ssr: false });
 const VenueReviews = dynamic(
   () => import('../../../src/components/poker/VenueReviews'),
   { ssr: false }
@@ -4703,6 +4704,17 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     >
                       Rate This Room
                     </button>
+                    <button
+                      type="button"
+                      onClick={function () { openQuietSection('photos-section'); }}
+                      style={{
+                        background: 'rgba(0,212,255,0.15)', border: '1px solid rgba(0,212,255,0.3)',
+                        borderRadius: 0, padding: '6px 10px', color: '#00D4FF',
+                        fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Add A Photo
+                    </button>
                     <Link
                       href={`/hub/bankroll-manager?view=log-session&category=cash${venue?.id ? `&venue_id=${encodeURIComponent(String(venue.id))}` : ''}&venue_name=${encodeURIComponent(venue?.name || '')}`}
                       style={{
@@ -5034,6 +5046,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* REVIEWS & RATINGS SECTION (REPLACED WITH VenueReviews) */}
             {/* ============================================ */}
+            {/^\d+$/.test(String(venue?.id ?? '')) && venue.venue_type !== 'home_game' && <VenuePhotos venueId={venue.id} venueName={venue.name} />}
             <section id={reviewsQuiet ? undefined : 'reviews-section'} hidden={reviewsQuiet || undefined} className="reviews-section">
               <VenueReviews venueId={id} venueName={venue?.name} defaultOpen={showReviewForm} openFormRequest={reviewOpenRequest} onAvailabilityChange={onReviewsAvailability} />
             </section>

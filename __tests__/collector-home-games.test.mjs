@@ -168,6 +168,7 @@ test('daily Poker Near Me job reserves enabled rows once, advances past errors a
         update(values) { patch = values; return this; },
         eq(k,v) { filters[k] = v; return this; },
         is(k,v) { return this.eq(k,v); },
+        not(column, op, value) { assert.deepEqual([column, op, value], ['url', 'like', 'https://smarter.poker/host-sent/%']); return this; },
         or(value) { assert.match(value, /^last_run.is.null,last_run.lt./); return this; },
         order(k, opts) { if (k === 'last_run') assert.equal(opts.nullsFirst, true); return this; },
         limit(size) { assert.equal(size, 12); assert.equal(filters.enabled, true); return { data: initial }; },
@@ -326,7 +327,7 @@ function sourceTable(rows) {
     rpc: async (name, args) => { ingested.push(args.p_source); return { data: args.p_games.length }; },
     from(table) {
       const tests = []; let patch, single, max = Infinity;
-      const query = { select: () => query, order: () => query, or: () => query, in: () => query, is: (k, v) => query.eq(k, v),
+      const query = { select: () => query, order: () => query, not: () => query, or: () => query, in: () => query, is: (k, v) => query.eq(k, v),
         eq: (k, v) => { tests.push(row => (row[k] ?? null) === v); return query; }, limit: n => { max = n; return query; },
         update: values => { patch = values; return query; }, maybeSingle: () => { single = true; return query; },
         then: (done, failed) => Promise.resolve().then(() => {
