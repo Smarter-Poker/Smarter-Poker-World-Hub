@@ -25,7 +25,7 @@ test('it is wired into the lobby a club lobby ad opens, and the daily message', 
   const lobby = read('src/components/poker-near-me/lobby/LobbyOverlay.jsx');
   assert.match(lobby, /const picks = best \? \[best\.entry, \.\.\.soonest\.filter/);
   assert.match(lobby, /data-testid="best-nearby"/);
-  assert.match(read('supabase/migrations/20270101201500_the_daily_message_leads_with_the_biggest_guarantee.sql'), /when digest_frequency='earliest' then 0 else greatest/);
+  assert.match(read('supabase/migrations/20270101200407_the_daily_message_leads_with_the_biggest_guarantee.sql'), /when digest_frequency='earliest' then 0 else greatest/);
 });
 
 test('a missing table count is never shown as zero, and a room page has one total', async () => {
