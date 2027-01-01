@@ -2157,6 +2157,10 @@ const nextConfig = {
     return [
       // Standard RSS alias -> canonical syndication feed
       { source: '/rss.xml', destination: '/feed.xml', permanent: true },
+      // An app left open over a release keeps its old stylesheet, which asks for the old
+      // picture. Renaming these took the icons off every open phone (2027-01-01).
+      { source: '/images/pnm-redesign/:old(controls|controls-v2).webp', destination: '/images/pnm-redesign/controls-v3.webp', permanent: false },
+      { source: '/images/smarterdesign/:old(icons|icons-v2)/:name.webp', destination: '/images/smarterdesign/icons-v3/:name.webp', permanent: false },
       // Short Home Games table-tent vanity link -> public profile with table_tent attribution
       { source: '/hg/:slug', destination: '/hub/home-games/:slug?utm_source=table_tent', permanent: false },
       // The Stable Admin console moved from /horses to /admin on 2026-12-24 (owner:
