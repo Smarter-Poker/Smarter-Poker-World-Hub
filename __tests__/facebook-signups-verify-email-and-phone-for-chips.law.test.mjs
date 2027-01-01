@@ -41,7 +41,7 @@ test('it goes through the gate that keeps the receipt and the player choices', a
     assert.equal(stopped.bell.length, 0);
     const probe = world({ user: { id: A, email: 'x@probe.smarter.poker' } });
     assert.equal((await probe.run()).skipped, 1);
-    assert.match(read('pages/api/messenger/dispatch-scheduled.js'), /await tellWhoMustVerify\(getSupabase\(\), req\);\s+const vipNudges/);
+    assert.match(read('pages/api/messenger/dispatch-scheduled.js'), /await tellWhoMustVerify\(getSupabase\(\), req\);\s+const chipsWaiting = await emailWhoseChipsWait\(getSupabase\(\), req\);\s+const vipNudges/);
 });
 
 test('a Facebook signup with no email has the chips reserved, so the page asks for the email', async () => {

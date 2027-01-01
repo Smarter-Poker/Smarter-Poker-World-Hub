@@ -34,6 +34,7 @@ import { isRealHumanSignup } from '../acquisition/ownerNewUserAlert.mjs';
 import { PRESENCE_WINDOW_MS } from '../presenceHeartbeat.mjs';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../store/vipSignupPromo.mjs';
 import { KINGS_CLUB_ID, WELCOME_BACK_FROM } from '../welcomeBack/run.mjs';
+import { rangPhone } from './promoLimit.mjs';
 import { inSendHours } from './sendRules.mjs';
 import { POSTAL_ADDRESS } from '../email/postalAddress.mjs';
 
@@ -60,6 +61,8 @@ export const vipFollowupKey = (userId) => `vip-signup-48h:${userId}`;
 const mayBePlayer = (profile) => !profile.email || isRealHumanSignup({ email: profile.email }, profile);
 const screenName = (username) => (username && !/^Player[0-9a-f]{8,}$/i.test(username) ? String(username).slice(0, 28) : null);
 const vipLink = (via) => `${VIP_PAGE}?entry=vip_nudge_${via}`;
+/** The same page through the notice's own code, which remembers the visit (pages/go/c). */
+const tracked = (url, via, code) => (code ? `/go/c/${code}?via=${via}` : url);
 const vipFollowupLink = (via) => `${VIP_PAGE}?entry=vip_nudge_48h_${via}`;
 
 /** Every word of the nudge, for the message, the push and the email. Pure. */
@@ -154,7 +157,7 @@ async function pages(build, what) {
     }
 }
 
-const newTally = () => ({ due: 0, told: 0, messaged: 0, emailed: 0, notOffered: 0, blocked: 0, held: 0, failed: 0 });
+const newTally = () => ({ due: 0, told: 0, phones: 0, messaged: 0, emailed: 0, notOffered: 0, blocked: 0, held: 0, failed: 0 });
 
 /** The club owner writes to their own members; Support writes to everybody else. */
 async function sendMessage(sb, owner, userId, content, kind = VIP_NUDGE_STAGE) {
@@ -198,15 +201,16 @@ async function tellPlayer(sb, profile, out, { push, sendEmail, notify, resolveOf
         const pushUrl = followup ? vipFollowupLink('push') : vipLink('push');
         const pushTag = followup ? `vip-signup-48h:${userId}` : `vip-signup-nudge:${userId}`;
         const email = auth.user.email || profile.email;
-        const sent = await push(key, userId, async () => {
+        const sent = await push(key, userId, async (_player, code) => {
             // The phone still rings when Messenger refuses (a block between the two, say).
             const message = await sendMessage(sb, owner, userId, copy.message, stage).catch((e) => String(e?.message || e));
             if (message === 'sent') out.messaged++;
             else console.warn('[vip-signup-nudge] message not sent:', message);
             const bell = await notify(sb, {
-                userId, type: 'vip', title: copy.title, body: copy.body, url: pushUrl,
+                userId, type: 'vip', title: copy.title, body: copy.body, url: tracked(pushUrl, 'push', code),
                 tag: pushTag, data: { source: stage },
             });
+            if (rangPhone(bell)) out.phones++;
             return bell?.ok ? { ok: true } : { ok: false, error: 'the notice was not written' };
         }, { email });
         if (sent.held) { out.held++; return false; }
@@ -216,7 +220,7 @@ async function tellPlayer(sb, profile, out, { push, sendEmail, notify, resolveOf
         const online = now - Date.parse(profile.last_seen || '') < PRESENCE_WINDOW_MS;
         if (!email || ((justJoined || followup) && online)) return true;
         const mailContent = followup ? vipFollowupEmail(profile.username) : vipNudgeEmail(profile.username, { justJoined });
-        const mail = await sendEmail({ to: [email], from: WELCOME_BACK_FROM, userId, idempotencyKey: key, ...mailContent });
+        const mail = await sendEmail({ to: [email], from: WELCOME_BACK_FROM, userId, idempotencyKey: key, ...mailContent, compose: (code) => trackedMail(mailContent, followup ? vipFollowupLink('email') : vipLink('email'), code) });
         if (mail.ok) out.emailed++;
         else if (!mail.blocked) out.failed++;
         return true;
@@ -260,6 +264,12 @@ export async function runVipSignupNudges(sb, { now = Date.now(), limit = 10, dea
     const done = new Set(told.map((n) => n.user_id));
     const waiting = people.filter((p) => !done.has(p.id) && mayBePlayer(p));
     return tellThem(sb, waiting, { ...tools, now, limit, deadline, justJoined: true });
+}
+
+/** The same words, with the button going through the notice's own code. */
+function trackedMail({ html, text, ...mail }, link, code) {
+    const [from, to] = [`${SITE}${link}`, `${SITE}${tracked(link, 'email', code)}`];
+    return { ...mail, html: html.replaceAll(esc(from), esc(to)), text: text.replaceAll(from, to) };
 }
 
 /**
