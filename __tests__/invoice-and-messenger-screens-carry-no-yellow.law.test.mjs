@@ -34,6 +34,6 @@ test('no invoice, statement or Messenger file uses yellow', () => {
 
 test('overdue is red and unpaid is blue', async () => {
     const { INVOICE_TONES, invoiceStatusDisplay } = await import('../src/lib/invoiceDisplay.mjs');
-    assert.equal(INVOICE_TONES[invoiceStatusDisplay({ status: 'overdue' }).tone], '#E41E3F');
-    assert.equal(INVOICE_TONES[invoiceStatusDisplay({ status: 'unpaid' }).tone], '#0084FF');
+    assert.equal(INVOICE_TONES[invoiceStatusDisplay({ status: 'overdue' }).tone], '#FF8A93');
+    assert.equal(INVOICE_TONES[invoiceStatusDisplay({ status: 'unpaid' }).tone], '#86DAFF');
 });

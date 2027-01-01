@@ -162,7 +162,7 @@ test('the live paths are wired: feed rank, sync hide, daily health, thumbs, view
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /VIEW_EVENT/);
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /ThumbKeys/);
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /handleRateOffer\(offer, stars, thumb\)/);
-  assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /handleOfferProblem/);
+  assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /<ProblemSheet offer=\{problemOffer\}/);
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /Featured Offer Of The Day/);
   assert.match(read('pages/api/admin/micro-task-funnel.js'), /readOfferFunnel/);
   assert.match(read('src/lib/offerwall/postbackHealthAlerts.mjs'), /OfferwallCreditLatencySlow/);
