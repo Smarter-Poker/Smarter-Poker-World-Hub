@@ -4,7 +4,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { adminFetch } from '../../../src/lib/admin/adminClientFetch';
 
 const COLORS = { bg: '#02070d', panel: '#071520', edge: '#1e6687', cyan: '#31d7ff',
-  text: '#eaf8ff', dim: '#8fa9b7', green: '#55f5a2', gold: '#ffc857', red: '#ff647c' };
+  text: '#eaf8ff', dim: '#8fa9b7', green: '#55f5a2', gold: '#86daff', red: '#ff647c' };
 
 function age(value) {
   if (!value) return 'Never';

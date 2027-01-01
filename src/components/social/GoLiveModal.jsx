@@ -218,7 +218,7 @@ function CohostPickerModal({ isOpen, onClose, currentUser, onPick }) {
                     borderRadius: '50%',
                     background: f.avatar_url
                       ? `url(${f.avatar_url}) center/cover`
-                      : 'linear-gradient(135deg, #FA383E, #FFA500)',
+                      : 'linear-gradient(135deg, #FA383E, #86daff)',
                     flexShrink: 0,
                   }}
                 />
@@ -2744,7 +2744,7 @@ export function GoLiveModal({
                             borderRadius: '50%',
                             background: pendingCohost.avatar_url
                               ? `url(${pendingCohost.avatar_url}) center/cover`
-                              : 'linear-gradient(135deg, #FA383E, #FFA500)',
+                              : 'linear-gradient(135deg, #FA383E, #86daff)',
                             flexShrink: 0,
                           }}
                         />
@@ -3383,7 +3383,7 @@ export function GoLiveModal({
                 {slowMode && (
                   <div
                     style={{
-                      background: 'rgba(255,165,0,0.85)',
+                      background: 'rgba(8,102,255,0.85)',
                       color: 'white',
                       padding: '5px 10px',
                       borderRadius: 7,
@@ -3398,7 +3398,7 @@ export function GoLiveModal({
                 {recordingFailed && (
                   <div
                     style={{
-                      background: 'rgba(255,165,0,0.85)',
+                      background: 'rgba(8,102,255,0.85)',
                       color: 'white',
                       padding: '5px 10px',
                       borderRadius: 7,
@@ -3422,9 +3422,9 @@ export function GoLiveModal({
                         : connectionQuality === 'good'
                           ? '#42B72A'
                           : connectionQuality === 'poor'
-                            ? '#FFA500'
+                            ? '#86daff'
                             : '#FA383E',
-                    boxShadow: `0 0 6px ${connectionQuality === 'excellent' || connectionQuality === 'good' ? '#42B72A' : connectionQuality === 'poor' ? '#FFA500' : '#FA383E'}`,
+                    boxShadow: `0 0 6px ${connectionQuality === 'excellent' || connectionQuality === 'good' ? '#42B72A' : connectionQuality === 'poor' ? '#86daff' : '#FA383E'}`,
                   }}
                 />
               </div>
@@ -3583,7 +3583,7 @@ export function GoLiveModal({
                     background: 'rgba(0,0,0,0.7)',
                     borderRadius: 10,
                     padding: '8px 12px',
-                    border: '1px solid rgba(255,215,0,0.3)',
+                    border: '1px solid rgba(134,218,255,0.3)',
                   }}
                 >
                   <div
@@ -3594,7 +3594,7 @@ export function GoLiveModal({
                       marginBottom: 4,
                     }}
                   >
-                    <span style={{ color: '#FFD700', fontSize: 11, fontWeight: 700 }}>PINNED</span>
+                    <span style={{ color: '#86daff', fontSize: 11, fontWeight: 700 }}>PINNED</span>
                     <button
                       onClick={() => {
                         setPinnedComment(null);
@@ -3638,7 +3638,7 @@ export function GoLiveModal({
                     style={{
                       fontSize: 11,
                       fontWeight: 800,
-                      color: '#FFD700',
+                      color: '#86daff',
                       marginBottom: 6,
                       textTransform: 'uppercase',
                       letterSpacing: 1,
@@ -3740,9 +3740,9 @@ export function GoLiveModal({
                           }}
                           title="Pin comment"
                           style={{
-                            background: 'rgba(255,215,0,0.3)',
+                            background: 'rgba(134,218,255,0.3)',
                             border: 'none',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: 11,
                             padding: '3px 7px',
                             borderRadius: 6,
@@ -4101,7 +4101,7 @@ export function GoLiveModal({
                       height: 44,
                       borderRadius: '50%',
                       border: 'none',
-                      background: slowMode ? 'rgba(255,165,0,0.85)' : 'rgba(0,0,0,0.6)',
+                      background: slowMode ? 'rgba(8,102,255,0.85)' : 'rgba(0,0,0,0.6)',
                       backdropFilter: 'blur(8px)',
                       color: 'white',
                       fontSize: 18,

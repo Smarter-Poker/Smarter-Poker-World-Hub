@@ -136,7 +136,7 @@ export const LEVEL_REGISTRY: Record<number, LevelDefinition> = {
         evToleranceBB: 0.25, timeLimitSeconds: 18,
         scenarioTypes: ['MULTI_STREET', 'SIZING_LOGIC', 'BOARD_TEXTURE'], scenarioComplexity: 5,
         xpMultiplier: 1.4, diamondMultiplier: 1.15,
-        accentColor: '#FBBF24', glowIntensity: 0.5, unlockAnimation: 'cascade',
+        accentColor: '#86daff', glowIntensity: 0.5, unlockAnimation: 'cascade',
     },
     6: {
         id: 6, name: 'Board Texture', tier: 'INTERMEDIATE',
@@ -145,7 +145,7 @@ export const LEVEL_REGISTRY: Record<number, LevelDefinition> = {
         evToleranceBB: 0.22, timeLimitSeconds: 16,
         scenarioTypes: ['BOARD_TEXTURE', 'POSTFLOP_DECISION', 'SIZING_LOGIC'], scenarioComplexity: 6,
         xpMultiplier: 1.5, diamondMultiplier: 1.25,
-        accentColor: '#F59E0B', glowIntensity: 0.55, unlockAnimation: 'texture_reveal',
+        accentColor: '#86daff', glowIntensity: 0.55, unlockAnimation: 'texture_reveal',
     },
 
     // ADVANCED (Levels 7-8)
@@ -214,7 +214,7 @@ export const LEVEL_REGISTRY: Record<number, LevelDefinition> = {
         ],
         scenarioComplexity: 10,
         xpMultiplier: 2.5, diamondMultiplier: 2.0,
-        accentColor: '#FFD700', glowIntensity: 1.0, unlockAnimation: 'boss_emergence',
+        accentColor: '#86daff', glowIntensity: 1.0, unlockAnimation: 'boss_emergence',
     },
 };
 

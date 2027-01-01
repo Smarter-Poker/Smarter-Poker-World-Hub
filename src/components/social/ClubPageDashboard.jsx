@@ -1587,7 +1587,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                           <span
                             style={{
                               fontSize: 10,
-                              background: '#FFB800',
+                              background: '#86daff',
                               color: '#000',
                               padding: '2px 6px',
                               borderRadius: 4,
@@ -2698,7 +2698,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                                   : isCritical
                                     ? '#ef4444'
                                     : isLow
-                                      ? '#f59e0b'
+                                      ? '#86daff'
                                       : '#22c55e';
                                 if (isExpired) timerText = 'EXPIRED';
                               } else {
@@ -2825,7 +2825,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                           style={{
                             fontSize: 11,
                             fontWeight: 700,
-                            color: '#f59e0b',
+                            color: '#86daff',
                             marginBottom: 4,
                           }}
                         >

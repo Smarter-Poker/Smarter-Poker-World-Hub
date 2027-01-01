@@ -52,8 +52,8 @@
 
     /* ─── Semantic ─── */
     --info: #3b82f6;
-    --warn: #ffd700;
-    --warn-soft: rgba(255, 215, 0, 0.12);
+    --warn: #ff8a93;
+    --warn-soft: rgba(255, 138, 147, 0.12);
     --danger: #ef4444;
     --danger-soft: rgba(239, 68, 68, 0.20);
     --positive: #00d4ff;
@@ -1528,7 +1528,7 @@
 .countPill.warnPill {
     background: var(--warn-soft);
     color: var(--warn);
-    border-color: rgba(255, 215, 0, 0.3);
+    border-color: rgba(255, 138, 147, 0.3);
 }
 
 .countPill.dangerPill {
@@ -1611,7 +1611,7 @@
 /* A degraded-but-usable banner: some sources failed, the rest is real. */
 .warnBanner {
     background: var(--warn-soft);
-    border: 1px solid rgba(255, 215, 0, 0.3);
+    border: 1px solid rgba(255, 138, 147, 0.3);
     border-left: 3px solid var(--warn);
     border-radius: 8px;
     padding: 10px 14px;

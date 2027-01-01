@@ -156,7 +156,7 @@ export default function LiveStatsDashboard({ isOpen, onClose, stats }) {
   const netPL = currentStack - startingStack;
 
   const POS_COLORS = {
-    BTN: '#FFD700', SB: '#ef4444', BB: '#22c55e',
+    BTN: '#86daff', SB: '#ef4444', BB: '#22c55e',
     EP: '#60a5fa', MP: '#a78bfa', LP: '#fb923c',
   };
 
@@ -227,7 +227,7 @@ export default function LiveStatsDashboard({ isOpen, onClose, stats }) {
               <StatRow label="Win Rate" value={winRate} suffix="%" color={parseFloat(winRate) > 40 ? '#4ade80' : '#ef4444'} />
               <StatRow label="VPIP" value={vpip} suffix="%" color="#60a5fa" />
               <StatRow label="PFR" value={pfr} suffix="%" color="#a78bfa" />
-              <StatRow label="Aggression" value={af} color="#FFD700" />
+              <StatRow label="Aggression" value={af} color="#86daff" />
               <StatRow label="Biggest Win" value={`+${biggestWin.toLocaleString()}`} color="#4ade80" />
               <StatRow label="Biggest Loss" value={`-${biggestLoss.toLocaleString()}`} color="#ef4444" />
             </div>
@@ -255,7 +255,7 @@ export default function LiveStatsDashboard({ isOpen, onClose, stats }) {
                   const wins = positionWins[seat.pos] || 0;
                   const total = positionTotal[seat.pos] || 0;
                   const winPct = total > 0 ? (wins / total) * 100 : 50;
-                  const dotColor = total === 0 ? '#555' : winPct >= 50 ? '#22c55e' : winPct >= 30 ? '#eab308' : '#ef4444';
+                  const dotColor = total === 0 ? '#555' : winPct >= 50 ? '#22c55e' : winPct >= 30 ? '#86daff' : '#ef4444';
                   return (
                     <div
                       key={seat.pos}
@@ -281,7 +281,7 @@ export default function LiveStatsDashboard({ isOpen, onClose, stats }) {
                   width: 16, height: 16, borderRadius: '50%',
                   background: '#FFD700', color: '#000', fontSize: 8, fontWeight: 900,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: '0 0 8px rgba(255,215,0,0.4)',
+                  boxShadow: '0 0 8px rgba(134,218,255,0.4)',
                 }}>D</div>
               </div>
 

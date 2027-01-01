@@ -194,7 +194,7 @@ export default async function handler(req, res) {
                   const daysSince = Math.floor((now - lastActive) / (24 * 60 * 60 * 1000));
                   let status = 'active', color = 'green';
                   if (daysSince > 14) { status = 'churned'; color = 'red'; }
-                  else if (daysSince > 5) { status = 'at_risk'; color = 'yellow'; }
+                  else if (daysSince > 5) { status = 'at_risk'; color = 'blue'; }
 
                   return {
                       userId: p.user_id,

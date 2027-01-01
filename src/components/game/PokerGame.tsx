@@ -52,7 +52,7 @@ class BootScene extends Phaser.Scene {
         this.cameras.main.setBackgroundColor('#0a0e17');
         const cx = this.cameras.main.width / 2;
         const cy = this.cameras.main.height / 2;
-        this.add.text(cx, cy, 'Loading...', { fontSize: '20px', color: '#ff8800' }).setOrigin(0.5);
+        this.add.text(cx, cy, 'Loading...', { fontSize: '20px', color: '#86daff' }).setOrigin(0.5);
         AVATAR_URLS.forEach((url, i) => this.load.image(`avatar_${i}`, url));
     }
 

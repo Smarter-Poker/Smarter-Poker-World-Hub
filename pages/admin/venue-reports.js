@@ -437,7 +437,7 @@ export default function AdminVenueReportsPage() {
                     style={{...S.metricCard,display:'grid',gap:6,color:'#eef6ff',textDecoration:'none',background:'linear-gradient(155deg,#153754,#091728)',boxShadow:'inset 0 1px #6bbae74d,0 6px 16px #0003'}}>
                     <strong>{room.name}</strong>
                     <span style={S.muted}>{[room.city,room.state].filter(Boolean).join(', ')}</span>
-                    <span style={{color:'#ffda95'}}>{room.issues.join(' · ')}</span>
+                    <span style={{color:'#ff8a93'}}>{room.issues.join(' · ')}</span>
                   </Link>
                 ))}
               </div>

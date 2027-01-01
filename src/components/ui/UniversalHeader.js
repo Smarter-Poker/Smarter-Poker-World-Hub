@@ -60,7 +60,7 @@ const C = {
   border: 'rgba(0, 136, 255, 0.2)',
   cyan: '#00f5ff',
   blue: '#0088ff',
-  gold: '#ffd700',
+  gold: '#86daff',
   white: '#ffffff',
   textSec: 'rgba(255,255,255,0.6)',
 };

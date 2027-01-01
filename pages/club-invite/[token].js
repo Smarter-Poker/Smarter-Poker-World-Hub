@@ -555,9 +555,9 @@ export default function ClubMemberInvitePage() {
           color: #6ee7b7;
         }
         .ci-badge-amber {
-          background: rgba(245, 158, 11, 0.14);
-          border: 1px solid rgba(251, 191, 36, 0.45);
-          color: #fde68a;
+          background: rgba(134, 218, 255, 0.14);
+          border: 1px solid rgba(134, 218, 255, 0.45);
+          color: #86daff;
         }
         .ci-badge-muted {
           background: rgba(148, 163, 184, 0.14);

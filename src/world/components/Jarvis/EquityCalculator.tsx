@@ -84,7 +84,7 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '350px',
@@ -99,7 +99,7 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
             }}>
                 <h4 style={{
                     margin: 0,
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '14px',
                     fontWeight: 600
                 }}>
@@ -111,7 +111,7 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: 'rgba(255, 215, 0, 0.6)',
+                            color: 'rgba(134, 218, 255, 0.6)',
                             fontSize: '18px',
                             cursor: 'pointer'
                         }}
@@ -132,10 +132,10 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
                     style={{
                         flex: 1,
                         padding: '8px',
-                        background: !showQuickRef ? 'rgba(255, 215, 0, 0.2)' : 'transparent',
-                        border: '1px solid rgba(255, 215, 0, 0.3)',
+                        background: !showQuickRef ? 'rgba(134, 218, 255, 0.2)' : 'transparent',
+                        border: '1px solid rgba(134, 218, 255, 0.3)',
                         borderRadius: '6px',
-                        color: !showQuickRef ? '#FFD700' : 'rgba(255, 255, 255, 0.6)',
+                        color: !showQuickRef ? '#86daff' : 'rgba(255, 255, 255, 0.6)',
                         fontSize: '11px',
                         fontWeight: 600,
                         cursor: 'pointer'
@@ -148,10 +148,10 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
                     style={{
                         flex: 1,
                         padding: '8px',
-                        background: showQuickRef ? 'rgba(255, 215, 0, 0.2)' : 'transparent',
-                        border: '1px solid rgba(255, 215, 0, 0.3)',
+                        background: showQuickRef ? 'rgba(134, 218, 255, 0.2)' : 'transparent',
+                        border: '1px solid rgba(134, 218, 255, 0.3)',
                         borderRadius: '6px',
-                        color: showQuickRef ? '#FFD700' : 'rgba(255, 255, 255, 0.6)',
+                        color: showQuickRef ? '#86daff' : 'rgba(255, 255, 255, 0.6)',
                         fontSize: '11px',
                         fontWeight: 600,
                         cursor: 'pointer'
@@ -177,11 +177,11 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
                                 style={{
                                     padding: '6px 10px',
                                     background: selectedHand === hand
-                                        ? 'linear-gradient(135deg, #FFD700, #FFA500)'
-                                        : 'rgba(255, 215, 0, 0.1)',
-                                    border: '1px solid rgba(255, 215, 0, 0.3)',
+                                        ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
+                                        : 'rgba(134, 218, 255, 0.1)',
+                                    border: '1px solid rgba(134, 218, 255, 0.3)',
                                     borderRadius: '6px',
-                                    color: selectedHand === hand ? '#000' : '#FFD700',
+                                    color: selectedHand === hand ? '#000' : '#86daff',
                                     fontSize: '11px',
                                     fontWeight: 600,
                                     cursor: 'pointer'
@@ -208,7 +208,7 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
                                 borderRadius: '6px'
                             }}>
                                 <div style={{ fontSize: '12px', color: '#fff' }}>
-                                    <strong style={{ color: '#FFD700' }}>{selectedHand}</strong>
+                                    <strong style={{ color: '#86daff' }}>{selectedHand}</strong>
                                     <span style={{ color: 'rgba(255, 255, 255, 0.5)', margin: '0 8px' }}>Vs</span>
                                     <strong>{matchup.vs}</strong>
                                 </div>
@@ -227,7 +227,7 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
                                             height: '100%',
                                             background: matchup.equity >= 50
                                                 ? 'linear-gradient(90deg, #4CAF50, #8BC34A)'
-                                                : 'linear-gradient(90deg, #f44336, #ff9800)',
+                                                : 'linear-gradient(90deg, #f44336, #86daff)',
                                             borderRadius: '4px'
                                         }} />
                                     </div>
@@ -235,7 +235,7 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
                                     <span style={{
                                         fontSize: '12px',
                                         fontWeight: 700,
-                                        color: matchup.equity >= 50 ? '#4CAF50' : '#ff9800',
+                                        color: matchup.equity >= 50 ? '#4CAF50' : '#86daff',
                                         minWidth: '35px',
                                         textAlign: 'right'
                                     }}>
@@ -266,7 +266,7 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
                                 {item.scenario}
                             </span>
                             <span style={{
-                                color: '#FFD700',
+                                color: '#86daff',
                                 fontWeight: 600
                             }}>
                                 {item.equity}
@@ -280,12 +280,12 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
             <div style={{
                 marginTop: '12px',
                 padding: '10px 12px',
-                background: 'rgba(255, 215, 0, 0.1)',
+                background: 'rgba(134, 218, 255, 0.1)',
                 borderRadius: '6px',
                 fontSize: '10px',
                 color: 'rgba(255, 255, 255, 0.7)'
             }}>
-                <strong style={{ color: '#FFD700' }}>💡 Pot Odds Tip:</strong>
+                <strong style={{ color: '#86daff' }}>💡 Pot Odds Tip:</strong>
                 <br />
                 To Call Profitably: Equity % ≥ Bet / (Pot + Bet) × 100
             </div>

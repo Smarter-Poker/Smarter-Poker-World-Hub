@@ -59,10 +59,10 @@ export function calculateNewELO(currentELO, level, accuracy, gamesPlayed) {
 }
 
 export function getRankTitle(elo) {
-    if (elo >= 2000) return { title: 'GTO Master', icon: '👑', color: '#FFD700' };
+    if (elo >= 2000) return { title: 'GTO Master', icon: '👑', color: '#4dc660' };
     if (elo >= 1800) return { title: 'Diamond', icon: '💎', color: '#00D4FF' };
     if (elo >= 1600) return { title: 'Platinum', icon: '⚪', color: '#E5E4E2' };
-    if (elo >= 1400) return { title: 'Gold', icon: '🥇', color: '#FFD700' };
+    if (elo >= 1400) return { title: 'Gold', icon: '🥇', color: '#5aa9ff' };
     if (elo >= 1200) return { title: 'Silver', icon: '🥈', color: '#C0C0C0' };
     if (elo >= 1000) return { title: 'Bronze', icon: '🥉', color: '#CD7F32' };
     return { title: 'Novice', icon: '🎮', color: '#9CA3AF' };

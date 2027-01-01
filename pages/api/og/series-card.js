@@ -66,7 +66,7 @@ export default async function handler(req) {
               width: 380,
               height: 380,
               borderRadius: 190,
-              background: 'radial-gradient(circle, rgba(255,215,0,0.18) 0%, rgba(255,215,0,0) 70%)',
+              background: 'radial-gradient(circle, rgba(134,218,255,0.18) 0%, rgba(134,218,255,0) 70%)',
               display: 'flex',
             }}
           />
@@ -86,7 +86,7 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 26,
                   fontWeight: 900,
-                  color: '#FFD700',
+                  color: '#86daff',
                   letterSpacing: 2,
                 }}
               >
@@ -97,12 +97,12 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 14,
                   fontWeight: 700,
-                  color: '#FFD700',
+                  color: '#86daff',
                   marginLeft: 14,
                   padding: '4px 10px',
                   borderRadius: 6,
-                  background: 'rgba(255,215,0,0.12)',
-                  border: '1px solid rgba(255,215,0,0.3)',
+                  background: 'rgba(134,218,255,0.12)',
+                  border: '1px solid rgba(134,218,255,0.3)',
                   letterSpacing: 1,
                   textTransform: 'uppercase',
                 }}
@@ -146,7 +146,7 @@ export default async function handler(req) {
                 width: 140,
                 height: 140,
                 borderRadius: 70,
-                border: '4px solid rgba(255,215,0,0.5)',
+                border: '4px solid rgba(134,218,255,0.5)',
                 overflow: 'hidden',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -169,7 +169,7 @@ export default async function handler(req) {
                     display: 'flex',
                     fontSize: 56,
                     fontWeight: 900,
-                    color: '#FFD700',
+                    color: '#86daff',
                   }}
                 >
                   {name.charAt(0).toUpperCase()}
@@ -250,7 +250,7 @@ export default async function handler(req) {
                       display: 'flex',
                       fontSize: 22,
                       fontWeight: 800,
-                      color: '#FFD700',
+                      color: '#86daff',
                       marginRight: 8,
                     }}
                   >

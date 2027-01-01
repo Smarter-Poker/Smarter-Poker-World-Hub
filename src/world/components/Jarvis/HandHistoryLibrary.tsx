@@ -211,7 +211,7 @@ What did I do right? What could I improve?`;
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '420px',
@@ -228,7 +228,7 @@ What did I do right? What could I improve?`;
                 alignItems: 'center',
                 marginBottom: '12px'
             }}>
-                <h4 style={{ margin: 0, color: '#FFD700', fontSize: '14px', fontWeight: 600 }}>
+                <h4 style={{ margin: 0, color: '#86daff', fontSize: '14px', fontWeight: 600 }}>
                     📚 Hand History Library
                 </h4>
                 <div style={{ display: 'flex', gap: '8px' }}>
@@ -249,7 +249,7 @@ What did I do right? What could I improve?`;
                     {onClose && (
                         <button onClick={onClose} style={{
                             background: 'none', border: 'none',
-                            color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                            color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                         }}>×</button>
                     )}
                 </div>
@@ -271,7 +271,7 @@ What did I do right? What could I improve?`;
                             style={{
                                 flex: 1, padding: '6px 10px',
                                 background: 'rgba(0, 0, 0, 0.4)',
-                                border: '1px solid rgba(255, 215, 0, 0.2)',
+                                border: '1px solid rgba(134, 218, 255, 0.2)',
                                 borderRadius: '6px', color: '#fff', fontSize: '11px'
                             }}
                         />
@@ -280,8 +280,8 @@ What did I do right? What could I improve?`;
                             onChange={e => setForm({ ...form, position: e.target.value })}
                             style={{
                                 padding: '6px', background: 'rgba(0, 0, 0, 0.4)',
-                                border: '1px solid rgba(255, 215, 0, 0.2)',
-                                borderRadius: '6px', color: '#FFD700', fontSize: '10px'
+                                border: '1px solid rgba(134, 218, 255, 0.2)',
+                                borderRadius: '6px', color: '#86daff', fontSize: '10px'
                             }}
                         >
                             {['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'].map(p => (
@@ -297,7 +297,7 @@ What did I do right? What could I improve?`;
                         style={{
                             width: '100%', padding: '6px 10px', marginBottom: '8px',
                             background: 'rgba(0, 0, 0, 0.4)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '6px', color: '#fff', fontSize: '11px', boxSizing: 'border-box'
                         }}
                     />
@@ -309,7 +309,7 @@ What did I do right? What could I improve?`;
                         style={{
                             width: '100%', padding: '6px 10px', marginBottom: '8px', minHeight: '50px',
                             background: 'rgba(0, 0, 0, 0.4)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '6px', color: '#fff', fontSize: '11px', boxSizing: 'border-box',
                             resize: 'none'
                         }}
@@ -328,10 +328,10 @@ What did I do right? What could I improve?`;
                                 })}
                                 style={{
                                     padding: '2px 6px',
-                                    background: form.tags.includes(tag) ? 'rgba(255, 215, 0, 0.3)' : 'transparent',
-                                    border: form.tags.includes(tag) ? '1px solid #FFD700' : '1px solid rgba(255, 255, 255, 0.2)',
+                                    background: form.tags.includes(tag) ? 'rgba(134, 218, 255, 0.3)' : 'transparent',
+                                    border: form.tags.includes(tag) ? '1px solid #86daff' : '1px solid rgba(255, 255, 255, 0.2)',
                                     borderRadius: '4px',
-                                    color: form.tags.includes(tag) ? '#FFD700' : 'rgba(255, 255, 255, 0.5)',
+                                    color: form.tags.includes(tag) ? '#86daff' : 'rgba(255, 255, 255, 0.5)',
                                     fontSize: '9px', cursor: 'pointer'
                                 }}
                             >
@@ -346,8 +346,8 @@ What did I do right? What could I improve?`;
                             onChange={e => setForm({ ...form, result: e.target.value as any })}
                             style={{
                                 padding: '6px', background: 'rgba(0, 0, 0, 0.4)',
-                                border: '1px solid rgba(255, 215, 0, 0.2)',
-                                borderRadius: '6px', color: '#FFD700', fontSize: '10px'
+                                border: '1px solid rgba(134, 218, 255, 0.2)',
+                                borderRadius: '6px', color: '#86daff', fontSize: '10px'
                             }}
                         >
                             <option value="unknown" style={{ background: '#1a0a2e' }}>Result?</option>
@@ -359,7 +359,7 @@ What did I do right? What could I improve?`;
                             disabled={!form.hand}
                             style={{
                                 flex: 1, padding: '8px',
-                                background: form.hand ? 'linear-gradient(135deg, #FFD700, #FFA500)' : 'rgba(255, 255, 255, 0.1)',
+                                background: form.hand ? 'linear-gradient(135deg, #86daff, #5fa8d3)' : 'rgba(255, 255, 255, 0.1)',
                                 border: 'none', borderRadius: '6px',
                                 color: form.hand ? '#000' : 'rgba(255, 255, 255, 0.3)',
                                 fontSize: '11px', fontWeight: 600, cursor: form.hand ? 'pointer' : 'not-allowed'
@@ -383,7 +383,7 @@ What did I do right? What could I improve?`;
                     style={{
                         flex: 1, padding: '6px 10px',
                         background: 'rgba(0, 0, 0, 0.3)',
-                        border: '1px solid rgba(255, 215, 0, 0.2)',
+                        border: '1px solid rgba(134, 218, 255, 0.2)',
                         borderRadius: '6px', color: '#fff', fontSize: '16px'
                     }}
                 />
@@ -395,9 +395,9 @@ What did I do right? What could I improve?`;
                     onClick={() => setFilterTag(null)}
                     style={{
                         padding: '3px 8px',
-                        background: !filterTag ? 'rgba(255, 215, 0, 0.2)' : 'transparent',
-                        border: '1px solid rgba(255, 215, 0, 0.3)',
-                        borderRadius: '4px', color: !filterTag ? '#FFD700' : 'rgba(255, 255, 255, 0.5)',
+                        background: !filterTag ? 'rgba(134, 218, 255, 0.2)' : 'transparent',
+                        border: '1px solid rgba(134, 218, 255, 0.3)',
+                        borderRadius: '4px', color: !filterTag ? '#86daff' : 'rgba(255, 255, 255, 0.5)',
                         fontSize: '9px', cursor: 'pointer'
                     }}
                 >
@@ -409,9 +409,9 @@ What did I do right? What could I improve?`;
                         onClick={() => setFilterTag(filterTag === tag ? null : tag)}
                         style={{
                             padding: '3px 8px',
-                            background: filterTag === tag ? 'rgba(255, 215, 0, 0.2)' : 'transparent',
-                            border: '1px solid rgba(255, 215, 0, 0.3)',
-                            borderRadius: '4px', color: filterTag === tag ? '#FFD700' : 'rgba(255, 255, 255, 0.5)',
+                            background: filterTag === tag ? 'rgba(134, 218, 255, 0.2)' : 'transparent',
+                            border: '1px solid rgba(134, 218, 255, 0.3)',
+                            borderRadius: '4px', color: filterTag === tag ? '#86daff' : 'rgba(255, 255, 255, 0.5)',
                             fontSize: '9px', cursor: 'pointer'
                         }}
                     >
@@ -439,8 +439,8 @@ What did I do right? What could I improve?`;
                         onClick={() => setSelectedHand(selectedHand?.id === hand.id ? null : hand)}
                         style={{
                             padding: '10px 12px',
-                            background: selectedHand?.id === hand.id ? 'rgba(255, 215, 0, 0.1)' : 'rgba(0, 0, 0, 0.2)',
-                            border: selectedHand?.id === hand.id ? '1px solid rgba(255, 215, 0, 0.3)' : '1px solid transparent',
+                            background: selectedHand?.id === hand.id ? 'rgba(134, 218, 255, 0.1)' : 'rgba(0, 0, 0, 0.2)',
+                            border: selectedHand?.id === hand.id ? '1px solid rgba(134, 218, 255, 0.3)' : '1px solid transparent',
                             borderRadius: '8px',
                             cursor: 'pointer'
                         }}
@@ -449,7 +449,7 @@ What did I do right? What could I improve?`;
                             <div>
                                 <span style={{
                                     fontSize: '12px', fontWeight: 600,
-                                    color: hand.result === 'won' ? '#4CAF50' : hand.result === 'lost' ? '#f44336' : '#FFD700'
+                                    color: hand.result === 'won' ? '#4CAF50' : hand.result === 'lost' ? '#f44336' : '#86daff'
                                 }}>
                                     {hand.hand}
                                 </span>
@@ -470,8 +470,8 @@ What did I do right? What could I improve?`;
                             <div style={{ display: 'flex', gap: '3px', marginTop: '4px' }}>
                                 {hand.tags.slice(0, 3).map(tag => (
                                     <span key={tag} style={{
-                                        padding: '1px 4px', background: 'rgba(255, 215, 0, 0.15)',
-                                        borderRadius: '3px', fontSize: '8px', color: 'rgba(255, 215, 0, 0.7)'
+                                        padding: '1px 4px', background: 'rgba(134, 218, 255, 0.15)',
+                                        borderRadius: '3px', fontSize: '8px', color: 'rgba(134, 218, 255, 0.7)'
                                     }}>
                                         {tag}
                                     </span>
@@ -497,7 +497,7 @@ What did I do right? What could I improve?`;
                                         onClick={(e) => { e.stopPropagation(); analyzeHand(hand); }}
                                         style={{
                                             flex: 1, padding: '6px',
-                                            background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                                            background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                                             border: 'none', borderRadius: '4px',
                                             color: '#000', fontSize: '10px', fontWeight: 600, cursor: 'pointer'
                                         }}
@@ -527,7 +527,7 @@ What did I do right? What could I improve?`;
             {hands.length > 0 && (
                 <div style={{
                     marginTop: '10px', padding: '8px 12px',
-                    background: 'rgba(255, 215, 0, 0.1)',
+                    background: 'rgba(134, 218, 255, 0.1)',
                     borderRadius: '6px', fontSize: '10px', color: 'rgba(255, 255, 255, 0.7)',
                     display: 'flex', justifyContent: 'space-between'
                 }}>

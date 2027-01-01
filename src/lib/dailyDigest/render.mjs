@@ -19,7 +19,7 @@ const C = {
     muted: '#8a97a8',
     teal: '#4fc1b3',
     red: '#ef4444',
-    amber: '#f59e0b',
+    amber: '#86daff',
     green: '#22c55e',
 };
 

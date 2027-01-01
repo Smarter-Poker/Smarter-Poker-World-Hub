@@ -280,8 +280,8 @@ const styles = {
         display: 'flex',
         gap: 16,
         padding: 20,
-        background: 'rgba(255, 165, 0, 0.1)',
-        border: '1px solid rgba(255, 165, 0, 0.3)',
+        background: 'rgba(255, 138, 147, 0.1)',
+        border: '1px solid rgba(255, 138, 147, 0.3)',
         borderRadius: 12,
         marginBottom: 24,
     },
@@ -291,7 +291,7 @@ const styles = {
     warningTitle: {
         fontSize: 18,
         fontWeight: 600,
-        color: '#FFA500',
+        color: '#ff8a93',
         marginBottom: 8,
     },
     warningText: {

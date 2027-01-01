@@ -185,7 +185,7 @@ export function ProfileHoverCard({ userId, username, children, position = 'botto
                                     borderTop: `1px solid ${C.border}`,
                                 }}>
                                     <div style={{ textAlign: 'center' }}>
-                                        <div style={{ fontSize: 18, fontWeight: 700, color: '#FFD700' }}>
+                                        <div style={{ fontSize: 18, fontWeight: 700, color: '#0866ff' }}>
                                             {profile.skill_tier || 'Newcomer'}
                                         </div>
                                         <div style={{ fontSize: 11, color: C.textSec }}>Tier</div>
