@@ -4011,6 +4011,12 @@
       "installedName": "own_phone_and_number_is_never_flagged_in_the_hub"
     },
     {
+      "path": "supabase/migrations/20270101073525_a_reversal_never_leaves_its_pack_counting.sql",
+      "sha256": "67ffc817732ad279b04a9309d13b471cfc05dcd7b94fc233a2c575f0c9dc4b57",
+      "installedVersion": "20270101160604",
+      "installedName": "a_reversal_never_leaves_its_pack_counting"
+    },
+    {
       "path": "supabase/migrations/20270101101648_players_say_whether_a_listing_is_right.sql",
       "sha256": "db0b5ee2271ca3b9aabfb37c0a0fafef3abd3d007b23537257304feb678801d2",
       "installedVersion": "20270101101648",
