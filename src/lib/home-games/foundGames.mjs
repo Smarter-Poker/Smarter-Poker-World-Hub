@@ -276,12 +276,17 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
       .eq('pnm_game_contacts.organizer', organizer).in('status', ['published', 'review']).gt('expires_at', stamp).limit(1000);
     if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
     const alive = data.filter((game) => onSchedule(nights, game));
+    const open = new Set(data.filter((game) => !alive.includes(game)).map((game) => game.source_id));
     for (let start = 0; start < alive.length; start += 100) {
       // in-list: bounded to 100 ids
       const batch = alive.slice(start, start + 100);
       const { error: refused } = await db.from('pnm_game_imports').update({ last_seen_at: stamp, expires_at: new Date(now + LIFE).toISOString() })
         .in('id', batch.map((game) => game.id)).in('status', ['published', 'review']);
       if (refused) throw refused;
+      // A page whose every night is confirmed here counts as read, so a site that refuses us is left alone.
+      const { error: unsaved } = await db.from('pnm_game_sources').update({ last_run: stamp, failed: false })
+        .in('id', [...new Set(batch.map((game) => game.source_id))].filter((id) => !open.has(id))).eq('read_by', 'person');
+      if (unsaved) throw unsaved;
     }
     counts.confirmed += alive.length;
   }

@@ -151,13 +151,16 @@ test('a league whose own site refuses a robot is confirmed by the schedule anoth
   }
   const end = '2027-01-31T10:00:00.000Z';
   const game = (id, name, over = {}) => ({ id, name: 'No Limit Pub Poker Tour At ' + name, city: 'Boynton Beach', source_id: id, status: 'published', expires_at: end, 'pnm_game_contacts.organizer': 'No Limit Pub Poker Tour', ...over });
-  const db = memory({ pnm_game_imports: [game('on', "Major's Drafthouse, Saturday 7:00 PM"), game('off', "Murphy's Grill, Monday 7:00 PM"), game('gone', "Major's Drafthouse, Saturday 7:00 PM", { status: 'suppressed' }), game('other', "Major's Drafthouse, Saturday 7:00 PM", { 'pnm_game_contacts.organizer': 'Another League' })] });
+  const old = '2026-12-01T00:00:00.000Z';
+  const db = memory({ pnm_game_sources: ['on', 'off', 'page'].map((id) => ({ id, read_by: 'person', last_run: old, failed: true })), pnm_game_imports: [game('on', "Major's Drafthouse, Saturday 7:00 PM"), game('off', "Murphy's Grill, Monday 7:00 PM"), game('gone', "Major's Drafthouse, Saturday 7:00 PM", { status: 'suppressed' }), game('other', "Major's Drafthouse, Saturday 7:00 PM", { 'pnm_game_contacts.organizer': 'Another League' }),
+    game('p1', "Night Owl, Saturday 7:30 PM", { source_id: 'page' }), game('p2', "Murphy's Grill, Monday 7:00 PM", { source_id: 'page' })] });
   const schedules = { 'No Limit Pub Poker Tour': ['https://s.example/a', 'https://s.example/down'] };
   const later = NOW.getTime() + 86400000;
   const counts = await confirmLeagueNights(db, { now: later, schedules, read: async ({ url }) => { if (url.endsWith('down')) throw Error('refused'); return html; } });
-  assert.deepEqual(counts, { confirmed: 1, unread: 1 });
-  assert.deepEqual(db.tables.pnm_game_imports.map((row) => row.expires_at === end), [false, true, true, true], 'only a printed night is kept; nothing is revived, ended or taken from another league');
+  assert.deepEqual(counts, { confirmed: 2, unread: 1 });
+  assert.deepEqual(db.tables.pnm_game_imports.map((row) => row.expires_at === end), [false, true, true, true, false, true], 'only a printed night is kept; nothing is revived, ended or taken from another league');
   assert.equal(db.tables.pnm_game_imports[0].expires_at, '2027-02-01T12:00:00.000Z');
+  assert.deepEqual(db.tables.pnm_game_sources.map((row) => row.last_run === old), [false, true, true], 'a page is opened again while any of its nights is unconfirmed');
   for (const pages of Object.values(LEAGUE_SCHEDULES)) for (const url of pages) assert.match(url, /^https:\/\/barpokeropen\.com\/leagues\/[a-z0-9/-]+$/);
   assert.match(read('pages/api/internal/pnm-integrity-refresh.js'), /confirmLeagueNights\(getSupabase\(\)\)[\s\S]*recheckFoundGames\(getSupabase\(\)\)/);
 });
