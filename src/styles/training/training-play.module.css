@@ -5,7 +5,7 @@
    Rims come from the shared chrome border-image classes in
    styles/smarterdesign.css (.sd-panel, .sd-metric, .sd-button); this module
    owns layout, type and data surfaces. Text: white, silver, ice, cyan;
-   semantic green/red only for real results and errors. */
+   semantic success ink/red only for real results and errors. */
 
 .shell {
   min-height: 100dvh;
@@ -96,7 +96,7 @@
 
 .ice { color: var(--sd-ice, #86daff) !important; }
 .white { color: var(--sd-text, #f2f7ff) !important; }
-.up { color: #5ee08a !important; }
+.up { color: #5b9dff !important; }
 .down { color: #ff7a86 !important; }
 
 .note {
@@ -198,7 +198,7 @@
 }
 
 .metricValue[data-tone='ice'] { color: var(--sd-ice, #86daff) !important; }
-.metricValue[data-tone='up'] { color: #5ee08a !important; }
+.metricValue[data-tone='up'] { color: #5b9dff !important; }
 .metricValue[data-tone='down'] { color: #ff7a86 !important; }
 
 /* ── Controls ───────────────────────────────────────────────────────── */
@@ -494,7 +494,7 @@
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
 }
 
-.zoneSwatch[data-zone='green'] { background: #3fcf7a; }
+.zoneSwatch[data-zone='green'] { background: #2abfff; }
 .zoneSwatch[data-zone='yellow'] { background: #e6c440; }
 .zoneSwatch[data-zone='orange'] { background: #ee8a3a; }
 .zoneSwatch[data-zone='red'] { background: #ff5f6d; }

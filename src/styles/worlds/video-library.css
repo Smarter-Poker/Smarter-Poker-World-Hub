@@ -25,7 +25,7 @@
     --vl-muted: #aaaaaa;
     --vl-silver: #c7ccd3;
     --vl-blue: #45adff;
-    --vl-teal: #2dd4bf;
+    --vl-teal: #38bdf8;
     --vl-error: #ff8a95;
     --vl-font: var(--font-inter, Inter), Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
@@ -1104,7 +1104,7 @@
 }
 
 .vl-hud .vl-train-spot-button {
-    background: rgb(45 212 191 / 14%);
+    background: rgb(56 189 248 / 14%);
     color: var(--vl-teal);
 }
 
@@ -2339,7 +2339,7 @@
 }
 .vl-study-readout > span { color: #dbe7f1; font: 600 14px/1.2 Inter, Arial, sans-serif; }
 .vl-study-status .vl-study-readout .vl-study-streak-value { margin: 0; color: #c0e7ff; font: 700 clamp(22px, 6vw, 30px)/1.1 Inter, Arial, sans-serif; }
-.vl-study-readout.is-done .vl-study-streak-value { color: #4ade80; }
+.vl-study-readout.is-done .vl-study-streak-value { color: #7dd3fc; }
 
 /* Section titles. */
 .vl-live-heading h2, .vl-shelf-header h2 { font: 700 clamp(20px, 5vw, 24px)/1.15 'Roboto Condensed', Inter, Arial, sans-serif; letter-spacing: .02em; }

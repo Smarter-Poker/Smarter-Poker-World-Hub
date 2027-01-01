@@ -1073,7 +1073,7 @@ export default function CommanderLayout({ children, title }) {
               {/* Dynamic Club Page Link */}
               <button
                 className="cmd-menu-item"
-                style={{ color: clubPageId ? '#1981EC' : '#31A24C', fontWeight: 600 }}
+                style={{ color: clubPageId ? '#1981EC' : '#F4F8FF', fontWeight: 600 }}
                 onClick={() => {
                   setMenuOpen(false);
                   if (clubPageId) {
@@ -1156,7 +1156,7 @@ export default function CommanderLayout({ children, title }) {
               border: '2px solid rgba(255,255,255,0.12)'
             }}>
               {/* Header icon */}
-              <div style={{ width: 56, height: 56, borderRadius: 14, background: 'linear-gradient(135deg, #1981EC, #42B72A)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+              <div style={{ width: 56, height: 56, borderRadius: 14, background: 'linear-gradient(135deg, #1981EC, #1D9BF0)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2">
                   <rect x="2" y="3" width="20" height="18" rx="2" />
                   <path d="M8 21V3" />
