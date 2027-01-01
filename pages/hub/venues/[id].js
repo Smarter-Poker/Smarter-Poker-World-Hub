@@ -1315,6 +1315,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // has finished loading and found nothing is ever listed as unavailable.
   const [quietWidgets, setQuietWidgets] = useState({});
   const [reviewOpenRequest, setReviewOpenRequest] = useState(0);
+  const [mapMark, mapNear] = useNearBelow(false, '600px 0px');
   const [lowerMark, lowerNear] = useNearBelow(Boolean(action || tab || reviewOpenRequest));
   const markQuietWidget = useCallback(function (key, value) {
     setQuietWidgets(function (prev) {
@@ -1960,7 +1961,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // map. Waiting for an unrelated route to populate window.L left direct
   // venue-profile loads with an empty map forever.
   useEffect(function () {
-    if (typeof window === 'undefined') return undefined;
+    if (typeof window === 'undefined' || !mapNear) return undefined;
     var cancelled = false;
     setMapReady(false);
     setMapError('');
@@ -1973,7 +1974,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         if (!cancelled) setMapError('The map engine could not be loaded. Directions remain available.');
       });
     return function () { cancelled = true; };
-  }, [mapLoadAttempt]);
+  }, [mapLoadAttempt, mapNear]);
 
   // Initialize venue map once Leaflet is ready and venue loaded
   useEffect(function () {
@@ -3361,7 +3362,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* MAP & DIRECTIONS SECTION                     */}
             {/* ============================================ */}
             {Boolean(toLeafletLatLng(venue.latitude, venue.longitude)) && !locationConflict && (
-              <section className="map-section">
+              <section className="map-section" ref={mapMark}>
                 <h2 className="section-title">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
                     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
