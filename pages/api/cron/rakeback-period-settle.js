@@ -296,9 +296,29 @@ async function handler(req, res) {
     const newestWeek = new Date(started - CLOSE_MAY_STILL_BE_PAYING_DAYS * 86400000)
       .toISOString()
       .slice(0, 10);
-    const leftToTheClose = rows.filter(
-      (r) => closeIsPaying.has(r.club_id) && r.period_end >= newestWeek
-    ).length;
+    // Read again, never taken from the opening list: the close may have paid those
+    // periods since, and subtracting them anyway would hide an older unpaid week.
+    let leftToTheClose = 0;
+    if (closeIsPaying.size > 0) {
+      const { count, error } = await admin
+        .from('rakeback_periods')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending')
+        .in('club_id', [...closeIsPaying])
+        .gte('period_end', newestWeek)
+        .lt('period_end', today);
+      if (error) {
+        return res.status(500).json({
+          status: 'failed',
+          stage: 'read_left_to_close',
+          periods_settled: periodsSettled,
+          failures,
+          error: error.message,
+          duration_ms: Date.now() - started,
+        });
+      }
+      leftToTheClose = count ?? 0;
+    }
     const actionable = remaining > blockedOnFunding + leftToTheClose;
     const status = failures.length > 0 || actionable ? 500 : 200;
 

@@ -26,13 +26,20 @@ async function run({ rows, settle = () => ({ success: true }), query = {}, faili
       const answer = () => {
         if (failing === (countOnly ? 'count' : table)) return { data: null, count: null, error: { message: 'unreadable' } };
         if (table === 'clubs') return { data: [{ id: UNION }], error: null };
-        const due = pending.filter((r) => r.period_end < filters.period_end);
+        const due = pending.filter(
+          (r) =>
+            r.period_end < filters.period_end &&
+            (!filters.from || r.period_end >= filters.from) &&
+            (!filters.clubs || filters.clubs.includes(r.club_id))
+        );
         return countOnly ? { count: due.length, error: null } : { data: due, error: null };
       };
       const chain = {
         select(_columns, options) { countOnly = Boolean(options?.head); return chain; },
         eq() { return chain; },
         lt(column, value) { filters[column] = value; return chain; },
+        gte(_column, value) { filters.from = value; return chain; },
+        in(_column, values) { filters.clubs = values; return chain; },
         order() { return chain; },
         range() { return chain; },
         then(resolve, reject) { return Promise.resolve(answer()).then(resolve, reject); },
@@ -42,7 +49,7 @@ async function run({ rows, settle = () => ({ success: true }), query = {}, faili
     async rpc(name, { p_club_id: clubId }) {
       assert.equal(name, 'settle_club_rakeback');
       settled.push(clubId);
-      const data = settle(clubId);
+      const data = settle(clubId, pending);
       if (data.success && !data.skipped) {
         const before = pending.length;
         for (let i = pending.length - 1; i >= 0; i -= 1) if (pending[i].club_id === clubId) pending.splice(i, 1);
@@ -149,4 +156,18 @@ test('a skip for any other reason, or a refusal, still fails', async () => {
   ]) {
     assert.equal((await run({ rows, settle })).code, 500);
   }
+});
+
+test('periods the close paid while this job ran never hide an older unpaid week', async () => {
+  const fresh = { club_id: CLUB, rakeback_amount: 5, period_end: daysAgo(1) };
+  const { code, body } = await run({
+    rows: [{ club_id: CLUB, rakeback_amount: 5, period_end: daysAgo(8) }, { ...fresh }, { ...fresh }],
+    settle: (_clubId, pending) => {
+      pending.splice(1);
+      return closeIsRunning();
+    },
+  });
+  assert.equal(body.periods_remaining, 1);
+  assert.equal(body.left_to_weekly_close, 0);
+  assert.equal(code, 500);
 });
