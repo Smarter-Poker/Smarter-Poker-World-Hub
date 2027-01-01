@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const places = ['pages/hub/venues', 'pages/hub/poker-near-me', 'pages/hub/home-games', 'pages/hub/home-games.js', 'pages/home-game', 'pages/hub/tours', 'pages/hub/series',
@@ -28,7 +28,12 @@ function greens(source) {
 test('no green is written on a Poker Near Me or Home Games surface', () => {
   const list = places.filter((path) => existsSync(join(root, path))).flatMap(files);
   assert.ok(list.length > 100, 'the scan found its files');
-  assert.deepEqual(list.flatMap((path) => greens(readFileSync(join(root, path), 'utf8')).map((value) => `${path}: ${value}`)), []);
+  // These pages also draw pieces kept elsewhere; the first scan missed five.
+  const drawn = list.flatMap((path) => [...readFileSync(join(root, path), 'utf8').matchAll(/(?:from|import\()\s*['"](\.[^'"]+)['"]/g)]
+    .map((m) => relative(root, resolve(root, dirname(path), m[1]))).filter((path) => path.startsWith('src/components/')))
+    .flatMap((path) => ['', '.jsx', '.js', '.mjs'].map((end) => path + end)).filter((path) => /\.(jsx?|mjs|css)$/.test(path) && existsSync(join(root, path)));
+  assert.ok(drawn.includes('src/components/growth/ReverseDemandClaimBanner.jsx'), 'borrowed pieces are followed');
+  assert.deepEqual([...new Set([...list, ...drawn])].flatMap((path) => greens(readFileSync(join(root, path), 'utf8')).map((value) => `${path}: ${value}`)), []);
 });
 
 test('the scan sees green in every form and leaves blue, red and white alone', () => {
@@ -38,7 +43,7 @@ test('the scan sees green in every form and leaves blue, red and white alone', (
 
 test('dark words never sit on the filled blue', () => {
   const dark = /(?<![-\w])color:\s*['"]?#(?:0[0-9a-f]){1,3}/i;
-  const list = files('src/components/poker-near-me').filter((path) => path.endsWith('.jsx'));
+  const list = [...files('src/components/poker-near-me'), ...files('src/components/growth')].filter((path) => path.endsWith('.jsx'));
   assert.deepEqual(list.flatMap((path) => [...readFileSync(join(root, path), 'utf8').matchAll(/style=\{\{([^{}]*)\}\}/g)]
     .filter((m) => /background(?:Color)?:\s*['"]#0369a1/.test(m[1]) && dark.test(m[1])).map((m) => `${path}: ${m[1].trim().slice(0, 80)}`)), []);
 });

@@ -240,8 +240,8 @@ export default function ActiveWaitlistPill() {
               width: 9,
               height: 9,
               borderRadius: '50%',
-              background: '#22C55E',
-              boxShadow: '0 0 8px rgba(34, 197, 94, 0.85)',
+              background: '#0369a1',
+              boxShadow: '0 0 8px rgba(56, 189, 248, 0.85)',
               flexShrink: 0,
             }}
           />
@@ -286,7 +286,7 @@ export default function ActiveWaitlistPill() {
       {expanded && (
         <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid #334155', paddingTop: 10 }}>
           {notice && (
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#34D399', padding: '6px 8px', borderRadius: 8, background: 'rgba(16, 185, 129, 0.14)' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#7dd3fc', padding: '6px 8px', borderRadius: 8, background: 'rgba(56, 189, 248, 0.14)' }}>
               {notice}
             </div>
           )}
@@ -331,9 +331,9 @@ export default function ActiveWaitlistPill() {
                     style={{
                       padding: '5px 9px',
                       borderRadius: 7,
-                      border: '1px solid #22C55E',
-                      background: 'rgba(34, 197, 94, 0.16)',
-                      color: '#34D399',
+                      border: '1px solid #7dd3fc',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      color: '#7dd3fc',
                       fontSize: 11,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -425,7 +425,7 @@ export default function ActiveWaitlistPill() {
                 borderRadius: 8,
                 border: '1px solid #334155',
                 background: '#1E293B',
-                color: '#34D399',
+                color: '#7dd3fc',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -479,7 +479,7 @@ export default function ActiveWaitlistPill() {
                   borderRadius: 8,
                   border: '1px solid #334155',
                   background: '#1E293B',
-                  color: '#34D399',
+                  color: '#7dd3fc',
                   fontSize: 11,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -567,7 +567,7 @@ export default function ActiveWaitlistPill() {
                   padding: '5px 10px',
                   borderRadius: 6,
                   border: 'none',
-                  background: '#16A34A',
+                  background: '#0369a1',
                   color: '#FFFFFF',
                   fontSize: 11,
                   fontWeight: 700,
