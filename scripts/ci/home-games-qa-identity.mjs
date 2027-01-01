@@ -328,6 +328,46 @@ export async function setupHomeGamesQa({ admin, anon, createClient }) {
   };
 }
 
+/**
+ * The owner's test clubs stay out of sight. One was hidden as a room on 2026-12-31 while
+ * its home game, a second record, stayed public and was offered as a Chicago cash game.
+ */
+export async function findPublicTestClubs(admin) {
+  const { data: rooms, error } = await admin.from('poker_venues').select('home_group_id').eq('source', 'commander_owner_test').not('home_group_id', 'is', null).limit(100);
+  if (error) throw new Error(`the test clubs could not be read: ${error.message}`);
+  if (!rooms.length) return [];
+  // in-list: bounded to the 100 rooms read above
+  const { data: groups, error: unread } = await admin.from('commander_home_groups').select('name').in('id', rooms.map((room) => room.home_group_id)).eq('is_private', false).eq('is_active', true);
+  if (unread) throw new Error(`the test clubs could not be read: ${unread.message}`);
+  return groups.map((group) => group.name);
+}
+
+const DAY = 86400000;
+/**
+ * Why the public poker nights players browse are in trouble, or null. Every listing ends on
+ * its own date unless a daily job confirms it, so a job that quietly stops empties the
+ * directory a month later with no error anywhere (found 2027-01-01).
+ */
+export async function findPublicGameTrouble(admin, now = Date.now()) {
+  const count = async (rule) => {
+    const { count: n, error } = await rule(admin.from('pnm_game_imports').select('id', { count: 'exact', head: true }).eq('status', 'published'));
+    if (error || !Number.isInteger(n)) throw new Error(`the public poker nights could not be counted: ${error?.message || 'no answer'}`);
+    return n;
+  };
+  const at = (days) => new Date(now + days * DAY).toISOString();
+  const [listed, lost, ending, confirmed] = await Promise.all([
+    count((q) => q.gt('expires_at', at(0))),
+    count((q) => q.lte('expires_at', at(0)).gt('expires_at', at(-14))),
+    count((q) => q.gt('expires_at', at(0)).lte('expires_at', at(7))),
+    count((q) => q.gt('last_seen_at', at(-4))),
+  ]);
+  if (listed < 100) return `only ${listed} public poker nights are listed`;
+  if (lost > listed / 4) return `${lost} public poker nights left the directory in 14 days and ${listed} are left`;
+  if (ending > listed / 3) return `${ending} of ${listed} public poker nights end within 7 days unless they are confirmed`;
+  if (!confirmed) return 'no public poker night was confirmed in 4 days: the daily schedule check is not working';
+  return null;
+}
+
 /** Plays the notices the database sends on a schedule, for this pair only. Every row is undone. */
 export async function runHostLoopCanary(admin) {
   const ids = {};
@@ -364,7 +404,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       }
       console.log(JSON.stringify(receipt));
     } else if (command === 'host-loop-canary') {
-      const report = await runHostLoopCanary(admin).catch((error) => ({ ok: false, failure: error.message }));
+      const check = async () => {
+        const shown = await findPublicTestClubs(admin);
+        const trouble = await findPublicGameTrouble(admin);
+        if (trouble) return { ok: false, failure: trouble };
+        return shown.length ? { ok: false, failure: `a test club is public: ${shown.join(', ')}` } : runHostLoopCanary(admin);
+      };
+      const report = await check().catch((error) => ({ ok: false, failure: error.message }));
       // The alert step reads this file; the passing game night is kept as it is.
       if (!report.ok && env.HOME_GAMES_LIVE_REPORT) fs.writeFileSync(env.HOME_GAMES_LIVE_REPORT, JSON.stringify(report, null, 2));
       assert.ok(report.ok, report.failure);

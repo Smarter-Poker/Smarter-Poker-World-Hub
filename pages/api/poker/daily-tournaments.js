@@ -31,6 +31,7 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import {
   combineDailyTournamentQueryResults,
   decodeScrapedTournamentText,
+  plainTournamentName,
   fetchAllRows,
   fetchAllDailyTournamentRows,
   formatStoredTournamentStartTime,
@@ -602,7 +603,7 @@ async function handler(req, res) {
               });
 
               tournaments = clusteredTournaments.map(t => {
-                  const tournamentName = decodeScrapedTournamentText(t.tournament_name);
+                  const tournamentName = plainTournamentName(t.tournament_name);
                   const venueName = decodeScrapedTournamentText(t.venue_name);
                   if (!tournamentName || !venueName) return null;
                   const venueInfo = venueMap.get(t.venue_name?.toLowerCase()) || {};
@@ -614,7 +615,7 @@ async function handler(req, res) {
                       flights: Array.isArray(t.flights)
                           ? t.flights
                               .map(flight => {
-                                  const flightName = decodeScrapedTournamentText(flight.tournament_name);
+                                  const flightName = plainTournamentName(flight.tournament_name);
                                   return flightName ? { ...flight, tournament_name: flightName } : null;
                               })
                               .filter(Boolean)

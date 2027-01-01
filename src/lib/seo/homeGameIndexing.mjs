@@ -9,9 +9,11 @@
  * asks to be indexed only when it lists at least one public game, and never
  * while the directory could not be read.
  *
+ * League nights, lodge games and senior tables count (2027-01-01).
+ *
  * Pure: no imports.
  */
-export function isHomeGameStatePageIndexable({ games = [], directoryUnavailable = false } = {}) {
+export function isHomeGameStatePageIndexable({ games = [], publicCount = 0, directoryUnavailable = false } = {}) {
   if (directoryUnavailable) return false;
-  return Array.isArray(games) && games.length > 0;
+  return (Array.isArray(games) && games.length > 0) || publicCount > 0;
 }

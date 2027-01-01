@@ -35,7 +35,7 @@ export default function ClubArenaWorkspace({ clubs, open, clubId, folder, onEnte
                     style={{ ...button, width: '100%', marginTop: 5 }}>
                     {clubs.map(c => {
                         const count = (effectiveClubUnread[c.id]?.messages || 0) + (effectiveClubUnread[c.id]?.invoices || 0) + (effectiveClubNoticeUnread[c.id] || 0);
-                        return <option key={c.id} value={c.id}>{c.name}{count > 0 ? ` (${count} Unread)` : ''}</option>;
+                        return <option key={c.id} value={c.id}>{c.name}{c.closed ? ' (Closed)' : ''}{count > 0 ? ` (${count} Unread)` : ''}</option>;
                     })}
                 </select>
             </label>

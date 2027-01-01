@@ -96,7 +96,7 @@ try {
         let is_flagged = false;
         let flag_reason = null;
 
-        if (cleanReviewText && process.env.XAI_API_KEY) {
+        if (cleanReviewText) {
            const moderationAllowed = await durableRateLimitAllows(getSupabase(), {
              key: `review-moderation-model:day:${user_id}`,
              max: REVIEW_MODERATION_DAILY_MAX,
@@ -106,7 +106,7 @@ try {
              res.setHeader('Retry-After', '86400');
              return res.status(429).json({ success: false, error: 'Too many reviews today, please try again tomorrow' });
            }
-           ({ is_flagged, flag_reason } = await moderateReviewText(getGrokClient(), cleanReviewText));
+           ({ is_flagged, flag_reason } = await moderateReviewText(process.env.XAI_API_KEY ? getGrokClient() : null, cleanReviewText));
         }
 
         // Check if user is a verified player — bankroll_sessions OR user_venue_checkins
@@ -228,7 +228,7 @@ try {
           console.warn('[Reviews] trust_score recalc failed (non-fatal):', rpcErr.message);
         }
 
-        return res.status(201).json({ success: true, review: data });
+        return res.status(201).json({ success: true, review: data, held: is_flagged });
       }
 
       // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

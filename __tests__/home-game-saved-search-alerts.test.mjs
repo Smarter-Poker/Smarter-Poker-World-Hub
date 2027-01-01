@@ -298,7 +298,7 @@ test('the sweep rides the existing minute dispatcher, isolated, with no schedule
   const dispatch = read('pages/api/cron/push-dispatch.js');
   assert.match(dispatch, /import \{ sweepSavedSearchAlerts \} from '\.\.\/\.\.\/\.\.\/src\/lib\/home-games\/savedSearchAlerts\.mjs';/);
   assert.match(dispatch, /sweepSavedSearchAlerts\(supabase\)\.catch\(\(\) => \(\{ failed: 1 \}\)\)/, 'a rejection can never reach the dispatcher');
-  assert.match(dispatch, /\[stats\.homeEmails, stats\.joinEmails, stats\.homeSavedSearches, stats\.hostNotices\] = await Promise\.all\(\[/);
+  assert.match(dispatch, /\[stats\.homeEmails, stats\.joinEmails, stats\.homeSavedSearches, stats\.hostNotices, stats\.savedPokerNights\] = await Promise\.all\(\[/);
   const sweepSource = read('src/lib/home-games/savedSearchAlerts.mjs');
   assert.doesNotMatch(sweepSource, /\bfetch\s*\(|https?:\/\//, 'the server never calls its own HTTP endpoint');
   assert.match(sweepSource, /import \{ discoverHomeGames \} from '\.\/discoverServer\.mjs';/);

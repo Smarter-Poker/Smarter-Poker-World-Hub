@@ -439,6 +439,7 @@ test('a venue calendar only serves published dates in the venue’s local window
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+    '../../../src/lib/poker-near-me/dailyTournamentData.mjs': await import('../src/lib/poker-near-me/dailyTournamentData.mjs'),
     '../../../src/lib/poker-near-me/httpCache.mjs': httpCache,
   };
   const api = await compiled('pages/api/poker/venue-tournament-calendar.js', deps);

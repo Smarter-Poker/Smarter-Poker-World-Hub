@@ -1,6 +1,6 @@
 import { roomLogo } from '../../../src/lib/poker-near-me/roomLogo.mjs';
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
+import { areaName, manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import { localRows, localEvents, localTours, discardDeniedGps, savedDiscovery } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
@@ -47,6 +47,7 @@ import {
   addSearchHistory as addSearchHistoryToDb,
   getSearchHistory as getSearchHistoryFromDb,
 } from '../../../src/services/pokerNearMeSearchHistory';
+import { HowDidItGo } from '../../../src/components/poker-near-me/TournamentTogether';
 import PlayerPlanningPanel from '../../../src/components/poker-near-me/PlayerPlanningPanel';
 import { getAuthUser } from '../../../src/lib/authUtils';
 import { eventBus, busEmit, EventType } from '../../../src/engine/EventBus';
@@ -1221,7 +1222,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     plo: false,
     lowStakes: false,
     age18: false,
-    topRated: false,
+    gamesNow: false,
+    enterToday: false,
   });
   const mapFiltersPersistSkipRef = useRef(true);
   useEffect(() => {
@@ -1635,7 +1637,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     setGpsError(null);
     setUserLocation(point);
     setFilters(prev => ({...prev,radius:point.radius}));
-    setGpsLocationLabel(point.label);
+    setGpsLocationLabel(areaName(point));
     setHasSearched(true);
   }, filters.radius);
   useEffect(() => {
@@ -1652,7 +1654,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         const area = manualArea();
         gpsStateRef.current = area.state || '';
         setUserLocation(scope);
-        setGpsLocationLabel(area.label);
+        setGpsLocationLabel(areaName(area));
         setHasSearched(true);
       }
       return;
@@ -3325,7 +3327,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   }, [travel]);
 
   const clearFilters = useCallback(() => {
-    setMapFilters({ cashGames: false, tournaments: false, openNow: false, is24Hours: false, plo: false, lowStakes: false, age18: false, topRated: false });
+    setMapFilters({ cashGames: false, tournaments: false, openNow: false, is24Hours: false, plo: false, lowStakes: false, age18: false, gamesNow: false, enterToday: false });
     setSelectedCity(null);
     setUserLocation(null);
     setGpsLocationLabel(null);
@@ -3452,7 +3454,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           <h2 id="pnm-section-live-title" className="pnm-section__title">Cash Games Near Me</h2>
           <p className="pnm-section__hint">
             {liveDataMode === 'estimated' || liveDataMode === 'mixed'
-              ? 'Estimated Counts Use Qualified Saved Observations, Not A Current Live Report.'
+              ? 'About How Many Tables Are Going, From Each Room\u2019s Usual Games, Hours And Day.'
               : liveDataMode === 'catalog'
                 ? 'Listed Games Are Available, But Current Table Counts Are Unknown.'
               : 'Table Counts Come From The Live Games Feed.'}
@@ -3534,6 +3536,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       {preferenceError && <p role="alert" className="pnm-section__hint">{preferenceError}</p>}
       <LazyPanel eager={leadingPrimary === 'saved'} minHeight={260}>
         <TabErrorBoundary>
+          <HowDidItGo />
           <PlayerPlanningPanel userId={userId} />
           <FavoritesTabPanel
             allVenuesForMap={allVenuesForMap}
@@ -4139,7 +4142,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                 liveFavs.length === 1
                   ? `${liveFavs[0].name}: ${cashGameCountLabel(liveFavs[0].live_data)}`
                   : estimatedFavorites.length > 0
-                    ? `${liveFavs.length} Favorites Have Cash-Game Activity Estimates`
+                    ? `${liveFavs.length} Of Your Rooms Usually Have Games Going Now`
                     : `${liveFavs.length} Of Your Favorites Have Live Tables Running!`;
               return (
                 <FavLiveToast
@@ -4430,6 +4433,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               )}
 
               {serverTabContent.kind === 'directory' && initialVenues.length > 0 && (
+                <details className="pnm-about">
+                <summary>Featured Poker Rooms</summary>
                 <section className="pnm-ssr-directory" aria-labelledby="pnm-ssr-directory-title">
                   <div className="pnm-ssr-directory-heading">
                     <div>
@@ -4463,6 +4468,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     ))}
                   </div>
                 </section>
+                </details>
               )}
 
             {/* WHAT THIS TAB IS (AEO phase 3, 2026-09-19).
@@ -4483,7 +4489,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             </div>
 
             {HUB_PAGE_SUMMARIES[`pnm-${canonicalSlug}`] && (
-              <HubPageSummary page={`pnm-${canonicalSlug}`} />
+              <details className="pnm-about">
+                <summary>About This Page</summary>
+                <HubPageSummary page={`pnm-${canonicalSlug}`} />
+              </details>
             )}
           </div>
         </PullToRefresh>

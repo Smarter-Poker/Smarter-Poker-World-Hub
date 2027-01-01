@@ -16,6 +16,7 @@ import { locationQuery, localRows } from '../../../src/lib/poker-near-me/localDi
  *   featured   - if 'true', only featured venues
  */
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
+import { addDaysToIsoDate, venueTodayIso, weekdayOfIsoDate } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 import { venueDisplayName } from '../../../src/lib/poker-near-me/venueDisplayName.mjs';
 import { normalizeUsStateCode } from '../../../src/lib/poker-near-me/constants.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -48,8 +49,8 @@ import { PUBLIC_VENUE_SELECT, projectPublicVenueRow } from '../../../src/lib/pok
 import { withholdBorrowedContacts } from '../../../src/lib/poker-near-me/sharedContactGuard.mjs';
 import { clubTournamentCountFilter } from '../../../src/lib/poker-near-me/clubTournamentCounts.mjs';
 import { venueCacheControl } from '../../../src/lib/poker-near-me/venueApiCache.mjs';
-import { listedRoomTotal, matchesScheduleDay, uniqueScheduleEntries } from '../../../src/lib/poker-near-me/venueListing.mjs';
-import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { listedRoomTotal, scheduleOn } from '../../../src/lib/poker-near-me/venueListing.mjs';
+import { plainTournamentName, groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { fetchLiveSummariesForVenues } from '../../../src/lib/social/clubLiveSnapshot.mjs';
 import { resolvePokerSearchQuery } from '../../../src/lib/poker-near-me/searchIntelligence.mjs';
@@ -1938,7 +1939,7 @@ export default async function handler(req, res) {
                           ? getSupabase()
                               .from('venue_daily_tournaments')
                               // Include all display and structure fields for today_tournaments and next_tournaments
-                              .select('venue_id, venue_name, day_of_week, start_time, buy_in, tournament_name, starting_stack, guaranteed, game_type, format, level_duration_minutes, late_registration, rebuy_addon, bounty_amount, structure_sheet_url, source_url')
+                              .select('venue_id, venue_name, day_of_week, event_date, flags, start_time, buy_in, tournament_name, starting_stack, guaranteed, game_type, format, level_duration_minutes, late_registration, rebuy_addon, bounty_amount, structure_sheet_url, source_url')
                               .in('venue_id', charityIds)
                               .eq('is_active', true)
                               .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
@@ -1947,7 +1948,7 @@ export default async function handler(req, res) {
                       charityNames.length > 0
                           ? getSupabase()
                               .from('venue_daily_tournaments')
-                              .select('venue_id, venue_name, day_of_week, start_time, buy_in, tournament_name, starting_stack, guaranteed, game_type, format, level_duration_minutes, late_registration, rebuy_addon, bounty_amount, structure_sheet_url, source_url')
+                              .select('venue_id, venue_name, day_of_week, event_date, flags, start_time, buy_in, tournament_name, starting_stack, guaranteed, game_type, format, level_duration_minutes, late_registration, rebuy_addon, bounty_amount, structure_sheet_url, source_url')
                               .is('venue_id', null)
                               .in('venue_name', charityNames)
                               .eq('is_active', true)
@@ -1969,19 +1970,8 @@ export default async function handler(req, res) {
                   const upcomingTours = [...(idResult.data || []), ...nameRows];
                       
                   if (upcomingTours && upcomingTours.length > 0) {
-                      const localCurrentTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-                      const todayIdx = new Date(localCurrentTime).getDay();
-                      const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-                      const todayStr = DAYS[todayIdx];
-                      
                       const toursByVenue = {};
-                      // Sort by start_time ascending so earliest tournament wins on .find()
-                      const sorted = [...upcomingTours].sort((a, b) => {
-                          const ta = a.start_time || '';
-                          const tb = b.start_time || '';
-                          return ta.localeCompare(tb);
-                      });
-                      sorted.forEach(t => {
+                      upcomingTours.forEach(t => {
                           const key = t.venue_id || t.venue_name;
                           if (!toursByVenue[key]) toursByVenue[key] = [];
                           toursByVenue[key].push(t);
@@ -2009,7 +1999,8 @@ export default async function handler(req, res) {
                           };
                           
                           // Collect ALL tournaments for today (not just the first)
-                          const todayTours = hasTours.filter(t => String(t.day_of_week || '').toLowerCase() === todayStr);
+                          const today = venueTodayIso(v);
+                          const todayTours = scheduleOn(hasTours, today);
                           if (todayTours.length > 0) {
                               v.is_today = true;
                               v.next_event = null;
@@ -2019,7 +2010,7 @@ export default async function handler(req, res) {
                               v.today_event = {
                                   start_time: todayTour.start_time || (v.today_event?.door_open_time) || null,
                                   door_open_time: v.today_event?.door_open_time || null,
-                                  tournament_name: todayTour.tournament_name || todayTour.name || null,
+                                  tournament_name: plainTournamentName(todayTour.tournament_name || todayTour.name) || null,
                                   buy_in: resolveBuyIn(todayTour) ?? (v.today_event?.buy_in || null),
                                   location: v.today_event?.location || v.city || 'Local Area',
                                   address: v.address || null,
@@ -2030,7 +2021,7 @@ export default async function handler(req, res) {
                               v.today_tournaments_count = todayTours.length;
                               v.today_tournaments = todayTours.slice(0, 10).map(t => ({
                                   start_time: t.start_time || null,
-                                  tournament_name: t.tournament_name || t.name || null,
+                                  tournament_name: plainTournamentName(t.tournament_name || t.name) || null,
                                   buy_in: resolveBuyIn(t),
                                   guaranteed: t.guaranteed > 0 ? t.guaranteed : null,
                                   game_type: t.game_type || null,
@@ -2048,9 +2039,7 @@ export default async function handler(req, res) {
                               v.has_tournaments = true;
                               // Find closest next day — collect ALL tournaments for that day
                               for (let i = 1; i <= 7; i++) {
-                                  const nextIdx = (todayIdx + i) % 7;
-                                  const nextDayStr = DAYS[nextIdx];
-                                  const nextDayTours = hasTours.filter(t => String(t.day_of_week || '').toLowerCase() === nextDayStr);
+                                  const nextDayTours = scheduleOn(hasTours, addDaysToIsoDate(today, i));
                                   if (nextDayTours.length > 0) {
                                       const nextTour = nextDayTours[0];
                                       v.next_event = {
@@ -2058,7 +2047,7 @@ export default async function handler(req, res) {
                                           days_away: i,
                                           start_time: nextTour.start_time || (v.next_event?.door_open_time) || null,
                                           door_open_time: v.next_event?.door_open_time || null,
-                                          tournament_name: nextTour.tournament_name || nextTour.name || null,
+                                          tournament_name: plainTournamentName(nextTour.tournament_name || nextTour.name) || null,
                                           buy_in: resolveBuyIn(nextTour),
                                           location: v.next_event?.location || v.city || 'Local Area',
                                           address: v.address || null,
@@ -2069,7 +2058,7 @@ export default async function handler(req, res) {
                                       v.next_tournaments_count = nextDayTours.length;
                                       v.next_tournaments = nextDayTours.slice(0, 10).map(t => ({
                                           start_time: t.start_time || null,
-                                          tournament_name: t.tournament_name || t.name || null,
+                                          tournament_name: plainTournamentName(t.tournament_name || t.name) || null,
                                           buy_in: resolveBuyIn(t),
                                           guaranteed: t.guaranteed > 0 ? t.guaranteed : null,
                                           game_type: t.game_type || null,
@@ -2104,10 +2093,6 @@ export default async function handler(req, res) {
           );
           if (regularTournamentVenues.length > 0) {
               try {
-                  const localCurrentTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-                  const todayIdx = new Date(localCurrentTime).getDay();
-                  const DAYS_LOWER = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-
                   const regularIds = regularTournamentVenues.map(v => v.id).filter(id => typeof id === 'number');
                   if (regularIds.length > 0) {
                       // Fetch all active tournament rows for these venues in one query
@@ -2126,23 +2111,16 @@ export default async function handler(req, res) {
                           venues.forEach(v => {
                               if (!byVenue[v.id]) return;
                               const tours = byVenue[v.id];
-                              const matchesDay = (t, offset) => {
-                                  const target = new Date(localCurrentTime);
-                                  target.setDate(target.getDate() + offset);
-                                  const date = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
-                                  return matchesScheduleDay(t, { date, dayOfWeek: DAYS_LOWER[(todayIdx + offset) % 7] });
-                              };
-                              // Does THIS venue have any tournament today?
-                              const hasToday = tours.some(t => matchesDay(t, 0));
-                              if (hasToday) {
+                              const today = venueTodayIso(v);
+                              const todayTours = scheduleOn(tours, today);
+                              if (todayTours.length > 0) {
                                   // Already has today's data — inject today_tournaments for the card.
                                   // One entry per tournament: a weekly template and its dated
                                   // projection for today are the same event (L4, 2026-11-29:
                                   // 362 of 607 preview rows were repeats).
-                                  const todayTours = uniqueScheduleEntries(tours.filter(t => matchesDay(t, 0)));
                                   v.daily_tournaments = todayTours.map(t => ({
                                       start_time: t.start_time || null,
-                                      tournament_name: t.tournament_name || null,
+                                      tournament_name: plainTournamentName(t.tournament_name) || null,
                                       buy_in: t.buy_in != null ? t.buy_in : null,
                                       game_type: t.game_type || null,
                                       guaranteed: t.guaranteed || null,
@@ -2150,17 +2128,16 @@ export default async function handler(req, res) {
                               } else {
                                   // No tournament today — find the next scheduled day
                                   for (let i = 1; i <= 7; i++) {
-                                      const nextIdx = (todayIdx + i) % 7;
-                                      const nextDayStr = DAYS_LOWER[nextIdx];
-                                      const nextDayTours = uniqueScheduleEntries(tours.filter(t => matchesDay(t, i)));
+                                      const date = addDaysToIsoDate(today, i);
+                                      const nextDayTours = scheduleOn(tours, date);
                                       if (nextDayTours.length > 0) {
                                           const first = nextDayTours[0];
-                                          const dayLabel = nextDayStr.charAt(0).toUpperCase() + nextDayStr.slice(1);
+                                          const dayLabel = weekdayOfIsoDate(date);
                                           v.next_tournament_preview = {
                                               day: dayLabel,
                                               days_away: i,
                                               start_time: first.start_time || null,
-                                              tournament_name: first.tournament_name || null,
+                                              tournament_name: plainTournamentName(first.tournament_name) || null,
                                               buy_in: first.buy_in != null ? first.buy_in : null,
                                               game_type: first.game_type || null,
                                               guaranteed: first.guaranteed || null,

@@ -1,8 +1,14 @@
 /**
- * Same-day owner alerts when a partner's postbacks stop or a started task is
- * never credited past the expected window. Twin events close the row when the
- * next check finds the problem gone. Delivery uses the operational inbox,
- * which is the existing owner alert path.
+ * Same-day owner alerts when a partner's postbacks stop or a player's
+ * missing-reward claim is never credited past the expected window. Twin events
+ * close the row when the next check finds the problem gone. Delivery uses the
+ * operational inbox, which is the existing owner alert path.
+ *
+ * A START ALONE IS NOT OWED ANYTHING (alert 467016, 2027-01-01). It records that
+ * the player opened the task, not that they finished it. All 14 tasks started
+ * more than seven days earlier were unpaid, so the rule fired for every partner
+ * a week after its first start and could never clear. Starts stay counted on
+ * /admin/micro-task-postback-health and in this alert's payload.
  */
 import { alertEventKey, openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 
@@ -67,7 +73,7 @@ export async function recordPostbackHealthAlerts(health, {
         },
       });
     }
-    if (row.overdueStarts > 0 || row.overdueClaims > 0) {
+    if (row.overdueClaims > 0) {
       firing.push({
         source: POSTBACK_HEALTH_SOURCE,
         alertname: OVERDUE_ALERT,
@@ -79,7 +85,7 @@ export async function recordPostbackHealthAlerts(health, {
           provider: row.provider,
           overdueStarts: row.overdueStarts,
           overdueClaims: row.overdueClaims,
-          summary: `${row.name} has ${row.overdueStarts} starts and ${row.overdueClaims} missing-reward claims past the credit window with no payment.`,
+          summary: `${row.name} has ${row.overdueClaims} missing-reward claims past the credit window with no payment.`,
         },
       });
     }
@@ -149,10 +155,10 @@ export async function recordPostbackHealthAlerts(health, {
         summary: `${row.name} postback rate is back within its recent range`, record, openIds,
       });
     }
-    if (row.overdueStarts === 0 && row.overdueClaims === 0) {
+    if (row.overdueClaims === 0) {
       await closeIfOpen({
         source: POSTBACK_HEALTH_SOURCE, alertname: OVERDUE_ALERT, field: 'provider', value: row.provider,
-        summary: `${row.name} has no starts or claims waiting past the credit window`, record, openIds,
+        summary: `${row.name} has no missing-reward claims waiting past the credit window`, record, openIds,
       });
     }
     if (row.unsettledInbox === 0) {

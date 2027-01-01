@@ -2,6 +2,7 @@
  * TournamentAlerts.jsx — Feature #6: Tournament Alerts Engine
  * Custom notification preferences for tournament matching.
  */
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getRegistration, enablePush as enrollDevice } from '../../lib/push-client';
 import { savedAreas } from '../../lib/poker-near-me/manualOrigin.mjs';
@@ -9,6 +10,7 @@ import { alertDates, loadAlertSchedule } from '../../lib/poker-near-me/alertSche
 import { alertGameMatches, calendarLinkForMatch, upcomingAlertMatches } from '../../lib/poker-near-me/alertWindow.mjs';
 import { milesFrom } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { showTournamentMatch, withinAlertRadius } from '../../lib/poker-near-me/showTournamentMatch.mjs';
+import { rememberAlerts } from '../../lib/poker-near-me/alertPrompt.mjs';
 import { weekdayOfIsoDate } from '../../lib/poker-near-me/pnmToday.mjs';
 import { getAccessToken, getFreshAccessToken } from '../../lib/authUtils';
 import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
@@ -19,8 +21,8 @@ const GAME_TYPES = ['NLH', 'PLO', 'Mixed', 'Omaha Hi-Lo', 'Stud'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CADENCE = {
     earliest: ['Earliest Eligible', 'Next 24 Hours · First Eligible Match · At Most Once Per 24 Hours'],
-    daily: ['Daily', 'Next 24 Hours · From 8 AM · At Most Once Per 24 Hours'],
-    weekly: ['Weekly', 'Next 7 Days · From 8 AM · At Most Once Per 7 Days'],
+    daily: ['Daily', 'Biggest Guarantee In The Next 24 Hours · From 8 AM · At Most Once Per 24 Hours'],
+    weekly: ['Weekly', 'Biggest Guarantee In The Next 7 Days · From 8 AM · At Most Once Per 7 Days'],
 };
 const STORAGE_KEY = 'poker-tournament-alert-prefs';
 const SYNC_DEBOUNCE_MS = 400;
@@ -90,6 +92,7 @@ async function syncPrefsToServer(prefs, authToken, account, action) {
     });
     const json = await response.json();
     if (!response.ok || !json.synced || !json.prefs) throw new Error(json.error || 'Could Not Save Alerts. Please Retry.');
+    if (!action && prefs.enabled) trackPnmAttribution('alert_saved', { surface: 'alerts' });
     return json.prefs;
 }
 
@@ -128,9 +131,10 @@ function matchesTournament(prefs, tournament, userLocation, venueCoords) {
 
 // The alerts players ask for most, each one tap. The rest of the setup stays as it was.
 export const QUICK_ALERTS = [
-    ['Under $200 Near Me', { gameTypes: [], minBuyin: '', maxBuyin: 200, days: [] }],
-    ['PLO Near Me', { gameTypes: ['PLO'], minBuyin: '', maxBuyin: '', days: [] }],
-    ['Weekends Near Me', { gameTypes: [], minBuyin: '', maxBuyin: '', days: ['Fri', 'Sat', 'Sun'] }],
+    ['Under $200 Near Me', { gameTypes: [], minBuyin: '', maxBuyin: 200, days: [], frequency: 'earliest' }],
+    ['PLO Near Me', { gameTypes: ['PLO'], minBuyin: '', maxBuyin: '', days: [], frequency: 'earliest' }],
+    ['Weekends Near Me', { gameTypes: [], minBuyin: '', maxBuyin: '', days: ['Fri', 'Sat', 'Sun'], frequency: 'earliest' }],
+    ['The Week Ahead, Once A Week', { gameTypes: [], minBuyin: '', maxBuyin: '', days: [], frequency: 'weekly' }],
 ];
 
 const DEFAULT_ALERT_PREFS = {
@@ -504,6 +508,9 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
             setNotificationError(error.message || 'Could Not Save Alerts. Retry Or Reload.');
         } finally { setRequesting(false); }
     };
+
+    // Explore stops suggesting alerts once this player has them.
+    useEffect(() => { if (loaded && account) rememberAlerts(account, digest ? 'on' : null); }, [loaded, account, digest]);
 
     const savedFilters = digest && filtersFromDigest(digest);
     const edited = savedFilters && describeFilters(savedFilters) !== describeFilters(prefs);

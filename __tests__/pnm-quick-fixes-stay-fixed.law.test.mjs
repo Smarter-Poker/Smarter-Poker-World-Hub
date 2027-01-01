@@ -97,3 +97,12 @@ bad=[(r,g,b) for r,g,b in itertools.product(range(0,256,17),repeat=3) if (q:=m.h
 print(len(bad))`;
   assert.equal(execFileSync('python3', ['-c', script], { cwd: fileURLToPath(root), encoding: 'utf8' }).trim(), '0');
 });
+
+test('every guard named in the why-it-broke record is still there', async () => {
+  const fs = await import('node:fs');
+  const root = new URL('../', import.meta.url);
+  const record = fs.readFileSync(new URL('docs/poker-near-me/WHY-IT-BROKE-2027-01-01.md', root), 'utf8');
+  const guards = [...new Set([...record.matchAll(/`((?:__tests__|e2e|scripts)\/[^`]+)`/g)].map((found) => found[1]))];
+  assert.ok(guards.length >= 10);
+  for (const guard of guards) assert.ok(fs.existsSync(new URL(guard, root)), `${guard} guards a fixed problem: move the guard, do not delete it`);
+});

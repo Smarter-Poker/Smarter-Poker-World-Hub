@@ -250,6 +250,7 @@ function upcomingIsoDates(now, days = 7) {
     return out;
 }
 
+const phoneWords = (value) => String(value || '').replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3');
 const DIGEST_QUALITIES = ['scraped_verified', 'scraped_inferred', 'manual_research'];
 
 export function selectNearbyDigestRows({
@@ -257,6 +258,7 @@ export function selectNearbyDigestRows({
     tournaments = [],
     commanderGroups = [],
     homeGameGroups = [],
+    publicGames = [],
     lat,
     lng,
     radiusMiles,
@@ -339,6 +341,12 @@ export function selectNearbyDigestRows({
             stakes: formatStakes(group.default_stakes),
             when: '',
             miles: null,
+        });
+    }
+    for (const game of publicGames) {
+        homeRows.push({
+            kind: 'home', name: game.title, city: game.city || '', state: game.state || '', stakes: formatStakes(game.stakes),
+            when: game.when || '', miles: game.miles, phone: phoneWords(game.contact?.phone),
         });
     }
     homeRows.sort((a, b) => (a.miles ?? 999) - (b.miles ?? 999));
@@ -439,7 +447,7 @@ export function buildWeeklyGamesEmail({ city, radiusMiles, digest, unsubscribeHr
     });
     const homeLines = homeGames.map((row) => {
         const stakes = row.stakes ? ` Stakes ${row.stakes}.` : '';
-        return `${row.name}${row.city ? ` In ${row.city}` : ''}.${stakes}`;
+        return `${row.name}${row.city ? ` In ${row.city}` : ''}${row.phone && row.when ? `, ${row.when}` : ''}.${stakes}${row.phone ? ` Call ${row.phone}.` : ''}`;
     });
     const text = [
         'Smarter.Poker',
@@ -479,7 +487,7 @@ ${listHtml(tournaments, 'No Room Tournaments Matched This Week.', (row) => {
 <h2 style="margin:22px 0 8px 0;font-size:16px;font-weight:700;color:#bdd0e2;">Public Home Games</h2>
 ${listHtml(homeGames, 'No Public Home Games Matched This Week.', (row) => {
         const stakes = row.stakes ? ` Stakes ${escapeHtml(row.stakes)}.` : '';
-        return `<li style="margin:0 0 8px 0;font-size:15px;line-height:1.5;">${escapeHtml(row.name)}${row.city ? ` In ${escapeHtml(row.city)}` : ''}.${stakes}</li>`;
+        return `<li style="margin:0 0 8px 0;font-size:15px;line-height:1.5;">${escapeHtml(row.name)}${row.city ? ` In ${escapeHtml(row.city)}` : ''}${row.phone && row.when ? `, ${escapeHtml(row.when)}` : ''}.${stakes}${row.phone ? ` Call ${escapeHtml(row.phone)}.` : ''}</li>`;
     })}
 </td></tr>
 <tr><td style="padding:24px 28px 8px 28px;" align="left">
@@ -789,11 +797,17 @@ export function createWeeklyGamesStore(sb) {
             if (state) homeGameQuery = homeGameQuery.eq('state', state);
             const homeGames = await homeGameQuery;
             if (homeGames.error) throw homeGames.error;
+            // Bar leagues, lodges and senior tables: the closest ones with a phone.
+            const { publicImports } = await import('../home-games/importServer.mjs');
+            const { listings } = await publicImports(sb, { from: { lat, lng }, radius: radiusMiles, bars: true, offset: 0, limit: 20 }, now)
+                // The rooms and hosted games are still worth sending without them.
+                .catch(() => ({ listings: [] }));
             return {
                 venues: listed,
                 tournaments,
                 commanderGroups: groups.data || [],
                 homeGameGroups: homeGames.data || [],
+                publicGames: listings.filter((row) => row.contact?.phone),
             };
         },
     };

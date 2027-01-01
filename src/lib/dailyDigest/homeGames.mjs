@@ -75,5 +75,17 @@ export function weekRows(digest) {
   const w = digest && digest.poker_near_me_week;
   if (!w) return [];
   if (w.error) return [['Week Report', 'Unavailable', `poker_near_me_week could not be read: ${String(w.error).slice(0, 160)}`, true]];
-  return WEEK.map(([key, label, what]) => [label, int(w[key]?.[0]), `${int(w[key]?.[1])} the week before${what ? `. ${what}` : ''}`, false]);
+  return [...WEEK.map(([key, label, what]) => [label, int(w[key]?.[0]), `${int(w[key]?.[1])} the week before${what ? `. ${what}` : ''}`, false]), ...publicGameRows(w)];
+}
+
+/** A page we cannot read keeps its game for 30 days only. On 2027-01-01 nothing said how many were about to end. */
+function publicGameRows(w) {
+  if (!('publicGames' in w)) return [];
+  const g = w.publicGames;
+  if (!g) return [['Public Poker Nights', 'Unavailable', 'The listings could not be counted', true]];
+  return [['Public Poker Nights', int(g.listed), `${int(g.reachable)} show a phone or have an email`, false],
+    ...(g.ending > 0 ? [['Nights About To End', int(g.ending), 'Their page has not been confirmed. They leave the directory within 10 days', true]] : []),
+    ...(g.calls > 0 ? [['Calls From Poker Nights', int(g.calls), 'Times a player tapped Call in the last 7 days', false]] : []),
+    ...(g.waiting > 0 ? [['Nights Waiting For Review', int(g.waiting), 'Two players said they closed, or they were just found', false]] : []),
+    ...(g.disagree > 0 ? [['Phone Numbers In Doubt', int(g.disagree), 'Another public page prints a different number', false]] : [])];
 }

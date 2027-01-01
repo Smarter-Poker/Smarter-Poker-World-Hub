@@ -478,6 +478,9 @@ export default function GameDiscovery() {
                 <p key="contact">
                   {[c.organizer, c.phone, c.email, c.contact_url].filter(Boolean).join(' · ')} · Read {c.checked_on}{' '}
                   <a href={c.proof_url} rel="noopener noreferrer nofollow" target="_blank">Proof</a>
+                  {c.address && ' · ' + c.address}
+                  {c.other_phone && <strong> · Another Source Prints {c.other_phone}</strong>}{' '}
+                  {button(c.logo_hidden ? 'showLogo' : 'hideLogo', g.id, c.logo_hidden ? 'Show Logo Again' : 'Remove Logo', c.logo_hidden ? undefined : 'Remove This Organizer’s Logo From Every Listing?')}
                 </p>
               ))}
               {beside(g.id)}

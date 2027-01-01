@@ -25,8 +25,11 @@ const roomsWord = (n) => `${n} ${n === 1 ? 'Room' : 'Rooms'}`;
 
 /**
  * Builds conversational PAA questions and answers for a state or city poker directory.
+ * `metro`: the page lists every room within driving distance, so its rooms are near the city, not in
+ * it. Chicago's said "13 Listed Poker Rooms In Chicago: Rockford Charitable Games, Horseshoe Hammond".
  */
-export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCount, topVenues = [] }) {
+export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCount, topVenues = [], metro = false }) {
+  const where = metro ? 'Near' : 'In';
   const stateLabel = clean(stateName || stateCode);
   const loc = city ? (stateLabel ? `${clean(city)}, ${stateLabel}` : clean(city)) : (stateLabel || 'The United States');
   const count = Number(venueCount) || 0;
@@ -37,10 +40,10 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
 
   if (city) {
     questions.push({
-      question: `Are There Poker Rooms In ${loc}?`,
+      question: `Are There Poker Rooms ${where} ${loc}?`,
       answer: count > 0
-        ? `Yes. Smarter.Poker Has ${count} Listed Poker ${count === 1 ? 'Room' : 'Rooms'} In ${loc}${venuesSample.length ? `: ${list(venuesSample)}${count > venuesSample.length ? ', Among Others' : ''}` : ''}.`
-        : `Smarter.Poker Has No Listed Poker Room In ${loc} Today.`,
+        ? `Yes. Smarter.Poker Has ${count} Listed Poker ${count === 1 ? 'Room' : 'Rooms'} ${where} ${loc}${venuesSample.length ? `: ${list(venuesSample)}${count > venuesSample.length ? ', Among Others' : ''}` : ''}.`
+        : `Smarter.Poker Has No Listed Poker Room ${where} ${loc} Today.`,
     });
 
     const described = topVenues
@@ -49,7 +52,7 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
       .slice(0, 3);
     if (described.length) {
       questions.push({
-        question: `Where Can I Play Poker In ${clean(city)}?`,
+        question: `Where Can I Play Poker ${where} ${clean(city)}?`,
         answer: `${described.map((v) => `${v.name}: ${v.facts.join('; ')}.`).join(' ')} Call The Room Before You Travel.`,
       });
     }
@@ -58,7 +61,7 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
     for (const venue of topVenues) for (const game of roomGames(venue)) games.set(game, (games.get(game) || 0) + 1);
     if (games.size) {
       questions.push({
-        question: `What Poker Games Are Offered In ${clean(city)}?`,
+        question: `What Poker Games Are Offered ${where} ${clean(city)}?`,
         answer: `Games On File: ${list([...games].sort((x, y) => y[1] - x[1]).map(([game, n]) => `${game} At ${roomsWord(n)}`))}.`,
       });
     }
@@ -118,8 +121,8 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
 /**
  * Builds Schema.org FAQPage structured data for a location page.
  */
-export function buildLocationFaqJsonLd({ stateName, stateCode, city, venueCount, topVenues = [], canonicalUrl }) {
-  const questions = buildLocationPaaQuestions({ stateName, stateCode, city, venueCount, topVenues });
+export function buildLocationFaqJsonLd({ stateName, stateCode, city, venueCount, topVenues = [], canonicalUrl, metro = false }) {
+  const questions = buildLocationPaaQuestions({ stateName, stateCode, city, venueCount, topVenues, metro });
   if (!questions.length) return null;
   const url = clean(canonicalUrl);
 

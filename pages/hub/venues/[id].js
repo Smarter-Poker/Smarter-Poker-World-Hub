@@ -74,6 +74,7 @@ import { createClient } from '@supabase/supabase-js';
 import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../../src/lib/poker-near-me/activity';
 import {
+  cashGameCountLabel,
   buildLiveCashGameIndex,
   findLiveCashGameEntry,
 } from '../../../src/lib/poker-near-me/liveCashGameData';
@@ -88,13 +89,20 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { scheduleSource } from '../../../src/lib/poker-near-me/scheduleSources.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy, roomProof } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
+import { useNearBelow } from '../../../src/lib/poker-near-me/useNearBelow';
+import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
+import ReportTables from '../../../src/components/poker-near-me/ReportTables';
+import NearestRooms, { ROOM_IS_SHUT } from '../../../src/components/poker-near-me/NearestRooms';
+import { detectHolidayScheduleWarning } from '../../../src/lib/poker-near-me/scheduleIntelligence.mjs';
+import UsualDay from '../../../src/components/poker-near-me/UsualDay';
+import { USUAL_TABLES_NOTE } from '../../../src/lib/poker-near-me/usualTablesNote.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure, computeRoomPlaybook } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import { getClockedOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import { feedOnlyRows, roomScheduleGroups } from '../../../src/lib/poker-near-me/roomSchedule.mjs';
 import { tournamentPagePath } from '../../../src/lib/poker-near-me/tournamentPage.mjs';
-import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
+import { lastCheckedCopy, formatLastChecked, newestTimestamp, scheduleIsCurrent } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { operatorCalendar } from '../../../src/lib/poker-near-me/operatorCalendar.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import {
@@ -183,6 +191,9 @@ const VenueReviews = dynamic(
 
 // Report A Problem and Player Notes load on demand: the sheet only when a
 // player opens it, the notes after hydration. Neither is in the first load.
+const RoomWeek = dynamic(() => import('../../../src/components/poker-near-me/RoomWeek'), { ssr: false });
+const WasThisRight = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight'), { ssr: false });
+const RoomConfirmed = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight').then((m) => m.RoomConfirmed), { ssr: false });
 const VenueReportProblem = dynamic(
   () => import('../../../src/components/poker-near-me/VenueReportProblem'),
   { ssr: false }
@@ -988,9 +999,11 @@ function formatDateRange(startDate, endDate) {
   return startStr + ' - ' + endStr;
 }
 
-function PlayerRatingDisplay({ avgRating, totalReviews, trustScore }) {
-  const displayRating = totalReviews > 0 ? avgRating : (trustScore || 0);
-  const displayLabel = totalReviews > 0 ? 'Player Rating' : 'Trust Score';
+// Stars come from players only. 547 rooms shared one default 4.0 that looked like a rating.
+function PlayerRatingDisplay({ avgRating, totalReviews }) {
+  if (!(totalReviews > 0)) return <p className="prd-none">No Player Reviews Yet</p>;
+  const displayRating = avgRating;
+  const displayLabel = 'Player Rating';
   const ratingColor = displayRating >= 4 ? '#7dd3fc' : displayRating >= 3 ? '#38bdf8' : displayRating >= 2 ? '#cbd5e1' : '#ef4444';
   const stars = [1, 2, 3, 4, 5];
   return (
@@ -1240,7 +1253,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // Live Games state
   const [liveGames, setLiveGames] = useState([]);
   const [waitlistSelection, setWaitlistSelection] = useState(null);
-  const [selectedFloorVibes, setSelectedFloorVibes] = useState([]);
   const [showReportGame, setShowReportGame] = useState(false);
   const [reportForm, setReportForm] = useState({
     game_type: 'NL Holdem',
@@ -1257,6 +1269,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const [checkinCount, setCheckinCount] = useState(0);
   const [hasCheckedIn, setHasCheckedIn] = useState(false);
   const [checkinMessage, setCheckinMessage] = useState('');
+  const [checkinShare, setCheckinShare] = useState(false);
   const [checkinName, setCheckinName] = useState('');
   const [showCheckinForm, setShowCheckinForm] = useState(false);
   const [checkinSubmitting, setCheckinSubmitting] = useState(false);
@@ -1268,7 +1281,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // Enhancement suite state
   const [venueLeaderboard, setVenueLeaderboard] = useState([]);
   const [venueActivity, setVenueActivity] = useState({ days: [], maxCount: 1 });
-  const [popularHours, setPopularHours] = useState({ hours: [], maxCount: 1, peakHour: '' });
   const [checkinError, setCheckinError] = useState('');
 
   // Reviews state
@@ -1304,6 +1316,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // has finished loading and found nothing is ever listed as unavailable.
   const [quietWidgets, setQuietWidgets] = useState({});
   const [reviewOpenRequest, setReviewOpenRequest] = useState(0);
+  const [mapMark, mapNear] = useNearBelow(false, '600px 0px');
+  const [lowerMark, lowerNear] = useNearBelow(Boolean(action || tab || reviewOpenRequest));
   const markQuietWidget = useCallback(function (key, value) {
     setQuietWidgets(function (prev) {
       if (JSON.stringify(prev[key] || false) === JSON.stringify(value || false)) return prev;
@@ -1359,6 +1373,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const [tournamentScheduleCheckedAt, setTournamentScheduleCheckedAt] = useState(null);
   // Report A Problem: null when closed, else { field, tournament }.
   const [reportTarget, setReportTarget] = useState(null);
+  const [allGames, setAllGames] = useState(false);
   const closeVenueReport = useCallback(function () { setReportTarget(null); }, []);
   const [tournamentScheduleLoading, setTournamentScheduleLoading] = useState(false);
 
@@ -1741,9 +1756,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       .catch(function() { /* silent */ });
   }, [id]);
 
-  // Fetch venue enhancement data (leaderboard, activity, popular hours)
+  // Fetch venue enhancement data (leaderboard, activity)
   useEffect(function () {
-    if (!id) return;
+    if (!id || !lowerNear) return;
     // Leaderboard
     fetch('/api/poker/checkins/leaderboard?venue_id=' + id + '&period=month')
       .then(function(r) { return r.json(); })
@@ -1754,12 +1769,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       .then(function(r) { return r.json(); })
       .then(function(j) { if (j.success) setVenueActivity({ days: j.days || [], maxCount: j.maxCount || 1 }); })
       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-    // Popular hours
-    fetch('/api/poker/checkins/popular-hours?venue_id=' + id)
-      .then(function(r) { return r.json(); })
-      .then(function(j) { if (j.success) setPopularHours({ hours: j.hours || [], maxCount: j.maxCount || 1, peakHour: j.peakHour || '' }); })
-      .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-  }, [id]);
+  }, [id, lowerNear]);
 
   // Fetch reviews
   var fetchReviews = async function () {
@@ -1798,9 +1808,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   };
 
   useEffect(function () {
-    if (!id) return;
+    if (!id || !lowerNear) return;
     fetchActivities();
-  }, [id]);
+  }, [id, lowerNear]);
 
   // The page draws the room it was sent, then reads it again. The second copy is
   // a new object for the same room: only a home game's own content is a reason to
@@ -1952,7 +1962,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // map. Waiting for an unrelated route to populate window.L left direct
   // venue-profile loads with an empty map forever.
   useEffect(function () {
-    if (typeof window === 'undefined') return undefined;
+    if (typeof window === 'undefined' || !mapNear) return undefined;
     var cancelled = false;
     setMapReady(false);
     setMapError('');
@@ -1965,7 +1975,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         if (!cancelled) setMapError('The map engine could not be loaded. Directions remain available.');
       });
     return function () { cancelled = true; };
-  }, [mapLoadAttempt]);
+  }, [mapLoadAttempt, mapNear]);
 
   // Initialize venue map once Leaflet is ready and venue loaded
   useEffect(function () {
@@ -2055,10 +2065,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             .then(function(r) { return r.json(); })
             .then(function(j) { if (j.success) setVenueActivity({ days: j.days || [], maxCount: j.maxCount || 1 }); })
             .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-          fetch('/api/poker/checkins/popular-hours?venue_id=' + id)
-            .then(function(r) { return r.json(); })
-            .then(function(j) { if (j.success) setPopularHours({ hours: j.hours || [], maxCount: j.maxCount || 1, peakHour: j.peakHour || '' }); })
-            .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
         }, 500);
       })
       .subscribe();
@@ -2095,6 +2101,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       const authUser = getAuthUser();
       const uId = (authUser && authUser.id) ? authUser.id : getAnonymousUserId();
       if (newState) {
+        trackPnmAttribution('room_saved', { surface: 'venue-page', venueId });
         await addVenueFavorite(uId, venueId, {
           name: venue?.name,
           address: venue?.address,
@@ -2434,6 +2441,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         setShowReportGame(false);
         setReportError('');
         setReportForm({ game_type: 'NL Holdem', stakes: '', table_count: 1, wait_time: '', notes: '' });
+        trackPnmAttribution('tables_reported', { surface: 'venue-page', venueId: id });
         await fetchLiveGames();
       } else {
         setReportError(json?.error || 'That Game Could Not Be Reported. Please Try Again.');
@@ -2479,6 +2487,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           user_id: userId,
           user_name: displayName,
           message: checkinMessage.trim() || null,
+          share_post: checkinShare,
         }),
       });
 
@@ -2524,6 +2533,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       }
       var json = await res.json();
       if (json.success) {
+        trackPnmAttribution('checkin_done', { surface: 'venue-page', venueId: id });
         setCheckinMessage('');
         setCheckinName('');
         // The public check-in landed; only the location-verified visit (which
@@ -2549,10 +2559,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           fetch('/api/poker/checkins/activity?venue_id=' + id)
             .then(function(r) { return r.json(); })
             .then(function(j) { if (j.success) setVenueActivity({ days: j.days || [], maxCount: j.maxCount || 1 }); })
-            .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-          fetch('/api/poker/checkins/popular-hours?venue_id=' + id)
-            .then(function(r) { return r.json(); })
-            .then(function(j) { if (j.success) setPopularHours({ hours: j.hours || [], maxCount: j.maxCount || 1, peakHour: j.peakHour || '' }); })
             .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
         }, 500);
         setTimeout(function () { setCheckinConfirm(false); }, 20000);
@@ -2706,6 +2712,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     }, 300);
   };
   var [clientAuthUser, setClientAuthUser] = useState(null);
+  // Read after the page opens: the server's day is not the room's.
+  const [holidayNotice, setHolidayNotice] = useState(null);
+  useEffect(function () {
+    const today = detectHolidayScheduleWarning(new Date(), resolveVenueTimeZone(venue));
+    setHolidayNotice(today ? 'It Is ' + today.holiday + '. Holiday Hours And Games May Differ, So Call The Room First.' : null);
+  }, [venue]);
   useEffect(function () {
     setClientAuthUser(getAuthUser());
   }, []);
@@ -2936,7 +2948,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 : bravoLiveTables?.data_mode === 'mixed'
                   ? 'Live And Estimated Activity'
                   : bravoLiveTables?.data_mode === 'estimated'
-                    ? 'Estimated Activity'
+                    ? cashGameCountLabel({ ...bravoLiveTables, tables_running: venueLiveGameSections(bravoLiveTables).tablesEstimated })
                     : bravoLiveTables?.data_mode === 'catalog'
                       ? 'Games Spread'
                       : 'Poker Room Profile'}
@@ -2965,8 +2977,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               )}
             />
 
-
-            <PokerNearMeRecentRail currentHref={'/hub/venues/' + encodeURIComponent(String(id))} />
 
             {locationConflict && (
               <section className="venue-location-integrity" role="status" aria-label="Venue Location Under Review">
@@ -3062,7 +3072,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   address is in Quick Facts; the header no longer repeats them. */}
               <div className="venue-trust">
                 <span className="trust-text">Player Rating</span>
-                <PlayerRatingDisplay avgRating={avgRating} totalReviews={totalReviews} trustScore={venue.trust_score} />
+                <PlayerRatingDisplay avgRating={avgRating} totalReviews={totalReviews} />
               </div>
 
               {/* AEO Fact Kernel */}
@@ -3083,50 +3093,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </div>
 
               <VenuePersonalStatsBadge venue={venue} />
-              <VenueTrustBreakdown venue={venue} promotions={promotions} totalReviews={totalReviews} avgRating={avgRating} />
-              <VenueProvenanceDrawer
-                venue={venue}
-                scheduleFreshness={venue.schedule_freshness}
-                liveUpdatedAt={bravoLiveTables?.last_updated || bravoLiveTables?.scrape_timestamp || null}
-              />
-              <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
               <VenueMembershipRewards venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
               <VenueActiveLeagues venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
-              <VenueFloorRulesSheet venue={venue} />
-              <FloorTruthMicroReport
-                venueId={venue.id}
-                onReportWithReason={(reason) => openVenueReport(reason || 'other', null)}
-              />
-              <div style={{ margin: '10px 0', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                <CasinoFloorModeToggle />
-                {clientAuthUser?.id && venue.commander_enabled && venue.is_active && !['home_group', 'home_game'].includes(venue.venue_type) && /^[1-9]\d{0,11}$/.test(String(venue.id)) && (
-                  <Link href={`/room-live?venue=${encodeURIComponent(venue.id)}`}
-                    className="inline-flex items-center min-h-11 px-4 rounded-lg border border-sky-400 text-sky-100 text-sm font-bold">
-                    Room Camera
-                  </Link>
-                )}
-                {venue?.id && (
-                  <Link
-                    href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(venue.id)}`}
-                    data-testid="venue-compare-room-link"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      minHeight: '44px',
-                      padding: '0 14px',
-                      borderRadius: '8px',
-                      border: '1px solid rgba(56, 189, 248, 0.45)',
-                      background: 'rgba(15, 23, 42, 0.82)',
-                      color: '#e0f2fe',
-                      fontSize: '13px',
-                      fontWeight: 700,
-                      textDecoration: 'none',
-                    }}
-                  >
-                    Compare This Room
-                  </Link>
-                )}
-              </div>
               {(() => {
                 const activeSeries = detectActiveSeriesConflict(venue.id, relatedSeries, new Date(), venueZone);
                 if (!activeSeries) return null;
@@ -3227,6 +3195,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <input aria-label="Copy Venue Link" readOnly value={shareUrl}
                     onFocus={(event) => event.target.select()} />
                 )}
+              </div>
+              {(() => {
+                const visitorRules = describeVenueVisitorRules(venue);
+                if (!visitorRules) return null;
+                return (
+                  <p className="venue-visitor-rules" role="note" style={{ margin: '10px 0 0', fontSize: '12px', color: 'rgba(226, 232, 240, 0.78)' }}>
+                    <strong>{visitorRules.badge}:</strong> {visitorRules.detail}
+                  </p>
+                );
+              })()}
+              <details className="pnm-about venue-more" data-testid="venue-more">
+                <summary>More About This Room</summary>
+                <VenuePersonalStatsBadge venue={venue} part="tools" />
+                <div className="action-buttons">
                 {socialPageSlug && (
                   <button className="action-btn social-page-btn" onClick={function () { router.push('/hub/social-pages/' + socialPageSlug); }}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -3273,16 +3255,50 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     </>
                   );
                 })()}
+                </div>
+              <VenueTrustBreakdown venue={venue} promotions={promotions} totalReviews={totalReviews} avgRating={avgRating} />
+              <VenueProvenanceDrawer
+                venue={venue}
+                scheduleFreshness={venue.schedule_freshness}
+                liveUpdatedAt={bravoLiveTables?.last_updated || bravoLiveTables?.scrape_timestamp || null}
+              />
+              <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
+              <VenueFloorRulesSheet venue={venue} />
+              <FloorTruthMicroReport
+                venueId={venue.id}
+                onReportWithReason={(reason) => openVenueReport(reason || 'other', null)}
+              />
+              <div style={{ margin: '10px 0', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                <CasinoFloorModeToggle />
+                {clientAuthUser?.id && venue.commander_enabled && venue.is_active && !['home_group', 'home_game'].includes(venue.venue_type) && /^[1-9]\d{0,11}$/.test(String(venue.id)) && (
+                  <Link href={`/room-live?venue=${encodeURIComponent(venue.id)}`}
+                    className="inline-flex items-center min-h-11 px-4 rounded-lg border border-sky-400 text-sky-100 text-sm font-bold">
+                    Room Camera
+                  </Link>
+                )}
+                {venue?.id && (
+                  <Link
+                    href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(venue.id)}`}
+                    data-testid="venue-compare-room-link"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      minHeight: '44px',
+                      padding: '0 14px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(15, 23, 42, 0.82)',
+                      color: '#e0f2fe',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Compare This Room
+                  </Link>
+                )}
               </div>
-              {(() => {
-                const visitorRules = describeVenueVisitorRules(venue);
-                if (!visitorRules) return null;
-                return (
-                  <p className="venue-visitor-rules" role="note" style={{ margin: '10px 0 0', fontSize: '12px', color: 'rgba(226, 232, 240, 0.78)' }}>
-                    <strong>{visitorRules.badge}:</strong> {visitorRules.detail}
-                  </p>
-                );
-              })()}
+              </details>
               {friendNotice && (
                 <div className="venue-action-notice" role="status">
                   <span>{friendNotice}</span>
@@ -3341,12 +3357,157 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </Link>
             </div>
 
+            {/* A closed room is not a dead end. */}
+            {ROOM_IS_SHUT.test(venue.hours || '') && (
+              <section className="pnm-closed-room" data-testid="closed-room">
+                <strong>This Poker Room Is Closed Right Now</strong>
+                <NearestRooms origin={{ lat: venue.latitude ?? venue.lat, lng: venue.longitude ?? venue.lng }} without={venue.id} title="Other Poker Rooms Nearby" />
+              </section>
+            )}
+
+            {/* ============================================ */}
+            {/* BRAVO LIVE GAMES BANNER (top of page)        */}
+            {/* ============================================ */}
+            {/* LIVE GAMES (2026-12-01). Each kind of evidence the live-tables
+                API returns gets its own block, its own words and its own
+                clock (venueLiveGameSections.mjs): observed counts are Running
+                Now, modeled counts say Estimated, and PokerAtlas catalog rows
+                are Games Spread with no table count. */}
+            {bravoLiveTables && (function () {
+              var live = venueLiveGameSections(bravoLiveTables);
+              if (live.isEmpty) return null;
+              var stamp = function (at) {
+                var copy = lastCheckedCopy(at, { timeZone: venueZone });
+                return copy ? <span className="bravo-live-updated" data-last-checked="true"><time dateTime={at}>{copy}</time></span> : null;
+              };
+              var blockRule = { borderTop: '1px solid rgba(255,255,255,0.06)', marginTop: 8, paddingTop: 8 };
+              return (
+              <section className="bravo-live-banner" aria-label="Live Games" data-venue-live-games="true">
+                {(live.running.length > 0 || live.waitlist.length > 0) && (
+                  <div data-live-block="running">
+                    <div className="bravo-live-header">
+                      <div className="bravo-live-title-row">
+                        {live.running.length > 0 && <span className="bravo-live-pulse" />}
+                        <h2 className="bravo-live-title">Running Now</h2>
+                        <span className="bravo-live-count">{live.tablesRunning + ' ' + (live.tablesRunning === 1 ? 'Table' : 'Tables')}</span>
+                      </div>
+                      {stamp(live.observedCheckedAt)}
+                    </div>
+                    <div className="bravo-live-games-grid">
+                      {live.running.map(function (g) {
+                        return (
+                          <div key={'run-' + g.game} className="bravo-live-game-card">
+                            <div className="bravo-game-name">{g.game}</div>
+                            <div className="bravo-game-stats">
+                              <span className="bravo-game-tables">{g.tables + ' ' + (g.tables === 1 ? 'Table' : 'Tables')}</span>
+                              {g.waiting > 0 && <span className="bravo-game-waiting">{g.waiting + ' Waiting'}</span>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {live.waitlist.map(function (g) {
+                        return (
+                          <div key={'wl-' + g.game} className="bravo-live-game-card">
+                            <div className="bravo-game-name">{g.game}</div>
+                            <div className="bravo-game-stats">
+                              <span className="bravo-game-waiting">{g.waiting + ' Waiting, No Table Yet'}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className="bravo-live-source">Source: Bravo Poker Live</p>
+                  </div>
+                )}
+                {live.hasEstimate && (
+                  <div data-live-block="estimated" style={live.running.length > 0 || live.waitlist.length > 0 ? blockRule : undefined}>
+                    <div className="bravo-live-header">
+                      <div className="bravo-live-title-row">
+                        <h2 className="bravo-live-title">Usual Tables Now</h2>
+                        <span className="bravo-live-count">{live.tablesEstimated > 0 ? 'About ' + live.tablesEstimated + ' ' + (live.tablesEstimated === 1 ? 'Table' : 'Tables') : 'Usually None At This Hour'}</span>
+                      </div>
+                    </div>
+                    <div className="bravo-live-games-grid">
+                      {live.estimated.map(function (g) {
+                        return (
+                          <div key={'est-' + g.game} className="bravo-live-game-card">
+                            <div className="bravo-game-name">{g.game}</div>
+                            <div className="bravo-game-stats">
+                              <span className="bravo-game-tables">{'About ' + g.tables + ' ' + (g.tables === 1 ? 'Table' : 'Tables')}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <UsualDay hours={bravoLiveTables.usual_tables_by_hour} timeZone={venueZone} />
+                    <p className="bravo-live-source">{USUAL_TABLES_NOTE}</p>
+                    {liveGames.length > 0 && (
+                      <p className="bravo-live-source" data-player-reports="true">
+                        {'Players Here Report: ' + liveGames.slice(0, 3).map(function (g) { return g.stakes + ' ' + formatGameType(g.game_type) + ', ' + (g.table_count || 1) + (g.table_count > 1 ? ' Tables' : ' Table') + ' (' + timeAgo(g.created_at) + ')'; }).join(' \u00b7 ')}
+                      </p>
+                    )}
+                    {holidayNotice && <p className="bravo-live-source" data-testid="holiday-hours">{holidayNotice}</p>}
+                    <ReportTables venueId={id} games={bravoLiveTables.games} onReported={fetchLiveGames}
+                      onOther={function () { setReportError(''); setShowReportGame(true); openQuietSection('live-games-section'); }} />
+                  </div>
+                )}
+                {live.spread.length > 0 && (
+                  <div data-live-block="spread" style={live.running.length > 0 || live.waitlist.length > 0 || live.hasEstimate ? blockRule : undefined}>
+                    <div className="bravo-live-header">
+                      <div className="bravo-live-title-row">
+                        <h2 className="bravo-live-title">Games Spread</h2>
+                        <span className="bravo-live-count">{live.spread.length + ' ' + (live.spread.length === 1 ? 'Game' : 'Games')}</span>
+                      </div>
+                      {stamp(live.spreadCheckedAt)}
+                    </div>
+                    <div className="bravo-live-games-grid" data-all={allGames || live.spread.length <= 6}>
+                      {live.spread.map(function (g) {
+                        var detail = [g.buyin, g.runs].filter(Boolean).join(' · ');
+                        return (
+                          <div key={'spread-' + g.game} className="bravo-live-game-card">
+                            <div className="bravo-game-name">{g.game}</div>
+                            {detail && <div className="bravo-game-stats"><span>{detail}</span></div>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {!allGames && live.spread.length > 6 && <button type="button" className="section-action-btn venue-all-games" onClick={function () { setAllGames(true); }}>Show All {live.spread.length} Games</button>}
+                    <p className="bravo-live-source">Source: PokerAtlas Listing. No Live Table Count.</p>
+                  </div>
+                )}
+                <div className="bravo-live-footer">
+                  <span className="bravo-live-source">{live.running.length > 0 ? 'Counts Refresh Through The Day' : 'Call The Room Before You Go'}</span>
+                  <button
+                    className="bravo-live-scroll-btn"
+                    onClick={function () {
+                      var el = document.querySelector('.live-games-section') || document.querySelector('[data-quiet-section="liveGames"]');
+                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                  >
+                    View Full Details
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                </div>
+              </section>
+              );
+            })()}
+
+            {/* Loading state for Bravo data */}
+            {bravoLiveLoading && (
+              <div className="bravo-live-loading">
+                <div className="bravo-loading-pulse" />
+                <span>Checking For Live Games...</span>
+              </div>
+            )}
+
             {/* ============================================ */}
             {/* MAP & DIRECTIONS SECTION                     */}
             {/* ============================================ */}
             {Boolean(toLeafletLatLng(venue.latitude, venue.longitude)) && !locationConflict && (
               <section className="map-section">
-                <h2 className="section-title">
+                <h2 className="section-title" ref={mapMark}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
                     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
                     <circle cx="12" cy="10" r="3" />
@@ -3419,134 +3580,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   )}
                 </div>
               </section>
-            )}
-
-            {/* ============================================ */}
-            {/* BRAVO LIVE GAMES BANNER (top of page)        */}
-            {/* ============================================ */}
-            {/* LIVE GAMES (2026-12-01). Each kind of evidence the live-tables
-                API returns gets its own block, its own words and its own
-                clock (venueLiveGameSections.mjs): observed counts are Running
-                Now, modeled counts say Estimated, and PokerAtlas catalog rows
-                are Games Spread with no table count. */}
-            {bravoLiveTables && (function () {
-              var live = venueLiveGameSections(bravoLiveTables);
-              if (live.isEmpty) return null;
-              var stamp = function (at) {
-                var copy = lastCheckedCopy(at, { timeZone: venueZone });
-                return copy ? <span className="bravo-live-updated" data-last-checked="true"><time dateTime={at}>{copy}</time></span> : null;
-              };
-              var blockRule = { borderTop: '1px solid rgba(255,255,255,0.06)', marginTop: 8, paddingTop: 8 };
-              return (
-              <section className="bravo-live-banner" aria-label="Live Games" data-venue-live-games="true">
-                {(live.running.length > 0 || live.waitlist.length > 0) && (
-                  <div data-live-block="running">
-                    <div className="bravo-live-header">
-                      <div className="bravo-live-title-row">
-                        {live.running.length > 0 && <span className="bravo-live-pulse" />}
-                        <h2 className="bravo-live-title">Running Now</h2>
-                        <span className="bravo-live-count">{live.tablesRunning + ' ' + (live.tablesRunning === 1 ? 'Table' : 'Tables')}</span>
-                      </div>
-                      {stamp(live.observedCheckedAt)}
-                    </div>
-                    <div className="bravo-live-games-grid">
-                      {live.running.map(function (g) {
-                        return (
-                          <div key={'run-' + g.game} className="bravo-live-game-card">
-                            <div className="bravo-game-name">{g.game}</div>
-                            <div className="bravo-game-stats">
-                              <span className="bravo-game-tables">{g.tables + ' ' + (g.tables === 1 ? 'Table' : 'Tables')}</span>
-                              {g.waiting > 0 && <span className="bravo-game-waiting">{g.waiting + ' Waiting'}</span>}
-                            </div>
-                          </div>
-                        );
-                      })}
-                      {live.waitlist.map(function (g) {
-                        return (
-                          <div key={'wl-' + g.game} className="bravo-live-game-card">
-                            <div className="bravo-game-name">{g.game}</div>
-                            <div className="bravo-game-stats">
-                              <span className="bravo-game-waiting">{g.waiting + ' Waiting, No Table Yet'}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <p className="bravo-live-source">Source: Bravo Poker Live</p>
-                  </div>
-                )}
-                {live.estimated.length > 0 && (
-                  <div data-live-block="estimated" style={live.running.length > 0 || live.waitlist.length > 0 ? blockRule : undefined}>
-                    <div className="bravo-live-header">
-                      <div className="bravo-live-title-row">
-                        <h2 className="bravo-live-title">Estimated Activity</h2>
-                        <span className="bravo-live-count" title="Modeled From Past Activity, Not A Live Count">Modeled</span>
-                      </div>
-                      {stamp(live.estimatedCheckedAt)}
-                    </div>
-                    <div className="bravo-live-games-grid">
-                      {live.estimated.map(function (g) {
-                        return (
-                          <div key={'est-' + g.game} className="bravo-live-game-card">
-                            <div className="bravo-game-name">{g.game}</div>
-                            <div className="bravo-game-stats">
-                              <span className="bravo-game-tables">{'About ' + g.tables + ' ' + (g.tables === 1 ? 'Table' : 'Tables')}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <p className="bravo-live-source">Source: Smarter.Poker Estimates, Not A Live Count</p>
-                  </div>
-                )}
-                {live.spread.length > 0 && (
-                  <div data-live-block="spread" style={live.running.length > 0 || live.waitlist.length > 0 || live.estimated.length > 0 ? blockRule : undefined}>
-                    <div className="bravo-live-header">
-                      <div className="bravo-live-title-row">
-                        <h2 className="bravo-live-title">Games Spread</h2>
-                        <span className="bravo-live-count">{live.spread.length + ' ' + (live.spread.length === 1 ? 'Game' : 'Games')}</span>
-                      </div>
-                      {stamp(live.spreadCheckedAt)}
-                    </div>
-                    <div className="bravo-live-games-grid">
-                      {live.spread.map(function (g) {
-                        var detail = [g.buyin, g.runs].filter(Boolean).join(' · ');
-                        return (
-                          <div key={'spread-' + g.game} className="bravo-live-game-card">
-                            <div className="bravo-game-name">{g.game}</div>
-                            {detail && <div className="bravo-game-stats"><span>{detail}</span></div>}
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <p className="bravo-live-source">Source: PokerAtlas Listing. No Live Table Count.</p>
-                  </div>
-                )}
-                <div className="bravo-live-footer">
-                  <span className="bravo-live-source">{live.running.length > 0 ? 'Counts Refresh Through The Day' : 'No Live Count Right Now'}</span>
-                  <button
-                    className="bravo-live-scroll-btn"
-                    onClick={function () {
-                      var el = document.querySelector('.live-games-section') || document.querySelector('[data-quiet-section="liveGames"]');
-                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }}
-                  >
-                    View Full Details
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
-                  </button>
-                </div>
-              </section>
-              );
-            })()}
-
-            {/* Loading state for Bravo data */}
-            {bravoLiveLoading && (
-              <div className="bravo-live-loading">
-                <div className="bravo-loading-pulse" />
-                <span>Checking For Live Games...</span>
-              </div>
             )}
 
             {/* Contact & Info Section */}
@@ -3660,45 +3693,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               </dl>
             </section>
-
-            {/* Conversational People Also Ask (AEO FAQ Section).
-                AN ACCORDION, ONE OPEN AT A TIME (2026-11-28). Every question
-                starts closed and opening one closes the last. Each toggle is
-                a real <button> with aria-expanded; each answer is rendered
-                into the server HTML with the hidden attribute, so crawlers
-                read the same text the FAQPage JSON-LD carries. */}
-            {venue && (
-              <section className="info-section venue-paa-section" aria-label="Frequently Asked Questions">
-                <h2 className="section-title">Frequently Asked Questions</h2>
-                <div className="venue-faq">
-                  {buildVenuePaaQuestions(venue).map(function (item, qIdx) {
-                    var open = openFaqIndex === qIdx;
-                    var buttonId = 'venue-faq-q-' + qIdx;
-                    var panelId = 'venue-faq-a-' + qIdx;
-                    return (
-                      <div key={qIdx} className="venue-faq__item" data-open={open ? 'true' : 'false'}>
-                        <h3 className="venue-faq__question">
-                          <button
-                            type="button"
-                            id={buttonId}
-                            className="venue-faq__toggle"
-                            aria-expanded={open}
-                            aria-controls={panelId}
-                            onClick={function () { setOpenFaqIndex(open ? null : qIdx); }}
-                          >
-                            <span className="venue-faq__label">{item.question}</span>
-                            <span className="venue-faq__mark" aria-hidden="true" />
-                          </button>
-                        </h3>
-                        <div id={panelId} className="venue-faq__answer" role="region" aria-labelledby={buttonId} hidden={!open}>
-                          <p>{item.answer}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
 
             {/* ============================================ */}
             {/* LIVE CLUB COMMANDER ACTIVE TOURNAMENTS       */}
@@ -3860,6 +3854,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   {lastCheckedCopy(tournamentScheduleCheckedAt, { timeZone: venueZone }) && (
                     <span className="bravo-live-updated" data-last-checked="true"><time dateTime={tournamentScheduleCheckedAt}>{lastCheckedCopy(tournamentScheduleCheckedAt, { timeZone: venueZone })}</time></span>
                   )}
+                  <RoomConfirmed venueId={id} timeZone={venueZone} />
                 </div>
                 <div className="tournament-schedule-table-wrap" style={{ marginTop: '12px', overflowX: 'auto' }}>
                   <table className="tournament-matrix-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: 0, overflow: 'hidden' }}>
@@ -3938,7 +3933,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* CASH GAME SCHEDULE SECTION                  */}
             {/* ============================================ */}
-            {(gameSchedule || canEditVenueGames || scheduleReadError) && (
+            {(scheduleIsCurrent(gameSchedule) || canEditVenueGames || scheduleReadError) && (
               <section className="cash-game-schedule-section">
                 <div className="section-header-row">
                   <h2 className="section-title">
@@ -3968,7 +3963,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 {scheduleReadError && <div role="alert"><p>Schedule Refresh Unavailable: {scheduleReadError}</p><button className="section-action-btn" onClick={fetchGameSchedule} disabled={scheduleLoading}>Retry Schedule</button></div>}
 
                 {/* Schedule Display (Read-Only) */}
-                {gameSchedule && (
+                {gameSchedule && (canEditVenueGames || scheduleIsCurrent(gameSchedule)) && (
                   <div className="game-schedule-grid">
                     {SCHEDULE_DAYS.map(function (day) {
                       var entries = gameSchedule[day] || [];
@@ -4031,7 +4026,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* BEST TIME TO GO WIDGET                      */}
             {/* ============================================ */}
-            <BestTimeToGoWidget venueId={id} venueName={venue.name} onAvailabilityChange={onBestTimeAvailability} />
+            <div ref={lowerMark} aria-hidden="true" />
+            {lowerNear && <BestTimeToGoWidget venueId={id} venueName={venue.name} onAvailabilityChange={onBestTimeAvailability} />}
 
             {/* Daily Tournaments Section */}
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (
@@ -4170,7 +4166,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                   s.rebuy_addon ? `Rebuy/Addon: ${s.rebuy_addon}` : null,
                                   structGrade ? structGrade.label : null,
                                   s.notes,
-                                ].filter(Boolean).join(' • ') || '--'}
+                                ].filter(Boolean).join(' • ') || (ownPage ? '' : '--')}
                                 {ownPage && <TournamentReminderButton key={s.id} tournament={s} timeZone={venueZone} className="venue-row-remind" />}
                                 <div className="venue-row-more" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
                                   <a
@@ -4660,6 +4656,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               )}
 
+              {checkinConfirm && <WasThisRight venueId={id} onWrong={function () { setReportTarget({ field: 'other', tournament: null }); }} />}
+
               {/* Check-in Confirmation */}
               {checkinConfirm && (
                 <div className="checkin-confirm-banner" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
@@ -4667,7 +4665,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
-                    Checked In! Others Can See You&apos;Re Here.
+                    Checked In! Only Your Friends Can See It Is You.
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     <button
@@ -4743,6 +4741,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       onChange={function (e) { setCheckinMessage(e.target.value); }}
                     />
                   </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 14 }}>
+                    <input type="checkbox" checked={checkinShare} onChange={function (e) { setCheckinShare(e.target.checked); }} />
+                    Also Post This To My Feed
+                  </label>
                   <button type="submit" className="form-submit-btn" disabled={checkinSubmitting}>
                     {checkinSubmitting ? 'Checking in...' : 'Check In'}
                   </button>
@@ -4882,10 +4884,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </h3>
               
               {/* While the server has not said no, the heatmap shows its own loading line. */}
-              {!isVip && !vipLoading && !vipUnread ? (
-                <div style={{ position: 'relative' }}>
+              {!lowerNear ? null : !isVip && !vipLoading && !vipUnread ? (
+                <div style={{ position: 'relative', minHeight: 220 }}>
                   <div style={{ filter: 'blur(8px)', opacity: 0.5, pointerEvents: 'none' }}>
-                    <PeakHoursHeatmap venueId={id} onAvailabilityChange={onPopularTimesAvailability} />
+                    <PeakHoursHeatmap venueId={id} behindLock onAvailabilityChange={onPopularTimesAvailability} />
                   </div>
                   <div style={{
                     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
@@ -4967,66 +4969,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
             {/* ============================================ */}
-            {/* VERIFIED-SESSION FLOOR VIBE STRIP            */}
-            {/* ============================================ */}
-            <section
-              aria-label="Verified Session Floor Vibe"
-              data-testid="verified-session-floor-vibe"
-              style={{
-                marginBottom: 16,
-                padding: '12px 14px',
-                borderRadius: 12,
-                background: '#0F172A',
-                border: '1px solid #334155',
-                color: '#F8FAFC',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 800, color: '#F8FAFC' }}>
-                  Verified-Session Floor Vibe
-                </span>
-                <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                  Tap Tags To Filter Or Highlight Room Atmosphere
-                </span>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {['Action', 'Friendly', 'Deep Stacked', 'Fast Waitlist'].map((tag) => {
-                  const active = selectedFloorVibes.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        setSelectedFloorVibes((prev) =>
-                          prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-                        )
-                      }
-                      style={{
-                        padding: '5px 11px',
-                        minHeight: 44,
-                        borderRadius: 999,
-                        border: active ? '1px solid #7dd3fc' : '1px solid #334155',
-                        background: active ? 'rgba(56, 189, 248, 0.18)' : '#1E293B',
-                        color: active ? '#7dd3fc' : '#CBD5E1',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* ============================================ */}
             {/* REVIEWS & RATINGS SECTION (REPLACED WITH VenueReviews) */}
             {/* ============================================ */}
-            {/^\d+$/.test(String(venue?.id ?? '')) && venue.venue_type !== 'home_game' && <VenuePhotos venueId={venue.id} venueName={venue.name} />}
+            {lowerNear && /^\d+$/.test(String(venue?.id ?? '')) && venue.venue_type !== 'home_game' && <VenuePhotos venueId={venue.id} venueName={venue.name} />}
             <section id={reviewsQuiet ? undefined : 'reviews-section'} hidden={reviewsQuiet || undefined} className="reviews-section">
-              <VenueReviews venueId={id} venueName={venue?.name} defaultOpen={showReviewForm} openFormRequest={reviewOpenRequest} onAvailabilityChange={onReviewsAvailability} />
+              {lowerNear && <VenueReviews venueId={id} venueName={venue?.name} defaultOpen={showReviewForm} openFormRequest={reviewOpenRequest} onAvailabilityChange={onReviewsAvailability} />}
             </section>
 
             {/* ============================================ */}
@@ -5122,7 +5069,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* LIVE CLUB COMMANDER FREEROLLS SECTION         */}
             {/* ============================================ */}
-            {venue?.id && (
+            {lowerNear && venue?.id && (
               <LiveClubFreerollsBanner
                 venueId={venue.id}
                 title="Live Club Freerolls At This Room"
@@ -5184,7 +5131,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
             {/* PLAYER NOTES (2026-12-01): recent-visit notes, newest first.
                 Names follow the check-in privacy rule (venuePlayerNotes.mjs). */}
-            {id && (
+            {lowerNear && id && (
               <VenuePlayerNotes
                 venueId={id}
                 timeZone={venueZone}
@@ -5265,6 +5212,45 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               highlights={['Free Account', 'Room Alerts', 'Bankroll Tracker']}
             />
 
+            {/* Conversational People Also Ask (AEO FAQ Section).
+                AN ACCORDION, ONE OPEN AT A TIME (2026-11-28). Every question
+                starts closed and opening one closes the last. Each toggle is
+                a real <button> with aria-expanded; each answer is rendered
+                into the server HTML with the hidden attribute, so crawlers
+                read the same text the FAQPage JSON-LD carries. */}
+            {venue && (
+              <section className="info-section venue-paa-section" aria-label="Frequently Asked Questions">
+                <h2 className="section-title">Frequently Asked Questions</h2>
+                <div className="venue-faq">
+                  {buildVenuePaaQuestions(venue).map(function (item, qIdx) {
+                    var open = openFaqIndex === qIdx;
+                    var buttonId = 'venue-faq-q-' + qIdx;
+                    var panelId = 'venue-faq-a-' + qIdx;
+                    return (
+                      <div key={qIdx} className="venue-faq__item" data-open={open ? 'true' : 'false'}>
+                        <h3 className="venue-faq__question">
+                          <button
+                            type="button"
+                            id={buttonId}
+                            className="venue-faq__toggle"
+                            aria-expanded={open}
+                            aria-controls={panelId}
+                            onClick={function () { setOpenFaqIndex(open ? null : qIdx); }}
+                          >
+                            <span className="venue-faq__label">{item.question}</span>
+                            <span className="venue-faq__mark" aria-hidden="true" />
+                          </button>
+                        </h3>
+                        <div id={panelId} className="venue-faq__answer" role="region" aria-labelledby={buttonId} hidden={!open}>
+                          <p>{item.answer}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             {/* ============================================ */}
             {/* NEARBY VENUES SECTION                         */}
             {/* ============================================ */}
@@ -5310,11 +5296,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               </section>
             )}
+            {/* This room comes first; where the player has been sits with the other rooms. */}
+            <PokerNearMeRecentRail currentHref={'/hub/venues/' + encodeURIComponent(String(id))} />
 
             {/* ============================================ */}
             {/* CLAIM THIS PAGE SECTION                      */}
             {/* ============================================ */}
-            {venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
+            {lowerNear && venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
               <VenueOwnerClaimCard venue={venue} views={pageViews} />
             )}
             {venue.venue_type !== 'home_game' && (
@@ -5324,6 +5312,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     Your Page Was Opened {pageViews.toLocaleString('en-US')} Times In The Last 30 Days.
                   </p>
                 )}
+                {venueContributionAccess?.permissions?.can_view_analytics === true && <RoomWeek venueId={venue.id} />}
                 <VenueContributions key={id} venue={venue} onAccessChange={function (access) {
                   setVenueContributionAccess(access);
                   setClaimStatus(access?.claim?.status || null);
@@ -7500,9 +7489,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           justify-content: space-between;
         }
         .bravo-live-source {
-          font-size:12px;
-          color: rgba(255, 255, 255, 0.35);
-          letter-spacing: 0.3px;
+          font-size:13px;
+          color: #adc5da;
+          margin: 0;
+          padding: 0 16px 12px;
           font-weight: 600;
         }
         .bravo-live-scroll-btn {

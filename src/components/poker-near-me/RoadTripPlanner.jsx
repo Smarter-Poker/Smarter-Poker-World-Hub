@@ -941,7 +941,6 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                                     </div>
                                     <div className="rtp-venue-tags">
                                         {v.venue_type && <span className="rtp-tag type">{v.venue_type.replace('_', ' ')}</span>}
-                                        {v.trust_score && <span className="rtp-tag trust">Trust: {v.trust_score}/5</span>}
                                         <button
                                             type="button"
                                             className="rtp-tag rtp-nav-btn"

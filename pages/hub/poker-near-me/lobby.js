@@ -83,7 +83,7 @@ import {
 import LobbyOverlay from '../../../src/components/poker-near-me/lobby/LobbyOverlay';
 import { previewTime, loadPreview, storePreview, scheduleRows, upcomingPicks } from '../../../src/lib/poker-near-me/lobbyGames.mjs';
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
+import { areaName, manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import useTourMapStops from '../../../src/hooks/useTourMapStops';
 import { tourCalendarToday } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
@@ -722,6 +722,15 @@ export default function PokerNearMeLobby() {
       const followedSeries = JSON.parse(localStorage.getItem('followed-series') || '[]');
       followedSeries.forEach(id => { favMap[`series-${id}`] = true; });
     } catch (e) { console.warn('[App] Handled exception:', e); }
+
+    // A guest's saved rooms are on this device and nowhere else.
+    if (!userId) {
+      try {
+        for (const [key, at] of Object.entries(JSON.parse(localStorage.getItem('sp-favorites') || '{}'))) {
+          if (/^venue-\d+$/.test(key) && at) favMap[key] = true;
+        }
+      } catch { /* an unreadable list is an empty one */ }
+    }
 
     // 2. Fetch Venues from DB if logged in
     if (userId) {
@@ -1502,7 +1511,7 @@ export default function PokerNearMeLobby() {
     setUserLocation(point);
     setGpsActive(true);
     setFilters(prev => ({...prev,radius:point.radius,nmRadius:String(point.radius)}));
-    setLocationCity(point.label);
+    setLocationCity(areaName(point));
     setLocationState(point.state || '');
     setSortBy('distance');
   }, nearbyRadius);
@@ -2481,7 +2490,7 @@ export default function PokerNearMeLobby() {
       // Tables" label even when the value was a MODEL output. Label it honestly:
       // modelled is Estimated, observed plus modelled is Live + Estimated.
       liveGameLabel: liveDataMode === 'estimated'
-        ? 'Estimated Tables'
+        ? 'Approx. Tables Going'
         : liveDataMode === 'mixed'
           ? 'Live + Estimated Tables'
           : liveDataMode === 'live'
@@ -3870,6 +3879,8 @@ export default function PokerNearMeLobby() {
         redirectPath="/hub/poker-near-me/lobby"
       />
     </div>
+    <details className="pnm-about">
+      <summary>About Poker Near Me</summary>
     <div className="pnm-lobby-summary">
       <PokerNearMePanelShell
         as="div"
@@ -3888,6 +3899,7 @@ export default function PokerNearMeLobby() {
         <FaqSection faqs={LOBBY_FAQS} />
       </PokerNearMePanelShell>
     </div>
+    </details>
     </>
   );
 }

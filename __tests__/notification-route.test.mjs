@@ -33,6 +33,16 @@ import { dirname, join } from 'node:path';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 import { resolveNotificationRoute as route } from '../src/lib/notificationRoute.js';
 
+// ── A club notice opens the club (2027-01-01) ────────────────────────────
+test('a club notice stored with /club/<id> opens the club, and a card room keeps its page', () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    const club = `/hub/club-arena/clubs/${id}`;
+    assert.equal(route({ type: 'rakeback_received', action_url: `/club/${id}`, data: { club_id: id } }), club);
+    assert.equal(route({ type: 'rakeback_received', link: `https://smarter.poker/club/${id}`, data: { club_id: id } }), club);
+    assert.equal(route({ type: 'promo_heater_alert', action_url: `/hub/club-arena/club/${id}` }), club);
+    assert.equal(route({ type: 'system', link: '/club/bellagio' }), '/club/bellagio');
+});
+
 // ── Explicit destinations win ────────────────────────────────────────────
 test('an explicit link is authoritative', () => {
     assert.equal(route({ type: 'system', link: '/admin/push-health' }), '/admin/push-health');

@@ -53,6 +53,10 @@
       "kind": "twin-event",
       "via": "scripts/scrape_tours_fast.py calls resolve_scraper_alerts in scripts/operational_alerts.py to post :resolved twins after a healthy run"
     },
+    "tournament-schedule-daemon": {
+      "kind": "twin-event",
+      "via": "scripts/tournament-schedule-daemon.py calls resolve_scraper_alerts in scripts/operational_alerts.py to post :resolved twins after a clean full cycle"
+    },
     "worldhub.auth-anomaly": {
       "kind": "point-in-time",
       "via": "Hourly security anomaly burst (2FA failure spike, Sign Out Everywhere burst, multi-account device login); reviewed per incident in operational_alert_events"
@@ -130,6 +134,10 @@
       "kind": "twin-event",
       "via": "src/lib/store/vipPromoAwards.mjs (resolvePaidVipWebhookAlerts, resolvePaidStripeCheckoutAlerts) and SQL helpers (smarter_private.vip_resolve_paid_invoice_alert, smarter_private.resolve_paid_stripe_checkout_alert) post :resolved twins when paid VIP invoices and paid Stripe checkouts settle"
     },
+    "worldhub.poker-near-me": {
+      "kind": "twin-event",
+      "via": "src/lib/ops/pokerNearMeWatch.mjs (run each quarter hour by pages/api/cron/critical-pager.js on Vercel) posts a resolved event naming every open firing row once the live site again answers with its usual number of rooms, table counts and upcoming tournaments"
+    },
     "worldhub.text-channel": {
       "kind": "twin-event",
       "via": "src/lib/ops/textChannel.mjs (called every 5 minutes by pages/api/cron/critical-pager.js on Vercel) posts a resolved event naming every open firing row once the Twilio account status returns active"
@@ -150,6 +158,10 @@
     "worldhub.trivia-questions": {
       "kind": "twin-event",
       "via": "pages/api/cron/trivia-pool-guard.js posts :resolved twin when trivia question pool recovers"
+    },
+    "worldhub.hand-audit": {
+      "kind": "twin-event",
+      "via": "src/lib/training/handAuditEngine.js (watchSolverLookups, run by every hand audit of 20 or more solver lookups), through jobWatchEvents in src/lib/ops/scheduledJobWatch.mjs, posts a resolved event naming the open firing row when an audit's lookups average 500 ms or less"
     }
   }
 }

@@ -6,6 +6,7 @@
  * GET ?venue_id=1234           — all tournaments for venue
  * GET ?venue_id=1234&days=60  — dated events up to 60 days out (default: all)
  */
+import { plainTournamentName } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -203,7 +204,7 @@ function enrichRecord({ flags: _flags, ...r }) {
         buy_in_fmt:        r.buy_in ? `$${r.buy_in.toLocaleString()}` : null,
         guaranteed_fmt:    r.guaranteed ? `$${r.guaranteed.toLocaleString()} GTD` : null,
         starting_stack_fmt: r.starting_stack ? r.starting_stack.toLocaleString() + ' chips' : null,
-        display_name:      r.tournament_name || buildDisplayName(r),
+        display_name:      plainTournamentName(r.tournament_name) || buildDisplayName(r),
     };
 }
 

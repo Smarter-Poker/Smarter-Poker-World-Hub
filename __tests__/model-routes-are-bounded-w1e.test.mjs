@@ -295,10 +295,11 @@ test('restricted: only a clear PASS passes; any other answer holds the review fo
   }
 });
 
-test('legitimate: a provider error leaves the review unflagged, and an empty review is not sent', async () => {
+test('restricted: a review nobody could check waits for a person, and an empty review is not sent', async () => {
   const seen = [];
   const broken = { chat: { completions: { create: async () => { seen.push(1); throw new Error('down'); } } } };
-  assert.equal((await moderation.moderateReviewText(broken, 'Nice room')).is_flagged, false);
+  assert.equal((await moderation.moderateReviewText(broken, 'Nice room')).is_flagged, true);
+  assert.equal((await moderation.moderateReviewText(null, 'Nice room')).is_flagged, true, 'no provider key');
   assert.equal((await moderation.moderateReviewText(broken, '   ')).decision, 'EMPTY');
   assert.equal(seen.length, 1);
 });
@@ -316,7 +317,7 @@ test('restricted: /api/poker/reviews stops at the durable moderation cap before 
 
 test('restricted: the venues review writer bounds the review and moderates through the shared helper (FAILS before the fix)', async () => {
   const source = await routeSource('pages/api/venues/[...slug].js');
-  assert.match(source, /moderateReviewText\(getGrokClient\(\), reviewBody\)/);
+  assert.match(source, /moderateReviewText\(process\.env\.XAI_API_KEY \? getGrokClient\(\) : null, reviewBody\)/);
   assert.match(source, /reviewBody\.length > REVIEW_BODY_MAX/);
   assert.doesNotMatch(source, /content: reviewBody/);
 });

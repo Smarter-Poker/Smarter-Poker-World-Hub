@@ -537,7 +537,7 @@ body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.p
   outline:3px solid #94deff!important;
   outline-offset:2px;
 }
-body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.pnm-section,.pnc,.pnm-sd-panel-page) :is([aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.active,button:active,a:active),
+body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.pnm-section,.pnc,.pnm-sd-panel-page) :is(a[aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.active,button:active,a:active),
 body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > button[aria-label="Explore Poker"] {
   background:var(--discovery-blue)!important;
   border-color:#7bcfff!important;
@@ -597,6 +597,9 @@ body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button)
   flex:1 1 0;padding:2px;gap:3px;min-height:52px;font:700 clamp(13px,3.65vw,18px)/1.2 var(--pnm-type);
 }
 .pnm-explore > :is(a,button) .pnm-art {width:clamp(23px,7vw,38px)}
+/* Search and Explore are buttons, and the site's 16px phone rule for buttons outranks the
+   size above, so they stood larger than the three links beside them. */
+nav.pnm-explore.pnm-explore.pnm-explore > button {font-size:clamp(13px,3.65vw,18px)}
 @media(max-width:480px) {
   body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button) {flex-direction:column;gap:0}
 }
@@ -624,6 +627,8 @@ body.world-poker-near-me .pnm-nearby .pnm-feature {
 .pnm-nearby h2 {margin:10px 0 4px;gap:4px}
 body.world-poker-near-me .pnm-nearby h2 a {font-size:15px;color:#bdeaff!important}
 .pnm-pick strong {display:block;color:white;font-size:18px}
+/* Some clubs write a whole sentence as a tournament's name; its own page has it in full. */
+.pnm-pick.pnm-game strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .pnm-pick span:not(.pnm-art),.pnm-pick time {color:#bcdeff;font-size:15px;overflow-wrap:anywhere}
 .pnm-pick time {margin-left:auto;white-space:nowrap}
 body.world-poker-near-me .vc3-logo[data-media-state="fallback"],
@@ -967,6 +972,7 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
     font:500 15px/1.48 var(--pnm-type)!important;color:var(--pnm-silver)!important;letter-spacing:normal;
   }
   body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) {margin-block:12px;padding:0 14px!important}
+  body.world-poker-near-me .pnm-discovery-controls {width:auto;margin-inline:8px} /* in line with the area row above it */
   body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure,.venue-quiet-group) > summary {
     display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;color:white!important;font:700 16px/1.2 var(--pnm-type);
   }
@@ -1108,33 +1114,33 @@ body.world-poker-near-me .pnm-map-surface__tap-hint {
   display: none;
 }
 
+/* A pin is a button to a screen reader, and the site slides every button's transform for
+   0.3s. So each pin trailed the map after a zoom, and the player's own stood in the lake.
+   The map's own zoom and cluster animations keep theirs. */
+.leaflet-map-pane:not(.leaflet-zoom-anim,.leaflet-cluster-anim) .leaflet-marker-icon {transition:none}
+
 @media (max-width: 768px), (pointer: coarse) {
-  body.world-poker-near-me .pnm-map-surface[data-map-fullscreen='false'] .pnm-map-surface__tap-hint {
-    position: absolute;
-    left: 50%;
-    bottom: calc(10px + var(--pnm-map-attribution-clearance, 24px));
-    z-index: 700;
+  /* Under the map, never on it: on top of it the label hid whichever room stood there. */
+  body.world-poker-near-me .pnm-map-surface[data-map-fullscreen='false'] button.pnm-map-surface__tap-hint {
     display: block;
+    width: 100%;
+    min-height: 44px;
     padding: 9px 16px;
-    transform: translateX(-50%);
     border: 1px solid #6d8bab;
-    border-radius: 999px;
+    border-radius: 0 0 10px 10px;
     background: linear-gradient(180deg, #17304b, #071321);
-    box-shadow: 0 4px 12px #000a, inset 0 1px #dff6ff66;
     color: #ffffff;
     font: 700 14px/1 var(--font-premium-body);
-    white-space: nowrap;
-    pointer-events: none;
   }
 
   body.world-poker-near-me .pnm-map-surface__viewport {
     position: relative;
   }
 
-  /* The key, counts and app chooser are for the full map. On the small one they
-     covered a third of it. A readout that has something to press stays. */
+  /* The key, counts, app chooser and zoom are for the full map. On the small one they
+     covered a third of it, and zoom covered a room. A readout that has something to press stays. */
   body.world-poker-near-me .pnm-map-surface[data-map-tap-opens='true'][data-map-fullscreen='false'] :is(
-    .venue-map-legend, .map-pref-wrapper, .pnm-map-coverage:not(:has(button))
+    .venue-map-legend, .map-pref-wrapper, .leaflet-control-zoom, .pnm-map-coverage:not(:has(button))
   ) {
     display: none !important;
   }
@@ -1185,10 +1191,11 @@ body.world-poker-near-me .pnm-map-surface .pnm-map-dossier .pnm-map-dossier__log
   border: 1px solid #8fb4d8;
   border-image: none;
   border-radius: 10px;
-  background: #ffffff;
+  background: #0d1a29; /* the white plate is the logo's own, so a slow one is not a blank white box */
   box-shadow: 0 3px 8px #0008;
   line-height: 0;
 }
+body.world-poker-near-me .pnm-map-surface .pnm-map-dossier .pnm-map-dossier__logo-machine:has(img[data-arrived]) {background:#ffffff}
 body.world-poker-near-me .pnm-map-surface .pnm-map-dossier .pnm-map-dossier__logo-machine img {
   position: static;
   display: block;
@@ -1411,7 +1418,7 @@ body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true
 
 /* A room's schedule: when, what and how much on two lines, and the rest on its own page. */
 .venue-row-page {display:block;color:#fff;font-weight:700;text-decoration:underline;text-decoration-color:#57a8e0;text-underline-offset:3px}
-.venue-row-remind {display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;padding:4px 14px;border:1px solid #497497;border-radius:12px;background:linear-gradient(164deg,#254771,#102745 60%,#071321);color:#f3faff;font:650 14px/1.2 system-ui;text-decoration:none;cursor:pointer}
+.venue-row-remind {display:flex;width:max-content;max-width:100%;align-items:center;justify-content:center;min-height:44px;margin-top:6px;padding:4px 14px;border:1px solid #497497;border-radius:12px;background:linear-gradient(164deg,#254771,#102745 60%,#071321);color:#f3faff;font:650 14px/1.2 system-ui;text-decoration:none;cursor:pointer}
 .venue-schedule-more {display:none}
 @media screen and (max-width:640px) {
   body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.is-later {display:none}
@@ -1424,4 +1431,122 @@ body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true
   body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page > td:is(:nth-child(4),:last-child) {grid-column:1/-1;font-size:14px}
   body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page .venue-row-page {padding:4px 0;font-size:16px}
   body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page .venue-row-more {display:none!important}
+}
+
+/* A room's logo is the whole frame: the reviewed plate it has on its card (venuePlates.js). */
+.pnm-identity-mark.pnm-identity-mark {border-radius:10px;background:#fff;box-shadow:0 2px 7px #0009,inset 0 1px #fff6}
+:is(.pnm-identity-mark).pnm-identity-mark.pnm-identity-mark[data-plate] img {width:100%;height:100%;object-fit:cover}
+
+
+/* One question, two answers: How Did It Go, Was This Right, Set An Alert. */
+.pnm-ask {display:grid;gap:6px;width:100%;margin:10px 0;padding:12px;border-radius:14px;color:#c9e4ff;font-size:14px;text-align:left;background:linear-gradient(164deg,#1d3a5c,#0a1a2c);box-shadow:inset 0 1px #b7e7ff44,0 4px 10px #0005}
+.pnm-ask strong {font-size:16px;color:#fff}
+.pnm-ask > div {display:flex;flex-wrap:wrap;gap:8px}
+.pnm-ask :is(a,button) {display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:4px 14px;border:1px solid #497497;border-radius:12px;background:linear-gradient(164deg,#254771,#102745 60%,#071321);color:#f3faff;font:650 14px/1.2 system-ui;text-decoration:none;cursor:pointer}
+.pnm-confirmed {margin:4px 0;color:#9fd4ff;font-size:13px}
+
+/* A tournament card: two things to do, and the rest behind More. */
+.card-more {flex:1 1 110px;min-width:0}
+.card-more > summary.card-link {display:flex;font-size:15px;align-items:center;justify-content:center;width:100%;min-height:44px;list-style:none;cursor:pointer}
+.card-more > summary::-webkit-details-marker {display:none}
+.card-more > summary::after {content:'';width:7px;height:7px;margin:-4px 0 0 9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.card-more[open] > summary::after {margin-top:4px;transform:rotate(225deg)}
+.card-more[open] {flex-basis:100%}
+.card-more > .card-tags {margin:10px 0}
+.card-more-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+
+/* What a page is, in full in the document and one tap away on the screen. */
+.pnm-about {box-sizing:border-box;width:100%;max-width:1120px;margin:12px auto;padding:0 16px}
+.pnm-about > summary {display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:4px 16px;border-radius:14px;color:#fff;font:650 16px/1.2 system-ui;list-style:none;cursor:pointer;background:linear-gradient(164deg,#1d3a5c,#0a1a2c);box-shadow:inset 0 1px #b7e7ff44,0 4px 10px #0005}
+.pnm-about > summary::-webkit-details-marker {display:none}
+.pnm-about > summary::after {content:'';width:8px;height:8px;border:solid #9fd4ff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pnm-about[open] > summary::after {transform:rotate(225deg)}
+
+.venue-more {margin:12px 0;padding:0;width:100%}
+.venue-more > .action-buttons {margin-top:10px}
+@media screen and (max-width:640px) {
+  /* The room page says each thing once: the name in the deck, the facts in Quick Facts,
+     directions in the bar that stays on the screen, and the owner's offer in its own card. */
+  body.world-poker-near-me .venue-page :is(.pnm-deep-deck__metrics,.venue-header .venue-name,[data-testid="venue-claim-embed-cta"]) {display:none!important}
+  body.world-poker-near-me .venue-page .map-actions {display:flex;flex-wrap:wrap;gap:8px}
+  body.world-poker-near-me .venue-page .map-actions > button {flex:1 1 140px;margin:0}
+}
+
+@media screen and (max-width:640px) {
+  body.world-poker-near-me .venue-page .pnm-deep-deck__stage {min-height:0}
+  body.world-poker-near-me .venue-page .pnm-deep-deck__content {padding:18px 16px!important}
+  body.world-poker-near-me .venue-page .pnm-deep-deck__actions {display:flex;flex-wrap:wrap;gap:8px}
+  body.world-poker-near-me .venue-page .pnm-deep-deck__actions > button {flex:1 1 130px;margin:0}
+  body.world-poker-near-me .venue-page .pnm-deep-deck__breadcrumbs ol {row-gap:0}
+}
+
+@media screen and (max-width:640px) {body.world-poker-near-me .venue-page .pnm-deep-deck__breadcrumbs li:last-child {display:none}}
+
+/* Daily Tournaments on a phone: buy-in, game, distance, area and Still Enterable Today; the
+   other ten controls are behind All Filters. */
+.dt-all-filters {display:none!important}
+@media screen and (max-width:640px) {
+  .dt-all-filters.dt-all-filters {display:flex!important;align-items:center;order:9}
+  .filters-dropdown-group[data-all="false"] > :is(#dt-state-filter,#dt-type-filter,#dt-gtd-filter,#dt-sort-filter,#dt-time-slot-filter,#dt-grade-filter,
+    [data-testid="late-reg-open-filter-btn"],[data-testid="daily-value-filter-btn"],[data-testid="daily-export-csv-btn"],[data-testid="daily-compare-top3-link"],
+    [data-testid="daily-webcal-subscribe-link"],.pnm-print-schedule-btn,[aria-label="Tournament Format"],.dt-plan-note) {display:none!important}
+}
+
+@media screen and (max-width:640px) {
+  /* A room's card in the list: the three closest games, and the rest on its page. */
+  body.world-poker-near-me .pnm-console-card--venue .vc3-list-scrollable > .vc3-list-item:nth-child(n+4) {display:none}
+}
+
+.vc3-more-games {display:none}
+@media screen and (max-width:640px) {.vc3-more-games {display:block;padding:4px 0;color:#9fd4ff;font-size:13px}}
+/* One slim row: an older rule still drew a grey box round two of its three words. */
+body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__foot-zone .pnm-card-plate.pnm-card-plate.pnm-card-plate:not(:focus-visible) {outline:0!important}
+.pnm-console-card--venue :is(.pnm-console-card__signal,.pnm-console-card__venue-note,p) {overflow-wrap:anywhere}
+
+/* A room that spreads twenty games: five on a phone, and the rest with one tap. */
+.venue-all-games.section-action-btn {display:none}
+@media screen and (max-width:640px) {
+  body.world-poker-near-me .venue-page .bravo-live-games-grid[data-all="false"] > :nth-child(n+6) {display:none}
+  .venue-all-games.section-action-btn {display:flex;justify-content:center;width:100%;min-height:48px;margin:6px 0}
+}
+
+/* A tournament card: the logo takes the width it needs, and its actions are one row. */
+body.world-poker-near-me .tournament-card .card-logo-wrap {flex:0 0 auto;width:auto;min-width:0}
+body.world-poker-near-me .tournament-card > .card-actions {display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+body.world-poker-near-me .tournament-card .card-link.card-link {display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px 10px;border:1px solid #497497;border-radius:12px;background:linear-gradient(164deg,#254771,#102745 60%,#071321);color:#f3faff;font:650 14px/1.2 system-ui;white-space:normal}
+body.world-poker-near-me .tournament-card .card-link[aria-pressed="true"] {border-color:#78c2ff;background:linear-gradient(180deg,#2c6ea5,#14406a)}
+body.world-poker-near-me .tournament-card > .card-actions > :is(.card-more[open],[role="status"],.pnm-tournament-note) {grid-column:1/-1}
+
+/* A room's usual day, hour by hour. */
+.pnm-usual-day {margin:0;padding:4px 16px 12px}
+.pnm-usual-day figcaption {font-size:15px;font-weight:700;color:#eef7ff;margin-bottom:8px}
+.pnm-usual-day__bars {display:flex;align-items:flex-end;gap:2px;height:64px}
+.pnm-usual-day__bars i {flex:1;border-radius:3px 3px 0 0;background:#2f6fd0}
+.pnm-usual-day__bars i[data-now] {background:#a5d9ff}
+.pnm-usual-day__hours {display:flex;justify-content:space-between;margin-top:4px;font-size:13px;color:#adc5da}
+.prd-none {margin:0;font-size:14px;color:#adc5da}
+
+/* Two taps to say how many tables are going. */
+.pnm-report-tables {padding:0 16px 12px}
+.pnm-report-tables > div {display:flex;flex-wrap:wrap;gap:8px}
+.pnm-report-tables strong {flex:1 0 100%;font-size:15px;color:#eef7ff}
+.pnm-report-tables > div button {min-height:44px;min-width:52px;padding:8px 14px;border:1px solid #6d8bab;border-radius:10px;background:linear-gradient(180deg,#17304b,#071321);color:#fff;font:700 14px/1.2 var(--font-premium-body)}
+.pnm-report-tables p {margin:8px 0 0;font-size:14px;color:#c9e5ff}
+.pnm-closed-room {margin:0 0 16px;padding:14px 16px;border:1px solid #6d8bab;border-radius:14px;background:linear-gradient(164deg,#1d3a5c,#0a1a2c)}
+.pnm-closed-room > strong {display:block;font-size:16px;color:#fff}
+/* Text enlarged to 150% on a phone leaves about 262px: no word breaks in the middle, no day is cut off. */
+@media (max-width:320px) {
+  body.world-poker-near-me [class*="BankrollImageHeader"] h1,
+  body.world-poker-near-me .pnm-sd-header h1 {font-size:1.3rem!important;overflow-wrap:normal;word-break:normal}
+  body.world-poker-near-me .day-tabs .day-tab.day-tab {padding-inline:0!important;letter-spacing:0!important;border-width:1px!important}
+}
+.pnm-room-week ul {list-style:none;margin:10px 0 0;padding:0}
+.pnm-room-week li {display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 0;font-size:15px;color:#c9e5ff}
+.pnm-room-week li b {color:#fff;font-size:18px}
+.pnm-room-week li small {grid-column:1 / -1;color:#adc5da;font-size:13px}
+/* Events on a phone: one box for the filters, not a black label inside it and panels inside that. */
+@media (max-width:768px) {
+  body.world-poker-near-me .ec-map-filter-disclosure.ec-map-filter-disclosure > summary {width:100%;padding-inline:0;background:none}
+  body.world-poker-near-me .ec-map-filter-disclosure.ec-map-filter-disclosure > .pnc-panel.pnc-panel.pnc-panel.pnc-panel {border:0!important;background:none!important;box-shadow:none!important;margin-inline:0!important;padding-inline:0!important}
+  body.world-poker-near-me .ec-map-view-controls ~ .pnm-console-cta {margin-inline:12px}
 }

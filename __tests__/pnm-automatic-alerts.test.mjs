@@ -78,7 +78,7 @@ test('signed-in Alerts waits for enrollment and confirmed save, restores without
     const Alerts=load('src/components/poker-near-me/TournamentAlerts.jsx',{
         'alertSchedule.mjs':{alertDates:()=>['2026-12-28'],loadAlertSchedule:async()=>[]},
         react:React, 'push-client':{enablePush:async()=>({ok:registered})},
-        authUtils:{getFreshAccessToken:async()=>'session'},
+        'alertPrompt.mjs':{rememberAlerts(){}}, authUtils:{getFreshAccessToken:async()=>'session'},
         PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null}
     },{window:{addEventListener(){},removeEventListener(){}},localStorage:{getItem(){return null;},setItem(){}},
         fetch:async(url,options)=>{
@@ -246,7 +246,7 @@ test('weekly choice, saved-area filter preset, snooze, pause and resume survive 
         'manualOrigin.mjs':manualOrigin,
         'alertSchedule.mjs':{alertDates:()=>['2026-12-28'],loadAlertSchedule:async()=>[]},
         react:React,'push-client':{enablePush:async()=>({ok:true})},
-        authUtils:{getFreshAccessToken:async()=>'session'},
+        'alertPrompt.mjs':{rememberAlerts(){}}, authUtils:{getFreshAccessToken:async()=>'session'},
         'pacedRouteBudget.mjs':{pacedTimeout:()=>0},
         PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null}
     },{window:{addEventListener(){},removeEventListener(){}},localStorage,

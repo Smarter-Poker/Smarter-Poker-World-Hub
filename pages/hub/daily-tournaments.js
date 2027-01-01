@@ -1,4 +1,5 @@
 import { offlineStateSchedule, calendarDay, calendarStart, calendarStatus, planEventKey, privateCalendarEntry, tournamentSelectionQuery } from '../../src/lib/poker-near-me/calendarSchedule.mjs';
+import { scheduleCountLine } from '../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
 import { manualOnly } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
@@ -43,6 +44,7 @@ import { playingToday } from '../../src/lib/poker-near-me/lobbyGames.mjs';
 import { TOURNAMENT_FORMATS, matchesTournamentFormat, describeLateRegWindow, gradeTournamentStructure, findBustOutBackups, parseTimeToMinutes } from '../../src/lib/poker-near-me/tournamentValue.mjs';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
+import { driveFrom, rankByDrive } from '../../src/lib/poker-near-me/worthTheDrive.mjs';
 import { parseSmartDiscoveryQuery } from '../../src/lib/poker-near-me/smartSearch.mjs';
 import { formatRoomTimezoneAbbr, buildBankrollSessionHandoffUrl } from '../../src/lib/poker-near-me/tournamentIntelligence.mjs';
 
@@ -251,6 +253,7 @@ export default function DailyTournaments() {
     const [lateRegOpenOnly, setLateRegOpenOnly] = useState(false);
     // Only what a player can still enter today, soonest deadline first.
     const [tonightOnly, setTonightOnly] = useState(false);
+    const [allFilters, setAllFilters] = useState(false); // a phone starts with the five that matter
     const [formatFilter, setFormatFilter] = useState('all');
     const [gradeFilter, setGradeFilter] = useState('all'); // 'all' | 'A' | 'B'
     const [timeSlotFilter, setTimeSlotFilter] = useState('all'); // 'all' | 'morning' | 'afternoon' | 'nightly'
@@ -261,6 +264,7 @@ export default function DailyTournaments() {
     const [submitError, setSubmitError] = useState('');
     const [submitReference, setSubmitReference] = useState('');
     const [visibleCount, setVisibleCount] = useState(60);
+    const firstPage = () => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches ? 15 : 60);
     const [plannedEvents, setPlannedEvents] = useState([]);
     const [sharedPreview, setSharedPreview] = useState(null);
     const [planNotice, setPlanNotice] = useState('');
@@ -858,7 +862,7 @@ export default function DailyTournaments() {
     // Server HTML and the first paint have no schedule yet: say it is loading
     // instead of publishing "0 Tournaments" to crawlers and first paint.
     const scheduleCountLabel = swrData
-        ? `${stats.total || 0} Tournaments At ${swrData.totalVenues ?? stats.venueCount ?? 0} Venues`
+        ? scheduleCountLine(stats.total, swrData.totalVenues ?? stats.venueCount, userLocation && distanceFilter !== 'all' ? distanceFilter : null)
         : error ? 'Schedules Unavailable' : 'Loading Tournament Schedules';
     const scheduleMeta = swrData?.meta || null;
     const scheduleFreshness = sourceVerificationTime(swrData?.lastUpdated);
@@ -907,7 +911,7 @@ export default function DailyTournaments() {
         setGradeFilter('all');
         setTimeSlotFilter('all');
         setValueOnly(false);
-        setVisibleCount(60);
+        setVisibleCount(firstPage());
     };
 
     // Request GPS — triggered when user picks a distance
@@ -935,6 +939,13 @@ export default function DailyTournaments() {
         } else {
             setGpsStatus('denied');
         }
+    };
+
+    // Needs a start.
+    const driveSort = (sortBy !== 'start_time' ? sortBy : smartSearchParsed?.sortBy) === 'worth_the_drive';
+    const chooseSort = (value) => {
+        setSortBy(value);
+        if (value === 'worth_the_drive' && !userLocation) handleDistanceChange('150');
     };
 
     // Auto-request GPS on mount (silent — just pre-fetches for when user picks a distance)
@@ -1029,6 +1040,8 @@ export default function DailyTournaments() {
             list.sort((a, b) => (Number(b.guaranteed || 0) - Number(a.guaranteed || 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
         } else if (effectiveSortBy === 'structure_desc') {
             list.sort((a, b) => ((gradeTournamentStructure(b)?.score ?? 0) - (gradeTournamentStructure(a)?.score ?? 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
+        } else if (effectiveSortBy === 'worth_the_drive') {
+            list = rankByDrive(list, userLocation, viewerNow || new Date());
         } else if (effectiveSortBy === 'buyin_asc') {
             list.sort((a, b) => (Number(a.buy_in || 999999) - Number(b.buy_in || 999999)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
         } else if (effectiveSortBy === 'buyin_desc') {
@@ -1050,7 +1063,7 @@ export default function DailyTournaments() {
     const activeDemandCity = filteredTournaments[0]?.city || '';
 
     useEffect(() => {
-        setVisibleCount(60);
+        setVisibleCount(firstPage());
     }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, tonightOnly, formatFilter, gradeFilter, timeSlotFilter, valueOnly, distanceFilter]);
 
     const top3CompareHref = useMemo(() => {
@@ -1375,7 +1388,10 @@ export default function DailyTournaments() {
 
                 {/* Top Level Filters Command Bar — centered dropdowns only, no search here */}
                 <div className="pnm-top-filters">
-                    <div className="filters-dropdown-group">
+                    <div className="filters-dropdown-group" data-all={allFilters}>
+                        <button type="button" className="pnm-filter-select pnm-filter-toggle dt-all-filters" aria-expanded={allFilters} onClick={() => setAllFilters((v) => !v)}>
+                            {allFilters ? 'Fewer Filters' : 'All Filters'}
+                        </button>
                         <label htmlFor="dt-state-filter" className="dt-sr-only">State</label>
                         <select id="dt-state-filter" className="pnm-filter-select" value={selectedState ? selectedState.abbr : ''} onChange={(e) => {
                             const st = stateOptions.find(s => s.abbr === e.target.value);
@@ -1424,12 +1440,13 @@ export default function DailyTournaments() {
                         </select>
 
                         <label htmlFor="dt-sort-filter" className="dt-sr-only">Sort Tournaments</label>
-                        <select id="dt-sort-filter" className="pnm-filter-select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                        <select id="dt-sort-filter" className="pnm-filter-select" value={sortBy} onChange={(e) => chooseSort(e.target.value)}>
                             <option value="start_time">Sort: Start Time</option>
                             <option value="guaranteed_desc">Sort: Highest GTD</option>
                             <option value="buyin_asc">Sort: Lowest Buy-In</option>
                             <option value="buyin_desc">Sort: Highest Buy-In</option>
                             <option value="structure_desc">Sort: Best Structure</option>
+                            <option value="worth_the_drive">Sort: Worth The Drive</option>
                         </select>
 
                         <button
@@ -1541,7 +1558,7 @@ export default function DailyTournaments() {
                                 {narrowedFeed ? 'Subscribe To These Events' : 'Subscribe Calendar'}
                             </a>
                         ) : !loading && sortedTournaments.length > 0 ? (
-                            <span role="status">Add Up To 12 Dated Public Events To Your Plan To Subscribe.</span>
+                            <span role="status" className="dt-plan-note">Add Up To 12 Dated Public Events To Your Plan To Subscribe.</span>
                         ) : null}
 
                         {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly || formatFilter !== 'all' || gradeFilter !== 'all' || timeSlotFilter !== 'all' || valueOnly) ? (
@@ -1553,80 +1570,6 @@ export default function DailyTournaments() {
                 </div>
 
                 {/* Main Layout */}
-                <section
-                    data-testid="tournaments-online-warmup-capture-bar"
-                    aria-label="Online Tournament Warmup Tables"
-                    style={{
-                        maxWidth: '1360px',
-                        width: '100%',
-                        margin: '12px auto 4px',
-                        padding: '0 16px',
-                        boxSizing: 'border-box',
-                    }}
-                >
-                    <div
-                        style={{
-                            background: 'linear-gradient(135deg, #09182c 0%, #0d2748 100%)',
-                            border: '1px solid rgba(56, 189, 248, 0.45)',
-                            borderRadius: '12px',
-                            padding: '14px 18px',
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '12px',
-                        }}
-                    >
-                        <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#f8fafc' }}>
-                                {"Waiting On Tonight's Cardroom Clock? Play Online Warmup Tables Right Now"}
-                            </div>
-                            <div style={{ fontSize: '12.5px', color: '#bae6fd', marginTop: '2px' }}>
-                                Warm Up At Live Online Tables In Club Arena Or Unlock Local Daily Tournament &amp; Freeroll Alerts.
-                            </div>
-                        </div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
-                            <a
-                                href="/hub/club-arena/?warmup=1&utm_source=hub_daily_tournaments&utm_medium=warmup_bar&utm_campaign=online_player_warmup"
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    minHeight: '44px',
-                                    padding: '0 16px',
-                                    borderRadius: '9px',
-                                    background: '#1d4ed8',
-                                    border: '1px solid #38bdf8',
-                                    color: '#ffffff',
-                                    fontSize: '13px',
-                                    fontWeight: 800,
-                                    textDecoration: 'none',
-                                }}
-                            >
-                                Play Online Warmup Tables Now
-                            </a>
-                            <Link
-                                href="/start/play-online?utm_source=hub_daily_tournaments&utm_medium=warmup_bar&utm_campaign=daily_tournament_alerts"
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    minHeight: '44px',
-                                    padding: '0 14px',
-                                    borderRadius: '9px',
-                                    background: 'rgba(15, 23, 42, 0.85)',
-                                    border: '1px solid rgba(56, 189, 248, 0.42)',
-                                    color: '#7dd3fc',
-                                    fontSize: '13px',
-                                    fontWeight: 700,
-                                    textDecoration: 'none',
-                                }}
-                            >
-                                Daily Tournament &amp; Game Alerts
-                            </Link>
-                        </div>
-                    </div>
-                </section>
 
                 <div className="dt-layout">
                     
@@ -1872,7 +1815,7 @@ export default function DailyTournaments() {
                                 })()}
                             </section>
                         )}
-                        {!loading && Array.isArray(sortedTournaments) && sortedTournaments.length > 0 && (
+                        {!loading && !tonightOnly && Array.isArray(sortedTournaments) && sortedTournaments.length > 0 && (
                             <TopPicksTonightCard tournaments={sortedTournaments} viewerNow={viewerNow} center={userLocation} />
                         )}
                         {error && !loading && !offlineDailyFallback ? (
@@ -1888,17 +1831,15 @@ export default function DailyTournaments() {
                             </div>
                         ) : sortedTournaments.length === 0 ? (
                             <div className="empty-state">
-                                <p>{tonightOnly ? 'Nothing Left To Enter Today' + (distanceFilter !== 'all' ? ` Within ${distanceFilter} Mi` : '') : `No Tournaments Found For ${selectedDay}`}</p>
+                                <p>{driveSort ? (userLocation ? 'Nothing You Can Reach In Time' : 'Choose Your Location') : tonightOnly ? 'Nothing Left To Enter Today' + (distanceFilter !== 'all' ? ` Within ${distanceFilter} Mi` : '') : `No Tournaments Found For ${selectedDay}`}</p>
                                 <button onClick={clearFilters}>Clear Filters</button>
                             </div>
                         ) : (
                             <>
-                                <div style={{ marginBottom: 16 }}>
-                                    <NextStartingEventBanner
-                                        tournaments={sortedTournaments}
-                                        title={`Next Starting ${selectedDay} Tournament`}
-                                    />
-                                </div>
+                                {sortedTournaments.length > 1 && <NextStartingEventBanner
+                                    tournaments={sortedTournaments}
+                                    title={`Next Starting ${selectedDay} Tournament`}
+                                />}
                                 <div className="tournament-list">
                                     {(() => {
                                         const highlightedId = router?.query?.event ? String(router.query.event) : '';
@@ -1921,6 +1862,7 @@ export default function DailyTournaments() {
                                                     liveCashTables={liveCashByVenueId.get(Number(t.venue_id)) || 0}
                                                     estimatedCashTables={estimatedCashByVenueId.get(Number(t.venue_id)) || 0}
                                                     viewerNow={viewerNow}
+                                                    origin={driveSort ? userLocation : null}
                                                     onTogglePlan={togglePlannedEvent}
                                                     onReportOutdated={handleReportOutdated}
                                                 />
@@ -1933,7 +1875,7 @@ export default function DailyTournaments() {
                                         <button
                                             type="button"
                                             data-testid="daily-load-more-btn"
-                                            onClick={() => setVisibleCount((c) => c + 60)}
+                                            onClick={() => setVisibleCount((c) => c + firstPage())}
                                             style={{
                                                 minHeight: '44px',
                                                 padding: '0 22px',
@@ -1964,6 +1906,81 @@ export default function DailyTournaments() {
 
                     
                 </div>
+
+                <section
+                    data-testid="tournaments-online-warmup-capture-bar"
+                    aria-label="Online Tournament Warmup Tables"
+                    style={{
+                        maxWidth: '1360px',
+                        width: '100%',
+                        margin: '12px auto 4px',
+                        padding: '0 16px',
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <div
+                        style={{
+                            background: 'linear-gradient(135deg, #09182c 0%, #0d2748 100%)',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            borderRadius: '12px',
+                            padding: '14px 18px',
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '12px',
+                        }}
+                    >
+                        <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#f8fafc' }}>
+                                {"Waiting On Tonight's Cardroom Clock? Play Online Warmup Tables Right Now"}
+                            </div>
+                            <div style={{ fontSize: '12.5px', color: '#bae6fd', marginTop: '2px' }}>
+                                Warm Up At Live Online Tables In Club Arena Or Unlock Local Daily Tournament &amp; Freeroll Alerts.
+                            </div>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                            <a
+                                href="/hub/club-arena/?warmup=1&utm_source=hub_daily_tournaments&utm_medium=warmup_bar&utm_campaign=online_player_warmup"
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    minHeight: '44px',
+                                    padding: '0 16px',
+                                    borderRadius: '9px',
+                                    background: '#1d4ed8',
+                                    border: '1px solid #38bdf8',
+                                    color: '#ffffff',
+                                    fontSize: '13px',
+                                    fontWeight: 800,
+                                    textDecoration: 'none',
+                                }}
+                            >
+                                Play Online Warmup Tables Now
+                            </a>
+                            <Link
+                                href="/start/play-online?utm_source=hub_daily_tournaments&utm_medium=warmup_bar&utm_campaign=daily_tournament_alerts"
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    minHeight: '44px',
+                                    padding: '0 14px',
+                                    borderRadius: '9px',
+                                    background: 'rgba(15, 23, 42, 0.85)',
+                                    border: '1px solid rgba(56, 189, 248, 0.42)',
+                                    color: '#7dd3fc',
+                                    fontSize: '13px',
+                                    fontWeight: 700,
+                                    textDecoration: 'none',
+                                }}
+                            >
+                                Daily Tournament &amp; Game Alerts
+                            </Link>
+                        </div>
+                    </div>
+                </section>
                 <div style={{ maxWidth: 1120, margin: '20px auto 0', padding: '0 16px' }}>
                     <div style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.28)', padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' }}>
                         <span style={{ color: '#e2e8f0', fontSize: 14, fontWeight: 600 }}>
@@ -2958,7 +2975,7 @@ export default function DailyTournaments() {
 }
 
 // Tournament Card Component (memoized to prevent full-list re-renders on filter ticks)
-const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, liveCashTables = 0, estimatedCashTables = 0, viewerNow = null, onTogglePlan = null, onReportOutdated = null }) {
+const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, liveCashTables = 0, estimatedCashTables = 0, viewerNow = null, origin = null, onTogglePlan = null, onReportOutdated = null }) {
     const t = tournament;
     const isHomeGame = Boolean(t.is_home_game);
     const isRealVenue = Number.isFinite(Number(t.venue_id)) && Number(t.venue_id) > 0;
@@ -2967,6 +2984,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
         ? String(t.structure_sheet_url).trim()
         : null;
     const lateRegWin = viewerNow ? describeLateRegWindow(t, t.timezone || t.venue_timezone, viewerNow) : null;
+    const trip = driveFrom(origin, t, viewerNow);
     const isBountyEvt = Number(t.bounty_amount) > 0 || /bounty|pko/i.test(`${t.tournament_name || ''} ${t.format || ''}`);
     const isTurboEvt = Number(t.level_duration_minutes) > 0 && Number(t.level_duration_minutes) <= 15;
     const warmupHref = isBountyEvt
@@ -3005,6 +3023,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         <h4 className="card-venue">{t.venue_name}</h4>
                     )}
                     {(t.city || t.state) && <p className="card-location">{[t.city, t.state].filter(Boolean).join(', ')}</p>}
+                    {trip && <p className="card-location" data-testid="daily-worth-the-drive">{trip.line}</p>}
                     <div className="card-tags">
                         {t.is_commander_tournament && (
                             <span
@@ -3018,13 +3037,6 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         <span className={`tag game-type ${(t.game_type || '').toLowerCase()}`}>{formatGameType(t.game_type)}</span>
                         {t.format && <span className="tag format">{t.format}</span>}
                         {t.guaranteed > 0 && <span className="tag guaranteed">{formatMoney(t.guaranteed)} GTD</span>}
-                        {t.structure_speed && <span className="tag">{t.structure_speed}</span>}
-                        {Number(t.starting_stack) > 0 && <span className="tag">{Number(t.starting_stack).toLocaleString()} Chips</span>}
-                        {Number(t.starting_stack) > 0 && (
-                            <span className="tag" data-testid="daily-stack-depth">
-                                {Math.max(10, Math.round(Number(t.starting_stack) / 100))} BB {Number(t.level_duration_minutes) >= 30 ? 'Deepstack' : Number(t.level_duration_minutes) > 0 && Number(t.level_duration_minutes) <= 15 ? 'Turbo' : 'Standard'}
-                            </span>
-                        )}
                         {Number(t.bounty_amount) > 0 && <span className="tag" data-testid="daily-bounty-badge">${Number(t.bounty_amount).toLocaleString()} Bounty</span>}
                         {liveCashTables > 0 ? (
                             <span className="tag" data-testid="daily-live-cash-pill" style={{ borderColor: 'rgba(120, 194, 255, 0.45)', color: '#a7d8ff' }}>
@@ -3041,13 +3053,33 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                                 {lateRegWin.estimated ? 'Est. Late Reg Closes In' : 'Late Reg Closes In'} {lateRegWin.minutesRemaining >= 60 ? `${Math.floor(lateRegWin.minutesRemaining / 60)}h ${lateRegWin.minutesRemaining % 60}m` : `${lateRegWin.minutesRemaining}m`}
                             </span>
                         )}
+                        {t.late_registration && <span className="tag">Late Reg: {t.late_registration}</span>}
+                        <TournamentValueBadges tournament={t} max={2} />
+                    </div>
+                </div>
+                <span className="card-buyin">{typeof t.buy_in === 'number' && t.buy_in > 0 ? `$${t.buy_in}` : (t.buy_in === 0 ? 'Free' : 'TBD')}</span>
+            </div>
+
+            {/* Two things to do, and everything else behind More. */}
+            <div className="card-actions">
+                <TournamentReminderButton key={t.id} tournament={t} className="card-link" />
+                <GoingButton tournament={t} timeZone={t.timezone || t.venue_timezone} className="card-link" />
+                <details className="card-more">
+                    <summary className="card-link" aria-label={`More About ${t.tournament_name || 'This Tournament'}`}>More</summary>
+                    <div className="card-tags">
+                        {t.structure_speed && <span className="tag">{t.structure_speed}</span>}
+                        {Number(t.starting_stack) > 0 && <span className="tag">{Number(t.starting_stack).toLocaleString()} Chips</span>}
+                        {Number(t.starting_stack) > 0 && (
+                            <span className="tag" data-testid="daily-stack-depth">
+                                {Math.max(10, Math.round(Number(t.starting_stack) / 100))} BB {Number(t.level_duration_minutes) >= 30 ? 'Deepstack' : Number(t.level_duration_minutes) > 0 && Number(t.level_duration_minutes) <= 15 ? 'Turbo' : 'Standard'}
+                            </span>
+                        )}
                         {Number(t.level_duration_minutes) > 0 && <span className="tag">{Number(t.level_duration_minutes)}m Levels</span>}
                         {Number(t.level_duration_minutes) > 0 && (
                             <span className="tag" data-testid="daily-est-duration-pill">
                                 Est. {Number(t.level_duration_minutes) <= 15 ? '2-3 Hr' : Number(t.level_duration_minutes) <= 20 ? '4-5 Hr' : '5-7 Hr'}
                             </span>
                         )}
-                        {t.late_registration && <span className="tag">Late Reg: {t.late_registration}</span>}
                         {t.rebuy_addon && <span className="tag" data-testid="daily-rebuy-tag">Rebuy/Addon: {t.rebuy_addon}</span>}
                         {Number(t.entries_to_cover) > 0 && <span className="tag" data-testid="daily-cover-tag">{Number(t.entries_to_cover)} To Cover</span>}
                         {Number(t.fee_pct) > 0 && <span className="tag" data-testid="daily-fee-tag">{Number(t.fee_pct).toFixed(0)}% Fee</span>}
@@ -3056,15 +3088,8 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                             const grade = gradeTournamentStructure(t);
                             return grade ? <span className="tag" data-testid="structure-grade-pill">{grade.label}</span> : null;
                         })()}
-                        <TournamentValueBadges tournament={t} max={2} />
                     </div>
-                </div>
-                <span className="card-buyin">{typeof t.buy_in === 'number' && t.buy_in > 0 ? `$${t.buy_in}` : (t.buy_in === 0 ? 'Free' : 'TBD')}</span>
-            </div>
-
-            {/* ── FOOTER: Action buttons always at bottom ── */}
-            <div className="card-actions">
-                <TournamentReminderButton key={t.id} tournament={t} className="card-link" />
+                    <div className="card-more-actions">
                 {detailUrl && (
                     <Link href={detailUrl} legacyBehavior>
                         <a className="card-link venue-link">{isHomeGame ? 'View Home Game' : 'View Venue Page'}</a>
@@ -3139,8 +3164,9 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         {isPlanned ? 'In Plan' : '+ Plan'}
                     </button>
                 )}
-                <GoingButton tournament={t} className="card-link" />
                 <ShareTournamentButton tournament={t} className="card-link" testId="daily-share-event" />
+                    </div>
+                </details>
             </div>
         </div>
     );

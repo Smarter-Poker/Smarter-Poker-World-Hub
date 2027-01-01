@@ -1,0 +1,67 @@
+/**
+ * Two taps from a player in the room: the game, then how many tables. The full form, with a
+ * wait and a note, is still further down for anything this does not cover.
+ */
+import { useState } from 'react';
+import { getAuthUserId, getFreshAccessToken } from '../../lib/authUtils';
+import { reportableGames } from '../../lib/poker-near-me/tableReport.mjs';
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
+import { openQuickSignup } from '../seo/SmarterQuickSignupSheet';
+
+const COUNTS = [1, 2, 3, 4, 5, 6];
+
+export default function ReportTables({ venueId, games, onReported, onOther }) {
+  const [open, setOpen] = useState(false);
+  const [game, setGame] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(null);
+  const choices = reportableGames(games);
+
+  const start = () => {
+    if (!getAuthUserId()) { openQuickSignup({ source: 'venue_report_game' }); return; }
+    if (!choices.length) { onOther(); return; }
+    setNote(null);
+    setOpen(true);
+  };
+  const send = async (tables) => {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const token = await getFreshAccessToken();
+      if (!token) throw new Error('Please Sign In Again.');
+      const answer = await fetch('/api/poker/live-games', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ venue_id: venueId, ...game.report, table_count: tables }),
+      });
+      const body = await answer.json().catch(() => null);
+      if (!answer.ok || !body?.success) throw new Error('Not Sent. Please Try Again.');
+      trackPnmAttribution('tables_reported', { surface: 'venue-page', venueId });
+      setNote(body.diamonds > 0 ? `Another Player Agrees. You Both Earned Diamonds: ${body.diamonds} For You.` : 'Thanks. Players Can See It For The Next 4 Hours. If A Second Player Agrees Within An Hour, You Both Earn Diamonds.');
+      setGame(null);
+      setOpen(false);
+      onReported();
+    } catch (error) { setNote(error.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="pnm-report-tables">
+      {!open && <button type="button" className="bravo-live-scroll-btn" data-testid="report-tables" onClick={start}>At The Room? Report The Tables</button>}
+      {open && !game && (
+        <div role="group" aria-label="Which Game Are You Looking At?">
+          <strong>Which Game Are You Looking At?</strong>
+          {choices.map((choice) => <button type="button" key={choice.name} onClick={() => setGame(choice)}>{choice.name}</button>)}
+          <button type="button" onClick={() => { setOpen(false); onOther(); }}>Another Game</button>
+        </div>
+      )}
+      {open && game && (
+        <div role="group" aria-label="How Many Tables Are Going?">
+          <strong>{`How Many ${game.name} Tables Are Going?`}</strong>
+          {COUNTS.map((count) => <button type="button" key={count} disabled={busy} onClick={() => send(count)}>{count === 6 ? '6 Or More' : count}</button>)}
+          <button type="button" disabled={busy} onClick={() => setGame(null)}>Back</button>
+        </div>
+      )}
+      {note && <p role="status">{note}</p>}
+    </div>
+  );
+}

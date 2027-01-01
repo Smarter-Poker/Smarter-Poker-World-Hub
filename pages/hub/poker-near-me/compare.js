@@ -830,7 +830,6 @@ export default function PokerRoomComparePage({
                           <dd>
                             {[
                               v.poker_tables ? `${v.poker_tables} Poker Tables` : 'Table Count Not Published',
-                              v.trust_score ? `Trust ${v.trust_score}/5` : null,
                             ].filter(Boolean).join(' · ')}
                           </dd>
                         </div>

@@ -231,6 +231,8 @@ export default function FullScreenPageOverlay({ isOpen, onClose, url, title, onN
                     flex: 1;
                     position: relative;
                     overflow: hidden;
+                    /* Solid: the page under this sheet showed through beside the home indicator. */
+                    background: #000;
                     /* Keep the framed page clear of the home indicator. */
                     padding-bottom: env(safe-area-inset-bottom, 0px);
                     box-sizing: border-box;

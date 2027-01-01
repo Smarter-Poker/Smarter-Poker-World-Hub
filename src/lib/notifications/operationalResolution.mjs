@@ -75,6 +75,8 @@ export const OWNER_PAGE_ALERT_SOURCES = Object.freeze([
     'cutover-readiness-watch',
     'financial-alerts-backfill',
     'hetzner-network-watch',
+    'openclaw',
+    'meta-oauth-canary',
 ]);
 
 // Bounded interval for revalidating currently displayed `open` / transient `unknown` owner alerts
@@ -464,6 +466,8 @@ const OPERATIONAL_ALERT_SOURCE_RESOLVERS = Object.freeze({
     'financial-alerts-backfill': resolveFinancialAlertEvent,
     'financial-alerts-updates': resolveFinancialAlertEvent,
     'hetzner-network-watch': resolveInPlaceStatefulEvent,
+    'openclaw': resolveInPlaceStatefulEvent,
+    'meta-oauth-canary': resolveInPlaceStatefulEvent,
     'worldhub.stripe-webhook': resolveInPlaceStatefulEvent,
     'worldhub.revenuecat-webhook': resolveInPlaceStatefulEvent,
     'kings-club-ad-offers': resolveInPlaceStatefulEvent,

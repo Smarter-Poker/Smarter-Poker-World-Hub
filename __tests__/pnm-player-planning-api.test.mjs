@@ -225,3 +225,8 @@ test('trip validation preserves private planning values but refuses extra URL or
   assert.throws(() => contracts.validateTripDocument({ ...trip, invitation_token: 'private' }));
   assert.throws(() => contracts.validateSearchDocument({ ...search, location: { ...search.location, lat: 1 } }));
 });
+
+test('a saved-plans answer with no list is a failed read, never a crashed Saved tab', async () => {
+  const source = fs.readFileSync(new URL('../src/services/pokerNearMePlayerPlanning.js', import.meta.url), 'utf8');
+  assert.match(source, /if \(!Array\.isArray\(plans\)\) throw new Error\('Saved Plans Could Not Be Read\. Try Again\.'\)/);
+});

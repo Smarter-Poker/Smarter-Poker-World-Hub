@@ -46,6 +46,13 @@ const ALLOWED_EVENTS = new Set([
   'tournament_prereg_click',
   'waitlist_join_click',
   'commander_register_click',
+  'reminder_set',
+  'going_set',
+  'checkin_done',
+  'tables_reported',
+  'review_sent',
+  'room_saved',
+  'alert_saved',
 ]);
 
 export default async function handler(req, res) {

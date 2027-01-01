@@ -643,6 +643,23 @@ export const REWARDS = {
       'p_target_id is the venue id. NEVER geofence against client-supplied lat/long (v1 bug) - use a server-side check-in or trusted geo-IP.',
   },
 
+  table_report_confirmed: {
+    key: 'table_report_confirmed',
+    label: 'Confirmed Table Report',
+    description:
+      'Report how many tables are going at a poker room. When a second player agrees within an hour, you both earn 10 Diamonds.',
+    diamonds: 10,
+    maxPerDay: 2,
+    category: 'engagement',
+    countsTowardDailyCap: true,
+    lifetime: false,
+    icon: 'MapPin',
+    gate: 'free',
+    oncePerTarget: false,
+    verifyNote:
+      'Two different accounts, each a day old, report the same room and game within an hour, one table apart at most. Once per room per Chicago day.',
+  },
+
   birthday: {
     key: 'birthday',
     label: 'Birthday Bonus',
