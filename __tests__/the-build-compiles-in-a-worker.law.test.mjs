@@ -20,6 +20,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import vm from 'node:vm';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -156,12 +158,12 @@ test('Vercel Build Parity enforces strict process-tree PSS and RSS ceilings belo
   const pssCeilingMb = Number(m[1]);
   const rssCeilingMb = Number(m[2]);
   assert.ok(
-    pssCeilingMb >= 4500 && pssCeilingMb <= 6200,
-    `vercel-build-parity --max-pss-mb=${pssCeilingMb} must sit strictly below 6,200 MB so Vercel's warm 1.29 GB cache never crosses 8,192 MB`
+    pssCeilingMb >= 4500 && pssCeilingMb <= 5200,
+    `vercel-build-parity --max-pss-mb=${pssCeilingMb} must stay at or below 5,200 MB: a build that traces files beside its static workers peaks above that`
   );
   assert.ok(
-    rssCeilingMb >= pssCeilingMb && rssCeilingMb <= 6400,
-    `vercel-build-parity --max-rss-mb=${rssCeilingMb} must sit strictly below 6,400 MB`
+    rssCeilingMb >= pssCeilingMb && rssCeilingMb <= 5400,
+    `vercel-build-parity --max-rss-mb=${rssCeilingMb} must stay at or below 5,400 MB`
   );
 
   // Exercise the real Python check_memory_ceilings helper directly: OOM peak refused,
@@ -284,4 +286,30 @@ test('the compile phase has its own memory ceiling, and an unmeasured phase is r
   assert.deepEqual(check({ by_phase: { compile: { peak_tree_pss_mb: 4525 } } }), []);
   assert.match(check({ by_phase: { compile: { peak_tree_pss_mb: 5281 } } })[0], /compile peak tree PSS 5281 MB exceeds/);
   assert.match(check({ by_phase: {} })[0], /was not measured/);
+});
+
+test('the file trace starts only after the static workers have exited (2027-01-01)', () => {
+  // Next traced every server file in the main process while three static workers
+  // were alive, and that was the whole build's peak. Runs the real patch on the
+  // installed Next, then reads the order of the steps that hold the memory.
+  const require = createRequire(import.meta.url);
+  const { patchNextBuildTracesOrderSource } = require('../scripts/next-build-traces-patch.cjs');
+  const installed = read('node_modules/next/dist/build/index.js');
+  const { source } = patchNextBuildTracesOrderSource(installed);
+  new vm.Script(`(function(exports, require, module){${source}\n})`);
+  const at = (text) => {
+    assert.equal(source.split(text).length, 2, `one "${text}"`);
+    return source.indexOf(text);
+  };
+  const exported = at('const exportResult = await exportApp(');
+  const stopped = at('// ensure the worker is not left hanging');
+  const traced = at('buildTracesPromise = startBuildTraces();');
+  const waited = at('await buildTracesPromise;');
+  assert.ok(exported < stopped && stopped < traced && traced < waited);
+  assert.match(source.slice(stopped, traced), /await \(staticWorker == null \? void 0 : staticWorker\.shutdown\(\)\)/);
+  assert.equal(source.match(/buildTracesPromise = nextBuildSpan/g).length, 1, 'only the unused parallel route starts a trace at once');
+
+  assert.equal(patchNextBuildTracesOrderSource(source).status, 'already-patched');
+  assert.throws(() => patchNextBuildTracesOrderSource('another Next'), /re-derive patch 10/);
+  assert.match(read('scripts/patch-next.js'), /patchNextBuildTracesOrderSource\(fs\.readFileSync\(buildIndex, 'utf8'\)\)/);
 });
