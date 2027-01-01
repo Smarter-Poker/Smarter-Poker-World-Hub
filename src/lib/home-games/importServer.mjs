@@ -208,7 +208,7 @@ export async function refreshSource(db, source, run) {
 }
 
 export function publicFilters(input) {
-  const { id, city, state, offset = '0', limit = '20' } = input;
+  const { id, city, state, day, offset = '0', limit = '20' } = input;
   if (id !== undefined && !isId(id)) return null;
   if (
     ![city, state].every((v) => v === undefined || (typeof v === 'string' && (!v || area.test(v))))
@@ -221,11 +221,12 @@ export function publicFilters(input) {
     +offset > 5000
   )
     return null;
-  return { id, city, state, offset: +offset, limit: +limit };
+  if (day !== undefined && !/^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/.test(day)) return null;
+  return { id, city, state, day, offset: +offset, limit: +limit };
 }
 
 export async function publicImports(db, filters, now = new Date()) {
-  const { id, city, state, offset, limit } = filters;
+  const { id, city, state, day, offset, limit } = filters;
   const fields = 'id,name,city,state,country,game_type,stakes,frequency,starts_at,last_seen_at';
   let q = db
     .from('pnm_game_imports')
@@ -236,8 +237,12 @@ export async function publicImports(db, filters, now = new Date()) {
   if (id) q = q.eq('id', id);
   if (city) q = q.ilike('city', city);
   if (state) q = q.ilike('state', state);
+  // A found game's night is the last part of its name: "..., 2nd Friday 7:00 PM".
+  if (day) q = q.ilike('name', `%, %${day}%`);
   const { data, error } = await q
-    .order('last_seen_at', { ascending: false })
+    .order('state')
+    .order('city')
+    .order('name')
     .order('id')
     .range(offset, offset + limit);
   if (error) throw error;

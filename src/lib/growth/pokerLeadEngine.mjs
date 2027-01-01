@@ -904,7 +904,13 @@ export function isMeetupTopicPage(title = '') {
   const name = /^(.*?)\s+-\s+Meetup$/i.exec(String(title || '').trim())?.[1];
   return name != null && (/\bgroups?$/i.test(name) && !/\b(?:the|club|league)\b/i.test(name)
     && /^(?:(?:free|local|online|no|limit|texas|hold|['\u2019]?em|holdem|poker|tournaments?|games?|training|players?|night|cash|ladies|women'?s?|cards?)\s+)*groups?$/i.test(name)
+    || /^poker grupları$/i.test(name)
     || /^(?:free\s+|texas\s+hold\s*['\u2019]?em\s+)?poker(?:\s+(?:tournaments?|games?|players?|nights?|training))?$/i.test(name));
+}
+
+/** A poker magazine or a national news desk writes about games. It does not run one. */
+export function isPokerNewsDesk(publisher = '') {
+  return /^(?:poker ?news|poker\.org|card ?player|pokerstrategy|upswing poker|abc news\b.*|cnn|bbc.*|reuters|associated press|ap news)(?:\.com)?$/i.test(String(publisher || '').trim());
 }
 
 export function isNonPokerHarvestNoise(rawText = '') {
@@ -5509,6 +5515,8 @@ export async function harvestPublicNewsOrganizerLeads({
           seenKeys.add(dedupKey);
 
           const vertical = inferOrganizerHarvestVertical(rawText, spec.defaultVertical);
+          // A magazine's piece on a named charity event is still that charity's lead.
+          if (/^(?:home_games|bar_leagues)$/.test(vertical) && isPokerNewsDesk(publisherName)) continue;
           const resolvedSourceKind = toDbSocialSourceKind(
             spec?.sourceKind || spec?.source_kind || 'news_event'
           );

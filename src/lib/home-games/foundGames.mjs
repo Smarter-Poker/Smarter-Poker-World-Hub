@@ -17,7 +17,7 @@ export const KINDS = Object.freeze({
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const RATES = ['weekly', 'biweekly', 'monthly'];
 const WEEKS = ['1st', '2nd', '3rd', '4th', '5th', 'Last'];
-const dayIn = (name) => DAYS.find((day) => RegExp(`, (?:\\w+ )?${day}\\b`).test(name));
+const dayIn = (name) => DAYS.find((day) => RegExp(`, (?:[\\w ]+ )?${day}\\b`).test(name));
 const GAMES = ['NLH', 'PLO', 'PLO5', 'PLO8', 'Big O', 'Stud', 'Mixed'];
 const LIFE = 30 * 86400000;
 // Pages that many organizers share. The website's name says nothing about whose page it is.
@@ -37,7 +37,15 @@ export function usPhone(value) {
   return /^[2-9]\d{2}[2-9]\d{6}$/.test(digits) ? '+1' + digits : null;
 }
 const clock = (time) => `${Number(time.slice(0, 2)) % 12 || 12}${time.slice(2)} ${time < '12' ? 'AM' : 'PM'}`;
-const same = (a, b) => a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
+const bareName = (name) => name.replace(/\s*\([^()]*\)/g, '').trim();
+const letters = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** "League At Bar", or one name when a lodge or center hosts its own game. */
+function hostLabel(organizer, venue) {
+  const host = bareName(organizer) || organizer;
+  const place = bareName(venue);
+  if (!place || letters(host).includes(letters(place))) return host;
+  return letters(place).includes(letters(host)) ? place : `${host} At ${place}`;
+}
 
 /** One found game as a source, its contact and its listing, or { error } in plain words. */
 export function foundGame(input, actor, now = new Date()) {
@@ -49,7 +57,11 @@ export function foundGame(input, actor, now = new Date()) {
   const day = text(input?.day);
   const time = text(input?.time);
   const rate = text(input?.rate);
-  const week = rate === 'monthly' ? WEEKS.find((name) => name.toLowerCase() === text(input?.which_week).toLowerCase()) || '' : '';
+  // "2nd And 4th" is one game that meets twice a month.
+  const weeks = rate === 'monthly' ? text(input?.which_week).split(/,| and /i).filter(Boolean)
+    .map((part) => WEEKS.find((name) => name.toLowerCase() === part.trim().toLowerCase())) : [];
+  const week = weeks.every(Boolean) ? weeks.join(' And ') : '';
+  if (weeks.length && !week) return { error: 'Write The Week As 1st, 2nd, 3rd, 4th, 5th Or Last' };
   const game = text(input?.game);
   const cost = text(input?.cost);
   if (!Object.hasOwn(KINDS, kind)) return { error: 'Choose What Kind Of Game This Is' };
@@ -84,7 +96,7 @@ export function foundGame(input, actor, now = new Date()) {
 
   const checked = now.toISOString().slice(0, 10);
   const when = [week, day, time && clock(time)].filter(Boolean).join(' ');
-  const label = same(organizer, venue) || !venue || home ? organizer : `${organizer} At ${venue}`;
+  const label = hostLabel(organizer, home ? '' : venue);
   const name = [/poker|hold'?em/i.test(label) ? label : `${label} Poker`, when].filter(Boolean).join(', ');
   return {
     source: { ...source, read_by: 'person', created_by: actor, accepted: 1, rejected: 0, last_run: now.toISOString(),

@@ -8,6 +8,7 @@ import { LobbyPodAction, LobbyPodField, LobbyPodPanel, PNM_US_STATE_CODES } from
 
 const ENDPOINT = '/api/public/home-games/imported';
 const PAGE_SIZE = 20;
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const listingPath = id => '/hub/home-games/imported/' + encodeURIComponent(id);
 const validId = id => typeof id === 'string' && UUID.test(id);
@@ -222,10 +223,12 @@ function Directory({ defaultState }) {
   const [invalid, setInvalid] = useState(false);
   const [city, setCity] = useState('');
   const [state, setState] = useState(defaultState);
-  const [filters, setFilters] = useState({ state: defaultState, city: '', offset: 0 });
+  const [day, setDay] = useState('');
+  const [filters, setFilters] = useState({ state: defaultState, city: '', day: '', offset: 0 });
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(filters.offset) });
   if (filters.state) params.set('state', filters.state);
   if (filters.city) params.set('city', filters.city);
+  if (filters.day) params.set('day', filters.day);
   const { reply, refresh } = useListings(params.toString());
   function search(event) {
     event.preventDefault();
@@ -234,7 +237,7 @@ function Directory({ defaultState }) {
       return;
     }
     setInvalid(false);
-    setFilters({ state, city: city.trim(), offset: 0 });
+    setFilters({ state, city: city.trim(), day, offset: 0 });
     refresh();
   }
   return <div className="grid min-w-0 gap-3 text-slate-200">
@@ -251,6 +254,12 @@ function Directory({ defaultState }) {
             {PNM_US_STATE_CODES.map(code => <option key={code} value={code}>{code}</option>)}
           </select>
         </LobbyPodField>
+        <LobbyPodField label="Night" icon="filter">
+          <select value={day} onChange={e => setDay(e.target.value)}>
+            <option value="">Any Day</option>
+            {DAYS.map(name => <option key={name}>{name}</option>)}
+          </select>
+        </LobbyPodField>
       </div>
       {invalid && <p role="alert">Enter Just The City Name. Leave Out ZIP Codes And Addresses.</p>}
       <div className="pnm-lobby-pod__actions"><LobbyPodAction type="submit">Find Games</LobbyPodAction></div>
@@ -259,7 +268,7 @@ function Directory({ defaultState }) {
     <Status reply={reply} refresh={refresh} />
     {reply?.rows && <>
       <p role="status">{reply.rows.length ? 'Page ' + (1 + filters.offset / PAGE_SIZE) : 'No Games Found Here Yet'}
-        {' · '}{[filters.city, filters.state].filter(Boolean).join(', ') || 'All Locations'}</p>
+        {' · '}{[filters.city, filters.state].filter(Boolean).join(', ') || 'All Locations'}{filters.day && ' · ' + filters.day}</p>
       {reply.rows.map(row => <ListingCard key={row.id} row={row} />)}
     </>}
     <div className="pnm-lobby-pod__actions">

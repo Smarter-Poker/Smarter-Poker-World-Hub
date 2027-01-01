@@ -325,7 +325,7 @@ export default function GameDiscovery() {
           <label>Day<select name="day" defaultValue=""><option value="">No Fixed Day</option>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d) => <option key={d}>{d}</option>)}</select></label>
           <label>Start Time<input name="time" type="time" /></label>
           <label>How Often<select name="rate"><option value="weekly">Every Week</option><option value="biweekly">Every Other Week</option><option value="monthly">Every Month</option></select></label>
-          <label>Week Of The Month<select name="which_week" defaultValue=""><option value="">Not Monthly</option>{['1st', '2nd', '3rd', '4th', '5th', 'Last'].map((w) => <option key={w}>{w}</option>)}</select></label>
+          <label>Week Of The Month<input name="which_week" maxLength={30} placeholder="2nd, Or 2nd And 4th" /></label>
           <label>Time Zone<select name="timezone" defaultValue="America/Chicago">{[['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <button>Add Found Game For Review</button>
         </fieldset>

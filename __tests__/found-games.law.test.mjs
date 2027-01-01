@@ -4,10 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { foundGame, addFoundGame, recheckFoundGames, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
-import { publicImports, refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
+import { publicFilters, publicImports, refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
 import { queueGameInvitations } from '../src/lib/growth/claimInvitations.server.mjs';
-import { hasCommercialProspectPageSignals, isMeetupTopicPage, runsAGame } from '../src/lib/growth/pokerLeadEngine.mjs';
+import { hasCommercialProspectPageSignals, isMeetupTopicPage, isPokerNewsDesk, runsAGame } from '../src/lib/growth/pokerLeadEngine.mjs';
 import { problems } from './home-game-migrations-meet-the-applier-laws.law.test.mjs';
 import { liveNames } from './home-game-migrations-pass-the-live-table-guard.law.test.mjs';
 import { lintMigration } from '../scripts/ci/migration-security-lint.mjs';
@@ -27,9 +27,12 @@ test('a found bar game becomes one plain listing with its organizer kept beside 
   assert.equal(source.read_by, 'person');
   assert.deepEqual([contact.phone, contact.email, contact.checked_on], ['+17085550142', 'info@league.example', '2027-01-01']);
   assert.equal(foundGame(bar({ cost: null, phone: '', email: '' }), ACTOR, new Date('2027-05-01')).listing.fingerprint, listing.fingerprint, 'the same night is the same game later');
+  assert.equal(foundGame(bar({ organizer: 'American Legion Post 21', venue_name: 'American Legion Post 21 (Bath)' }), ACTOR, NOW).listing.name, 'American Legion Post 21 Poker, Friday 7:00 PM');
   const monthly = foundGame(bar({ rate: 'monthly', which_week: '2nd' }), ACTOR, NOW).listing;
   assert.equal(monthly.name, "Free Poker Network At Demma's Bar & Grill, 2nd Friday 7:00 PM");
   assert.notEqual(monthly.fingerprint, listing.fingerprint);
+  assert.match(foundGame(bar({ rate: 'monthly', which_week: '1st and last' }), ACTOR, NOW).listing.name, /, 1st And Last Friday 7:00 PM$/);
+  assert.match(foundGame(bar({ rate: 'monthly', which_week: 'most' }), ACTOR, NOW).error, /Write The Week/);
   assert.notEqual(foundGame(bar({ day: 'Monday' }), ACTOR, NOW).listing.fingerprint, listing.fingerprint);
 });
 
@@ -97,7 +100,7 @@ test('a page is read again after two weeks: what it still advertises stays, the 
   const game = (id, source_id, day) => ({ id, source_id, name: 'League At Pub, ' + day + ' 7:00 PM', status: 'published', expires_at: end, last_seen_at: old });
   const db = memory({ pnm_game_sources: [source('a', 'https://league.example/a'), source('b', 'https://league.example/b'), source('c', 'https://www.facebook.com/pub'),
     { ...source('d', 'https://league.example/d'), last_run: '2026-12-31T00:00:00.000Z' }],
-  pnm_game_imports: [game('a1', 'a', 'Friday'), game('a2', 'a', '2nd Monday'), game('b1', 'b', 'Friday'), game('c1', 'c', 'Friday')] });
+  pnm_game_imports: [game('a1', 'a', 'Friday'), game('a2', 'a', '2nd And 4th Monday'), game('b1', 'b', 'Friday'), game('c1', 'c', 'Friday')] });
   const opened = [];
   const counts = await recheckFoundGames(db, { now: NOW.getTime(), read: async ({ url }) => { opened.push(url); if (url.endsWith('/b')) throw Error('refused'); return '<h1>Poker</h1><p>Every Friday 7 PM</p><script>Monday</script>'; } });
   assert.deepEqual(counts, { kept: 1, unconfirmed: 3 });
@@ -114,6 +117,12 @@ test('players see the published phone and page, never the email', async () => {
   const db = new Proxy({}, { get: (_, key) => (...args) => (key === 'range' ? { data: [row] } : (key === 'select' && assert.doesNotMatch(args[0], /email/), db)) });
   const { listings } = await publicImports(db, { limit: 20, offset: 0 });
   assert.deepEqual(listings[0].contact, { organizer: 'League', phone: '+17085550142', url: 'https://league.example/' });
+  const asked = [];
+  const log = new Proxy({}, { get: (_, key) => (...args) => { asked.push([key, ...args]); return key === 'range' ? { data: [] } : log; } });
+  await publicImports(log, publicFilters({ state: 'IL', day: 'Friday' }));
+  assert.ok(asked.some(([k, column, like]) => k === 'ilike' && column === 'name' && like === '%, %Friday%'), 'a player can ask for one night');
+  assert.deepEqual(asked.filter(([k]) => k === 'order').map(([, c]) => c), ['state', 'city', 'name', 'id'], 'listed by place');
+  assert.equal(publicFilters({ day: 'Fri%' }), null);
   const card = read('src/components/home-games/ImportedHomeGames.jsx');
   assert.match(card, /rel="noopener noreferrer nofollow"/); assert.match(card, /'tel:' \+ contact\.phone/);
 });
@@ -121,7 +130,9 @@ test('players see the published phone and page, never the email', async () => {
 test('a player with a question or a complaint, a topic page and a site without poker are not home game hosts', () => {
   for (const text of ['Who should muck cards at showdown? I have a question from a tournament.', 'Ace high straight on the table in Texas Hold em, who wins?', 'App gets stuck when you RSVP. Money, money, money.', 'I was participating in a tournament and a debate broke out.']) assert.equal(runsAGame(text), false, text);
   for (const text of ['I host a weekly home game for 9 players', "We're running a 20-player tournament tonight", 'Our Friday night poker league needs a clock', 'Hosting 18 players for Friday']) assert.equal(runsAGame(text), true, text);
-  for (const title of ['Poker groups - Meetup', 'Free Poker groups - Meetup', "No Limit Texas Hold 'em groups - Meetup", 'Poker Tournaments - Meetup', 'Poker - Meetup', 'Poker Training groups - Meetup']) assert.equal(isMeetupTopicPage(title), true, title);
+  for (const title of ['Poker groups - Meetup', 'Free Poker groups - Meetup', "No Limit Texas Hold 'em groups - Meetup", 'Poker Tournaments - Meetup', 'Poker - Meetup', 'Poker Training groups - Meetup', 'Poker grupları - Meetup']) assert.equal(isMeetupTopicPage(title), true, title);
+  for (const desk of ['PokerNews', 'Poker.org', 'ABC News & Headlines – Australian Broadcasting']) assert.equal(isPokerNewsDesk(desk), true, desk);
+  for (const local of ['Greeley Tribune', 'HamletHub', 'Meetup', "Everybody's Poker League"]) assert.equal(isPokerNewsDesk(local), false, local);
   for (const title of ['The Naperville Poker Club - Meetup', 'BULLDOG POKER Group in BROOKLYN - Meetup', 'Suburban Philadelphia Poker Group - Meetup', 'Chicago Poker Exchange - Meetup', 'Ladies Poker Group of LA - Meetup']) assert.equal(isMeetupTopicPage(title), false, title);
   for (const vertical of ['home_games', 'bar_leagues']) {
     assert.equal(hasCommercialProspectPageSignals('<title>SanMar</title><p>Wholesale apparel, bags and caps for your club, bar and event. Gift cards and tournament shirts.</p>', vertical), false);
