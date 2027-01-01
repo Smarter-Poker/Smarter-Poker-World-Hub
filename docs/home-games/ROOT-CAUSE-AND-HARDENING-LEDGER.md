@@ -270,6 +270,7 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | No player was ever asked to rate a room after checking in. | The check-in message offered a session log and a post, never the review form. | The message offers Rate This Room and opens the form. | `a-room-contact-is-read-again.law.test.mjs` |
 | 366 of 522 rooms had no photo and a player could not add one. | The only photo table was written by nobody and held eight placeholder pictures of no room. | A signed-in player adds a photo. Where it was taken is removed from the file, and the owner says yes before anybody sees it. | `a-room-photo-waits-for-a-yes.law.test.mjs` |
 | Our email tells a host to reply with his game's details, and staff had nowhere to put them. | Discovery could only collect a web page, and a reply has none. | Staff type the details once; they wait in the same review as every other game. Addresses, phones, links and fees are refused, and the collector never visits or expires it. | `a-host-reply-becomes-a-listing.law.test.mjs` |
+| A host earned nothing for bringing a real game about. | The only host bounty wrote a note on a lead and paid nobody, and games pay through the Mint, which nothing in Home Games called. | 500 Diamonds once per host, after a finished game with four other checked-in players with verified phones. The payment and its notice are one step, keyed by the host. | `home-game-first-game-reward-postgres.test.mjs`, `home-game-host-loop.test.mjs` |
 
 ## Club Commander
 
