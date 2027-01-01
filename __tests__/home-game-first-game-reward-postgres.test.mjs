@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { join, resolve } from 'node:path';
-import { after, before, beforeEach, test } from 'node:test';
+import { after, before, beforeEach, describe, test } from 'node:test';
 import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const FILE = join(resolve(import.meta.dirname, '..'), 'supabase/migrations/20270101042000_a_host_is_paid_once_for_a_real_first_game.sql');
@@ -51,34 +51,37 @@ before(async () => {
   run(['-f', FILE]);
 }, { timeout: 120000 });
 after(() => { try { execFileSync(tool('pg_ctl'), ['-D', join(dir, 'data'), '-m', 'immediate', 'stop'], { env, stdio: 'pipe' }); } finally { rmSync(dir, { recursive: true, force: true }); } });
-beforeEach(() => sql('TRUNCATE auth.users,profiles,commander_home_groups,commander_home_games,commander_home_rsvps,diamond_transactions,notifications,refused'));
+// Kept inside a describe: a bare hook would also run around other files' tests.
+describe('first game reward', () => {
+  beforeEach(() => sql('TRUNCATE auth.users,profiles,commander_home_groups,commander_home_games,commander_home_rsvps,diamond_transactions,notifications,refused'));
 
-test('a real first game pays exactly 500 once and tells the host, however many games follow', () => {
-  const host = person(); game(host); game(host, { players: 8 });
-  assert.equal(pay(), 1); assert.equal(paid(host), '500:1');
-  game(host); assert.equal(pay(), 0); assert.equal(paid(host), '500:1');
-});
+  test('a real first game pays exactly 500 once and tells the host, however many games follow', () => {
+    const host = person(); game(host); game(host, { players: 8 });
+    assert.equal(pay(), 1); assert.equal(paid(host), '500:1');
+    game(host); assert.equal(pay(), 0); assert.equal(paid(host), '500:1');
+  });
 
-test('nothing is paid for a game that is not real', () => {
-  const wrong = [{ players: 3 }, { players: 3, self: true }, { phone: false }, { checked: false }, { response: 'maybe' }, { flaked: true }, { status: 'cancelled' }, { status: 'in_progress' },
-    { day: 'current_date+3' }, { day: "DATE '2026-12-30'" }, { fixture: true }, { testers: true }];
-  for (const over of wrong) game(person(), over);
-  for (const who of [{ phone: false }, { test: true }, { banned: true }]) game(person(who));
-  assert.equal(pay(), 0); assert.equal(sql('SELECT count(*) FROM diamond_transactions'), '0'); assert.equal(sql('SELECT count(*) FROM notifications'), '0');
-});
+  test('nothing is paid for a game that is not real', () => {
+    const wrong = [{ players: 3 }, { players: 3, self: true }, { phone: false }, { checked: false }, { response: 'maybe' }, { flaked: true }, { status: 'cancelled' }, { status: 'in_progress' },
+      { day: 'current_date+3' }, { day: "DATE '2026-12-30'" }, { fixture: true }, { testers: true }];
+    for (const over of wrong) game(person(), over);
+    for (const who of [{ phone: false }, { test: true }, { banned: true }]) game(person(who));
+    assert.equal(pay(), 0); assert.equal(sql('SELECT count(*) FROM diamond_transactions'), '0'); assert.equal(sql('SELECT count(*) FROM notifications'), '0');
+  });
 
-test('a host who cannot be paid is not told he was, does not stop the next, and is paid later', () => {
-  const stuck = person(), fine = person(); game(stuck); game(fine); sql(`INSERT INTO refused VALUES('${stuck}')`);
-  assert.equal(pay(), 1); assert.equal(paid(stuck), '0:0'); assert.equal(paid(fine), '500:1');
-  sql('TRUNCATE refused'); assert.equal(pay(), 1); assert.equal(paid(stuck), '500:1');
-});
+  test('a host who cannot be paid is not told he was, does not stop the next, and is paid later', () => {
+    const stuck = person(), fine = person(); game(stuck); game(fine); sql(`INSERT INTO refused VALUES('${stuck}')`);
+    assert.equal(pay(), 1); assert.equal(paid(stuck), '0:0'); assert.equal(paid(fine), '500:1');
+    sql('TRUNCATE refused'); assert.equal(pay(), 1); assert.equal(paid(stuck), '500:1');
+  });
 
-test('the payment and the notice are one step', () => {
-  const host = person(); game(host); sql('ALTER TABLE notifications ADD CONSTRAINT no CHECK(false)');
-  try { assert.equal(pay(), 0); assert.equal(paid(host), '0:0'); } finally { sql('ALTER TABLE notifications DROP CONSTRAINT no'); }
-  assert.equal(pay(), 1); assert.equal(paid(host), '500:1');
-});
+  test('the payment and the notice are one step', () => {
+    const host = person(); game(host); sql('ALTER TABLE notifications ADD CONSTRAINT no CHECK(false)');
+    try { assert.equal(pay(), 0); assert.equal(paid(host), '0:0'); } finally { sql('ALTER TABLE notifications DROP CONSTRAINT no'); }
+    assert.equal(pay(), 1); assert.equal(paid(host), '500:1');
+  });
 
-test('only the server may call it', () => {
-  for (const role of ['anon', 'authenticated']) assert.throws(() => sql(`SET ROLE ${role}; SELECT hg_pay_first_game_rewards()`), /permission denied/);
+  test('only the server may call it', () => {
+    for (const role of ['anon', 'authenticated']) assert.throws(() => sql(`SET ROLE ${role}; SELECT hg_pay_first_game_rewards()`), /permission denied/);
+  });
 });
