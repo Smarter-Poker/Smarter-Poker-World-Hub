@@ -125,3 +125,15 @@ test('the spa desk is not the poker room, and a reference site is not a prospect
   const ref = classifyCommercialPokerProspect({ url: 'https://ballotpedia.org/Nevada', email: 'data@ballotpedia.org' });
   assert.equal(ref.reason, 'disqualified_non_prospect_domain');
 });
+
+test('a room whose page is on social media is never called off topic or given another website', async () => {
+  const blank = '<title>X</title>' + '<p>Something went wrong. Try reloading.</p>'.repeat(20);
+  for (const website of ['https://x.com/riverbendpoker', 'https://www.facebook.com/riverbendpoker', 'https://linktr.ee/riverbend']) {
+    const seen = await crawl(room({ website, email: null, outreach_email_source: null, website_health_status: null }), { html: blank });
+    assert.ok(!['healed_off_topic', 'dead_or_parked'].includes(seen.patch.website_health_status), website);
+    assert.equal(seen.patch.website, undefined, website);
+    assert.ok(!seen.asked.some((url) => url.includes('bing.')), website);
+  }
+  const ordinary = await crawl(room({ email: null, outreach_email_source: null, website_health_status: null }), { html: blank });
+  assert.equal(ordinary.patch.website_health_status, 'healed_off_topic');
+});
