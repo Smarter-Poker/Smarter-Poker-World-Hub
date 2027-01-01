@@ -3973,6 +3973,12 @@
       "sha256": "5b9a5c12806fd220e12986b174e86004d2b7019bc4c0a931f3b0440ebbd54a48",
       "installedVersion": "20270101034534",
       "installedName": "the_day_before_reminder_is_on"
+    },
+    {
+      "path": "supabase/migrations/20270101042818_poker_near_me_keeps_its_usage_counts.sql",
+      "sha256": "d8badcf9d1bb2d2bfb4b8feb25da5c2e5968e5aaf98dabc6d0bc2f828c184650",
+      "installedVersion": "20270101042818",
+      "installedName": "poker_near_me_keeps_its_usage_counts"
     }
   ]
 }
