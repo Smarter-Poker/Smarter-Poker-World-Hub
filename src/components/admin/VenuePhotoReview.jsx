@@ -20,7 +20,7 @@ export default function VenuePhotoReview() {
   const [photos, setPhotos] = useState(null);
   const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => ask().then((j) => { setPhotos(j.photos); setProblem(null); }, setProblem), []);
+  const load = useCallback(() => ask().then((j) => { setPhotos(Array.isArray(j.photos) ? j.photos : []); setProblem(null); }, setProblem), []);
   useEffect(() => { load(); }, [load]);
   async function decide(id, decision) {
     setBusy(true); setProblem(null);

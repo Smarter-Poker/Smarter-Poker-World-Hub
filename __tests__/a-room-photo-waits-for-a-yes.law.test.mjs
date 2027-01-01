@@ -65,3 +65,9 @@ test('closing an account removes the player\'s photos', async () => {
   assert.equal(await removePlayerPhotos(w.db, ACTOR), 1); assert.deepEqual(w.removed, ['venue-photos/7/c.jpg']);
   assert.match(read('src/lib/account/earnPrivacyRows.mjs'), /await removePlayerPhotos\(supabase, userId\)/);
 });
+
+// An answer with no photo list once took the whole room page down with it (2026-12-31).
+test('an odd answer shows no photos, and never takes the page down', () => {
+  assert.match(read('src/components/poker-near-me/VenuePhotos.jsx'), /Array\.isArray\(j\?\.photos\)\) setPhotos/);
+  assert.match(read('src/components/admin/VenuePhotoReview.jsx'), /setPhotos\(Array\.isArray\(j\.photos\) \? j\.photos : \[\]\)/);
+});

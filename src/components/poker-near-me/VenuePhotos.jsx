@@ -16,7 +16,7 @@ export default function VenuePhotos({ venueId, venueName }) {
     let live = true;
     setPhotos([]); setNote(null);
     fetch(`/api/poker/venue-photos?venue_id=${encodeURIComponent(venueId)}`)
-      .then((r) => r.json()).then((j) => { if (live && j.success) setPhotos(j.photos); }).catch(() => {});
+      .then((r) => r.json()).then((j) => { if (live && Array.isArray(j?.photos)) setPhotos(j.photos); }).catch(() => {});
     return () => { live = false; };
   }, [venueId]);
 
