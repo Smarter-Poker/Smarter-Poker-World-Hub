@@ -99,6 +99,24 @@ export async function getServerSideProps({ req, res, query }) {
     byState.set(code, rec);
     visiblePages.push(p);
   }
+  // League nights, lodge games and senior tables are games too: without them this page
+  // said "No Active Home Games Listed Yet" while hundreds were listed (2027-01-01).
+  let towns;
+  try {
+    const { publicGameTowns } = await import('../../../../src/lib/home-games/importServer.mjs');
+    towns = await publicGameTowns(supabase);
+  } catch (error) {
+    console.warn('[home-games/in] public games fetch failed:', error?.message || error);
+    return homeGameDirectoryUnavailable(res, unavailableProps);
+  }
+  for (const { state, city, count } of towns) {
+    if (!US_STATES_BY_CODE[state]) continue;
+    const rec = byState.get(state) || { code: state, count: 0, cities: new Set() };
+    rec.count += count;
+    visibleTotal += count;
+    rec.cities.add(city);
+    byState.set(state, rec);
+  }
   const { publicHomeGameLinks } = await import('../../../../src/lib/home-games/publicHomeGameLinks.mjs');
   const publicGames = publicHomeGameLinks(visiblePages);
 

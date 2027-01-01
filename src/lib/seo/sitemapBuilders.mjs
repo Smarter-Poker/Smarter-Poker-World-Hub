@@ -1050,12 +1050,17 @@ export async function buildHomeGameUrls() {
     const visibleRows = unpausedRows.filter(
       (r) => r.linked_entity_id && visibleGroupIds.has(String(r.linked_entity_id))
     );
+    // Towns with a league night, a lodge game or a senior table have a page too.
+    const { publicGameTowns } = await import('../home-games/importServer.mjs');
+    const townRows = (await publicGameTowns(supabase).catch(() => []))
+      .map((town) => ({ location_state: town.state, location_city: town.city }));
+
 
     const urls = [];
     const seenStates = new Set();
     const seenCities = new Set();
 
-    for (const row of visibleRows) {
+    for (const row of [...visibleRows, ...townRows]) {
       if (row.slug) {
         urls.push({
           path: `/hub/home-games/${row.slug}`,

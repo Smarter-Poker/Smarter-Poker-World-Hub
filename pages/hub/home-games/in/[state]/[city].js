@@ -21,6 +21,7 @@ import SEOHead from '../../../../../src/components/seo/SEOHead';
 import FaqSection from '../../../../../src/components/seo/FaqSection';
 import HomeGameSeoFooterKit from '../../../../../src/components/home-games/HomeGameSeoFooterKit';
 import PokerNearMeFamilyNav from '../../../../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import { OrganizerMark } from '../../../../../src/components/poker-near-me/NearestRooms';
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
 import { safeImageUrl } from '../../../../../src/lib/security/imageHosts.js';
 import {
@@ -110,7 +111,16 @@ export async function getServerSideProps({ params, req, res, query }) {
   const pages = pageResult.rows;
 
   const matching = (pages || []).filter(p => cityTitleToSlug(p.location_city) === citySlug);
-  if (matching.length === 0) return { notFound: true };
+  // League nights, lodge games and senior tables make a town page too.
+  let town;
+  try {
+    const { publicGamesInTown } = await import('../../../../../src/lib/home-games/importServer.mjs');
+    town = await publicGamesInTown(supabase, stateCode, citySlug);
+  } catch (error) {
+    console.warn(`[home-games/in/${stateCode}/${citySlug}] public games fetch failed:`, error?.message || error);
+    return homeGameDirectoryUnavailable(res, unavailableProps);
+  }
+  if (matching.length === 0 && town.games.length === 0) return { notFound: true };
 
   // Enrich with group data. is_active / is_private /
   // inactivity_hidden_sent_at drive isGroupPubliclyVisible().
@@ -177,11 +187,12 @@ export async function getServerSideProps({ params, req, res, query }) {
 
   // Every game in this city is hidden (inactive / private / auto-hidden) —
   // this is a real 404, not an empty listing page for Google to index.
-  if (games.length === 0) return { notFound: true };
+  if (games.length === 0 && town.games.length === 0) return { notFound: true };
 
   // Canonical city title from the DB (first visible match's stored capitalization)
   const cityTitle =
-    matching.find(p => String(p.id) === String(games[0].id))?.location_city
+    matching.find(p => String(p.id) === String(games[0]?.id))?.location_city
+    || town.city
     || citySlugToTitle(citySlug);
 
   const stateName = stateCodeToName(stateCode);
@@ -195,9 +206,10 @@ export async function getServerSideProps({ params, req, res, query }) {
     const { renderHomeGamesDirectoryMarkdown } = await import('../../../../../src/lib/seo/markdownIngestion.mjs');
     const md = renderHomeGamesDirectoryMarkdown({
       title: `Poker Home Games In ${cityTitle}, ${stateCode}`,
-      description: `Browse ${games.length} Active Poker Home Game${games.length === 1 ? '' : 's'} In ${cityTitle}, ${stateName}.`,
+      description: `Browse ${games.length + town.games.length} Active Poker Home Game${games.length + town.games.length === 1 ? '' : 's'} In ${cityTitle}, ${stateName}.`,
       canonicalUrl: `https://smarter.poker/hub/home-games/in/${stateSlug}/${citySlug}`,
-      games: games.map(g => ({ ...g, city: cityTitle, state: stateCode })),
+      games: [...games, ...town.games.map(g => ({ name: g.name, href: `/hub/home-games/imported/${g.id}` }))]
+        .map(g => ({ ...g, city: cityTitle, state: stateCode })),
     });
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -214,6 +226,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       cityTitle,
       citySlug,
       games,
+      publicGames: town.games.map(({ id, name, contact }) => ({ id, name, contact })),
       directoryUnavailable: false,
     },
   };
@@ -301,8 +314,10 @@ export default function HomeGamesByCity({
   cityTitle,
   citySlug,
   games,
+  publicGames = [],
   directoryUnavailable = false,
 }) {
+  const total = games.length + publicGames.length;
   // AEO phase 3 (2026-09-18): this hung " - Cash Games & Tournaments" off
   // the end, which pushed Las Vegas to 80 rendered characters and Oak Lawn to
   // 79 once SEOHead adds " | Smarter.Poker". The "&" alone costs four more
@@ -315,7 +330,7 @@ export default function HomeGamesByCity({
   ]);
   const pageDescription = directoryUnavailable
     ? `The Poker Home Games Directory For ${cityTitle}, ${stateCode} Is Temporarily Unavailable. Please Try Again Shortly.`
-    : `Browse ${games.length} Active Poker Home Game${games.length === 1 ? '' : 's'} In ${cityTitle}, ${stateName}. Find Weekly Cash Games, Tournaments, And Friendly Home Games Near You.`;
+    : `Browse ${total} Active Poker Home Game${total === 1 ? '' : 's'} In ${cityTitle}, ${stateName}. Find Weekly Cash Games, Tournaments, And Friendly Home Games Near You.`;
 
   const canonical = `https://smarter.poker/hub/home-games/in/${stateSlug}/${citySlug}`;
   const cityFaqs = [
@@ -339,7 +354,7 @@ export default function HomeGamesByCity({
         title={pageTitle}
         description={pageDescription}
         canonical={canonical}
-        ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(`Poker Home Games In ${cityTitle}, ${stateCode}`)}&statLabel=HOME%20GAMES&statValue=${encodeURIComponent(`${games.length} ACTIVE`)}`}
+        ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(`Poker Home Games In ${cityTitle}, ${stateCode}`)}&statLabel=HOME%20GAMES&statValue=${encodeURIComponent(`${total} ACTIVE`)}`}
       />
       <Head>
         <script
@@ -373,8 +388,8 @@ export default function HomeGamesByCity({
               name: pageTitle,
               description: pageDescription,
               url: canonical,
-              numberOfItems: games.length,
-              itemListElement: games.slice(0, 50).map((g, i) => ({
+              numberOfItems: total,
+              itemListElement: [...games, ...publicGames.map(g => ({ slug: `imported/${g.id}`, name: g.name }))].slice(0, 50).map((g, i) => ({
                 '@type': 'ListItem',
                 position: i + 1,
                 url: `https://smarter.poker/hub/home-games/${g.slug}`,
@@ -498,9 +513,10 @@ export default function HomeGamesByCity({
                 <>The Home Game Directory Is Temporarily Unavailable. Please Try Again Shortly.</>
               ) : (
                 <>
-                  <span className="text-white font-semibold">{games.length}</span> active{' '}
-                  {games.length === 1 ? 'Game' : 'Games'} In {cityTitle}. Click Any Card For Schedule, Stakes, And
-                  How To Request A Seat.
+                  <span className="text-white font-semibold">{total}</span> Active{' '}
+                  {total === 1 ? 'Game' : 'Games'} In {cityTitle}. {games.length > 0
+                    ? 'Click Any Card For Schedule, Stakes, And How To Request A Seat.'
+                    : 'Call Or Email The Organizer Before You Go.'}
                 </>
               )}
             </p>
@@ -569,6 +585,25 @@ export default function HomeGamesByCity({
                     <GameCard game={g} />
                   </li>
                 ))}
+              </ul>
+            )}
+            {publicGames.length > 0 && (
+              <ul data-testid="city-public-games" className="mt-6 grid gap-3 sm:grid-cols-2">
+                {publicGames.map(({ id, name, contact }) => {
+                  const digits = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(contact?.phone || '');
+                  return (
+                    <li key={id} className="flex min-w-0 items-center gap-3 rounded-xl border border-[#1E293B] bg-[#132240] p-4">
+                      <OrganizerMark cell={contact?.logo} size={48} />
+                      <div className="min-w-0 [overflow-wrap:anywhere]">
+                        <h3 className="font-semibold leading-tight">
+                          <Link href={`/hub/home-games/imported/${id}`} prefetch={false} className="text-white hover:text-[#86DAFF]">{name}</Link>
+                        </h3>
+                        {digits && <a href={`tel:${contact.phone}`} className="inline-flex min-h-[44px] items-center text-[#86DAFF] underline">Call ({digits[1]}) {digits[2]}-{digits[3]}</a>}
+                        {!digits && contact?.email && <a href={`mailto:${contact.email}`} className="inline-flex min-h-[44px] items-center text-[#86DAFF] underline">{contact.email}</a>}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>

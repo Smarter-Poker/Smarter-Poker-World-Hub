@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { foundGame, addFoundGame, confirmLeagueNights, LEAGUE_OFFICES, LEAGUE_SCHEDULES, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
-import { publicFilters, publicImports, refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
+import { publicFilters, publicGamesInTown, publicGameTowns, publicImports, refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
 import { milesToTown } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
 import { weekRows } from '../src/lib/dailyDigest/homeGames.mjs';
@@ -281,4 +281,20 @@ test('the change is safe to install', () => {
   assert.deepEqual(lintMigration(sql), []);
   assert.deepEqual(liveNames(sql).named, []);
   assert.match(sql, /REVOKE ALL ON public\.pnm_game_contacts FROM PUBLIC, anon, authenticated/);
+});
+
+test('every town with a reachable game has a page, and the state pages, the town pages and both sitemaps count it', async () => {
+  const rows = [['MO', 'St. Louis'], ['MO', 'St. Louis'], ['CO', 'Colorado Springs']].map(([state, city], id) => ({ id, state, city, name: 'League At Pub, Friday 7:00 PM', pnm_game_contacts: { organizer: 'League', kind: 'bar', phone: '+13145550142', contact_url: 'https://l.example/' } }));
+  const db = (answer) => { const asked = []; const q = new Proxy({ asked }, { get: (t, key) => (key === 'asked' ? asked : (...args) => { asked.push([key, ...args]); return key === 'range' ? answer(args[0]) : q; }) }); return q; };
+  const one = db(() => ({ data: rows, error: null }));
+  assert.deepEqual(await publicGameTowns(one), [{ state: 'MO', city: 'St. Louis', count: 2 }, { state: 'CO', city: 'Colorado Springs', count: 1 }]);
+  assert.ok(one.asked.some(([k, rule]) => k === 'or' && /phone\.not\.is\.null,email\.not\.is\.null/.test(rule)), 'only games a player can reach make a page');
+  const many = db((start) => ({ data: Array.from({ length: start ? 5 : 1000 }, () => rows[0]), error: null }));
+  assert.equal((await publicGameTowns(many, ['MO']))[0].count, 1005, 'past the first thousand');
+  await assert.rejects(publicGameTowns(db(() => ({ data: null, error: Error('down') }))), /down/);
+  const town = await publicGamesInTown(db(() => ({ data: rows.slice(0, 2), error: null })), 'MO', 'st-louis');
+  assert.deepEqual([town.city, town.games.length, town.games[0].contact.phone], ['St. Louis', 2, '+13145550142'], 'the address drops the dot and the page keeps it');
+  assert.deepEqual(await publicGamesInTown(db(() => ({ data: rows, error: null })), 'MO', 'nowhere'), { city: null, games: [] });
+  for (const file of ['pages/hub/home-games/in/index.js', 'pages/hub/home-games/in/[state]/index.js', 'pages/sitemap.xml.js', 'src/lib/seo/sitemapBuilders.mjs']) assert.match(read(file), /publicGameTowns\(supabase/, file);
+  assert.match(read('pages/hub/home-games/in/[state]/[city].js'), /publicGamesInTown\(supabase, stateCode, citySlug\)/);
 });

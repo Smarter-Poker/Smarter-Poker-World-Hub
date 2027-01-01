@@ -287,13 +287,29 @@ export async function getServerSideProps({ params, req, res, query }) {
     rec.count += 1;
     cityAgg.set(gm.city, rec);
   }
+  // Neighbouring states that actually have something to show. Bounded to the
+  // adjacency list (at most 8 codes), so this is a cheap pair of queries.
+  const neighborCodes = (NEIGHBOR_STATES[code] || []).filter(c => US_STATES_BY_CODE[c] && c !== code);
+  let towns;
+  try {
+    const { publicGameTowns } = await import('../../../../../src/lib/home-games/importServer.mjs');
+    towns = await publicGameTowns(supabase, [code, ...neighborCodes]);
+  } catch (error) {
+    console.warn(`[home-games/in/${code}] public games fetch failed:`, error?.message || error);
+    return homeGameDirectoryUnavailable(res, unavailableProps);
+  }
+  let publicCount = 0;
+  for (const { state, city, count } of towns) {
+    if (state !== code) continue;
+    publicCount += count;
+    const rec = cityAgg.get(city) || { name: city, count: 0 };
+    rec.count += count;
+    cityAgg.set(city, rec);
+  }
   const cities = Array.from(cityAgg.values())
     .map(c => ({ name: c.name, slug: cityTitleToSlug(c.name), count: c.count }))
     .sort((a, b) => (b.count - a.count) || a.name.localeCompare(b.name));
 
-  // Neighbouring states that actually have something to show. Bounded to the
-  // adjacency list (at most 8 codes), so this is a cheap pair of queries.
-  const neighborCodes = (NEIGHBOR_STATES[code] || []).filter(c => US_STATES_BY_CODE[c] && c !== code);
   let neighborCounts;
   try {
     neighborCounts = await countVisibleGamesByState(supabase, neighborCodes);
@@ -301,6 +317,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     console.warn(`[home-games/in/${code}] neighbor fetch failed:`, error?.message || error);
     return homeGameDirectoryUnavailable(res, unavailableProps);
   }
+  for (const { state, count } of towns) if (state !== code) neighborCounts.set(state, (neighborCounts.get(state) || 0) + count);
   const neighborStates = neighborCodes
     .filter(c => (neighborCounts.get(c) || 0) > 0)
     .map(c => ({
@@ -321,8 +338,8 @@ export async function getServerSideProps({ params, req, res, query }) {
     const { renderHomeGamesDirectoryMarkdown } = await import('../../../../../src/lib/seo/markdownIngestion.mjs');
     const md = renderHomeGamesDirectoryMarkdown({
       title: `Poker Home Games In ${stateName}`,
-      description: games.length > 0
-        ? `Browse ${games.length} Active Poker Home Game${games.length === 1 ? '' : 's'} In ${stateName} Across ${cities.length} ${cities.length === 1 ? 'city' : 'cities'}.`
+      description: games.length + publicCount > 0
+        ? `Browse ${games.length + publicCount} Active Poker Home Game${games.length + publicCount === 1 ? '' : 's'} In ${stateName} Across ${cities.length} ${cities.length === 1 ? 'city' : 'cities'}.`
         : `Find Or Host A Poker Home Game In ${stateName} On Smarter.Poker.`,
       canonicalUrl: `https://smarter.poker/hub/home-games/in/${stateSlug}`,
       cities: cities.map(c => ({ ...c, href: `/hub/home-games/in/${stateSlug}/${c.slug}` })),
@@ -341,6 +358,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       stateName,
       stateSlug,
       games,
+      publicCount,
       cities,
       neighborStates,
       directoryUnavailable: false,
@@ -434,10 +452,12 @@ export default function HomeGamesByState({
   stateName,
   stateSlug,
   games,
+  publicCount = 0,
   cities,
   neighborStates = [],
   directoryUnavailable = false,
 }) {
+  const total = games.length + publicCount;
   // AEO phase 3 (2026-09-18): this hung " - Cash Games & Tournaments" off
   // the end, which pushed Illinois to 75 rendered characters and Nevada to
   // 73 once SEOHead adds " | Smarter.Poker". The "&" alone costs four more
@@ -450,8 +470,8 @@ export default function HomeGamesByState({
   ]);
   const pageDescription = directoryUnavailable
     ? `The Poker Home Games Directory For ${stateName} Is Temporarily Unavailable. Please Try Again Shortly.`
-    : games.length > 0
-    ? `Browse ${games.length} Active Poker Home Game${games.length === 1 ? '' : 's'} In ${stateName}. Find Weekly Cash Games, Tournaments, And Friendly Home Games Across ${cities.length} ${cities.length === 1 ? 'City' : 'Cities'}.`
+    : total > 0
+    ? `Browse ${total} Active Poker Home Game${total === 1 ? '' : 's'} In ${stateName}. Find Weekly Cash Games, Tournaments, And Friendly Home Games Across ${cities.length} ${cities.length === 1 ? 'City' : 'Cities'}.`
     : `Be The First To Host A Poker Home Game In ${stateName}. List Your Game And Get Discovered By Local Players.`;
 
   const canonical = `https://smarter.poker/hub/home-games/in/${stateSlug}`;
@@ -476,8 +496,8 @@ export default function HomeGamesByState({
         title={pageTitle}
         description={pageDescription}
         canonical={canonical}
-        ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(`Poker Home Games In ${stateName}`)}&statLabel=HOME%20GAMES&statValue=${encodeURIComponent(games.length > 0 ? `${games.length} ACTIVE` : stateName.toUpperCase())}`}
-        noindex={!isHomeGameStatePageIndexable({ games, directoryUnavailable })}
+        ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(`Poker Home Games In ${stateName}`)}&statLabel=HOME%20GAMES&statValue=${encodeURIComponent(total > 0 ? `${total} ACTIVE` : stateName.toUpperCase())}`}
+        noindex={!isHomeGameStatePageIndexable({ games, publicCount, directoryUnavailable })}
       />
       <Head>
         <script
@@ -631,13 +651,14 @@ export default function HomeGamesByState({
             <p className="text-base text-[#94A3B8] mt-3 max-w-2xl">
               {directoryUnavailable ? (
                 <>The Home Game Directory Is Temporarily Unavailable. Please Try Again Shortly.</>
-              ) : games.length > 0 ? (
+              ) : total > 0 ? (
                 <>
-                  <span className="text-white font-semibold">{games.length}</span> active{' '}
-                  {games.length === 1 ? 'Game' : 'Games'} across{' '}
+                  <span className="text-white font-semibold">{total}</span> Active{' '}
+                  {total === 1 ? 'Game' : 'Games'} Across{' '}
                   <span className="text-white font-semibold">{cities.length}</span>{' '}
-                  {cities.length === 1 ? 'City' : 'Cities'}. Click Any Card For Game Details, Schedule, And
-                  How To Request A Seat.
+                  {cities.length === 1 ? 'City' : 'Cities'}. {games.length > 0
+                    ? 'Click Any Card For Game Details, Schedule, And How To Request A Seat.'
+                    : 'Call Or Email The Organizer Before You Go.'}
                 </>
               ) : (
                 <>
@@ -694,7 +715,7 @@ export default function HomeGamesByState({
                     </li>
                   ))}
                 </ul>
-              ) : (
+              ) : (publicCount === 0 || directoryUnavailable) && (
                 <div
                   className="p-8 rounded-xl border border-dashed border-[#334155] bg-[#132240]/40 text-center"
                   role={directoryUnavailable ? 'status' : undefined}

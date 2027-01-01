@@ -135,6 +135,8 @@ const reachableRouteOverrides: Record<string, string> = {
   // Public drill briefing landers resolve only canonical TRAINING_LIBRARY game IDs; "preflop-race" 404s.
   '/hub/training/drills/[gameId]': '/hub/training/drills/bluff-catcher',
   '/hub/home-games/[slug]': '/hub/home-games/the-midway-club',
+  // A town page needs a listed game. Oak Lawn's was one hidden test club.
+  '/hub/home-games/in/[state]/[city]': '/hub/home-games/in/co/colorado-springs',
   '/hub/poker-near-me/in/[state]/[city]': '/hub/poker-near-me/in/il/des-plaines',
   // "sample" is not a game, so the page 404s and the footer contract never
   // sees the artwork. Illinois PLO is a live page with the Poker Near Me footer.
