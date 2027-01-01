@@ -552,7 +552,7 @@ test('a night the league prints and we do not list is added with its street, and
 });
 
 test('a league that prints its whole week with every bar\'s phone is read every day, one bar under one name', async () => {
-  for (const [typed, name] of [['Crofton Cantina Wednesday', 'Crofton Cantina'], ["TGI Friday's (Charlotte) - Friday", "TGI Friday's"], ['Lincoln Social --> Wednesday Nights', 'Lincoln Social'], ["AJ's Bar and Grill...Sunday", "AJ's Bar and Grill"], ['The Old Fire Station #3 - Wednesday', 'The Old Fire Station #3'], ['The Mens Club - Charlotte', ''], ['Capital Cabaret', '']]) assert.equal(tidyBar(typed), name, typed);
+  for (const [typed, name] of [['Crofton Cantina Wednesday', 'Crofton Cantina'], ["TGI Friday's (Charlotte) - Friday", "TGI Friday's"], ['Lincoln Social --> Wednesday Nights', 'Lincoln Social'], ["AJ's Bar and Grill...Sunday", "AJ's Bar and Grill"], ['The Old Fire Station #3 - Wednesday', 'The Old Fire Station #3'], ['The Cedar Stump Pub -Troutman (formally Catawba)', 'The Cedar Stump Pub - Troutman'], ['The Mens Club - Charlotte', ''], ['Capital Cabaret', '']]) assert.equal(tidyBar(typed), name, typed);
   const tavern = (over) => ({ tavernName: 'Harbor Pub - Monday', city: 'leland', address: '113 Village Road NE', zipcode: ' 28451', tavernPhone: '(910) 555-0142', timezone: 'Eastern Standard Time', tournamentDate: '2027-01-04T00:00:00',
     tournamentList: [{ tournamentDateTime: '2027-01-04T21:00:00' }, { tournamentDateTime: '2027-01-04T19:00:00' }], ...over });
   const wtp = (...rows) => LEAGUE_FEEDS['World Tavern Poker'].nights(JSON.stringify({ data: rows }));

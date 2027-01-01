@@ -394,7 +394,7 @@ const WEEKDAY_TAIL = /[\s.–-]*\b(?:(?:mon|tues?|wed(?:nes)?|thur?s?|fri|sat(?:
 const ADULT = /\b(?:men'?s club|gentlem[ae]n|cabaret|treasure club|pin ups|bucks wild|adult)\b/i;
 /** "Crofton Cantina Wednesday" and "Crofton Cantina Saturday" are one bar. "TGI Friday's" keeps its name. */
 export function tidyBar(name) {
-  let bar = bareName(text(name).replace(/\s*-+>.*$/, '')).replace(/\s(?:RW|FM|R)$/, '');
+  let bar = bareName(text(name).replace(/\s*-+>.*$/, '')).replace(/\s(?:RW|FM|R)$/, '').replace(/ -(?=\w)/g, ' - ');
   for (let cut; (cut = bar.replace(WEEKDAY_TAIL, '').trim()) !== bar && letters(cut).length > 4;) bar = cut;
   return ADULT.test(bar) ? '' : bar;
 }
