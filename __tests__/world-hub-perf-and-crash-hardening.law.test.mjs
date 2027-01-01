@@ -586,11 +586,18 @@ describe('4. Vercel 8 GB Warm-Cache Client Build Headroom & Club Arena Immutable
             exportedConfig.webpack({ plugins: [], resolve: {}, cache: clientCache }, { dev: false, isServer: true });
             assert.equal(pwaCalls.length, 0, 'isServer: true inside client worker must still skip next-pwa');
 
-            exportedConfig.webpack({ plugins: [], resolve: {}, cache: clientCache }, { dev: false, isServer: false });
+            const client = exportedConfig.webpack({ plugins: [], resolve: {}, cache: clientCache }, { dev: false, isServer: false });
             assert.equal(pwaCalls.length, 1, 'client compiler in client build worker must invoke next-pwa exactly once');
-            assert.equal(clientCache.maxMemoryGenerations, 0);
-            assert.equal(clientCache.allowCollectingMemory, true, 'warm-cache pack ArrayBuffers must be collectible during compilation');
-            assert.equal(clientCache.compression, false, 'Vercel filesystem cache compression contract remains untouched');
+            // Since 2027-01-01 the client compiler reads no cache pack at all
+            // (dpl_E1fqGmfg7jfj6Waf4mhhTxYX5zv2 was killed while holding one).
+            assert.equal(client.cache, false, 'the browser compiler must not load a restored cache pack');
+
+            // The edge compiler still keeps its pack, and its buffers stay collectible.
+            const edgeCache = { type: 'filesystem', compression: false };
+            exportedConfig.webpack({ plugins: [], resolve: {}, cache: edgeCache }, { dev: false, isServer: true, nextRuntime: 'edge' });
+            assert.equal(edgeCache.maxMemoryGenerations, 0);
+            assert.equal(edgeCache.allowCollectingMemory, true, 'warm-cache pack ArrayBuffers must be collectible during compilation');
+            assert.equal(edgeCache.compression, false, 'Vercel filesystem cache compression contract remains untouched');
         } finally {
             if (prevWorker === undefined) delete process.env.NEXT_PRIVATE_BUILD_WORKER;
             else process.env.NEXT_PRIVATE_BUILD_WORKER = prevWorker;
