@@ -69,7 +69,7 @@ test('the welcome pick preserves all three interactive choice buttons across acc
         assert.match(rendered, /data-welcome-choice="vip"/);
         assert.match(rendered, /data-welcome-choice="phone"/);
         assert.match(rendered, /data-welcome-choice="skip"/);
-        // Nobody outside December 23 to February 28 is promised chips the phone does not pay.
+        // Nobody outside December 23 to January 31 is promised chips the phone does not pay.
         assert.match(rendered, /data-phone-reward="">500 Free Diamonds</);
         assert.doesNotMatch(rendered, /10 Free Chips|25 Free Chips|Chips Go To KINGS CLUB/);
     }
@@ -101,11 +101,11 @@ test('referral welcome plays the Spade Boom before revealing Pick Your Welcome w
 
 test('Both needs the paid intro offer and the additional phone chips', () => {
     const { default: Choice } = load('src/components/gates/VerifyWelcomeChoice.jsx');
-    const props = { introState: 'intro', signedUpAt: '2027-03-01T05:59:59Z', onChooseBoth() {} };
+    const props = { introState: 'intro', signedUpAt: '2027-02-01T05:59:59Z', onChooseBoth() {} };
     const both = html(Choice, props);
     assert.match(both, /data-welcome-choice="both"/);
     assert.match(both, /50 Promo Chips &amp; 1,000 Diamonds/);
-    assert.doesNotMatch(html(Choice, { ...props, signedUpAt: '2027-03-01T06:00:00Z' }), /data-welcome-choice="both"/);
+    assert.doesNotMatch(html(Choice, { ...props, signedUpAt: '2027-02-01T06:00:00Z' }), /data-welcome-choice="both"/);
     assert.doesNotMatch(html(Choice, { ...props, introState: 'regular' }), /data-welcome-choice="both"/);
 });
 
