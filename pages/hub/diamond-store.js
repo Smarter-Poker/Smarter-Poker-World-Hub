@@ -2182,14 +2182,20 @@ export default function DiamondStorePage({
         offerConfirmation
       );
       if (!checkoutSession) {
-        throw new Error('Checkout Session Could Not Be Bound To This Purchase Request.');
+        throw createCodedCheckoutError(
+          'CHECKOUT_SESSION_BIND_FAILED',
+          'Checkout Session Could Not Be Bound To This Purchase Request.'
+        );
       }
       const confirmedAuthorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
         signal: controller.signal,
       });
       if (!attemptIsCurrent()) return;
       if (!confirmedAuthorization) {
-        throw new Error('Your Signed-In Account Changed. The Checkout Link Was Not Opened.');
+        throw createCodedCheckoutError(
+          'AUTH_ACCOUNT_CHANGED',
+          'Your Signed-In Account Changed. The Checkout Link Was Not Opened.'
+        );
       }
       if (!attemptIsCurrent()) return;
       captureStoreEvent('checkout_session_created', {
@@ -2202,7 +2208,10 @@ export default function DiamondStorePage({
       // saw a redirect toast, a re-enabled Buy button and no redirect, with the
       // durable request still claimed. It is an error, so it takes the error path.
       if (!leaveForCheckout(checkoutSession.url)) {
-        throw new Error('The Checkout Page Could Not Be Opened. Please Try Again.');
+        throw createCodedCheckoutError(
+          'CHECKOUT_NAVIGATION_BLOCKED',
+          'The Checkout Page Could Not Be Opened. Please Try Again.'
+        );
       }
     } catch (err) {
       if (!attemptIsCurrent() || err?.name === 'AbortError') return;
@@ -2213,7 +2222,12 @@ export default function DiamondStorePage({
           err = replacementError;
         }
       }
-      captureStoreEvent('checkout_failed', { route: 'diamonds', type: 'diamonds' });
+      captureStoreEvent('checkout_failed', {
+        route: 'diamonds',
+        type: 'diamonds',
+        product: currentPackage?.id,
+        reason: resolveCheckoutFailureReason(err),
+      });
       showStoreToast('error', err.message || 'Purchase failed');
     } finally {
       if (diamondCardAbortRef.current === controller) {
@@ -2464,7 +2478,7 @@ export default function DiamondStorePage({
       if (!attemptIsCurrent()) return;
       captureStoreEvent('checkout_session_created', {
         route: 'vip',
-        type: 'subscription',
+        type: checkoutType,
         product: plan.id,
       });
       // Recheck after analytics so navigation remains the operation's final owned effect.
@@ -2548,6 +2562,23 @@ export default function DiamondStorePage({
         // so the label and the next confirmation match what the server charges.
         vipIntro.refresh?.();
       }
+      if (error?.code === 'ACTIVE_SUBSCRIPTION_EXISTS') {
+        // Already-subscribed VIP member tapping Join VIP again: refresh their
+        // live VIP entitlement across tabs and inform them cleanly without
+        // recording a false checkout failure in the conversion funnel.
+        vipIntro.refresh?.();
+        broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
+        try {
+          window.dispatchEvent(new CustomEvent('vip-status-changed'));
+        } catch (_) {
+          /* no window */
+        }
+        showStoreToast(
+          'info',
+          error.message || 'Your Account Already Has An Active VIP Subscription.'
+        );
+        return false;
+      }
       if (error?.code === 'SUBSCRIPTION_CHECKOUT_EXISTS' && !resume) {
         shouldLookupOpenCheckout = true;
         /* NOT A REFUSAL (Dan, 2026-12-31: Felted84 was told "you already have
@@ -2563,7 +2594,12 @@ export default function DiamondStorePage({
       console.warn('VIP subscription error:', error);
       // Why it failed, so a report can be read from the funnel.
       const failureReason = resolveCheckoutFailureReason(error);
-      captureStoreEvent('checkout_failed', { route: 'vip', type: 'subscription', reason: failureReason });
+      captureStoreEvent('checkout_failed', {
+        route: 'vip',
+        type: checkoutType,
+        product: plan?.id,
+        reason: failureReason,
+      });
       showStoreToast('error', error.message || 'Failed to start VIP checkout. Please try again.');
     } finally {
       if (vipCardAbortRef.current === controller) {
@@ -3097,7 +3133,10 @@ export default function DiamondStorePage({
       loadClubShop(true);
     } catch (err) {
       if (!attemptIsCurrent() || err?.name === 'AbortError') return;
-      captureStoreEvent('club_purchase_failed', { route: 'club-shop' });
+      captureStoreEvent('club_purchase_failed', {
+        route: 'club-shop',
+        reason: resolveCheckoutFailureReason(err),
+      });
       showStoreToast(
         'error',
         err?.ambiguous || err?.code === 'COMMERCE_REQUEST_TIMEOUT'
@@ -3251,21 +3290,36 @@ export default function DiamondStorePage({
         offerConfirmation
       );
       if (!checkoutSession) {
-        throw new Error('Checkout Session Could Not Be Bound To This Purchase Request.');
+        throw createCodedCheckoutError(
+          'CHECKOUT_SESSION_BIND_FAILED',
+          'Checkout Session Could Not Be Bound To This Purchase Request.'
+        );
       }
       const confirmedAuthorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
         signal: controller.signal,
       });
       if (!attemptIsCurrent()) return;
       if (!confirmedAuthorization) {
-        throw new Error('Your Signed-In Account Changed. The Checkout Link Was Not Opened.');
+        throw createCodedCheckoutError(
+          'AUTH_ACCOUNT_CHANGED',
+          'Your Signed-In Account Changed. The Checkout Link Was Not Opened.'
+        );
       }
+      if (!attemptIsCurrent()) return;
+      captureStoreEvent('checkout_session_created', {
+        route: 'club-shop',
+        type: 'card-funded-item',
+        product: currentItem.id,
+      });
       if (!attemptIsCurrent()) return;
       // A refusal returns null and navigates nothing. Swallowed, the shopper
       // saw a redirect toast, a re-enabled Buy button and no redirect, with the
       // durable request still claimed. It is an error, so it takes the error path.
       if (!leaveForCheckout(checkoutSession.url)) {
-        throw new Error('The Checkout Page Could Not Be Opened. Please Try Again.');
+        throw createCodedCheckoutError(
+          'CHECKOUT_NAVIGATION_BLOCKED',
+          'The Checkout Page Could Not Be Opened. Please Try Again.'
+        );
       }
     } catch (error) {
       if (!attemptIsCurrent() || error?.name === 'AbortError') return;
@@ -3281,6 +3335,12 @@ export default function DiamondStorePage({
         await loadClubShop(true);
         if (!attemptIsCurrent()) return;
       }
+      captureStoreEvent('checkout_failed', {
+        route: 'club-shop',
+        type: 'card-funded-item',
+        product: currentItem?.id,
+        reason: resolveCheckoutFailureReason(error),
+      });
       showStoreToast('error', error.message || 'Could Not Start Card Checkout.');
     } finally {
       if (clubShopCardAbortRef.current === controller) {

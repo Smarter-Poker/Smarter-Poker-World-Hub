@@ -83,7 +83,15 @@ function privacySafeRefusalSessionId({ userId, req, fallbackId, now = new Date()
  */
 export async function recordServerVipCheckoutRefusal(
     supabaseOrGetter,
-    { userId = null, req = null, status = 500, code = null, env = process.env, now = new Date() } = {}
+    {
+        userId = null,
+        req = null,
+        status = 500,
+        code = null,
+        checkoutType = 'subscription',
+        env = process.env,
+        now = new Date(),
+    } = {}
 ) {
     try {
         if (!isProductionRuntime(env)) {
@@ -110,13 +118,14 @@ export async function recordServerVipCheckoutRefusal(
             now,
         });
 
+        const normalizedType = checkoutType === 'vip_lifetime' ? 'vip_lifetime' : 'subscription';
         const receipt = {
             event_id: eventId,
             session_id: sessionId,
             event_name: VIP_SERVER_REFUSAL_EVENT,
             route: 'vip',
             properties: {
-                type: 'subscription',
+                type: normalizedType,
                 reason,
                 stage,
                 status: httpStatus,

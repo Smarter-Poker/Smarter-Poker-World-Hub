@@ -144,7 +144,7 @@ function getAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
-  _admin = createClient(url, key, { auth: { persistSession: false } });
+  _admin = createClient(url, key, { auth: { persistSession: false }, global: { fetch: fetchNamingAuthPages } });
   return _admin;
 }
 function getAnon() {
@@ -160,7 +160,7 @@ function getAnon() {
 function getPlayer(token) {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: { headers: { Authorization: `Bearer ${token}` }, fetch: fetchNamingAuthPages },
   });
 }
 
