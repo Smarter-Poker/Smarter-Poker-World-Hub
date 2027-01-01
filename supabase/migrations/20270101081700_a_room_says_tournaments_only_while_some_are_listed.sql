@@ -13,10 +13,13 @@ begin
   with room as (
     select v.id, coalesce(v.has_tournaments, false) as says,
       exists (select from public.venue_daily_tournaments t where t.venue_id = v.id and t.is_active and t.is_suppressed is not true
-        and (t.event_date is null or t.event_date >= current_date - 1)) as lists,
-      -- A week with an empty schedule, so one bad read does not take the word away.
+        and (t.event_date is null or t.event_date >= current_date - 1))
+      -- Or the room states a weekly schedule on its own website, read within 90 days.
+      or exists (select from public.venue_tournament_schedules s where s.venue_id = v.id and s.is_recurring
+        and s.updated_at > now() - interval '90 days') as lists,
+      -- Two weeks with an empty schedule, so one bad read does not take the word away.
       exists (select from public.venue_daily_tournaments t where t.venue_id = v.id and t.is_suppressed is not true
-        and t.event_date between current_date - 7 and current_date) as ran_lately
+        and t.event_date between current_date - 14 and current_date) as ran_lately
     from public.poker_venues v
     where v.is_active and v.is_suppressed is not true and v.canonical_venue_id is null
       and v.commander_enabled is not true and v.is_claimed is not true

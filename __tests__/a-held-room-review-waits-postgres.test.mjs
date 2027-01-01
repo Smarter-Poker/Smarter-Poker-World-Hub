@@ -105,6 +105,24 @@ test('a held review tells the owner once and moves no score until a person publi
     answer(true); answer(false);
     assert.equal(sql('select count(*)||is_right::text from pnm_room_confirmations group by is_right'), '1false', 'one answer a day, the last one');
     for (const role of ['anon', 'authenticated']) assert.throws(() => sql(`set role ${role}; select * from pnm_room_confirmations`), /permission denied/);
+    // A room says it runs tournaments only while it lists some.
+    sql(`create schema smarter_private; create schema cron;
+      create table cron.job(jobid bigint, jobname text, active boolean, command text);
+      insert into cron.job values (3,'pnm-locations-refresh',true,'SELECT public.fn_refresh_active_poker_locations();');
+      create function cron.alter_job(job_id bigint, command text) returns void language sql as $$ update cron.job j set command = alter_job.command where jobid = job_id $$;
+      alter table poker_venues add column has_tournaments boolean, add column is_active boolean default true, add column is_suppressed boolean default false,
+        add column canonical_venue_id int, add column commander_enabled boolean, add column is_claimed boolean, add column venue_type text default 'casino';
+      create table venue_daily_tournaments(venue_id int, event_date date, is_active boolean default true, is_suppressed boolean);
+      create table venue_tournament_schedules(venue_id int, is_recurring boolean, updated_at timestamptz default now());
+      insert into poker_venues(id,name,has_tournaments,is_claimed,commander_enabled) values (11,'Empty',true,null,null),(12,'Listed',null,null,null),(13,'Read badly today',true,null,null),
+        (14,'Owner says',true,true,null),(15,'Commander',true,null,true),(16,'Weekly on its site',false,null,null);
+      insert into venue_daily_tournaments values (11,current_date-60,false,null),(12,current_date+3,true,null),(13,current_date-2,false,null);
+      insert into venue_tournament_schedules values (16,true),(11,true,now()-interval '200 days');`);
+    sql(migration('a_room_says_tournaments_only_while_some_are_listed'));
+    assert.equal(sql("select string_agg(id||coalesce(has_tournaments::text,'null'), ' ' order by id) from poker_venues where id > 10"), '11false 12true 13true 14true 15true 16true');
+    assert.match(sql('select command from cron.job'), /fn_refresh_active_poker_locations\(\);.*pnm_sync_room_tournament_flag\(\);/);
+    assert.equal(sql('select smarter_private.pnm_sync_room_tournament_flag()'), '0', 'nothing to change the second time');
+
     sql('delete from auth.users');
     assert.equal(sql('select count(*) from pnm_room_confirmations'), '0');
   } finally {
