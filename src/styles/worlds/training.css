@@ -722,9 +722,9 @@ body.world-training .sp-arena-review__score {
 body.world-training .sp-arena-review__reward {
     border-radius: 0 !important;
     padding: 16px 18px !important;
-    border-color: rgba(255, 211, 92, .48) !important;
+    border-color: rgba(134, 218, 255, .48) !important;
     background: linear-gradient(145deg, rgba(73, 58, 16, .54), rgba(8, 13, 17, .98) 56%, rgba(43, 35, 9, .55)) !important;
-    box-shadow: 0 14px 28px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 238, 176, .2);
+    box-shadow: 0 14px 28px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(134, 218, 255, .2);
 }
 
 body.world-training .sp-arena-review__summary {
@@ -1516,7 +1516,7 @@ body.world-training .sp-dynamics-adjustment--accent { color: #86daff; }
 body.world-training .sp-training-command {
     --command-cyan: #63e7ff;
     --command-blue: #178cff;
-    --command-amber: #ffc65b;
+    --command-amber: #86daff;
     --command-green: #54f4b5;
     --command-line: rgba(132, 224, 252, 0.42);
     --command-panel: rgba(3, 13, 20, 0.97);
@@ -1579,7 +1579,7 @@ body.world-training .sp-command-header::after {
     bottom: -1px;
     height: 4px;
     pointer-events: none;
-    background: linear-gradient(90deg, #e0faff 0 4%, #59e6ff 4% 34%, #168cff 34% 65%, #ffc65b 65% 70%, rgba(76, 200, 244, 0.15) 70% 100%);
+    background: linear-gradient(90deg, #e0faff 0 4%, #59e6ff 4% 34%, #168cff 34% 65%, #86daff 65% 70%, rgba(76, 200, 244, 0.15) 70% 100%);
     box-shadow: 0 0 16px rgba(75, 214, 255, 0.56);
 }
 
@@ -3298,7 +3298,7 @@ body.world-training .sp-journey-title::after {
     bottom: -1px;
     height: 3px;
     pointer-events: none;
-    background: linear-gradient(90deg, #d8f6ff 0 4%, #4ee4ff 4% 34%, #177cff 34% 58%, #f2b84b 58% 62%, rgba(62, 184, 231, 0.22) 62% 100%);
+    background: linear-gradient(90deg, #d8f6ff 0 4%, #4ee4ff 4% 34%, #177cff 34% 58%, #86daff 58% 62%, rgba(62, 184, 231, 0.22) 62% 100%);
     box-shadow: 0 0 14px rgba(50, 202, 255, 0.58);
 }
 
@@ -3431,7 +3431,7 @@ body.world-training .sp-journey-data-card {
 }
 
 body.world-training .sp-journey-data-card--warning {
-    border-color: rgba(255, 174, 71, 0.4) !important;
+    border-color: rgba(134, 218, 255, 0.4) !important;
 }
 
 body.world-training .sp-journey-filter-rail {
@@ -3558,7 +3558,7 @@ body.world-training .sp-intelligence-page-shell,
 body.world-training .sp-training-intelligence {
     --intel-cyan: #62e6ff;
     --intel-blue: #168cff;
-    --intel-amber: #ffbd4a;
+    --intel-amber: #86daff;
     --intel-line: rgba(137, 222, 251, 0.4);
     --intel-panel: rgba(3, 13, 20, 0.96);
     color: #edfaff !important;
@@ -3620,7 +3620,7 @@ body.world-training .sp-training-intelligence--leaderboard::before {
     z-index: 2;
     height: 4px;
     pointer-events: none;
-    background: linear-gradient(90deg, #e0f9ff 0 4%, #55e4ff 4% 32%, #168cff 32% 63%, #ffbd4a 63% 68%, rgba(61, 188, 236, 0.18) 68% 100%);
+    background: linear-gradient(90deg, #e0f9ff 0 4%, #55e4ff 4% 32%, #168cff 32% 63%, #86daff 63% 68%, rgba(61, 188, 236, 0.18) 68% 100%);
     box-shadow: 0 0 15px rgba(66, 210, 255, 0.54);
 }
 

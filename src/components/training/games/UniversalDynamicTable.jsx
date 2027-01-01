@@ -754,7 +754,7 @@ function SeatAvatar({ src, label, fontSize, tableCutout = false, bustScale = 1 }
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: 'radial-gradient(circle at 50% 26%, #2a2a2e 0%, #141416 66%, #08080a 100%)',
-                color: 'rgba(255,214,122,0.92)',
+                color: 'rgba(134,218,255,0.92)',
                 fontSize,
                 fontWeight: 900,
                 letterSpacing: 0.5,
@@ -6948,13 +6948,13 @@ function UniversalDynamicTable({
                    Slow, so it reads as "this seat is live" and not as an alarm. */
                 @keyframes sp-seat-rim {
                     0%, 100% {
-                        box-shadow: 0 0 0 2px rgba(255,199,84,0.85),
-                                    0 0 14px 2px rgba(255,178,44,0.45),
+                        box-shadow: 0 0 0 2px rgba(134,218,255,0.85),
+                                    0 0 14px 2px rgba(134,218,255,0.45),
                                     inset 0 2px 6px rgba(0,0,0,0.55);
                     }
                     50% {
-                        box-shadow: 0 0 0 2.5px rgba(255,214,120,1),
-                                    0 0 26px 7px rgba(255,178,44,0.60),
+                        box-shadow: 0 0 0 2.5px rgba(134,218,255,1),
+                                    0 0 26px 7px rgba(134,218,255,0.60),
                                     inset 0 2px 6px rgba(0,0,0,0.55);
                     }
                 }

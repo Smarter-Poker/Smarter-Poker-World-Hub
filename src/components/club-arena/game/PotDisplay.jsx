@@ -47,7 +47,7 @@ export default function PotDisplay({
   return (
     <div className="flex flex-col items-center gap-0.5 relative">
       {/* Game type */}
-      <span className="text-amber-400 text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase">
+      <span className="text-sky-400 text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase">
         {gameType}
       </span>
 
@@ -68,7 +68,7 @@ export default function PotDisplay({
       {/* Net profit float */}
       {showProfit && netProfit > 0 && (
         <div
-          className="absolute -top-6 left-1/2 -translate-x-1/2 text-yellow-300 text-lg font-bold pointer-events-none"
+          className="absolute -top-6 left-1/2 -translate-x-1/2 text-sky-300 text-lg font-bold pointer-events-none"
           style={{
             animation: 'float-up 1.5s ease-out forwards',
           }}

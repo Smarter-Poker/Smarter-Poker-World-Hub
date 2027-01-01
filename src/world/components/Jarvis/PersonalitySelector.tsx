@@ -70,11 +70,11 @@ export function PersonalitySelector({ selected, onSelect }: PersonalitySelectorP
             gap: '6px',
             padding: '8px 12px',
             background: 'rgba(0, 0, 0, 0.2)',
-            borderTop: '1px solid rgba(255, 215, 0, 0.1)'
+            borderTop: '1px solid rgba(134, 218, 255, 0.1)'
         }}>
             <span style={{
                 fontSize: '10px',
-                color: 'rgba(255, 215, 0, 0.5)',
+                color: 'rgba(134, 218, 255, 0.5)',
                 alignSelf: 'center',
                 marginRight: '4px',
                 whiteSpace: 'nowrap'
@@ -88,13 +88,13 @@ export function PersonalitySelector({ selected, onSelect }: PersonalitySelectorP
                     style={{
                         padding: '4px 8px',
                         background: selected === p.id
-                            ? 'rgba(255, 215, 0, 0.25)'
-                            : 'rgba(255, 215, 0, 0.05)',
+                            ? 'rgba(134, 218, 255, 0.25)'
+                            : 'rgba(134, 218, 255, 0.05)',
                         border: selected === p.id
-                            ? '1px solid rgba(255, 215, 0, 0.5)'
-                            : '1px solid rgba(255, 215, 0, 0.15)',
+                            ? '1px solid rgba(134, 218, 255, 0.5)'
+                            : '1px solid rgba(134, 218, 255, 0.15)',
                         borderRadius: '12px',
-                        color: selected === p.id ? '#FFD700' : 'rgba(255, 255, 255, 0.6)',
+                        color: selected === p.id ? '#86daff' : 'rgba(255, 255, 255, 0.6)',
                         fontSize: '10px',
                         cursor: 'pointer',
                         display: 'flex',

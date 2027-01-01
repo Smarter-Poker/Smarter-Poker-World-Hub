@@ -2981,7 +2981,7 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                                                 {row.auto_payout_status === 'auto_issued' ? 'Auto-Issued' : (row.ticket_status || 'pending')}
                                             </span>
                                             {row.offer_type && (
-                                                <div style={{ fontSize: 12, fontWeight: 700, color: row.offer_type === 'chips25' ? '#65e8aa' : '#fcd34d', marginTop: 4 }}>
+                                                <div style={{ fontSize: 12, fontWeight: 700, color: row.offer_type === 'chips25' ? '#65e8aa' : '#86daff', marginTop: 4 }}>
                                                     {row.offer_type === 'chips25' ? '25 Free Chips' : '35 Free Ticket'}
                                                 </div>
                                             )}

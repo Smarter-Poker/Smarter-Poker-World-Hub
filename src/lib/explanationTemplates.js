@@ -63,7 +63,7 @@ const READABLE_FOR_ANALYSIS_PANEL = {
 };
 
 const ACTION_COLORS = {
-    FOLD: '#ff4444', CHECK: '#888888', CALL: '#ffaa00',
+    FOLD: '#ff4444', CHECK: '#888888', CALL: '#86daff',
     BET: '#00d4ff', RAISE: '#00ff88', '3-BET': '#00ff88',
     '4-BET': '#aa44ff', OVERBET: '#ff6600', 'ALL-IN': '#ff00ff',
 };

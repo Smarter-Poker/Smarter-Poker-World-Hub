@@ -74,7 +74,7 @@ export default async function handler(req) {
                     padding: lines.length > 2 ? 32 : 48,
                 }}
             >
-                <div style={{ display: 'flex', fontSize: 26, fontWeight: 800, color: '#f5c542', letterSpacing: 2 }}>
+                <div style={{ display: 'flex', fontSize: 26, fontWeight: 800, color: '#86daff', letterSpacing: 2 }}>
                     SMARTER.POKER CLUB ARENA
                 </div>
                 {offerBadge ? (
@@ -102,7 +102,7 @@ export default async function handler(req) {
                         height: logoSize,
                         marginTop: 28,
                         borderRadius: logoSize / 2,
-                        border: '5px solid #f5c542',
+                        border: '5px solid #86daff',
                         overflow: 'hidden',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -112,13 +112,13 @@ export default async function handler(req) {
                     {logo ? (
                         <img src={logo} width={logoSize} height={logoSize} style={{ objectFit: 'cover' }} />
                     ) : (
-                        <div style={{ display: 'flex', fontSize: lines.length > 2 ? 52 : 84, fontWeight: 800, color: '#f5c542' }}>
+                        <div style={{ display: 'flex', fontSize: lines.length > 2 ? 52 : 84, fontWeight: 800, color: '#86daff' }}>
                             {clubName.charAt(0).toUpperCase()}
                         </div>
                     )}
                 </div>
                 <div style={{ display: 'flex', marginTop: 26, fontSize: 30, color: '#9aa4b2' }}>
-                    <span style={{ display: 'flex', color: '#f5c542', fontWeight: 800, marginRight: 10 }}>{alias}</span>
+                    <span style={{ display: 'flex', color: '#86daff', fontWeight: 800, marginRight: 10 }}>{alias}</span>
                     Invited You To Join
                 </div>
                 <div style={{ display: 'flex', marginTop: 8, fontSize: 64, fontWeight: 800, color: '#ffffff' }}>
@@ -137,8 +137,8 @@ export default async function handler(req) {
                                 display: 'flex',
                                 fontSize: 26,
                                 fontWeight: 700,
-                                color: i === 0 ? '#f5c542' : '#7fd1ff',
-                                border: i === 0 ? '2px solid rgba(245,197,66,0.6)' : '2px solid rgba(47,140,255,0.6)',
+                                color: i === 0 ? '#f4f8ff' : '#7fd1ff',
+                                border: i === 0 ? '2px solid rgba(244,248,255,0.6)' : '2px solid rgba(47,140,255,0.6)',
                                 borderRadius: 999,
                                 padding: '8px 22px',
                                 marginTop: i === 0 ? 0 : 12,

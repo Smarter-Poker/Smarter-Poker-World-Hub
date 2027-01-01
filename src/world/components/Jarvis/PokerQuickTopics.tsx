@@ -37,7 +37,7 @@ export function PokerQuickTopics({ onTopicClick }: PokerQuickTopicsProps) {
 
     return (
         <div style={{
-            borderTop: '1px solid rgba(255, 215, 0, 0.2)',
+            borderTop: '1px solid rgba(134, 218, 255, 0.2)',
             background: 'rgba(0, 0, 0, 0.2)'
         }}>
             <button
@@ -47,7 +47,7 @@ export function PokerQuickTopics({ onTopicClick }: PokerQuickTopicsProps) {
                     padding: '12px 20px',
                     background: 'none',
                     border: 'none',
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '12px',
                     fontWeight: 600,
                     textTransform: 'uppercase',
@@ -80,10 +80,10 @@ export function PokerQuickTopics({ onTopicClick }: PokerQuickTopicsProps) {
                                 alignItems: 'center',
                                 gap: '6px',
                                 padding: '8px 12px',
-                                background: 'rgba(255, 215, 0, 0.05)',
-                                border: '1px solid rgba(255, 215, 0, 0.2)',
+                                background: 'rgba(134, 218, 255, 0.05)',
+                                border: '1px solid rgba(134, 218, 255, 0.2)',
                                 borderRadius: '8px',
-                                color: '#FFD700',
+                                color: '#86daff',
                                 fontSize: '11px',
                                 fontWeight: 500,
                                 cursor: 'pointer',
@@ -94,12 +94,12 @@ export function PokerQuickTopics({ onTopicClick }: PokerQuickTopicsProps) {
                                 textAlign: 'left'
                             }}
                             onMouseEnter={(e) => {
-                                e.currentTarget.style.background = 'rgba(255, 215, 0, 0.15)';
-                                e.currentTarget.style.borderColor = 'rgba(255, 215, 0, 0.5)';
+                                e.currentTarget.style.background = 'rgba(134, 218, 255, 0.15)';
+                                e.currentTarget.style.borderColor = 'rgba(134, 218, 255, 0.5)';
                             }}
                             onMouseLeave={(e) => {
-                                e.currentTarget.style.background = 'rgba(255, 215, 0, 0.05)';
-                                e.currentTarget.style.borderColor = 'rgba(255, 215, 0, 0.2)';
+                                e.currentTarget.style.background = 'rgba(134, 218, 255, 0.05)';
+                                e.currentTarget.style.borderColor = 'rgba(134, 218, 255, 0.2)';
                             }}
                         >
                             <span style={{ fontSize: '14px' }}>{topic.icon}</span>

@@ -94,7 +94,7 @@
 
   /* The two accents the Club Arena table actually uses. Gold is the rail and
      the pot; cyan is the interactive/live accent. */
-  --ca-gold: #ffd700;
+  --ca-gold: #86daff;
   --ca-accent: #00d4ff;
   --ca-danger: #ef4444;
 
@@ -283,7 +283,7 @@
 .ca-table__plate {
   margin-top: -4px;
   padding: 3px 8px 4px;
-  border: 1px solid rgba(255, 215, 0, 0.4);
+  border: 1px solid rgba(134, 218, 255, 0.4);
   border-radius: 8px;
   background: linear-gradient(180deg, var(--ca-bg-elevated), #060b14);
   text-align: center;
@@ -330,7 +330,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  border: 1px solid rgba(255, 215, 0, 0.45);
+  border: 1px solid rgba(134, 218, 255, 0.45);
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);
   color: var(--ca-gold);
@@ -394,7 +394,7 @@
 }
 
 .ca-table__action--raise {
-  border-color: rgba(255, 215, 0, 0.6);
+  border-color: rgba(134, 218, 255, 0.6);
   background: linear-gradient(180deg, #4a3a16, #171108);
 }
 

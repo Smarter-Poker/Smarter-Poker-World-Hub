@@ -70,7 +70,7 @@ export function VoiceOutput({ text }: VoiceOutputProps) {
             style={{
                 background: 'none',
                 border: 'none',
-                color: isSpeaking ? '#ff6666' : 'rgba(255, 215, 0, 0.6)',
+                color: isSpeaking ? '#ff6666' : 'rgba(134, 218, 255, 0.6)',
                 fontSize: '14px',
                 cursor: 'pointer',
                 padding: '4px 8px',

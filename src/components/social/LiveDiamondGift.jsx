@@ -166,7 +166,7 @@ export function LiveDiamondGift({
         style={{
           width: '100%',
           background: 'linear-gradient(135deg, #0A0A1A, #1A0A2E)',
-          border: '1px solid rgba(255,200,0,0.3)',
+          border: '1px solid rgba(134,218,255,0.3)',
           borderRadius: '20px 20px 0 0',
           padding: 24,
         }}
@@ -257,10 +257,10 @@ export function LiveDiamondGift({
                       borderRadius: 12,
                       border:
                         selected === g.amount
-                          ? '2px solid #FFD700'
+                          ? '2px solid #86daff'
                           : '2px solid rgba(255,255,255,0.1)',
                       background:
-                        selected === g.amount ? 'rgba(255,215,0,0.15)' : 'rgba(255,255,255,0.05)',
+                        selected === g.amount ? 'rgba(134,218,255,0.15)' : 'rgba(255,255,255,0.05)',
                       color: 'white',
                       fontSize: 12,
                       fontWeight: 700,
@@ -301,7 +301,7 @@ export function LiveDiamondGift({
                 width: '100%',
                 padding: '14px 0',
                 background: selected
-                  ? 'linear-gradient(135deg, #FFD700, #FFA500)'
+                  ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
                   : 'rgba(255,255,255,0.1)',
                 color: selected ? '#000' : 'rgba(255,255,255,0.4)',
                 fontSize: 16,

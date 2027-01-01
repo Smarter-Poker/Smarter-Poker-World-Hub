@@ -20,7 +20,7 @@ const ACTION_COLORS_REF = {
     '3bet': { bg: 'rgba(168, 85, 247, 0.3)', border: '#A855F7', label: '3-Bet', textColor: '#f2f7ff' },
     allin: { bg: 'rgba(220, 38, 128, 0.3)', border: '#DC2680', label: 'All-In', textColor: '#f2f7ff' },
     all_in: { bg: 'rgba(220, 38, 128, 0.3)', border: '#DC2680', label: 'All-In', textColor: '#f2f7ff' },
-    raise_small: { bg: 'rgba(249, 115, 22, 0.3)', border: '#F97316', label: 'Raise Small', textColor: '#FDBA74' },
+    raise_small: { bg: 'rgba(134, 218, 255, 0.24)', border: '#86daff', label: 'Raise Small', textColor: '#86daff' },
     raise_big: { bg: 'rgba(168, 85, 247, 0.3)', border: '#A855F7', label: 'Raise Big', textColor: '#f2f7ff' },
 };
 

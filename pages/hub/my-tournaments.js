@@ -171,7 +171,7 @@ export default function MyTournaments() {
                         <p className="text-[9px] text-[#B0B3B8] uppercase">Played</p>
                     </div>
                     <div className="bg-[#242526] border border-[#3A3B3C] rounded-xl p-3 text-center">
-                        <p className="text-lg font-bold text-[#F59E0B]">{stats.wins}</p>
+                        <p className="text-lg font-bold text-[#86daff]">{stats.wins}</p>
                         <p className="text-[9px] text-[#B0B3B8] uppercase">Wins</p>
                     </div>
                     <div className="bg-[#242526] border border-[#3A3B3C] rounded-xl p-3 text-center">
@@ -203,7 +203,7 @@ export default function MyTournaments() {
                                 <div className="flex items-start justify-between">
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 mb-1">
-                                            {isWin && <Trophy className="w-4 h-4 text-[#F59E0B] flex-shrink-0" />}
+                                            {isWin && <Trophy className="w-4 h-4 text-[#86daff] flex-shrink-0" />}
                                             <h3 className="text-sm font-bold text-white truncate">{t.tournament_name || 'Tournament'}</h3>
                                         </div>
                                         <div className="flex items-center gap-3 text-[10px] text-[#B0B3B8]">
@@ -234,7 +234,7 @@ export default function MyTournaments() {
                                                 </span>
                                             )}
                                             {t.finish_position && (
-                                                <p className={`text-sm font-bold ${isWin ? 'text-[#F59E0B]' : isITM ? 'text-[#31A24C]' : 'text-[#B0B3B8]'}`}>
+                                                <p className={`text-sm font-bold ${isWin ? 'text-[#86daff]' : isITM ? 'text-[#31A24C]' : 'text-[#B0B3B8]'}`}>
                                                     {ordinal(t.finish_position)}
                                                 </p>
                                             )}

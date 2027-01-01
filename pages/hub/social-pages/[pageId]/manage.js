@@ -15,7 +15,7 @@ import { PAGE_SLUG_CHECK, pacedTimeout } from '../../../../src/lib/requestPace/p
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
-    border: '#DADDE1', blue: '#1877F2', green: '#42B72A', red: '#FA383E', orange: '#F5A623',
+    border: '#DADDE1', blue: '#1877F2', green: '#42B72A', red: '#FA383E', orange: '#0E7490',
 };
 
 const TABS = ['settings', 'members', 'posts', 'analytics', 'invitations'];
@@ -742,11 +742,11 @@ export default function ManageSocialPage() {
                                     {isFormDirty && (
                                         <div style={{
                                             marginTop: 12, padding: '10px 14px', borderRadius: 8,
-                                            background: '#FEF3C7', border: '1px solid #F59E0B',
-                                            fontSize: 13, fontWeight: 500, color: '#92400E',
+                                            background: '#FDECEE', border: '1px solid #E41E3F',
+                                            fontSize: 13, fontWeight: 500, color: '#B3122E',
                                             display: 'flex', alignItems: 'center', gap: 8,
                                         }}>
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E41E3F" strokeWidth="2">
                                                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
                                                 <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
                                             </svg>
@@ -954,7 +954,7 @@ export default function ManageSocialPage() {
                                             { label: 'Total Posts', value: posts.length, color: C.green, icon: '\uD83D\uDCDD' },
                                             { label: 'Total Likes', value: posts.reduce((sum, p) => sum + (p.like_count || 0), 0), color: C.orange, icon: '\uD83D\uDC4D' },
                                             { label: 'Total Comments', value: posts.reduce((sum, p) => sum + (p.comment_count || 0), 0), color: '#9333EA', icon: '\uD83D\uDCAC' },
-                                            { label: 'Avg Rating', value: page.avg_rating ? page.avg_rating.toFixed(1) : '\u2014', color: '#F59E0B', icon: '\u2B50' },
+                                            { label: 'Avg Rating', value: page.avg_rating ? page.avg_rating.toFixed(1) : '\u2014', color: '#475569', icon: '\u2B50' },
                                         ].map(s => (
                                             <div key={s.label} style={{
                                                 background: C.bg, borderRadius: 12, padding: 16, textAlign: 'center',

@@ -4465,7 +4465,7 @@ function MessengerPage() {
                                 {connectionStatus !== 'connected' && (
                                     <div key="connection-banner" style={{
                                         padding: '6px 16px',
-                                        background: connectionStatus === 'reconnecting' ? '#FFA500' : C.red,
+                                        background: connectionStatus === 'reconnecting' ? '#0866ff' : C.red,
                                         color: 'white',
                                         fontSize: 12,
                                         fontWeight: 600,

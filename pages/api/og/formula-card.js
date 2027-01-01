@@ -143,7 +143,7 @@ export function buildFormulaCardSvg({
   <rect width="1200" height="630" rx="18" fill="url(#cardBg)" stroke="#1e293b" stroke-width="3"/>
 
   <!-- Top Branding Header -->
-  <text x="56" y="64" fill="#FFD700" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="24" font-weight="900" letter-spacing="2">SMARTER.POKER</text>
+  <text x="56" y="64" fill="#86daff" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="24" font-weight="900" letter-spacing="2">SMARTER.POKER</text>
   <rect x="285" y="40" width="340" height="32" rx="8" fill="#082438" stroke="#38bdf8" stroke-width="1.5"/>
   <text x="455" y="61" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono, monospace, sans-serif" font-size="13" font-weight="800" letter-spacing="1">${escapeXml(effectiveBadge)}</text>
 
@@ -164,8 +164,8 @@ export function buildFormulaCardSvg({
   <text x="84" y="388" fill="#e2e8f0" font-family="JetBrains Mono, monospace, sans-serif" font-size="17.5" font-weight="700">${escapeXml(effectiveBenchmark)}</text>
 
   <!-- If / Then / Because Decision Rule Box -->
-  <rect x="56" y="436" width="1088" height="96" rx="12" fill="#0b1526" stroke="#f59e0b" stroke-width="1.5"/>
-  <text x="84" y="468" fill="#f59e0b" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="800" letter-spacing="1.2">IF / THEN / BECAUSE STRATEGIC DECISION RULE</text>
+  <rect x="56" y="436" width="1088" height="96" rx="12" fill="#0b1526" stroke="#86daff" stroke-width="1.5"/>
+  <text x="84" y="468" fill="#86daff" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="800" letter-spacing="1.2">IF / THEN / BECAUSE STRATEGIC DECISION RULE</text>
   <text x="84" y="502" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="17" font-weight="600">${escapeXml(effectiveRule)}</text>
 
   <!-- Footer Attribution -->

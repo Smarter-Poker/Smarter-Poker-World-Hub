@@ -17,9 +17,9 @@ export interface OrbConfig {
 export const POKER_IQ_ORBS: OrbConfig[] = [
   {
     id: 'club-arena',
-    color: '#ff9900',
+    color: '#38bdf8',
     label: 'Poker Arena',
-    gradient: ['#ffb347', '#cc7722'],
+    gradient: ['#7dd3fc', '#0369a1'],
     imageUrl: '/cards/poker-arena.webp?v=approved-v5-20261201',
     description: 'KINGS CLUB, DIAMOND ARENA AND YOUR JOINED CLUBS',
   },
@@ -49,9 +49,9 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
   },
   {
     id: 'marketplace',
-    color: '#ffd700',
+    color: '#bdd0e2',
     label: 'Marketplace',
-    gradient: ['#ffe066', '#ccaa00'],
+    gradient: ['#f4f8ff', '#7f9bb3'],
     imageUrl: '/cards/marketplace.webp?v=approved-v5-20261201',
     description: 'PREMIUM POKER GEAR - CARDS, CHIPS, AND EXCLUSIVE MERCH',
   },
@@ -144,9 +144,9 @@ export const EMPLOYEE_PORTAL_ORB: OrbConfig = {
 // Toke Tracker — always shown for ALL authenticated users (traveler/independent dealer access)
 export const TOKE_TRACKER_ORB: OrbConfig = {
   id: 'toke-tracker',
-  color: '#f59e0b',
+  color: '#2dd4bf',
   label: 'Toke Tracker',
-  gradient: ['#f59e0b', '#b45309'],
+  gradient: ['#2dd4bf', '#0f766e'],
   imageUrl: '/cards/toke-tracker.webp?v=approved-v5-20261201',
   description: 'DEALER INCOME ENGINE - TRACK TOKES, DOWNS, EXPENSES & CAREER STATS. Every Player Gets 500+ Free Diamonds When They Sign Up',
 };

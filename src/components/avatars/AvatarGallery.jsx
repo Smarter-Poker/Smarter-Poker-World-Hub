@@ -1036,8 +1036,8 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                         }}>
                           <div style={{
                             padding: '10px 15px',
-                            background: 'rgba(255, 215, 0, 0.1)',
-                            border: '1px solid #FFD700',
+                            background: 'rgba(134, 218, 255, 0.1)',
+                            border: '1px solid #86daff',
                             borderRadius: '12px',
                             backdropFilter: 'blur(4px)',
                             display: 'flex',
@@ -1045,14 +1045,14 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                             alignItems: 'center',
                             gap: '5px'
                           }}>
-                            <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#FFD700', fontFamily: "'Rajdhani', sans-serif", letterSpacing: '1px' }}>LOCKED</span>
+                            <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#86daff', fontFamily: "'Rajdhani', sans-serif", letterSpacing: '1px' }}>LOCKED</span>
                             <span style={{
-                              color: '#FFD700',
+                              color: '#86daff',
                               fontFamily: "'Rajdhani', sans-serif",
                               fontWeight: 'bold',
                               fontSize: '12px',
                               textTransform: 'uppercase',
-                              textShadow: '0 0 5px rgba(255, 215, 0, 0.5)'
+                              textShadow: '0 0 5px rgba(134, 218, 255, 0.5)'
                             }}>VIP ONLY</span>
                           </div>
                         </div>
