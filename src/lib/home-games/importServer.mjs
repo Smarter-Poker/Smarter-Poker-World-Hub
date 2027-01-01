@@ -408,22 +408,23 @@ const LISTED = 30 * 86400000;
 /**
  * One player's word on whether a game still runs, which they may change. A game nobody calls
  * closed is kept another 30 days. Two players who call it closed take it out of sight until
- * staff look; one alone only puts a warning on it.
+ * staff look; one alone only puts a warning on it. "none" takes the player's word back.
  */
 export async function voteOnGame(db, { id, vote, user }, now = new Date()) {
-  if (!isId(id) || !['running', 'closed'].includes(vote)) return { error: 'Check Your Answer' };
+  if (!isId(id) || !['running', 'closed', 'none'].includes(vote)) return { error: 'Check Your Answer' };
   const stamp = now.toISOString();
   const { data: game, error: unread } = await db.from('pnm_game_imports').select('id,expires_at').eq('id', id).eq('status', 'published').gt('expires_at', stamp).maybeSingle();
   if (unread) throw unread;
   if (!game) return { missing: true };
-  const { error } = await db.from('pnm_game_votes').upsert({ listing_id: id, user_id: user, vote, voted_at: stamp }, { onConflict: 'listing_id,user_id' });
+  const { error } = await (vote === 'none' ? db.from('pnm_game_votes').delete().eq('listing_id', id).eq('user_id', user)
+    : db.from('pnm_game_votes').upsert({ listing_id: id, user_id: user, vote, voted_at: stamp }, { onConflict: 'listing_id,user_id' }));
   if (error) throw error;
   const { data: votes, error: uncounted } = await db.from('pnm_game_votes').select('vote').eq('listing_id', id).gt('voted_at', new Date(now.getTime() - VOTE_LIFE).toISOString()).limit(1000);
   if (uncounted) throw uncounted;
   const closed = votes.filter((row) => row.vote === 'closed').length;
   const running = votes.length - closed;
   const until = new Date(now.getTime() + LISTED).toISOString();
-  const change = closed > 1 && closed > running ? { status: 'review', reviewed_by: null, reviewed_at: null }
+  const change = vote === 'closed' && closed > 1 && closed > running ? { status: 'review', reviewed_by: null, reviewed_at: null }
     : vote === 'running' && !closed && Date.parse(game.expires_at) < Date.parse(until) ? { expires_at: until } : null;
   if (change) {
     const { error: refused } = await db.from('pnm_game_imports').update(change).eq('id', id).eq('status', 'published');
