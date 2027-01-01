@@ -4,7 +4,16 @@
  * falling back to keepalive fetch. Never sends emails, phone numbers, or user IDs.
  */
 
+/** A phone or a computer, by how the screen is used. Nothing else about the reader is sent. */
+export function pnmDevice() {
+  try { return window.matchMedia('(pointer: coarse), (max-width: 768px)').matches ? 'phone' : 'computer'; } catch { return 'computer'; }
+}
+
 const ALLOWED_ATTRIBUTION_EVENTS = new Set([
+  'page_view',
+  'player_demand_optin',
+  'jaqk_demo_click',
+  'self_serve_trial_click',
   'directions_click',
   'call_waitlist',
   'calendar_subscribe',
@@ -25,6 +34,7 @@ export function trackPnmAttribution(eventType, { surface = 'venue_detail', venue
   const payload = {
     event_type: eventType,
     surface: String(surface || 'venue_detail').slice(0, 32),
+    device: pnmDevice(),
   };
   if (venueId != null && /^\d{1,12}$/.test(String(venueId).trim())) {
     payload.venue_id = Number(String(venueId).trim());
@@ -100,4 +110,13 @@ export async function countVenueView(venueId) {
     window.sessionStorage.setItem(key, String(Number.isInteger(views) ? views : 0));
     return Number.isInteger(views) && views >= VENUE_VIEWS_SHOWN_FROM ? views : null;
   } catch { return null; }
+}
+
+/** '/hub/poker-near-me/in/il/chicago' counts as 'locations': which page, never which city. */
+export function pnmPageName(path) {
+  const parts = String(path || '').split(/[?#]/)[0].split('/').filter(Boolean).slice(1);
+  const [first, second] = parts;
+  if (first === 'poker-near-me') return second === 'in' ? 'locations' : (second || 'lobby');
+  if (['venues', 'series', 'tours'].includes(first) && second) return `${first.replace(/s$/, '')}-page`.replace('serie-', 'series-');
+  return first || 'lobby';
 }

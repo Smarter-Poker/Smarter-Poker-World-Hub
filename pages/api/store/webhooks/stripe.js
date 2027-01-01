@@ -456,8 +456,8 @@ export default async function handler(req, res) {
                   break;
 
               // Read-only for membership: it never admits, projects or
-              // cancels anything. Inert until `invoice.upcoming` is enabled
-              // on the Stripe endpoint.
+              // cancels anything. The hourly renewal watch sends the same
+              // reminder if this event never comes.
               case 'invoice.upcoming':
                   await handleInvoiceUpcoming(event.data.object);
                   break;
@@ -2447,7 +2447,7 @@ async function handleInvoiceUpcoming(eventInvoice) {
     if (!subscription || subscription.id !== subscriptionId) {
         throw new Error('Stripe did not return the exact upcoming-invoice subscription');
     }
-    await sendVipLifecycleNotice(
+    return sendVipLifecycleNotice(
         { projected: true, userId: ledgerRow.user_id },
         () => buildVipFirstRenewalReminderNotice({
             subscription,
@@ -3637,6 +3637,22 @@ export async function confirmVerifiedVipCheckoutSession({
         chipsStatus: awardRes.data?.chips_status || null,
     };
 }
+
+/**
+ * The hourly renewal watch (src/lib/store/vipRenewalWatch.mjs) replays an event
+ * that never arrived through the handlers the event itself would have run.
+ */
+export const vipRenewalReplay = Object.freeze({
+    async remindUpcoming(subscriptionId) {
+        const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+        const preview = await stripe.invoices.createPreview({
+            customer: stripeObjectId(subscription.customer), subscription: subscriptionId,
+        });
+        return handleInvoiceUpcoming({ ...preview, subscription: subscriptionId });
+    },
+    settlePaid: (invoice) => handleInvoicePaymentSucceeded(invoice),
+    settleFailed: (invoice) => handleInvoicePaymentFailed(invoice),
+});
 
 // Disable default body parser - we need raw body for signature verification
 export const config = {

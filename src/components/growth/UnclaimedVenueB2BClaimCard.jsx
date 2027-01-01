@@ -205,7 +205,7 @@ export default function UnclaimedVenueB2BClaimCard({
               fontWeight: 900,
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
-              color: '#10b981',
+              color: '#7dd3fc',
               marginBottom: '4px',
             }}
           >
@@ -230,9 +230,9 @@ export default function UnclaimedVenueB2BClaimCard({
               minHeight: '44px',
               padding: '0 14px',
               borderRadius: '10px',
-              border: '1px solid rgba(16, 185, 129, 0.5)',
-              background: 'rgba(16, 185, 129, 0.16)',
-              color: '#34d399',
+              border: '1px solid rgba(56, 189, 248, 0.5)',
+              background: 'rgba(56, 189, 248, 0.16)',
+              color: '#7dd3fc',
               textDecoration: 'none',
               fontWeight: 900,
               fontSize: '13px',
@@ -295,7 +295,7 @@ export default function UnclaimedVenueB2BClaimCard({
         data-testid="unclaimed-venue-25mi-demand"
         style={{
           background: '#050d1a',
-          border: '1px solid rgba(16, 185, 129, 0.4)',
+          border: '1px solid rgba(56, 189, 248, 0.4)',
           borderRadius: '12px',
           padding: '10px 14px',
           display: 'flex',
@@ -308,7 +308,7 @@ export default function UnclaimedVenueB2BClaimCard({
         <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#e2e8f0' }}>
           {localDemand.demandHeadline}
         </span>
-        <span style={{ fontSize: '12px', fontWeight: 900, color: '#34d399' }}>
+        <span style={{ fontSize: '12px', fontWeight: 900, color: '#7dd3fc' }}>
           {`${localDemand.activePlayers25Mi.toLocaleString()} Active Players (25 Mi)`}
         </span>
       </div>
@@ -334,7 +334,7 @@ export default function UnclaimedVenueB2BClaimCard({
           </div>
           <div
             data-testid="unclaimed-venue-demand-counter"
-            style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399' }}
+            style={{ fontSize: '12.5px', fontWeight: 800, color: '#7dd3fc' }}
           >
             {playerRequestCount > 0
               ? `${playerRequestCount} Local Player${playerRequestCount === 1 ? '' : 's'} Requested Live Waitlist At ${cleanName || 'This Room'}`
@@ -358,9 +358,9 @@ export default function UnclaimedVenueB2BClaimCard({
               minHeight: '44px',
               padding: '0 16px',
               borderRadius: '10px',
-              border: playerRequestedDone ? '1px solid #10b981' : 'none',
-              background: playerRequestedDone ? 'rgba(16, 185, 129, 0.18)' : '#38bdf8',
-              color: playerRequestedDone ? '#34d399' : '#060d1a',
+              border: playerRequestedDone ? '1px solid #7dd3fc' : 'none',
+              background: playerRequestedDone ? 'rgba(56, 189, 248, 0.18)' : '#38bdf8',
+              color: playerRequestedDone ? '#7dd3fc' : '#060d1a',
               fontWeight: 900,
               fontSize: '13.5px',
               cursor: requestingWaitlist ? 'wait' : playerRequestedDone ? 'default' : 'pointer',
@@ -402,8 +402,8 @@ export default function UnclaimedVenueB2BClaimCard({
           role="status"
           data-testid="unclaimed-venue-claim-success"
           style={{
-            background: 'rgba(16, 185, 129, 0.16)',
-            border: '1px solid #10b981',
+            background: 'rgba(56, 189, 248, 0.16)',
+            border: '1px solid #7dd3fc',
             borderRadius: '12px',
             padding: '14px 16px',
             display: 'flex',
@@ -432,8 +432,8 @@ export default function UnclaimedVenueB2BClaimCard({
               minHeight: '40px',
               padding: '0 14px',
               borderRadius: '8px',
-              background: '#10b981',
-              color: '#060d1a',
+              background: '#0369a1',
+              color: '#ffffff',
               textDecoration: 'none',
               fontWeight: 900,
               fontSize: '13px',
@@ -491,8 +491,8 @@ export default function UnclaimedVenueB2BClaimCard({
                 padding: '0 18px',
                 borderRadius: '10px',
                 border: 'none',
-                background: '#10b981',
-                color: '#060d1a',
+                background: '#0369a1',
+                color: '#ffffff',
                 fontWeight: 900,
                 fontSize: '14px',
                 cursor: submitting ? 'wait' : 'pointer',
@@ -517,7 +517,7 @@ export default function UnclaimedVenueB2BClaimCard({
               type="checkbox"
               checked={commanderDemoRequested}
               onChange={(e) => setCommanderDemoRequested(e.target.checked)}
-              style={{ width: '18px', height: '18px', accentColor: '#10b981', fontSize: '16px' }}
+              style={{ width: '18px', height: '18px', accentColor: '#7dd3fc', fontSize: '16px' }}
             />
             <span>Request 15-Min Club Commander Walkthrough</span>
           </label>

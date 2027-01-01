@@ -1,5 +1,6 @@
 import { cashGameFacts } from './cashGameView.mjs';
 import { tournamentStartDate } from './eventSchema.mjs';
+import { describeLateRegWindow } from './tournamentValue.mjs';
 
 import { matchesPokerVariant, parseMoneyNumber } from './personalRanker.mjs';
 import { getVenueOpenStatus } from './openNow.mjs';
@@ -37,9 +38,10 @@ export function prioritizeCash(rows, liveOnly) {
   return live.concat(other);
 }
 
-export function eligibleTournament({row, at}, choices, favorites, now) {
+// `actBy` is the last moment to get in: the start, or the close of late registration.
+export function eligibleTournament({row, at, actBy = at}, choices, favorites, now) {
   if (choices.saved && !favorites?.['venue-'+row.venue_id]) return false;
-  if (choices.lead && at < now + choices.lead * 60000) return false;
+  if (choices.lead && actBy < now + choices.lead * 60000) return false;
   if (choices.cap) {
     const buyIn = parseMoneyNumber(row.buy_in);
     if (!(buyIn >= 0 && buyIn <= choices.cap)) return false;
@@ -134,6 +136,41 @@ export function upcomingPicks(events, query, now = Date.now()) {
   }).sort((a,b) => a.at - b.at);
 }
 
+/**
+ * What a player can still enter today, soonest deadline first: tournaments that
+ * have not started, and started ones whose room publishes a late registration
+ * clock that has not run out. A window worked out from level counts is left out,
+ * because breaks and delays move it.
+ */
+export function playingToday(events, query, now = Date.now()) {
+  const ahead = upcomingPicks(events, query, now);
+  const taken = new Set(ahead.map(({row}) => row));
+  const clock = new Date(now);
+  const open = events.flatMap(row => {
+    if (!row || taken.has(row)) return [];
+    const zone = row.venue_timezone || row.timezone;
+    const win = describeLateRegWindow(row, zone, clock);
+    if (win.status !== 'late_reg_open' || win.estimated) return [];
+    // The same identity rules as an upcoming start, asked one minute before it began.
+    const start = Date.parse(tournamentStartDate({date: row.event_date, time: row.start_time, timeZone: zone}) || '');
+    const [entry] = Number.isFinite(start) ? upcomingPicks([row], query, start - 60000) : [];
+    if (!entry) return [];
+    const closesAt = Date.parse(win.closesAt);
+    return [{...entry, actBy: closesAt, closesAt, closes: new Intl.DateTimeFormat('en-US',
+      {timeZone: zone, hour: 'numeric', minute: '2-digit'}).format(closesAt)}];
+  });
+  const seen = new Set();
+  const today = ahead.filter(({row}) => {
+    const zone = row.venue_timezone || row.timezone;
+    return String(row.event_date).slice(0, 10) === new Intl.DateTimeFormat('en-CA',
+      {timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(now);
+  }).map(entry => ({...entry, actBy: entry.at}));
+  return [...open, ...today].filter(({row, at}) => {
+    const identity = [row.venue_id || row.venue_name, at, row.tournament_name, row.buy_in, row.flight].join('|').toLowerCase();
+    return !seen.has(identity) && seen.add(identity);
+  }).sort((a, b) => a.actBy - b.actBy);
+}
+
 // Compact schedules carry coordinates and approved logos once per venue.
 export function scheduleRows(data) {
   const rows = data?.data || data?.tournaments || (Array.isArray(data) ? data : null);
@@ -156,7 +193,8 @@ export function scheduleRows(data) {
 const PREVIEW_KEY = 'pnm:public-preview:v1';
 const PUBLIC_FIELDS = ['id','name','slug','city','state','latitude','longitude','logo_url',
   'venue_type','stakes_cash','venue_id','venue_name','venue_slug','event_date','start_time',
-  'venue_timezone','timezone','buy_in','game_type','tournament_name','format','flight','series_id'];
+  'venue_timezone','timezone','buy_in','game_type','tournament_name','format','flight','series_id',
+  'late_registration','late_reg_minutes'];
 function previewRows(rows) {
   return rows.filter(r => r && !r.is_home_game && !r.is_private && !r.address_redacted &&
     !/home|private/i.test([r.venue_type,r.venueType,r.source,r.type].join(' ')) &&
@@ -170,7 +208,7 @@ export function storePreview(area, rooms, events, now = Date.now()) {
   try {
     if (!area?.time || !area.radius) return;
     const payload = {stamp:area.time, radius:area.radius, now,
-      rooms:previewRows(rooms), events:previewRows(upcomingPicks(events,'',now).map(item=>item.row))};
+      rooms:previewRows(rooms), events:previewRows([...new Set([...playingToday(events,'',now), ...upcomingPicks(events,'',now)].map(item=>item.row))])};
     window.sessionStorage.setItem(PREVIEW_KEY, JSON.stringify(payload));
   } catch { /* Storage is optional. */ }
 }

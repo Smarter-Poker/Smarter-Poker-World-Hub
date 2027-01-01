@@ -32,6 +32,6 @@ The modelled icons were turned 21 degrees to show their sides, and some of the a
 artwork (calendar, tickets, map, chips, suitcase, bookmark, globe, magnifier, arrow,
 compass) was drawn on an angle too. All of those are modelled again, upright and square
 to the viewer, with the depth coming from the domed enamel and the light. The top tabs
-read the same new objects from `controls-v2.webp`. The trophies, casino, house, bell and
+read the same new objects from `controls-v3.webp`. The trophies, casino, house, bell and
 gems already faced forward and are unchanged. The approved sheet is kept as source art
 in `scripts/art/`. Guard: the same test file now measures each picture for tilt.

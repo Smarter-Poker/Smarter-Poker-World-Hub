@@ -87,7 +87,7 @@ test('Phase 10 Law 4: isVenueOpenAtMinutes works for standard, overnight & 24h h
   const dt = readRepo('pages/hub/daily-tournaments.js');
   assert.match(dt, /parseSmartDiscoveryQuery/);
   assert.match(dt, /setLateRegOpenOnly\(false\)/);
-  assert.match(dt, /'lateReg', 'format', 'buyin'/);
+  assert.match(dt, /'lateReg', 'tonight', 'format', 'buyin'/);
   assert.match(dt, /useMemo\(\(\) => getMenuConfig/);
 });
 

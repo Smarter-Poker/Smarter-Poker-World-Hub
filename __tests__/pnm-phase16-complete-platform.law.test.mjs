@@ -48,7 +48,7 @@ test('Phase 16 Law 3: daily-tournaments supports shareable ?event=<id> deep-link
   const daily = read('pages/hub/daily-tournaments.js');
   assert.match(daily, /router\?\.query\?\.event/, 'daily-tournaments must read ?event=<id> deep link');
   assert.match(daily, /daily-highlighted-event/, 'highlighted tournament card must carry data-testid="daily-highlighted-event"');
-  assert.match(daily, /data-testid="daily-copy-event-link"/, 'TournamentCard must expose Copy Event Link button');
+  assert.match(daily, /<ShareTournamentButton tournament=\{t\}/, 'TournamentCard must share its own page');
 });
 
 test('Phase 16 Law 4: FestivalBudgetEstimator computes Break-Even & Risk Profile guidance', () => {

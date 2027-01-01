@@ -52,7 +52,7 @@ test('Phase 9 Law 3: Tonight Plan OG card enforces GET/HEAD + no-store catch, wi
   assert.match(planOg, /'Cache-Control': 'private, no-store'/);
 
   const dailySrc = readRepo('pages/hub/daily-tournaments.js');
-  assert.match(dailySrc, /data-testid="daily-share-plan-link"/);
+  assert.match(dailySrc, /<ShareTournamentButton tournament=\{t\}/);
   assert.match(dailySrc, /\/api\/og\/plan-card\?/);
 
   const canarySrc = readRepo('scripts/pnm_live_canary.py');

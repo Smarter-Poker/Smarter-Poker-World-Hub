@@ -860,7 +860,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     }
     if (error || (typeof isBrowserOffline === 'function' && isBrowserOffline())) {
       const cached = typeof readPnmOfflineCache === 'function'
-        ? readPnmOfflineCache(`series:${safeId}`, { allowExpiredWhenOffline: true })
+        ? readPnmOfflineCache(`series:${safeId}`, { allowExpiredWhenOffline: true, allowExpired: Boolean(error) })
         : null;
       if (cached?.data) setOfflineSeriesFallback(cached);
     }

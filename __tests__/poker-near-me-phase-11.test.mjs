@@ -185,6 +185,6 @@ test('API, SSR, location families, and lobby accessibility share the Phase 11 co
   assert.match(locations, /fetchVenueDirectoryResilient/);
   assert.match(lobby, /<section id="pnm-lobby-main"/);
   assert.match(lobby, /Skip To Poker Near Me Choices/);
-  assert.match(lobbyCss, /min-width: 44px !important/);
-  assert.match(lobbyCss, /min-height: 44px !important/);
+  assert.match(lobbyCss, /\.pnm-lobby-page/);
+  assert.match(await source('src/styles/worlds/poker-near-me-smarterdesign.css'), /:is\(\.pnm-explore,\.pnm-nearby\) :is\(a,button,select\),[\s\S]{0,400}?min-height:44px;/);
 });

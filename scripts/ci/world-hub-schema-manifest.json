@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 1017,
-  "liveVerifiedTableCount": 1016,
+  "tableCount": 1019,
+  "liveVerifiedTableCount": 1018,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -9881,12 +9881,31 @@
         "surface"
       ]
     },
+    "pnm_tournament_going": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "tournament_id",
+        "user_id"
+      ]
+    },
     "pnm_tournament_reminders": {
       "source": "live-supabase-gen-types",
       "columns": [
         "created_at",
         "tournament_id",
         "user_id"
+      ]
+    },
+    "pnm_usage_daily": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "day",
+        "device",
+        "empty",
+        "event",
+        "surface",
+        "uses"
       ]
     },
     "pnm_venue_corrections": {
