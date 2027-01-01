@@ -63,7 +63,7 @@ test('a bar whose page names no phone is reached through its league\'s own offic
   assert.equal(foundGame(bar({ ...bare, organizer: 'Another League' }), ACTOR, NOW).contact.phone, null);
   assert.equal(foundGame(bar({ ...bare, kind: 'home_group' }), ACTOR, NOW).contact.phone, null, 'a private host never gets one');
   for (const { phone, email, page } of Object.values(LEAGUE_OFFICES)) {
-    assert.equal(usPhone(phone), phone); assert.match(page, /^https:\/\//, 'the page that prints the number'); if (email) assert.match(email, /^[^@\s]+@[^@\s]+\.[a-z]+$/);
+    assert.ok(phone || email); if (phone) assert.equal(usPhone(phone), phone); assert.match(page, /^https?:\/\//, 'the page that prints the number'); if (email) assert.match(email, /^[^@\s]+@[^@\s]+\.[a-z]+$/);
   }
 });
 
@@ -552,7 +552,7 @@ test('a night the league prints and we do not list is added with its street, and
 });
 
 test('a league that prints its whole week with every bar\'s phone is read every day, one bar under one name', async () => {
-  for (const [typed, name] of [['Crofton Cantina Wednesday', 'Crofton Cantina'], ["TGI Friday's (Charlotte) - Friday", "TGI Friday's"], ['Lincoln Social --> Wednesday Nights', 'Lincoln Social'], ["AJ's Bar and Grill...Sunday", "AJ's Bar and Grill"], ['The Old Fire Station #3 - Wednesday', 'The Old Fire Station #3'], ['The Cedar Stump Pub -Troutman (formally Catawba)', 'The Cedar Stump Pub - Troutman'], ['The Mens Club - Charlotte', ''], ['Capital Cabaret', '']]) assert.equal(tidyBar(typed), name, typed);
+  for (const [typed, name] of [['Crofton Cantina Wednesday', 'Crofton Cantina'], ["TGI Friday's (Charlotte) - Friday", "TGI Friday's"], ['Lincoln Social --> Wednesday Nights', 'Lincoln Social'], ["AJ's Bar and Grill...Sunday", "AJ's Bar and Grill"], ['The Old Fire Station #3 - Wednesday', 'The Old Fire Station #3'], ['The Cedar Stump Pub -Troutman (formally Catawba)', 'The Cedar Stump Pub - Troutman'], ["Gentleman Jim's", "Gentleman Jim's"], ['Cheers @ Rainbow Springs', 'Cheers At Rainbow Springs'], ["Gentlemen's Club", ''], ['The Mens Club - Charlotte', ''], ['Capital Cabaret', '']]) assert.equal(tidyBar(typed), name, typed);
   const tavern = (over) => ({ tavernName: 'Harbor Pub - Monday', city: 'leland', address: '113 Village Road NE', zipcode: ' 28451', tavernPhone: '(910) 555-0142', timezone: 'Eastern Standard Time', tournamentDate: '2027-01-04T00:00:00',
     tournamentList: [{ tournamentDateTime: '2027-01-04T21:00:00' }, { tournamentDateTime: '2027-01-04T19:00:00' }], ...over });
   const wtp = (...rows) => LEAGUE_FEEDS['World Tavern Poker'].nights(JSON.stringify({ data: rows }));
@@ -572,6 +572,13 @@ test('a league that prints its whole week with every bar\'s phone is read every 
   assert.deepEqual(ipc.map((night) => [night.venue, night.city, night.state, night.day, night.date, night.time]), [['Rusty Barrel Bar & Grill', 'Marietta', 'GA', 'Sunday', '2027-01-03', '1:00 PM']]);
   const plain = wtp(tavern({ tavernName: 'Sports Bar & Grill' }), tavern({ tavernName: 'B1 Tavern - Monday' }));
   for (const name of ['Sports Bar & Grill', 'B1 Tavern']) { const game = { name: `World Tavern Poker At ${name}, Monday 7:00 PM`, city: 'Leland', state: 'NC' }; assert.equal(onSchedule(plain, game), true, 'a bar with a plain or short name is still confirmed'); assert.equal(onSchedule(plain, { ...game, city: 'Raleigh' }), false); }
+  assert.equal(ipc[0].detail, 'https://interstatepokerclub.com/LocationDetail.php?locid=780');
+  const hsp = (path, bar, day, region, city, time, off = 0) => `<a href="/venue/${path}"><h3><strong>${bar}</strong><span>${day}</span></h3><h3>${region}</h3><h3>${city}</h3><h3>${time}</h3><h3><strong>Jo Dealer</strong><span>Nick</span></h3><h2 class="cancel" data-cancelled="${off}"></h2></a>`;
+  const stax = LEAGUE_FEEDS['High Stax Poker'].nights('<h3>Venues Today</h3>' + hsp(9, 'Seen Above', 'Monday', 'TX', 'Irving', '7:00 PM') + '<div class="content-box all-venues"></div>'
+    + hsp(463, 'Buffalo Wild Wings • Kissimmee', 'Friday', 'CFL', 'Kissimmee', '7:00 PM') + hsp(33, 'Goat Lips Chew &amp; Brewhouse', 'Friday', 'PCOLA', 'Pensacola', '6:30 PM') + hsp(34, 'Off Pub', 'Sunday', 'NC', 'New Bern', '2:00 PM', 1) + hsp(36, 'Events • TX', '', 'TX', '', ''), '', NOW.getTime());
+  assert.deepEqual(stax.map((night) => [night.venue, night.city, night.state, night.day, night.date, night.time, night.timezone, night.detail]), [['Buffalo Wild Wings - Kissimmee', 'Kissimmee', 'FL', 'Friday', '2027-01-01', '7:00 PM', 'America/New_York', 'https://www.highstaxpoker.net/venue/463'],
+    ['Goat Lips Chew & Brewhouse', 'Pensacola', 'FL', 'Friday', '2027-01-01', '6:30 PM', 'America/Chicago', 'https://www.highstaxpoker.net/venue/33']], 'Pensacola is an hour behind, and a night that is off this week waits');
+  assert.ok(!/Dealer|Nick/.test(JSON.stringify(stax)), 'a dealer is not the contact of a bar');
   for (const [organizer, { page, urls }] of Object.entries(LEAGUE_FEEDS)) { const hosts = new Set([page, ...urls(NOW.getTime())].map((url) => new URL(url).origin)); assert.equal(hosts.size, 1, organizer); assert.match([...hosts][0], /^https:/); }
 
   const source = { url: 'https://worldtavernpoker.com/upcomingevents?findagame=7', created_by: ACTOR, state: 'NC', timezone: 'America/New_York' };
@@ -595,6 +602,24 @@ test('a league that prints its whole week with every bar\'s phone is read every 
   assert.equal(half.tables.pnm_game_sources[0].last_run, old, 'half a league proves nothing about a missing night');
   const shape = memory(tables());
   assert.deepEqual(await run(shape, () => '<html>moved</html>').then(({ unread, confirmed }) => [unread, confirmed]), [1, 1], 'a page that changed its shape is counted as unread');
+});
+
+test('a new bar whose league prints its street on another page is opened once, and added only with that street', async () => {
+  const feed = LEAGUE_FEEDS['Interstate Poker Club'];
+  const row = (id, bar) => `<tr><td><a href="LocationDetail.php?locid=${id}">${bar}</a></td><td nowrap>Marietta</td><td nowrap>7:00pm</td></tr>`;
+  const source = { url: 'https://interstatepokerclub.com/LocationDetail.php?locid=1', created_by: ACTOR, state: 'GA', timezone: 'America/New_York' };
+  const db = memory({ pnm_game_sources: [], pnm_game_contacts: [], pnm_game_imports: [{ id: 'k', name: 'Interstate Poker Club At Known Pub, Monday 7:00 PM', city: 'Marietta', state: 'GA', source_id: 's', status: 'published', expires_at: '2027-01-31T00:00:00.000Z', 'pnm_game_contacts.organizer': 'Interstate Poker Club', pnm_game_contacts: { address: 'x' }, pnm_game_sources: source }] });
+  const opened = [];
+  const counts = await confirmLeagueNights(db, { now: NOW.getTime(), schedules: {}, feeds: { 'Interstate Poker Club': { ...feed, urls: () => ['https://interstatepokerclub.com/LocationSearch.php?day=1'] } }, lookUp: async () => [34, -84], readFeed: async (url) => {
+    opened.push(url.split('?')[1]);
+    if (url.includes('day=')) return '<h3>Monday Tournaments</h3><table>' + row(1, 'Known Pub') + row(2, 'Rusty Barrel') + row(3, 'Streetless Inn') + '</table>';
+    return url.endsWith('=2') ? `<div class=tblTopText>Rusty Barrel Bar & Grill</div>\n<table>\n<tr>\n<td width=150><a href='https://www.facebook.com/x/'><img src='x.png' border=0></a></td>\n<td align=left valign=top width=254>138 Powers Ferry Rd<br>Marietta, GA&nbsp;30067<br>6785032385<br>\n   <a href='https://www.facebook.com/x/'>Visit Official Website</a><br>Region: <a href="/LocationSearch.php?region=2">GA North</a></td></tr></table>` : '<p>Coming soon</p>';
+  } });
+  assert.deepEqual(counts, { confirmed: 1, unread: 0, found: 1, published: 0 });
+  assert.deepEqual(opened, ['day=1', 'locid=2', 'locid=3'], 'a bar we list is not opened again');
+  assert.deepEqual([db.tables.pnm_game_contacts[0].phone, db.tables.pnm_game_contacts[0].address, db.tables.pnm_game_sources[0].url], ['+16785032385', '138 Powers Ferry Rd, Marietta, GA 30067', 'https://interstatepokerclub.com/LocationDetail.php?locid=2']);
+  const stax = LEAGUE_FEEDS['High Stax Poker'].place('<a class="address-link" data-address="108 Bartram Oaks Walk Ste 101, Fruit Cove, FL 32259">x</a>');
+  assert.deepEqual(stax, { street: '108 Bartram Oaks Walk Ste 101', city: 'Fruit Cove', state: 'FL', zip: '32259' });
 });
 
 test('one bar cannot be listed twice for one night by a host and a league', async () => {

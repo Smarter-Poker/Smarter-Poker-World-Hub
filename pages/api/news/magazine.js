@@ -45,6 +45,7 @@ import { resolveWeeklyWireRecipients } from '../../../src/lib/newsletter/weeklyW
 import { mergeFinalCampaignErrorSummary } from '../../../src/lib/newsletter/campaignTelemetry.mjs';
 import { submitToIndexNow } from '../../../src/lib/seo/indexingService.mjs';
 import {
+    magazineIssueLabel,
     MAGAZINE_POSTAL_ADDRESS,
     MAGAZINE_SITE_URL,
     currentIssuePeriod,
@@ -868,7 +869,7 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
                         return {
                             user_id: uid,
                             type: 'monthly_magazine_published',
-                            title: pushed ? releaseText.title : stripMagazineDashes(`Smarter.Poker Magazine Issue #${manifest.issueNumber} Is Live`),
+                            title: pushed ? releaseText.title : stripMagazineDashes(`Smarter.Poker Magazine ${magazineIssueLabel(manifest)} Is Live`),
                             message: pushed ? releaseText.body : stripMagazineDashes(manifest.coverHeadline),
                             action_url: issueRoute,
                             link: issueRoute,

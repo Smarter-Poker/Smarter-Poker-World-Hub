@@ -26,6 +26,7 @@ import {
   addPokerMapLayers,
   createPokerMapSession,
   isTouchMap,
+  keepPokerPopupOpen,
   createPokerMarkerLayer,
   POKER_MAP_DETAIL_ZOOM,
   loadPokerMapRuntime,
@@ -562,14 +563,13 @@ export default function VenueMap({
 
       userMarkerRef.current = L.marker(initialUserLatLng, {
         icon: userIcon,
-        // A ZIP center can cover the only room. Keep venue taps above the search pin.
-        zIndexOffset: -1000,
+        zIndexOffset: 2000,
         keyboard: true,
-        title: 'Your location',
+        title: 'You Are Here',
         alt: 'Your location map marker',
       })
         .addTo(map)
-        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Search Center' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
+        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'You Are Here' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
 
       // Do NOT auto-zoom to user location — keep full US overview so users can explore all venues
     }
@@ -618,6 +618,10 @@ export default function VenueMap({
     if (renderKey === renderedSignatureRef.current) return;
     renderedSignatureRef.current = renderKey;
     if (homeGameDirectory && (radiusMiles || !drawnVenues.length)) fittedGeographyRef.current = null;
+
+    // New counts redraw every pin. The card a player is reading must outlive that.
+    const openCard = mapInstanceRef.current._popup;
+    const readingId = openCard?.isOpen?.() ? openCard._source?._venueData?.id : null;
 
     // Clear existing markers
     clusterGroup.clearLayers();
@@ -748,6 +752,8 @@ export default function VenueMap({
     });
     addPokerMapLayers(clusterGroup, clusteredMarkers);
     addPokerMapLayers(tourLayer, tourMarkers);
+    const reading = readingId == null ? null : [...clusteredMarkers, ...tourMarkers].find((marker) => marker._venueData.id === readingId);
+    if (reading) keepPokerPopupOpen(mapInstanceRef.current, reading);
     scheduleKeyboardTargetSync();
 
     // A caller that supplies neither a centre nor a radius (the global search
@@ -819,14 +825,13 @@ export default function VenueMap({
 
       userMarkerRef.current = L.marker(nextUserLatLng, {
         icon: userIcon,
-        // A ZIP center can cover the only room. Keep venue taps above the search pin.
-        zIndexOffset: -1000,
+        zIndexOffset: 2000,
         keyboard: true,
-        title: 'Your location',
+        title: 'You Are Here',
         alt: 'Your location map marker',
       })
         .addTo(map)
-        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Search Center' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
+        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'You Are Here' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
       scheduleKeyboardTargetSync();
 
       // Do NOT auto-zoom — user explores the full map freely

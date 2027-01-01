@@ -17,6 +17,7 @@
 import { buildMastheadCrestUrl, buildSignedEmailImageUrl } from '../newsletter/emailImageProxy.mjs';
 import { appendNewsletterUtm } from '../newsletter/utmAttribution.mjs';
 import {
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_POSTAL_ADDRESS,
     MAGAZINE_SITE_URL,
@@ -152,7 +153,8 @@ export function renderMonthlyMagazineCoverEmail({
 } = {}) {
     const origin = String(siteUrl || MAGAZINE_SITE_URL).replace(/\/+$/, '');
     const norm = normalizeIssueManifest(manifest || issue?.manifest_json || {}, issue || {});
-    const issueNum = norm.issueNumber;
+    const issueNum = norm.issueNumber; // the campaign tag only; readers see issueLabel
+    const issueLabel = magazineIssueLabel(norm);
     const volNum = norm.volumeNumber;
     const periodLabel = norm.periodLabel || formatPeriodLabel(norm.issuePeriod);
     const slug = norm.slug || norm.issuePeriod;
@@ -170,12 +172,12 @@ export function renderMonthlyMagazineCoverEmail({
     const safePrefs = String(preferencesUrl || `${origin}/hub/email-preferences?token=preview`);
 
     const defaultSubject = stripMagazineDashes(
-        `${MAGAZINE_MASTHEAD} Issue #${issueNum} (${periodLabel}) Is Live: ${norm.coverHeadline}`
+        `${MAGAZINE_MASTHEAD} ${issueLabel} (${periodLabel}) Is Live: ${norm.coverHeadline}`
     ).slice(0, 190);
     const subject = stripMagazineDashes(subjectOverride || defaultSubject).slice(0, 195);
 
     const preheaderText = stripMagazineDashes(
-        `Flip open all ${norm.pageCount} pages of Vol. ${volNum}, Issue #${issueNum} (${periodLabel}): ${norm.coverSubheadline}`
+        `Flip open all ${norm.pageCount} pages of Vol. ${volNum}, ${issueLabel} (${periodLabel}): ${norm.coverSubheadline}`
     );
 
     const rawToc = selectCuratedEmailToc(norm);
@@ -212,7 +214,7 @@ export function renderMonthlyMagazineCoverEmail({
         })
         .join('\n');
 
-    const ctaLabelText = `Flip Open Issue #${issueNum} Online ->`;
+    const ctaLabelText = `Flip Open ${issueLabel} Online ->`;
 
     const html = `<!DOCTYPE html>
 <html lang="en">
@@ -241,7 +243,7 @@ export function renderMonthlyMagazineCoverEmail({
                   </td>
                   <td valign="middle">
                     <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#4fc1b3;font-weight:700;">
-                      Vol. ${volNum} &bull; Issue #${issueNum} &bull; ${escapeHtml(periodLabel)}
+                      Vol. ${volNum} &bull; ${issueLabel} &bull; ${escapeHtml(periodLabel)}
                     </div>
                     <a href="${escapeHtml(mastheadLinkUrl)}" style="font-size:20px;font-weight:800;color:#ffffff;text-decoration:none;letter-spacing:0.4px;">
                       ${escapeHtml(MAGAZINE_MASTHEAD)}
@@ -296,7 +298,7 @@ export function renderMonthlyMagazineCoverEmail({
             <td style="padding:8px 26px 24px;">
               <div style="padding:18px 20px;background-color:#05070a;border:1px solid #60a5fa;border-radius:10px;">
                 <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1.3px;color:#60a5fa;margin-bottom:10px;">
-                  Inside Issue #${issueNum} &bull; Click Any Section To Jump In
+                  Inside ${issueLabel} &bull; Click Any Section To Jump In
                 </div>
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                   ${tocRowsHtml}
@@ -345,7 +347,7 @@ export function renderMonthlyMagazineCoverEmail({
         .join('\n');
 
     const text = [
-        `${MAGAZINE_MASTHEAD} - Vol. ${volNum}, Issue #${issueNum} (${periodLabel})`,
+        `${MAGAZINE_MASTHEAD} - Vol. ${volNum}, ${issueLabel} (${periodLabel})`,
         '',
         norm.coverHeadline,
         norm.coverSubheadline,

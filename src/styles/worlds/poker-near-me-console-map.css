@@ -414,13 +414,6 @@ body.world-poker-near-me .pnm-map-surface .pnm-painted-cluster--dense {
   color: #86daff;
 }
 
-body.world-poker-near-me .pnm-map-surface .pnm-painted-user-location {
-  display: block;
-  width: 40px;
-  height: 40px;
-  background: transparent url('/images/smarterdesign/icons-v3/location.webp') center / contain no-repeat !important;
-}
-
 /* Leaflet contributes positioning only; the dossier supplies all visible art. */
 body.world-poker-near-me .pnm-map-surface .leaflet-popup-content-wrapper,
 body.world-poker-near-me .pnm-map-surface .pnm-popup .leaflet-popup-content-wrapper {

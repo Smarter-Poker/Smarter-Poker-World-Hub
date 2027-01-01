@@ -8,6 +8,7 @@ import {
     handleMagazineImageError,
 } from '../../../src/components/magazine/MagazineSpreadRenderer.js';
 import {
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     buildMagazineQrDataUri,
@@ -424,8 +425,8 @@ export default function CardroomTableTentKitPage({
     const locationLabel = [stripMagazineDashes(city.trim()), stateCode.trim().toUpperCase()]
         .filter(Boolean)
         .join(', ');
-    const issueBadgeLabel = latestIssue?.issueNumber
-        ? `Issue #${latestIssue.issueNumber} \u2022 ${latestIssue.periodLabel || 'Current Edition'}`
+    const issueBadgeLabel = latestIssue?.issuePeriod
+        ? `${magazineIssueLabel(latestIssue)} \u2022 ${latestIssue.periodLabel || 'Current Edition'}`
         : 'Monthly Print & Digital Edition';
     const coverHeadline =
         latestIssue?.coverHeadline ||

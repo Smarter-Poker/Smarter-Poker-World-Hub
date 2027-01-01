@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import useSWR from 'swr';
-import { magazineScreenImageUrl, isCommissionedCoverUrl } from '../../lib/magazine/magazineSchema.mjs';
+import { magazineIssueLabel, magazineScreenImageUrl, isCommissionedCoverUrl } from '../../lib/magazine/magazineSchema.mjs';
 
 // #SMARTERDESIGN (Dan, 2026-11-27): one steel rim (`sd-panel`), the eyebrow as
 // ice-blue lettering, a white condensed title, silver body copy, and the two
@@ -29,7 +29,7 @@ function issueLine(issue) {
   if (!issue) return 'Monthly Edition';
   const m = /^(\d{4})-(\d{2})$/.exec(String(issue.issue_period || ''));
   const month = m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : '';
-  const number = issue.issue_number ? `Issue #${issue.issue_number}` : '';
+  const number = m ? magazineIssueLabel(issue) : '';
   return [number, month].filter(Boolean).join(' · ') || 'Monthly Edition';
 }
 

@@ -316,6 +316,8 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | A League With No Rules File Could Never Be Read. | World Tavern Poker answers every unknown address with its home page, and the reader took that for a broken rules file. | For a league named in the code, a home page is no rules file. A page that stops a visitor to check it is still a refusal, and every other website keeps the strict rule. | `collector-home-games.test.mjs` |
 | A Host And A League Could List The Same Bar Twice For One Night. | A repeat was looked for by name only, and each of them names the night its own way. | The same bar phone or door, on the same night at the same hour, is refused. A league's shared office number does not count. | `found-games.law.test.mjs` |
 | A Bar In Northern Virginia Was Placed In Washington, D.C. | The ZIP table gave every 201 ZIP to Washington. They belong to Virginia. | The table gives 201 to Virginia, for bar listings and for the player survey. | `found-games.law.test.mjs` |
+| Twelve More Leagues, Most Of Florida And All Of Portland Among Them, Were Not Listed. | The search for leagues stopped at the ones that share a schedule site or came first in a search. | Every league on a national list by state was opened. High Stax Poker is read every day, the rest are read again each week. | `found-games.law.test.mjs` |
+| A New Bar Could Not Be Added When Its League Prints The Street On Another Page. | The daily reader looked only at the schedule, so Interstate Poker Club could confirm a night and never add one. | The bar's own page is opened once, at most twelve a day, and the bar is added only with its street. | `found-games.law.test.mjs` |
 
 ## Club Commander
 
