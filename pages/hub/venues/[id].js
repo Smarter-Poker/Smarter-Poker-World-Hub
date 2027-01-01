@@ -3062,10 +3062,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     )}
                     {(venue.is_claimed === true || venueContributionAccess?.is_claimed === true || claimStatus === 'approved') && (
                       <span className="verified-inline-badge">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#57b3ff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
-                        Verified
+                        Claimed By The Room
                       </span>
                     )}
                   </div>
@@ -5750,9 +5750,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           font-weight: 700;
           letter-spacing: 0.5px;
-          background: rgba(87, 179, 255, 0.12);
-          border: 1px solid rgba(87, 179, 255, 0.3);
-          color: #57b3ff;
+          background: rgba(56, 189, 248, 0.12);
+          border: 1px solid rgba(56, 189, 248, 0.3);
+          color: #7dd3fc;
         }
         .venue-trust {
           display: flex;

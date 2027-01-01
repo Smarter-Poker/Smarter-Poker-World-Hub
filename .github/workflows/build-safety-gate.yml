@@ -469,7 +469,7 @@ jobs:
         run: node --test __tests__/poker-near-me-console-search.test.mjs __tests__/poker-near-me-console-map.test.mjs __tests__/poker-near-me-phase-2.test.mjs __tests__/events-calendar-ssr-fallback.test.mjs __tests__/poker-near-me-phase-17.test.mjs __tests__/pnm-local-discovery.test.mjs __tests__/pnm-dates-and-tournament-feeds.test.mjs __tests__/pnm-automatic-alerts.test.mjs
 
       - name: Poker Near Me Launch Certification And Bounded Map Recovery
-        run: node --test __tests__/pnm-map-area-deadline.test.mjs __tests__/pnm-map-tile-recovery.test.mjs __tests__/pnm-location-picker-recovery.test.mjs __tests__/pnm-launch-phase6-qualification-safety.test.mjs __tests__/pnm-launch-freshness.test.mjs __tests__/pnm-mobile-budget-evidence.test.mjs __tests__/poker-near-me-console-discovery.test.mjs __tests__/poker-near-me-console-deep.test.mjs
+        run: node --test __tests__/pnm-map-area-deadline.test.mjs __tests__/pnm-map-tile-recovery.test.mjs __tests__/pnm-location-picker-recovery.test.mjs __tests__/pnm-launch-phase6-qualification-safety.test.mjs __tests__/pnm-launch-freshness.test.mjs __tests__/pnm-mobile-budget-evidence.test.mjs __tests__/poker-near-me-console-discovery.test.mjs __tests__/poker-near-me-console-deep.test.mjs __tests__/a-room-is-not-called-verified.law.test.mjs
 
       - name: Poker Near Me Contribution Permissions And Qualification
         run: node --test __tests__/poker-near-me-contribution-api.test.mjs __tests__/pnm-venue-contribution-ui.test.mjs __tests__/pnm-location-review-reason.test.mjs __tests__/pnm-contributions-phase4-qualification-safety.test.mjs
@@ -2507,6 +2507,7 @@ jobs:
               node --test __tests__/home-game-listing-limits-postgres.test.mjs
               node --test __tests__/home-game-host-figures-postgres.test.mjs
               node --test __tests__/home-game-host-invites-postgres.test.mjs
+              node --test __tests__/home-game-first-game-reward-postgres.test.mjs
               node --test __tests__/home-game-subscription-defaults-postgres.test.mjs
 
           - name: Poker Near Me Contributions PostgreSQL 17 Contract
