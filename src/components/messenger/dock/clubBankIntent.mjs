@@ -39,7 +39,7 @@ export function confirmedAgentWalletReceipt(row, amount, kind, destination) {
         Number.isFinite(row.recipient_balance_after) && row.recipient_balance_after >= 0;
 }
 
-export function runAgentWalletOperation({ userId, clubId, targetId, kind, amount, destination, claimInto }, submit) {
+export function runAgentWalletOperation({ userId, clubId, targetId, kind, amount, destination, claimInto, undoes }, submit) {
     if ((kind !== 'club_bank_claim' && !Object.values(sendRoutes).some(entry => entry.kind === kind)) || !Number.isFinite(amount) || amount <= 0 || amount > 1e9 ||
         Math.round(amount * 100) / 100 !== amount) throw new Error('Invalid Club Bank Transfer');
     // Match Arena. Preserve unresolved old bank claims across upgrades. Tag
@@ -49,6 +49,8 @@ export function runAgentWalletOperation({ userId, clubId, targetId, kind, amount
         userId.toLowerCase(), clubId.toLowerCase(), targetId.toLowerCase(),
         kind, 'club_chips', amount.toFixed(2), ...(destination === 'player_wallet' ? [] : [destination]),
         ...(kind === 'club_bank_claim' && claimInto && claimInto !== priorReturn ? ['claim_into', claimInto] : []),
+        // Two sends of one amount are two claims.
+        ...(kind === 'club_bank_claim' && undoes ? ['undoes', undoes] : []),
     ]);
     if (submissions.has(scope)) return submissions.get(scope);
     const request = (async () => {
@@ -68,16 +70,24 @@ export function runAgentWalletOperation({ userId, clubId, targetId, kind, amount
             if (tab.getItem(key) !== id) throw new Error('Could Not Save Transfer');
             return id;
         });
-        await submit({ operationId });
+        const forget = async () => {
+            try {
+                await navigator.locks.request(key, { mode: 'exclusive' }, () => {
+                    for (const storage of [window.sessionStorage, window.localStorage]) {
+                        if (storage.getItem(key) === operationId) storage.removeItem(key);
+                    }
+                });
+            } catch {
+                // The server's answer stands. A retained key only replays it.
+            }
+        };
         try {
-            await navigator.locks.request(key, { mode: 'exclusive' }, () => {
-                for (const storage of [window.sessionStorage, window.localStorage]) {
-                    if (storage.getItem(key) === operationId) storage.removeItem(key);
-                }
-            });
-        } catch {
-            // The confirmed receipt stands. A retained key replays it safely.
+            await submit({ operationId });
+        } catch (error) {
+            if (error?.closed === true) await forget();
+            throw error;
         }
+        await forget();
         return true;
     })().finally(() => submissions.delete(scope));
     submissions.set(scope, request);
