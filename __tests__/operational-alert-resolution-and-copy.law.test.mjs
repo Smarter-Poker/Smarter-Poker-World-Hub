@@ -69,6 +69,8 @@ const REQUIRED_OWNER_PAGE_SOURCES = [
     'cutover-readiness-watch',
     'financial-alerts-backfill',
     'hetzner-network-watch',
+    'openclaw',
+    'meta-oauth-canary',
 ];
 
 function makeResolutionDb(tables, { failed = null } = {}) {
@@ -263,7 +265,7 @@ test('WH-RC1a: active and resolved Unintended Delay Between Hands (financial-ale
     assert.equal(refusedRows[0].operationalResolution.status, 'unknown');
 });
 
-test('WH-RC1b: all 10 fn_ca_owner_page_kind operational alert sources resolve cleanly when closed and report open while firing', async () => {
+test('WH-RC1b: all 12 fn_ca_owner_page_kind operational alert sources resolve cleanly when closed and report open while firing', async () => {
     const incidentId = uuid(77);
     const episodeId = '95215e90-c2e1-4e89-9b08-72a638f8acb3';
     const faId = uuid(88);
@@ -320,6 +322,9 @@ test('WH-RC1b: all 10 fn_ca_owner_page_kind operational alert sources resolve cl
         { id: 108, source: 'cutover-readiness-watch', alertname: 'CutoverReadinessAtRisk', status: 'resolved', payload: { resolved_at: tResolved } },
         { id: 109, source: 'financial-alerts-backfill', alertname: 'fn_ca_hand_gap_watch', status: 'resolved', event_key: faId, payload: { resolved_at: tResolved, original_event: { id: faId } } },
         { id: 110, source: 'hetzner-network-watch', alertname: 'EngineUnreachableFromOutside', status: 'firing', payload: {} },
+        { id: 111, source: 'openclaw', alertname: 'OpenClawOperationalAlert:/api/cron/table-socket-probe', status: 'resolved', payload: { resolved_at: tResolved } },
+        { id: 112, source: 'openclaw', alertname: 'OpenClawOperationalAlert:/api/internal/login-bridge-probe', status: 'firing', payload: {} },
+        { id: 113, source: 'meta-oauth-canary', alertname: 'MetaOAuthCanaryFailed:sign-in', status: 'firing', payload: {} },
     ];
 
     const coveredSources = new Set(inboxEvents.map((e) => e.source));
@@ -339,6 +344,9 @@ test('WH-RC1b: all 10 fn_ca_owner_page_kind operational alert sources resolve cl
         [108, 'CutoverReadinessAtRisk'],
         [109, 'fn_ca_hand_gap_watch'],
         [110, 'EngineUnreachableFromOutside'],
+        [111, 'OpenClawOperationalAlert:/api/cron/table-socket-probe'],
+        [112, 'OpenClawOperationalAlert:/api/internal/login-bridge-probe'],
+        [113, 'MetaOAuthCanaryFailed:sign-in'],
     ].map(([inboxId, alertName], idx) => ({
         id: uuid(200 + idx),
         user_id: OWNER_OPERATIONAL_ID,
@@ -370,6 +378,9 @@ test('WH-RC1b: all 10 fn_ca_owner_page_kind operational alert sources resolve cl
         108: 'resolved',
         109: 'resolved',
         110: 'open',
+        111: 'resolved',
+        112: 'open',
+        113: 'open',
     });
 });
 
