@@ -3488,14 +3488,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <p className="bravo-live-source">Source: Bravo Poker Live</p>
                   </div>
                 )}
-                {live.estimated.length > 0 && (
+                {live.hasEstimate && (
                   <div data-live-block="estimated" style={live.running.length > 0 || live.waitlist.length > 0 ? blockRule : undefined}>
                     <div className="bravo-live-header">
                       <div className="bravo-live-title-row">
-                        <h2 className="bravo-live-title">About How Many Tables</h2>
-                        <span className="bravo-live-count">{'Approx. ' + live.tablesEstimated + ' ' + (live.tablesEstimated === 1 ? 'Table' : 'Tables')}</span>
+                        <h2 className="bravo-live-title">Usual Tables Now</h2>
+                        <span className="bravo-live-count">{live.tablesEstimated > 0 ? 'About ' + live.tablesEstimated + ' ' + (live.tablesEstimated === 1 ? 'Table' : 'Tables') : 'Usually None At This Hour'}</span>
                       </div>
-                      {stamp(live.estimatedCheckedAt)}
                     </div>
                     <div className="bravo-live-games-grid">
                       {live.estimated.map(function (g) {
@@ -3514,7 +3513,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </div>
                 )}
                 {live.spread.length > 0 && (
-                  <div data-live-block="spread" style={live.running.length > 0 || live.waitlist.length > 0 || live.estimated.length > 0 ? blockRule : undefined}>
+                  <div data-live-block="spread" style={live.running.length > 0 || live.waitlist.length > 0 || live.hasEstimate ? blockRule : undefined}>
                     <div className="bravo-live-header">
                       <div className="bravo-live-title-row">
                         <h2 className="bravo-live-title">Games Spread</h2>
@@ -4864,7 +4863,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               {!isVip && !vipLoading && !vipUnread ? (
                 <div style={{ position: 'relative', minHeight: 220 }}>
                   <div style={{ filter: 'blur(8px)', opacity: 0.5, pointerEvents: 'none' }}>
-                    <PeakHoursHeatmap venueId={id} onAvailabilityChange={onPopularTimesAvailability} />
+                    <PeakHoursHeatmap venueId={id} behindLock onAvailabilityChange={onPopularTimesAvailability} />
                   </div>
                   <div style={{
                     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
@@ -7463,9 +7462,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           justify-content: space-between;
         }
         .bravo-live-source {
-          font-size:12px;
-          color: rgba(255, 255, 255, 0.35);
-          letter-spacing: 0.3px;
+          font-size:13px;
+          color: #adc5da;
+          margin: 0;
+          padding: 0 16px 12px;
           font-weight: 600;
         }
         .bravo-live-scroll-btn {

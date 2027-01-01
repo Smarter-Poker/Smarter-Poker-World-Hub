@@ -1118,22 +1118,17 @@ body.world-poker-near-me .pnm-map-surface__tap-hint {
 .leaflet-map-pane:not(.leaflet-zoom-anim,.leaflet-cluster-anim) .leaflet-marker-icon {transition:none}
 
 @media (max-width: 768px), (pointer: coarse) {
-  body.world-poker-near-me .pnm-map-surface[data-map-fullscreen='false'] .pnm-map-surface__tap-hint {
-    position: absolute;
-    left: 50%;
-    bottom: calc(10px + var(--pnm-map-attribution-clearance, 24px));
-    z-index: 700;
+  /* Under the map, never on it: on top of it the label hid whichever room stood there. */
+  body.world-poker-near-me .pnm-map-surface[data-map-fullscreen='false'] button.pnm-map-surface__tap-hint {
     display: block;
+    width: 100%;
+    min-height: 44px;
     padding: 9px 16px;
-    transform: translateX(-50%);
     border: 1px solid #6d8bab;
-    border-radius: 999px;
+    border-radius: 0 0 10px 10px;
     background: linear-gradient(180deg, #17304b, #071321);
-    box-shadow: 0 4px 12px #000a, inset 0 1px #dff6ff66;
     color: #ffffff;
     font: 700 14px/1 var(--font-premium-body);
-    white-space: nowrap;
-    pointer-events: none;
   }
 
   body.world-poker-near-me .pnm-map-surface__viewport {
@@ -1521,7 +1516,7 @@ body.world-poker-near-me .tournament-card .card-link[aria-pressed="true"] {borde
 body.world-poker-near-me .tournament-card > .card-actions > :is(.card-more[open],[role="status"],.pnm-tournament-note) {grid-column:1/-1}
 
 /* A room's usual day, hour by hour. */
-.pnm-usual-day {margin:12px 0 4px}
+.pnm-usual-day {margin:0;padding:4px 16px 12px}
 .pnm-usual-day figcaption {font-size:15px;font-weight:700;color:#eef7ff;margin-bottom:8px}
 .pnm-usual-day__bars {display:flex;align-items:flex-end;gap:2px;height:64px}
 .pnm-usual-day__bars i {flex:1;border-radius:3px 3px 0 0;background:#2f6fd0}

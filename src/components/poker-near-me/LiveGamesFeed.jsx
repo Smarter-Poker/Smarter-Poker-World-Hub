@@ -726,7 +726,7 @@ function LiveGamesFeed({
             if (bTables !== aTables) return bTables - aTables;
             const waitDiff = Number(b.totalWait || 0) - Number(a.totalWait || 0);
             if (waitDiff !== 0) return waitDiff;
-            return (b.trust_score || 0) - (a.trust_score || 0);
+            return 0;
         };
         list.sort((a, b) => {
             if (filterSort === 'tables') {
@@ -738,12 +738,7 @@ function LiveGamesFeed({
                 if (distDiff !== 0) return distDiff;
                 return compareByActivity(a, b);
             }
-            if (filterSort === 'trust') {
-                const trustDiff = (b.trust_score || 0) - (a.trust_score || 0);
-                if (trustDiff !== 0) return trustDiff;
-                return compareByActivity(a, b);
-            }
-            return 0;
+            return compareByActivity(a, b);
         });
 
         return list;
@@ -1158,7 +1153,6 @@ function LiveGamesFeed({
                     {[
                         ['distance', 'Nearest'],
                         ['tables', 'Most Tables'],
-                        ['trust', 'Trust Score'],
                     ].map(([key, label]) => {
                         const active = filterSort === key;
                         return (

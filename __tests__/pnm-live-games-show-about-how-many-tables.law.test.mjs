@@ -7,6 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { roomClock, usualTablesByGame, usualTablesThroughTheDay, withUsualTables } from '../src/lib/poker-near-me/usualTables.mjs';
+import { buildLiveCashGameIndex, findLiveCashGameEntry } from '../src/lib/poker-near-me/liveCashGameData.js';
+import { venueLiveGameSections } from '../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import { cashGameFacts } from '../src/lib/poker-near-me/cashGameView.mjs';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -60,4 +62,23 @@ test('the feed works the estimate out itself, so no stopped program can blank it
   const estimator = read('src/lib/poker-near-me/usualTables.mjs');
   assert.doesNotMatch(estimator, /supabase|fetch\(|Math\.random/);
   for (const file of ['src/components/poker-near-me/LiveGamesFeed.jsx', 'pages/hub/venues/[id].js']) assert.match(read(file), /USUAL_TABLES_NOTE/);
+});
+
+test('the whole way from the feed to the room page, the estimate survives', () => {
+  // 2027-01-01: every half had a passing test, and the adapter between them dropped every
+  // estimate because PokerAtlas listed the game, and dropped the hours with it.
+  const at = new Date().toISOString();
+  const game = (name, tables) => ({ game: name, tables_running: tables, source: 'pokeratlas', is_simulated: true, observation_kind: 'estimated', live_count_known: true, data_quality: 'modeled_estimate', scraped_at: at });
+  const room = (tables) => ({ bravo_slug: 'pa-test-room', venue_name: 'Test Room', state: 'NV', last_updated: at, data_mode: 'estimated', is_simulated: true, live_count_known: true, games: [game('1/3 No Limit Holdem', tables), { game: '5/10 PLO', source: 'pokeratlas', observation_kind: 'catalog', data_quality: 'catalog_verified', live_count_known: false, tables_running: null, scraped_at: at }], usual_tables_by_hour: Array(24).fill(2) });
+  const entry = (tables) => findLiveCashGameEntry({ name: 'Test Room', state: 'NV', pokeratlas_slug: 'test-room' }, buildLiveCashGameIndex({ venues: [room(tables)] }));
+  const busy = entry(3);
+  assert.equal(busy.tables_running, 3);
+  assert.equal(busy.data_mode, 'estimated');
+  assert.equal(busy.usual_tables_by_hour.length, 24);
+  const shown = venueLiveGameSections(busy);
+  assert.deepEqual(shown.estimated, [{ game: '1/3 No Limit Holdem', tables: 3 }]);
+  assert.deepEqual(shown.spread.map((g) => g.game), ['5/10 PLO'], 'a game with no estimate still has no count');
+  const quiet = venueLiveGameSections(entry(0));
+  assert.equal(quiet.hasEstimate, true);
+  assert.equal(quiet.spread.length, 2, 'a quiet hour does not make a game disappear');
 });

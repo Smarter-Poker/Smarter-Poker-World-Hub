@@ -60,7 +60,8 @@ export function venueLiveGameSections(entry) {
   const spreadSeen = new Set();
   const spread = [];
   for (const g of games) {
-    if (g.observation_kind !== 'catalog') continue;
+    // A game estimated at no tables right now is still a game the room spreads.
+    if (g.observation_kind !== 'catalog' && !estimated.includes(g)) continue;
     const k = key(g);
     if (!k || shown.has(k) || spreadSeen.has(k)) continue;
     spreadSeen.add(k);
@@ -76,6 +77,8 @@ export function venueLiveGameSections(entry) {
     estimated: modeled,
     tablesEstimated: modeled.reduce((sum, g) => sum + g.tables, 0),
     estimatedCheckedAt: newest(estimated),
+    // An estimate of none at this hour is an answer, and the rest of the day still shows.
+    hasEstimate: estimated.length > 0,
     spread,
     spreadCheckedAt: entry?.last_catalog_updated || newest(catalogGames),
     isEmpty: running.length === 0 && waitlist.length === 0 && modeled.length === 0 && spread.length === 0,
