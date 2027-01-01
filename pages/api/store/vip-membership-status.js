@@ -24,7 +24,24 @@ import { earliestVipActivation, evaluateVipCancelEligibility } from '../../../sr
 
 import Stripe from 'stripe';
 import { readVipMemberBilling } from '../../../src/lib/store/vipMemberBilling.mjs';
+import {
+  healUserExpiredVipClaimAndIncompleteSubscriptions,
+  sweepExpiredVipClaimsAndIncompleteSubscriptions,
+} from '../../../src/lib/store/vipIncompleteSubscriptionRecovery.mjs';
 const { inspectStripeRuntime } = require('../../../src/lib/store/stripeRuntimeMode');
+
+const VIP_SWEEP_TIMEOUT_MS = 3500;
+
+function withBoundedTimeout(promise, ms = VIP_SWEEP_TIMEOUT_MS) {
+  let timer = null;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+    if (timer?.unref) timer.unref();
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
 
 async function getBilling(userId, profile, row) {
   try {
@@ -206,9 +223,78 @@ export default async function handler(req, res) {
        same records and the same $1 first month answer Checkout charges
        from, read by both menus. See src/lib/store/vipMenuOffer.mjs. */
     const settlingRow = settlingResult.error ? null : settlingResult.data || null;
-    const settlingCardStatus = String(settlingRow?.stripe_subscription_id || '').startsWith('sub_')
+    const rawSettlingCardStatus = String(settlingRow?.stripe_subscription_id || '').startsWith('sub_')
       ? settlingRow.status
       : null;
+
+    let incompleteHasPaymentInFlight = false;
+    if (
+      process.env.STRIPE_SECRET_KEY &&
+      inspectStripeRuntime(process.env, { requirePublishable: false, requireWebhook: false }).ready
+    ) {
+      const knownVipPriceIds = [
+        process.env.STRIPE_VIP_MONTHLY_PRICE_ID,
+        process.env.STRIPE_VIP_YEARLY_PRICE_ID,
+      ].filter(Boolean);
+      const boundedStripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+        apiVersion: '2023-10-16',
+        telemetry: false,
+        timeout: VIP_SWEEP_TIMEOUT_MS,
+        maxNetworkRetries: 0,
+      });
+
+      if (profile?.stripe_customer_id) {
+        try {
+          const healOutcome = await withBoundedTimeout(
+            healUserExpiredVipClaimAndIncompleteSubscriptions({
+              stripe: boundedStripe,
+              supabase: getSupabase(),
+              userId: user.id,
+              stripeCustomerId: profile.stripe_customer_id,
+              hasLocalIncompleteRow: rawSettlingCardStatus === 'incomplete',
+              knownVipPriceIds,
+            }),
+            VIP_SWEEP_TIMEOUT_MS
+          );
+          if (healOutcome?.hasBlockingPaymentInFlight === true) {
+            incompleteHasPaymentInFlight = true;
+          }
+        } catch (_healError) {
+          // Opportunistic self-heal is strictly fail-open.
+        }
+      }
+
+      if (typeof getSupabase()?.rpc === 'function') {
+        try {
+          const { data: allowSweep, error: sweepLimitError } = await getSupabase().rpc(
+            'check_rate_limit_strict',
+            {
+              p_key: 'sweep:vip_expired_claims_90s',
+              p_limit: 1,
+              p_window_seconds: 90,
+            }
+          );
+          if (!sweepLimitError && allowSweep === true) {
+            await withBoundedTimeout(
+              sweepExpiredVipClaimsAndIncompleteSubscriptions({
+                stripe: boundedStripe,
+                supabase: getSupabase(),
+                limit: 10,
+                knownVipPriceIds,
+              }),
+              VIP_SWEEP_TIMEOUT_MS
+            );
+          }
+        } catch (_sweepError) {
+          // Rate-limited background drain is strictly fail-open.
+        }
+      }
+    }
+
+    const settlingCardStatus =
+      rawSettlingCardStatus === 'incomplete' && !incompleteHasPaymentInFlight
+        ? null
+        : rawSettlingCardStatus;
     // Failed and paused Card terms still block checkout and can be canceled.
     // Their billing deadline is distinct from any remaining profile access.
     const settlingCard = !isCardSubscription && settlingCardStatus ? settlingRow : null;

@@ -25,6 +25,11 @@ import {
   shouldAutoRetryVipCheckout,
   waitForCheckoutRetry,
 } from '../src/lib/store/vipCheckoutRetry.mjs';
+import {
+  createCodedCheckoutError,
+  extractStoreCheckoutError,
+  resolveCheckoutFailureReason,
+} from '../src/lib/store/vipCheckoutError.mjs';
 
 const ROOT = process.cwd();
 const STORE = readFileSync(join(ROOT, 'pages/hub/diamond-store.js'), 'utf8');
@@ -179,7 +184,7 @@ test('guest checkout preserves each selected plan through canonical sign-in', ()
   }
   assert.equal(new URL(VIP_NAV.vipSignInHref('https://example.com'), 'https://smarter.poker').searchParams.get('redirect'), '/hub/vip-membership?plan=vip-monthly');
   const cardEntry = STORE.slice(STORE.indexOf('const startStripeCheckout = async'), STORE.indexOf('// Merchandise checkout lives'));
-  assert.match(cardEntry, /router\.push\(vipSignInHref\(plan\.id, vipProduct \? vipProductPath\(vipProduct.plan, vipProduct.gift\) : null\)\)/);
+  assert.match(cardEntry, /router\.push\(\s*vipSignInHref\(\s*plan\.id,\s*vipProduct \? vipProductPath\(vipProduct\.plan, vipProduct\.gift\) : null,/);
 });
 
 test('VIP owns its surface and excludes unrelated marketplace navigation', () => {
@@ -223,7 +228,12 @@ function checkoutHarness({ signedIn = true, responseOkay = true, responseSequenc
     showStoreToast: (...args) => messages.push(args),
     router: { query: { next: '/hub/club-arena/clubs/demo/lobby' }, push: (href) => destinations.push(href) },
     rememberVipOrigin: (owner, session, next, user) => events.push(['origin', owner, session, next, user.id]),
+    readVipNavigationEntry: VIP_NAV.readVipNavigationEntry,
     vipSignInHref: VIP_NAV.vipSignInHref,
+    createCodedCheckoutError,
+    extractStoreCheckoutError,
+    resolveCheckoutFailureReason,
+    setVipEmailVerifyRequired: () => {},
     vipProduct,
     vipProductPath: plan => `/hub/vip-membership/${plan}`,
     lifetimeCheckoutOfferConfirmation: () => ({ kind: 'lifetime-review' }),
@@ -298,7 +308,9 @@ test('guest and failed checkouts never navigate to a payment session', async () 
   const guest = checkoutHarness({ signedIn: false });
   await guest.handler({ id: 'vip-yearly' });
   assert.equal(guest.requests.length, 0);
-  assert.deepEqual(guest.destinations, [VIP_NAV.vipSignInHref('vip-yearly')]);
+  assert.deepEqual(guest.destinations, [
+    VIP_NAV.vipSignInHref('vip-yearly', null, { next: '/hub/club-arena/clubs/demo/lobby' }),
+  ]);
   const failed = checkoutHarness({ responseOkay: false });
   await failed.handler({ id: 'vip-monthly' });
   assert.deepEqual(failed.destinations, []);
@@ -357,7 +369,11 @@ test('individual membership guest checkout returns to its exact canonical term',
     const h = checkoutHarness({ signedIn: false, vipProduct: { plan, gift: false } });
     await h.handler({ id: `vip-${plan}`, oneTime: plan === 'lifetime' });
     assert.equal(h.requests.length, 0);
-    assert.deepEqual(h.destinations, [`/auth/login?redirect=${encodeURIComponent(`/hub/vip-membership/${plan}`)}`]);
+    assert.deepEqual(h.destinations, [
+      VIP_NAV.vipSignInHref(`vip-${plan}`, `/hub/vip-membership/${plan}`, {
+        next: '/hub/club-arena/clubs/demo/lobby',
+      }),
+    ]);
   }
 });
 

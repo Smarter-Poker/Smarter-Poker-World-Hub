@@ -33,8 +33,12 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import Stripe from 'stripe';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+import {
+    sweepExpiredVipClaimsAndIncompleteSubscriptions,
+} from '../../../src/lib/store/vipIncompleteSubscriptionRecovery.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -84,9 +88,38 @@ async function handler(req, res) {
             console.warn(`[cron/vip-lapse] Lapsed ${lapsed} expired VIP profile(s).`);
         }
 
+        let sweptVipClaims = 0;
+        if (process.env.STRIPE_SECRET_KEY) {
+            try {
+                const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+                    apiVersion: '2023-10-16',
+                    timeout: 8000,
+                    maxNetworkRetries: 1,
+                    telemetry: false,
+                });
+                const knownVipPriceIds = [
+                    process.env.STRIPE_VIP_MONTHLY_PRICE_ID,
+                    process.env.STRIPE_VIP_YEARLY_PRICE_ID,
+                ].filter(Boolean);
+                const sweepResult = await sweepExpiredVipClaimsAndIncompleteSubscriptions({
+                    stripe,
+                    supabase,
+                    limit: 20,
+                    knownVipPriceIds,
+                });
+                sweptVipClaims = Number(sweepResult?.deletedClaims || 0);
+            } catch (sweepErr) {
+                console.warn(
+                    '[cron/vip-lapse] VIP expired-claim sweep skipped:',
+                    sweepErr?.message || sweepErr
+                );
+            }
+        }
+
         return res.status(200).json({
             success: true,
             lapsed,
+            sweptVipClaims,
             timestamp: new Date().toISOString(),
         });
     } catch (err) {

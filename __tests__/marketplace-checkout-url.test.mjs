@@ -441,8 +441,8 @@ test('Every create-checkout success and recovery response echoes its validated r
     checkoutRoute.match(
       /\n\s+request_id: (?:checkoutRequestId|existingCheckout\.requestId|activeLifetimeCheckout\.requestId|recovered\.requestId),/g
     ) || [];
-  assert.equal(responseRequestIds.length, 8);
-  assert.equal((checkoutRoute.match(/\n\s+offer: checkoutOffer,/g) || []).length, 8);
+  assert.equal(responseRequestIds.length, 9);
+  assert.equal((checkoutRoute.match(/\n\s+offer: checkoutOffer,/g) || []).length, 9);
   assert.match(
     checkoutRoute,
     /linkedCheckoutSessionMatches[\s\S]*metadata\.checkout_request_id === requestId[\s\S]*metadata\.checkout_intent_hash === intentHash/
