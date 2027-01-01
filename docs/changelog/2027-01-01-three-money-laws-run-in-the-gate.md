@@ -1,7 +1,7 @@
-# Two laws of January 1 run in the gate (2027-01-01)
+# Three laws of January 1 run in the gate (2027-01-01)
 
 `a-reversal-never-leaves-its-pack-counting` (#5424) and `the-retired-buy-in-names-what-replaced-it` (#5433) were merged and
-named in no workflow, so no check had ever run them. Both now run in the PostgreSQL 17 part of Pre-Deploy Safety Checks,
+named in no workflow, so no check had ever run them. Nor was `a-union-refusal-says-what-to-empty` (#5429). All three now run in the PostgreSQL 17 part of Pre-Deploy Safety Checks,
 which every change to the database, an API route or a library runs.
 
 The reversal law also stopped at the migration that made the fix. It now plays every later migration that changes
