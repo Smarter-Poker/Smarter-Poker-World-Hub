@@ -1223,6 +1223,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     lowStakes: false,
     age18: false,
     gamesNow: false,
+    enterToday: false,
   });
   const mapFiltersPersistSkipRef = useRef(true);
   useEffect(() => {
@@ -3326,7 +3327,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   }, [travel]);
 
   const clearFilters = useCallback(() => {
-    setMapFilters({ cashGames: false, tournaments: false, openNow: false, is24Hours: false, plo: false, lowStakes: false, age18: false, gamesNow: false });
+    setMapFilters({ cashGames: false, tournaments: false, openNow: false, is24Hours: false, plo: false, lowStakes: false, age18: false, gamesNow: false, enterToday: false });
     setSelectedCity(null);
     setUserLocation(null);
     setGpsLocationLabel(null);

@@ -26,6 +26,7 @@ function loadMapTabPanel(onMapped) {
     if (name === 'react') return { ...React, useMemo: (fn) => fn(), useState: (init) => [init, () => {}], useEffect: () => {} };
     if (name.endsWith('/openNow.mjs')) return require('../src/lib/poker-near-me/openNow.mjs');
     if (name.endsWith('/tournamentValue.mjs')) return require('../src/lib/poker-near-me/tournamentValue.mjs');
+    if (name.endsWith('/lobbyGames.mjs')) return require('../src/lib/poker-near-me/lobbyGames.mjs');
     if (name === 'next/dynamic') return () => FakeMap;
     if (name === './VenueMap') return { MapErrorBoundary: (props) => props.children };
     if (name === './PokerNearMeConsole') return { PokerNearMeConsoleIcon: () => null };
@@ -59,6 +60,17 @@ test('MapTabPanel openNow, plo, and age18 filters exclude tour stops and match a
   assert.deepEqual(run({ plo: true }), ['tx-plo', 'fl-bigo']);
   assert.deepEqual(run({ age18: true }), ['tx-plo', 'fl-bigo']);
   assert.deepEqual(run({ openNow: true, plo: true, age18: true }), ['tx-plo']);
+});
+
+test('Can Still Enter Today keeps the rooms on today\u2019s schedule, by the lobby rule', async () => {
+  const { playingToday, scheduleRows } = await import('../src/lib/poker-near-me/lobbyGames.mjs');
+  const row = (venue_id, start_time, over = {}) => ({ venue_id, venue_name: `Room ${venue_id}`, tournament_name: 'Nightly', event_date: '2027-01-08', start_time, buy_in: 60, ...over });
+  const body = { venueMeta: { 1: { timezone: 'America/Chicago' }, 2: { timezone: 'America/Chicago' }, 3: { timezone: 'America/Chicago' } },
+    tournaments: [row(1, '7:00 PM'), row(2, '11:00 AM'), row(3, '5:00 PM', { late_registration: 'Until 8:00 PM' })] };
+  const rooms = playingToday(scheduleRows(body), '', Date.parse('2027-01-08T18:00:00-06:00')).map(({ row: r }) => r.venue_id).sort();
+  assert.deepEqual(rooms, [1, 3], 'a later start and an open registration, never one that has closed');
+  const source = read('src/components/poker-near-me/MapTabPanel.jsx');
+  assert.match(source, /todayRooms instanceof Set/, 'a schedule that did not load hides no room');
 });
 
 test('VenueWarmupAndSessionCard exposes permanent 44px Start Cash Session CTA wired to Bankroll Manager', () => {
