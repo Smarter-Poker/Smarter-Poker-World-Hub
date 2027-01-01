@@ -558,7 +558,10 @@ test('a league that prints its whole week with every bar\'s phone is read every 
   const wtp = (...rows) => LEAGUE_FEEDS['World Tavern Poker'].nights(JSON.stringify({ data: rows }));
   assert.deepEqual(wtp(tavern()), [{ day: 'Monday', date: '2027-01-04', time: '7:00 PM', venue: 'Harbor Pub', words: 'Harbor Pub Leland', city: 'Leland', state: 'NC', phone: '+19105550142', address: '113 Village Road NE, Leland, NC 28451', timezone: 'America/New_York' }], 'the first start of the night, in a town spelled as a town');
   assert.equal(wtp(tavern({ city: 'Cookeville', address: '565 S, Jefferson St, Cookeville, TN 38501', zipcode: '38501', timezone: 'Central Standard Time' }))[0].address, '565 S Jefferson St, Cookeville, TN 38501');
-  assert.equal(wtp(tavern({ zipcode: '38501', timezone: 'Central Standard Time' }))[0].timezone, 'America/Chicago', 'a state with two clocks keeps the one the league prints');
+  for (const [zipcode, timezone, clock] of [['38501', 'Eastern Standard Time', 'America/Chicago'], ['37862', 'Central Standard Time', 'America/New_York'], ['37355', 'Central Standard Time', 'America/Chicago'], ['37311', 'Eastern Standard Time', 'America/New_York'], ['42301', 'Central Standard Time', 'America/Chicago'], ['46383', 'Eastern Standard Time', 'America/Chicago']]) {
+    assert.equal(wtp(tavern({ zipcode, timezone }))[0].timezone, clock, zipcode + ': a state with two clocks');
+  }
+  assert.equal(wtp(tavern({ city: 'Herndon', zipcode: '20170' }))[0].state, 'VA', 'Northern Virginia shares its first two digits with Washington');
   assert.equal(wtp(tavern({ timezone: 'Mountain Standard Time' }))[0].timezone, 'America/New_York', 'and a state with one clock is never moved by a slip');
   assert.equal(wtp(tavern({ address: 'PO Box 2571' }))[0].address, null, 'a post box is not a door');
   const room = (over, venue) => ({ scheduleType: 'weekly', isActive: true, sessions: [{ isActive: true, startTime: '19:00:00' }], venue: { name: 'Anchor Grill', city: 'Plano', state: 'Texas', zipCode: '75024', streetAddress: '5800 Legacy Dr', streetAddress2: 'C-11', phoneNumber: '(469) 555-0142', email: 'private@mail.example', venueRepresentative: 'Jane Doe', ...venue }, ...over });
@@ -567,6 +570,8 @@ test('a league that prints its whole week with every bar\'s phone is read every 
   assert.ok(!/Jane|private@/.test(JSON.stringify(ahl)), "a representative's own mailbox never leaves the answer");
   const ipc = LEAGUE_FEEDS['Interstate Poker Club'].nights('<h3>Sunday Tournaments</h3><table><tr><td><a href="LocationDetail.php?locid=780">Rusty Barrel Bar &amp; Grill</a></td><td nowrap>Marietta</td><td nowrap>1:00pm</td></tr></table>', '', NOW.getTime());
   assert.deepEqual(ipc.map((night) => [night.venue, night.city, night.state, night.day, night.date, night.time]), [['Rusty Barrel Bar & Grill', 'Marietta', 'GA', 'Sunday', '2027-01-03', '1:00 PM']]);
+  const plain = wtp(tavern({ tavernName: 'Sports Bar & Grill' }), tavern({ tavernName: 'B1 Tavern - Monday' }));
+  for (const name of ['Sports Bar & Grill', 'B1 Tavern']) { const game = { name: `World Tavern Poker At ${name}, Monday 7:00 PM`, city: 'Leland', state: 'NC' }; assert.equal(onSchedule(plain, game), true, 'a bar with a plain or short name is still confirmed'); assert.equal(onSchedule(plain, { ...game, city: 'Raleigh' }), false); }
   for (const [organizer, { page, urls }] of Object.entries(LEAGUE_FEEDS)) { const hosts = new Set([page, ...urls(NOW.getTime())].map((url) => new URL(url).origin)); assert.equal(hosts.size, 1, organizer); assert.match([...hosts][0], /^https:/); }
 
   const source = { url: 'https://worldtavernpoker.com/upcomingevents?findagame=7', created_by: ACTOR, state: 'NC', timezone: 'America/New_York' };
@@ -596,6 +601,8 @@ test('one bar cannot be listed twice for one night by a host and a league', asyn
   const db = memory({ pnm_game_sources: [], pnm_game_contacts: [], pnm_game_imports: [{ id: 'a', name: "Demma's Night, Friday 7:00 PM", city: 'Oak Lawn', state: 'IL', status: 'published', pnm_game_contacts: { phone: '+17085550142', address: null } }, { id: 'b', name: 'Free Poker Network At The Elm, Friday 7:00 PM', city: 'Oak Lawn', state: 'IL', status: 'published', pnm_game_contacts: { phone: LEAGUE_OFFICES.freepokernetwork.phone } }] });
   assert.match((await addFoundGame(db, bar(), ACTOR, NOW)).error, /Already Has That Night: Demma's Night/);
   assert.ok((await addFoundGame(db, bar({ time: '21:30' }), ACTOR, NOW)).id, 'a second game later that night is its own');
+  const chain = (street) => bar({ venue_name: 'Draft House ' + street, phone: '(919) 659-5500', permission: FOUND_BY_SCHEDULE, address: `${street} Main St, Oak Lawn, IL 60453` });
+  for (const street of ['12', '90']) { assert.ok((await addFoundGame(db, chain(street), ACTOR, NOW)).id, 'a chain with one number and two doors is two bars'); db.tables.pnm_game_imports.at(-1).pnm_game_contacts = db.tables.pnm_game_contacts.at(-1); }
   assert.ok((await addFoundGame(db, bar({ venue_name: 'Oak Pub', phone: null, email: null }), ACTOR, NOW)).id, "two bars reached through one league's office are two bars");
 });
 

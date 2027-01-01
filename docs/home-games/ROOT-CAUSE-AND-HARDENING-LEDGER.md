@@ -315,6 +315,7 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | Three Leagues With 340 Bars, Every One With A Phone, Were Never Read. | Leagues were found through one shared schedule site, and these three print their week on their own websites. | `LEAGUE_FEEDS` reads each league's own week every day. A night it still prints stays, a new one is added, and one it drops ends. | `found-games.law.test.mjs` |
 | A Website With No Rules File Could Never Be Read. | Some websites answer every unknown address with their home page, and the reader took that for a broken rules file. | A home page is no rules file. A page that stops a visitor to check it is still a refusal. | `collector-home-games.test.mjs` |
 | A Host And A League Could List The Same Bar Twice For One Night. | A repeat was looked for by name only, and each of them names the night its own way. | The same bar phone or door, on the same night at the same hour, is refused. A league's shared office number does not count. | `found-games.law.test.mjs` |
+| A Bar In Northern Virginia Was Placed In Washington, D.C. | The ZIP table gave every 201 ZIP to Washington. They belong to Virginia. | The table gives 201 to Virginia, for bar listings and for the player survey. | `found-games.law.test.mjs` |
 
 ## Club Commander
 

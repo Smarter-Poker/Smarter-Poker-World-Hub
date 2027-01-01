@@ -211,7 +211,7 @@ export async function addFoundGame(db, input, actor, now = new Date()) {
   const [night, start, own] = [dayIn(made.listing.name), startIn(made.listing.name), made.contact];
   const office = Object.values(LEAGUE_OFFICES).some(({ phone }) => phone === own.phone);
   const double = night && others.find((row) => row.status !== 'suppressed' && dayIn(row.name) === night && (!start || !startIn(row.name) || startIn(row.name) === start)
-    && [row.pnm_game_contacts].flat().some((there) => there && ((own.phone && !office && there.phone === own.phone) || (own.address && door(there.address) === door(own.address)))));
+    && [row.pnm_game_contacts].flat().some((there) => there && (own.address && there.address ? door(there.address) === door(own.address) : own.phone && !office && there.phone === own.phone)));
   if (double) return { error: `This Bar Already Has That Night: ${double.name}` };
   const { data: known, error: read } = await db.from('pnm_game_sources').select('id,read_by,state,timezone').eq('url', made.source.url).maybeSingle();
   if (read) throw read;
@@ -386,7 +386,7 @@ export function onSchedule(nights, { name, city, state }) {
   const whole = core(place);
   const mark = letters(place.split(/[^A-Za-z0-9']+/).find((word) => word.length > 2 && !PLAIN.test(word)) || '');
   const town = letters(city.split(' ')[0]);
-  return nights.some((night) => night.day === day && (!state || !night.state || night.state === state) && ((whole.length > 3 && core(night.words).includes(whole))
+  return nights.some((night) => night.day === day && (!state || !night.state || night.state === state) && ((night.venue && letters(night.venue) === letters(place) && letters(night.city || '').startsWith(town)) || (whole.length > 3 && core(night.words).includes(whole))
     || (mark && town && night.words.split(/[\s,]+/).some((word) => letters(word) === mark) && letters(night.words).includes(town))));
 }
 const WEEKDAY_TAIL = /[\s.–-]*\b(?:(?:mon|tues?|wed(?:nes)?|thur?s?|fri|sat(?:ur)?|sun)(?:day)?'?s?\.?|nooner|day(?: games)?)$/i;
@@ -401,7 +401,7 @@ export function tidyBar(name) {
 /** "12 Main St, Ste 4, Town, ST 12345", or null when a league prints no street. */
 function feedStreet({ street, more, city, state, zip }) {
   // Some bars type the town again after the street, "565 S, Jefferson St", or a bare unit "C-11".
-  const line1 = text(street).replace(RegExp(`,\\s*${city}\\b.*$`, 'i'), '').replace(/\b([NSEW]), /g, '$1 ');
+  const line1 = text(street).replace(RegExp(`,\\s*${city}\\b.*$`, 'i'), '').replace(/\b([NSEW]), /g, '$1 ').replace(/~/g, '');
   const unit = text(more);
   const whole = [line1, /^[A-Z]?-?\d*$/i.test(unit) && unit ? 'Unit ' + unit : unit].filter(Boolean).join(', ').replace(/\b(Ste|Suite|Unit)\.? ?#?/gi, (_, word) => word + ' ').replace(/([^,]) (#|Suite|Ste|Unit) ?(?=[\w-]+$)/i, '$1, $2 ').replace(/[.,\s]+$/, '').replace(/\s+/g, ' ');
   const line = `${whole}, ${city}, ${state} ${zip}`;
@@ -410,6 +410,10 @@ function feedStreet({ street, more, city, state, zip }) {
 const OFFSETS = { 'Eastern Standard Time': 'America/New_York', 'Central Standard Time': 'America/Chicago', 'Mountain Standard Time': 'America/Denver', 'Pacific Standard Time': 'America/Los_Angeles' };
 // States that keep two clocks, where the league's own word is better than the usual one.
 const TWO_CLOCKS = /^(?:AL|FL|ID|IN|KS|KY|MI|ND|NE|OR|SD|TN|TX)$/;
+// These clocks change inside the state, and a league typed the wrong one for four of its bars. A ZIP
+// settles it everywhere but Tennessee's 373, which has towns on both sides, and Indiana's 475 and 479.
+const zipClock = (state, zip) => (state === 'TN' ? /^37[46-9]/.test(zip) ? 'America/New_York' : /^373/.test(zip) ? null : 'America/Chicago'
+  : state === 'IN' && /^(?:46[34]|47[67])/.test(zip) ? 'America/Chicago' : null);
 /** One bar and one start of a feed as the night a schedule page would print, or nothing. */
 function feedNight({ bar, day, date, at, city, state, timezone, phone, ...place }) {
   const venue = tidyBar(bar);
@@ -418,7 +422,7 @@ function feedNight({ bar, day, date, at, city, state, timezone, phone, ...place 
   const time = /^([01]\d|2[0-3]):[0-5]\d/.exec(at || '')?.[0];
   if (!venue || !town || !state || !time || !DAYS.includes(day)) return [];
   return [{ day, date, time: clock(time), venue, words: `${venue} ${town}`, city: town, state, phone: usPhone(phone), address: feedStreet({ ...place, city: town, state }),
-    timezone: TWO_CLOCKS.test(state) && OFFSETS[timezone] ? OFFSETS[timezone] : US_STATE_TIME_ZONES[state] }];
+    timezone: zipClock(state, place.zip) || (TWO_CLOCKS.test(state) && OFFSETS[timezone] ? OFFSETS[timezone] : US_STATE_TIME_ZONES[state]) }];
 }
 const dayOf = (date) => DAYS[(new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7];
 /**
