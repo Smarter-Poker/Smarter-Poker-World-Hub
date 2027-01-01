@@ -384,7 +384,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
             ))}
           </div>
           <div style={{ marginTop: 6, fontSize: 12, color: 'rgba(148,163,184,0.55)' }}>
-            Counts Marked &quot;Est.&quot; Are Estimated From Each Room&rsquo;s Usual Games And Hours, Not A Live Count.
+            Counts Marked &quot;Est.&quot; Are Estimated From The Usual Games And Hours, Not A Live Count.
           </div>
         </div>
       )}
