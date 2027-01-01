@@ -25,7 +25,7 @@ const REFUSAL = {
   hint: `1. ${STEPS[0]} 2. ${STEPS[1]}`,
 };
 
-function route(file, { blockers, link = null, blockersError = null }) {
+function route(file, { blockers, link = null, blockersError = null, member = null }) {
   const done = [];
   const rows = {
     union_applications: { id: APPLICATION, club_id: CLUB, union_id: UNION, club_name: 'River Club', status: 'pending' },
@@ -33,6 +33,7 @@ function route(file, { blockers, link = null, blockersError = null }) {
     unions: { id: UNION, owner_id: LEAD },
     clubs: { id: CLUB, name: 'River Club', owner_id: LEAD, union_id: null, club_id: 12345 },
     profiles: { id: LEAD, role: 'user' },
+    union_clubs: member,
   };
   const db = {
     auth: { async getUser() { return { data: { user: { id: LEAD } }, error: null }; } },
@@ -137,4 +138,24 @@ test('adding a club that holds chips says what to empty', async () => {
   assert.equal(res.code, 409, JSON.stringify(res.body));
   assert.equal(res.body.error, `${REFUSAL.message} ${REFUSAL.hint}`);
   assert.ok(!r.done.includes('update clubs'));
+});
+
+test('a club that took rake this week is told before a table closes', async () => {
+  const r = route('union-application', { blockers: { is_empty: true, rake_this_week: true } });
+  const res = await r.ask(APPROVE);
+  assert.equal(res.code, 409);
+  assert.match(res.body.error, /Taken Rake Of Its Own This Week.*Nothing Was Changed/);
+  assert.equal(res.body.tablesAlreadyClosed, undefined);
+  assert.ok(!r.done.some((d) => /close_club|upsert/.test(d)), r.done.join(', '));
+});
+
+test('a membership that is already there is finished, whatever the club holds now', async () => {
+  const r = route('union-application', {
+    blockers: { is_empty: false, steps: STEPS, rake_this_week: true },
+    member: { id: 'm' },
+  });
+  const res = await r.ask(APPROVE);
+  assert.equal(res.code, 200, JSON.stringify(res.body));
+  assert.ok(!r.done.includes('rpc fn_club_union_join_blockers'));
+  assert.ok(r.done.includes('update clubs'));
 });

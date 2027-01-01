@@ -324,20 +324,34 @@ export default async function handler(req, res) {
       const rate = parseFloat(commissionRate) || 0.90;
 
       // ASK BEFORE ANYTHING CLOSES (2027-01-01). A club joins a union with no chips
-      // left in it, and the database refuses one that holds any. That refusal used
-      // to arrive after the club's tables were closed, and nobody saw its reason.
-      const { data: holds, error: holdsErr } = await getSupabase().rpc(
-        'fn_club_union_join_blockers',
-        { p_club_id: app.club_id }
-      );
-      if (holdsErr || typeof holds?.is_empty !== 'boolean') {
-        console.error('[union-application] fn_club_union_join_blockers failed:', holdsErr);
+      // left in it, and not in a week in which it took rake of its own. The
+      // database refuses both, and that refusal used to arrive after the club's
+      // tables were closed, and nobody saw its reason. A membership that is already
+      // there is not asked again: this is the approval being finished.
+      const { data: member, error: memberErr } = await getSupabase()
+        .from('union_clubs')
+        .select('id')
+        .eq('union_id', app.union_id)
+        .eq('club_id', app.club_id)
+        .maybeSingle();
+      const { data: holds, error: holdsErr } = member || memberErr
+        ? { data: null, error: memberErr }
+        : await getSupabase().rpc('fn_club_union_join_blockers', { p_club_id: app.club_id });
+      if (holdsErr || (!member && typeof holds?.is_empty !== 'boolean')) {
+        console.error('[union-application] could not ask what the club still holds:', holdsErr);
         return res.status(500).json({
           success: false,
           error: `Could not check what ${app.club_name} still holds - approval aborted, nothing was changed.`,
         });
       }
-      if (!holds.is_empty) {
+      if (holds?.rake_this_week === true) {
+        return res.status(409).json({
+          success: false,
+          error: `${app.club_name} Has Taken Rake Of Its Own This Week And Cannot Join A Union Until The Week Turns. `
+            + 'The Accounting Week Turns Monday At 12:00 AM Pacific. Nothing Was Changed.',
+        });
+      }
+      if (holds && !holds.is_empty) {
         const steps = Array.isArray(holds.steps) ? holds.steps : [];
         return res.status(409).json({
           success: false,
