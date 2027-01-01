@@ -9,6 +9,7 @@ import { PAGE_QUERY, checkedSource, readSource } from './collectorSource.mjs';
 import { knownTowns, milesBetweenTowns, townKnown } from './geoDirectoryServer.mjs';
 import { listingTextProblem } from './listingText.mjs';
 import { locationProblem } from './memberPrivacy.mjs';
+import { hasPlayLimit, PLAY_LIMIT_COLUMNS } from '../promoCampaigns/sendRules.mjs';
 import { US_STATE_TIME_ZONES } from '../poker-near-me/pnmToday.mjs';
 
 export const KINDS = Object.freeze({
@@ -623,6 +624,13 @@ export async function remindSavedGames(db, now = new Date()) {
         const night = nextNight({ ...game, timezone }, now);
         const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: timezone, hourCycle: 'h23', hour: 'numeric' }).format(now));
         if (!enabled || !night?.sure || night.days !== 0 || hour < 9 || hour > 20 || (night.starts !== null && hour * 60 >= night.starts) || row.reminded_on >= night.date) continue;
+        // A player who set a play limit or muted us since saving it is never told to go and play.
+        const [limits, prefs] = await Promise.all([
+          db.from('responsible_gaming_limits').select(PLAY_LIMIT_COLUMNS).eq('user_id', row.user_id).maybeSingle(),
+          db.from('notification_preferences').select('mute_all').eq('user_id', row.user_id).maybeSingle(),
+        ]);
+        if (limits.error || prefs.error) throw limits.error || prefs.error;
+        if (hasPlayLimit(limits.data, now.getTime()) || prefs.data?.mute_all === true) continue;
         // Claimed first, so two dispatchers in one minute cannot both send it.
         const { data: mine, error: refused } = await db.from('pnm_game_saves').update({ reminded_on: night.date })
           .eq('user_id', row.user_id).eq('listing_id', row.listing_id).or(`reminded_on.is.null,reminded_on.lt.${night.date}`).select('listing_id');

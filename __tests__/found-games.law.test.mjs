@@ -420,12 +420,14 @@ test('one player can keep a game listed, and it takes two to hide one', async ()
 test('a saved game reminds its own player once, on its day, before it starts', async () => {
   const saved = (name, over = {}) => ({ user_id: ACTOR, listing_id: name, reminded_on: null, 'pnm_game_imports.status': 'published', 'pnm_game_imports.expires_at': '2027-02-01',
     pnm_game_imports: { name, city: 'Oak Lawn', frequency: 'weekly', pnm_game_sources: { timezone: 'America/Chicago', enabled: true } }, ...over });
-  const db = memory({ notifications: [], pnm_game_saves: [saved('FPN At Demma\'s, Friday 7:00 PM'), saved('FPN At Demma\'s, Saturday 7:00 PM'), saved('FPN At Early, Friday 9:30 AM'), saved('FPN At Sent, Friday 8:00 PM', { reminded_on: '2027-01-01' })] });
+  const other = (user_id, rest) => ({ ...saved('FPN At Demma\'s, Friday 7:00 PM'), user_id, ...rest });
+  const db = memory({ notifications: [], responsible_gaming_limits: [{ user_id: 'limited', daily_loss_limit: 50 }], notification_preferences: [{ user_id: 'muted', mute_all: true }], pnm_game_saves: [other('limited'), other('muted'), saved('FPN At Demma\'s, Friday 7:00 PM'), saved('FPN At Demma\'s, Saturday 7:00 PM'), saved('FPN At Early, Friday 9:30 AM'), saved('FPN At Sent, Friday 8:00 PM', { reminded_on: '2027-01-01' })] });
   const at = (time) => remindSavedGames(db, new Date('2027-01-01T' + time + ':00Z'));
   assert.deepEqual(await at('16:00'), { due: false });
   assert.equal((await at('14:12')).sent, 0, 'eight in the morning is too early');
   assert.equal((await at('16:12')).sent, 1);
   assert.equal((await at('17:12')).sent, 0, 'once');
+  assert.equal(db.tables.notifications.length, 1, 'nobody with a play limit, and nobody who muted us');
   const [notice] = db.tables.notifications;
   assert.deepEqual([notice.user_id, notice.type, notice.message], [ACTOR, 'poker_night_reminder', "FPN At Demma's In Oak Lawn, Tonight 7:00 PM. Call Before You Go."]);
   assert.match(read('pages/api/cron/push-dispatch.js'), /remindSavedGames\(supabase\)\.catch/);
