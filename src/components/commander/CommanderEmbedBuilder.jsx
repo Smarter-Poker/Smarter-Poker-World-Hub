@@ -63,7 +63,7 @@ export default function CommanderEmbedBuilder() {
     theme: liveTheme,
   });
   const liveClockEmbedUrl = `https://smarter.poker/embed/clock/${encodeURIComponent(safeClockCode)}?mode=${encodeURIComponent(liveMode)}&theme=${encodeURIComponent(liveTheme)}`;
-  const liveJoinWaitlistUrl = `https://smarter.poker/join/${encodeURIComponent(safeClockCode)}`;
+  const liveJoinWaitlistUrl = `https://smarter.poker/table-scan/${encodeURIComponent(safeClockCode)}`;
 
   const params = new URLSearchParams();
   if (stateCode) params.set('state', stateCode);
@@ -105,7 +105,7 @@ export default function CommanderEmbedBuilder() {
         marginBottom: 24,
       }}
     >
-      <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+      <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
         Interactive Live Floor &amp; Schedule Embed Generator
       </div>
       <h2 id="commander-embed-builder-heading" style={{ fontSize: 22, color: '#f8fafc', margin: '0 0 8px' }}>
@@ -129,9 +129,9 @@ export default function CommanderEmbedBuilder() {
           style={{
             minHeight: 42,
             padding: '8px 16px',
-            background: activeTab === 'live-floor-script' ? '#10b981' : '#06101f',
+            background: activeTab === 'live-floor-script' ? '#0ea5e9' : '#06101f',
             color: activeTab === 'live-floor-script' ? '#04101d' : '#cbd5e1',
-            border: '1px solid rgba(16, 185, 129, 0.5)',
+            border: '1px solid rgba(56, 189, 248, 0.5)',
             borderRadius: 0,
             fontWeight: 900,
             fontSize: 13.5,
@@ -229,9 +229,9 @@ export default function CommanderEmbedBuilder() {
             </label>
           </div>
 
-          <div style={{ background: '#06101f', border: '1px solid rgba(16, 185, 129, 0.4)', borderRadius: 0, padding: 14, marginBottom: 14 }}>
+          <div style={{ background: '#06101f', border: '1px solid rgba(56, 189, 248, 0.4)', borderRadius: 0, padding: 14, marginBottom: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 10, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#34d399', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase' }}>
                 1-Line Shadow-DOM External Website Script Tag
               </span>
               <button
@@ -241,7 +241,7 @@ export default function CommanderEmbedBuilder() {
                 style={{
                   minHeight: 44,
                   padding: '8px 16px',
-                  background: '#10b981',
+                  background: '#0ea5e9',
                   color: '#04101d',
                   border: 'none',
                   borderRadius: 0,
@@ -302,7 +302,7 @@ export default function CommanderEmbedBuilder() {
                   justifyContent: 'center',
                   minHeight: 38,
                   padding: '0 14px',
-                  background: '#10b981',
+                  background: '#0ea5e9',
                   color: '#04101d',
                   fontWeight: 900,
                   fontSize: 13,
@@ -357,7 +357,7 @@ export default function CommanderEmbedBuilder() {
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g. Austin, Las Vegas, Miami"
+                placeholder="Example: Austin, Las Vegas, Miami"
                 style={{
                   minHeight: 44,
                   padding: '8px 12px',

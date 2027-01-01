@@ -407,7 +407,10 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
               badgeLabel="Club Commander B2B"
               badgeValue="Smarter.Poker Cardroom Suite"
               summary={page.summary || page.description}
-              publishedYear="2026"
+              publishedYear={new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago',
+                year: 'numeric',
+              }).format(new Date())}
               slug={`club-commander-${page.slug}`}
             />
           </div>

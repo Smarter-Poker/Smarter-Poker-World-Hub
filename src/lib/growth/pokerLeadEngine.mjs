@@ -1102,6 +1102,50 @@ const MONTH_PATTERNS = [
   { month: 12, re: /\b(december|dec|diciembre|dezembro)\b/i },
 ];
 
+function getChicagoCalendarYmd(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) {
+    const now = new Date();
+    return {
+      year: now.getUTCFullYear(),
+      month: now.getUTCMonth() + 1,
+      day: now.getUTCDate(),
+      isoDate: now.toISOString().slice(0, 10),
+    };
+  }
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Chicago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(d);
+    const map = {};
+    for (const p of parts) {
+      if (p.type !== 'literal') map[p.type] = p.value;
+    }
+    const year = Number(map.year);
+    const month = Number(map.month);
+    const day = Number(map.day);
+    if (Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)) {
+      return {
+        year,
+        month,
+        day,
+        isoDate: `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      };
+    }
+  } catch {
+    /* fall through to UTC */
+  }
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+    isoDate: d.toISOString().slice(0, 10),
+  };
+}
+
 export function detectEventMonthAndAnniversary(rawText, explicitMonth = null, referenceDate = new Date()) {
   let month = Number.isInteger(explicitMonth) && explicitMonth >= 1 && explicitMonth <= 12 ? explicitMonth : null;
   if (!month) {
@@ -1127,8 +1171,9 @@ export function detectEventMonthAndAnniversary(rawText, explicitMonth = null, re
   }
   if (!month) return { eventMonth: null, nextAnniversaryRemindAt: null };
 
-  const ref = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth(), referenceDate.getUTCDate()));
-  let year = ref.getUTCFullYear();
+  const ct = getChicagoCalendarYmd(referenceDate);
+  const ref = new Date(Date.UTC(ct.year, ct.month - 1, ct.day));
+  let year = ct.year;
   let eventStart = new Date(Date.UTC(year, month - 1, 15));
   while (eventStart < ref) {
     year += 1;
@@ -1720,10 +1765,24 @@ export function buildGrowthToolJsonLd({
   };
 }
 
-export function buildCharityEventJsonLd(event = {}) {
+export function buildCharityEventJsonLd(event = {}, referenceDate = new Date()) {
   const slug = event.slug || 'charity-poker-night';
   const url = `https://smarter.poker/charity/${slug}`;
-  const startDate = event.event_date || `${new Date().getUTCFullYear() + 1}-03-15`;
+  let startDate = event.event_date ? String(event.event_date).trim() : '';
+  if (!startDate) {
+    const ct = getChicagoCalendarYmd(referenceDate);
+    const rawEventMonth = Number(event.event_month ?? event.eventMonth);
+    const fallbackMonth =
+      Number.isInteger(rawEventMonth) && rawEventMonth >= 1 && rawEventMonth <= 12
+        ? rawEventMonth
+        : 3;
+    const mm = String(fallbackMonth).padStart(2, '0');
+    const candidateThisYear = `${String(ct.year).padStart(4, '0')}-${mm}-15`;
+    startDate =
+      candidateThisYear < ct.isoDate
+        ? `${String(ct.year + 1).padStart(4, '0')}-${mm}-15`
+        : candidateThisYear;
+  }
   const locationName = [event.city, event.state].filter(Boolean).join(', ') || 'United States';
   return {
     '@context': 'https://schema.org',
@@ -6193,7 +6252,8 @@ export function scorePreEventBuyingWindowPriority(startDateStr, referenceDate = 
 
   const ref = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
   if (Number.isNaN(ref.getTime())) return 0;
-  const refUtcMidnight = Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate());
+  const refCt = getChicagoCalendarYmd(ref);
+  const refUtcMidnight = Date.UTC(refCt.year, refCt.month - 1, refCt.day);
 
   let startUtcMidnight = NaN;
   const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
@@ -6206,11 +6266,8 @@ export function scorePreEventBuyingWindowPriority(startDateStr, referenceDate = 
   } else {
     const parsed = new Date(raw);
     if (!Number.isNaN(parsed.getTime())) {
-      startUtcMidnight = Date.UTC(
-        parsed.getUTCFullYear(),
-        parsed.getUTCMonth(),
-        parsed.getUTCDate()
-      );
+      const startCt = getChicagoCalendarYmd(parsed);
+      startUtcMidnight = Date.UTC(startCt.year, startCt.month - 1, startCt.day);
     }
   }
 

@@ -407,11 +407,22 @@ function sanitizePublicLiveClock(clockRow, hostLead = null) {
   };
 }
 
-function buildClockExtraFields(safeClock, sponsorSlots = [], onlineWarmupClubUrl = null) {
+function buildClockExtraFields(
+  safeClock,
+  sponsorSlots = [],
+  onlineWarmupClubUrl = null,
+  fallbackSponsorBanners = []
+) {
   const rescueUrl = safeClock?.club_arena_rescue_url || null;
   const resolvedWarmupUrl = onlineWarmupClubUrl || safeClock?.online_warmup_club_url || null;
   const rescueAnnouncedAt = safeClock?.rescue_announced_at || null;
   const cashStakesLabel = safeClock?.cash_stakes_label || null;
+  const resolvedSponsorBanners =
+    Array.isArray(safeClock?.sponsor_banners) && safeClock.sponsor_banners.length > 0
+      ? safeClock.sponsor_banners
+      : Array.isArray(fallbackSponsorBanners)
+        ? fallbackSponsorBanners
+        : [];
   return {
     gameMode: safeClock?.game_mode || 'tournament',
     bombPotIntervalMinutes: safeClock?.bomb_pot_interval_minutes ?? 30,
@@ -429,7 +440,7 @@ function buildClockExtraFields(safeClock, sponsorSlots = [], onlineWarmupClubUrl
     lastRecapAt: safeClock?.last_recap_at || null,
     seatAssignments: Array.isArray(safeClock?.seat_assignments) ? safeClock.seat_assignments : [],
     cashLedger: Array.isArray(safeClock?.cash_ledger) ? safeClock.cash_ledger : [],
-    sponsorBanners: Array.isArray(safeClock?.sponsor_banners) ? safeClock.sponsor_banners : [],
+    sponsorBanners: resolvedSponsorBanners,
     sponsorSlots,
   };
 }
@@ -732,12 +743,16 @@ export default async function handler(req, res) {
       const vapidPublicKey = vapidConfig().publicKey || null;
       const leagueUrl = `/league/${code}`;
       const tvUrl = `/tv/${code}`;
+      const hostTcSponsors =
+        !hostErr && Array.isArray(hostLead?.tool_config?.sponsorBanners)
+          ? hostLead.tool_config.sponsorBanners.filter((b) => b && typeof b === 'object').slice(0, 20)
+          : [];
       const sponsorSlots =
-        !charErr && Array.isArray(charity?.sponsor_slots)
+        !charErr && Array.isArray(charity?.sponsor_slots) && charity.sponsor_slots.length > 0
           ? sanitizePublicScanPendingPledges(charity.sponsor_slots)
-          : Array.isArray(safeClock?.sponsor_banners)
+          : Array.isArray(safeClock?.sponsor_banners) && safeClock.sponsor_banners.length > 0
             ? safeClock.sponsor_banners
-            : [];
+            : hostTcSponsors;
       const resolvedOnlineWarmupUrl =
         safeClock?.online_warmup_club_url ||
         (!charErr && charity?.online_warmup_enabled
@@ -749,7 +764,12 @@ export default async function handler(req, res) {
               eventTitle: charity.event_title,
             })
           : null);
-      const clockExtras = buildClockExtraFields(safeClock, sponsorSlots, resolvedOnlineWarmupUrl);
+      const clockExtras = buildClockExtraFields(
+        safeClock,
+        sponsorSlots,
+        resolvedOnlineWarmupUrl,
+        hostTcSponsors
+      );
       const topClockAliases = buildTopLevelClockAliases(safeClock, resolvedOnlineWarmupUrl);
 
       if (!charErr && charity) {
@@ -1831,7 +1851,7 @@ export default async function handler(req, res) {
     ] = await Promise.all([
       adm
         .from('growth_captured_leads')
-        .select('id, max_seats')
+        .select('id, max_seats, source_ref_code, tool_config')
         .eq('table_code', code)
         .maybeSingle(),
       Promise.resolve(
@@ -1924,6 +1944,32 @@ export default async function handler(req, res) {
         p_sponsor_slot: null,
       });
       if (cntRpcErr) void cntRes;
+    }
+
+    const hostTcAfterCheckin =
+      !hostErr &&
+      hostRow?.tool_config &&
+      typeof hostRow.tool_config === 'object' &&
+      !Array.isArray(hostRow.tool_config)
+        ? hostRow.tool_config
+        : null;
+    const hasParentRefPlayer = Boolean(
+      hostTcAfterCheckin?.ref_player ||
+        hostTcAfterCheckin?.refPlayer ||
+        (typeof hostRow?.source_ref_code === 'string' &&
+          hostRow.source_ref_code.startsWith('ref_player:'))
+    );
+    if (
+      hasParentRefPlayer &&
+      !hostTcAfterCheckin?.playerHostBountyVerifiedAt &&
+      typeof growthLifecycleMod.verifyPlayerToHostClockBounty === 'function'
+    ) {
+      await Promise.resolve(
+        growthLifecycleMod.verifyPlayerToHostClockBounty(adm, {
+          tableCode: code,
+          leadId: hostRow?.id || null,
+        })
+      ).catch(() => null);
     }
 
     return res.status(200).json({

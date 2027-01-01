@@ -86,7 +86,7 @@ test('every invoice and statement surface takes its look from one place', () => 
 
 test('the live check fails when a club or an agent could mark an invoice paid, and never writes', async () => {
     const { invoiceChecks } = await import('../scripts/ci/player-actions-live.mjs');
-    const world = ({ clubMay = false, agentMay = false, rake = 5, status = 403 } = {}) => {
+    const world = ({ clubMay = false, agentMay = false, rake = 5, status = 403, outstanding = [] } = {}) => {
         const called = [];
         const rows = { unions: [{ id: 'u', owner_id: 'union-owner', union_clubs: [{ club_id: 'c', clubs: { owner_id: 'club-owner' } }] }],
             settlement_invoices: [{ id: 'bill', club_id: 'c', source_credit_invoice_id: 'credit' }], credit_invoices: [{ agent_id: 'agent' }], agents: [{ user_id: 'agent-user' }] };
@@ -95,13 +95,16 @@ test('the live check fails when a club or an agent could mark an invoice paid, a
             if (fn === 'fn_is_union_overseer') return { data: false };
             return { data: { invoices: [{ invoice_id: 'i', club_id: 'c', rake, win_loss: -1, rakeback: 1, owed: 2 }], statements: [{ rake: 1, win_loss: 0, rakeback_earned: 0, net_kept: 0 }] } }; },
         from: table => { const q = { then: (yes, no) => Promise.resolve({ data: rows[table], error: null }).then(yes, no) }; for (const k of ['select', 'not', 'eq', 'order', 'limit']) q[k] = () => q; return q; } };
-        return { called, checks: invoiceChecks({ admin, outsider: { id: 'x', token: 't' }, fetchImpl: async (url, o) => ({ status: o.headers.Authorization ? status : 401 }) }) };
+        return { called, checks: invoiceChecks({ admin, outsider: { id: 'x', token: 't' }, fetchImpl: async (url, o) => (o.headers.Authorization && o.body.includes('"outstanding"')
+            ? { status: 200, json: async () => ({ owed_to_club: outstanding, club_owes: [], recently_paid: [] }) } : { status: o.headers.Authorization ? status : 401 }) }) };
     };
     const good = world(); for (const [, run] of good.checks) await run();
     assert.deepEqual([...new Set(good.called)].sort(), ['fn_accounting_issuer_authority', 'fn_invoice_week_book', 'fn_is_union_overseer'], 'read only');
     await assert.rejects(world({ clubMay: true }).checks[0][1](), /a club can mark/);
     await assert.rejects(world({ agentMay: true }).checks[0][1](), /their own bill/);
     await assert.rejects(world({ rake: null }).checks[1][1](), /missing a number/);
+    assert.match(read('../scripts/ci/player-actions-live.mjs'), /const agentId = union\.owner_id;/, 'an outsider is refused another person, not themselves');
+    await assert.rejects(world({ outstanding: [{ id: 'i' }] }).checks[2][1](), /an outsider was shown/);
     await assert.rejects(world({ status: 200 }).checks[2][1](), /an outsider asking week_book got HTTP 200/);
 });
 
