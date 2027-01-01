@@ -75,8 +75,6 @@
 }
 
 .table th {
-  position: sticky;
-  top: 0;
   padding: 10px 8px;
   border-bottom: 1px solid rgba(138, 161, 172, .42);
   color: #aabcc4;

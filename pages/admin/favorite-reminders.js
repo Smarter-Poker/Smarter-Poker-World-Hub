@@ -181,7 +181,7 @@ export default function FavoriteRemindersPage() {
 
                             <h2 className={styles.heading}>Why Reminders Were Held</h2>
                             <p className={consoleStyles.secondary} style={{ fontSize: 13, marginTop: 8 }}>
-                                A Held Reminder Is A Player&apos;s Own Choice Or A Phone With No Device Enrolled. It Is Not A Failed Send.
+                                A Held Reminder Is A Choice The Player Made Or A Phone With No Device Enrolled. It Is Not A Failed Send.
                             </p>
                             <div className={consoleStyles.panel} style={{ marginTop: 12, overflow: 'hidden', padding: 0 }}>
                                 {summary.skipReasons.length === 0 && (
