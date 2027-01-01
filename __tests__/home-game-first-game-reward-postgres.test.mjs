@@ -9,6 +9,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const FILE = join(resolve(import.meta.dirname, '..'), 'supabase/migrations/20270101042000_a_host_is_paid_once_for_a_real_first_game.sql');
+const LOCKS = FILE.replace('20270101042000_a_host_is_paid_once_for_a_real_first_game', '20270101044500_a_host_reward_run_stops_on_a_lock');
 const tool = (name) => [process.env.PG17_BINDIR && join(process.env.PG17_BINDIR, name), join('/opt/homebrew/opt/postgresql@17/bin', name), join('/usr/lib/postgresql/17/bin', name)].filter(Boolean).find(existsSync);
 let dir, port, env; let n = 0;
 const next = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
@@ -43,17 +44,18 @@ describe('first game reward', () => {
       CREATE TABLE commander_home_rsvps(game_id uuid, user_id uuid, response text, checked_in_at timestamptz, flaked boolean);
       CREATE TABLE diamond_transactions(user_id uuid, amount int, reference_id text UNIQUE);
       CREATE TABLE notifications(user_id uuid, type text, title text, message text, link text, action_url text, data jsonb, metadata jsonb);
-      CREATE TABLE refused(id uuid);
+      CREATE TABLE refused(id uuid); CREATE TABLE locked(id uuid);
       CREATE FUNCTION smarter_private.hg_is_fixture_group(p uuid) RETURNS boolean LANGUAGE sql AS 'SELECT fixture FROM public.commander_home_groups WHERE id=p';
       CREATE FUNCTION fn_ca_is_fixture_account(p uuid) RETURNS boolean LANGUAGE sql AS 'SELECT marked FROM public.profiles WHERE id=p';
       CREATE FUNCTION fn_ca_mint(p_asset text,p_destination text,p_target_id uuid,p_amount numeric,p_reason text,p_op_id text,p_class text DEFAULT 'admin') RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN
         IF EXISTS(SELECT 1 FROM public.refused WHERE id=p_target_id) THEN RETURN '{"ok":false,"reason":"frozen"}'; END IF;
+      IF EXISTS(SELECT 1 FROM public.locked WHERE id=p_target_id) THEN RAISE EXCEPTION USING ERRCODE='55P03'; END IF;
         IF p_asset<>'diamonds' OR p_destination<>'player' OR p_class<>'promotional' OR length(p_reason)<10 THEN RAISE EXCEPTION 'wrong mint call'; END IF;
         INSERT INTO public.diamond_transactions VALUES(p_target_id,p_amount,p_op_id); RETURN '{"ok":true,"replayed":false}'; END $$;`);
-    run(['-f', FILE]);
+    run(['-f', FILE]); run(['-f', LOCKS]);
   }, { timeout: 120000 });
   after(() => { try { execFileSync(tool('pg_ctl'), ['-D', join(dir, 'data'), '-m', 'immediate', 'stop'], { env, stdio: 'pipe' }); } finally { rmSync(dir, { recursive: true, force: true }); } });
-  beforeEach(() => sql('TRUNCATE auth.users,profiles,commander_home_groups,commander_home_games,commander_home_rsvps,diamond_transactions,notifications,refused'));
+  beforeEach(() => sql('TRUNCATE auth.users,profiles,commander_home_groups,commander_home_games,commander_home_rsvps,diamond_transactions,notifications,refused,locked'));
 
   test('a real first game pays exactly 500 once and tells the host, however many games follow', () => {
     const host = person(); game(host); game(host, { players: 8 });
@@ -79,6 +81,12 @@ describe('first game reward', () => {
     const host = person(); game(host); sql('ALTER TABLE notifications ADD CONSTRAINT no CHECK(false)');
     try { assert.equal(pay(), 0); assert.equal(paid(host), '0:0'); } finally { sql('ALTER TABLE notifications DROP CONSTRAINT no'); }
     assert.equal(pay(), 1); assert.equal(paid(host), '500:1');
+  });
+
+  test('a lock stops the run, pays nobody by half, and the next run pays everyone', () => {
+    const fine = person(), held = person(); game(fine); game(held); sql(`INSERT INTO locked VALUES('${held}')`);
+    assert.throws(pay, /55P03|lock/i); assert.equal(paid(fine), '0:0'); assert.equal(paid(held), '0:0');
+    sql('TRUNCATE locked'); assert.equal(pay(), 2); assert.equal(paid(fine), '500:1'); assert.equal(paid(held), '500:1');
   });
 
   test('only the server may call it', () => {
