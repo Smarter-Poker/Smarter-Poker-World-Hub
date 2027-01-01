@@ -157,3 +157,32 @@ export function milesToTown(from, city, state) {
 /** The states with a listed town inside the radius, so a nearby search reads only those. */
 export const statesWithin = (from, miles) => Object.keys(TOWNS)
   .filter((state) => Object.keys(TOWNS[state]).some((city) => milesToTown(from, city, state) <= miles));
+
+/** Miles between two towns of one state, or null when either is unknown. */
+export const milesBetweenTowns = (state, a, b) => {
+  const [lat, lng] = Object.hasOwn(TOWNS, state) && Object.hasOwn(TOWNS[state], a) ? TOWNS[state][a] : [];
+  return lat === undefined ? null : milesToTown({ lat, lng }, b, state);
+};
+
+/**
+ * Every town with a game a player can reach, and how many it has: [{ state, city, count }].
+ * Here and not in importServer.mjs: the sitemap builders also run where node: modules do not exist.
+ */
+export async function publicGameTowns(db, states = null, now = new Date()) {
+  const towns = new Map();
+  for (let start = 0, page; !page || page.length === HOME_GAME_DIRECTORY_PAGE_SIZE; start += HOME_GAME_DIRECTORY_PAGE_SIZE) {
+    let q = db.from('pnm_game_imports').select('id,state,city,pnm_game_sources!inner(enabled),pnm_game_contacts!inner(phone,email)')
+      .eq('status', 'published').eq('pnm_game_sources.enabled', true).gt('expires_at', now.toISOString())
+      .or('phone.not.is.null,email.not.is.null', { referencedTable: 'pnm_game_contacts' });
+    // in-list: bounded by the fifty states
+    if (states) q = q.in('state', states);
+    const { data, error } = await q.order('id').range(start, start + HOME_GAME_DIRECTORY_PAGE_SIZE - 1);
+    if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
+    page = data;
+    for (const { state, city } of page) {
+      const key = state + '|' + city;
+      towns.set(key, { state, city, count: (towns.get(key)?.count || 0) + 1 });
+    }
+  }
+  return [...towns.values()];
+}

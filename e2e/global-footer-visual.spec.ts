@@ -256,7 +256,11 @@ async function homeGameCityFooterSample(request: APIRequestContext): Promise<str
   expect(payload?.success).toBe(true);
   expect(Array.isArray(payload?.groups)).toBe(true);
   const listed = payload.groups.find((group: { slug?: string; city?: string; state?: string }) => group.slug && group.city && group.state);
-  return listed ? `/hub/home-games/in/${listed.state.toLowerCase()}/${cityTitleToSlug(listed.city)}` : null;
+  // A league night, a lodge game or a senior table makes a town page too.
+  const imported = await request.get('/api/public/home-games/imported?limit=1');
+  expect(imported.ok(), 'The Footer Home Game Sample Needs The Public Games').toBe(true);
+  const game = listed || (await imported.json()).listings[0];
+  return game ? `/hub/home-games/in/${game.state.toLowerCase()}/${cityTitleToSlug(game.city)}` : null;
 }
 
 // The watch page requires a verified catalog ID. A generic "sample" renders
