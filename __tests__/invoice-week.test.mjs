@@ -26,6 +26,13 @@ test('a document never delivered says Not Sent, one not read says so, and a read
     assert.equal(week.filterDocuments(week.weekDocuments(book))[0].sent_at, null, 'never sent comes first');
 });
 
+test('the biggest money nobody was sent comes first, and an agent with no play says so and comes last', () => {
+    const unsent = (name, rake, win_loss = 0) => statement({ name, rake, win_loss, sent_at: null });
+    const docs = [unsent('Quiet', 0), unsent('Small', 5), unsent('Big', 900), unsent('Loser', 0, -400), statement({ name: 'Sent', rake: 99999 })];
+    assert.deepEqual(week.filterDocuments(docs).map(d => d.name), ['Big', 'Loser', 'Small', 'Quiet', 'Sent']);
+    assert.equal(week.documentFigures(docs[0]), 'No Play This Week · 4 People');
+});
+
 test('the whole week is one file with every invoice and statement, and a name cannot run as a formula', () => {
     const doc = week.weekBookDocument(book);
     assert.deepEqual(doc.tables.map(t => t.rows.length), [1, 2]);
