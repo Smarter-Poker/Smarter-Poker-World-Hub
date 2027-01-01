@@ -21,8 +21,8 @@ const GAME_TYPES = ['NLH', 'PLO', 'Mixed', 'Omaha Hi-Lo', 'Stud'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CADENCE = {
     earliest: ['Earliest Eligible', 'Next 24 Hours · First Eligible Match · At Most Once Per 24 Hours'],
-    daily: ['Daily', 'Next 24 Hours · From 8 AM · At Most Once Per 24 Hours'],
-    weekly: ['Weekly', 'Next 7 Days · From 8 AM · At Most Once Per 7 Days'],
+    daily: ['Daily', 'Biggest Guarantee In The Next 24 Hours · From 8 AM · At Most Once Per 24 Hours'],
+    weekly: ['Weekly', 'Biggest Guarantee In The Next 7 Days · From 8 AM · At Most Once Per 7 Days'],
 };
 const STORAGE_KEY = 'poker-tournament-alert-prefs';
 const SYNC_DEBOUNCE_MS = 400;
