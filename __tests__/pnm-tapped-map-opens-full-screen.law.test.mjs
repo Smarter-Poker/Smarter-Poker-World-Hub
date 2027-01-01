@@ -92,6 +92,11 @@ test('the room card has one row of actions, a small close mark and a full-frame 
   assert.match(css, /\.pnm-map-coverage--overlay:not\(:has\(button\)\) \{\s*width: auto !important/);
 });
 
+test('on a phone the small map keeps nothing over its rooms that the full map already has', () => {
+  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'),
+    /data-map-tap-opens='true'\]\[data-map-fullscreen='false'\] :is\([^{]*\.leaflet-control-zoom[^{]*\{\s*display: none !important/);
+});
+
 test('on a phone the map never reopens at an old zoom, and its header clears the clock', () => {
   const map = read('src/components/poker-near-me/VenueMap.jsx');
   assert.match(map, /setCameraMoved, \{ restore: !isTouchMap\(\) \}/);

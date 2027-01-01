@@ -1133,10 +1133,10 @@ body.world-poker-near-me .pnm-map-surface__tap-hint {
     position: relative;
   }
 
-  /* The key, counts and app chooser are for the full map. On the small one they
-     covered a third of it. A readout that has something to press stays. */
+  /* The key, counts, app chooser and zoom are for the full map. On the small one they
+     covered a third of it, and zoom covered a room. A readout that has something to press stays. */
   body.world-poker-near-me .pnm-map-surface[data-map-tap-opens='true'][data-map-fullscreen='false'] :is(
-    .venue-map-legend, .map-pref-wrapper, .pnm-map-coverage:not(:has(button))
+    .venue-map-legend, .map-pref-wrapper, .leaflet-control-zoom, .pnm-map-coverage:not(:has(button))
   ) {
     display: none !important;
   }
