@@ -475,6 +475,10 @@ const staticPages = [
   { path: '/hub/trivia/survival-game', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/trivia/time-attack', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/trivia/mixed', priority: '0.7', changefreq: 'weekly' },
+  { path: '/hub/trivia/cash', priority: '0.7', changefreq: 'weekly' },
+  { path: '/hub/trivia/gto', priority: '0.7', changefreq: 'weekly' },
+  { path: '/hub/trivia/icm', priority: '0.7', changefreq: 'weekly' },
+  { path: '/hub/trivia/mtt', priority: '0.7', changefreq: 'weekly' },
   // /hub/trivia/pvp and /hub/trivia/tournaments ARE NOT HERE. Both sit
   // behind a server side release gate and redirect to /hub/trivia while it
   // is closed, so the sitemap was inviting a crawler to two 307s. They are

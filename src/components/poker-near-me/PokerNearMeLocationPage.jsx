@@ -390,7 +390,8 @@ export default function PokerNearMeLocationPage({
     venueCount: directoryCount,
     topVenues: venues,
     canonicalUrl: canonical,
-  }), [stateName, stateCode, city, directoryCount, venues, canonical]);
+    metro: metroPage,
+  }), [stateName, stateCode, city, directoryCount, venues, canonical, metroPage]);
 
   const geoRegion = stateCode ? `US-${String(stateCode).trim().toUpperCase()}` : null;
   const geoPlacename = city && (stateName || stateCode) ? `${city}, ${stateName || stateCode}` : stateName || stateCode || null;
