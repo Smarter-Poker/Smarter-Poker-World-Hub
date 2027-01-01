@@ -68,7 +68,10 @@ export default function SmarterMobileStickyCta() {
 
   const pathname = router?.pathname || '';
   const currentPath = String(router?.asPath || pathname || '/hub').split(/[?#]/, 1)[0];
-  const isEligible = !isGuestOfferCheckoutRoute(currentPath) &&  ELIGIBLE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  // A room page draws this offer as a button in its own action bar: two bars hid a sixth of
+  // the phone. It still takes its turn here, so the top bar gives way as on every page.
+  const inActionBar = pathname === '/hub/venues/[id]';
+  const isEligible = !isGuestOfferCheckoutRoute(currentPath) && ELIGIBLE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   useEffect(() => {
     if (typeof window === 'undefined' || !isEligible) return;
@@ -109,7 +112,7 @@ export default function SmarterMobileStickyCta() {
     return () => setGuestOfferReady('mobile-sticky', false);
   }, [wanted]);
 
-  const showing = wanted && active === 'mobile-sticky';
+  const showing = wanted && !inActionBar && active === 'mobile-sticky';
   // Room at the end of the page, so the last line is never under the bar.
   useEffect(() => {
     if (!showing || typeof document === 'undefined') return undefined;

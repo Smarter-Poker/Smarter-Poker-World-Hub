@@ -3498,6 +3498,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     </div>
                     <UsualDay hours={bravoLiveTables.usual_tables_by_hour} timeZone={venueZone} />
                     <p className="bravo-live-source">{USUAL_TABLES_NOTE}</p>
+                    {liveGames.length > 0 && (
+                      <p className="bravo-live-source" data-player-reports="true">
+                        {'Players Here Report: ' + liveGames.slice(0, 3).map(function (g) { return g.stakes + ' ' + formatGameType(g.game_type) + ', ' + (g.table_count || 1) + (g.table_count > 1 ? ' Tables' : ' Table') + ' (' + timeAgo(g.created_at) + ')'; }).join(' \u00b7 ')}
+                      </p>
+                    )}
+                    <button type="button" className="bravo-live-scroll-btn" data-testid="report-tables" style={{ margin: '0 16px 12px' }} onClick={function () { setReportError(''); setShowReportGame(true); openQuietSection('live-games-section'); }}>
+                      At The Room? Report The Tables
+                    </button>
                   </div>
                 )}
                 {live.spread.length > 0 && (
