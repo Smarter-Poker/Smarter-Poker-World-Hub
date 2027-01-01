@@ -54,6 +54,6 @@ test('a Facebook signup with no email has the chips reserved, so the page asks f
     assert.deepEqual([offer?.offerType, offer?.offerSource], ['chips25', 'facebook_welcome_default']);
     const page = read('pages/hub/verify-phone.js');
     assert.match(page, /const askForEmail = noEmailOnFile && !emailMasked;/);
-    assert.match(page, /\(editingEmailTypo \|\| askForEmail\) && \(/);
+    assert.match(page, /\{editingEmailTypo \|\| askForEmail \? \(/);
     assert.match(read('pages/api/sms/verify-otp.js'), /needsEmailAddress: true/);
 });

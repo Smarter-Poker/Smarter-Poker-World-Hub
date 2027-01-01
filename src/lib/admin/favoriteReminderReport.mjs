@@ -103,3 +103,23 @@ export async function handleFavoriteReminderReport(req, res, { db }) {
         return res.status(503).json({ error: 'The Favorite Reminder Report Is Unavailable. Please Try Again.' });
     }
 }
+
+const REASON_LABEL = {
+    mute_all: 'Muted Everything',
+    push_disabled: 'Push Switched Off',
+    type_disabled: 'Category Switched Off',
+    legacy_disabled: 'Category Switched Off',
+    quiet_hours: 'Quiet Hours',
+    daily_cap_reached: 'Daily Limit Reached',
+    no_subscription: 'No Device Enrolled',
+    too_stale_to_deliver: 'Too Old To Be Useful',
+    time_budget_exhausted: 'Deferred To Next Run',
+};
+
+/** "type_disabled:tournament_favorite" reads as its family; an unknown reason is shown as written, in title case. */
+export function reasonLabel(reason) {
+    const family = String(reason || '').split(':')[0];
+    if (REASON_LABEL[family]) return REASON_LABEL[family];
+    const words = family.split('_').filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1));
+    return words.join(' ') || 'Unknown';
+}
