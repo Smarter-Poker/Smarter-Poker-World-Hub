@@ -12,6 +12,7 @@
  * Answers { ok: true, messageId, sid, status } or { ok: false, error, ... }.
  */
 import { verifyRelayTicket, RELAY_PURPOSE_SMS } from '../../../src/lib/relayTicket.js';
+import { isProtectedOwnerPhone } from '../../../src/lib/sms/smsSafety.mjs';
 import secretKeyModule from '../../../src/lib/supabaseSecretKey.js';
 
 const { resolveSupabaseSecretKey } = secretKeyModule;
@@ -223,7 +224,6 @@ export function createCommanderSmsHandler({ fetchImpl, getSupabaseFn, env } = {}
             });
         }
 
-        const { isProtectedOwnerPhone } = await import('../../../src/lib/sms/ownerPhoneProtection.mjs');
         const isOwnerDestination = isProtectedOwnerPhone({
             phone: parsed.message.to,
             env: runtimeEnv,

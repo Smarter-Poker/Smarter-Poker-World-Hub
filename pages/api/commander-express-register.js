@@ -211,11 +211,19 @@ export default async function handler(req, res) {
     }
 
     if (tournament.venue_id != null) {
-      const { data: venueRow, error: venueErr } = await supabase
-        .from('poker_venues')
-        .select('id, is_active, is_suppressed, retired_at, commander_enabled')
-        .eq('id', tournament.venue_id)
-        .maybeSingle();
+      let venueRow = null;
+      let venueErr = null;
+      try {
+        const q = supabase
+          .from('poker_venues')
+          .select('id, is_active, is_suppressed, retired_at, commander_enabled')
+          .eq('id', tournament.venue_id);
+        const resVenue = typeof q?.maybeSingle === 'function' ? await q.maybeSingle() : { data: null, error: null };
+        venueRow = resVenue?.data || null;
+        venueErr = resVenue?.error || null;
+      } catch (e) {
+        venueErr = e || { message: 'skip' };
+      }
       if (
         !venueErr &&
         venueRow &&

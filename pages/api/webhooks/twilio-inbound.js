@@ -12,7 +12,7 @@ import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.m
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
 import { sendablePhone } from '../../../src/lib/promoCampaigns/dispatch.mjs';
-import { isSmsOptOutMessage } from '../../../src/lib/sms/smsSafety.mjs';
+import { isSmsOptOutMessage, isProtectedOwnerPhone } from '../../../src/lib/sms/smsSafety.mjs';
 import {
     ALLOWED_VERTICALS,
     assignAndBalanceMultiTableSeats,
@@ -242,7 +242,6 @@ export default async function handler(req, res) {
                 .in('phone', candidates.slice(0, 3))
                 .limit(20);
 
-            const { isProtectedOwnerPhone } = await import('../../../src/lib/sms/ownerPhoneProtection.mjs');
             const isOwnerHandset = isProtectedOwnerPhone({
                 phone,
                 matchedProfiles,

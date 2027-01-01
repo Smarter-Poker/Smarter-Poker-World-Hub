@@ -9,6 +9,7 @@ import {
     truncateSmsBody,
     isPermanentTwilioErrorCode,
     isSuppressibleTwilioErrorCode,
+    isProtectedOwnerPhone,
 } from '../sms/smsSafety.mjs';
 import { resendApiKey, resendFrom } from '../email/resendAccount.mjs';
 import { isVipCompensatedRefundReason } from '../store/vipCompensatedRefundReasons.mjs';
@@ -205,7 +206,6 @@ export async function filterSuppressedPhones(sb, candidatePhones, { chunkSize = 
 async function recordSyncRejectionReceipt(to, code, message, { sb = null } = {}) {
     if (!isSuppressibleTwilioErrorCode(code)) return;
     try {
-        const { isProtectedOwnerPhone } = await import('../sms/ownerPhoneProtection.mjs');
         const omitOwnerSuppressionPhone = isProtectedOwnerPhone({ phone: to, env: process.env });
         let client = sb;
         if (!client && !trim(process.env.SUPABASE_SERVICE_ROLE_KEY)) return;

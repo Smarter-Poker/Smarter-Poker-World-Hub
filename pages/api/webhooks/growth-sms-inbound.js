@@ -23,6 +23,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
+import { isProtectedOwnerPhone } from '../../../src/lib/sms/smsSafety.mjs';
 import {
   ALLOWED_VERTICALS,
   assignAndBalanceMultiTableSeats,
@@ -81,7 +82,6 @@ export async function mirrorCarrierSmsOptStateBestEffort(adm, { fromPhone, optin
       .in('phone', candidates.slice(0, 3))
       .limit(20);
     const profiles = !profErr && Array.isArray(matchedProfiles) ? matchedProfiles : [];
-    const { isProtectedOwnerPhone } = await import('../../../src/lib/sms/ownerPhoneProtection.mjs');
     const isOwnerHandset = isProtectedOwnerPhone({
       phone: fromPhone,
       matchedProfiles: profiles,

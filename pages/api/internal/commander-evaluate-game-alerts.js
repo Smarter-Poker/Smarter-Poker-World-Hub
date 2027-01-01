@@ -211,20 +211,29 @@ export default async function handler(req, res) {
     for (let i = 0; i < venueIds.length; i += 100) {
       const batch = venueIds.slice(i, i + 100);
       if (batch.length === 0) continue;
-      // in-list: bounded to 100 venues per batch
-      const { data: venueBatch, error: venueErr } = await Promise.resolve(
-        supabase
-          .from('poker_venues')
-          .select('id, is_active, is_suppressed, retired_at, commander_enabled')
-          .in('id', batch)
-          .limit(100)
-      ).catch(() => ({ data: null, error: { message: 'skip' } }));
+      let venueBatch = null;
+      let venueErr = null;
+      try {
+        // in-list: bounded to 100 venues per batch
+        const resVenues = await fetchAllAlertPages(
+          () =>
+            supabase
+              .from('poker_venues')
+              .select('id, is_active, is_suppressed, retired_at, commander_enabled')
+              .in('id', batch.slice(0, 100)),
+          { pageSize: 100, maxRows: 100 }
+        );
+        venueBatch = resVenues?.data;
+        venueErr = resVenues?.error;
+      } catch (e) {
+        venueErr = e || { message: 'skip' };
+      }
       if (venueErr || !Array.isArray(venueBatch)) {
         activeVenueIds.push(...batch);
       } else {
-        const byId = new Map(venueBatch.map((v) => [v.id, v]));
+        const byId = new Map(venueBatch.map((v) => [String(v.id), v]));
         for (const vid of batch) {
-          const v = byId.get(vid);
+          const v = byId.get(String(vid));
           if (
             !v ||
             (v.is_active !== false &&

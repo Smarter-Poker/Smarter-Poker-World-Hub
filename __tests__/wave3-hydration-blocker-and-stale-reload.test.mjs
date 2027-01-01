@@ -231,7 +231,7 @@ test('loadAutoInferredMetaAdMappings defaults hydrate=false so read-only /api/di
 });
 
 test('ownerPhoneProtection, OTP SMS receipt filtering, Club JAQK sandbox isolation, and auth gateway resilience contracts hold', async () => {
-  const { isProtectedOwnerPhone, OWNER_USER_ID, DEFAULT_OWNER_SMS_PHONE } = await import('../src/lib/sms/ownerPhoneProtection.mjs');
+  const { isProtectedOwnerPhone, OWNER_USER_ID, DEFAULT_OWNER_SMS_PHONE } = await import('../src/lib/sms/smsSafety.mjs');
   const { summarizeSmsOtpDelivery } = await import('../src/lib/acquisition/metaLeadPipelineSummary.mjs');
   const { fetchAuthWithDeadline } = await import('../src/lib/authFetchDeadline.js');
 

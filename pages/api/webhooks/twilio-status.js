@@ -16,7 +16,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { smsStatusCallbackUrl } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
-import { isProtectedOwnerPhone } from '../../../src/lib/sms/ownerPhoneProtection.mjs';
+import { isProtectedOwnerPhone } from '../../../src/lib/sms/smsSafety.mjs';
 
 // Twilio can report statuses out of order; never let an earlier one overwrite a final one.
 const FINAL = new Set(['delivered', 'undelivered', 'failed']);
