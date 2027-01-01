@@ -31,7 +31,7 @@ CREATE TABLE public.pnm_game_contacts (
  CHECK (phone IS NOT NULL OR email IS NOT NULL OR contact_url IS NOT NULL)
 );
 ALTER TABLE public.pnm_game_contacts ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.pnm_game_contacts FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.pnm_game_contacts FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.pnm_game_contacts TO service_role;
 CREATE POLICY pnm_service_only ON public.pnm_game_contacts FOR ALL TO service_role USING (true) WITH CHECK (true); -- public-ok: service_role only, no client grant
 DO $post$
