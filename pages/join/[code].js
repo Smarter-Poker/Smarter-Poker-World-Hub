@@ -13,33 +13,6 @@ import { bindSignupReferral, resolveSignupReferralCode, signupHrefForBinding } f
 import { normalizePlayerInviteCode, playerInviteSignupHref } from '../../src/lib/growth/playerInviteLink.mjs';
 import { recordFirstTouch } from '../../src/lib/acquisition/firstTouch.mjs';
 
-const GROWTH_TABLE_CODE_REDIRECT_RE = /^(?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{3,16}$/i;
-const SIX_CHAR_LIVE_CLOCK_CODE_RE = /^[A-Z0-9]{6}$/;
-
-async function isProvisionedLiveClockCode(upperCode) {
-    if (!SIX_CHAR_LIVE_CLOCK_CODE_RE.test(upperCode)) return false;
-    const hasServiceKey = Boolean(
-        process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
-    );
-    if (!hasServiceKey) return false;
-    try {
-        const { getServiceSupabase } = await import('../../src/lib/apiSupabase.js');
-        const adm = getServiceSupabase();
-        if (!adm || typeof adm.from !== 'function') return false;
-        const [clockRes, leadRes] = await Promise.all([
-            Promise.resolve(
-                adm.from('growth_live_clocks').select('table_code').eq('table_code', upperCode).maybeSingle()
-            ).catch(() => ({ data: null })),
-            Promise.resolve(
-                adm.from('growth_captured_leads').select('table_code').eq('table_code', upperCode).maybeSingle()
-            ).catch(() => ({ data: null })),
-        ]);
-        return Boolean(clockRes?.data?.table_code || leadRes?.data?.table_code);
-    } catch {
-        return false;
-    }
-}
-
 export async function getServerSideProps({ params, req, res }) {
     res.setHeader('Cache-Control', 'private, no-store');
     const rawParam = Array.isArray(params?.code) ? params.code[0] : params?.code;
@@ -62,10 +35,35 @@ export async function getServerSideProps({ params, req, res }) {
         }
     }
 
+    const growthTableCodeRe = /^(?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{3,16}$/i;
+    const sixCharClockRe = /^[A-Z0-9]{6}$/;
+    let shouldRedirectToTableScan = growthTableCodeRe.test(upperCode);
     if (
-        GROWTH_TABLE_CODE_REDIRECT_RE.test(upperCode) ||
-        (await isProvisionedLiveClockCode(upperCode))
+        !shouldRedirectToTableScan &&
+        sixCharClockRe.test(upperCode) &&
+        typeof process !== 'undefined' &&
+        Boolean(process?.env?.SUPABASE_SECRET_KEY || process?.env?.SUPABASE_SERVICE_ROLE_KEY)
     ) {
+        try {
+            const { getServiceSupabase } = await import('../../src/lib/apiSupabase.js');
+            const adm = getServiceSupabase();
+            if (adm && typeof adm.from === 'function') {
+                const [clockRes, leadRes] = await Promise.all([
+                    Promise.resolve(
+                        adm.from('growth_live_clocks').select('table_code').eq('table_code', upperCode).maybeSingle()
+                    ).catch(() => ({ data: null })),
+                    Promise.resolve(
+                        adm.from('growth_captured_leads').select('table_code').eq('table_code', upperCode).maybeSingle()
+                    ).catch(() => ({ data: null })),
+                ]);
+                shouldRedirectToTableScan = Boolean(clockRes?.data?.table_code || leadRes?.data?.table_code);
+            }
+        } catch {
+            shouldRedirectToTableScan = false;
+        }
+    }
+
+    if (shouldRedirectToTableScan) {
         return {
             redirect: {
                 destination: `/table-scan/${encodeURIComponent(upperCode)}`,
