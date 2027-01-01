@@ -391,3 +391,16 @@ for (const [rel, patcher] of [
     console.log(`   ⚠️ ${path.basename(rel)} not found, skipping patch 9.`);
   }
 }
+
+// MEASUREMENT: start the file trace after the static workers have exited.
+{
+  const fsx = require('fs'); const px = require('path').join(__dirname, '../node_modules/next/dist/build/index.js');
+  let b = fsx.readFileSync(px, 'utf8');
+  const rep = (a, c) => { if (b.split(a).length !== 2) throw new Error('anchor ' + a.slice(0, 60)); b = b.replace(a, () => c); };
+  if (!b.includes('startBuildTraces')) {
+    rep('let buildTracesPromise = undefined;', 'let buildTracesPromise = undefined; let startBuildTraces;');
+    rep("!buildTracesPromise) {\n                buildTracesPromise = nextBuildSpan", "!buildTracesPromise) {\n                startBuildTraces = ()=>nextBuildSpan");
+    rep('const analysisEnd = process.hrtime(analysisBegin);', 'if (startBuildTraces) { buildTracesStart = process.hrtime(); buildTracesPromise = startBuildTraces(); }\n            const analysisEnd = process.hrtime(analysisBegin);');
+    fsx.writeFileSync(px, b); console.log('file trace starts after static workers');
+  }
+}
