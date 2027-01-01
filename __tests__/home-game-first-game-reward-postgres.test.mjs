@@ -27,32 +27,32 @@ function game(host, { players = 4, phone = true, checked = true, response = 'yes
   return e;
 }
 
-before(async () => {
-  assert.ok(tool('initdb'), 'PostgreSQL 17 is required');
-  dir = mkdtempSync(join(scratchRoot(), 'hg-reward-')); env = postgresEnv();
-  port = await new Promise((done, reject) => { const s = net.createServer(); s.once('error', reject); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => done(p)); }); });
-  execFileSync(tool('initdb'), ['-D', join(dir, 'data'), '-U', 'postgres', '-A', 'trust', '--no-locale', '-E', 'UTF8'], { env, stdio: 'pipe' });
-  execFileSync(tool('pg_ctl'), ['-D', join(dir, 'data'), '-w', '-o', `-F -p ${port} -h 127.0.0.1 -k ${dir}`, '-l', join(dir, 'log'), 'start'], { env, stdio: 'pipe' });
-  sql(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA auth; CREATE SCHEMA smarter_private;
-    CREATE TABLE auth.users(id uuid PRIMARY KEY, deleted_at timestamptz, banned_until timestamptz);
-    CREATE TABLE profiles(id uuid PRIMARY KEY, phone_verified boolean, diamonds int, marked boolean);
-    CREATE TABLE commander_home_groups(id uuid PRIMARY KEY, timezone text, fixture boolean);
-    CREATE TABLE commander_home_games(id uuid PRIMARY KEY, group_id uuid, host_id uuid, status text, scheduled_date date, start_time time, timezone text);
-    CREATE TABLE commander_home_rsvps(game_id uuid, user_id uuid, response text, checked_in_at timestamptz, flaked boolean);
-    CREATE TABLE diamond_transactions(user_id uuid, amount int, reference_id text UNIQUE);
-    CREATE TABLE notifications(user_id uuid, type text, title text, message text, link text, action_url text, data jsonb, metadata jsonb);
-    CREATE TABLE refused(id uuid);
-    CREATE FUNCTION smarter_private.hg_is_fixture_group(p uuid) RETURNS boolean LANGUAGE sql AS 'SELECT fixture FROM public.commander_home_groups WHERE id=p';
-    CREATE FUNCTION fn_ca_is_fixture_account(p uuid) RETURNS boolean LANGUAGE sql AS 'SELECT marked FROM public.profiles WHERE id=p';
-    CREATE FUNCTION fn_ca_mint(p_asset text,p_destination text,p_target_id uuid,p_amount numeric,p_reason text,p_op_id text,p_class text DEFAULT 'admin') RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN
-      IF EXISTS(SELECT 1 FROM public.refused WHERE id=p_target_id) THEN RETURN '{"ok":false,"reason":"frozen"}'; END IF;
-      IF p_asset<>'diamonds' OR p_destination<>'player' OR p_class<>'promotional' OR length(p_reason)<10 THEN RAISE EXCEPTION 'wrong mint call'; END IF;
-      INSERT INTO public.diamond_transactions VALUES(p_target_id,p_amount,p_op_id); RETURN '{"ok":true,"replayed":false}'; END $$;`);
-  run(['-f', FILE]);
-}, { timeout: 120000 });
-after(() => { try { execFileSync(tool('pg_ctl'), ['-D', join(dir, 'data'), '-m', 'immediate', 'stop'], { env, stdio: 'pipe' }); } finally { rmSync(dir, { recursive: true, force: true }); } });
-// Kept inside a describe: a bare hook would also run around other files' tests.
+// Kept inside a describe: a bare hook runs around every other file's tests in the shared run.
 describe('first game reward', () => {
+  before(async () => {
+    assert.ok(tool('initdb'), 'PostgreSQL 17 is required');
+    dir = mkdtempSync(join(scratchRoot(), 'hg-reward-')); env = postgresEnv();
+    port = await new Promise((done, reject) => { const s = net.createServer(); s.once('error', reject); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => done(p)); }); });
+    execFileSync(tool('initdb'), ['-D', join(dir, 'data'), '-U', 'postgres', '-A', 'trust', '--no-locale', '-E', 'UTF8'], { env, stdio: 'pipe' });
+    execFileSync(tool('pg_ctl'), ['-D', join(dir, 'data'), '-w', '-o', `-F -p ${port} -h 127.0.0.1 -k ${dir}`, '-l', join(dir, 'log'), 'start'], { env, stdio: 'pipe' });
+    sql(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA auth; CREATE SCHEMA smarter_private;
+      CREATE TABLE auth.users(id uuid PRIMARY KEY, deleted_at timestamptz, banned_until timestamptz);
+      CREATE TABLE profiles(id uuid PRIMARY KEY, phone_verified boolean, diamonds int, marked boolean);
+      CREATE TABLE commander_home_groups(id uuid PRIMARY KEY, timezone text, fixture boolean);
+      CREATE TABLE commander_home_games(id uuid PRIMARY KEY, group_id uuid, host_id uuid, status text, scheduled_date date, start_time time, timezone text);
+      CREATE TABLE commander_home_rsvps(game_id uuid, user_id uuid, response text, checked_in_at timestamptz, flaked boolean);
+      CREATE TABLE diamond_transactions(user_id uuid, amount int, reference_id text UNIQUE);
+      CREATE TABLE notifications(user_id uuid, type text, title text, message text, link text, action_url text, data jsonb, metadata jsonb);
+      CREATE TABLE refused(id uuid);
+      CREATE FUNCTION smarter_private.hg_is_fixture_group(p uuid) RETURNS boolean LANGUAGE sql AS 'SELECT fixture FROM public.commander_home_groups WHERE id=p';
+      CREATE FUNCTION fn_ca_is_fixture_account(p uuid) RETURNS boolean LANGUAGE sql AS 'SELECT marked FROM public.profiles WHERE id=p';
+      CREATE FUNCTION fn_ca_mint(p_asset text,p_destination text,p_target_id uuid,p_amount numeric,p_reason text,p_op_id text,p_class text DEFAULT 'admin') RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN
+        IF EXISTS(SELECT 1 FROM public.refused WHERE id=p_target_id) THEN RETURN '{"ok":false,"reason":"frozen"}'; END IF;
+        IF p_asset<>'diamonds' OR p_destination<>'player' OR p_class<>'promotional' OR length(p_reason)<10 THEN RAISE EXCEPTION 'wrong mint call'; END IF;
+        INSERT INTO public.diamond_transactions VALUES(p_target_id,p_amount,p_op_id); RETURN '{"ok":true,"replayed":false}'; END $$;`);
+    run(['-f', FILE]);
+  }, { timeout: 120000 });
+  after(() => { try { execFileSync(tool('pg_ctl'), ['-D', join(dir, 'data'), '-m', 'immediate', 'stop'], { env, stdio: 'pipe' }); } finally { rmSync(dir, { recursive: true, force: true }); } });
   beforeEach(() => sql('TRUNCATE auth.users,profiles,commander_home_groups,commander_home_games,commander_home_rsvps,diamond_transactions,notifications,refused'));
 
   test('a real first game pays exactly 500 once and tells the host, however many games follow', () => {
