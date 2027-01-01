@@ -32,6 +32,7 @@ import { esc } from '../../../src/lib/dailyDigest/render.mjs';
 import { watchHetznerSilence } from '../../../src/lib/ops/hetznerSilence.mjs';
 import { messageOwner } from '../../../src/lib/ops/ownerMessenger.mjs';
 import { watchTextChannel } from '../../../src/lib/ops/textChannel.mjs';
+import { watchPokerNearMe } from '../../../src/lib/ops/pokerNearMeWatch.mjs';
 import { watchScheduledJobs } from '../../../src/lib/ops/scheduledJobWatch.mjs';
 import { watchCommanderSaves } from '../../../src/lib/ops/commanderSaveWatch.mjs';
 import commanderEvaluateGameAlerts from '../internal/commander-evaluate-game-alerts';
@@ -162,6 +163,10 @@ async function handler(req, res) {
     let jobs;
     try { jobs = await watchScheduledJobs(sb); } catch (err) { jobs = { error: err?.message || String(err) }; }
 
+    // Every quarter hour: does Poker Near Me still answer with rooms, tables and tournaments?
+    let pokerNearMe;
+    try { pokerNearMe = await watchPokerNearMe(sb); } catch (err) { pokerNearMe = { error: err?.message || String(err) }; }
+
     let commanderSaves;
     try { commanderSaves = await watchCommanderSaves(sb); } catch (err) { commanderSaves = { error: err?.message || String(err) }; }
 
@@ -190,8 +195,8 @@ async function handler(req, res) {
 
     // A page that did not go out is a failed run: on 2026-12-18 a drill found
     // the text account had been closed for twelve days and nothing had said so.
-    const ok = !hetzner.error && !texts.error && !jobs.error && !commanderSaves.error && !magazine.error && results.every((r) => r.errors.length === 0);
-    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, jobs, commanderSaves, commanderGameAlerts, magazine, triviaFailover });
+    const ok = !hetzner.error && !texts.error && !jobs.error && !commanderSaves.error && !magazine.error && !pokerNearMe.error && results.every((r) => r.errors.length === 0);
+    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, jobs, pokerNearMe, commanderSaves, commanderGameAlerts, magazine, triviaFailover });
 }
 
 export default withCronHealth('critical-pager', handler);

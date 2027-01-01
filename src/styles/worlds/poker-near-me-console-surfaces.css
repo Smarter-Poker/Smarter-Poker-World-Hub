@@ -375,6 +375,12 @@ body.world-poker-near-me :is(.load-more-btn, .pnm-empty-state button, .empty-sta
     font-size: 11px !important;
   }
 
+  /* Four days, then three, each row full: no day is left alone, and every day is a full 44px touch target. */
+  body.world-poker-near-me .day-selector .day-btn {
+    flex: 1 1 calc(25% - 3px);
+    width: auto;
+  }
+
   body.world-poker-near-me .daily-filter-input,
   body.world-poker-near-me :is(.pnm-filter-select, .sort-select) {
     width: calc(50% - 12px);

@@ -1,3 +1,4 @@
+import { scheduleCountLine } from '../src/lib/poker-near-me/dailyTournamentData.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -29,6 +30,7 @@ function dailyHydrationFixture() {
     'swr': (key) => { keys.push(key); return { isLoading: true, mutate() {} }; },
     'lucide-react': { Calendar: chrome, X: chrome, ChevronLeft: chrome, ChevronRight: chrome },
     '../../src/lib/poker-near-me/scheduleTemporal.mjs': { sourceVerificationTime: () => null },
+    '../../src/lib/poker-near-me/dailyTournamentData.mjs': { scheduleCountLine },
     '../../src/lib/poker-near-me/scheduleIntelligence.mjs': { detectHolidayScheduleWarning: () => null },
     '../../src/lib/poker-near-me/offlineCache': { isBrowserOffline: () => false, getSavedOfflineState: () => null, listSavedOfflineStates: () => [], etagFetchJson: async () => null },
     '../../src/components/poker-near-me/TournamentTogether': { GoingButton: () => null, ShareTournamentButton: () => null },
@@ -37,6 +39,7 @@ function dailyHydrationFixture() {
     '../../src/lib/poker-near-me/tournamentValue.mjs': { parseTimeToMinutes: () => 0, describeLateRegWindow: () => null, gradeTournamentStructure: () => null },
     '../../src/hooks/useDistanceUnit': () => 'mi',
     '../../src/lib/poker-near-me/constants.mjs': { formatRadiusOption: (m) => `${m} Mi` },
+    '../../src/lib/poker-near-me/worthTheDrive.mjs': { driveFrom: () => null, rankByDrive: (rows) => rows },
     '../../src/lib/poker-near-me/smartSearch.mjs': { parseSmartDiscoveryQuery: () => null },
     '../../src/lib/poker-near-me/tournamentIntelligence.mjs': { formatRoomTimezoneAbbr: () => '', buildBankrollSessionHandoffUrl: () => '/hub/bankroll-manager?view=log-session' },
     '../../src/lib/venueCount.mjs': venueCount,

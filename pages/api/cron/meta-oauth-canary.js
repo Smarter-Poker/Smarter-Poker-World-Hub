@@ -13,8 +13,11 @@
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
-import { runMetaOAuthCanary } from '../../../src/lib/meta/oauthCanary.mjs';
+import { runConfirmedMetaOAuthCanary } from '../../../src/lib/meta/oauthCanary.mjs';
 import { alertEventKey, openFiringAlertIdsBySource, recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs';
+
+// A failed sign-in is tried twice in one run.
+export const config = { maxDuration: 120 };
 
 const PROBE_NAME = 'meta-oauth-canary';
 const WATCHER_SILENCE_MS = 6 * 60 * 60 * 1000;
@@ -37,7 +40,7 @@ async function handler(req, res) {
   }
 
   const probeInviteCode = (process.env.META_CANARY_INVITE_CODE || 'ZG9YGMZ').trim();
-  const report = await runMetaOAuthCanary({ probeInviteCode });
+  const report = await runConfirmedMetaOAuthCanary({ probeInviteCode });
   const supabase = getMetaServiceSupabase();
 
   // Cloud failover watchdog: verify the Mac Studio Lead Watcher has talked to
@@ -101,6 +104,7 @@ async function handler(req, res) {
           payload: {
             ...(report.ok ? {} : { problem_key: `${PROBE_NAME}:${report.failures[0] || 'failed'}`.slice(0, 400) }),
             failures: report.failures,
+            ...(report.signInFailuresInARow ? { failures_in_a_row: report.signInFailuresInARow } : {}),
             warnings: report.warnings,
             graphApiVersion: report.graphApiVersion,
             checks: report.checks,

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import dns from 'node:dns';
 import { readFileSync } from 'node:fs';
 import { refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
+import { readLeagueFeed } from '../src/lib/home-games/collectorSource.mjs';
 import { collectionRules } from '../src/lib/home-games/robotsRules.mjs';
 import { discoveryDown, refreshDueSources } from '../src/lib/home-games/collectorSchedule.mjs';
 import https from 'node:https';
@@ -133,7 +134,7 @@ test('daily Poker Near Me job reserves enabled rows once, advances past errors a
   // 2026-12-30: this pinned 503 for any failed source, so one small website
   // being down marked the whole daily venue refresh failed. A failed source is
   // shown to staff on the discovery board; the job fails when nothing worked.
-  assert.match(route, /const down = discoveryDown\(discovery\)[^;]*;\s*return res.status\(down \? 503 : 200\)/);
+  assert.match(route, /const down = discoveryDown\(discovery\)[^;]*Boolean\(broken\);\s*return res.status\(down \? 503 : 200\)/);
   assert.match(route, /catch \{\s*return res.status\(503\).json\(\{ ok: false, ...result, error: 'Discovery registry unavailable'/);
   assert.equal(discoveryDown({ refreshed: 1, failed: 11, skipped: 0 }), false);
   assert.equal(discoveryDown({ refreshed: 0, failed: 2, skipped: 1 }), true);
@@ -315,7 +316,7 @@ function website(t, robots) {
     const rules = url.endsWith('/robots.txt');
     if (rules && state.robots.down) return { once(event, done) { queueMicrotask(done); return this; } };
     const res = Object.assign(Readable.from(rules && !state.robots.body ? [] : [Buffer.from(rules ? state.robots.body : JSON.stringify(base))]),
-      { statusCode: rules ? state.robots.status || 200 : 200, complete: true, headers: { 'content-type': rules ? 'text/plain' : 'application/json' } });
+      { statusCode: rules ? state.robots.status || 200 : 200, complete: true, headers: { 'content-type': rules ? state.robots.type || 'text/plain' : 'application/json' } });
     next(res);
     return res;
   });
@@ -371,6 +372,18 @@ test('robots rules that cannot be read skip one run only, and a missing or empty
     state.robots = robots;
     assert.equal((await collectHomeGames(source)).games.length, 1);
   }
+});
+
+test('a league that answers its rules address with its home page has no rules, unless the page stops visitors', async t => {
+  const { state } = website(t, { body: '<html><title>World Tavern Poker</title></html>', type: 'text/html' });
+  assert.deepEqual(JSON.parse(await readLeagueFeed(source.url, 'json')), base);
+  await assert.rejects(collectHomeGames(source), /Rules Unavailable/, 'any other website with such an answer is left alone');
+  for (const body of ['<title>Just a moment</title> Verifying you are human', '<p>Checking your browser', '<h1>Access Denied</h1>']) {
+    state.robots = { body, type: 'text/html' };
+    await assert.rejects(readLeagueFeed(source.url, 'json'), /Rules Unavailable/, body);
+  }
+  state.robots = { body: 'User-agent: *\nDisallow: /events' };
+  await assert.rejects(readLeagueFeed(source.url, 'json'), /Disallows Collection/, 'a league that says no is not read');
 });
 
 test('one run asks each website for its rules once and spaces out its pages as asked', async t => {

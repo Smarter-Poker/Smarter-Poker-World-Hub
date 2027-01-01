@@ -15,6 +15,7 @@ import {
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     MAGAZINE_TOC_GROUPS,
+    commissionedCoverPath,
     formatChipsOnly,
     isMagazineFallbackImageUrl,
     isValidIssuePeriod,
@@ -422,7 +423,9 @@ function isOptimizableLocalPath(url) {
  * shown as the page itself shows it.
  */
 function magazineThumbUrl(raw) {
-    const url = usableImageUrl(raw);
+    const usable = usableImageUrl(raw);
+    // A picked cover is saved with its full smarter.poker address; the optimizer wants the site path.
+    const url = commissionedCoverPath(usable) || usable;
     if (!url) return '';
     if (url.startsWith('/_next/image?')) {
         const inner = new URLSearchParams(url.slice('/_next/image?'.length)).get('url') || '';

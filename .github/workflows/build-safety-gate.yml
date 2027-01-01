@@ -553,7 +553,7 @@ jobs:
           __tests__/home-game-host-tools.test.mjs
           __tests__/home-game-reputation.test.mjs
           __tests__/home-game-trust-for-players.test.mjs
-          __tests__/home-game-listing-is-truthful.law.test.mjs
+          __tests__/home-game-listing-is-truthful.law.test.mjs __tests__/no-link-to-a-town-with-no-home-game.law.test.mjs
           __tests__/home-game-verified-host.test.mjs
           __tests__/home-game-safety.test.mjs
           __tests__/home-game-seat-claim.test.mjs
@@ -662,6 +662,7 @@ jobs:
         run: >-
           node --experimental-vm-modules --test
           __tests__/messenger-dock.test.mjs
+          __tests__/messenger-chips-in-every-club.test.mjs
           __tests__/messenger-mobile-official-readability.law.test.mjs
           __tests__/join-notice-push-actions.test.mjs
           __tests__/join-notice-view.test.mjs
@@ -956,6 +957,8 @@ jobs:
           node scripts/ci/check-migration-column-safety.mjs --base "$BASE_REF"
           # A dropped function must be proved uncalled (Commander checkouts, 2026-12-23).
           node scripts/ci/check-dropped-function-callers.mjs --base "$BASE_REF"
+          # A picture the live site still uses is not deleted under an open app (2027-01-01).
+          node scripts/ci/check-open-app-pictures.mjs --base "$BASE_REF"
 
       # CHECK 31 (security sweep, 2026-12-10): the manual sweeps of that night
       # made permanent. 31a scans every commit this pull request adds with a
@@ -2192,6 +2195,7 @@ jobs:
             __tests__/torox-uses-the-same-publication-path.law.test.mjs \
             __tests__/offer-quality-and-real-value.law.test.mjs \
             __tests__/micro-task-list-stays-true.law.test.mjs \
+            __tests__/a-partner-feed-that-fails-says-why.law.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
             __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \
             __tests__/the-faq-answers-its-own-questions.law.test.mjs \
@@ -2320,6 +2324,10 @@ jobs:
         # Alert 459468: questions that had just arrived were reported as waiting 48 h.
         run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
 
+      - name: Poker Near Me Plans Follow A Moved Tournament And A Held Review Waits
+        # Both proofs were in the tree and no check named them.
+        run: node --test __tests__/pnm-moved-tournaments-postgres.test.mjs __tests__/a-held-room-review-waits-postgres.test.mjs __tests__/a-guarantee-in-the-name-is-saved-postgres.test.mjs
+
       # Run all 39 isolated disposable PostgreSQL 17 suites with bounded
       # concurrency (4 workers) so Pre-Deploy Safety Checks finishes in ~2-3m
       # instead of ~8m45s sequentially. Every suite keeps its own isolated
@@ -2366,7 +2374,7 @@ jobs:
             env:
               PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
             run: |
-              node --test __tests__/offerwall-payout-safety-postgres.test.mjs __tests__/offerwall-pays-a-transaction-once-postgres.test.mjs __tests__/micro-task-reminders-postgres.test.mjs
+              node --test __tests__/offerwall-payout-safety-postgres.test.mjs __tests__/offerwall-pays-a-transaction-once-postgres.test.mjs __tests__/micro-task-reminders-postgres.test.mjs __tests__/a-reversal-never-leaves-its-pack-counting.law.test.mjs __tests__/the-retired-buy-in-names-what-replaced-it.law.test.mjs __tests__/a-union-refusal-says-what-to-empty.law.test.mjs
               node --experimental-vm-modules --test __tests__/every-partner-practice-run.law.test.mjs __tests__/micro-tasks-money-audit.law.test.mjs
 
           - name: Promotional Message Limits PostgreSQL 17
@@ -2520,7 +2528,7 @@ jobs:
             env:
               PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
               TMPDIR: ${{ runner.temp }}
-            run: node --test __tests__/pnm-player-planning-postgres.test.mjs __tests__/pnm-tournament-digests-postgres.test.mjs __tests__/pnm-tournament-reminders-postgres.test.mjs
+            run: node --test __tests__/pnm-player-planning-postgres.test.mjs __tests__/pnm-room-week-postgres.test.mjs __tests__/pnm-tournament-digests-postgres.test.mjs __tests__/pnm-tournament-reminders-postgres.test.mjs
 
           - name: Social Horse Real Name PostgreSQL 17 Contract
             env:
@@ -2886,11 +2894,17 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
-        # Measure process-tree PSS/RSS and refuse builds exceeding 6,000 MB PSS
-        # / 6,200 MB RSS before merge (Vercel's Standard Build Machine OOM-kills
+        # Measure process-tree PSS/RSS and refuse builds exceeding 5,200 MB PSS
+        # / 5,400 MB RSS before merge (Vercel's Standard Build Machine OOM-kills
         # at 8,192 MB; tightened from 7,000 MB after 3x Dec 15 2026 warm-cache
         # OOM SIGKILLs when CI PSS reached 5,543 MB with a 5,424 MB client worker).
-        run: python3 scripts/ci/measure-build-memory.py --label vercel-parity --out /tmp/build-memory --max-pss-mb 6000 --max-rss-mb 6200 -- npm run build:vercel
+        # The compile phase has its own ceiling (2027-01-01): builds that kept
+        # the browser compiler's cache peaked at 5,212 to 5,543 MB there, and
+        # without it at 4,525 MB.
+        # The whole build has the same ceiling since the file trace waits for the
+        # static workers (2027-01-01): every build that ran them together peaked
+        # at 5,260 to 5,635 MB, and one that does not at 4,315 MB.
+        run: python3 scripts/ci/measure-build-memory.py --label vercel-parity --out /tmp/build-memory --max-pss-mb 5200 --max-rss-mb 5400 --max-compile-pss-mb 5200 -- npm run build:vercel
 
   # ═══════════════════════════════════════════════════════════════════
   # VERCEL DEPLOY RETRY — Automatically re-triggers any Vercel deploy

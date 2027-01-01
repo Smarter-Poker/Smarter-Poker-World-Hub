@@ -39,6 +39,11 @@ on:
         type: choice
         default: none
         options: [none, rematch, best_of_three, best_of_five, sudden_death, restored_sudden_death, restored_best_of_three, restored_best_of_five, restored_rematch, review_latest]
+      update_pnm_pictures:
+        description: 'Redraw the approved Poker Near Me pictures and upload them (after an approved change)'
+        required: false
+        type: boolean
+        default: false
       update_world_menu_references:
         description: Regenerate The World Menu Reference Images (uploads world-menu-references)
         type: boolean
@@ -1377,6 +1382,30 @@ jobs:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # The same pages against approved pictures (e2e/pnm-pictures.spec.ts). One shard is enough.
+      - name: Compare Poker Near Me with its approved pictures
+        timeout-minutes: 6
+        if: ${{ !cancelled() && matrix.shard == 1 && steps.production_server_ready.outcome == 'success' }}
+        run: |
+          if [ "$UPDATE_PNM_PICTURES" = "true" ]; then
+            npx playwright test e2e/pnm-pictures.spec.ts --project=pnm-pictures --workers=1 --update-snapshots=all
+          fi
+          npx playwright test e2e/pnm-pictures.spec.ts --project=pnm-pictures --workers=1
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          UPDATE_PNM_PICTURES: ${{ github.event_name == 'workflow_dispatch' && inputs.update_pnm_pictures }}
+
+      - name: Upload redrawn Poker Near Me pictures
+        timeout-minutes: 3
+        if: ${{ !cancelled() && matrix.shard == 1 && github.event_name == 'workflow_dispatch' && inputs.update_pnm_pictures }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pnm-pictures
+          path: e2e/pnm-pictures.spec.ts-snapshots/
+          retention-days: 14
 
       - *stop-server
 

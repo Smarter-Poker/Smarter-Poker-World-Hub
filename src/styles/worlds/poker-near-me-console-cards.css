@@ -750,6 +750,11 @@
   white-space: nowrap;
 }
 
+/* Posted hours can be a sentence; it wraps inside the card. */
+.pnm-console-card .vc3-hours-compact {
+  white-space: normal;
+}
+
 .pnm-console-card .vc3-open-pill {
   all: unset;
   display: inline-flex;

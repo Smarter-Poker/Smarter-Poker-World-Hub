@@ -2,10 +2,20 @@
  * Pure pieces of the /api/poker/venues list answer, kept here so they can be
  * tested without the route (2026-11-30).
  */
+import { parseTimeToMinutes } from './tournamentValue.mjs';
 import { hasPublishedTournamentDate } from './publishedTournamentDate.mjs';
 
 export function matchesScheduleDay(row, { date }) {
   return hasPublishedTournamentDate(row) && row.event_date === date;
+}
+
+/**
+ * A room's tournaments on one date, in starting order, each once. A card that matched the
+ * weekday alone listed four Saturdays as one (2027-01-01).
+ */
+export function scheduleOn(rows, date) {
+  const at = (row) => parseTimeToMinutes(row.start_time) ?? 1440;
+  return uniqueScheduleEntries((rows || []).filter((row) => matchesScheduleDay(row, { date }))).sort((a, b) => at(a) - at(b));
 }
 
 /** One entry per tournament as a card shows it (time, name, buy-in, game). */

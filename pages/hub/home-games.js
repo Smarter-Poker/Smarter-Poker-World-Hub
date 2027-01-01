@@ -1,5 +1,5 @@
 import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly, manualArea } from '../../src/lib/poker-near-me/manualOrigin.mjs';
+import { areaName, manualOnly, manualArea } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  *  HOME GAMES - Find Poker Home Games Near You
@@ -518,7 +518,7 @@ export default function HomeGamesPage() {
                     const point = manualArea();
                     if (point) {
                         setUserLocation(coarsePoint(point));
-                        setGpsLocationLabel(point.source === 'zip' ? point.label : 'Dropped Pin');
+                        setGpsLocationLabel(point.source === 'zip' ? areaName(point) : 'Dropped Pin');
                         setFilters(prev => prev.tripCity ? prev : ({...prev,radius:point.radius}));
                     }
                     return;
@@ -828,7 +828,7 @@ export default function HomeGamesPage() {
                     </nav>
                     <header className="pnm-map-directory-header">
                         <div>
-                        <p role="status" aria-live="polite">{loading ? 'Searching' : shownVenues.length + ' Home Game Groups'} · General Location Only. Contact The Host Directly For The Address.</p></div>
+                        <p role="status" aria-live="polite">{loading ? 'Searching' : shownVenues.length + (shownVenues.length === 1 ? ' Home Game Group' : ' Home Game Groups')} · General Location Only. Contact The Host Directly For The Address.</p></div>
                             <form className="hgd-search-well" role="search" onSubmit={handleSearch}>
                                 <PokerNearMeConsoleIcon name="search" />
                                 <input
@@ -1003,7 +1003,7 @@ export default function HomeGamesPage() {
                                 onClear={clearMatches}
                                 onSave={userId ? showSearchAlerts : null}
                             />
-                            <ImportedHomeGames defaultState={filters.selectedState} startOpen />
+                            <ImportedHomeGames defaultState={filters.selectedState} near={userLocation} startOpen />
                             <HomeGameMatchmakerCard
                                 defaultState={filters.selectedState !== 'all' ? filters.selectedState : ''}
                                 defaultGameType={filters.gameType}

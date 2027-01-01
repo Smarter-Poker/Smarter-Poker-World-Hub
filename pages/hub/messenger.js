@@ -95,6 +95,7 @@ import { useActiveIdentity } from '../../src/contexts/ActiveIdentityContext';
 // BottomNavBar intentionally removed from messenger — input area was blocked
 
 import ClubArenaWorkspace from '../../src/components/messenger/ClubArenaWorkspace';
+import ClubPicture from '../../src/components/ui/ClubPicture';
 import { requestPushNudge } from '../../src/lib/push/enrollment-nudge.mjs';
 const NoticeBoard = dynamic(() => import('../../src/components/messenger/NoticeBoard'), { ssr: false });
 const InvoicesFolder = dynamic(() => import('../../src/components/messenger/InvoicesFolder'), { ssr: false });
@@ -473,6 +474,7 @@ function MessengerPage() {
     const workspaceRef = useRef(workspaceKey);
     workspaceRef.current = workspaceKey;
     const [activeConversation, setActiveConversation] = useState(null);
+    const [recordClub, setRecordClub] = useState(null);
     const [messages, setMessages] = useState([]);
     const arenaRewards = useArenaRewards(supabase, user?.id, messages);
     const messagesRef = useRef(messages);
@@ -3584,7 +3586,7 @@ function MessengerPage() {
         || activeConversation?.title
         || activeConversation?.group_name
         || (activeConversation?.is_group ? 'Group' : '');
-    const account = dockAccount(currentThread, user?.id, activeTitle);
+    const account = dockAccount(currentThread, user?.id, activeTitle, recordClub);
     const accountLabel = dockAccountLabel(currentThread, user?.id, activeTitle);
     const isOfficialAccount = isOfficialMessengerAccount(currentThread);
     const isOfficialBroadcaster = isOfficialBroadcastAccount(currentThread);
@@ -4345,7 +4347,7 @@ function MessengerPage() {
                                     </div>
                                 </div >
 
-                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} account={account} />
+                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} clubId={workspaceSelection.clubId} onClub={setRecordClub} />
 
                                 {/* Message Search Bar */}
                                 {
@@ -4945,11 +4947,11 @@ function MessengerPage() {
                                     }}>
                                         <div style={{
                                             width: 20, height: 20, borderRadius: '50%', flexShrink: 0,
-                                            background: clubPage.avatar_url ? `url(${clubPage.avatar_url}) center/cover` : '#1877F2',
+                                            background: '#1877F2',
                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                             color: 'white', fontSize: 9, fontWeight: 700
                                         }}>
-                                            {!clubPage.avatar_url && <span>{clubPage.name?.[0] || 'C'}</span>}
+                                            <ClubPicture src={clubPage.avatar_url} name={clubPage.name} />
                                         </div>
                                         <span style={{ fontWeight: 600 }}>{`Messaging As ${clubPage.name}`}</span>
                                     </div>

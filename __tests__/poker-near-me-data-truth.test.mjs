@@ -56,13 +56,13 @@ test('daily producer preserves authoritative venue zones through the actual enri
   const start = api.indexOf('tournaments = clusteredTournaments.map(t => {');
   const end = api.indexOf('}).filter(Boolean);', start) + '}).filter(Boolean);'.length;
   assert.ok(start >= 0 && end > start);
-  const enrich = new Function('clusteredTournaments', 'dbVenueInfoById', 'venueMap', 'decodeScrapedTournamentText',
+  const enrich = new Function('clusteredTournaments', 'dbVenueInfoById', 'venueMap', 'decodeScrapedTournamentText', 'plainTournamentName',
     `let tournaments; ${api.slice(start, end)} return tournaments;`);
   const rows = enrich([
     { venue_id: 1, venue_name: 'Florida West Room', tournament_name: 'NLH', start_time: '10:00AM' },
     { venue_id: 2, venue_name: 'Unknown Florida Room', tournament_name: 'NLH', start_time: '10:00AM' },
   ], new Map([[1, { state: 'FL', city: 'Pensacola', timezone: 'America/Chicago' }],
-    [2, { state: 'FL', city: 'Unknown' }]]), new Map(), decodeScrapedTournamentText);
+    [2, { state: 'FL', city: 'Unknown' }]]), new Map(), decodeScrapedTournamentText, decodeScrapedTournamentText);
   const zone = qualifiedScheduleZone(rows[0], () => 'America/New_York');
   assert.equal(zone, 'America/Chicago');
   assert.equal(scheduleCountdown(rows[0], 'Saturday', zone, new Date('2026-10-10T14:30:00Z')), 30);
@@ -462,7 +462,7 @@ test('every public tournament reader applies the shared text decoder', () => {
     'utf8',
   );
 
-  assert.match(dailyApi, /const tournamentName = decodeScrapedTournamentText\(t\.tournament_name\)/);
+  assert.match(dailyApi, /const tournamentName = plainTournamentName\(t\.tournament_name\)/);
   assert.match(dailyApi, /combineDailyTournamentQueryResults\(\{/);
   assert.match(dailyApi, /scheduleResult\.readErrorCount > 0/);
   assert.match(dailyApi, /res\.status\(503\)/);
@@ -471,7 +471,7 @@ test('every public tournament reader applies the shared text decoder', () => {
   assert.match(dailyApi, /qualifyDailyTournamentRows\(textSafeRows, \{/);
   assert.match(dailyApi, /formatStoredTournamentStartTime\(hg\.start_time\)/);
   assert.doesNotMatch(dailyApi, /hg\.start_time\s*\|\|\s*['"]7:00 PM['"]/);
-  assert.match(calendarApi, /const tName = decodeScrapedTournamentText\(t\.tournament_name\)/);
+  assert.match(calendarApi, /const tName = plainTournamentName\(t\.tournament_name\)/);
   assert.match(calendarApi, /storedEventDate !== '1970-01-01'/);
   assert.match(calendarApi, /SERVABLE_SERIES_QUALITIES/);
   assert.match(calendarApi, /\.in\('data_quality', SERVABLE_SERIES_QUALITIES\)/);

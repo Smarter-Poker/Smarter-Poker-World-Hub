@@ -200,7 +200,7 @@ export default function VenuesTabPanel({
                     <select
                         value={sortBy}
                         onChange={e => setSortBy(e.target.value)}
-                        className="sort-results-select"
+                        className="sort-results-select" aria-label="Sort Rooms"
                     >
                         <option value="default">{userLocation ? 'Nearest First' : 'Default'}</option>
                         <option value="distance">Distance (Nearest)</option>

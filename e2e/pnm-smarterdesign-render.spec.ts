@@ -38,6 +38,7 @@ const ROUTES: RouteCase[] = [
   { key: 'lobby', path: '/hub/poker-near-me/lobby' },
   { key: 'venues', path: '/hub/poker-near-me/venues' },
   { key: 'map', path: '/hub/poker-near-me/map' },
+  { key: 'live', path: '/hub/poker-near-me/live-games' },
   { key: 'more', path: '/hub/poker-near-me/more' },
   { key: 'roadtrip', path: '/hub/poker-near-me/roadtrip' },
   { key: 'alerts', path: '/hub/poker-near-me/alerts' },
@@ -292,6 +293,42 @@ async function expectChrome(page: Page, path: string, viewportHeight: number) {
   expect(box.bottom, `${path} footer is on or just below the bottom edge`).toBeLessThan(viewportHeight + box.height + 4);
 }
 
+/**
+ * Every control can be pressed where it is drawn. Each one is brought to the middle of the
+ * screen and asked what a finger there would touch. On 2027-01-01 this found a locked panel's
+ * button lying under a second lock; the week before, a label stood on the map's rooms.
+ * Fixed bars are left out (a page scrolls under them), and so is anything hidden from readers.
+ */
+async function coveredControls(page: Page) {
+  return page.evaluate(() => {
+    const covered: string[] = [];
+    let measured = 0;
+    const name = (el: Element) => `${el.tagName.toLowerCase()}.${(el.getAttribute('class') || '').split(' ').slice(0, 2).join('.')}`;
+    const pinned = (el: Element | null) => {
+      for (let node = el; node; node = node.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(node).position)) return true;
+      return false;
+    };
+    for (const el of Array.from(document.querySelectorAll('a[href], button, input, select, [role="button"]'))) {
+      if (el.closest('[aria-hidden="true"], [inert], nextjs-portal, .leaflet-container') || pinned(el)) continue;
+      if (!(el as HTMLElement).checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' as ScrollBehavior });
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      if (box.width < 4 || box.height < 4 || x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+      measured += 1;
+      const top = document.elementFromPoint(x, y);
+      if (!top || el.contains(top) || top.contains(el) || top.closest('label')?.contains(el) || pinned(top)) {
+        // A disabled control's own box answers as its parent, which is still not a cover.
+        continue;
+      }
+      covered.push(`${name(el)} "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 40)}" is under ${name(top)}`);
+    }
+    window.scrollTo(0, 0);
+    return { covered, measured, wider: document.documentElement.scrollWidth - innerWidth };
+  });
+}
+
 function report(path: string, label: string, result: Audit) {
   const { problems } = result;
   const lines = (name: string, list: string[]) => (list.length ? `\n  ${name} (${list.length}):\n    ` + list.slice(0, 25).join('\n    ') : '');
@@ -301,6 +338,12 @@ function report(path: string, label: string, result: Audit) {
 }
 
 async function pageSpecificFixes(page: Page, key: string) {
+  if (key === 'more') {
+    // Each tool is a card until it is chosen, and then it opens in place.
+    for (const name of ['Best Time To Go', 'Road Trip Planner', 'Social Feed', 'Game Alerts', 'Near Me Now', 'Trip Cost Calculator']) {
+      await page.locator('.more-tool-card', { hasText: name }).click();
+    }
+  }
   if (key === 'roadtrip' || key === 'more') {
     const planner = page.locator('.road-trip-planner').first();
     await expect(planner, 'the Road Trip Planner mounts').toBeVisible({ timeout: 30_000 });
@@ -323,18 +366,18 @@ async function pageSpecificFixes(page: Page, key: string) {
     await expect(toggle).toHaveAttribute('aria-pressed', text === 'On' ? 'true' : 'false');
   }
   if (key === 'more') {
-    // The final calculator is intentionally lazy. At a tall desktop viewport,
-    // its sentinel can sit outside WebKit's observer root after preceding
-    // stacked panels expand. Exercise the actual jump control that mounts it.
-    // A phone has no row of six choices (2026-12-31); its tool card is that control.
-    const row = page.getByRole('navigation', { name: 'Discovery tools' });
-    if (await row.isVisible()) await row.getByRole('button', { name: /Trip Cost/i }).click();
-    else await page.locator('.more-tool-card', { hasText: 'Trip Cost Calculator' }).click();
     for (const tool of ['.road-trip-planner', '.trip-calc', '.near-me-feed', '.tournament-alerts', '.social-layer', '.peak-activity-heatmap']) {
       await expect(page.locator(tool).first(), `Discovery Tools mounts ${tool}`).toBeAttached({ timeout: 30_000 });
     }
   }
   if (key === 'venue') {
+    // Owner, 2027-01-01: a room shows about how many tables are going, and through the day.
+    const games = page.locator('[data-venue-live-games] [data-live-block="estimated"]');
+    await expect(games.getByText('About 5 Tables'), 'the room page shows its estimated tables').toBeVisible({ timeout: 30_000 });
+    await expect(games.getByText('About 3 Tables')).toBeVisible();
+    await expect(games.locator('.pnm-usual-day__bars i'), 'and the whole day').toHaveCount(24);
+    await expect(games.getByText('Not A Live Count')).toBeVisible();
+    await expect(page.locator('[data-live-block="spread"]').getByText('5/10 Pot Limit Omaha')).toBeVisible();
     const deck = page.locator('.pnm-deep-deck').first();
     await expect(deck, 'the venue hero renders').toBeVisible({ timeout: 30_000 });
     const name = (await deck.locator('h1, .pnm-deep-deck__heading').first().innerText()).trim();
@@ -383,8 +426,16 @@ for (const route of ROUTES) {
         await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
 
         await expectChrome(page, route.path, vp.height);
+        // Two of the five tabs are buttons, and a site-wide phone rule made those two larger.
+        const tabSizes = await page.locator('nav.pnm-explore > a, nav.pnm-explore > button').evaluateAll((tabs) => tabs.map((tab) => getComputedStyle(tab).font));
+        expect(new Set(tabSizes).size, `${route.path} top tabs share one type: ${tabSizes.join(' | ')}`).toBeLessThanOrEqual(1);
         await scrollThrough(page);
         await pageSpecificFixes(page, route.key);
+
+        const reach = await coveredControls(page);
+        expect(reach.measured, `${route.path} has controls to press`).toBeGreaterThan(4);
+        expect(reach.covered, `${route.path} at ${vp.width}px: nothing lies on top of a control`).toEqual([]);
+        expect(reach.wider, `${route.path} is no wider than the screen at ${vp.width}px`).toBeLessThanOrEqual(1);
 
         const result = await audit(page);
         const label = `${vp.width}x${vp.height} ${mode.label} (${browserName})`;
@@ -444,4 +495,234 @@ test('saved venue schedules keep hours, notes and tournament actions inside phon
         });
     }), { message: 'All tournament actions fit without sideways scrolling at ' + width }).toBe(true);
   }
+});
+
+test('a room page loads its lower half when the player gets near it, and loses none of it', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  const lower = ['/api/poker/checkins/leaderboard', '/api/poker/activity', '/api/poker/game-predictions', '/api/poker/venue-photos', '/api/poker/venue-notes'];
+  const count = () => lower.filter((path) => asked.includes(path)).length;
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  await expect(page.locator('[data-venue-live-games]')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2500);
+  expect(count(), `asked before any scroll: ${lower.filter((path) => asked.includes(path)).join(', ')}`).toBe(0);
+  const map = page.locator('.map-section [data-map-ready]');
+  await expect(map, 'nor the map library').toHaveAttribute('data-map-ready', 'false');
+  await map.scrollIntoViewIfNeeded();
+  await expect(map, 'the map draws when it is reached').toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
+  await scrollThrough(page);
+  await expect.poll(count, { message: 'every lower section arrives' }).toBe(lower.length);
+  // A link straight to the reviews does not wait to be scrolled to.
+  asked.length = 0;
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID + '?action=review', { waitUntil: 'load' });
+  await expect.poll(() => asked.includes('/api/poker/venue-notes'), { timeout: 30_000 }).toBe(true);
+});
+
+test('a guest on a room page sees one bar above the menu, and no report goes out without an account', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  const bar = page.getByTestId('venue-mobile-action-bar');
+  await expect(bar.getByText('Report Issue')).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => window.scrollTo(0, 1400));
+  await expect(bar.getByTestId('venue-bar-join'), 'the offer takes its turn in the same bar').toBeVisible();
+  await expect(page.locator('[data-sp-signup-dock]'), 'and the top one gives way').toBeHidden();
+  await page.waitForTimeout(1000);
+  const bars = await page.evaluate(() => Array.from(document.querySelectorAll('body *')).filter((el) => {
+    const box = el.getBoundingClientRect();
+    return ['fixed', 'sticky'].includes(getComputedStyle(el).position) && !el.closest('[data-global-bottom-nav]') && !el.closest('nextjs-portal')
+      && box.width > innerWidth * 0.8 && box.height > 30 && box.height < 200 && box.top > innerHeight / 2 && box.top < innerHeight;
+  }).map((el) => el.getAttribute('data-testid') || el.className));
+  expect(bars, 'one bar, not one on top of another').toEqual(['venue-mobile-action-bar']);
+  // A guest is asked to sign in; nothing is sent.
+  const sent: string[] = [];
+  page.on('request', (request) => { if (request.method() === 'POST' && request.url().includes('/api/poker/live-games')) sent.push(request.postData() || ''); });
+  await page.getByTestId('report-tables').click();
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
+});
+
+test('a signed-in player reports the tables in two taps, and a closed room offers open ones', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, true);
+  let sent: Record<string, unknown> | null = null;
+  await page.route('**/api/poker/live-games**', (route) => {
+    if (route.request().method() === 'POST') { sent = route.request().postDataJSON(); return route.fulfill({ status: 201, json: { success: true, game: { id: 1 } } }); }
+    return route.fulfill({ json: { success: true, games: sent ? [{ id: 1, stakes: '1/3', game_type: 'No Limit Holdem', table_count: 2, created_at: new Date().toISOString() }] : [] } });
+  });
+  await page.route('**/api/poker/venues?id=' + FIXTURE_VENUE_ID, (route) => route.fulfill({ json: { success: true, data: { ...VENUES[0], hours: 'Listed as temporarily closed (call before you go)' } } }));
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  await page.getByTestId('report-tables').click({ timeout: 30_000 });
+  await page.getByRole('button', { name: '1/3 No Limit Holdem', exact: true }).click();
+  await page.getByRole('button', { name: '2', exact: true }).click();
+  await expect.poll(() => sent).toMatchObject({ stakes: '1/3', game_type: 'No Limit Holdem', table_count: 2 });
+  await expect(page.locator('[data-player-reports]')).toContainText('2 Tables');
+  await expect(page.getByTestId('closed-room')).toContainText('This Poker Room Is Closed Right Now');
+  const offered = await page.getByTestId('closed-room').locator('a').allTextContents();
+  expect(offered.join(' '), 'never the closed room itself').not.toContain(VENUES[0].name);
+});
+
+test('the lobby puts a player\u2019s saved room first, with its tables and next tournament', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.addInitScript((id) => {
+    localStorage.setItem('sp-favorites', JSON.stringify({ ['venue-' + id]: Date.now() }));
+  }, VENUES[2].id);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 36.11, longitude: -115.17 });
+  await page.goto('/hub/poker-near-me/lobby', { waitUntil: 'load' });
+  const mine = page.getByTestId('my-rooms');
+  await expect(async () => {
+    const find = page.locator('button.pnm-feature');
+    if (await find.isVisible()) await find.click({ timeout: 2000 });
+    await expect(mine).toBeVisible({ timeout: 4000 });
+  }, 'a guest\u2019s saved room shows once they share where they are').toPass({ timeout: 40_000 });
+  await expect(mine.locator('a.pnm-pick')).toHaveCount(1);
+  await expect(mine).toContainText(VENUES[2].name);
+});
+
+test('with text enlarged to 150% on a phone no word is broken or cut off', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 262, height: 568 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/daily-tournaments', { waitUntil: 'load' });
+  await expect(page.locator('.day-tab').first()).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => document.fonts.ready);
+  const found = await page.evaluate(() => {
+    const title = document.querySelector('h1')!;
+    const text = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode() as Text;
+    const broken = [...text.data.matchAll(/\S+/g)].filter((word) => {
+      const range = document.createRange();
+      range.setStart(text, word.index!);
+      range.setEnd(text, word.index! + word[0].length);
+      return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1;
+    }).map((word) => word[0]);
+    const cut = [...document.querySelectorAll<HTMLElement>('.day-tab')].filter((tab) => tab.scrollWidth > tab.clientWidth + 1).map((tab) => tab.innerText);
+    return { broken, cut, wide: document.documentElement.scrollWidth > innerWidth };
+  });
+  expect(found).toEqual({ broken: [], cut: [], wide: false });
+});
+
+test('an outside link opens its own page, never the viewer with a refusal in it', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.route('https://room.example/**', (route) => route.fulfill({ contentType: 'text/html', body: 'The Room' }));
+  const proxied: string[] = [];
+  page.on('request', (request) => { if (request.url().includes('/api/proxy')) proxied.push(request.url()); });
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  await expect(page.locator('[data-venue-live-games]')).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => {
+    const link = Object.assign(document.createElement('a'), { href: 'https://room.example/poker', textContent: 'Venue Website', id: 'outside-link' });
+    link.style.cssText = 'position:fixed;top:300px;left:20px;z-index:2147483647;background:#fff';
+    document.body.append(link);
+  });
+  const opened = context.waitForEvent('page');
+  await page.locator('#outside-link').click();
+  expect((await opened).url()).toBe('https://room.example/poker');
+  expect(page.url()).toContain('/hub/venues/');
+  expect(proxied).toEqual([]);
+});
+
+test('the events page on a phone has one filter box, and no button against the edge', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/events-calendar', { waitUntil: 'load' });
+  const summary = page.locator('.ec-map-filter-disclosure > summary');
+  await expect(summary).toBeVisible({ timeout: 30_000 });
+  await summary.click();
+  const found = await page.evaluate(() => {
+    const box = document.querySelector('.ec-map-filter-disclosure')!;
+    const painted = (el: Element) => { const s = getComputedStyle(el); return s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none' || parseFloat(s.borderTopWidth) > 0; };
+    return {
+      boxes: [...box.children].filter(painted).map((el) => el.className || el.tagName),
+      edge: [...document.querySelectorAll('.ec-map-view-controls ~ button')].filter((el) => el.getBoundingClientRect().left < 8).map((el) => el.textContent),
+    };
+  });
+  expect(found).toEqual({ boxes: [], edge: [] });
+});
+
+test('the daily list shows a lone tournament once, and no day of the week alone', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const only = { ...TOURNAMENTS[0], start_time: '23:59' };
+  await page.route('**/api/poker/daily-tournaments?*', (route) => route.fulfill({ json: { success: true, meta: { degraded: false }, day: only.day_of_week, tournaments: [only], data: [only] } }));
+  await page.goto('/hub/poker-near-me/daily-tournaments', { waitUntil: 'load' });
+  const days = page.locator('.day-selector .day-btn');
+  await expect(days.first()).toBeVisible({ timeout: 30_000 });
+  expect(await days.evaluateAll((all) => {
+    const boxes = all.map((day) => day.getBoundingClientRect());
+    return {
+      firstRow: boxes.filter((box) => Math.round(box.top) === Math.round(boxes[0].top)).length,
+      full: Math.abs(boxes[3].right - boxes[6].right) < 2,
+      small: boxes.filter((box) => box.width < 44 || box.height < 44).length,
+    };
+  })).toEqual({ firstRow: 4, full: true, small: 0 });
+  await page.goto('/hub/daily-tournaments', { waitUntil: 'load' });
+  await expect(page.locator('.tournament-card').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.tournament-card')).toHaveCount(1);
+  await expect(page.getByTestId('pnm-next-starting-banner')).toHaveCount(0);
+});
+
+test('reporting a live game is a named button in the page, not an icon over other buttons', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, true);
+  await page.goto('/hub/poker-near-me/live-games', { waitUntil: 'load' });
+  const report = page.getByRole('button', { name: 'Report A Live Game', exact: true });
+  await expect(report).toHaveCount(1, { timeout: 30_000 });
+  expect(await report.evaluate((el) => getComputedStyle(el).position)).not.toBe('fixed');
+  await report.click();
+  await expect(page.locator('.rgm-scrim')).toBeVisible();
+});
+
+test('long posted hours wrap inside the room card', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/poker-near-me/venues', { waitUntil: 'load' });
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => {
+    const card = Object.assign(document.createElement('div'), { className: 'pnm-console-card' });
+    card.style.width = '320px';
+    card.innerHTML = '<div class="pnm-console-card__status-line"><span class="vc3-hours-compact">First Tournaments Fri/Sat 2pm, Sun Noon (Confirm Host And Date) And Most Evenings</span></div>';
+    document.querySelector('main')!.append(card);
+    const hours = card.querySelector('.vc3-hours-compact')!.getBoundingClientRect();
+    return { inside: hours.right <= card.getBoundingClientRect().right, lines: hours.height > 20 };
+  })).toEqual({ inside: true, lines: true });
+});
+
+test('a tournament on a later day sits under Coming Up, never under tonight', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: VENUES[2].latitude, longitude: VENUES[2].longitude });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const zone = 'America/Los_Angeles';
+  const on = (days: number) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(Date.now() + days * 86_400_000);
+  const here = { ...TOURNAMENTS[2], venue_id: VENUES[2].id, latitude: VENUES[2].latitude, longitude: VENUES[2].longitude, timezone: zone, venue_timezone: zone, start_time: '11:59 PM' };
+  const list = [
+    { ...here, id: 9101, tournament_name: 'Fixture Tonight', event_date: on(0) },
+    { ...here, id: 9102, tournament_name: 'Fixture Another Day', event_date: on(2) },
+  ];
+  await page.route('**/api/poker/daily-tournaments?*', (route) => route.fulfill({ json: { success: true, meta: { degraded: false }, tournaments: list, data: list } }));
+  await page.goto('/hub/poker-near-me/lobby', { waitUntil: 'load' });
+  const later = page.locator('a.pnm-pick', { hasText: 'Fixture Another Day' });
+  await expect(async () => {
+    const find = page.locator('button.pnm-feature');
+    if (await find.isVisible()) await find.click({ timeout: 2000 });
+    await expect(later).toBeVisible({ timeout: 4000 });
+  }).toPass({ timeout: 40_000 });
+  const order = await page.locator('.pnm-nearby').evaluate((el) => [...el.querySelectorAll('h2, a.pnm-pick strong')].map((item) => item.textContent!.trim()));
+  const from = order.findIndex((text) => /^Playing (Tonight|Today)/.test(text));
+  expect(order.slice(from + 1, from + 4)).toEqual([expect.stringContaining('Fixture Tonight'), 'Coming Up', expect.stringContaining('Fixture Another Day')]);
+});
+
+test('a room page shows its games before its map, and other rooms last', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/venues/' + VENUES[1].id, { waitUntil: 'load' });
+  await page.waitForTimeout(2500);
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  const order = ['[data-venue-live-games]', '.map-section', '.pnm-recent-rail'];
+  for (const part of order) await expect(page.locator(part).first()).toBeAttached({ timeout: 30_000 });
+  const tops = await page.evaluate((parts) => parts.map((part) => document.querySelector(part)!.getBoundingClientRect().top), order);
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
 });

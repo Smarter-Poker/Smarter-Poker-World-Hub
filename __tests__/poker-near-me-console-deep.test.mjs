@@ -478,7 +478,7 @@ test('empty venue sections fold into one Not Yet Available group and keep their 
   assert.match(page, /\{!activityQuiet && \(\s*<section className="activity-section" id="activity-section">/);
   assert.match(page, /<section id=\{reviewsQuiet \? undefined : 'reviews-section'\} hidden=\{reviewsQuiet \|\| undefined\}/);
   assert.match(page, /<BestTimeToGoWidget venueId=\{id\} venueName=\{venue.name\} onAvailabilityChange=\{onBestTimeAvailability\} \/>/);
-  assert.equal((page.match(/<PeakHoursHeatmap venueId=\{id\} onAvailabilityChange=\{onPopularTimesAvailability\} \/>/g) || []).length, 2);
+  assert.equal((page.match(/<PeakHoursHeatmap venueId=\{id\}( behindLock)? onAvailabilityChange=\{onPopularTimesAvailability\} \/>/g) || []).length, 2);
   // A quiet row that took the section's anchor still answers ?action= links.
   assert.match(page, /key: 'checkins', anchor: 'checkins-section'/);
   assert.match(page, /key: 'reviews', anchor: 'reviews-section'/);

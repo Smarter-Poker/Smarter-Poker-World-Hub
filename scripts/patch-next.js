@@ -8,6 +8,7 @@ const {
   patchBaseServerSource,
   patchCompiledProdServerSource,
 } = require('./next-pages-404-precedence-patch.cjs');
+const { patchNextBuildTracesOrderSource } = require('./next-build-traces-patch.cjs');
 
 console.log('🔧 Running Smarter.Poker Next.js Build-Time Patching Engine...');
 
@@ -390,4 +391,15 @@ for (const [rel, patcher] of [
   } else {
     console.log(`   ⚠️ ${path.basename(rel)} not found, skipping patch 9.`);
   }
+}
+
+// ── 10. The file trace waits for the static workers (2027-01-01) ────────────
+// It ran in the main process beside three static workers, and that moment was
+// the whole build's peak: 5,635 MB against 4,315 MB with the trace after them.
+// A missing anchor fails the build rather than silently restoring that peak.
+{
+  const buildIndex = path.resolve(__dirname, '../node_modules/next/dist/build/index.js');
+  const result = patchNextBuildTracesOrderSource(fs.readFileSync(buildIndex, 'utf8'));
+  if (result.changed) fs.writeFileSync(buildIndex, result.source, 'utf8');
+  console.log(`   next build file trace after the static workers: ${result.status}.`);
 }

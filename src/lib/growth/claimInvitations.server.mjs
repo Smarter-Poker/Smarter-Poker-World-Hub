@@ -142,6 +142,7 @@ const DAY = 86400000;
 // The link lives seven days from the first email, so the listing must too.
 const LISTING_DAYS = 8;
 const WEBSITES_PER_DAY = 3;
+const PAGE = 1000;
 const PRIVATE_GAME = /\b(?:home|private|residence|invite[ -]?only|members[ -]?only)\b/i;
 const FREE_MAIL = /@(?:gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|aol|icloud|me|mac|comcast|att|sbcglobal|verizon|protonmail|proton)\./i;
 const hostOf = (url) => (URL.canParse(url || '') ? new URL(url).hostname.toLowerCase().replace(/^www\./, '') : '');
@@ -168,35 +169,42 @@ export async function queueGameInvitations(db, { now = Date.now(), check = check
   if (room <= 0) return { queued: 0, reason: 'daily_limit' };
 
   // A repeating game keeps its listing. A dated one is a new listing each time, so its link would break.
-  const listings = (await rows(db.from('pnm_game_imports').select('id, name, city, state, frequency, pnm_game_sources!inner(url, enabled, read_by), pnm_game_contacts(organizer, kind, email, proof_url, checked_on)')
-    .eq('status', 'published').eq('pnm_game_sources.enabled', true).is('group_id', null).not('frequency', 'is', null)
-    .gt('expires_at', new Date(now + LISTING_DAYS * DAY).toISOString()).order('id').limit(200)))
-    .filter((listing) => invitationRank(listing) >= 0 && !PRIVATE_GAME.test(listing.name))
+  // Every listing in the launch states is read. The first 200 by id, as it was, left most organizers out for good.
+  const found = [];
+  for (let from = 0, page; !page || page.length === PAGE; from += PAGE) {
+    page = await rows(db.from('pnm_game_imports').select('id, name, city, state, frequency, pnm_game_sources!inner(url, enabled, read_by), pnm_game_contacts(organizer, kind, email, proof_url, checked_on)')
+      .eq('status', 'published').eq('pnm_game_sources.enabled', true).is('group_id', null).not('frequency', 'is', null).in('state', ['IL', 'IN', 'WI', 'IA', 'MO', 'MI', 'KY'])
+      .gt('expires_at', new Date(now + LISTING_DAYS * DAY).toISOString()).order('id').range(from, from + PAGE - 1));
+    found.push(...page);
+  }
+  const listings = found
+    .filter((listing) => invitationRank(listing) >= 0 && !PRIVATE_GAME.test(listing.name) && organizationOf(listing))
     .sort((a, b) => invitationRank(a) - invitationRank(b));
   const organizations = new Map();
   for (const listing of listings) {
     const host = organizationOf(listing);
-    if (host && !organizations.has(host)) organizations.set(host, listing);
+    if (!organizations.has(host)) organizations.set(host, listing);
   }
   if (!organizations.size) return { queued: 0, reason: 'nobody_due' };
 
   // An organization written to at any address on its domain has been introduced already.
   const hosts = [...organizations.keys()];
-  // in-list: bounded by the 200 listings above
   const domainOf = (key) => (key.includes('@') ? key.split('@')[1] : key);
   // A free mailbox's domain belongs to everybody, so only the address itself is known.
   const shared = (key) => FREE_MAIL.test('@' + domainOf(key));
-  const written = [
-    // in-list: bounded by the 200 listings above
-    ...await rows(db.from('growth_auto_outreach_queue').select('recipient_domain').in('recipient_domain', hosts.filter((key) => !shared(key)).map(domainOf)).limit(1000)),
-    // in-list: bounded by the 200 listings above
-    ...await rows(db.from('growth_auto_outreach_queue').select('dedupe_key').in('dedupe_key', hosts.filter((key) => key.includes('@')).map((key) => 'email:' + key)).limit(1000)),
-  ];
+  const written = [];
+  for (const batch of idBatches(hosts.filter((key) => !shared(key)).map(domainOf))) {
+    written.push(...await rows(db.from('growth_auto_outreach_queue').select('recipient_domain').in('recipient_domain', batch).limit(1000)));
+  }
+  for (const batch of idBatches(hosts.filter((key) => key.includes('@')).map((key) => 'email:' + key))) {
+    written.push(...await rows(db.from('growth_auto_outreach_queue').select('dedupe_key').in('dedupe_key', batch).limit(1000)));
+  }
   const seen = new Set(written.flatMap((row) => [row.recipient_domain, row.dedupe_key]).filter(Boolean));
   const known = new Set(hosts.filter((key) => seen.has('email:' + key) || (!shared(key) && seen.has(domainOf(key)))));
-  const asked = new Set((await rows(db.from('pnm_game_requests').select('listing_id').eq('action', 'claim')
-    // in-list: bounded by the 200 listings above
-    .in('listing_id', listings.map((listing) => listing.id)).limit(1000))).map((row) => row.listing_id));
+  const asked = new Set();
+  for (const batch of idBatches(listings.map((listing) => listing.id))) {
+    for (const row of await rows(db.from('pnm_game_requests').select('listing_id').eq('action', 'claim').in('listing_id', batch).limit(1000))) asked.add(row.listing_id);
+  }
   const answered = new Set(listings.filter((listing) => asked.has(listing.id)).map(organizationOf));
   const due = hosts.filter((host) => !known.has(host) && !answered.has(host));
   if (!due.length) return { queued: 0, reason: 'nobody_due' };

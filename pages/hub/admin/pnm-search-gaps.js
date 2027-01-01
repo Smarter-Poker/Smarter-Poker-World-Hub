@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
+import { whereTheyStop } from '../../../src/lib/poker-near-me/whereTheyStop.mjs';
 import { adminFetch, readLocalAccessToken } from '../../../src/lib/admin/adminClientFetch';
 
 const C = {
@@ -40,6 +41,8 @@ function filterText(filters) {
 const EVENT_LABELS = {
   page_view: 'Page Opened', search_executed: 'Search', directions_click: 'Directions', call_waitlist: 'Call', calendar_subscribe: 'Added To Calendar',
   claim_click: 'Claim This Room', bankroll_prefill: 'Log Session', waitlist_join_click: 'Join Waitlist', tournament_prereg_click: 'Tournament Registration',
+  reminder_set: 'Set A Reminder', going_set: 'Said They Are Going', checkin_done: 'Checked In', tables_reported: 'Reported Tables',
+  review_sent: 'Wrote A Review', room_saved: 'Saved A Room', alert_saved: 'Saved Tournament Alerts',
 };
 const words = (text) => String(text || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -48,6 +51,15 @@ function PnmUsage({ rows, days }) {
   if (!rows.length) return <p role="status" style={{ color: C.dim }}>No Use Counted Yet. Counting Started January 1, 2027.</p>;
   return (
     <section aria-label="What Players Use" style={{ overflowX: 'auto', margin: '16px 0 28px' }}>
+      <h2 style={{ fontSize: 18 }}>Where Players Stop</h2>
+      <ol style={{ margin: '0 0 24px', padding: 0, listStyle: 'none', display: 'grid', gap: 6, maxWidth: 520 }}>
+        {whereTheyStop(rows).map((step) => (
+          <li key={step.label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: 8, borderTop: `1px solid ${C.border}` }}>
+            <span>{step.label}</span>
+            <strong>{step.uses.toLocaleString()}{step.share == null ? '' : ` \u00b7 ${step.share}%`}</strong>
+          </li>))}
+      </ol>
+      <p style={{ color: C.dim, fontSize: 12 }}>Counts Are Uses, Not People. The Last Two Are Measured Against Rooms And Tournaments Opened.</p>
       <h2 style={{ fontSize: 18 }}>What Players Use</h2>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead><tr style={{ textAlign: 'left', color: C.dim }}>

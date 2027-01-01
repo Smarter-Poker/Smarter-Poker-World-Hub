@@ -12,8 +12,12 @@ export function zipPoint(zip, data) {
       || !place?.latitude || !place.longitude || !/^[A-Z]{2}$/.test(place['state abbreviation'])) return null;
   const lat = Number(place.latitude), lng = Number(place.longitude);
   if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat || lng))) return null;
-  return { lat, lng, label: zip, state: place['state abbreviation'], source: 'zip' };
+  const city = String(place['place name'] || '').trim();
+  return { lat, lng, label: zip, ...(city ? { city } : {}), state: place['state abbreviation'], source: 'zip' };
 }
+
+/** What a person calls the area: its city. The ZIP stays in `label`, which is checked on reading. */
+export const areaName = (point) => point?.city || point?.label || '';
 
 export function isManualPoint(point) {
   return (point?.source === 'pin' || point?.source === 'zip') &&
@@ -62,7 +66,7 @@ export function saveManualPoint(point, target = window, account, radius) {
   const area = {...point, radius:validMiles(miles) ? miles : 50, time:Date.now(), account};
   writeEntries(store, [
     ['pnm_last_location', null], ['pnm_last_selected_city', null],
-    ['pnm_last_city', point.label], ['pnm_last_state', point.state || null],
+    ['pnm_last_city', areaName(point)], ['pnm_last_state', point.state || null],
     ['pnm_location_mode', 'manual'], ['pnm_location_enabled', '1'],
     ['sp-user-gps', JSON.stringify({...point, time:area.time})],
     [FILTERS, JSON.stringify({...filters, radius:area.radius})],

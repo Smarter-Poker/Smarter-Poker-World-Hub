@@ -14,6 +14,8 @@
  *     target that starts with "/<known top-level route>"
  *   - pages/** and src/components/** : literal href="..", href={'..'},
  *     href: '..', and redirect destination: '..' values
+ *   - pages/** and src/** : where code sends the player: router.push('..'),
+ *     location = '..', and the url / link / action_url of a notice
  * A link resolves when it is a file in public/, a physical Pages Router
  * route, a content-backed dynamic route whose slug exists in its content
  * module (glossary, compare, learn, learn category, rules, odds matchups,
@@ -234,6 +236,9 @@ export async function loadContentSlugs(root = ROOT) {
 const QUOTED = /(['"`])(\/[A-Za-z0-9][^'"`\s<>]*)\1/g;
 const MD_TARGET = /\]\((\/[A-Za-z0-9][^)\s]*)\)/g;
 const HREF_ATTR = /(?:\bhref|\bdestination)\s*(?:=\s*\{?\s*|:\s*)(['"`])(\/[^'"`\s]*)\1/g;
+// Where a button, a push notice or a server answer sends the player. A critical page's push opened
+// /admin/reliability, which never existed, because only links drawn on a page were read (2027-01-01).
+const SENDS = /(?:\b[Rr]outer\.(?:push|replace)\(\s*|\blocation(?:\.href)?\s*=\s*|\blocation\.(?:assign|replace)\(\s*|\b(?:url|link|link_url|action_url|actionUrl|deepLink|navigate)\s*:\s*)(['"`])(\/[^'"`\s]*)\1/g;
 
 function lineOf(src, index) {
   let n = 1;
@@ -279,6 +284,13 @@ export function extractLinks(root, topLevel) {
   for (const file of codeFiles) {
     const src = read(file);
     for (const m of src.matchAll(HREF_ATTR)) add(file, src, m.index, m[2]);
+  }
+  for (const file of [...walk(path.join(root, 'pages'), SOURCE_EXT), ...walk(path.join(root, 'src'), SOURCE_EXT)]) {
+    if (file.endsWith('.json') || /(?:^|\/)(?:__tests__|tests)\/|\.test\./.test(rel(file))) continue;
+    const src = read(file);
+    for (const m of src.matchAll(SENDS)) {
+      if (topLevel.has(m[2].split(/[/?#]/)[1])) add(file, src, m.index, m[2]);
+    }
   }
   return links;
 }

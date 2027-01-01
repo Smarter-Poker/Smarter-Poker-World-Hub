@@ -10,7 +10,7 @@ import {
   sourceFailure,
   sourceInput,
 } from '../../../src/lib/home-games/importServer.mjs';
-import { addFoundGame } from '../../../src/lib/home-games/foundGames.mjs';
+import { addFoundGame, addNewTowns } from '../../../src/lib/home-games/foundGames.mjs';
 import { allAcknowledged, findDuplicates } from '../../../src/lib/home-games/importDuplicates.mjs';
 import {
   discoveryCoverage,
@@ -60,7 +60,7 @@ async function handler(req, res) {
         read(
           db
             .from('pnm_game_imports')
-            .select('*,pnm_game_sources(url,enabled),pnm_game_contacts(organizer,kind,phone,email,contact_url,proof_url,checked_on)')
+            .select('*,pnm_game_sources(url,enabled),pnm_game_contacts(organizer,kind,phone,email,contact_url,proof_url,checked_on,address,other_phone,logo_hidden),pnm_game_votes(vote)')
             .in('status', ['review', 'published'])
             .gt('expires_at', new Date().toISOString())
             .order('first_seen_at', { ascending: false })
@@ -122,6 +122,8 @@ async function handler(req, res) {
     } else if (action === 'addFound') {
       const added = await addFoundGame(db, req.body, actor);
       if (added.error) return fail(400, added.error);
+      // Placed now, not tonight. The daily job tries again if the lookup is down.
+      await addNewTowns(db).catch(() => null);
     } else if (!isId(id)) return fail(400, 'Invalid ID');
     else if (action === 'collect' || action === 'preview') {
       const source = await one(
@@ -142,6 +144,10 @@ async function handler(req, res) {
           .select('id')
           .maybeSingle()
       );
+    } else if (['hideLogo', 'showLogo'].includes(action)) {
+      // One organizer, every bar it runs: a league that asks is never asked twice.
+      const { organizer } = await one(db.from('pnm_game_contacts').select('organizer').eq('listing_id', id).maybeSingle());
+      await read(db.from('pnm_game_contacts').update({ logo_hidden: action === 'hideLogo' }).eq('organizer', organizer));
     } else if (action === 'renew') {
       if (!(await renewListing(db, id)))
         return fail(409, 'Only An Expired Listing That Has Not Been Suppressed, Claimed Or Finished Can Be Renewed.');

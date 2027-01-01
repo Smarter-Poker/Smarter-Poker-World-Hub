@@ -2,14 +2,19 @@
 // exposes a private host (2027-01-01).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { foundGame, addFoundGame, recheckFoundGames, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
-import { publicFilters, publicImports, refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, zoneOf, LEAGUE_FEEDS, LEAGUE_OFFICES, LEAGUE_SCHEDULES, tidyBar, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
+import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure } from '../src/lib/home-games/importServer.mjs';
+import { knownTowns, leagueSlug, milesToTown, publicGameLeagues, publicGameTowns } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
+import { weekRows } from '../src/lib/dailyDigest/homeGames.mjs';
 import { queueGameInvitations } from '../src/lib/growth/claimInvitations.server.mjs';
 import { hasCommercialProspectPageSignals, isMeetupTopicPage, isPokerNewsDesk, runsAGame } from '../src/lib/growth/pokerLeadEngine.mjs';
 import { problems } from './home-game-migrations-meet-the-applier-laws.law.test.mjs';
 import { liveNames } from './home-game-migrations-pass-the-live-table-guard.law.test.mjs';
+import { findPublicGameTrouble } from '../scripts/ci/home-games-qa-identity.mjs';
+import { hostPrefill } from '../src/lib/home-games/localInterest.mjs';
+import { PUSH_TYPE_KEYS } from '../src/lib/push/push-prefs.js';
 import { lintMigration } from '../scripts/ci/migration-security-lint.mjs';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
@@ -48,6 +53,34 @@ test('a private host is reached through their public page only', () => {
   assert.match(read('supabase/migrations/20270101103000_public_games_found_by_a_person.sql'), /kind <> 'home_group' OR \(phone IS NULL AND email IS NULL\)/, 'and the database refuses it too');
 });
 
+test('a bar whose page names no phone is reached through its league\'s own office, and nothing else is', () => {
+  const bare = { phone: null, email: null };
+  const fpn = foundGame(bar(bare), ACTOR, NOW).contact;
+  assert.deepEqual([fpn.phone, fpn.proof_url], ['+17012939400', 'https://freepokernetwork.com/contact'], 'and the proof is the page that prints it');
+  assert.equal(foundGame(bar({ ...bare, organizer: 'Rock N Roll (RnR) Poker League' }), ACTOR, NOW).contact.email, 'info@rnrpokerleague.com');
+  assert.equal(foundGame(bar(), ACTOR, NOW).contact.phone, '+17085550142', "the bar's own number is never replaced");
+  assert.equal(foundGame(bar({ phone: null }), ACTOR, NOW).contact.phone, null, 'nor mixed with one of its own');
+  assert.equal(foundGame(bar({ ...bare, organizer: 'Another League' }), ACTOR, NOW).contact.phone, null);
+  assert.equal(foundGame(bar({ ...bare, kind: 'home_group' }), ACTOR, NOW).contact.phone, null, 'a private host never gets one');
+  for (const { phone, email, page } of Object.values(LEAGUE_OFFICES)) {
+    assert.equal(usPhone(phone), phone); assert.match(page, /^https:\/\//, 'the page that prints the number'); if (email) assert.match(email, /^[^@\s]+@[^@\s]+\.[a-z]+$/);
+  }
+});
+
+test('the daily email says how many public nights are listed, reachable and about to end', async () => {
+  const counts = [751, 459, 275, 3, 2]; const asked = [];
+  const db = { from: () => { const mine = asked.push([]) - 1; const q = new Proxy({}, { get: (_, key) => (key === 'then' ? (done) => done({ count: counts[mine], data: [{ taps: 4 }, { taps: 5 }], error: null }) : (...args) => { asked[mine].push([key, ...args]); return q; }) }); return q; } };
+  const publicGames = await publicGameFigures(db, NOW);
+  assert.deepEqual(publicGames, { listed: 751, reachable: 459, ending: 275, waiting: 3, disagree: 2, calls: 9 });
+  assert.ok(asked[2].some(([k, c, v]) => k === 'lte' && c === 'expires_at' && v === '2027-01-11T12:00:00.000Z'));
+  const last = (week) => weekRows({ poker_near_me_week: week }).slice(7).map((row) => [row[0], row[1], row[3]]);
+  assert.deepEqual(last({ publicGames }), [['Public Poker Nights', '751', false], ['Nights About To End', '275', true], ['Calls From Poker Nights', '9', false], ['Nights Waiting For Review', '3', false], ['Phone Numbers In Doubt', '2', false]]);
+  assert.deepEqual(last({ publicGames: { ...publicGames, ending: 0, calls: 0, waiting: 0, disagree: 0 } }), [['Public Poker Nights', '751', false]]);
+  assert.deepEqual(last({ publicGames: null }), [['Public Poker Nights', 'Unavailable', true]], 'unread is never a zero');
+  const broken = { from: () => { const q = new Proxy({}, { get: (_, key) => (key === 'then' ? (done) => done({ count: null, error: { message: 'down' } }) : () => q) }); return q; } };
+  await assert.rejects(publicGameFigures(broken, NOW));
+});
+
 test('what cannot be listed is refused in plain words', () => {
   for (const [over, why] of [[{ kind: 'x' }, /Kind/], [{ day: null }, /Day/], [{ rate: null }, /How Often/], [{ venue_name: 'Lucky Card House' }, /Room Directory/],
     [{ organizer: 'Joe 312-555-0142 555' }, /Leave Links/], [{ venue_name: '12 Maple Street' }, /Street Addresses/], [{ url: 'ftp://x.example' }, /HTTPS/], [{ url: 'https://127.0.0.1/' }, /HTTPS|Page Address/],
@@ -64,14 +97,20 @@ function memory(tables) {
     const tests = []; let mode = 'read', patch, size = Infinity;
     const rows = () => tables[table].filter((row) => tests.every((check) => check(row)));
     const act = () => {
-      if (mode === 'insert') { const row = { id: table + tables[table].length, ...patch }; tables[table].push(row); return [row]; }
+      if (mode === 'upsert') { const old = tables[table].find((row) => patch.keys.every((k) => row[k] === patch.row[k])); if (old) Object.assign(old, patch.row); else tables[table].push({ ...patch.row }); return []; }
+      if (mode === 'insert') { const row = { id: table + tables[table].length, ...(table === 'pnm_game_imports' && { status: 'review' }), ...patch }; tables[table].push(row); return [row]; }
       const hit = rows().slice(0, size);
+      if (mode === 'delete') { tables[table] = tables[table].filter((row) => !hit.includes(row)); return hit; }
       if (mode === 'update') { hit.forEach((row) => Object.assign(row, patch)); log.push([table, patch]); }
       return hit;
     };
     const q = { select: () => q, order: () => q, limit: (n) => { size = n; return q; }, insert: (v) => { mode = 'insert'; patch = v; return q; }, update: (v) => { mode = 'update'; patch = v; return q; },
       eq: (k, v) => { tests.push((row) => row[k] === v); return q; }, in: (k, v) => { tests.push((row) => v.includes(row[k])); return q; },
+      neq: (k, v) => { tests.push((row) => row[k] !== v); return q; }, is: (k, v) => { tests.push((row) => (row[k] ?? null) === v); return q; },
       gt: (k, v) => { tests.push((row) => row[k] > v); return q; }, lt: (k, v) => { tests.push((row) => row[k] < v); return q; },
+      not: (k, _is, v) => { tests.push((row) => row[k] !== v); return q; }, range: (a, b) => q.limit(b - a + 1), delete: () => { mode = 'delete'; return q; }, upsert: (row, { onConflict }) => { mode = 'upsert'; patch = { row, keys: onConflict.split(',') }; return q; },
+      // Only "column.is.null,column.lt.value" is asked of it.
+      or: (rule) => { const column = rule.split('.')[0]; const limit = rule.split('.lt.')[1]; tests.push((row) => row[column] === null || row[column] < limit); return q; },
       maybeSingle: async () => ({ data: act()[0] || null, error: null }), then: (done) => done({ data: act(), error: null }) };
     return q;
   } };
@@ -88,6 +127,55 @@ test('one page can carry many nights, each game is saved once, and a feed is nev
   assert.match((await addFoundGame(feed, bar(), ACTOR, NOW)).error, /Collected As A Feed/);
 });
 
+test('one bar printed under two neighboring towns is one game, and a chain in another city is its own', async () => {
+  const db = memory({ pnm_game_sources: [], pnm_game_imports: [], pnm_game_contacts: [] });
+  const lanes = (over) => bar({ organizer: 'DeepStacks Poker League', venue_name: 'Sunset Lanes', city: 'St. Louis', state: 'MO', ...over });
+  assert.ok((await addFoundGame(db, lanes(), ACTOR, NOW)).id);
+  db.tables.pnm_game_imports[0].status = 'published';
+  const again = await addFoundGame(db, lanes({ city: 'Webster Groves', url: 'https://www.meetup.com/deepstackspoker/' }), ACTOR, NOW);
+  assert.match(again.error, /Already Listed In St\. Louis/);
+  assert.match((await addFoundGame(db, lanes({ city: 'Lemay Township', venue_name: '- Sunset Lanes -' }), ACTOR, NOW)).error, /Already Listed In/, 'a dash is not a second bar');
+  assert.match((await addFoundGame(db, lanes({ venue_name: 'Lanes - Sunset' }), ACTOR, NOW)).error, /Already Listed In/, 'the same words in another order are one bar');
+  assert.ok((await addFoundGame(db, lanes({ city: 'Montgomery City' }), ACTOR, NOW)).id, 'seventy miles away is another bar');
+  assert.ok((await addFoundGame(db, lanes({ city: 'Webster Groves', day: 'Monday' }), ACTOR, NOW)).id, 'another night is another game');
+});
+
+// Rows as barpokeropen.com printed them on January 1, 2027, and our own listings of them.
+const scheduleRow = (date, time, venue, town) => `<tr>\n<td>\n ${date}\n</td><td> ${time} </td>\n<td> ${venue}\n</td><td>${town}</td><td class="x"><a href="https://www.google.com/maps/place/1"><i></i></a></td></tr>`;
+const WEEK = [['Mon 01/04', '7:00 pm', 'Boulevard Bar &amp; Grill', 'Delray Beach, FL', 'Boulevard Bar & Grill, Monday 7:00 PM', 'Boynton Beach'],
+  ['Sat 01/02', '7:30 pm', 'Night Owl', 'Boynton Beach, FL', 'Nightowl Bar & Grill, Saturday 7:30 PM', 'Boynton Beach'],
+  ['Sat 01/02', '7:00 pm', 'Majors DraftHouse', 'Boynton Beach, FL', "Major's Drafthouse, Saturday 7:00 PM", 'Boynton Beach'],
+  ['Sun 01/03', '7:00 pm', 'Duffys Hypoloxo', 'Boynton Beach, FL', "Duffy's Hypoluxo, Sunday 1:00 PM", 'Boynton Beach'],
+  ['Sun 01/03', '7:00 pm', 'VFW Golden Gate Post 7721', 'Naples, FL', 'VFW Post 7721 Naples, Sunday 2:00 PM', 'Naples'],
+  ['Tue 01/05', '4:00 pm', 'Funky Buddha', 'Oakland Park, FL', 'Funky Buddha Brewery, Tuesday 4:00 PM', 'Oakland Park'],
+  ['Tue 01/05', '7:00 pm', 'Canlon&#039;s', 'Staten Island, NY', "Canlon's Restaurant, Tuesday 6:30 PM", 'Staten Island'],
+  ['Wed 01/06', '7:00 pm', 'The Sandbar &amp; Grille - Wed', 'Fort Myers, FL', 'The Sandbar & Grille, Wednesday 7:00 PM', 'Fort Myers']];
+test('a league whose own site refuses a robot is confirmed by the schedule another site prints', async () => {
+  const html = '<table>' + WEEK.map(([date, time, venue, town]) => scheduleRow(date, time, venue, town)).join('')
+    + scheduleRow('Sat 01/03', '3:00 pm', 'Wrong Weekday', 'Jupiter, FL') + scheduleRow('Sat 03/15', '3:00 pm', 'Last Call', 'Springville, UT') + scheduleRow('#1', '12', 'A Player', '9') + '</table>';
+  const nights = scheduleNights(html, NOW.getTime());
+  assert.equal(nights.length, WEEK.length, 'old results, a date off its weekday and the leader board are not nights');
+  for (const [, , venue, , listing, city] of WEEK) assert.equal(onSchedule(nights, { name: 'No Limit Pub Poker Tour At ' + listing, city }), true, venue);
+  for (const [listing, city] of [['Boulevard Bar & Grill, Thursday 7:00 PM', 'Boynton Beach'], ['Sand Bar Marco Island, Wednesday 7:00 PM', 'Marco Island'], ["Tim Finnegan's, Monday 7:00 PM", 'Delray Beach'], ['The Snuggery, Sunday 6:30 PM', 'Naples']]) {
+    assert.equal(onSchedule(nights, { name: 'No Limit Pub Poker Tour At ' + listing, city }), false, listing);
+  }
+  const end = '2027-01-31T10:00:00.000Z';
+  const game = (id, name, over = {}) => ({ id, name: 'No Limit Pub Poker Tour At ' + name, city: 'Boynton Beach', source_id: id, status: 'published', expires_at: end, 'pnm_game_contacts.organizer': 'No Limit Pub Poker Tour', ...over });
+  const old = '2026-12-01T00:00:00.000Z';
+  const db = memory({ pnm_game_sources: ['on', 'off', 'page'].map((id) => ({ id, read_by: 'person', last_run: old, failed: true })), pnm_game_imports: [game('on', "Major's Drafthouse, Saturday 7:00 PM"), game('off', "Murphy's Grill, Monday 7:00 PM"), game('gone', "Major's Drafthouse, Saturday 7:00 PM", { status: 'suppressed' }), game('other', "Major's Drafthouse, Saturday 7:00 PM", { 'pnm_game_contacts.organizer': 'Another League' }),
+    game('p1', "Night Owl, Saturday 7:30 PM", { source_id: 'page' }), game('p2', "Murphy's Grill, Monday 7:00 PM", { source_id: 'page' })] });
+  const schedules = { 'No Limit Pub Poker Tour': ['https://s.example/a', 'https://s.example/down'] };
+  const later = NOW.getTime() + 86400000;
+  const counts = await confirmLeagueNights(db, { now: later, schedules, feeds: {}, read: async ({ url }) => { if (url.endsWith('down')) throw Error('refused'); return html; } });
+  assert.deepEqual(counts, { confirmed: 2, unread: 1, found: 0, published: 0 });
+  assert.deepEqual(db.tables.pnm_game_imports.map((row) => row.expires_at === end), [false, true, true, true, false, true], 'only a printed night is kept; nothing is revived, ended or taken from another league');
+  assert.equal(db.tables.pnm_game_imports[0].expires_at, '2027-02-01T12:00:00.000Z');
+  assert.deepEqual(db.tables.pnm_game_sources.map((row) => row.last_run === old), [false, true, true], 'a page is opened again while any of its nights is unconfirmed');
+  for (const pages of Object.values(LEAGUE_SCHEDULES)) for (const url of pages) assert.match(url, /^https:\/\/barpokeropen\.com\/leagues\/[a-z0-9/-]+$/);
+  const read3 = []; for (let day = 0; day < 3; day += 1) await confirmLeagueNights(memory({ pnm_game_imports: [] }), { now: later + day * 86400000, feeds: {}, read: async ({ url }) => { read3.push(url); return ''; } });
+  assert.equal(read3.length, 3 * Object.values(LEAGUE_SCHEDULES).flat().length, 'every league is read every day, because a page shows only the next few');
+});
+
 test('the collector never touches a page a person read, because it would expire every game on it', async () => {
   const source = { id: 's', url: 'https://league.example/x', enabled: true, read_by: 'person' };
   const refusal = await refreshSource({ from() { throw Error('touched'); } }, source).catch((error) => error);
@@ -97,7 +185,7 @@ test('the collector never touches a page a person read, because it would expire 
   assert.match(sourceHealth({ ...source, failed: true }).label, /Not Confirmed/);
 });
 
-test('a page is read again after two weeks: what it still advertises stays, the rest ends on its own date', async () => {
+test('a page is read again every week: what it still advertises stays, the rest ends on its own date', async () => {
   const old = '2026-12-10T00:00:00.000Z', end = '2027-01-10T00:00:00.000Z';
   const source = (id, url) => ({ id, url, enabled: true, read_by: 'person', failed: false, last_run: old });
   const game = (id, source_id, day) => ({ id, source_id, name: 'League At Anchor Pub, ' + day + ' 7:00 PM', status: 'published', expires_at: end, last_seen_at: old });
@@ -106,11 +194,17 @@ test('a page is read again after two weeks: what it still advertises stays, the 
   pnm_game_imports: [game('a1', 'a', 'Friday'), game('a2', 'a', '2nd And 4th Monday'), game('b1', 'b', 'Friday'), game('c1', 'c', 'Friday')] });
   const opened = [];
   const counts = await recheckFoundGames(db, { now: NOW.getTime(), read: async ({ url }) => { opened.push(url); if (url.endsWith('/b')) throw Error('refused'); return '<h1>Poker At The Anchor Pub</h1><p>Every Friday 7 PM</p><script>Monday</script>'; } });
-  assert.deepEqual(counts, { kept: 1, unconfirmed: 3 });
+  assert.deepEqual(counts, { kept: 1, silent: 2, ended: 1 });
   assert.deepEqual(opened, ['https://league.example/a', 'https://league.example/b'], 'a social page proves nothing to a robot, and a recent read waits');
   const byId = Object.fromEntries(db.tables.pnm_game_imports.map((row) => [row.id, row]));
   assert.equal(byId.a1.expires_at, '2027-01-31T12:00:00.000Z');
-  for (const id of ['a2', 'b1', 'c1']) { assert.equal(byId[id].expires_at, end); assert.equal(byId[id].status, 'published'); }
+  assert.equal(byId.a2.expires_at, end, 'a page that answered and dropped the night lets it end');
+  for (const id of ['b1', 'c1']) assert.equal(byId[id].expires_at, '2027-03-10T00:00:00.000Z', 'a page that refuses a robot proves nothing: 90 days from when it was last seen');
+  for (const id of ['a2', 'b1', 'c1']) { assert.equal(byId[id].last_seen_at, old, 'and it is never called seen'); assert.equal(byId[id].status, 'published'); }
+  const missing = memory({ pnm_game_sources: [source('a', 'https://league.example/a')], pnm_game_imports: [game('a1', 'a', 'Friday')] });
+  await recheckFoundGames(missing, { now: NOW.getTime(), read: async () => { throw Object.assign(Error('Unexpected Source Response'), { gone: true }); } });
+  assert.equal(missing.tables.pnm_game_imports[0].expires_at, end, 'a page that was taken down lets it end');
+  assert.match(read('src/lib/home-games/collectorSource.mjs'), /gone: \[404, 410\]\.includes/);
   assert.deepEqual(db.tables.pnm_game_sources.map((row) => row.failed), [false, true, true, false]);
   assert.equal(stillAdvertised('<p>Trivia every Friday at Anchor Pub</p>', 'League At Anchor Pub, Friday 7:00 PM'), false);
   const calendar = '<p>Poker</p><p>Friday: Boulevard Mondays, The Harbor</p>';
@@ -123,11 +217,14 @@ test('a page is read again after two weeks: what it still advertises stays, the 
   assert.deepEqual(two.tables.pnm_game_sources.map((row) => row.last_run === old), [false, true]);
 });
 
-test('players see the published phone and page, never the email', async () => {
+test('players see the published phone and page, and an email only where an organization has no phone', async () => {
   const row = { id: ACTOR, name: 'x', pnm_game_sources: { enabled: true }, pnm_game_contacts: { organizer: 'League', kind: 'bar', phone: '+17085550142', contact_url: 'https://league.example/', email: 'info@league.example' } };
-  const db = new Proxy({}, { get: (_, key) => (...args) => (key === 'range' ? { data: [row] } : (key === 'select' && assert.doesNotMatch(args[0], /email/), db)) });
+  const db = new Proxy({}, { get: (_, key) => (...args) => (key === 'range' ? { data: [row] } : db) });
   const { listings } = await publicImports(db, { limit: 20, offset: 0 });
-  assert.deepEqual(listings[0].contact, { organizer: 'League', kind: 'bar', phone: '+17085550142', url: 'https://league.example/' });
+  assert.deepEqual(listings[0].contact, { organizer: 'League', kind: 'bar', phone: '+17085550142', url: 'https://league.example/', whose: 'Bar' });
+  const shown = async (over) => { Object.assign(row.pnm_game_contacts, over); return (await publicImports(db, { limit: 20, offset: 0 })).listings[0].contact.email; };
+  assert.equal(await shown({ phone: null }), 'info@league.example');
+  assert.equal(await shown({ kind: 'home_group' }), undefined, 'a private host is never given out');
   const asked = [];
   const log = new Proxy({}, { get: (_, key) => (...args) => { asked.push([key, ...args]); return key === 'range' ? { data: [] } : log; } });
   await publicImports(log, publicFilters({ state: 'IL', day: 'Friday' }));
@@ -136,6 +233,50 @@ test('players see the published phone and page, never the email', async () => {
   assert.equal(publicFilters({ day: 'Fri%' }), null);
   const card = read('src/components/home-games/ImportedHomeGames.jsx');
   assert.match(card, /rel="noopener noreferrer nofollow"/); assert.match(card, /'tel:' \+ contact\.phone/);
+});
+
+test('the directory lists the games a player can reach, unless all of them are asked for', async () => {
+  const ask = async (query) => { const asked = []; const log = new Proxy({}, { get: (_, key) => (...args) => { asked.push([key, ...args]); return key === 'range' ? { data: [], count: 459 } : log; } });
+    const answer = await publicImports(log, publicFilters(query)); return { asked, answer }; };
+  const usual = await ask({});
+  assert.equal(usual.answer.total, 459);
+  assert.match(usual.asked.find(([k]) => k === 'select')[1], /pnm_game_contacts!inner\(/);
+  assert.deepEqual(usual.asked.find(([k]) => k === 'or'), ['or', 'phone.not.is.null,email.not.is.null,kind.eq.home_group', { referencedTable: 'pnm_game_contacts' }]);
+  for (const query of [{ all: '1' }, { id: ACTOR }]) assert.ok(!(await ask(query)).asked.some(([k]) => k === 'or'), 'a direct link opens any listing');
+  for (const bad of [{ all: 'x' }, { lat: '41.8' }, { radius: '50' }, { lat: '91', lng: '0' }, { lat: '41.8', lng: '-87.6', radius: '9999' }, { lat: '41.8', lng: 'x' }]) assert.equal(publicFilters(bad), null, JSON.stringify(bad));
+});
+
+test('with a place to measure from, the nearest town comes first and nothing outside the radius is shown', async () => {
+  const at = (city, state, organizer = 'Free Poker Network') => ({ id: city, name: city, city, state, pnm_game_contacts: { organizer, kind: 'bar', phone: '+17085550142', contact_url: 'https://x.example/' } });
+  const rows = [at('Springfield', 'VA'), at('Joliet', 'IL'), at('Nowhere', 'IL'), at('Oak Lawn', 'IL')];
+  const states = []; const db = new Proxy({}, { get: (_, key) => (...args) => { if (key === 'in') states.push(args[1]); return key === 'range' ? { data: rows } : db; } });
+  const near = (more) => publicImports(db, publicFilters({ lat: '41.88', lng: '-87.63', ...more }));
+  const every = await near({});
+  assert.deepEqual(every.listings.map((g) => g.id), ['Oak Lawn', 'Joliet', 'Springfield', 'Nowhere'], 'a town we cannot place is last, not lost');
+  const close = await near({ radius: '50', limit: '1' });
+  assert.deepEqual([close.listings[0].id, close.total, close.hasMore], ['Oak Lawn', 2, true]);
+  assert.ok(close.listings[0].miles > 5 && close.listings[0].miles < 20 && Number.isInteger(close.listings[0].miles));
+  assert.ok(states[0].includes('IL') && states[0].includes('IN') && !states[0].includes('TX'));
+});
+
+test('every listed town can be placed, and a town is matched by its whole name', () => {
+  const chicago = { lat: 41.88, lng: -87.63 };
+  for (const { c, st } of JSON.parse(read('docs/home-games/public-games-2027-01-01.json'))) assert.notEqual(milesToTown(chicago, c, st), null, c + ', ' + st);
+  assert.ok(milesToTown(chicago, 'Sheridan', 'IL') > 45, 'Sheridan is not Fort Sheridan');
+  assert.ok(milesToTown({ lat: 33.75, lng: -84.39 }, 'Milton', 'GA') < 35, 'Milton is not Hamilton');
+  assert.equal(milesToTown(chicago, 'constructor', 'IL'), null);
+});
+
+test('an organizer with a logo shows it, from a file on this site', () => {
+  const organizers = new Set(JSON.parse(read('docs/home-games/public-games-2027-01-01.json')).map((row) => row.o));
+  const shown = new Set([...organizers].map(organizerLogo).filter((cell) => cell !== null));
+  assert.equal(shown.size, ORGANIZER_LOGOS.length, 'every saved logo belongs to a listed organizer');
+  assert.ok(ORGANIZER_LOGOS.length <= 30, 'the picture holds six rows of five: a new name needs a new cell');
+  assert.match(read('src/components/poker-near-me/NearestRooms.jsx'), /cell > 29[\s\S]*'500% 600%'[\s\S]*Math\.floor\(cell \/ 5\) \* 20/, 'the page cuts the same six rows');
+  assert.ok(existsSync(new URL('../public/images/home-games/organizer-logos.webp', import.meta.url)));
+  assert.equal(organizerLogo('Free Poker Network'), 6);
+  assert.equal(organizerLogo('Rock N Roll (RnR) Poker League'), organizerLogo('Rock N Roll Poker League'));
+  for (const name of ['American Legion Post 21', 'Wheeler-Young VFW Post 201', 'constructor', null]) assert.equal(organizerLogo(name), null);
 });
 
 test('a player with a question or a complaint, a topic page and a site without poker are not home game hosts', () => {
@@ -157,4 +298,329 @@ test('the change is safe to install', () => {
   assert.deepEqual(lintMigration(sql), []);
   assert.deepEqual(liveNames(sql).named, []);
   assert.match(sql, /REVOKE ALL ON public\.pnm_game_contacts FROM PUBLIC, anon, authenticated/);
+});
+
+test('every town with a reachable game has a page, and the state pages, the town pages and both sitemaps count it', async () => {
+  const rows = [['MO', 'St. Louis'], ['MO', 'St. Louis'], ['CO', 'Colorado Springs']].map(([state, city], id) => ({ id, state, city, name: 'League At Pub, Friday 7:00 PM', pnm_game_contacts: { organizer: 'League', kind: 'bar', phone: '+13145550142', contact_url: 'https://l.example/' } }));
+  const db = (answer) => { const asked = []; const q = new Proxy({ asked }, { get: (t, key) => (key === 'asked' ? asked : (...args) => { asked.push([key, ...args]); return key === 'range' ? answer(args[0]) : q; }) }); return q; };
+  const one = db(() => ({ data: rows, error: null }));
+  assert.deepEqual(await publicGameTowns(one), [{ state: 'MO', city: 'St. Louis', count: 2 }, { state: 'CO', city: 'Colorado Springs', count: 1 }]);
+  assert.ok(one.asked.some(([k, rule]) => k === 'or' && /phone\.not\.is\.null,email\.not\.is\.null/.test(rule)), 'only games a player can reach make a page');
+  const many = db((start) => ({ data: Array.from({ length: start ? 5 : 1000 }, () => rows[0]), error: null }));
+  assert.equal((await publicGameTowns(many, ['MO']))[0].count, 1005, 'past the first thousand');
+  await assert.rejects(publicGameTowns(db(() => ({ data: null, error: Error('down') }))), /down/);
+  const town = await publicGamesInTown(db(() => ({ data: rows.slice(0, 2), error: null })), 'MO', 'st-louis');
+  assert.deepEqual([town.city, town.games.length, town.nights, town.games[0].contact.phone], ['St. Louis', 1, 2, '+13145550142'], 'the address drops the dot and the page keeps it');
+  assert.deepEqual(await publicGamesInTown(db(() => ({ data: rows, error: null })), 'MO', 'nowhere'), { city: null, games: [], nights: 0 });
+  for (const file of ['pages/hub/home-games/in/index.js', 'pages/hub/home-games/in/[state]/index.js', 'pages/sitemap.xml.js', 'src/lib/seo/sitemapBuilders.mjs']) assert.match(read(file), /publicGameTowns\(supabase/, file);
+  assert.doesNotMatch(read('src/lib/home-games/geoDirectoryServer.mjs'), /^import /m, 'the sitemap builders also run where node: modules do not exist');
+  assert.match(read('pages/hub/home-games/in/[state]/[city].js'), /publicGamesInTown\(supabase, stateCode, citySlug\)/);
+});
+
+const night = (name, over = {}) => ({ id: name, name, city: 'Oak Lawn', state: 'IL', country: 'US', frequency: 'weekly', last_seen_at: NOW.toISOString(),
+  pnm_game_sources: { enabled: true, timezone: 'America/Chicago' }, pnm_game_votes: [], ...over,
+  pnm_game_contacts: { organizer: 'Free Poker Network', kind: 'bar_league', phone: '+17085550142', contact_url: 'https://l.example/', ...over.contact } });
+const answers = (rows) => { const q = new Proxy({}, { get: (_, key) => () => (key === 'range' ? { data: rows, error: null } : q) }); return q; };
+
+test('a night is dated in its own town, and a week we do not know is never called tonight', () => {
+  const when = (name, now, frequency = 'weekly', timezone = 'America/Chicago') => { const n = nextNight({ name, frequency, timezone }, new Date(now)); return n && nightLabel(n, name, frequency); };
+  // Friday, January 1, 2027, 6 PM in Chicago is already Saturday in London.
+  assert.equal(when('A At B, Friday 7:00 PM', '2027-01-02T00:00:00Z'), 'Tonight 7:00 PM');
+  assert.equal(when('A At B, Friday 7:00 PM', '2027-01-02T03:30:00Z'), 'Tonight 7:00 PM', 'still worth the drive two and a half hours in');
+  assert.equal(when('A At B, Friday 7:00 PM', '2027-01-02T04:30:00Z'), 'Fri, Jan 8 7:00 PM');
+  assert.equal(when('A At B, Friday 1:00 PM', '2027-01-01T15:00:00Z'), 'Today 1:00 PM');
+  assert.equal(when('A At B, Saturday 7:00 PM', '2027-01-02T00:00:00Z'), 'Tomorrow 7:00 PM');
+  assert.equal(when('A At B, 2nd And 4th Monday 7:00 PM', '2027-01-02T00:00:00Z', 'monthly'), 'Mon, Jan 11 7:00 PM');
+  assert.equal(when('A At B, Last Friday 7:00 PM', '2027-01-02T00:00:00Z', 'monthly'), 'Fri, Jan 29 7:00 PM');
+  assert.equal(when('A At B, Friday 7:00 PM', '2027-01-02T00:00:00Z', 'biweekly'), 'Friday 7:00 PM, Every Other Week');
+  assert.equal(when('Naperville Poker Club', '2027-01-02T00:00:00Z'), null);
+});
+
+test('one bar is one card with all its nights, tonight comes first near the player, and distance wins far away', async () => {
+  const rows = [night('FPN At Demma\'s, Monday 7:00 PM'), night('FPN At Demma\'s, Friday 7:00 PM'), night('FPN At Sunday Pub, Sunday 7:00 PM', { city: 'Chicago' }),
+    night('FPN At Far Bar, Friday 7:00 PM', { city: 'Springfield', state: 'VA' })];
+  const now = new Date('2027-01-02T00:00:00Z');
+  const { listings, total } = await publicImports(answers(rows), publicFilters({ lat: '41.88', lng: '-87.63', bars: '1' }), now);
+  assert.equal(total, 3);
+  assert.deepEqual(listings.map((row) => [row.title, row.when]), [["FPN At Demma's", 'Tonight 7:00 PM'], ['FPN At Sunday Pub', 'Sunday 7:00 PM'], ['FPN At Far Bar', 'Tonight 7:00 PM']]);
+  assert.deepEqual(listings[0].nights.map((one) => one.name), ['Friday 7:00 PM', 'Monday 7:00 PM']);
+  assert.equal(listings[0].starts, '2027-01-01T19:00:00-06:00');
+  const one = await publicImports(answers(rows.slice(1, 2).concat(rows[0])), { id: rows[1].id, bars: true, offset: 0, limit: 1 }, now);
+  assert.equal(one.listings[0].nights.length, 2, "a bar's own page shows its other nights");
+});
+
+test('a street is shown for a public bar and never for a private host, even if one were stored', async () => {
+  const place = { address: '1 Main St, Oak Lawn, IL 60453', lat: 41.72, lng: -87.75 };
+  const { listings: [bar] } = await publicImports(answers([night('FPN At Demma\'s, Friday 7:00 PM', { stakes: 'Free', contact: place })]), publicFilters({ bars: '1' }), NOW);
+  assert.equal(bar.contact.address, place.address);
+  const [event] = pokerNightEvents([bar], 'https://smarter.poker/x');
+  assert.deepEqual([event.startDate, event.location.address.streetAddress, event.eventSchedule.byDay, event.isAccessibleForFree], ['2027-01-01T19:00:00-06:00', '1 Main St', 'https://schema.org/Friday', true]);
+  const { listings: [home] } = await publicImports(answers([night('Club, Friday 7:00 PM', { contact: { ...place, kind: 'home_group', phone: null, email: 'x@y.co' } })]), publicFilters({ bars: '1' }), NOW);
+  assert.deepEqual(Object.keys(home.contact).sort(), ['kind', 'logo', 'organizer', 'phone', 'url'], 'the page the host chose, and nothing else');
+  assert.deepEqual(pokerNightEvents([{ ...home, contact: { ...home.contact, address: place.address } }], 'x'), []);
+  const sql = read('supabase/migrations/20270101190645_public_game_places_votes_and_saves.sql');
+  assert.match(sql, /kind <> 'home_group' OR \(address IS NULL AND lat IS NULL AND other_phone IS NULL\)/, 'and the database refuses it too');
+  assert.deepEqual(problems(sql), []); assert.deepEqual(lintMigration(sql), []);
+  const town = await publicGamesInTown(answers([night('Club, Friday 7:00 PM', { contact: { kind: 'home_group', phone: null } })]), 'IL', 'oak-lawn', NOW);
+  assert.equal(town.games.length, 0, 'a private host is never on a page a search engine reads');
+});
+
+test('a button says whose phone rings, and a number another source disputes says so', async () => {
+  const whose = (over, name = 'X At Y, Friday 7:00 PM') => whosePhone({ kind: 'bar_league', phone: '+17085550142', ...over }, name);
+  assert.deepEqual([whose({}), whose({ phone: LEAGUE_OFFICES.freepokernetwork.phone }), whose({}, 'X, Friday'), whose({ kind: 'vfw' }), whose({ kind: 'senior' }), whose({ kind: 'charity' })], ['Bar', 'League', 'League', 'Lodge', 'Center', 'Organizer']);
+  const contacts = (rows) => memory({ pnm_game_contacts: rows.map((row, i) => ({ listing_id: 'l' + i, kind: 'bar', phone: '+17085550142', other_phone: null, phone_checked_on: null, proof_url: 'https://bar.example/' + i, lat: 41, lng: -87, pnm_game_imports: { name: 'FPN At Anchor Pub, Friday 7:00 PM', city: 'Oak Lawn', state: 'IL', status: 'published' }, 'pnm_game_imports.status': 'published', ...row })) });
+  const db = contacts([{}, { other_phone: '+17085550199' }, { other_phone: '+17085550199' }, { phone: LEAGUE_OFFICES.freepokernetwork.phone }]);
+  const said = ['+17085550177', '+17085550142', null];
+  const asked = [];
+  const counts = await recheckNumbers(db, { now: NOW.getTime(), ask: async () => { asked.push(1); return said[asked.length - 1]; }, read: async ({ url }) => (url.endsWith('/3') ? 'Call (701) 293-9400' : 'No number here') });
+  assert.deepEqual(counts, { differ: 1, agree: 2, silent: 1 });
+  assert.deepEqual(db.tables.pnm_game_contacts.map((row) => row.other_phone), ['+17085550177', null, '+17085550199', null], 'an answer changes it, silence never does');
+  assert.deepEqual(new Set(db.tables.pnm_game_contacts.map((row) => row.phone)).size, 2, 'the shown number is never replaced');
+  assert.equal(asked.length, 3, "a league's office is not compared with a bar");
+  const map = (elements) => async () => ({ ok: true, json: async () => ({ elements }) });
+  const spot = { name: 'FPN At Anchor Pub, Friday 7:00 PM', lat: 41, lng: -87 };
+  assert.equal(await mappedPhone(spot, map([{ tags: { name: 'Corner Cafe', phone: '708-555-0100' } }, { tags: { name: 'The Anchor', phone: '+1 708-555-0177;x' } }])), '+17085550177');
+  assert.equal(await mappedPhone(spot, map([{ tags: { name: 'Corner Cafe', phone: '708-555-0100' } }])), null, 'a neighbor is not the bar');
+  const { listings } = await publicImports(answers([night('FPN At D, Friday 7:00 PM', { contact: { other_phone: '+17085550199' } })]), publicFilters({}), NOW);
+  assert.deepEqual([listings[0].contact.unsure, JSON.stringify(listings).includes('0199')], [true, false]);
+});
+
+// 2027-01-01: every listed page was opened with this reader. 115 games on pages that answered
+// were about to end on January 31, because the page keeps its week in data or prints no day.
+test('a page that keeps its week in data is read there, and a page that prints no day ends nothing', async () => {
+  const week = (day, season) => `{\\"schedule\\":[{\\"day\\":\\"${day}\\",\\"times\\":[\\"7:00 PM\\"]}],\\"current_data\\":{\\"current_season\\":${season}}}`;
+  const league = (...days) => `<title>Demma&#x27;s Bar Poker League</title><p>TOC Date: Sat, Nov 07, 2026</p><script>self.push("${days.map((day) => week(day, '\\"Winter 2027\\"')).join(',')},${week('Thursday', 'null')}")</script>`;
+  const name = "Free Poker Network At Demma's Bar & Grill, ";
+  assert.equal(stillAdvertised(league('Friday', 'Tuesday'), name + 'Tuesday 7:00 PM'), true);
+  assert.equal(stillAdvertised(league('Friday'), name + 'Tuesday 7:00 PM'), false, 'the league moved it');
+  assert.equal(stillAdvertised(league('Friday'), name + 'Saturday 7:00 PM'), false, 'an old championship date is not its week');
+  assert.equal(stillAdvertised(league('Friday'), name + 'Thursday 7:00 PM'), false, 'a league that stopped stays in the data without a season');
+  assert.equal(stillAdvertised('<p>Poker every Saturday</p><p>PNC Club, 21 Railroad Ave</p>', 'Tour At Portuguese National Club, Saturday 12:30 PM', '21 Railroad Avenue, Stoughton, MA 02075'), true, 'a renamed bar is found by its door');
+  assert.equal(stillAdvertised('<h1>Poker At Millerville Club</h1><p>6:30 PM Registration</p>', 'Eastern Poker Tour At The Millerville Club, Friday 6:30 PM'), null);
+  const end = '2027-01-31T00:00:00.000Z', seen = '2027-01-01T00:00:00.000Z';
+  const db = memory({ pnm_game_sources: [{ id: 's', url: 'https://league.example/s', enabled: true, read_by: 'person', last_run: '2026-12-20T00:00:00.000Z' }],
+    pnm_game_imports: [{ id: 'g', source_id: 's', name: 'Tour At Millerville Club, Friday 6:30 PM', status: 'published', expires_at: end, last_seen_at: seen }] });
+  assert.deepEqual(await recheckFoundGames(db, { now: NOW.getTime(), read: async () => '<h1>Poker At Millerville Club</h1>' }), { kept: 0, silent: 1, ended: 0 });
+  assert.equal(db.tables.pnm_game_imports[0].expires_at, '2027-04-01T00:00:00.000Z');
+  assert.equal(db.tables.pnm_game_imports[0].last_seen_at, seen, 'it is not called seen, so its card says Needs Confirmation');
+});
+
+test('the daily round keeps to its time, and a step that fails is named and stops no other', async () => {
+  const bad = { from: () => { throw Error('down'); } };
+  const all = await refreshPublicGames(bad, { until: Infinity });
+  assert.deepEqual(Object.keys(all), ['leagueNights', 'foundGames', 'newTowns', 'places', 'numbers']);
+  for (const step of Object.values(all)) assert.equal(step.error, 'down');
+  assert.deepEqual(await refreshPublicGames(bad, { until: 5, clockNow: () => 6 }), Object.fromEntries(Object.keys(all).map((name) => [name, { error: 'No Time Left Today' }])));
+  let asked = 0;
+  const streets = memory({ pnm_game_contacts: [1, 2].map((id) => ({ listing_id: id, kind: 'bar', address: id + ' Main St, Naples, FL 34102', lat: null })) });
+  await placeAddresses(streets, { until: 5, clockNow: () => 6, fetcher: async () => { asked += 1; } });
+  assert.equal(asked, 0);
+  const job = read('pages/api/internal/pnm-integrity-refresh.js');
+  assert.match(job, /const publicGames = refreshPublicGames\([\s\S]*await refreshDueContacts/, 'the two long waits run side by side');
+  assert.match(job, /res\.cronFailureReason = broken/);
+  assert.ok(Number(/PUBLIC_GAMES_MS = (\d+)/.exec(job)[1]) <= Number(/maxDuration: (\d+)/.exec(job)[1]) * 1000 - 60000);
+});
+
+test('a night keeps its own town\'s clock, even on a page that covers many states', async () => {
+  const page = { state: 'MN', timezone: 'America/Chicago' };
+  assert.equal(zoneOf({ state: 'IN', pnm_game_sources: page }), 'America/Indiana/Indianapolis');
+  assert.equal(zoneOf({ state: 'MN', pnm_game_sources: [page] }), 'America/Chicago');
+  assert.equal(zoneOf({ state: 'FL', pnm_game_sources: { state: 'FL', timezone: 'America/Chicago' } }), 'America/Chicago', 'the Panhandle keeps the clock a person chose');
+  const db = memory({ pnm_game_sources: [], pnm_game_imports: [], pnm_game_contacts: [] });
+  const on = (over) => addFoundGame(db, bar({ url: 'https://league.example/venues', ...over }), ACTOR, NOW);
+  assert.ok((await on({ state: 'NE', city: 'Omaha' })).id);
+  assert.match((await on({ state: 'NE', city: 'Scottsbluff', timezone: 'America/Denver', venue_name: 'Oasis' })).error, /Another Clock/);
+  assert.ok((await on({ state: 'NV', city: 'Las Vegas', timezone: 'America/Los_Angeles', venue_name: 'Joe\'s Bar' })).id);
+  for (const file of ['src/lib/home-games/foundGames.mjs', 'src/lib/home-games/importServer.mjs']) assert.doesNotMatch(read(file), /pnm_game_sources\]\.flat\(\)\[0\]\?\.timezone/, 'nothing reads a page\'s clock past zoneOf');
+});
+
+test('fifteen places nobody can find do not hold back the sixteenth', async () => {
+  const lost = Array.from({ length: 20 }, (_, i) => ({ id: i, state: 'WY', city: 'Lost ' + String.fromCharCode(65 + i), status: 'published' }));
+  const asked = new Set();
+  for (const day of [0, 1, 2]) await addNewTowns(memory({ pnm_game_towns: [], pnm_game_imports: lost }), { now: NOW.getTime() + day * 86400000, lookUp: async (_, city) => { asked.add(city); return null; } });
+  assert.equal(asked.size, 20);
+});
+
+test('a town nobody has placed is looked up once, so its games stay in a nearby search', async () => {
+  const db = memory({ pnm_game_towns: [], pnm_game_imports: [{ id: 1, state: 'IL', city: 'Oak Lawn', status: 'published' }, { id: 2, state: 'IL', city: 'Newtown', status: 'published' }, { id: 3, state: 'WY', city: 'Nowhere', status: 'review' }] });
+  const asked = [];
+  assert.deepEqual(await addNewTowns(db, { lookUp: async (state, city) => { asked.push(city); return city === 'Newtown' ? [41.9, -87.7] : null; } }), { added: 1, unknown: 1 });
+  assert.deepEqual(asked.sort(), ['Newtown', 'Nowhere']);
+  const towns = await knownTowns(db);
+  assert.ok(milesToTown({ lat: 41.88, lng: -87.63 }, 'Newtown', 'IL', towns) < 10);
+  assert.equal(milesToTown({ lat: 41.88, lng: -87.63 }, 'Newtown', 'IL'), null, 'the fixed list alone could not');
+  const zip = (body) => async () => ({ ok: true, json: async () => body });
+  assert.deepEqual(await lookUpTown('IL', 'Newtown', zip({ places: [{ 'place name': 'Newtown', latitude: '41', longitude: '-87' }, { 'place name': 'Newtown', latitude: '42', longitude: '-88' }, { 'place name': 'Other', latitude: '20', longitude: '-70' }] })), [41.5, -87.5]);
+  assert.equal(await lookUpTown('IL', 'Newtown', async () => { throw Error('down'); }), null);
+  assert.match(read('pages/api/admin/game-discovery.js'), /addFoundGame\(db[\s\S]*addNewTowns\(db\)/);
+});
+
+test('one player can keep a game listed, and it takes two to hide one', async () => {
+  const id = '27477f09-e095-4b5b-9deb-4de1ed5d962d';
+  const fresh = (votes = []) => memory({ pnm_game_imports: [{ id, status: 'published', expires_at: '2027-01-05T00:00:00.000Z' }], pnm_game_votes: votes.map((vote, i) => ({ listing_id: id, user_id: 'p' + i, vote, voted_at: NOW.toISOString() })) });
+  let db = fresh();
+  assert.deepEqual(await voteOnGame(db, { id, vote: 'running', user: ACTOR }, NOW), { votes: { running: 1, closed: 0 }, hidden: false });
+  assert.equal(db.tables.pnm_game_imports[0].expires_at, '2027-01-31T12:00:00.000Z');
+  assert.equal((await voteOnGame(db, { id, vote: 'closed', user: ACTOR }, NOW)).votes.closed, 1, 'one player has one word, and may change it');
+  assert.equal(db.tables.pnm_game_imports[0].status, 'published');
+  db = fresh(['closed']);
+  await voteOnGame(db, { id, vote: 'running', user: ACTOR }, NOW);
+  assert.equal(db.tables.pnm_game_imports[0].expires_at, '2027-01-05T00:00:00.000Z', 'a disputed game is not kept longer');
+  db = fresh(['closed']);
+  assert.equal((await voteOnGame(db, { id, vote: 'closed', user: ACTOR }, NOW)).hidden, true);
+  assert.equal(db.tables.pnm_game_imports[0].status, 'review');
+  assert.deepEqual(await voteOnGame(db, { id, vote: 'running', user: ACTOR }, NOW), { missing: true }, 'a vote never brings a hidden game back');
+  assert.ok((await voteOnGame(db, { id, vote: 'maybe', user: ACTOR }, NOW)).error);
+  db = fresh(['closed', 'closed', 'running']);
+  db.tables.pnm_game_votes[2].user_id = ACTOR;
+  assert.deepEqual(await voteOnGame(db, { id, vote: 'none', user: ACTOR }, NOW), { votes: { running: 0, closed: 2 }, hidden: false }, 'taking a word back hides nothing');
+  assert.equal(db.tables.pnm_game_votes.length, 2);
+  const calls = []; const rpc = { rpc: async (...args) => { calls.push(args); return { error: null }; } };
+  assert.equal(await countTap(rpc, { id, kind: 'call' }), true); assert.equal(await countTap(rpc, { id, kind: 'x' }), false);
+  assert.deepEqual(calls, [['pnm_game_tap', { p_listing: id, p_kind: 'call' }]], 'a tap carries no player');
+  for (const ids of [[], ['x'], Array(15).fill(id), 'x']) assert.ok((await saveGames(db, { ids, on: true, user: ACTOR })).error);
+});
+
+test('a saved game reminds its own player once, on its day, before it starts', async () => {
+  const saved = (name, over = {}) => ({ user_id: ACTOR, listing_id: name, reminded_on: null, 'pnm_game_imports.status': 'published', 'pnm_game_imports.expires_at': '2027-02-01',
+    pnm_game_imports: { name, city: 'Oak Lawn', frequency: 'weekly', pnm_game_sources: { timezone: 'America/Chicago', enabled: true } }, ...over });
+  const other = (user_id, rest) => ({ ...saved('FPN At Demma\'s, Friday 7:00 PM'), user_id, ...rest });
+  const db = memory({ notifications: [], responsible_gaming_limits: [{ user_id: 'limited', daily_loss_limit: 50 }], notification_preferences: [{ user_id: 'muted', mute_all: true }], pnm_game_saves: [other('limited'), other('muted'), saved('FPN At Demma\'s, Friday 7:00 PM'), saved('FPN At Demma\'s, Saturday 7:00 PM'), saved('FPN At Early, Friday 9:30 AM'), saved('FPN At Sent, Friday 8:00 PM', { reminded_on: '2027-01-01' })] });
+  const at = (time) => remindSavedGames(db, new Date('2027-01-01T' + time + ':00Z'));
+  assert.deepEqual(await at('16:00'), { due: false });
+  assert.equal((await at('14:12')).sent, 0, 'eight in the morning is too early');
+  assert.equal((await at('16:12')).sent, 1);
+  assert.equal((await at('17:12')).sent, 0, 'once');
+  assert.equal(db.tables.notifications.length, 1, 'nobody with a play limit, and nobody who muted us');
+  const [notice] = db.tables.notifications;
+  assert.deepEqual([notice.user_id, notice.type, notice.message], [ACTOR, 'venue_alert', "FPN At Demma's In Oak Lawn, Tonight 7:00 PM. Call Before You Go."]);
+  assert.match(read('pages/api/cron/push-dispatch.js'), /remindSavedGames\(supabase\)\.catch/);
+  assert.ok(PUSH_TYPE_KEYS.has(notice.type), 'a player has a switch that turns it off');
+});
+
+test('a league has one page for every bar, and both sitemaps list it', async () => {
+  const rows = ['A', 'B', 'C'].map((bar) => night(`League At ${bar}, Friday 7:00 PM`, { contact: { organizer: bar === 'A' ? 'Rock N Roll (RnR) Poker League' : 'Rock N Roll Poker League' } })).concat(night('Solo At D, Friday 7:00 PM', { contact: { organizer: 'Solo League' } }));
+  assert.deepEqual(await publicGameLeagues(answers(rows)), [{ slug: 'rock-n-roll-poker-league', organizer: 'Rock N Roll Poker League', count: 3, states: ['IL'] }], 'one bar is not a league page');
+  assert.equal((await publicLeague(answers(rows), 'rock-n-roll-poker-league', NOW)).games.length, 3);
+  assert.equal(leagueSlug("Everybody's Poker League"), 'everybodys-poker-league');
+  for (const file of ['pages/sitemap.xml.js', 'src/lib/seo/sitemapBuilders.mjs']) assert.match(read(file), /publicGameLeagues\(supabase\)/, file);
+  assert.match(read('pages/hub/home-games/in/[state]/[city].js'), /params\?\.state === 'league'/);
+});
+
+test('the live check fails when the poker nights are leaving, not a month later', async () => {
+  const ask = (...counts) => { let n = 0; return findPublicGameTrouble({ from: () => { const mine = n++; const q = new Proxy({}, { get: (_, key) => (key === 'then' ? (done) => done({ count: counts[mine], error: null }) : () => q) }); return q; } }, NOW.getTime()); };
+  assert.equal(await ask(749, 0, 0, 78), null);
+  assert.match(await ask(12, 0, 0, 5), /only 12/);
+  assert.match(await ask(400, 300, 0, 5), /left the directory/);
+  assert.match(await ask(749, 0, 300, 5), /end within 7 days/);
+  assert.match(await ask(749, 0, 0, 0), /not working/);
+  await assert.rejects(ask(null, 0, 0, 0), /could not be counted/);
+  assert.match(read('scripts/ci/home-games-qa-identity.mjs'), /const trouble = await findPublicGameTrouble\(admin\)/);
+});
+
+test('a claimed listing opens the setup form with its nights, and nothing else can fill it', () => {
+  const filled = hostPrefill('?from=listing&name=FPN+At+Demma%27s&city=Oak+Lawn&state=IL&days=friday.monday.x&time=19.00', []);
+  assert.deepEqual(filled, { name: "FPN At Demma's", city: 'Oak Lawn', state: 'IL', recurring: true, schedule_days: ['friday', 'monday'], start_time: '19:00' });
+  for (const bad of ['name=%3Cb%3E&city=Oak+Lawn&state=IL', 'name=Game&city=1+Main+St&state=IL', 'name=Game&city=Joliet&state=Illinois']) assert.equal(hostPrefill('?from=listing&' + bad, []), null, bad);
+});
+
+test('a night the league prints and we do not list is added with its street, and published once a second week proves it', async () => {
+  const at = (date, venue, town, street, time = '7:00 pm') => `<tr><td>${date}</td><td>${time}</td><td>${venue}</td><td>${town}</td><td><a href="https://www.google.com/maps/place/${street}">x</a></td></tr>`;
+  const week = (html) => '<table>' + html + at('Mon 01/04', 'Known Pub', 'Stoughton, MA', '1+Main+St%2C+Stoughton%2C+MA+02072') + '</table>';
+  const first = week(at('Sat 01/02', 'Harbor Bar - SATURDAYS', 'Jupiter, FL', '5+Ocean+Ave%2C+Suite+2%2C+Jupiter%2C+FL+33477') + at('Tue 01/05', 'Twice Tavern (Tues)', 'Naples, FL', '9+Bay+St%2C%2C+Naples%2C+FL+34102') + at('Tue 01/12', 'Twice Tavern (Tues)', 'Naples, FL', '9+Bay+St%2C%2C+Naples%2C+FL+34102')
+    + at('Sat 01/02', 'DeepStacks USA', 'St. Louis, MO', '1+DeepStacks%2C+St.+Louis%2C+MO+63130') + at('Sat 01/02', 'No Street Inn', 'Jupiter, FL', 'Jupiter%2C+FL'));
+  const source = { created_by: ACTOR, timezone: 'America/New_York' };
+  const db = memory({ pnm_game_sources: [], pnm_game_contacts: [{ listing_id: 'k', kind: 'bar_league', address: null }], pnm_game_imports: [{ id: 'k', name: 'DeepStacks Poker League At Known Pub, Monday 7:00 PM', city: 'Stoughton', state: 'MA', source_id: 's', status: 'published',
+    expires_at: '2027-01-31T00:00:00.000Z', 'pnm_game_contacts.organizer': 'DeepStacks Poker League', pnm_game_contacts: { organizer: 'DeepStacks Poker League', address: null }, pnm_game_sources: source }] });
+  const run = (html, now) => confirmLeagueNights(db, { now, feeds: {}, schedules: { 'DeepStacks Poker League': ['https://barpokeropen.com/leagues/deepstacks-poker-league'] }, read: async () => html });
+  assert.deepEqual(await run(first, NOW.getTime()), { confirmed: 1, unread: 0, found: 2, published: 1 });
+  assert.equal(db.tables.pnm_game_contacts[0].address, '1 Main St, Stoughton, MA 02072', 'a listed bar gains the street its league prints');
+  const added = db.tables.pnm_game_imports.slice(1);
+  assert.deepEqual(added.map((row) => [row.name, row.status || 'review']), [['DeepStacks Poker League At Harbor Bar, Saturday', 'review'], ['DeepStacks Poker League At Twice Tavern, Tuesday', 'published']], 'no clock is copied from a league whose clock we cannot trust');
+  assert.deepEqual(db.tables.pnm_game_contacts.slice(1).map((row) => row.address), ['5 Ocean Ave, Suite 2, Jupiter, FL 33477', '9 Bay St, Naples, FL 34102']);
+  assert.equal(added[1].reviewed_at, undefined, 'nobody is said to have looked');
+  for (const row of added) Object.assign(row, { first_seen_at: NOW.toISOString(), status: row.status || 'review', reviewed_at: row.reviewed_at ?? null, 'pnm_game_sources.permission': FOUND_BY_SCHEDULE, 'pnm_game_contacts.organizer': 'DeepStacks Poker League', pnm_game_contacts: { address: 'x' }, pnm_game_sources: source });
+  assert.equal(db.tables.pnm_game_sources[0].permission, FOUND_BY_SCHEDULE);
+  const later = (date) => week(at('Sat ' + date, 'Harbor Bar', 'Jupiter, FL', '5+Ocean+Ave%2C+Jupiter%2C+FL+33477')).replace('Mon 01/04', 'Mon 01/18');
+  assert.equal((await run(later('01/02'), NOW.getTime() + 6 * 86400000)).published, 0, 'a holiday game still printed a week later is not a second week');
+  assert.equal((await run(later('01/09'), NOW.getTime() + 7 * 86400000)).published, 0);
+  added[0].pnm_game_votes = [{ vote: 'closed' }, { vote: 'closed' }];
+  assert.equal((await run(later('01/16'), NOW.getTime() + 10 * 86400000)).published, 0, 'players called it closed, so a person decides');
+  added[0].pnm_game_votes = [];
+  assert.equal((await run(later('01/16'), NOW.getTime() + 10 * 86400000)).published, 1);
+  assert.equal(added[0].status, 'published');
+});
+
+test('a league that prints its whole week with every bar\'s phone is read every day, one bar under one name', async () => {
+  for (const [typed, name] of [['Crofton Cantina Wednesday', 'Crofton Cantina'], ["TGI Friday's (Charlotte) - Friday", "TGI Friday's"], ['Lincoln Social --> Wednesday Nights', 'Lincoln Social'], ["AJ's Bar and Grill...Sunday", "AJ's Bar and Grill"], ['The Old Fire Station #3 - Wednesday', 'The Old Fire Station #3'], ['The Cedar Stump Pub -Troutman (formally Catawba)', 'The Cedar Stump Pub - Troutman'], ['The Mens Club - Charlotte', ''], ['Capital Cabaret', '']]) assert.equal(tidyBar(typed), name, typed);
+  const tavern = (over) => ({ tavernName: 'Harbor Pub - Monday', city: 'leland', address: '113 Village Road NE', zipcode: ' 28451', tavernPhone: '(910) 555-0142', timezone: 'Eastern Standard Time', tournamentDate: '2027-01-04T00:00:00',
+    tournamentList: [{ tournamentDateTime: '2027-01-04T21:00:00' }, { tournamentDateTime: '2027-01-04T19:00:00' }], ...over });
+  const wtp = (...rows) => LEAGUE_FEEDS['World Tavern Poker'].nights(JSON.stringify({ data: rows }));
+  assert.deepEqual(wtp(tavern()), [{ day: 'Monday', date: '2027-01-04', time: '7:00 PM', venue: 'Harbor Pub', words: 'Harbor Pub Leland', city: 'Leland', state: 'NC', phone: '+19105550142', address: '113 Village Road NE, Leland, NC 28451', timezone: 'America/New_York' }], 'the first start of the night, in a town spelled as a town');
+  assert.equal(wtp(tavern({ city: 'Cookeville', address: '565 S, Jefferson St, Cookeville, TN 38501', zipcode: '38501', timezone: 'Central Standard Time' }))[0].address, '565 S Jefferson St, Cookeville, TN 38501');
+  for (const [zipcode, timezone, clock] of [['38501', 'Eastern Standard Time', 'America/Chicago'], ['37862', 'Central Standard Time', 'America/New_York'], ['37355', 'Central Standard Time', 'America/Chicago'], ['37311', 'Eastern Standard Time', 'America/New_York'], ['42301', 'Central Standard Time', 'America/Chicago'], ['46383', 'Eastern Standard Time', 'America/Chicago']]) {
+    assert.equal(wtp(tavern({ zipcode, timezone }))[0].timezone, clock, zipcode + ': a state with two clocks');
+  }
+  assert.equal(wtp(tavern({ city: 'Herndon', zipcode: '20170' }))[0].state, 'VA', 'Northern Virginia shares its first two digits with Washington');
+  assert.equal(wtp(tavern({ timezone: 'Mountain Standard Time' }))[0].timezone, 'America/New_York', 'and a state with one clock is never moved by a slip');
+  assert.equal(wtp(tavern({ address: 'PO Box 2571' }))[0].address, null, 'a post box is not a door');
+  const room = (over, venue) => ({ scheduleType: 'weekly', isActive: true, sessions: [{ isActive: true, startTime: '19:00:00' }], venue: { name: 'Anchor Grill', city: 'Plano', state: 'Texas', zipCode: '75024', streetAddress: '5800 Legacy Dr', streetAddress2: 'C-11', phoneNumber: '(469) 555-0142', email: 'private@mail.example', venueRepresentative: 'Jane Doe', ...venue }, ...over });
+  const ahl = LEAGUE_FEEDS['AHL Poker'].nights(JSON.stringify([room(), room({ notes: 'QUALIFIED ONLY' }), room({ notes: 'Coming Soon' }), room({ scheduleType: 'special' }), room({ isActive: false })]), 'https://ahlpoker.com/api/tournaments/date/2027-01-08');
+  assert.deepEqual(ahl.map((night) => [night.venue, night.day, night.time, night.state, night.address]), [['Anchor Grill', 'Friday', '7:00 PM', 'TX', '5800 Legacy Dr, Unit C-11, Plano, TX 75024']], 'only a weekly night anybody may join');
+  assert.ok(!/Jane|private@/.test(JSON.stringify(ahl)), "a representative's own mailbox never leaves the answer");
+  const ipc = LEAGUE_FEEDS['Interstate Poker Club'].nights('<h3>Sunday Tournaments</h3><table><tr><td><a href="LocationDetail.php?locid=780">Rusty Barrel Bar &amp; Grill</a></td><td nowrap>Marietta</td><td nowrap>1:00pm</td></tr></table>', '', NOW.getTime());
+  assert.deepEqual(ipc.map((night) => [night.venue, night.city, night.state, night.day, night.date, night.time]), [['Rusty Barrel Bar & Grill', 'Marietta', 'GA', 'Sunday', '2027-01-03', '1:00 PM']]);
+  const plain = wtp(tavern({ tavernName: 'Sports Bar & Grill' }), tavern({ tavernName: 'B1 Tavern - Monday' }));
+  for (const name of ['Sports Bar & Grill', 'B1 Tavern']) { const game = { name: `World Tavern Poker At ${name}, Monday 7:00 PM`, city: 'Leland', state: 'NC' }; assert.equal(onSchedule(plain, game), true, 'a bar with a plain or short name is still confirmed'); assert.equal(onSchedule(plain, { ...game, city: 'Raleigh' }), false); }
+  for (const [organizer, { page, urls }] of Object.entries(LEAGUE_FEEDS)) { const hosts = new Set([page, ...urls(NOW.getTime())].map((url) => new URL(url).origin)); assert.equal(hosts.size, 1, organizer); assert.match([...hosts][0], /^https:/); }
+
+  const source = { url: 'https://worldtavernpoker.com/upcomingevents?findagame=7', created_by: ACTOR, state: 'NC', timezone: 'America/New_York' };
+  const end = '2027-01-31T00:00:00.000Z', old = '2026-12-01T00:00:00.000Z';
+  const held = (id, name) => ({ id, name: 'World Tavern Poker At ' + name, city: 'Leland', state: 'NC', source_id: 's', status: 'published', expires_at: end, 'pnm_game_contacts.organizer': 'World Tavern Poker', pnm_game_contacts: { organizer: 'World Tavern Poker', address: 'x' }, pnm_game_sources: source });
+  const other = { id: 'h', name: 'Harbor Lights Poker, Tuesday 7:00 PM', city: 'Wilmington', state: 'NC', source_id: 'z', status: 'published', expires_at: end, pnm_game_contacts: { organizer: 'Harbor Lights', phone: '+19105550199', address: null } };
+  const tables = () => ({ pnm_game_sources: [{ id: 's', read_by: 'person', last_run: old, failed: true, ...source }], pnm_game_contacts: [], pnm_game_imports: [held('k', 'Harbor Pub, Monday 7:00 PM'), held('gone', 'Closed Pub, Monday 7:00 PM'), other] });
+  const week = [tavern(), tavern({ tavernName: 'Bayside Pub', address: '9 Bay St', tavernPhone: '(910) 555-0177' }), tavern({ tavernName: 'Bayside Pub', address: '9 Bay St', tavernPhone: '(910) 555-0177', tournamentDate: '2027-01-11T00:00:00' }),
+    tavern({ tavernName: 'Lights', address: '4 Pier Rd', tavernPhone: '(910) 555-0199', tournamentDate: '2027-01-05T00:00:00' }), tavern({ tavernName: 'Far Pub', city: 'Nowhere', address: '3 Lost Rd' })];
+  const feeds = { 'World Tavern Poker': { ...LEAGUE_FEEDS['World Tavern Poker'], urls: () => ['https://worldtavernpoker.com/1', 'https://worldtavernpoker.com/2'] } };
+  const run = (db, second) => confirmLeagueNights(db, { now: NOW.getTime(), schedules: {}, feeds, lookUp: async (_, city) => (city === 'Nowhere' ? null : [34, -78]), readFeed: async (url) => { if (url.endsWith('2')) return second(); return JSON.stringify({ data: week }); } });
+  const db = memory(tables());
+  assert.deepEqual(await run(db, () => '{"data":[]}'), { confirmed: 1, unread: 0, found: 1, published: 1 }, 'the other host already has that bar that night, and a town nobody can find is not added');
+  const added = db.tables.pnm_game_imports[3];
+  assert.deepEqual([added.name, added.city, db.tables.pnm_game_contacts[0].phone, db.tables.pnm_game_contacts[0].address], ['World Tavern Poker At Bayside Pub, Monday', 'Leland', '+19105550177', '9 Bay St, Leland, NC 28451']);
+  assert.equal(added.source_id, 's', "a new bar joins its state's own page");
+  assert.equal(db.tables.pnm_game_imports[1].expires_at, end, 'a night the league dropped ends on its own date');
+  assert.notEqual(db.tables.pnm_game_sources[0].last_run, old, 'and its empty looking page is not asked to keep it');
+  const half = memory(tables());
+  assert.equal((await run(half, () => { throw Error('down'); })).unread, 1);
+  assert.equal(half.tables.pnm_game_sources[0].last_run, old, 'half a league proves nothing about a missing night');
+  const shape = memory(tables());
+  assert.deepEqual(await run(shape, () => '<html>moved</html>').then(({ unread, confirmed }) => [unread, confirmed]), [1, 1], 'a page that changed its shape is counted as unread');
+});
+
+test('one bar cannot be listed twice for one night by a host and a league', async () => {
+  const db = memory({ pnm_game_sources: [], pnm_game_contacts: [], pnm_game_imports: [{ id: 'a', name: "Demma's Night, Friday 7:00 PM", city: 'Oak Lawn', state: 'IL', status: 'published', pnm_game_contacts: { phone: '+17085550142', address: null } }, { id: 'b', name: 'Free Poker Network At The Elm, Friday 7:00 PM', city: 'Oak Lawn', state: 'IL', status: 'published', pnm_game_contacts: { phone: LEAGUE_OFFICES.freepokernetwork.phone } }] });
+  assert.match((await addFoundGame(db, bar(), ACTOR, NOW)).error, /Already Has That Night: Demma's Night/);
+  assert.ok((await addFoundGame(db, bar({ time: '21:30' }), ACTOR, NOW)).id, 'a second game later that night is its own');
+  const chain = (street) => bar({ venue_name: 'Draft House ' + street, phone: '(919) 659-5500', permission: FOUND_BY_SCHEDULE, address: `${street} Main St, Oak Lawn, IL 60453` });
+  for (const street of ['12', '90']) { assert.ok((await addFoundGame(db, chain(street), ACTOR, NOW)).id, 'a chain with one number and two doors is two bars'); db.tables.pnm_game_imports.at(-1).pnm_game_contacts = db.tables.pnm_game_contacts.at(-1); }
+  assert.ok((await addFoundGame(db, bar({ venue_name: 'Oak Pub', phone: null, email: null }), ACTOR, NOW)).id, "two bars reached through one league's office are two bars");
+});
+
+test('a printed street is put on the map, and one the map does not know is left alone', async () => {
+  const db = memory({ pnm_game_contacts: [{ listing_id: 1, kind: 'bar', address: '5 Ocean Ave, Suite 2, Jupiter, FL 33477', lat: null }, { listing_id: 2, kind: 'bar', address: '9 Nowhere, Naples, FL 34102', lat: null }, { listing_id: 3, kind: 'home_group', address: '7 Secret, Naples, FL 34102', lat: null }] });
+  const asked = [];
+  const fetcher = async (url) => { asked.push(new URL(url).searchParams.get('address')); return { ok: true, json: async () => ({ result: { addressMatches: url.includes('Ocean') ? [{ coordinates: { x: -80.071234567, y: 26.93 } }] : [] } }) }; };
+  assert.deepEqual(await placeAddresses(db, { fetcher }), { placed: 1, unknown: 1 });
+  assert.deepEqual(asked.sort(), ['5 Ocean Ave, Jupiter, FL 33477', '9 Nowhere, Naples, FL 34102'], 'a private street is never sent anywhere');
+  assert.deepEqual(db.tables.pnm_game_contacts.map((row) => [row.lat, row.lng]), [[26.93, -80.07123], [null, undefined], [null, undefined]]);
+});
+
+test('a town with only bar nights never tells a player to request a seat, and both copies of the questions are one', () => {
+  const page = readFileSync('pages/hub/home-games/in/[state]/[city].js', 'utf8');
+  assert.match(page, /const barsOnly = games\.length === 0;/);
+  assert.match(page, /mainEntity: cityFaqs\.map/);
+  assert.match(page, /faqs=\{cityFaqs\}/);
+  assert.equal(page.split('How Do I Request A Seat In A').length, 2, 'the question is written once');
+  const bars = page.slice(page.indexOf('barsOnly ? ['), page.indexOf('] : [', page.indexOf('barsOnly ? [')));
+  assert.ok(bars.length > 100 && !/Request A Seat|Message The Host/.test(bars));
 });

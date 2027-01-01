@@ -68,3 +68,15 @@ export function lastCheckedCopy(value, options = {}) {
   const formatted = formatLastChecked(value, options);
   return formatted ? `${LAST_CHECKED_PREFIX} ${formatted}` : null;
 }
+
+const SCHEDULE_GOOD_FOR_MS = 180 * 86_400_000;
+
+/**
+ * A weekly game schedule nobody has touched for six months is history, not a
+ * schedule. One without dates (a home game's own week) is taken as current.
+ */
+export function scheduleIsCurrent(schedule, nowMs = Date.now()) {
+  if (!schedule) return false;
+  const newest = newestTimestamp(Object.values(schedule).flat().map((entry) => entry?.updated_at));
+  return newest === null || nowMs - Date.parse(newest) < SCHEDULE_GOOD_FOR_MS;
+}

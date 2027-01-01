@@ -246,7 +246,8 @@ export default function DailyTournamentsTabPanel({
                 </div>
             ) : (
                 <>
-                <NextStartingEventBanner tournaments={filtered} title="Next Starting Daily Tournament" />
+                {/* With one tournament, the banner would only repeat the card under it. */}
+                {filtered.length > 1 && <NextStartingEventBanner tournaments={filtered} title="Next Starting Daily Tournament" />}
                 <div className="card-grid daily-grid">
                     {shown.map((t, i) => {
                         const fee = eventFee(t);

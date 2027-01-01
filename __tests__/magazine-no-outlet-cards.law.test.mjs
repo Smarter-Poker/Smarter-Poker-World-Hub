@@ -71,6 +71,7 @@ test('CARD 1: a share card is told from a photograph', () => {
         'https://pokerfuse.com/share/pf/27018/33003e05c306.jpg',
         `${MIRROR}/pokerfuse.com/aa8e2cd2c8f9e0746da8f7406f29df4c`,
         '//www.pokerfuse.com/share/pf/1/a.jpg',
+        `${MIRROR}/upswingpoker.com/61e90c7c7a8fea64aeece499f005a106`,
         'https://example-outlet.com/og-image/story-12.png',
         'https://example-outlet.com/opengraph/story-12',
     ]) assert.equal(isOutletShareCardUrl(u), true, u);
@@ -92,6 +93,11 @@ test('CARD 1: a share card is told from a photograph', () => {
     assert.equal(isOutletShareCardVaultRecord(card()), true);
     assert.equal(isOutletShareCardVaultRecord(card({ original_image_url: 'https://new-outlet.com/p/9.jpg' })), true, 'size alone');
     assert.equal(isOutletShareCardVaultRecord(card({ original_image_url: '', image_width: 1600, image_height: 2000, metadata_json: { outletShareCard: true } })), true, 'flag');
+    assert.equal(
+        isOutletShareCardVaultRecord(story(1, { original_image_url: `${MIRROR}/upswingpoker.com/61e90c7c7a8fea64aeece499f005a106`, image_width: 900, image_height: 509 })),
+        true,
+        "a rival's course banner at a photograph's size"
+    );
     assert.equal(isOutletShareCardVaultRecord(story(1)), false);
     assert.equal(isOutletShareCardVaultRecord({ source_type: 'platform_update', image_width: 1200, image_height: 630 }), false, 'our own card is ours');
     assert.equal(isVanguardPlateVaultRecord(card()), true, 'every existing photo rule treats it as no photo');

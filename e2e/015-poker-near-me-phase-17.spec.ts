@@ -330,6 +330,8 @@ test.describe('Poker Near Me phase 17 cross-engine and accessibility hardening',
     const venueResponse = await venuePage.goto('/hub/venues/2730', { waitUntil: 'domcontentloaded' });
     expect(venueResponse?.status()).toBe(200);
     const venueSurface = venuePage.locator('.map-section [data-pnm-map-surface]');
+    // The map library is fetched when the map is near.
+    await venueSurface.scrollIntoViewIfNeeded();
     await expect(venueSurface.locator('[data-map-ready="true"]')).toBeVisible({ timeout: 60_000 });
     const venueFullscreen = venueSurface.locator('[data-map-fullscreen-control]');
     await venueFullscreen.click();

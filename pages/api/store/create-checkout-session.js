@@ -1686,7 +1686,11 @@ async function findActiveLifetimeCheckout(userId) {
 export default async function handler(req, res) {
   let trackedVipRefusalUserId = null;
   let pendingVipRefusalTelemetry = null;
-  if (req?.body?.type === 'subscription' && isProductionRuntime(process.env)) {
+  const requestedVipType =
+    req?.body?.type === 'subscription' || req?.body?.type === 'vip_lifetime'
+      ? req.body.type
+      : null;
+  if (requestedVipType && isProductionRuntime(process.env)) {
     let capturedStatusCode = 200;
     const origStatus = typeof res.status === 'function' ? res.status.bind(res) : null;
     const origJson = typeof res.json === 'function' ? res.json.bind(res) : null;
@@ -1711,6 +1715,7 @@ export default async function handler(req, res) {
               req,
               status: capturedStatusCode,
               code: refusalCode,
+              checkoutType: requestedVipType,
               env: process.env,
             }),
             new Promise((resolve) => setTimeout(resolve, 400)),

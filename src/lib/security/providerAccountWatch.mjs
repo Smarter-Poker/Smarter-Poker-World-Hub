@@ -141,6 +141,9 @@ export async function collectGithub({ token, fetchImpl, coverage }) {
     return items;
   }
   const read = makeReader({ fetchImpl, coverage });
+  // A read that only adds to an item. Its failure is no blind spot, so it is kept apart from the watched endpoints.
+  coverage.extra ??= { endpoints: {} };
+  const readExtra = makeReader({ fetchImpl, coverage: coverage.extra });
   const h = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   const api = (p) => `https://api.github.com${p}`;
   const okKinds = new Map();
@@ -155,7 +158,13 @@ export async function collectGithub({ token, fetchImpl, coverage }) {
       if (!detail) continue;
       const d = { repo, id: rs.id, name: detail.name, target: detail.target, enforcement: detail.enforcement,
         source: detail.source, conditions: detail.conditions, rules: detail.rules, bypass_actors: detail.bypass_actors ?? null };
-      items.push({ provider: 'github', kind: 'ruleset', key: `${repo}#${rs.id}`, fingerprint: await fingerprintOf(d), detail: d,
+      // Who made each version, newest first. Not part of the fingerprint: it only tells the database
+      // (Club Arena 20270101194500) whether our own account made the change. Unread stays null, which is told.
+      const history = await readExtra(`github:${repo}:ruleset-history:${rs.id}`, api(`/repos/${repo}/rulesets/${rs.id}/history?per_page=30`), h);
+      const madeBy = Array.isArray(history)
+        ? history.map((v) => ({ at: v.updated_at ?? null, actor: v.actor?.type && v.actor?.id ? `${v.actor.type}:${v.actor.id}` : null }))
+        : null;
+      items.push({ provider: 'github', kind: 'ruleset', key: `${repo}#${rs.id}`, fingerprint: await fingerprintOf(d), detail: d, made_by: madeBy,
         summary: `GitHub ruleset "${detail.name}" on ${repo}` });
     }
     const prot = await read(`github:${repo}:branch-protection`, api(`/repos/${repo}/branches/main/protection`), h);

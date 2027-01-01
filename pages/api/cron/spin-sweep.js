@@ -61,9 +61,34 @@ const LOOKBACK_MINS = 14 * 24 * 60;
  * The double-dealing forensic scan gets its own, much shorter window. See the
  * note at its call site: it is a self-join over hand_history, not an
  * idempotent settle, so the sweep's 14-day window made it time out every run.
- * Two hours across a 15-minute cadence means eight overlapping passes.
+ * Two hours is the most it reads. It used to read two hours on every run, so
+ * each hand was read eight times, and in the evening the call met its 8 second
+ * limit (December 28 and 30). A run now starts from the last check that
+ * finished, less a margin, so a failed or missed run is made up by the next one.
  */
 const DOUBLE_DEAL_LOOKBACK_MINS = 120;
+/* A hand is saved when it ends. Two hands that overlap are saved no further
+   apart than the longer one lasted: 188 seconds at most over 7,912 hands
+   (December 31), with a save delay of at most 4 seconds. */
+const DOUBLE_DEAL_MARGIN_MINS = 30;
+
+/** Minutes to read: back to the last finished check and the margin, or the full window when that is not known. */
+async function doubleDealLookbackMins(admin, nowMs) {
+  const oldest = new Date(nowMs - DOUBLE_DEAL_LOOKBACK_MINS * 60_000).toISOString();
+  const { data, error } = await admin
+    .from('probe_heartbeats')
+    .select('details')
+    .eq('probe_name', 'spin-sweep')
+    .gte('occurred_at', oldest)
+    .not('details->>doubleDealCheckedAt', 'is', null)
+    .order('occurred_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const last = error ? NaN : Date.parse(data?.details?.doubleDealCheckedAt ?? '');
+  if (!Number.isFinite(last) || last > nowMs) return DOUBLE_DEAL_LOOKBACK_MINS;
+  const mins = Math.ceil((nowMs - last) / 60_000) + DOUBLE_DEAL_MARGIN_MINS;
+  return Math.min(mins, DOUBLE_DEAL_LOOKBACK_MINS);
+}
 
 /** A pool with no ledger movement for this long serves no Spin. */
 const THIN_POOL_IN_USE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -97,6 +122,7 @@ async function handler(req, res) {
   const alerts = [];
   let expired = 0;
   let expiredChips = 0;
+  let doubleDealCheckedAt = null;
   try {
     /* ── 0. EXPIRE SPINS THAT NEVER FILLED ────────────────────────────
      * A Spin is seat-first: you pay when you sit, and the game starts when
@@ -320,11 +346,15 @@ async function handler(req, res) {
       // forensic check for two engines dealing one table has been reporting
       // nothing but its own failure since the widening. Verified against
       // production: 20160 minutes times out, 60 minutes answers in under a
-      // second. The job runs every 15 minutes, so this window still overlaps
-      // eight consecutive runs.
+      // second.
+      const checkStarted = Date.now();
       const { data: doubles, error: ddErr } = await admin.rpc('fn_detect_double_dealing', {
-        p_lookback_mins: DOUBLE_DEAL_LOOKBACK_MINS,
+        p_lookback_mins: await doubleDealLookbackMins(admin, checkStarted),
       });
+      // Only an answer moves the next run's start forward, never a failure.
+      if (!ddErr && Array.isArray(doubles)) {
+        doubleDealCheckedAt = new Date(checkStarted).toISOString();
+      }
       if (ddErr) {
         // Name the failure. A bare flag is why a timeout read as "the check
         // ran and found nothing wrong" for as long as it did.
@@ -362,7 +392,7 @@ async function handler(req, res) {
       // probe_heartbeats_status_check on every run that had an alert.
       status: payload.status,
       duration_ms: Date.now() - started,
-      details: { settled, failed, expired, expiredChips, alerts },
+      details: { settled, failed, expired, expiredChips, alerts, doubleDealCheckedAt },
     });
     if (heartbeatErr) {
       console.warn('[spin-sweep] heartbeat write failed:', heartbeatErr.message);
