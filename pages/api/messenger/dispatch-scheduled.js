@@ -28,7 +28,8 @@
  * reported and never turns the scheduled messages red.
  *
  * First it tells a Facebook signup what to verify before the free 25 chips
- * (src/lib/promoCampaigns/verifyForChips.mjs).
+ * (src/lib/promoCampaigns/verifyForChips.mjs), and every fifth minute it emails
+ * whoever still needs only the phone step (src/lib/promoCampaigns/chipsWaitingEmail.mjs).
  */
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -38,6 +39,7 @@ import { sendBulkEmail, sendSms } from '../../../src/lib/dailyDigest/delivery.mj
 import { notify } from '../../../src/lib/notify';
 import { createPromoLimit } from '../../../src/lib/promoCampaigns/promoLimit.mjs';
 import { runVipSignupNudges, runVipSignupFollowupNudges, runVipSignupSweep } from '../../../src/lib/promoCampaigns/vipSignupNudge.mjs';
+import { runChipsWaitingEmail } from '../../../src/lib/promoCampaigns/chipsWaitingEmail.mjs';
 import { runVerifyForChips } from '../../../src/lib/promoCampaigns/verifyForChips.mjs';
 import { resolveVipIntroOffer } from '../../../src/lib/store/vipIntroEligibility';
 
@@ -77,10 +79,28 @@ async function tellWhoMustVerify(sb, req) {
     }
 }
 
+async function emailWhoseChipsWait(sb, req) {
+    try {
+        const gate = createPromoLimit(sb, { sendEmail: sendBulkEmail, sendSms, notify });
+        const tools = { sendEmail: gate.sendEmail, deadline: Date.now() + 12_000 };
+        const first = await runChipsWaitingEmail(sb, tools);
+        const again = await runChipsWaitingEmail(sb, { ...tools, again: true });
+        const failed = (first?.failed || 0) + (again?.failed || 0);
+        if (failed || gate.summary.errors.length) {
+            reportApiError(new Error(`chips waiting email: ${failed} failed; ${gate.summary.errors.join('; ') || 'see the log'}`), req);
+        }
+        return { first, again };
+    } catch (err) {
+        console.error('[chips-waiting-email]', err?.message || err);
+        try { reportApiError(err, req); } catch (_e) { /* reporting must not stop the messages */ }
+        return { error: 'not run' };
+    }
+}
+
 async function offerVipToNewMembers(sb, req) {
     try {
         const gate = createPromoLimit(sb, { sendEmail: sendBulkEmail, sendSms, notify });
-        const tools = { push: gate.push, sendEmail: gate.sendEmail, notify, resolveOffer: resolveVipIntroOffer, deadline: Date.now() + 32_000 };
+        const tools = { push: gate.push, sendEmail: gate.sendEmail, notify, resolveOffer: resolveVipIntroOffer, deadline: Date.now() + 28_000 };
         const joined = await runVipSignupNudges(sb, tools);
         const followup = await runVipSignupFollowupNudges(sb, tools);
         const everyone = await runVipSignupSweep(sb, tools);
@@ -116,8 +136,9 @@ export default async function handler(req, res) {
             return res.status(500).json({ success: false, error: error.message });
         }
         const verifyForChips = await tellWhoMustVerify(getSupabase(), req);
+        const chipsWaiting = await emailWhoseChipsWait(getSupabase(), req);
         const vipNudges = await offerVipToNewMembers(getSupabase(), req);
-        return res.status(200).json({ success: true, ...(data || {}), verifyForChips, vipNudges });
+        return res.status(200).json({ success: true, ...(data || {}), verifyForChips, chipsWaiting, vipNudges });
     } catch (err) {
         try { reportApiError(err, req); } catch (_e) { console.warn('[dispatch-scheduled] error reporting failed'); }
         console.error('[dispatch-scheduled] error:', err.message);

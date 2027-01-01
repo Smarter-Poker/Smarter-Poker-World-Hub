@@ -9,10 +9,13 @@
  * (fn_ca_signup_bonus answers 'email_not_verified'). This only tells them: one
  * bell notice that also rings the phone, 15 minutes after signing up, once ever.
  * The receipt is low_chip_notices, stage verify_for_chips (promoLimit.mjs).
+ * The bell alone reached nobody (2026-12-31: 29 told, 0 with phone alerts on, 1 back
+ * since), so chipsWaitingEmail.mjs emails whoever still needs only the phone step.
  *
  * It rides /api/messenger/dispatch-scheduled, which runs every minute.
  */
 import { isRealHumanSignup } from '../acquisition/ownerNewUserAlert.mjs';
+import { rangPhone } from './promoLimit.mjs';
 
 export const VERIFY_FOR_CHIPS_STAGE = 'verify_for_chips';
 export const VERIFY_PAGE = '/hub/verify-phone';
@@ -31,7 +34,7 @@ export function verifyForChipsCopy({ needsEmail, needsPhone }) {
 }
 
 export async function runVerifyForChips(sb, { push, notify, limit = 10, deadline = Infinity }) {
-    const out = { due: 0, told: 0, skipped: 0, blocked: 0, held: 0, failed: 0 };
+    const out = { due: 0, told: 0, phones: 0, skipped: 0, blocked: 0, held: 0, failed: 0 };
     const { data, error } = await sb.rpc('fn_signup_chips_waiting_on_verification', { p_limit: 50 });
     if (error) throw new Error(`fn_signup_chips_waiting_on_verification: ${error.message}`);
     const people = data || [];
@@ -49,6 +52,7 @@ export async function runVerifyForChips(sb, { push, notify, limit = 10, deadline
                     userId, type: 'bonus', ...copy, url: VERIFY_PAGE,
                     tag: `verify-for-chips:${userId}`, data: { source: VERIFY_FOR_CHIPS_STAGE },
                 });
+                if (rangPhone(bell)) out.phones++;
                 return bell?.ok ? { ok: true } : { ok: false, error: 'the notice was not written' };
             }, { email: auth.user.email });
             if (sent.held) out.held++;

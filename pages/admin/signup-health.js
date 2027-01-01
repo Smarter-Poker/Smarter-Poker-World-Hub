@@ -1897,7 +1897,7 @@ function ProviderCompletionMatrixCard({ rows }) {
                         Completion Matrix By Auth Door (7 Days)
                     </h2>
                     <p style={{ ...S.p, color: '#bdd0e2' }}>
-                        Real Human Funnel From Signup Through Verified Email, Verified Phone, Club Join, And First Hand Played.
+                        Real Human Funnel From Signup Through Verified Email, Verified Phone, Club Join, First Hand Played, And Paid VIP. Test Accounts Are Left Out.
                     </p>
                 </div>
                 <span style={S.attrBadge}>Total Humans: {total}</span>
@@ -1912,6 +1912,7 @@ function ProviderCompletionMatrixCard({ rows }) {
                             <th style={S.th}>Phone Verified</th>
                             <th style={S.th}>Club Joined</th>
                             <th style={S.th}>First Hand</th>
+                            <th style={S.th}>Paid VIP</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1923,6 +1924,7 @@ function ProviderCompletionMatrixCard({ rows }) {
                                 <td style={S.td}>{Number(r.phoneVerified || 0)} ({Number(r.phoneVerifiedPct || 0)}%)</td>
                                 <td style={S.td}>{Number(r.clubJoined || 0)} ({Number(r.clubJoinedPct || 0)}%)</td>
                                 <td style={S.td}>{Number(r.firstHandPlayed || 0)} ({Number(r.firstHandPct || 0)}%)</td>
+                                <td style={S.td}>{r.vipJoined == null ? 'Not Read' : `${Number(r.vipJoined)} (${Number(r.vipJoinedPct || 0)}%)`}</td>
                             </tr>
                         ))}
                     </tbody>
