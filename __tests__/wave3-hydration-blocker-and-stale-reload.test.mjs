@@ -80,6 +80,7 @@ test('hydrateNumericAutoInferredMetaAds hydrates numeric auto_inferred rows and 
   };
 
   const items = await loadAutoInferredMetaAdMappings(supabase, {
+    hydrate: true,
     fetchImpl,
     accessToken: 'test-token',
   });
@@ -195,9 +196,96 @@ test('tryStaleBundleTdzReload reloads once per session ONLY when live /api/healt
   assert.equal(reloaded, 1);
 });
 
-test('PageErrorBoundary and HubErrorBoundary both wire tryStaleBundleTdzReload', () => {
+test('PageErrorBoundary, HubErrorBoundary, and ChunkLoadRecovery wire tryStaleBundleTdzReload', () => {
   const pageSrc = readFileSync(resolve(process.cwd(), 'src/components/ui/PageErrorBoundary.jsx'), 'utf8');
   const hubSrc = readFileSync(resolve(process.cwd(), 'src/components/ui/HubErrorBoundary.jsx'), 'utf8');
+  const chunkSrc = readFileSync(resolve(process.cwd(), 'src/components/ui/ChunkLoadRecovery.jsx'), 'utf8');
   assert.match(pageSrc, /tryStaleBundleTdzReload/);
+  assert.match(pageSrc, /onBeforeReload/);
   assert.match(hubSrc, /tryStaleBundleTdzReload/);
+  assert.match(chunkSrc, /tryStaleBundleTdzReload/);
+});
+
+test('loadAutoInferredMetaAdMappings defaults hydrate=false so read-only /api/digest/view never mutates or calls Meta', async () => {
+  const updates = [];
+  const supabase = makeMockSupabase({
+    rows: [
+      {
+        ad_or_campaign_id: '120249467533800539',
+        label: '120249467533780539',
+        offer_type: 'chips25',
+        source: 'auto_inferred',
+        created_at: new Date().toISOString(),
+      },
+    ],
+    updates,
+  });
+  let fetchCalled = 0;
+  const items = await loadAutoInferredMetaAdMappings(supabase, {
+    fetchImpl: async () => { fetchCalled += 1; throw new Error('must not call Meta on read-only view'); },
+    accessToken: 'test-token',
+  });
+  assert.equal(fetchCalled, 0);
+  assert.equal(updates.length, 0);
+  assert.equal(items.length, 1);
+});
+
+test('ownerPhoneProtection, OTP SMS receipt filtering, Club JAQK sandbox isolation, and auth gateway resilience contracts hold', async () => {
+  const { isProtectedOwnerPhone, OWNER_USER_ID, DEFAULT_OWNER_SMS_PHONE } = await import('../src/lib/sms/ownerPhoneProtection.mjs');
+  const { summarizeSmsOtpDelivery } = await import('../src/lib/acquisition/metaLeadPipelineSummary.mjs');
+  const { fetchAuthWithDeadline } = await import('../src/lib/authFetchDeadline.js');
+
+  assert.equal(isProtectedOwnerPhone({ phone: '7088863172', env: {} }), true);
+  assert.equal(isProtectedOwnerPhone({ phone: DEFAULT_OWNER_SMS_PHONE, env: {} }), true);
+  assert.equal(isProtectedOwnerPhone({ phone: '+13125550199', env: { OWNER_ALERT_PHONE: '312-555-0199' } }), true);
+  assert.equal(isProtectedOwnerPhone({ phone: '+13125550100', matchedProfiles: [{ id: OWNER_USER_ID }], env: {} }), true);
+  assert.equal(isProtectedOwnerPhone({ phone: '+13125550100', matchedProfiles: [{ id: 'other' }], env: {} }), false);
+
+  const twilioInboundSrc = readFileSync(resolve(process.cwd(), 'pages/api/webhooks/twilio-inbound.js'), 'utf8');
+  const ownerIdx = twilioInboundSrc.indexOf('isProtectedOwnerPhone');
+  const newsIdx = twilioInboundSrc.indexOf(".from('newsletter_subscribers')");
+  assert.ok(ownerIdx > 0 && newsIdx > ownerIdx, 'twilio-inbound must check isProtectedOwnerPhone BEFORE mutating newsletter_subscribers');
+
+  const otpSummary = summarizeSmsOtpDelivery(
+    [
+      { outcome: 'sent', twilio_sid: 'SM_OTP_1' },
+      { outcome: 'sent', twilio_sid: 'SM_OTP_2' },
+    ],
+    [
+      { sid: 'SM_OTP_1', status: 'delivered', error_code: null },
+      { sid: 'SM_OTP_2', status: 'delivered', error_code: null },
+      { sid: 'inbound-stop-SM_STOP_1', status: 'failed', error_code: 21610 },
+      { sid: 'sync-reject-30005- marketing', status: 'failed', error_code: 30005 },
+    ],
+  );
+  assert.equal(otpSummary.delivered, 2);
+  assert.equal(otpSummary.failed, 0);
+  assert.equal(otpSummary.deliveryPct, 100);
+
+  // fetchAuthWithDeadline normalizes JSON 500, refresh-token 429, and 200 HTML interstitials to 503
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ message: 'internal error' }), { status: 500 });
+    const r500 = await fetchAuthWithDeadline('https://auth.test/auth/v1/token?grant_type=refresh_token');
+    assert.equal(r500.status, 503);
+
+    globalThis.fetch = async () => new Response(JSON.stringify({ message: 'rate limit' }), { status: 429 });
+    const r429Refresh = await fetchAuthWithDeadline('https://auth.test/auth/v1/token?grant_type=refresh_token');
+    assert.equal(r429Refresh.status, 503);
+    const r429Password = await fetchAuthWithDeadline('https://auth.test/auth/v1/token?grant_type=password');
+    assert.equal(r429Password.status, 429);
+
+    globalThis.fetch = async () => new Response('<!doctype html><html>Interstitial</html>', { status: 200 });
+    const r200Html = await fetchAuthWithDeadline('https://auth.test/auth/v1/token?grant_type=refresh_token');
+    assert.equal(r200Html.status, 503);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  const jaqkSrc = readFileSync(resolve(process.cwd(), 'src/lib/growth/clubJaqkSandbox.server.mjs'), 'utf8');
+  assert.ok(!jaqkSrc.includes('broadcast_to_smarter: true'), 'demo tournaments on retired venue 1996 must not broadcast_to_smarter');
+  assert.match(jaqkSrc, /is_sandbox:\s*venueIsSandbox/);
+
+  const supaSrc = readFileSync(resolve(process.cwd(), 'src/lib/supabase.ts'), 'utf8');
+  assert.ok(!supaSrc.includes("import('./authFetchDeadline')"), 'supabase.ts must statically import authFetchDeadline');
 });

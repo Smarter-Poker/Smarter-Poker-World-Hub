@@ -210,6 +210,27 @@ export default async function handler(req, res) {
       return res.status(404).json({ success: false, error: 'Tournament Not Found' });
     }
 
+    if (tournament.venue_id != null) {
+      const { data: venueRow, error: venueErr } = await supabase
+        .from('poker_venues')
+        .select('id, is_active, is_suppressed, retired_at, commander_enabled')
+        .eq('id', tournament.venue_id)
+        .maybeSingle();
+      if (
+        !venueErr &&
+        venueRow &&
+        (venueRow.is_active === false ||
+          venueRow.is_suppressed === true ||
+          venueRow.retired_at != null ||
+          venueRow.commander_enabled === false)
+      ) {
+        return res.status(409).json({
+          success: false,
+          error: 'Tournament Venue Is Not Active For Express Pre-Registration',
+        });
+      }
+    }
+
     if (!isTournamentEligibleForExpressRegister(tournament)) {
       return res.status(409).json({
         success: false,

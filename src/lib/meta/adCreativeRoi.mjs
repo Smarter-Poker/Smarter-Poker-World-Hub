@@ -390,7 +390,7 @@ export async function hydrateNumericAutoInferredMetaAds(
  */
 export async function loadAutoInferredMetaAdMappings(
   supabase,
-  { windowDays = 7, nowMs = Date.now(), hydrate = true, fetchImpl, accessToken } = {},
+  { windowDays = 7, nowMs = Date.now(), hydrate = false, fetchImpl, accessToken } = {},
 ) {
   if (!supabase || typeof supabase.from !== 'function') return [];
   const cutoffIso = new Date(nowMs - Math.max(1, windowDays) * 24 * 60 * 60 * 1000).toISOString();

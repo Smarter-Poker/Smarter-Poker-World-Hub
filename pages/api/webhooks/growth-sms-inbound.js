@@ -81,11 +81,12 @@ export async function mirrorCarrierSmsOptStateBestEffort(adm, { fromPhone, optin
       .in('phone', candidates.slice(0, 3))
       .limit(20);
     const profiles = !profErr && Array.isArray(matchedProfiles) ? matchedProfiles : [];
-    const ownerPhone = normalizePhoneE164(
-      String(process.env.OWNER_ALERT_SMS_TO || DEFAULT_OWNER_SMS_PHONE).trim()
-    ) || DEFAULT_OWNER_SMS_PHONE;
-    const isOwnerHandset =
-      fromPhone === ownerPhone || profiles.some((p) => p?.id === OWNER_USER_ID);
+    const { isProtectedOwnerPhone } = await import('../../../src/lib/sms/ownerPhoneProtection.mjs');
+    const isOwnerHandset = isProtectedOwnerPhone({
+      phone: fromPhone,
+      matchedProfiles: profiles,
+      env: process.env,
+    });
 
     if (!optingOut || !isOwnerHandset) {
       const smsKey = `sms:${fromPhone}`.toLowerCase();
@@ -298,6 +299,8 @@ export default async function handler(req, res) {
     if (OPT_OUT_WORDS.has(firstWord) || String(params.OptOutType || '').trim().toUpperCase() === 'STOP') {
       const ownerPhones = [
         normalizePhoneE164(process.env.OWNER_ALERT_PHONE || ''),
+        normalizePhoneE164(process.env.OWNER_ALERT_SMS_TO || ''),
+        normalizePhoneE164(process.env.OWNER_ALERT_PHONE_E164 || ''),
         normalizePhoneE164(process.env.OWNER_FORWARD_SMS_PHONE || ''),
         normalizePhoneE164(process.env.ALERT_SMS_TO || ''),
         DEFAULT_OWNER_SMS_PHONE,

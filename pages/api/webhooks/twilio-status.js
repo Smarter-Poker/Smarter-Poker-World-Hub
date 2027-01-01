@@ -16,6 +16,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { smsStatusCallbackUrl } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
+import { isProtectedOwnerPhone } from '../../../src/lib/sms/ownerPhoneProtection.mjs';
 
 // Twilio can report statuses out of order; never let an earlier one overwrite a final one.
 const FINAL = new Set(['delivered', 'undelivered', 'failed']);
@@ -32,13 +33,16 @@ export default async function handler(req, res) {
     const status = String(params.MessageStatus || params.SmsStatus || '').slice(0, 32);
     if (!sid || !status) return res.status(200).json({ ok: true, ignored: true });
     const code = Number.parseInt(params.ErrorCode, 10);
+    const protectOwnerFromAutoSuppression =
+        (status === 'undelivered' || status === 'failed') &&
+        isProtectedOwnerPhone({ phone: params.To, env: process.env });
     try {
         const sb = createClient();
         const { data: prior } = await sb.from('sms_delivery_receipts').select('status').eq('sid', sid).maybeSingle();
         if (prior && FINAL.has(prior.status) && !FINAL.has(status)) return res.status(200).json({ ok: true, kept: prior.status });
         const { error } = await sb.from('sms_delivery_receipts').upsert({
             sid,
-            to_number: params.To ? String(params.To).slice(0, 32) : null,
+            to_number: protectOwnerFromAutoSuppression ? null : (params.To ? String(params.To).slice(0, 32) : null),
             status,
             error_code: Number.isFinite(code) ? code : null,
             error_message: params.ErrorMessage ? String(params.ErrorMessage).slice(0, 300) : null,

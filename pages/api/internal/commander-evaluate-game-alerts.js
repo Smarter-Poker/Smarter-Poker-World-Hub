@@ -206,10 +206,42 @@ export default async function handler(req, res) {
       ),
     ];
 
-    // Load live games in bounded 100-venue batches
-    const liveGames = [];
+    // Filter out retired, inactive, suppressed, or Commander-disabled venues
+    const activeVenueIds = [];
     for (let i = 0; i < venueIds.length; i += 100) {
       const batch = venueIds.slice(i, i + 100);
+      if (batch.length === 0) continue;
+      // in-list: bounded to 100 venues per batch
+      const { data: venueBatch, error: venueErr } = await Promise.resolve(
+        supabase
+          .from('poker_venues')
+          .select('id, is_active, is_suppressed, retired_at, commander_enabled')
+          .in('id', batch)
+          .limit(100)
+      ).catch(() => ({ data: null, error: { message: 'skip' } }));
+      if (venueErr || !Array.isArray(venueBatch)) {
+        activeVenueIds.push(...batch);
+      } else {
+        const byId = new Map(venueBatch.map((v) => [v.id, v]));
+        for (const vid of batch) {
+          const v = byId.get(vid);
+          if (
+            !v ||
+            (v.is_active !== false &&
+              v.is_suppressed !== true &&
+              v.retired_at == null &&
+              v.commander_enabled !== false)
+          ) {
+            activeVenueIds.push(vid);
+          }
+        }
+      }
+    }
+
+    // Load live games in bounded 100-venue batches
+    const liveGames = [];
+    for (let i = 0; i < activeVenueIds.length; i += 100) {
+      const batch = activeVenueIds.slice(i, i + 100);
       if (batch.length === 0) continue;
       // in-list: bounded to 100 venues per batch
       const { data: gamesBatch } = await fetchAllAlertPages(() =>

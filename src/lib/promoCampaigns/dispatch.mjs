@@ -642,7 +642,28 @@ export async function resolvePromoAudience(
     );
     for (const row of unsubscribed) if (row?.unsubscribed_at) emailMutedUsers.add(String(row.user_id));
 
-    // 3. Permanent carrier SMS refusals and carrier STOP codes (21610)
+    // 3. Permanent carrier SMS refusals and carrier STOP codes (21610).
+    // Note: trg_sms_receipt_suppresses_refused_number blanks sms_delivery_receipts.to_number
+    // when hashing into smarter_private.sms_suppressed_numbers, so also read inactive
+    // sms:<phone> opt-out rows from newsletter_subscribers (and filterSuppressedPhones runs RPCs).
+    try {
+        const optedOutSmsSubs = await fetchPaged((from, to) =>
+            sb
+                .from('newsletter_subscribers')
+                .select('email, is_active')
+                .eq('is_active', false)
+                .ilike('email', 'sms:%')
+                .order('id', { ascending: true })
+                .range(from, to)
+        );
+        for (const row of optedOutSmsSubs) {
+            const raw = String(row?.email || '').trim();
+            const phone = sendablePhone(raw.replace(/^sms:/i, ''));
+            if (phone) suppressedPhones.add(phone);
+        }
+    } catch (_subOptOutErr) {
+        // Non-fatal in lightweight unit mocks.
+    }
     try {
         const failedSms = await fetchPaged((from, to) =>
             sb

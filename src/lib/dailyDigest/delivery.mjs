@@ -205,6 +205,8 @@ export async function filterSuppressedPhones(sb, candidatePhones, { chunkSize = 
 async function recordSyncRejectionReceipt(to, code, message, { sb = null } = {}) {
     if (!isSuppressibleTwilioErrorCode(code)) return;
     try {
+        const { isProtectedOwnerPhone } = await import('../sms/ownerPhoneProtection.mjs');
+        const omitOwnerSuppressionPhone = isProtectedOwnerPhone({ phone: to, env: process.env });
         let client = sb;
         if (!client && !trim(process.env.SUPABASE_SERVICE_ROLE_KEY)) return;
         if (!client) {
@@ -215,7 +217,7 @@ async function recordSyncRejectionReceipt(to, code, message, { sb = null } = {})
         const sid = `sync-reject-${code}-${crypto.randomBytes(8).toString('hex')}`;
         await client.from('sms_delivery_receipts').upsert({
             sid,
-            to_number: String(to).slice(0, 32),
+            to_number: omitOwnerSuppressionPhone ? null : String(to).slice(0, 32),
             status: 'failed',
             error_code: Number(code),
             error_message: String(message || '').slice(0, 300) || null,
