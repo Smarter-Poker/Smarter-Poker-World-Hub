@@ -103,6 +103,7 @@ const ALLOWED = {
     'pages/api/rewards/eggs/evaluate.js': { cap: WRITE, worst: 15, how: 'sweep at most every 4 s' },
     'pages/api/social/pages/schedule.js': { cap: READ, worst: 100, how: 'club page re-reads at most every 600 ms after a live update' },
     'pages/api/store/vip/confirm-checkout.js': { cap: WRITE, worst: 2, how: 'one POST on Stripe return plus at most one 5-15 s deferred-freeze retry' },
+    'pages/api/growth/capture.js': { cap: WRITE, worst: 22, how: 'PokerRoomRoiCalculatorClient debounces record_roi_calculation at 3000 ms (closed-window ceiling 21 < 24 near-miss) only when outreach or org attribution is present, plus 1 proposal submission' },
 
     // ── one request per item ──
     'pages/api/commander-express-register.js': { cap: WRITE, worst: 10, how: 'Multi-Event Express Registration Cart on /clubs/[slug]/series/[seriesId] queues at most MAX_CART_EVENTS (10) selected events per checkout click' },

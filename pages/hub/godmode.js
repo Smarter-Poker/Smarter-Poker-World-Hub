@@ -98,7 +98,7 @@ export default function GodModePage() {
   function getEvalColor(evaluation) {
     switch (evaluation) {
       case 'good': return '#10B981';
-      case 'neutral': return '#F59E0B';
+      case 'neutral': return '#86daff';
       case 'mistake': return '#EF4444';
       default: return '#64748B';
     }
@@ -225,11 +225,11 @@ export default function GodModePage() {
                       <div className="w-20 h-20 rounded-full border-4 flex items-center justify-center"
                         style={{
                           borderColor: analysis.overall_score >= 80 ? '#10B981' :
-                            analysis.overall_score >= 60 ? '#F59E0B' : '#EF4444'
+                            analysis.overall_score >= 60 ? '#86daff' : '#EF4444'
                         }}>
                         <BarChart3 className="w-8 h-8" style={{
                           color: analysis.overall_score >= 80 ? '#10B981' :
-                            analysis.overall_score >= 60 ? '#F59E0B' : '#EF4444'
+                            analysis.overall_score >= 60 ? '#86daff' : '#EF4444'
                         }} />
                       </div>
                     </div>

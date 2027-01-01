@@ -4,7 +4,7 @@
  * Compare equity of common range vs range matchups.
  * Shows how ranges interact on different board textures.
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 
 const MATCHUPS = [
   {

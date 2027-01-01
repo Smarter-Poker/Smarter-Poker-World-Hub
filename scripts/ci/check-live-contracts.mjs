@@ -244,8 +244,10 @@ async function main() {
 
   // D. room counts
   if (url && key) {
-    const { checkVenueCountSnapshot } = await import(pathToFileURL(join(ROOT, 'scripts/check-venue-count-snapshot.mjs')).href);
+    const { checkVenueCountSnapshot, liveWeeklyTournaments, weeklyOverClaims } = await import(pathToFileURL(join(ROOT, 'scripts/check-venue-count-snapshot.mjs')).href);
     const r = await checkVenueCountSnapshot();
+    const weekly = await liveWeeklyTournaments().catch(() => null);
+    if (weeklyOverClaims(weekly)) fail(`D: the site claims more weekly tournaments than the ${weekly} the database holds: lower WEEKLY_CLAIM_READ in src/lib/research/tournamentDirectoryFacts.mjs`);
     if (r.status === 'skip') skipped.push(`D room counts: ${r.error?.message || 'no live data'}`);
     else {
       for (const o of r.overClaims) fail(`D: the room-count snapshot claims more than the database: ${o} (node scripts/check-venue-count-snapshot.mjs --print)`);

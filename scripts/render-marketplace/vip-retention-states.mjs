@@ -9,9 +9,9 @@ import * as F from './fixtures.mjs';
 import { launchBrowser, parseArgs, selected, settleForShot, supabaseUrl } from './common.mjs';
 
 const END = '2027-01-11T21:30:37+00:00';
-const PRICES = { rabbit_hunt: 5, time_bank_seconds: 5, throwable: 1, bankroll_pro: 25, poker_near_me: 25, personal_assistant: 100, lives: 25, gto_training: 25, custom_avatar: 25 };
+const PRICES = { rabbit_hunt: 5, time_bank_seconds: 5, throwable: 1, bankroll_pro: 25, poker_near_me: 25, personal_assistant: 100, lives: 25, gto_training: 25 };
 const events = [{ kind: 'Signup', at: '2026-12-11T21:30:37.000Z', cents: 100, chips: 25, diamonds: 500, club: null, followUp: null }];
-const renewal = { kind: 'Renewal', at: '2027-01-11T21:30:37.000Z', cents: 2000, chips: 20, diamonds: 500 };
+const renewal = { kind: 'Renewal', at: '2027-01-11T21:30:37.000Z', cents: 2000, chips: 25, diamonds: 500 };
 const billing = (extra) => ({ invoices: [{ date: '2026-12-11T21:30:37.000Z', status: 'Paid', cents: 100, pdf: null }], partial: false, nextAttempt: null, nextAmountCents: 2000,
   switchLocked: true, currentSince: '2026-12-11T21:30:37.000Z', subscriptionStart: '2026-12-11T21:30:37.000Z', tier: 'monthly', periodEnd: END, cancelAtPeriodEnd: false, cancelAt: null, status: 'active', ...extra });
 const member = (extra, bill, list = events) => ({

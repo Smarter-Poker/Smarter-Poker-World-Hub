@@ -21,20 +21,12 @@
  */
 
 import { OWNER_USER_ID, isRealHumanSignup } from './ownerNewUserAlert.mjs';
+import disposableEmailDomains from '../disposableEmailDomains.js';
 import { chicagoDayUnixRange, sendEmail as defaultSendEmail } from '../dailyDigest/delivery.mjs';
 
 export const KINGS_CLUB_ID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 export const EOD_SUMMARY_HOUR_CT = 23;
 export const EOD_SUMMARY_KIND = 'owner_eod_signup_summary';
-
-const DISPOSABLE_EMAIL_DOMAINS = new Set([
-  'guerrillamailblock.com',
-  'guerrillamail.com',
-  'mailinator.com',
-  'tempmail.com',
-  '10minutemail.com',
-  'mail.tm',
-]);
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -112,8 +104,7 @@ function isNonDisposableRealHuman(authUser, profile) {
 
   const email = String(authUser.email || profile?.email || '').trim().toLowerCase();
   if (email.includes('@')) {
-    const domain = email.split('@').pop() || '';
-    if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) return false;
+    if (disposableEmailDomains.isDisposableEmail(email)) return false;
   }
   const username = String(profile?.username || '').trim().toLowerCase();
   if (/^(deleted-|shopqa|reels_qa|trivia_canary|codex-)/.test(username)) return false;

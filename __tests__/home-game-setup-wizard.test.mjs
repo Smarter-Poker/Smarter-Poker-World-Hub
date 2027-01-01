@@ -346,9 +346,9 @@ test('an import can be undone without losing what the host typed afterwards', as
   await act(async () => { tree = create(React.createElement(Setup), { createNodeMock: () => ({ value: 'NLH, $200 buy in', focus() {} }) }); });
   const button = label => tree.root.findAll(node => node.type === 'button' && node.children.join('').includes(label))[0];
   const press = label => act(async () => { button(label).props.onClick(); });
-  await press('Import My Game');
+  await press('Paste Your Ad');
   await press('Review Details');
-  for (let i = 0; i < 2; i++) await act(async () => { tree.root.findAllByProps({ type: 'checkbox' })[i].props.onChange({ target: { checked: true } }); });
+  assert.deepEqual(tree.root.findAllByProps({ type: 'checkbox' }).map(box => box.props.checked), [true, true], 'what the ad says starts checked');
   await press('Use Selected Settings');
   assert.deepEqual(values, { name: 'Mine', game_type: 'nlhe', min_buyin: 200, max_buyin: 200 });
   await act(async () => { edit({ max_buyin: 500, name: 'Renamed' }); });

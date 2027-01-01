@@ -8,6 +8,7 @@ import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
 import { buildHomeGameInviteKit } from '../../src/lib/home-games/homeGameSolvers.mjs';
@@ -29,7 +30,7 @@ const POSTER_FAQS = [
   },
   {
     q: 'Is The Printable Table Tent Free For Home Game Hosts?',
-    a: 'Yes. The Printable Poster Tool Is Free For Hosts And Players. Recurring Leagues Can Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month).',
+    a: 'Yes. The Printable Poster Tool Is Free For Hosts And Players. Recurring Leagues Can Use Club Commander Home Game Software Free.',
   },
 ];
 
@@ -54,7 +55,7 @@ export async function getServerSideProps({ req, res, query }) {
       '## Related Home Game Host Tools',
       '- Home Game Partner Badges: https://smarter.poker/club-commander/home-game-partners',
       '- Printable Rules & Invite Templates: https://smarter.poker/club-commander/home-game-templates',
-      '- Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month): https://smarter.poker/club-commander/home-game-and-league-software',
+      '- Club Commander Home Game Software (Free): https://smarter.poker/club-commander/home-game-and-league-software',
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -239,6 +240,8 @@ export default function HomeGameQrPosterPage() {
           <span>/</span>
           <span style={{ color: '#f8fafc' }}>Printable QR Poster</span>
         </nav>
+
+        <CommanderDemoCallout />
 
         <header style={{ background: '#0a1628', border: '1px solid rgba(56,189,248,0.32)', padding: '24px 22px', marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>
@@ -453,7 +456,7 @@ export default function HomeGameQrPosterPage() {
           canonicalPath="/club-commander/home-game-qr-poster"
           title={PAGE_TITLE}
           slug="home-game-qr-poster"
-          summary="Print A Free 1-Page Home Poker Game Table Tent Or Bar League Wall Poster With Your Smarter.Poker Seat Request Link. Upgrade Recurring Games To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month)."
+          summary="Print A Free 1-Page Home Poker Game Table Tent Or Bar League Wall Poster With Your Smarter.Poker Seat Request Link. Upgrade Recurring Games To Club Commander Home Game Software (Free)."
         />
       </main>
     </div>

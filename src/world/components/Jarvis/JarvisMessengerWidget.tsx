@@ -139,9 +139,9 @@ export function JarvisMessengerWidget({ onMinimize }: JarvisMessengerWidgetProps
                     width: '56px',
                     height: '56px',
                     borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                    background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                     border: 'none',
-                    boxShadow: '0 4px 20px rgba(255, 215, 0, 0.4)',
+                    boxShadow: '0 4px 20px rgba(134, 218, 255, 0.4)',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -168,7 +168,7 @@ export function JarvisMessengerWidget({ onMinimize }: JarvisMessengerWidgetProps
                 maxHeight: '500px',
                 background: 'linear-gradient(145deg, #1a0a2e 0%, #0d0517 100%)',
                 borderRadius: '16px',
-                border: '1px solid rgba(255, 215, 0, 0.3)',
+                border: '1px solid rgba(134, 218, 255, 0.3)',
                 boxShadow: '0 8px 40px rgba(0, 0, 0, 0.5)',
                 display: 'flex',
                 flexDirection: 'column',
@@ -179,8 +179,8 @@ export function JarvisMessengerWidget({ onMinimize }: JarvisMessengerWidgetProps
             {/* Header */}
             <div style={{
                 padding: '12px 16px',
-                background: 'linear-gradient(135deg, rgba(255, 215, 0, 0.15), rgba(255, 165, 0, 0.1))',
-                borderBottom: '1px solid rgba(255, 215, 0, 0.2)',
+                background: 'linear-gradient(135deg, rgba(134, 218, 255, 0.15), rgba(134, 218, 255, 0.1))',
+                borderBottom: '1px solid rgba(134, 218, 255, 0.2)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between'
@@ -190,7 +190,7 @@ export function JarvisMessengerWidget({ onMinimize }: JarvisMessengerWidgetProps
                         width: '32px',
                         height: '32px',
                         borderRadius: '50%',
-                        background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                        background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -199,7 +199,7 @@ export function JarvisMessengerWidget({ onMinimize }: JarvisMessengerWidgetProps
                         <img src="/images/jarvis-avatar.webp" alt="Jarvis" style={{ width: 20, height: 20, borderRadius: '50%' }} />
                     </div>
                     <div>
-                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#FFD700' }}>
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#86daff' }}>
                             Jarvis
                         </div>
                         <div style={{ fontSize: '10px', color: 'rgba(255, 255, 255, 0.5)' }}>
@@ -212,7 +212,7 @@ export function JarvisMessengerWidget({ onMinimize }: JarvisMessengerWidgetProps
                     style={{
                         background: 'none',
                         border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)',
+                        color: 'rgba(134, 218, 255, 0.6)',
                         fontSize: '18px',
                         cursor: 'pointer',
                         padding: '4px'
@@ -236,10 +236,10 @@ export function JarvisMessengerWidget({ onMinimize }: JarvisMessengerWidgetProps
                         onClick={() => handleQuickAction(action.question)}
                         style={{
                             padding: '4px 10px',
-                            background: 'rgba(255, 215, 0, 0.1)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            background: 'rgba(134, 218, 255, 0.1)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '12px',
-                            color: 'rgba(255, 215, 0, 0.8)',
+                            color: 'rgba(134, 218, 255, 0.8)',
                             fontSize: '9px',
                             whiteSpace: 'nowrap',
                             cursor: 'pointer'
@@ -273,7 +273,7 @@ export function JarvisMessengerWidget({ onMinimize }: JarvisMessengerWidgetProps
                                 ? '14px 14px 4px 14px'
                                 : '14px 14px 14px 4px',
                             background: message.role === 'user'
-                                ? 'linear-gradient(135deg, #FFD700, #FFA500)'
+                                ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
                                 : 'rgba(255, 255, 255, 0.08)',
                             color: message.role === 'user' ? '#000' : '#fff',
                             fontSize: '12px',
@@ -314,7 +314,7 @@ export function JarvisMessengerWidget({ onMinimize }: JarvisMessengerWidgetProps
                         flex: 1,
                         padding: '10px 14px',
                         background: 'rgba(0, 0, 0, 0.3)',
-                        border: '1px solid rgba(255, 215, 0, 0.2)',
+                        border: '1px solid rgba(134, 218, 255, 0.2)',
                         borderRadius: '20px',
                         color: '#fff',
                         fontSize: '12px',
@@ -327,7 +327,7 @@ export function JarvisMessengerWidget({ onMinimize }: JarvisMessengerWidgetProps
                     style={{
                         padding: '10px 16px',
                         background: input.trim() && !isLoading
-                            ? 'linear-gradient(135deg, #FFD700, #FFA500)'
+                            ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
                             : 'rgba(255, 255, 255, 0.1)',
                         border: 'none',
                         borderRadius: '20px',

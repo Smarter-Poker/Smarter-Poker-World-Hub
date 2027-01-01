@@ -9,11 +9,18 @@ import { ACADEMY_SIGNUP_NEXT, signupCameFromReferral } from './signupExperience.
 
 export const WELCOME_PAGE_PATH = '/hub/welcome';
 export const HOME_PATH = '/hub';
-/** The club lobby, announcing that chips arrived; and the page that offers a game those chips can buy. */
-export const CHIPS_LOBBY_PATH = '/hub/club-arena/?welcome=chips';
+/**
+ * Every "your chips are here" link, old and new, says CHIPS_ARRIVED_PATH: four
+ * database functions, the welcome-back text, email and push, and messages already
+ * sent. next.config.js sends that one address to the page that offers a game those
+ * chips can buy, so no link has to be found and changed. The lobby itself is the
+ * same address with lobby=1, which that rule leaves alone.
+ */
+const CHIPS_ARRIVED_PATH = '/hub/club-arena/?welcome=chips';
+export const CHIPS_LOBBY_PATH = `${CHIPS_ARRIVED_PATH}&lobby=1`;
 export const TAKE_A_SEAT_PATH = '/hub/take-a-seat';
 /** A player just given chips is offered a game first; any other address is left alone. */
-export const chipsLanding = (path) => (path === CHIPS_LOBBY_PATH ? TAKE_A_SEAT_PATH : path);
+export const chipsLanding = (path) => (path === CHIPS_ARRIVED_PATH ? TAKE_A_SEAT_PATH : path);
 
 /** Where Skip and X go: the page the player was on their way to, or the World Hub. */
 export function welcomeNextFromQuery(next) {

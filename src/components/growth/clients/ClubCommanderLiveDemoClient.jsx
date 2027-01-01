@@ -1,5 +1,145 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import {
+  DEMO_FORM_ID, callbackSavedText, setupCallSavedText, setupCallSlots,
+} from '../../../lib/growth/commanderDemoRequest.mjs';
+import { estimateMetroActivePlayerDemand } from '../../../lib/growth/structureSheetImporter.mjs';
+import styles from '../../commander/CommanderDemo.module.css';
+
+const PREVIEW_CHROME_COPY = Object.freeze({
+  en: {
+    pill: 'Preview With Sample Players And Times',
+    demandBadge: 'Estimated Local Poker Reach Within 25 Miles',
+    sandboxCta: 'Launch Full Interactive Sandbox (Club JAQK)',
+    bookCallCta: 'Book 10-Min Setup Call',
+    talkSpecialistCta: 'Talk To Setup Specialist Now',
+    whaleEyebrow: 'Personalized Floor Walkthrough Preview',
+    whaleTitle: 'Interactive 4-Screen Live Floor Walkthrough',
+    whaleCta: 'Open Full Interactive Floor Walkthrough',
+  },
+  es: {
+    pill: 'Vista Previa Con Jugadores Y Tiempos De Ejemplo',
+    demandBadge: 'Alcance Local Estimado De Poker En 25 Millas',
+    sandboxCta: 'Abrir Sala Interactiva Completa (Club JAQK)',
+    bookCallCta: 'Agendar Llamada De Configuracion (10 Min)',
+    talkSpecialistCta: 'Hablar Con Especialista De Sala Ahora',
+    whaleEyebrow: 'Recorrido Personalizado De Operacion En Vivo',
+    whaleTitle: 'Recorrido Interactivo De 4 Pantallas Para Tu Sala',
+    whaleCta: 'Abrir Recorrido Interactivo De Sala',
+  },
+  pt: {
+    pill: 'Previa Com Jogadores E Horarios De Exemplo',
+    demandBadge: 'Alcance Local Estimado De Poker Em 25 Milhas',
+    sandboxCta: 'Abrir Sala Interativa Completa (Club JAQK)',
+    bookCallCta: 'Agendar Chamada De Configuracao (10 Min)',
+    talkSpecialistCta: 'Falar Com Especialista De Sala Agora',
+    whaleEyebrow: 'Demonstracao Personalizada De Operacao Ao Vivo',
+    whaleTitle: 'Tour Interativo De 4 Telas Para Sua Sala',
+    whaleCta: 'Abrir Tour Interativo Da Sala',
+  },
+});
+
+const WHALE_WALKTHROUGH_REELS = Object.freeze([
+  {
+    id: 'waitlist',
+    step: '01',
+    title: 'Lobby 4K Waitlist & 2-Way SMS Hold',
+    detail: 'Players Join Remotely Or At The Kiosk And Reply 1 Via SMS To Hold Their Called Seat.',
+  },
+  {
+    id: 'clock',
+    step: '02',
+    title: 'Synchronized 4K Smart TV Blind Clocks',
+    detail: 'Run Multi-Flight Tournaments, Color-Up Breaks, And Balanced Seat Moves On Any Room TV.',
+  },
+  {
+    id: 'tablet',
+    step: '03',
+    title: 'Dealer Box & Time-Collection Tablets',
+    detail: 'Track Active Seats, Member Time Balances, And Floor Assistance Requests At Every Table.',
+  },
+  {
+    id: 'cage',
+    step: '04',
+    title: 'Cashier Cage & Shift Drop Audit',
+    detail: 'Reconcile Buy-Ins, Payouts, And Shift Drawer Counts Under One Flat Monthly Plan ($1 First Month).',
+  },
+]);
+
+export function resolveLocalizedPreviewCopy(langCode, preview) {
+  const norm = langCode === 'es' ? 'es' : langCode === 'pt' ? 'pt' : 'en';
+  const dict = PREVIEW_CHROME_COPY[norm];
+  const room = preview?.name || 'Your Poker Room';
+  const locStr =
+    preview?.city || preview?.state
+      ? ` (${[preview.city, preview.state].filter(Boolean).join(', ')})`
+      : '';
+  const demand =
+    preview?.localDemand ||
+    estimateMetroActivePlayerDemand({
+      city: preview?.city || '',
+      state: preview?.state || '',
+      tableCount: preview?.pokerTables || 12,
+    });
+
+  if (norm === 'es') {
+    return {
+      lang: 'es',
+      pill: dict.pill,
+      heading: `Espejo De Sala En Vivo Para ${room}${locStr}`,
+      subline: `Explora Como ${room} ${
+        preview?.tablesKnown ? `Operaria ${preview.pokerTables} Mesas` : 'Operaria'
+      } Con Lista De Espera SMS Bidireccional, Relojes De Torneo 4K Para Smart TV Y Tarifa Plana Sin Costo Por Mesa ($1 Primer Mes, Luego Club $299/Mes O Caridad $199/Mes).`,
+      demandBadge: dict.demandBadge,
+      demandText: `${demand.activePlayers25Mi.toLocaleString()} Jugadores Activos Y ${demand.monthlyRoomSearches25Mi.toLocaleString()} Busquedas Mensuales De Salas Dentro De 25 Millas De ${demand.cityLabel}.`,
+      primaryCta: `Configurar ${room} Ahora`,
+      sandboxCta: dict.sandboxCta,
+      bookCallCta: dict.bookCallCta,
+      talkSpecialistCta: dict.talkSpecialistCta,
+      whaleEyebrow: dict.whaleEyebrow,
+      whaleTitle: `${dict.whaleTitle}: ${room}`,
+      whaleCta: dict.whaleCta,
+    };
+  }
+
+  if (norm === 'pt') {
+    return {
+      lang: 'pt',
+      pill: dict.pill,
+      heading: `Espelho Ao Vivo Da Sala Para ${room}${locStr}`,
+      subline: `Veja Como ${room} ${
+        preview?.tablesKnown ? `Operaria ${preview.pokerTables} Mesas` : 'Operaria'
+      } Com Lista De Espera SMS Bidirecional, Relogios De Torneio 4K Em Smart TV E Mensalidade Fixa Sem Taxa Por Mesa ($1 No Primeiro Mes, Depois Club $299/Mes Ou Caridade $199/Mes).`,
+      demandBadge: dict.demandBadge,
+      demandText: `${demand.activePlayers25Mi.toLocaleString()} Jogadores Ativos E ${demand.monthlyRoomSearches25Mi.toLocaleString()} Buscas Mensais De Salas Em Um Raio De 25 Milhas De ${demand.cityLabel}.`,
+      primaryCta: `Configurar ${room} Agora`,
+      sandboxCta: dict.sandboxCta,
+      bookCallCta: dict.bookCallCta,
+      talkSpecialistCta: dict.talkSpecialistCta,
+      whaleEyebrow: dict.whaleEyebrow,
+      whaleTitle: `${dict.whaleTitle}: ${room}`,
+      whaleCta: dict.whaleCta,
+    };
+  }
+
+  return {
+    lang: 'en',
+    pill: dict.pill,
+    heading: `Live Floor Mirror For ${room}${locStr}`,
+    subline: `Preview How ${room} ${
+      preview?.tablesKnown ? `Would Run ${preview.pokerTables} Tables` : 'Would Run'
+    } With 2-Way SMS Waitlist Paging, Overhead 4K Smart TV Tournament Clocks, And Zero Per-Table Licensing Fees ($1 First Month, Then Club $299/Mo Or Charity $199/Mo).`,
+    demandBadge: dict.demandBadge,
+    demandText: demand.demandHeadline,
+    primaryCta: null,
+    sandboxCta: dict.sandboxCta,
+    bookCallCta: dict.bookCallCta,
+    talkSpecialistCta: dict.talkSpecialistCta,
+    whaleEyebrow: dict.whaleEyebrow,
+    whaleTitle: `${dict.whaleTitle}: ${room}`,
+    whaleCta: dict.whaleCta,
+  };
+}
 
 const LIVE_DEMO_SURFACES = [
   {
@@ -66,55 +206,209 @@ const SAMPLE_CREDENTIALS = [
   { key: 'pin', label: 'Floor Manager PIN', value: '1234' },
 ];
 
-export default function ClubCommanderLiveDemoClient({ initialTelemetry = null }) {
-  const mountedAtRef = useRef(Date.now());
-  const [copiedKey, setCopiedKey] = useState('');
-  const [roomName, setRoomName] = useState('');
-  const [city, setCity] = useState('');
-  const [stateCode, setStateCode] = useState('');
-  const [tableCount, setTableCount] = useState('12');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [smsOptIn, setSmsOptIn] = useState(true);
-  const [honeypot, setHoneypot] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState('');
-  const [capturedResult, setCapturedResult] = useState(null);
+export function appendOutreachToDemoHref(rawHref, rawToken) {
+  const href = String(rawHref || '').trim();
+  const tok = String(rawToken || '').trim();
+  if (!href || !/^ao_[0-9a-f]{16,64}$/i.test(tok)) return href;
+  try {
+    const isRelative = href.startsWith('/') && !href.startsWith('//');
+    const parsed = isRelative ? new URL(href, 'https://smarter.poker') : new URL(href);
+    if (!parsed.searchParams.get('outreach')) {
+      parsed.searchParams.set('outreach', tok);
+    }
+    return isRelative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.href;
+  } catch {
+    return href;
+  }
+}
 
-  const telemetry = useMemo(() => {
-    const raw = initialTelemetry && typeof initialTelemetry === 'object' ? initialTelemetry : {};
-    const runningCashGames =
-      Number.isFinite(Number(raw.runningCashGames)) && Number(raw.runningCashGames) > 0
-        ? Number(raw.runningCashGames)
-        : 6;
-    const activeTournaments =
-      Number.isFinite(Number(raw.activeTournaments)) && Number(raw.activeTournaments) > 0
-        ? Number(raw.activeTournaments)
-        : 1;
-    const tournamentLevelLabel =
-      typeof raw.tournamentLevelLabel === 'string' && raw.tournamentLevelLabel.trim()
-        ? raw.tournamentLevelLabel.trim()
-        : 'Level 4 Live';
-    const activeWaitlistPlayers =
-      Number.isFinite(Number(raw.activeWaitlistPlayers)) && Number(raw.activeWaitlistPlayers) >= 0
-        ? Number(raw.activeWaitlistPlayers)
-        : 14;
-    const floorTablesCount =
-      Number.isFinite(Number(raw.floorTablesCount)) && Number(raw.floorTablesCount) > 0
-        ? Number(raw.floorTablesCount)
-        : 22;
-    const gameBreakdown = Array.isArray(raw.cashGameStakes) && raw.cashGameStakes.length > 0
-      ? raw.cashGameStakes
-      : ['1/3 NLH (3 Tables)', '2/5 NLH (2 Tables)', '2/5 PLO (1 Table)'];
-    return {
-      runningCashGames,
-      activeTournaments,
-      tournamentLevelLabel,
-      activeWaitlistPlayers,
-      floorTablesCount,
-      gameBreakdown,
-    };
-  }, [initialTelemetry]);
+export default function ClubCommanderLiveDemoClient({
+  initialTelemetry = null,
+  previewVenue = null,
+  initialLang = 'en',
+  initialOutreachToken = '',
+  children = null,
+}) {
+  const [copiedKey, setCopiedKey] = useState('');
+  const [roomName, setRoomName] = useState(previewVenue?.name || '');
+  const [honeypot, setHoneypot] = useState('');
+  const [outreachToken, setOutreachToken] = useState(
+    initialOutreachToken || previewVenue?.outreachToken || ''
+  );
+  const [previewLang, setPreviewLang] = useState(
+    previewVenue?.lang === 'es' || initialLang === 'es'
+      ? 'es'
+      : previewVenue?.lang === 'pt' || initialLang === 'pt'
+        ? 'pt'
+        : 'en'
+  );
+  const [activeWhaleStep, setActiveWhaleStep] = useState(0);
+
+  // Instant Whisper Callback & 10-Min Setup Call Drawers
+  const [whisperOpen, setWhisperOpen] = useState(false);
+  const [whisperPhone, setWhisperPhone] = useState('');
+  const [whisperBusy, setWhisperBusy] = useState(false);
+  const [whisperError, setWhisperError] = useState('');
+  const [whisperDone, setWhisperDone] = useState(null);
+
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [bookingSlot, setBookingSlot] = useState('Tomorrow 10:00 AM CT');
+  const [bookingContact, setBookingContact] = useState('');
+  const [bookingBusy, setBookingBusy] = useState(false);
+  const [bookingError, setBookingError] = useState('');
+  const [bookingDone, setBookingDone] = useState(null);
+
+  useEffect(() => {
+    // The server reads the outreach cookie itself; only the address is read here.
+    const sp = new URLSearchParams(window.location.search || '');
+    const qOutreach = (sp.get('outreach') || '').trim();
+    if (/^ao_[0-9a-f]{16,64}$/i.test(qOutreach)) {
+      setOutreachToken((prev) => prev || qOutreach);
+    }
+    const qLang = (sp.get('lang') || '').trim().toLowerCase();
+    if (qLang === 'es' || qLang === 'pt' || qLang === 'en') {
+      setPreviewLang(qLang);
+    }
+  }, []);
+
+  const activePreview = previewVenue;
+  const localizedPreview = useMemo(
+    () => (activePreview ? resolveLocalizedPreviewCopy(previewLang, activePreview) : null),
+    [previewLang, activePreview]
+  );
+  const activePreviewDemand = useMemo(
+    () =>
+      activePreview?.localDemand ||
+      estimateMetroActivePlayerDemand({
+        city: activePreview?.city || '',
+        state: activePreview?.state || '',
+        tableCount: activePreview?.pokerTables || 12,
+      }),
+    [activePreview]
+  );
+  // The preview's two call buttons open a form further down the page: bring it into view.
+  const callBar = useRef(null);
+  const showCallBar = () => callBar.current?.scrollIntoView({ block: 'center' });
+  // The room they named, or nothing. A placeholder is never sent as a room name.
+  const roomToSend = roomName.trim() || undefined;
+
+  const setUpRoomHref = useMemo(() => {
+    const sp = new URLSearchParams();
+    sp.set('tier', 'club');
+    if (roomToSend) sp.set('org', roomToSend);
+    const c = activePreview?.city || '';
+    const s = activePreview?.state || '';
+    if (c) sp.set('city', c);
+    if (/^[A-Z]{2}$/.test(s)) sp.set('state', s);
+    if (activePreview?.tablesKnown) sp.set('tables', String(activePreview.pokerTables));
+    if (activePreview?.venueId) {
+      sp.set('venue_id', String(activePreview.venueId));
+      sp.set('venueId', String(activePreview.venueId));
+    }
+    const tok = outreachToken || activePreview?.outreachToken || '';
+    if (tok) sp.set('outreach', tok);
+    return `/commander/register?${sp.toString()}`;
+  }, [roomToSend, activePreview, outreachToken]);
+
+  const interactiveSandboxHref = useMemo(() => {
+    const sp = new URLSearchParams();
+    if (roomToSend) sp.set('org', roomToSend);
+    const c = activePreview?.city || '';
+    const s = activePreview?.state || '';
+    if (c) sp.set('city', c);
+    if (/^[A-Z]{2}$/.test(s)) sp.set('state', s);
+    if (activePreview?.tablesKnown) sp.set('tables', String(activePreview.pokerTables));
+    if (activePreview?.venueId) sp.set('venueId', String(activePreview.venueId));
+    const tok = outreachToken || activePreview?.outreachToken || '';
+    if (tok) sp.set('outreach', tok);
+    const qs = sp.toString();
+    return qs ? `https://smarter.poker/commander/demo?${qs}` : 'https://smarter.poker/commander/demo';
+  }, [roomToSend, activePreview, outreachToken]);
+
+  const handleRequestWhisperCallback = async (e) => {
+    e.preventDefault();
+    const rawPhone = whisperPhone.trim();
+    if (!rawPhone) {
+      setWhisperError('Enter A 10-Digit US Or Mobile Number For Instant Setup Callback.');
+      return;
+    }
+    setWhisperBusy(true);
+    setWhisperError('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'request_whisper_callback',
+          phone: rawPhone,
+          organizationName: roomToSend,
+          source: '/club-commander/demo',
+          city: activePreview?.city || undefined,
+          state: activePreview?.state || undefined,
+          tables: activePreview?.tablesKnown ? activePreview.pokerTables : undefined,
+          outreachToken: outreachToken || activePreview?.outreachToken || undefined,
+          honeypot,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setWhisperError(body?.error || 'Unable To Queue Callback Right Now. Check Phone Number.');
+        return;
+      }
+      setWhisperDone({
+        bridgeInitiated: Boolean(body.bridgeInitiated),
+        phone: rawPhone,
+      });
+    } catch {
+      setWhisperError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
+    } finally {
+      setWhisperBusy(false);
+    }
+  };
+
+  const handleBookSetupCall = async (e) => {
+    e.preventDefault();
+    const rawContact = bookingContact.trim();
+    if (!rawContact) {
+      setBookingError('Enter Your Work Email Or Mobile Phone To Confirm Your 10-Min Setup Call.');
+      return;
+    }
+    const isEmail = rawContact.includes('@');
+    setBookingBusy(true);
+    setBookingError('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'book_setup_call',
+          organizationName: roomToSend,
+          source: '/club-commander/demo',
+          email: isEmail ? rawContact : undefined,
+          phone: !isEmail ? rawContact : undefined,
+          preferredSlot: bookingSlot,
+          city: activePreview?.city || undefined,
+          state: activePreview?.state || undefined,
+          tables: activePreview?.tablesKnown ? activePreview.pokerTables : undefined,
+          outreachToken: outreachToken || activePreview?.outreachToken || undefined,
+          honeypot,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setBookingError(body?.error || 'Unable To Book Setup Slot. Please Check Contact.');
+        return;
+      }
+      setBookingDone({ preferredSlot: body.preferredSlot || bookingSlot, receiptSent: body.confirmationEmailSent === true });
+    } catch {
+      setBookingError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
+    } finally {
+      setBookingBusy(false);
+    }
+  };
+
+  // Only what was read from the sample room this time. Nothing stands in for a failed read.
+  const telemetry = initialTelemetry;
 
   const handleCopyValue = async (key, text) => {
     try {
@@ -132,63 +426,425 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
     }
   };
 
-  const handleDeployCapture = async (e) => {
-    e.preventDefault();
-    if (!email.trim() && !phone.trim()) {
-      setSubmitError('Enter A Work Email Address Or Mobile Phone Number To Request Deployment.');
-      return;
-    }
-    setSubmitting(true);
-    setSubmitError('');
-    try {
-      const res = await fetch('/api/growth/capture', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          step: 1,
-          vertical: 'poker_clubs',
-          roleType: 'club_manager',
-          organizationName: roomName.trim() || 'Prospective Card Room',
-          venueName: roomName.trim() || undefined,
-          city: city.trim() || undefined,
-          state: stateCode.trim().toUpperCase().slice(0, 2) || undefined,
-          tableCount: Math.max(1, Math.min(200, Number(tableCount) || 12)),
-          email: email.trim(),
-          phone: phone.trim(),
-          smsOptIn: Boolean(smsOptIn),
-          onlineOptIn: true,
-          honeypot,
-          website_url: honeypot,
-          elapsedMs: Math.max(1600, Date.now() - mountedAtRef.current),
-          utmSource: 'club_commander_demo',
-          utmMedium: 'club_jaqk_showcase',
-          utm_source: 'club_commander_demo',
-          utm_medium: 'club_jaqk_showcase',
-          landingPath: '/club-commander/demo',
-          toolConfig: {
-            commanderDemoRequested: true,
-            sampleShowcaseVenueId: 1996,
-            requestedTables: Math.max(1, Math.min(200, Number(tableCount) || 12)),
-          },
-        }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body?.ok) {
-        setSubmitError(body?.error || 'Could Not Submit Room Deployment Request. Please Check Contact.');
-        return;
-      }
-      setCapturedResult({
-        tableCode: body.tableCode || 'PC-DEMO',
-      });
-    } catch {
-      setSubmitError('Network Error Submitting Deployment Request. Please Try Again.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
     <div style={{ display: 'grid', gap: '24px', marginBottom: '28px' }}>
+      {/* PERSONALIZED ZERO-LOGIN LIVE FLOOR MIRROR (/preview/:slug) */}
+      {activePreview ? (
+        <section
+          aria-label={`Live Floor Mirror For ${activePreview.name}`}
+          data-testid="personalized-live-floor-mirror"
+          style={{
+            background: '#071426',
+            border: '2px solid #10b981',
+            borderRadius: '16px',
+            padding: '24px',
+            display: 'grid',
+            gap: '18px',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+            <div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                <div
+                  style={{
+                    display: 'inline-block',
+                    padding: '5px 12px',
+                    borderRadius: '999px',
+                    background: 'rgba(16, 185, 129, 0.18)',
+                    border: '1px solid #10b981',
+                    color: '#34d399',
+                    fontSize: '12px',
+                    fontWeight: 900,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                  }}
+                >
+                  {localizedPreview ? localizedPreview.pill : 'Preview With Sample Players And Times'}
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Preview Language Selector"
+                  data-testid="preview-lang-switcher"
+                  style={{
+                    display: 'inline-flex',
+                    borderRadius: '999px',
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                    background: '#050d1a',
+                    padding: '2px',
+                    gap: '2px',
+                  }}
+                >
+                  {[
+                    { code: 'en', label: 'EN' },
+                    { code: 'es', label: 'ES' },
+                    { code: 'pt', label: 'PT' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      data-testid={`preview-lang-btn-${opt.code}`}
+                      aria-pressed={previewLang === opt.code}
+                      onClick={() => setPreviewLang(opt.code)}
+                      style={{
+                        minHeight: '28px',
+                        padding: '0 10px',
+                        borderRadius: '999px',
+                        border: 'none',
+                        background: previewLang === opt.code ? '#38bdf8' : 'transparent',
+                        color: previewLang === opt.code ? '#04101d' : '#cbd5e1',
+                        fontSize: '11.5px',
+                        fontWeight: 900,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <h2 style={{ margin: '0 0 8px', fontSize: 'clamp(23px, 3.6vw, 32px)', fontWeight: 900, color: '#f8fafc' }}>
+                {previewLang === 'en'
+                  ? `Live Floor Mirror For ${activePreview.name}${
+                      activePreview.city || activePreview.state
+                        ? ` (${[activePreview.city, activePreview.state].filter(Boolean).join(', ')})`
+                        : ''
+                    }`
+                  : localizedPreview.heading}
+              </h2>
+              <p style={{ margin: 0, fontSize: '14.5px', lineHeight: 1.55, color: '#cbd5e1', maxWidth: '860px' }}>
+                {localizedPreview.subline}
+              </p>
+            </div>
+
+            <div
+              data-testid="preview-example-cost"
+              style={{
+                background: '#050d1a',
+                border: '1px solid rgba(16, 185, 129, 0.45)',
+                borderRadius: '12px',
+                padding: '12px 16px',
+                flex: '1 1 260px',
+                maxWidth: '420px',
+              }}
+            >
+              <div style={{ fontSize: '15px', fontWeight: 900, color: '#f8fafc' }}>Example, Not Your Bill</div>
+              <div style={{ fontSize: '14px', lineHeight: 1.5, color: '#cbd5e1', marginTop: '4px' }}>
+                {`If You Now Pay $${activePreview.exampleBill.perTable} A Table Plus $${activePreview.exampleBill.base} A Month, ${activePreview.pokerTables} Tables Cost $${activePreview.exampleBill.monthly.toLocaleString()} A Month. The Club Plan Is $${activePreview.exampleBill.clubPlanMonthly}. That Would Be $${activePreview.annualSoftwareSavings.toLocaleString()} Less A Year.`}
+              </div>
+              <Link href="/club-commander/poker-room-roi-calculator" style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', color: '#7dd3fc', fontWeight: 800, fontSize: '14px' }}>
+                Use Your Own Numbers
+              </Link>
+            </div>
+          </div>
+
+          {/* HYPER-LOCAL 25-MILE ACTIVE PLAYER DEMAND CALLOUT */}
+          <div
+            data-testid="preview-hyperlocal-demand-callout"
+            style={{
+              background: '#050d1a',
+              border: '1px solid rgba(56, 189, 248, 0.42)',
+              borderRadius: '12px',
+              padding: '12px 16px',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                {localizedPreview.demandBadge}
+              </div>
+              <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#f8fafc', marginTop: '3px' }}>
+                {localizedPreview.demandText}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <span style={{ padding: '5px 10px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.16)', border: '1px solid #10b981', color: '#34d399', fontSize: '12px', fontWeight: 900 }}>
+                {`${activePreviewDemand.activePlayers25Mi.toLocaleString()} Local Players (25 Mi)`}
+              </span>
+              <span style={{ padding: '5px 10px', borderRadius: '8px', background: 'rgba(56, 189, 248, 0.14)', border: '1px solid #38bdf8', color: '#7dd3fc', fontSize: '12px', fontWeight: 900 }}>
+                {`${activePreviewDemand.monthlyRoomSearches25Mi.toLocaleString()} Monthly Searches`}
+              </span>
+            </div>
+          </div>
+
+          {/* WHALE VIDEO / INTERACTIVE 4-SCREEN WALKTHROUGH PREVIEW CARD */}
+          <div
+            data-testid="whale-video-preview-card"
+            style={{
+              background: 'linear-gradient(135deg, #050d1a 0%, #0a1b31 100%)',
+              border: '1px solid rgba(16, 185, 129, 0.42)',
+              borderRadius: '14px',
+              padding: '16px',
+              display: 'grid',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+              <div>
+                <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                  {localizedPreview.whaleEyebrow}
+                </div>
+                <div style={{ fontSize: '16px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
+                  {localizedPreview.whaleTitle}
+                </div>
+              </div>
+              <a
+                href={interactiveSandboxHref}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '38px',
+                  padding: '0 14px',
+                  borderRadius: '9px',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1px solid #38bdf8',
+                  color: '#38bdf8',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                }}
+              >
+                {localizedPreview.whaleCta}
+              </a>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
+              {WHALE_WALKTHROUGH_REELS.map((reel, idx) => {
+                const selected = activeWhaleStep === idx;
+                return (
+                  <button
+                    key={reel.id}
+                    type="button"
+                    onClick={() => setActiveWhaleStep(idx)}
+                    style={{
+                      textAlign: 'left',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      border: selected ? '1.5px solid #10b981' : '1px solid rgba(148, 184, 224, 0.24)',
+                      background: selected ? 'rgba(16, 185, 129, 0.14)' : '#071324',
+                      color: '#f8fafc',
+                      cursor: 'pointer',
+                      display: 'grid',
+                      gap: '4px',
+                    }}
+                  >
+                    <span style={{ fontSize: '11px', fontWeight: 900, color: selected ? '#34d399' : '#38bdf8' }}>
+                      {`SCREEN ${reel.step}`}
+                    </span>
+                    <strong style={{ fontSize: '13px', color: '#f8fafc' }}>{reel.title}</strong>
+                    <span style={{ fontSize: '12px', color: '#cbd5e1', lineHeight: 1.4 }}>{reel.detail}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* SIMULATED BRANDED WAITLIST BOARD + LOBBY TV CLOCK */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
+              gap: '16px',
+            }}
+          >
+            <div
+              data-testid="preview-simulated-waitlist-board"
+              style={{
+                background: '#050d1a',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                borderRadius: '12px',
+                padding: '16px',
+                display: 'grid',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <strong style={{ fontSize: '15px', color: '#f8fafc' }}>
+                  {`${activePreview.name} Live Lobby Waitlist TV`}
+                </strong>
+                <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8' }}>
+                  2-Way SMS Seat Hold Active
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {activePreview.games.map((gm) => (
+                  <span
+                    key={gm}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '8px',
+                      background: '#0c213b',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      color: '#38bdf8',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {gm}
+                  </span>
+                ))}
+              </div>
+              <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+                {[
+                  { player: 'J. Morales', game: '1/2 NLH', status: 'SMS Seat Held (08:42)' },
+                  { player: 'C. Henderson', game: '2/5 NLH', status: 'Checked In Via QR' },
+                  { player: 'R. Nguyen', game: '1/2/5 PLO', status: 'Next Seat Open' },
+                ].map((entry) => (
+                  <div
+                    key={entry.player}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '8px 10px',
+                      background: '#081526',
+                      border: '1px solid rgba(148, 184, 224, 0.2)',
+                      borderRadius: '8px',
+                    }}
+                  >
+                    <span style={{ fontWeight: 800, color: '#f8fafc' }}>
+                      {`${entry.player} · ${entry.game}`}
+                    </span>
+                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#34d399' }}>
+                      {entry.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div
+              data-testid="preview-simulated-lobby-clock"
+              style={{
+                background: '#050d1a',
+                border: '1px solid rgba(16, 185, 129, 0.4)',
+                borderRadius: '12px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                textAlign: 'center',
+                gap: '8px',
+              }}
+            >
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                {`${activePreview.name} · 4K Smart TV Tournament Clock`}
+              </div>
+              <div style={{ fontSize: '38px', fontWeight: 900, color: '#38bdf8', fontVariantNumeric: 'tabular-nums' }}>
+                18:45
+              </div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: '#f8fafc' }}>
+                Level 4 · Blinds 300 / 600 (600 BB Ante)
+              </div>
+              <div style={{ fontSize: '12.5px', color: '#94a3b8' }}>
+                {`${activePreview.tablesKnown ? `${activePreview.pokerTables} Floor Tables · ` : ''}Runs In A Browser On Your Own TV`}
+              </div>
+            </div>
+          </div>
+
+          {/* 4 HIGH-CONVERTING 1-CLICK CTAS */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+            <a
+              href={setUpRoomHref}
+              data-testid="preview-activate-trial-cta"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '48px',
+                padding: '0 20px',
+                borderRadius: '11px',
+                background: '#10b981',
+                color: '#04101d',
+                fontWeight: 900,
+                fontSize: '14.5px',
+                textDecoration: 'none',
+              }}
+            >
+              {previewLang === 'en'
+                ? `Set Up ${activePreview.name} Now`
+                : localizedPreview.primaryCta}
+            </a>
+
+            <a
+              href={interactiveSandboxHref}
+              data-testid="preview-launch-jaqk-sandbox-cta"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '48px',
+                padding: '0 18px',
+                borderRadius: '11px',
+                background: '#1d4ed8',
+                color: '#f8fafc',
+                fontWeight: 800,
+                fontSize: '14px',
+                textDecoration: 'none',
+              }}
+            >
+              {previewLang === 'en'
+                ? 'Launch Full Interactive Sandbox (Club JAQK)'
+                : localizedPreview.sandboxCta}
+            </a>
+
+            <button
+              type="button"
+              data-testid="preview-book-setup-call-btn"
+              onClick={() => {
+                setBookingOpen(true);
+                setWhisperOpen(false);
+                showCallBar();
+              }}
+              style={{
+                minHeight: '48px',
+                padding: '0 18px',
+                borderRadius: '11px',
+                border: '1px solid #38bdf8',
+                background: '#0c213b',
+                color: '#38bdf8',
+                fontWeight: 800,
+                fontSize: '14px',
+                cursor: 'pointer',
+              }}
+            >
+              {previewLang === 'en' ? 'Book 10-Min Setup Call' : localizedPreview.bookCallCta}
+            </button>
+
+            <button
+              type="button"
+              data-testid="preview-talk-specialist-btn"
+              onClick={() => {
+                setWhisperOpen(true);
+                setBookingOpen(false);
+                showCallBar();
+              }}
+              style={{
+                minHeight: '48px',
+                padding: '0 18px',
+                borderRadius: '11px',
+                border: '1px solid rgba(16, 185, 129, 0.5)',
+                background: '#050d1a',
+                color: '#34d399',
+                fontWeight: 800,
+                fontSize: '14px',
+                cursor: 'pointer',
+              }}
+            >
+              {previewLang === 'en'
+                ? 'Talk To Setup Specialist Now'
+                : localizedPreview.talkSpecialistCta}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
       {/* HERO BANNER: CLUB JAQK 24/7 LIVE RUNNING SAMPLE ROOM */}
       <header
         data-testid="club-jaqk-live-demo-hero"
@@ -219,7 +875,7 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
               marginBottom: '10px',
             }}
           >
-            <span>24/7 Live Production Sandbox · Venue #1996</span>
+            <span>Sample Room, Open 24/7</span>
           </div>
 
           <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(26px, 4vw, 36px)', fontWeight: 900, color: '#f8fafc' }}>
@@ -231,7 +887,25 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
           </p>
         </div>
 
+        {/* PRIMARY 1-CLICK CTA */}
+        <div className={styles.actions}>
+          <a
+            href={appendOutreachToDemoHref(
+              'https://smarter.poker/commander/demo',
+              outreachToken || activePreview?.outreachToken || ''
+            )}
+            data-testid="launch-club-jaqk-primary-cta"
+            className={styles.primary}
+          >
+            Open The Sample Room
+          </a>
+          <a href={`#${DEMO_FORM_ID}`} data-testid="ask-for-a-demo-cta" className={styles.button}>
+            Ask For A Demo
+          </a>
+        </div>
+
         {/* 4 LIVE REAL-TIME TELEMETRY COUNTERS */}
+        {telemetry ? (
         <div
           data-testid="club-jaqk-telemetry-grid"
           style={{
@@ -255,7 +929,7 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
               {`${telemetry.runningCashGames} Active`}
             </div>
             <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
-              {telemetry.gameBreakdown.slice(0, 2).join(' · ')}
+              {telemetry.cashGameStakes.slice(0, 2).join(' · ')}
             </div>
           </div>
 
@@ -306,7 +980,7 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
             }}
           >
             <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
-              22 Floor Tables
+              Floor
             </div>
             <div style={{ fontSize: '28px', fontWeight: 900, color: '#34d399', marginTop: '4px' }}>
               {`${telemetry.floorTablesCount} Floor Tables`}
@@ -316,50 +990,228 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
             </div>
           </div>
         </div>
-
-        {/* PRIMARY 1-CLICK CTA */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
-          <a
-            href="https://smarter.poker/commander/demo"
-            data-testid="launch-club-jaqk-primary-cta"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: '50px',
-              padding: '0 24px',
-              borderRadius: '12px',
-              background: '#10b981',
-              color: '#04101d',
-              fontWeight: 900,
-              fontSize: '15.5px',
-              textDecoration: 'none',
-            }}
-          >
-            Launch Live Club JAQK Sample Dashboard Now
-          </a>
-
-          <Link
-            href="/start/poker-club"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: '50px',
-              padding: '0 20px',
-              borderRadius: '12px',
-              border: '1px solid rgba(56, 189, 248, 0.48)',
-              background: '#1d4ed8',
-              color: '#f8fafc',
-              fontWeight: 800,
-              fontSize: '14.5px',
-              textDecoration: 'none',
-            }}
-          >
-            Check Waiting Player Demand In My City
-          </Link>
-        </div>
+        ) : null}
       </header>
+
+      {children}
+
+      {/* CONCIERGE WHISPER CALLBACK & 10-MIN SETUP CALL BAR (ALWAYS AVAILABLE) */}
+      <section
+        aria-label="Instant Setup Specialist Callback And 10-Min Setup Call"
+        ref={callBar}
+        data-testid="demo-concierge-callback-bar"
+        style={{
+          background: '#081526',
+          border: '1px solid rgba(56, 189, 248, 0.38)',
+          borderRadius: '14px',
+          padding: '16px 20px',
+          display: 'grid',
+          gap: '12px',
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div>
+            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              Setup Help · We Call Between 9 AM And 9 PM Central
+            </div>
+            <div style={{ fontSize: '16px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
+              Want A Guided Floor Setup For Your Waitlist TVs And Tournament Clocks?
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+            <button
+              type="button"
+              data-testid="demo-book-10min-call-btn"
+              onClick={() => {
+                setBookingOpen((prev) => !prev);
+                setWhisperOpen(false);
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '0 16px',
+                borderRadius: '10px',
+                border: '1px solid #38bdf8',
+                background: bookingOpen ? '#1d4ed8' : '#0c213b',
+                color: '#f8fafc',
+                fontWeight: 800,
+                fontSize: '13.5px',
+                cursor: 'pointer',
+              }}
+            >
+              Book 10-Min Setup Call
+            </button>
+
+            <button
+              type="button"
+              data-testid="demo-call-me-60s-btn"
+              onClick={() => {
+                setWhisperOpen((prev) => !prev);
+                setBookingOpen(false);
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '0 16px',
+                borderRadius: '10px',
+                border: 'none',
+                background: '#10b981',
+                color: '#04101d',
+                fontWeight: 900,
+                fontSize: '13.5px',
+                cursor: 'pointer',
+              }}
+            >
+              Ask Us To Call You
+            </button>
+          </div>
+        </div>
+
+        {whisperOpen ? (
+          whisperDone ? (
+            <div
+              role="status"
+              data-testid="whisper-callback-confirmed"
+              style={{
+                padding: '12px 14px',
+                borderRadius: '10px',
+                background: 'rgba(16, 185, 129, 0.16)',
+                border: '1px solid #10b981',
+                color: '#34d399',
+                fontSize: '13.5px',
+                fontWeight: 800,
+              }}
+            >
+              {callbackSavedText(whisperDone)}
+            </div>
+          ) : (
+            <form
+              data-testid="whisper-callback-form"
+              onSubmit={handleRequestWhisperCallback}
+              style={{ display: 'grid', gap: '8px', paddingTop: '6px' }}
+            >
+              <input
+                type="text" name="website_url" value={honeypot} onChange={(e) => setHoneypot(e.target.value)}
+                tabIndex={-1} autoComplete="off" aria-hidden="true" className={styles.trap}
+              />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
+                <input
+                  type="text"
+                  value={roomName}
+                  onChange={(e) => setRoomName(e.target.value)}
+                  placeholder="Poker Room Or Club Name"
+                  aria-label="Poker Room Or Club Name For Callback"
+                  style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.32)', background: '#050d1a', color: '#f8fafc', padding: '0 12px', fontSize: '15px' }}
+                />
+                <input
+                  type="tel"
+                  required
+                  value={whisperPhone}
+                  onChange={(e) => setWhisperPhone(e.target.value)}
+                  placeholder="Direct Mobile Phone (10-Digit US)"
+                  aria-label="Direct Mobile Phone For 60-Second Callback"
+                  style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.32)', background: '#050d1a', color: '#f8fafc', padding: '0 12px', fontSize: '15px' }}
+                />
+                <button
+                  type="submit"
+                  disabled={whisperBusy}
+                  style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#04101d', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
+                >
+                  {whisperBusy ? 'Sending' : 'Ask Us To Call You'}
+                </button>
+              </div>
+              {whisperError ? (
+                <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                  {whisperError}
+                </div>
+              ) : null}
+            </form>
+          )
+        ) : null}
+
+        {bookingOpen ? (
+          bookingDone ? (
+            <div
+              role="status"
+              data-testid="setup-booking-confirmed"
+              style={{
+                padding: '12px 14px',
+                borderRadius: '10px',
+                background: 'rgba(16, 185, 129, 0.16)',
+                border: '1px solid #10b981',
+                color: '#34d399',
+                fontSize: '13.5px',
+                fontWeight: 800,
+              }}
+            >
+              {setupCallSavedText(bookingDone)}
+            </div>
+          ) : (
+            <form
+              data-testid="setup-booking-form"
+              onSubmit={handleBookSetupCall}
+              style={{ display: 'grid', gap: '8px', paddingTop: '6px' }}
+            >
+              <input
+                type="text" name="website_url" value={honeypot} onChange={(e) => setHoneypot(e.target.value)}
+                tabIndex={-1} autoComplete="off" aria-hidden="true" className={styles.trap}
+              />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {setupCallSlots().map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => setBookingSlot(slot)}
+                    style={{
+                      minHeight: '38px',
+                      padding: '0 12px',
+                      borderRadius: '8px',
+                      border: bookingSlot === slot ? '1.5px solid #38bdf8' : '1px solid rgba(148,184,224,0.28)',
+                      background: bookingSlot === slot ? '#1d4ed8' : '#050d1a',
+                      color: '#f8fafc',
+                      fontSize: '12.5px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {slot}
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
+                <input
+                  type="text"
+                  value={roomName}
+                  onChange={(e) => setRoomName(e.target.value)}
+                  placeholder="Poker Room Or Club Name"
+                  aria-label="Poker Room Name For Setup Call"
+                  style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.32)', background: '#050d1a', color: '#f8fafc', padding: '0 12px', fontSize: '15px' }}
+                />
+                <input
+                  type="text"
+                  required
+                  value={bookingContact}
+                  onChange={(e) => setBookingContact(e.target.value)}
+                  placeholder="Work Email Or Mobile Phone"
+                  aria-label="Work Email Or Mobile Phone For Setup Call"
+                  style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.32)', background: '#050d1a', color: '#f8fafc', padding: '0 12px', fontSize: '15px' }}
+                />
+                <button
+                  type="submit"
+                  disabled={bookingBusy}
+                  style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#1d4ed8', color: '#f8fafc', fontWeight: 900, fontSize: '13.5px', cursor: bookingBusy ? 'wait' : 'pointer' }}
+                >
+                  {bookingBusy ? 'Sending' : 'Ask For This Time'}
+                </button>
+              </div>
+              {bookingError ? (
+                <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                  {bookingError}
+                </div>
+              ) : null}
+            </form>
+          )
+        ) : null}
+      </section>
 
       {/* DIRECT 1-CLICK SURFACE CARDS */}
       <section aria-label="1-Click Club JAQK Live Floor Surfaces">
@@ -412,7 +1264,11 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
               </div>
 
               <a
-                href={surf.href}
+                href={appendOutreachToDemoHref(
+                  surf.href,
+                  outreachToken || activePreview?.outreachToken || ''
+                )}
+                data-testid={`jaqk-surface-link-${surf.key}`}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -462,7 +1318,10 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
           </div>
 
           <a
-            href="https://smarter.poker/commander/login"
+            href={appendOutreachToDemoHref(
+              'https://commander.smarter.poker/commander/login?manual=1',
+              outreachToken || activePreview?.outreachToken || ''
+            )}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -541,244 +1400,6 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
             </div>
           ))}
         </div>
-      </section>
-
-      {/* DEPLOY CLUB COMMANDER FOR MY POKER ROOM LEAD CAPTURE FORM */}
-      <section
-        aria-label="Deploy Club Commander For My Poker Room"
-        data-testid="deploy-commander-lead-form"
-        style={{
-          background: '#081526',
-          border: '1.5px solid rgba(56, 189, 248, 0.38)',
-          borderRadius: '16px',
-          padding: '22px',
-          display: 'grid',
-          gap: '14px',
-        }}
-      >
-        <div>
-          <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
-            $1 First Month Onboarding · Zero Proprietary Hardware Lock-In
-          </div>
-          <h2 style={{ margin: '4px 0 6px', fontSize: '21px', fontWeight: 900, color: '#f8fafc' }}>
-            Deploy Club Commander For My Poker Room
-          </h2>
-          <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.55 }}>
-            Provision A Custom Floor Sandbox Mapped To Your Exact Table Count, Stake Offerings, And Local Waiting-Player Demand Signals.
-          </p>
-        </div>
-
-        {capturedResult ? (
-          <div
-            role="status"
-            style={{
-              background: 'rgba(16, 185, 129, 0.16)',
-              border: '1px solid #10b981',
-              borderRadius: '12px',
-              padding: '16px',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-            }}
-          >
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>
-              {`Room Sandbox Provisioned (Floor Code: ${capturedResult.tableCode})! Our Card Room Onboarding Engineer Will Reach Out Shortly.`}
-            </div>
-            <Link
-              href={`/start/poker-club?code=${encodeURIComponent(capturedResult.tableCode)}`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minHeight: '44px',
-                padding: '0 16px',
-                borderRadius: '10px',
-                background: '#10b981',
-                color: '#04101d',
-                fontWeight: 900,
-                fontSize: '13.5px',
-                textDecoration: 'none',
-              }}
-            >
-              Open My Room Setup Kit
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={handleDeployCapture} style={{ display: 'grid', gap: '12px' }}>
-            <input
-              type="text"
-              name="website_url"
-              value={honeypot}
-              onChange={(e) => setHoneypot(e.target.value)}
-              tabIndex={-1}
-              autoComplete="off"
-              aria-hidden="true"
-              style={{ position: 'absolute', left: -9999, opacity: 0, width: 0, height: 0 }}
-            />
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
-                gap: '10px',
-              }}
-            >
-              <input
-                type="text"
-                value={roomName}
-                onChange={(e) => setRoomName(e.target.value)}
-                placeholder="Poker Room Or Club Name"
-                aria-label="Poker Room Or Club Name"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-              <input
-                type="text"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="City"
-                aria-label="Room City"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-              <input
-                type="text"
-                maxLength={2}
-                value={stateCode}
-                onChange={(e) => setStateCode(e.target.value.toUpperCase())}
-                placeholder="State (TX)"
-                aria-label="Room State Code"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-              <input
-                type="number"
-                min={1}
-                max={200}
-                value={tableCount}
-                onChange={(e) => setTableCount(e.target.value)}
-                placeholder="Floor Tables"
-                aria-label="Number Of Floor Tables"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-                gap: '10px',
-              }}
-            >
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Operator Work Email"
-                aria-label="Operator Work Email"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Mobile Phone For Setup Link"
-                aria-label="Mobile Phone For Setup Link"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-              <button
-                type="submit"
-                disabled={submitting}
-                style={{
-                  minHeight: '46px',
-                  padding: '0 18px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: '#10b981',
-                  color: '#04101d',
-                  fontWeight: 900,
-                  fontSize: '14px',
-                  cursor: submitting ? 'wait' : 'pointer',
-                }}
-              >
-                {submitting ? 'Provisioning Room Kit...' : 'Deploy Club Commander For My Room'}
-              </button>
-            </div>
-
-            <label
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '10px',
-                minHeight: '44px',
-                fontSize: '12.5px',
-                color: '#cbd5e1',
-                cursor: 'pointer',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={smsOptIn}
-                onChange={(e) => setSmsOptIn(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: '#10b981' }}
-              />
-              <span>Text Me My Instant Room Sandbox Link And 15-Minute Walkthrough Confirmation (Reply STOP To Opt Out)</span>
-            </label>
-
-            {submitError ? (
-              <div role="alert" style={{ fontSize: '13px', fontWeight: 800, color: '#fca5a5' }}>
-                {submitError}
-              </div>
-            ) : null}
-          </form>
-        )}
       </section>
     </div>
   );

@@ -45,6 +45,10 @@ import { createWalletSyncEnvelope } from '../../lib/walletBalanceAuthority.mjs';
 import { busEmit } from '../../engine/EventBus';
 import { captureStoreEvent } from '../../lib/store/storeAnalytics';
 import {
+  createCodedCheckoutError,
+  resolveCheckoutFailureReason,
+} from '../../lib/store/vipCheckoutError.mjs';
+import {
   clearCommerceRequestId,
   getOrCreateCommerceRequestId,
   inspectCommerceRequestRecovery,
@@ -1360,7 +1364,10 @@ export default function MerchStore({
           signal: controller.signal,
         });
         if (!authorization || !attemptIsCurrent()) {
-          throw new Error('Your Signed-In Account Changed. Review This Purchase Again.');
+          throw createCodedCheckoutError(
+            'AUTH_ACCOUNT_CHANGED',
+            'Your Signed-In Account Changed. Review This Purchase Again.'
+          );
         }
         checkoutRequestId = getOrCreateCommerceRequestId(commerceIntent);
         let res = await post(false, authorization.accessToken);
@@ -1385,6 +1392,7 @@ export default function MerchStore({
         if (!res.ok || !data?.success) {
           const checkoutError = new Error(errorMessageOf(data, res.status));
           checkoutError.code = errorCodeOf(data);
+          checkoutError.status = res.status;
           throw checkoutError;
         }
         const checkoutSession = normalizeVerifiedCheckoutSession(
@@ -1393,13 +1401,19 @@ export default function MerchStore({
           offerConfirmation
         );
         if (!checkoutSession) {
-          throw new Error('Checkout Session Could Not Be Bound To This Purchase Request.');
+          throw createCodedCheckoutError(
+            'CHECKOUT_SESSION_BIND_FAILED',
+            'Checkout Session Could Not Be Bound To This Purchase Request.'
+          );
         }
         const confirmedAuthorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
           signal: controller.signal,
         });
         if (!confirmedAuthorization || !attemptIsCurrent()) {
-          throw new Error('Your Signed-In Account Changed. The Checkout Link Was Not Opened.');
+          throw createCodedCheckoutError(
+            'AUTH_ACCOUNT_CHANGED',
+            'Your Signed-In Account Changed. The Checkout Link Was Not Opened.'
+          );
         }
         captureStoreEvent('checkout_session_created', {
           route: 'merch',
@@ -1412,7 +1426,10 @@ export default function MerchStore({
         // a redirect toast, a re-enabled button and no redirect, with the durable
         // request still claimed. It is an error, so it takes the error path.
         if (!leaveForCheckout(checkoutSession.url)) {
-          throw new Error('The Checkout Page Could Not Be Opened. Please Try Again.');
+          throw createCodedCheckoutError(
+            'CHECKOUT_NAVIGATION_BLOCKED',
+            'The Checkout Page Could Not Be Opened. Please Try Again.'
+          );
         }
       } catch (err) {
         if (err?.name === 'AbortError' || !attemptIsCurrent()) return;
@@ -1424,7 +1441,12 @@ export default function MerchStore({
           }
         }
         console.warn('[MerchStore] Card checkout failed:', err?.message || err);
-        captureStoreEvent('checkout_failed', { route: 'merch', type: 'merchandise' });
+        captureStoreEvent('checkout_failed', {
+          route: 'merch',
+          type: 'merchandise',
+          product: product.catalogId || product.key,
+          reason: resolveCheckoutFailureReason(err),
+        });
         showStoreToast(
           'error',
           marketplaceCopy(err?.message || 'Could Not Start Checkout. Please Try Again.')
@@ -1660,10 +1682,14 @@ export default function MerchStore({
               `Not Enough Diamonds: ${fmt(details.required)} Needed, You Have ${fmt(details.current)}` +
                 (details.shortfall != null ? ` (${fmt(details.shortfall)} short).` : '.')
             );
+            insufficientError.code = errorCodeOf(data) || 'INSUFFICIENT_DIAMONDS';
+            insufficientError.status = res.status;
             insufficientError.definitive = refusal.definitive;
             throw insufficientError;
           }
           const purchaseError = new Error(errorMessageOf(data, res.status));
+          purchaseError.code = errorCodeOf(data);
+          purchaseError.status = res.status;
           purchaseError.definitive = refusal.definitive;
           throw purchaseError;
         }
@@ -1723,7 +1749,12 @@ export default function MerchStore({
         if (mountedRef.current) setReloadToken((t) => t + 1);
       } catch (err) {
         console.warn('[MerchStore] Diamond purchase failed:', err?.message || err);
-        if (!attemptIsCurrent()) return;
+        if (!attemptIsCurrent() || err?.name === 'AbortError') return;
+        captureStoreEvent('diamond_purchase_failed', {
+          route: 'merch',
+          product: product.catalogId || product.key,
+          reason: resolveCheckoutFailureReason(err),
+        });
         showStoreToast(
           'error',
           marketplaceCopy(err?.message || 'Diamond Purchase Failed. Please Try Again.')

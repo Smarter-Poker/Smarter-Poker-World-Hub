@@ -1,7 +1,8 @@
 /**
  * /api/cron/signup-probe — Synthetic Signup Health Probe
  * ═══════════════════════════════════════════════════════════════════════════
- * Runs once daily at 2am UTC via Vercel cron (vercel.json "0 2 * * *").
+ * Runs once daily at 2:20am UTC via Vercel cron (vercel.json "20 2 * * *"): not on
+ * the hour, where a platform break would leave the last step unchecked.
  * Each run creates ONE throwaway auth user with the service role, checks
  * that the signup trigger chain wrote its rows, then deletes that user.
  *
@@ -34,6 +35,8 @@
  *   • profile_exists:  handle_new_user wrote public.profiles
  *   • wallet_exists:   on_auth_user_created_wallet wrote public.wallets
  *   • diamonds_exists: on_auth_user_created_diamonds wrote public.user_diamonds
+ *   • the chain to the free 25 chips, and the live verify page and its art:
+ *                      src/lib/signupChainProbe.mjs (2026-12-31)
  *   • cleanup:         admin.auth.admin.deleteUser removed it again
  * handle_new_user swallows its own errors into public.signup_errors, so any
  * signup_errors rows for the throwaway id are attached to the heartbeat.
@@ -45,6 +48,8 @@ import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { unconfiguredProbe } from '../../../src/lib/probeUnconfigured';
+import { fetchNamingAuthPages } from '../../../src/lib/authPageEvidence.mjs';
+import { checkLivePages, sweepOldProbeAccounts, walkSignupChain } from '../../../src/lib/signupChainProbe.mjs';
 
 let _admin = null;
 function getAdmin() {
@@ -52,11 +57,11 @@ function getAdmin() {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
     const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     if (!url || !key) return null;
-    _admin = createClient(url, key, { auth: { persistSession: false } });
+    _admin = createClient(url, key, { auth: { persistSession: false }, global: { fetch: fetchNamingAuthPages } });
     return _admin;
 }
 
-export const config = { maxDuration: 30 };
+export const config = { maxDuration: 60 };
 
 // RFC 2606 reserves .invalid: this address can never receive mail and can
 // never belong to a real player.
@@ -116,6 +121,7 @@ async function handler(req, res) {
     const startedAt = Date.now();
     const checks = {};
     let probeUserId = null;
+    const livePages = checkLivePages();
 
     try {
         // Check 0: create the throwaway user (service role; no session issued)
@@ -170,13 +176,17 @@ async function handler(req, res) {
                     await admin.from('signup_errors').delete().eq('user_id', probeUserId);
                 } catch (_) { /* best-effort cleanup */ }
             }
+
+            Object.assign(checks, await walkSignupChain(admin, { userId: probeUserId, email: probeEmail }));
         }
+        Object.assign(checks, await livePages);
     } catch (err) {
         checks.exception = { ok: false, error: err?.message || String(err) };
         try { reportApiError(err, req); } catch (_) { /* ignore */ }
     } finally {
         // Always remove the throwaway user, whatever happened above.
         if (probeUserId) checks.cleanup = await deleteThrowaway(admin, probeUserId);
+        checks.old_accounts = await sweepOldProbeAccounts(admin);
     }
 
     try {

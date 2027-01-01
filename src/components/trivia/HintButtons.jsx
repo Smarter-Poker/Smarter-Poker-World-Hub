@@ -59,7 +59,9 @@ function HintButtons({
     questionId = null,     // optional: enables skip telemetry for this question
     optionCount = null     // optional: how many answers the current question has
 }) {
-    const { isVip } = useVIP();
+    const { isVip, initializing } = useVIP();
+    // Not known yet: the server prices the hint and answers.
+    const pays = !initializing && !isVip;
 
     // Tapping an unaffordable / already-used hint used to do nothing at all
     // (the button was `disabled`, so not even the click landed). Now it
@@ -97,7 +99,7 @@ function HintButtons({
             showNotice(`${hint.name} Already Used This Game`);
             return;
         }
-        if (!isVip && userDiamonds < hint.cost) {
+        if (pays && userDiamonds < hint.cost) {
             showNotice(`Needs ${hint.cost} Diamonds. You Have ${formatTriviaDisplayNumber(Math.max(0, userDiamonds))}.`, !onNeedDiamonds);
             onNeedDiamonds?.(hint);
             return;

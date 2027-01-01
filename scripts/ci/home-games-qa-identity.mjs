@@ -36,6 +36,10 @@
  * USAGE (from a workflow holding SUPABASE_SERVICE_ROLE_KEY):
  *   HOME_GAMES_QA_SETUP=1 node scripts/ci/home-games-qa-identity.mjs setup
  *   node scripts/ci/home-games-qa-identity.mjs mint-sessions <absolute file>
+ *   node scripts/ci/home-games-qa-identity.mjs host-loop-canary
+ * host-loop-canary asks the database to play the review request, the demand
+ * alert and the host invite for this pair and undo every row, so nothing is
+ * kept or sent (public.hg_host_loop_canary).
  * Pinned by __tests__/home-games-live-check-uses-isolated-fixtures.law.test.mjs.
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -324,11 +328,67 @@ export async function setupHomeGamesQa({ admin, anon, createClient }) {
   };
 }
 
+/**
+ * The owner's test clubs stay out of sight. One was hidden as a room on 2026-12-31 while
+ * its home game, a second record, stayed public and was offered as a Chicago cash game.
+ */
+export async function findPublicTestClubs(admin) {
+  const { data: rooms, error } = await admin.from('poker_venues').select('home_group_id').eq('source', 'commander_owner_test').not('home_group_id', 'is', null).limit(100);
+  if (error) throw new Error(`the test clubs could not be read: ${error.message}`);
+  if (!rooms.length) return [];
+  // in-list: bounded to the 100 rooms read above
+  const { data: groups, error: unread } = await admin.from('commander_home_groups').select('name').in('id', rooms.map((room) => room.home_group_id)).eq('is_private', false).eq('is_active', true);
+  if (unread) throw new Error(`the test clubs could not be read: ${unread.message}`);
+  return groups.map((group) => group.name);
+}
+
+const DAY = 86400000;
+/**
+ * Why the public poker nights players browse are in trouble, or null. Every listing ends on
+ * its own date unless a daily job confirms it, so a job that quietly stops empties the
+ * directory a month later with no error anywhere (found 2027-01-01).
+ */
+export async function findPublicGameTrouble(admin, now = Date.now()) {
+  const count = async (rule) => {
+    const { count: n, error } = await rule(admin.from('pnm_game_imports').select('id', { count: 'exact', head: true }).eq('status', 'published'));
+    if (error || !Number.isInteger(n)) throw new Error(`the public poker nights could not be counted: ${error?.message || 'no answer'}`);
+    return n;
+  };
+  const at = (days) => new Date(now + days * DAY).toISOString();
+  const [listed, lost, ending, confirmed] = await Promise.all([
+    count((q) => q.gt('expires_at', at(0))),
+    count((q) => q.lte('expires_at', at(0)).gt('expires_at', at(-14))),
+    count((q) => q.gt('expires_at', at(0)).lte('expires_at', at(7))),
+    count((q) => q.gt('last_seen_at', at(-4))),
+  ]);
+  if (listed < 100) return `only ${listed} public poker nights are listed`;
+  if (lost > listed / 4) return `${lost} public poker nights left the directory in 14 days and ${listed} are left`;
+  if (ending > listed / 3) return `${ending} of ${listed} public poker nights end within 7 days unless they are confirmed`;
+  if (!confirmed) return 'no public poker night was confirmed in 4 days: the daily schedule check is not working';
+  return null;
+}
+
+/** Plays the notices the database sends on a schedule, for this pair only. Every row is undone. */
+export async function runHostLoopCanary(admin) {
+  const ids = {};
+  for (const role of ['host', 'player']) {
+    const user = await findHomeGamesQaUser(admin, role);
+    if (!user) throw new Error(`fixture-missing: run the Home Games live check once with identity_setup (${role})`);
+    ids[role] = assertHomeGamesQaUser(user, role);
+  }
+  const group = await findQaGroup(admin, ids.host);
+  if (!group) throw new Error('fixture-missing: the QA group is absent; run with identity_setup');
+  const { data, error } = await admin.rpc('hg_host_loop_canary', { p_host: ids.host, p_player: ids.player, p_group: group.id });
+  if (error) throw new Error(`the host loop check was refused: ${error.message}`);
+  const steps = { review: 'the review request', demand: 'the local demand alert', invite: 'the host invite' };
+  return data?.ok === true ? { ok: true } : { ok: false, failure: `${steps[data?.step] || data?.step || 'the host loop check'}: ${data?.error || 'no answer'}` };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const env = process.env;
   const command = process.argv[2];
   try {
-    assert.ok(['setup', 'mint-sessions'].includes(command), 'usage: setup | mint-sessions <absolute file>');
+    assert.ok(['setup', 'mint-sessions', 'host-loop-canary'].includes(command), 'usage: setup | mint-sessions <absolute file> | host-loop-canary');
     for (const key of ['SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY']) assert.ok(env[key]?.trim(), `${key} is required`);
     const { createClient } = await import('@supabase/supabase-js');
     const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
@@ -343,6 +403,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         fs.writeFileSync(path.join(dir, 'setup.json'), JSON.stringify(receipt), { mode: 0o600 });
       }
       console.log(JSON.stringify(receipt));
+    } else if (command === 'host-loop-canary') {
+      const check = async () => {
+        const shown = await findPublicTestClubs(admin);
+        const trouble = await findPublicGameTrouble(admin);
+        if (trouble) return { ok: false, failure: trouble };
+        return shown.length ? { ok: false, failure: `a test club is public: ${shown.join(', ')}` } : runHostLoopCanary(admin);
+      };
+      const report = await check().catch((error) => ({ ok: false, failure: error.message }));
+      // The alert step reads this file; the passing game night is kept as it is.
+      if (!report.ok && env.HOME_GAMES_LIVE_REPORT) fs.writeFileSync(env.HOME_GAMES_LIVE_REPORT, JSON.stringify(report, null, 2));
+      assert.ok(report.ok, report.failure);
+      console.log(JSON.stringify(report));
     } else {
       const out = process.argv[3];
       assert.ok(out && path.isAbsolute(out), 'mint-sessions needs an absolute output file');

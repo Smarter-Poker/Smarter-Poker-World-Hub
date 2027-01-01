@@ -261,7 +261,7 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                 width: '480px',
                 maxWidth: '100vw',
                 background: 'linear-gradient(135deg, rgba(20, 10, 40, 0.98), rgba(40, 20, 60, 0.98))',
-                borderLeft: '2px solid rgba(255, 215, 0, 0.3)',
+                borderLeft: '2px solid rgba(134, 218, 255, 0.3)',
                 boxShadow: '-4px 0 30px rgba(0, 0, 0, 0.5)',
                 zIndex: 1000,
                 display: 'flex',
@@ -271,11 +271,11 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                 {/* Header */}
                 <div style={{
                     padding: '16px 20px',
-                    borderBottom: '1px solid rgba(255, 215, 0, 0.2)',
+                    borderBottom: '1px solid rgba(134, 218, 255, 0.2)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    background: 'linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(139, 0, 139, 0.1))'
+                    background: 'linear-gradient(135deg, rgba(134, 218, 255, 0.1), rgba(139, 0, 139, 0.1))'
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <JarvisAvatar isTyping={isTyping} size={40} />
@@ -284,7 +284,7 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                                 margin: 0,
                                 fontSize: '18px',
                                 fontWeight: 700,
-                                background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                                background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                                 WebkitBackgroundClip: 'text',
                                 WebkitTextFillColor: 'transparent',
                                 fontFamily: 'Georgia, serif'
@@ -294,7 +294,7 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                             <p style={{
                                 margin: 0,
                                 fontSize: '11px',
-                                color: 'rgba(255, 215, 0, 0.7)',
+                                color: 'rgba(134, 218, 255, 0.7)',
                                 fontStyle: 'italic'
                             }}>
                                 Poker Strategy Expert
@@ -312,9 +312,9 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                         <button
                             onClick={() => setShowHistory(!showHistory)}
                             style={{
-                                background: showHistory ? 'rgba(255, 215, 0, 0.2)' : 'none',
-                                border: '1px solid rgba(255, 215, 0, 0.3)',
-                                color: '#FFD700',
+                                background: showHistory ? 'rgba(134, 218, 255, 0.2)' : 'none',
+                                border: '1px solid rgba(134, 218, 255, 0.3)',
+                                color: '#86daff',
                                 fontSize: '16px',
                                 cursor: 'pointer',
                                 padding: '6px 10px',
@@ -333,8 +333,8 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                             onClick={startNewConversation}
                             style={{
                                 background: 'none',
-                                border: '1px solid rgba(255, 215, 0, 0.3)',
-                                color: '#FFD700',
+                                border: '1px solid rgba(134, 218, 255, 0.3)',
+                                color: '#86daff',
                                 fontSize: '16px',
                                 cursor: 'pointer',
                                 padding: '6px 10px',
@@ -351,7 +351,7 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                             style={{
                                 background: 'none',
                                 border: 'none',
-                                color: '#FFD700',
+                                color: '#86daff',
                                 fontSize: '24px',
                                 cursor: 'pointer',
                                 padding: '0 4px',
@@ -394,11 +394,11 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                                 padding: '12px 16px',
                                 borderRadius: '12px',
                                 background: message.isUser
-                                    ? 'linear-gradient(135deg, #FFD700, #FFA500)'
-                                    : 'rgba(255, 215, 0, 0.08)',
+                                    ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
+                                    : 'rgba(134, 218, 255, 0.08)',
                                 border: message.isUser
                                     ? 'none'
-                                    : '1px solid rgba(255, 215, 0, 0.2)',
+                                    : '1px solid rgba(134, 218, 255, 0.2)',
                                 color: message.isUser ? '#000' : '#fff',
                                 fontSize: '14px',
                                 lineHeight: 1.6,
@@ -427,7 +427,7 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                                     <div style={{
                                         marginTop: '12px',
                                         paddingTop: '8px',
-                                        borderTop: '1px solid rgba(255, 215, 0, 0.1)',
+                                        borderTop: '1px solid rgba(134, 218, 255, 0.1)',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'space-between'
@@ -448,7 +448,7 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                                             style={{
                                                 background: 'none',
                                                 border: 'none',
-                                                color: 'rgba(255, 215, 0, 0.6)',
+                                                color: 'rgba(134, 218, 255, 0.6)',
                                                 fontSize: '12px',
                                                 cursor: 'pointer',
                                                 padding: '4px 8px',
@@ -470,7 +470,7 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
 
                             <div style={{
                                 fontSize: '10px',
-                                color: 'rgba(255, 215, 0, 0.4)',
+                                color: 'rgba(134, 218, 255, 0.4)',
                                 marginTop: '4px'
                             }}>
                                 {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -483,7 +483,7 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                             display: 'flex',
                             alignItems: 'center',
                             gap: '8px',
-                            color: 'rgba(255, 215, 0, 0.6)',
+                            color: 'rgba(134, 218, 255, 0.6)',
                             fontSize: '14px'
                         }}>
                             <JarvisAvatar isTyping={true} size={24} />
@@ -521,7 +521,7 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                 {/* Input */}
                 <div style={{
                     padding: '16px 20px',
-                    borderTop: '1px solid rgba(255, 215, 0, 0.2)',
+                    borderTop: '1px solid rgba(134, 218, 255, 0.2)',
                     background: 'rgba(0, 0, 0, 0.2)'
                 }}>
                     <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
@@ -541,8 +541,8 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                             style={{
                                 flex: 1,
                                 padding: '10px 14px',
-                                background: 'rgba(255, 215, 0, 0.05)',
-                                border: '1px solid rgba(255, 215, 0, 0.3)',
+                                background: 'rgba(134, 218, 255, 0.05)',
+                                border: '1px solid rgba(134, 218, 255, 0.3)',
                                 borderRadius: '10px',
                                 color: '#fff',
                                 fontSize: '14px',
@@ -557,8 +557,8 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                             style={{
                                 padding: '10px 20px',
                                 background: inputValue.trim() && !isTyping
-                                    ? 'linear-gradient(135deg, #FFD700, #FFA500)'
-                                    : 'rgba(255, 215, 0, 0.2)',
+                                    ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
+                                    : 'rgba(134, 218, 255, 0.2)',
                                 border: 'none',
                                 borderRadius: '10px',
                                 color: inputValue.trim() && !isTyping ? '#000' : 'rgba(255, 255, 255, 0.3)',

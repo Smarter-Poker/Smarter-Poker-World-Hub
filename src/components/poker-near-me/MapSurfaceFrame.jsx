@@ -17,6 +17,13 @@ function findScrollParent(node) {
   return null;
 }
 
+// A room pin is part of the map. Zoom buttons, links, the key and cards are not.
+export function isMapTap(target) {
+  if (!target?.closest || !target.closest('.pnm-leaflet-map')) return false;
+  if (target.closest('.leaflet-marker-icon')) return true;
+  return !target.closest('a, button, input, select, label, [role="button"], .leaflet-control, .leaflet-popup');
+}
+
 /**
  * Shared map-first viewport for every Poker Near Me map.
  *
@@ -34,6 +41,8 @@ export default function MapSurfaceFrame({
   controls,
   onLayoutChange,
   allowFullscreen = true,
+  // Tapping the map opens it full screen. A map where a tap places a pin says false.
+  tapOpens = allowFullscreen,
 }) {
   const [expanded, setExpanded] = useState(false);
   const [placeholderHeight, setPlaceholderHeight] = useState(0);
@@ -64,6 +73,22 @@ export default function MapSurfaceFrame({
     }
     setExpanded((value) => !value);
   }, [expanded, dialogRef]);
+
+  // Dan, 2026-12-31: a tapped map opens to the whole screen instead of staying
+  // small. The tap still reaches Leaflet, so tapping a room also opens its card.
+  const pressRef = useRef(null);
+  const rememberPress = useCallback((event) => {
+    pressRef.current = { x: event.clientX, y: event.clientY };
+  }, []);
+  const openFromTap = useCallback((event) => {
+    if (expanded || !tapOpens || !allowFullscreen) return;
+    const press = pressRef.current;
+    pressRef.current = null;
+    // The end of a drag is also a click. It is not a tap.
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) return;
+    if (!isMapTap(event.target)) return;
+    toggleFullscreen();
+  }, [expanded, tapOpens, allowFullscreen, toggleFullscreen]);
 
   // However fullscreen ends (control, Escape, a details hand-off), put the
   // page back exactly where it was. This runs after the shared dialog hook has
@@ -232,6 +257,7 @@ export default function MapSurfaceFrame({
       data-pnm-map-console="map-first-v2"
       data-pnm-map-layout="viewport"
       data-map-fullscreen={expanded ? 'true' : 'false'}
+      data-map-tap-opens={allowFullscreen && tapOpens ? 'true' : 'false'}
     >
       <header className="pnm-map-surface__header">
         <div className="pnm-map-surface__identity">
@@ -257,9 +283,16 @@ export default function MapSurfaceFrame({
         )}
         </div>
       </header>
-      <div className="pnm-map-surface__viewport">
+      <div
+        className="pnm-map-surface__viewport"
+        onPointerDownCapture={rememberPress}
+        onClickCapture={openFromTap}
+      >
         {children}
       </div>
+      {!expanded && allowFullscreen && tapOpens ? (
+        <button type="button" className="pnm-map-surface__tap-hint" onClick={toggleFullscreen}>Tap Map For Full Screen</button>
+      ) : null}
       {expanded && (
         <p className="pnm-map-surface__escape-hint" aria-hidden="true">
           Esc To Close

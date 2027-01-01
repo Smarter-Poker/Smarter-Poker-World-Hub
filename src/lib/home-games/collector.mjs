@@ -237,7 +237,7 @@ export function parseHomeGameFeed(config, body, now = Date.now()) {
   return { games: [...unique.values()], rejected: calendar ? calendar.total - used : rows.length - unique.size, ...(merged && { merged }) };
 }
 
-export async function collectHomeGames(source) {
+export async function collectHomeGames(source, run) {
   const checked = checkedSource(source);
-  return parseHomeGameFeed(checked, await readSource(checked));
+  return parseHomeGameFeed(checked, await readSource(checked, run));
 }

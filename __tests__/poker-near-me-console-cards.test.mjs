@@ -144,7 +144,7 @@ test('venue card layout: status leaves the header, the name owns the full glass 
 test('cash-game provenance prints as honest HTML text (law 7)', () => {
   const card = read(`${DIR}/VenueCard.js`);
   assert.match(card, /cashGameCountLabel/);
-  assert.match(card, /Modeled From Saved Cash-Game Data/);
+  assert.match(card, /Estimated From Usual Games And Hours/);
   assert.match(card, /const cashGameMode = catalogCashGames\s*\?\s*'catalog'\s*:\s*unavailableCashGames\s*\?\s*'unavailable'\s*:\s*modeledCashGames\s*\?\s*'estimated'/);
   assert.match(card, /<div className="pnm-console-card__provenance" data-mode=\{cashGameMode\}>\s*\{cashGameMode === 'live' && <span className="pnm-console-card__signal" aria-hidden="true" \/>\}/);
   assert.doesNotMatch(card, /vc3-live-dot|vc3-badge-live|vc3-badge-modeled/, 'no live dot on catalog or modeled data');
@@ -153,7 +153,7 @@ test('cash-game provenance prints as honest HTML text (law 7)', () => {
   assert.match(card, /\{g\?\.is_simulated \? 'Approx\. ' : ''\}/);
 
   const css = read(CSS_PATH);
-  assert.match(css, /\.pnm-console-card__provenance\[data-mode='live'\] \{ color: #c8ffd2; \}/);
+  assert.match(css, /\.pnm-console-card__provenance\[data-mode='live'\] \{ color: #bae6fd; \}/);
   assert.match(css, /\.pnm-console-card__provenance:is\(\[data-mode='estimated'\], \[data-mode='catalog'\], \[data-mode='unavailable'\]\) \{ color: #9aa5b3; \}/);
 });
 
@@ -278,9 +278,9 @@ test('PokerIdentityMark shows only guarded artwork and hides failed images', () 
   const src = read(`${DIR}/PokerIdentityMark.jsx`);
   assert.doesNotMatch(code(src), /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
   assert.match(src, /data-media-state=\{showImage \? 'image' : 'fallback'\}/);
-  assert.match(src, /onError=\{\(\) => setImageFailed\(true\)\}/);
+  assert.match(src, /if \(plate\) setPlateFailed\(true\); else setImageFailed\(true\);/);
   assert.match(src, /if \(!showImage\) return null;/);
-  assert.match(src, /safeImageUrl\(src\)/);
+  assert.match(src, /roomLogo\(src,/);
   assert.doesNotMatch(src, /pnm-identity-mark__halo|initials|smarter-poker-crest/);
   const css = read(CSS_PATH);
   assert.match(css, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');

@@ -1,6 +1,7 @@
 import InvoiceReceiptDetails from '../InvoiceReceiptDetails';
+import PaymentReport from '../PaymentReport';
 import { useEffect, useRef, useState } from 'react';
-import { canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, invoiceAwaitingLabel, invoiceConfirmLabel, invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount,
+import { canMarkInvoicePaid, clubSideRow, invoiceQuestionHref, formatInvoiceAmount, invoiceAwaitingLabel, invoiceConfirmLabel, invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount,
     invoiceViewerHeadline, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel, isAwaitingConfirmation, isPayableInvoiceMeta,
     submitMarkPaid } from '../../../lib/invoiceDisplay.mjs';
 
@@ -44,7 +45,7 @@ export default function DockInvoiceCard({ meta, request, onOpen, conversationId 
             .catch(() => { if (active) setState('error'); });
         return () => { active = false; };
     }, [meta?.invoice_id, reload]);
-    const row = live || fallback;
+    const row = clubSideRow(live || fallback);
     if (!row) return null;
     const status = state === 'loading' && !row.status ? { key: 'loading', label: 'Checking Status', tone: 'muted' } : invoiceStatusDisplay(row);
     const viewerHeadline = invoiceViewerHeadline(row);
@@ -60,7 +61,7 @@ export default function DockInvoiceCard({ meta, request, onOpen, conversationId 
             setArmed(false);
             setLive(current => {
                 const base = current || row;
-                return { ...base, status: 'paid', paid: Math.round(((Number(base.paid) || 0) + (Number(base.remaining) || 0)) * 100) / 100, remaining: 0, can_mark_paid: false };
+                return { ...base, status: 'paid', paid: Math.round(((Number(base.paid) || 0) + (Number(base.remaining) || 0)) * 100) / 100, remaining: 0, can_mark_paid: false, payment_report: null };
             });
             quiet.current = true; setReload(n => n + 1);
         } catch (failure) {
@@ -81,6 +82,7 @@ export default function DockInvoiceCard({ meta, request, onOpen, conversationId 
             {status.label !== viewerHeadline && <div><dt>Status</dt><dd><span className={`dock-invoice-pill dock-invoice-pill-${status.tone}`} data-invoice-status={status.key}>{status.label}</span></dd></div>}
         </dl>
         {row.remaining !== null && row.remaining !== undefined && Number(row.paid) > 0 && Number(row.remaining) > 0 && <div className="dock-invoice-note">Paid {formatInvoiceAmount(row.paid)} · Remaining {formatInvoiceAmount(row.remaining)}</div>}
+        <PaymentReport key={`report-${row.id}`} row={row} request={request} onChanged={state === 'ready' && live ? () => { quiet.current = true; setReload(n => n + 1); } : null} />
         <InvoiceReceiptDetails key={row.id} row={row} request={request} onChanged={state === 'ready' && live ? () => setReload(n => n + 1) : null} />
         {markable && (armed ? <div className="dock-invoice-actions">
             <button type="button" className="dock-invoice-primary" data-invoice-action="confirm" disabled={busy} onClick={() => void confirm()}>{busy ? 'Marking Paid...' : invoiceConfirmLabel(row)}</button>

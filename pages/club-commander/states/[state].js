@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../../src/components/commander/CommanderDemoCallout';
 import CommanderRoiCalculator from '../../../src/components/commander/CommanderRoiCalculator';
 import ClubCommanderSeoFooterKit from '../../../src/components/commander/ClubCommanderSeoFooterKit';
 import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
@@ -87,7 +88,7 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
   const stateFaqs = [
     {
       q: `How Much Does Club Commander Cost For ${market.name} Poker Rooms?`,
-      a: `Club Commander Starts At $29 A Month After 3 Months At $1 A Month For ${market.name} Cardrooms And Social Poker Clubs, With No Proprietary Server Hardware Required.`,
+      a: `Club Commander Starts At $199 A Month After A $1 First Month For ${market.name} Cardrooms And Social Poker Clubs, And Is Free For Home Games, With No Proprietary Server Hardware Required.`,
     },
     {
       q: `Can ${market.name} Cardrooms Run Waitlists And Tournament Clocks On Existing Tablets And TVs?`,
@@ -109,7 +110,7 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
       url: pageUrl,
       description: market.description,
       featureList: market.highlights,
-      offers: { '@type': 'Offer', price: '29', priceCurrency: 'USD' },
+      offers: { '@type': 'Offer', price: '199', priceCurrency: 'USD' },
     },
     {
       '@context': 'https://schema.org',
@@ -150,6 +151,8 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
           {' / '}
           <span>{market.name}</span>
         </nav>
+
+        <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
@@ -294,7 +297,7 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
         <ClubCommanderSeoFooterKit
           canonicalPath={`/club-commander/states/${market.slug}`}
           title={`Club Commander Poker Room Software In ${market.name} (${market.code})`}
-          summary={`Cloud Poker Room Management Software For ${market.name} (${market.code}) Cardrooms And Social Poker Clubs: Mobile Waitlists, Smart TV Tournament Clocks, And Comps Starting At $29 A Month After 3 Months At $1 A Month.`}
+          summary={`Cloud Poker Room Management Software For ${market.name} (${market.code}) Cardrooms And Social Poker Clubs: Mobile Waitlists, Smart TV Tournament Clocks, And Comps Starting At $199 A Month After A $1 First Month, And Free For Home Games.`}
           slug={`state-${market.slug}`}
           quickAnswerLabel={`Quick Answer: Poker Room Software In ${market.name} (2027)`}
         />

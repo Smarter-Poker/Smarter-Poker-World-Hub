@@ -331,9 +331,9 @@ function RecommendationCard({ recommendation, onPlay }: RecommendationCardProps)
             icon: '🚨'
         },
         warning: {
-            bg: 'rgba(245,158,11,0.1)',
-            border: 'rgba(245,158,11,0.3)',
-            color: '#f59e0b',
+            bg: 'rgba(134,218,255,0.1)',
+            border: 'rgba(134,218,255,0.3)',
+            color: '#86daff',
             icon: '⚠️'
         },
         tip: {

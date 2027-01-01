@@ -182,6 +182,11 @@ body.world-poker-near-me .pnm-map-surface .map-pref-wrapper {
   z-index: 1000;
 }
 
+/* While the map has a message up, the app chooser behind it could be seen and not pressed. */
+body.world-poker-near-me .pnm-map-surface:has(.pnm-map-status, .pnm-map-tile-warning) .map-pref-wrapper {
+  display: none;
+}
+
 body.world-poker-near-me .pnm-map-surface .map-pref-panel {
   position: absolute;
   right: 0;
@@ -413,7 +418,7 @@ body.world-poker-near-me .pnm-map-surface .pnm-painted-user-location {
   display: block;
   width: 40px;
   height: 40px;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-location.png') center / contain no-repeat !important;
+  background: transparent url('/images/smarterdesign/icons-v3/location.webp') center / contain no-repeat !important;
 }
 
 /* Leaflet contributes positioning only; the dossier supplies all visible art. */
@@ -447,7 +452,7 @@ body.world-poker-near-me .pnm-map-surface .pnm-popup .leaflet-popup-close-button
   border: 0 !important;
   border-radius: 0 !important;
   background-color: transparent !important;
-  background-image: url('/images/pnm-console/painted-controls-v1/icon-close.png') !important;
+  background-image: url('/images/smarterdesign/icons-v3/close.webp') !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
   background-size: contain !important;
@@ -552,14 +557,14 @@ body.world-poker-near-me .pnm-map-dossier__identity-copy strong {
 body.world-poker-near-me .pnm-map-dossier__identity-copy > span {
   display: flex;
   min-width: 0;
-  gap: 5px;
+  flex-wrap: wrap; /* a long city keeps its state, and the distance drops below */
+  gap: 1px 8px;
   color: #9aa8b5;
   font-size: 12px;
   line-height: 1.15;
 }
 
 body.world-poker-near-me .pnm-map-dossier__distance {
-  margin-left: auto;
   white-space: nowrap;
 }
 
@@ -584,7 +589,7 @@ body.world-poker-near-me .pnm-map-dossier__signal--type {
 }
 
 body.world-poker-near-me .pnm-map-dossier__signal--open {
-  color: #c8ffd2;
+  color: #bae6fd;
 }
 
 body.world-poker-near-me .pnm-map-dossier__signal--closed {
@@ -596,7 +601,7 @@ body.world-poker-near-me .pnm-map-dossier__signal--upcoming {
 }
 
 body.world-poker-near-me .pnm-map-dossier__cash {
-  color: #c8ffd2;
+  color: #bae6fd;
   font-weight: 750;
 }
 
@@ -633,7 +638,7 @@ body.world-poker-near-me .pnm-map-dossier__stop {
 }
 
 body.world-poker-near-me .pnm-map-dossier__dates {
-  color: #c8ffd2;
+  color: #bae6fd;
 }
 
 body.world-poker-near-me .pnm-map-dossier__actions {
@@ -802,7 +807,7 @@ body.world-poker-near-me .pnm-map-surface .pnm-painted-marker__saved {
   display: block;
   width: 26px;
   height: 26px;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-saved.png') center / contain no-repeat;
+  background: transparent url('/images/smarterdesign/icons-v3/saved.webp') center / contain no-repeat;
   pointer-events: none;
 }
 
@@ -825,7 +830,7 @@ body.world-poker-near-me :is(
   .pnm-painted-route-stop--origin .pnm-painted-route-stop__number,
   .pnm-painted-route-stop__number.pnm-painted-route-stop--origin
 ) {
-  color: #c8ffd2;
+  color: #bae6fd;
 }
 
 body.world-poker-near-me :is(
@@ -848,7 +853,7 @@ body.world-poker-near-me .pnm-map-dossier__location-machine {
   display: block;
   width: 44px;
   height: 44px;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-location.png') center / contain no-repeat;
+  background: transparent url('/images/smarterdesign/icons-v3/location.webp') center / contain no-repeat;
 }
 
 /* Leaflet's default divIcon box never shows through a painted marker. */
@@ -864,7 +869,7 @@ body.world-poker-near-me .pnm-painted-picker-pin {
   display: block;
   width: 44px;
   height: 44px;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-location.png') center bottom / contain no-repeat;
+  background: transparent url('/images/smarterdesign/icons-v3/location.webp') center bottom / contain no-repeat;
 }
 
 /* Compact legend and live readout: one continuous edge, no nested frames. */
@@ -1164,7 +1169,7 @@ body.world-poker-near-me .road-trip-planner .rtp-well > input[type='date']::-web
   margin: 0;
   padding: 0;
   opacity: 1;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-calendar.png') center / contain no-repeat;
+  background: transparent url('/images/smarterdesign/icons-v3/calendar.webp') center / contain no-repeat;
   cursor: pointer;
 }
 

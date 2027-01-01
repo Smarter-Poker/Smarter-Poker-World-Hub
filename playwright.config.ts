@@ -125,6 +125,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
     },
     {
+      // Approved pictures of Poker Near Me, drawn by CI's Chromium.
+      name: 'pnm-pictures',
+      testMatch: /pnm-pictures\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
+    },
+    {
       name: 'pnm-smarterdesign-webkit',
       testMatch: /pnm-smarterdesign-render\.spec\.ts$/,
       use: { ...devices['Desktop Safari'], serviceWorkers: 'block' },

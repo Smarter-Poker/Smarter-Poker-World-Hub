@@ -59,7 +59,7 @@ function SignedOut({ id }) {
     {seen ? <>
       <Listing invitation={seen} />
       <h2 className="text-xl font-bold">Is This Your Listing?</h2>
-      <p>Sign In Or Create A Free Account With {seen.email}. Then Add Your Name And Phone Number, And The Listing Is Yours.</p>
+      <p>Sign In Or Create A Free Account With {seen.email}. Then Add Your Name And Phone Number, {seen.kind === 'import' ? 'And We Check Your Claim Before Connecting The Listing.' : 'And The Listing Is Yours.'}</p>
     </> : <h1 className="text-2xl font-bold">Your Organizer Invitation</h1>}
     <AccountLinks id={id} />
   </section>;

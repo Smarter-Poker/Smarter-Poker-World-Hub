@@ -469,6 +469,25 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         )
         self.assertEqual(rows, [])
 
+    def test_an_old_flyer_never_borrows_this_year_and_a_december_upload_is_not_old(self):
+        from datetime import date, timedelta
+        archive = DAEMON.pdf_source_has_historical_archive_year
+        root = "https://example.com/wp-content/uploads/"
+        self.assertTrue(archive(root + "2019/01/event.pdf", date(2027, 1, 1)))
+        self.assertTrue(archive(root + "2026/03/event.pdf", date(2027, 1, 1)))
+        self.assertFalse(archive(root + "2026/12/january.pdf", date(2027, 1, 1)))
+        self.assertFalse(archive(root + "2026/01/event.pdf", date(2026, 10, 1)))
+        self.assertTrue(archive("https://example.com/2025/event.pdf", date(2026, 10, 1)))
+        # Whatever day this runs, a date 20 days ahead with no year is refused
+        # from an archive, and the same date with its year is kept.
+        ahead = date.today() + timedelta(days=20)
+        for written, kept in ((ahead.strftime("%b %d"), 0), (ahead.strftime("%b %d, %Y"), 1)):
+            rows = DAEMON.extract_html(
+                f"{written} 11AM $360 BUY-IN NLH Poker Tournament", "Verified Room", 99,
+                "offline-batch", root + "2019/01/event.pdf", "pdf_website", "FL",
+            )
+            self.assertEqual(len(rows), kept, written)
+
     def test_undated_pdf_candidate_cannot_become_daily_template(self):
         rows = DAEMON.extract_html(
             "11AM $360 BUY-IN NLH Tournament", "Verified Room", 99,
@@ -1159,6 +1178,15 @@ class PatchRetryTests(unittest.TestCase):
         self.assertEqual(urlopen.call_count, 2)
         sleep.assert_called_once_with(2)
         self.assertEqual(DAEMON.WRITE_FAILURES, 0)
+
+    def test_a_venue_save_survives_one_slow_database_answer(self):
+        # 2026-12-31: two rooms lost their nightly stamp to one timeout each.
+        accepted = mock.MagicMock()
+        accepted.__enter__.return_value.status = 204
+        with mock.patch.object(DAEMON.urllib.request, "urlopen", side_effect=[TimeoutError("timed out"), accepted]) as send, \
+                mock.patch.object(DAEMON.time, "sleep"), mock.patch.object(DAEMON, "WRITE_FAILURES", 0):
+            self.assertTrue(DAEMON.sb_patch_venue(3082, {"scrape_status": "complete"}))
+            self.assertEqual((send.call_count, DAEMON.WRITE_FAILURES), (2, 0))
 
     def test_deterministic_contract_error_fails_without_retry(self):
         bad_request = urllib.error.HTTPError(
@@ -2572,8 +2600,9 @@ class CollectorRootCauseTests(unittest.TestCase):
         def ensure_connected(self):
             return True
 
-    def _run_cycle(self, scrape_side_effect, venues, *, argv=("daemon",), sleep_until=None, retire=None):
+    def _run_cycle(self, scrape_side_effect, venues, *, argv=("daemon",), sleep_until=None, retire=None, run_status=None):
         flushed = []
+        self.recorded = []
 
         def flush(chunk, _batch):
             flushed.append([vr["vid"] for vr in chunk])
@@ -2583,12 +2612,14 @@ class CollectorRootCauseTests(unittest.TestCase):
             mock.patch.object(DAEMON, "network_ok", return_value=True),
             mock.patch.object(DAEMON, "DaemonSessionManager", self._Session),
             mock.patch.object(DAEMON, "load_venues", return_value=venues),
+            mock.patch.object(DAEMON, "load_missing_venues", return_value=venues),
             mock.patch.object(DAEMON, "scrape_venue", side_effect=scrape_side_effect),
             mock.patch.object(DAEMON, "flush_chunk", side_effect=flush),
             mock.patch.object(DAEMON, "write_heartbeat"),
-            mock.patch.object(DAEMON, "persist_scraper_metric", side_effect=lambda _s, o, *_a: (o, False)),
+            mock.patch.object(DAEMON, "persist_scraper_metric", side_effect=lambda _s, o, *_a: (dict(o, run_status=run_status or o["run_status"]), False)),
             mock.patch.object(DAEMON, "sb_audit", return_value=True),
-            mock.patch.object(DAEMON, "alert_push", return_value=True),
+            mock.patch.object(DAEMON, "record_cycle_failure", side_effect=lambda *a: self.recorded.append(("failed", *a)) or 7),
+            mock.patch.object(DAEMON, "resolve_cycle_failures", side_effect=lambda *a: self.recorded.append(("clean", *a)) or 8),
             mock.patch.object(DAEMON, "deactivate_past_events", return_value=True),
             mock.patch.object(DAEMON, "deactivate_stale_recurring_projections", side_effect=retire, return_value=True),
             mock.patch.object(DAEMON, "run_enrichment_pass", return_value=None),
@@ -2596,7 +2627,7 @@ class CollectorRootCauseTests(unittest.TestCase):
             mock.patch.object(DAEMON, "log"),
             mock.patch.object(DAEMON.time, "sleep"),
             mock.patch.object(DAEMON.ShutdownGuard, "install"),
-            mock.patch.object(DAEMON.sys, "argv", ["tournament-schedule-daemon.py"]),
+            mock.patch.object(DAEMON.sys, "argv", ["tournament-schedule-daemon.py", *argv[1:]]),
         ]
         if sleep_until is not None:
             patches.append(mock.patch.object(DAEMON, "sleep_until", side_effect=sleep_until))
@@ -2609,6 +2640,49 @@ class CollectorRootCauseTests(unittest.TestCase):
             for patcher in reversed(patches):
                 patcher.stop()
         return stopped.exception.code, flushed
+
+    # A failed cycle is an alert the fleet can read, and a clean one ends it.
+    def _one_full_cycle(self, **kwargs):
+        def scrape(venue, *_args, **_kwargs):
+            return {"vid": venue["id"], "name": "R", "found": True,
+                    "records": [{"venue_id": venue["id"]}], "valid_empty": False}
+
+        def stop(*_args, **_kwargs):
+            raise DAEMON.ShutdownRequested(15)
+
+        self._run_cycle(scrape, [{"id": 1, "name": "R"}], sleep_until=stop, **kwargs)
+        return self.recorded
+
+    def test_failed_cycle_is_recorded_and_a_clean_cycle_ends_it(self):
+        failed = self._one_full_cycle(run_status=DAEMON.RUN_PARTIAL)
+        self.assertEqual([r[0] for r in failed], ["failed"])
+        self.assertIn("FAILED", failed[0][1])
+        self.assertTrue(failed[0][2], "the alert names its batch")
+        # No failure is remembered here, as after a restart: it still resolves.
+        DAEMON._ALERT_STREAK = 0
+        clean = self._one_full_cycle(run_status="success")
+        self.assertEqual([r[0] for r in clean], ["clean"])
+
+    def test_a_clean_pass_over_chosen_venues_ends_no_alert(self):
+        recorded = self._one_full_cycle(run_status="success", argv=("daemon", "--venue-ids", "1"))
+        self.assertEqual(recorded, [])
+
+    def test_cycle_alerts_reach_the_operational_store_and_never_raise(self):
+        import operational_alerts
+        sent = []
+        with mock.patch.object(operational_alerts, "deliver",
+                               side_effect=lambda url, key, event, opener=None: sent.append(event) or 41):
+            self.assertEqual(DAEMON.record_cycle_failure("cycle 3 FAILED", "batch-1"), 41)
+        self.assertEqual(sent[0]["p_source"], "tournament-schedule-daemon")
+        self.assertEqual(sent[0]["p_status"], "firing")
+        self.assertEqual(sent[0]["p_payload"]["batch_id"], "batch-1")
+        with mock.patch.object(operational_alerts, "record_alert", side_effect=OSError("down")), \
+             mock.patch.object(operational_alerts, "resolve_scraper_alerts", side_effect=OSError("down")), \
+             mock.patch.object(DAEMON, "log") as log:
+            self.assertIsNone(DAEMON.record_cycle_failure("x", "b"))
+            self.assertIsNone(DAEMON.resolve_cycle_failures("x", "b"))
+        self.assertEqual(log.call_count, 2)
+        self.assertNotIn("ntfy.sh", Path(DAEMON.__file__).read_text(encoding="utf-8"))
 
     def test_interrupted_pass_retires_generated_dates_before_first_fetch(self):
         calls = []
@@ -2703,7 +2777,7 @@ class CollectorRootCauseTests(unittest.TestCase):
 
     def test_third_party_site_errors_are_reported_not_failed(self):
         outcome = self._classify()
-        self.assertEqual(outcome["run_status"], DAEMON.RUN_SUCCESS if hasattr(DAEMON, "RUN_SUCCESS") else "success")
+        self.assertEqual(outcome["run_status"], "success" if hasattr(DAEMON, "RUN_SUCCESS") else "success")
         self.assertEqual(outcome["errors"], 0)
         self.assertIn("third_party_source_errors=305", outcome["status_reason"])
         self.assertIn("dns_dead_host:87", outcome["status_reason"])
@@ -3183,6 +3257,8 @@ class PokerRoomHoursTests(unittest.TestCase):
                            {"pokeratlas_slug":"other-room"}, {"venue_type":"tour"}]:
                 session = PokerAtlasProbeAccountingTests.Session({LODGE_URL:page})
                 result = DAEMON.scrape_venue(dict(venue, **change), session, "batch", {}, {})
+                self.assertEqual(result.get("room_slug"), ("other-room", venue["pokeratlas_slug"])
+                                 if "pokeratlas_slug" in change else None)
                 if change:
                     self.assertNotIn("room_hours", result)
                 else:
@@ -3190,6 +3266,26 @@ class PokerRoomHoursTests(unittest.TestCase):
                     self.assertEqual(result["room_hours"]["html_hash"], DAEMON.sha256h(page.encode()))
                     self.assertEqual(result["room_hours"]["source_url"], LODGE_URL)
             write.assert_not_called()
+
+    def test_a_stale_room_name_is_corrected_and_a_failure_is_counted(self):
+        # Momo's kept a guessed name, so its closure was read nightly and dropped.
+        row = {"vid": 1981, "room_slug": ("momos-poker-room-taylor", "momos-taylor")}
+        with mock.patch.object(DAEMON, "WRITE_FAILURES", 0), \
+                mock.patch.object(DAEMON.urllib.request, "urlopen") as request:
+            read = request.return_value.__enter__.return_value.read
+            read.return_value = b'[{"id": 1981}]'
+            self.assertEqual(DAEMON.persist_room_slugs([row, {"vid": 5}]), 1)
+            patch, record = (call.args[0] for call in request.call_args_list)
+            self.assertIn("id=eq.1981&pokeratlas_slug=eq.momos-poker-room-taylor", patch.full_url)
+            self.assertEqual(json.loads(patch.data), {"pokeratlas_slug": "momos-taylor"})
+            self.assertEqual(json.loads(record.data)["before_record"], {"pokeratlas_slug": "momos-poker-room-taylor"})
+            DAEMON.persist_room_slugs([{"vid": 7, "room_slug": (None, "x")}])
+            self.assertIn("pokeratlas_slug=is.null", request.call_args_list[2].args[0].full_url)
+            read.return_value = b"[]"
+            request.reset_mock()
+            self.assertEqual(DAEMON.persist_room_slugs([row]), 0)
+            self.assertEqual(request.call_count, 1, "a lost correction writes no history")
+            self.assertEqual(DAEMON.WRITE_FAILURES, 1)
 
     def test_recheck_requires_own_last_write_same_room_and_unchanged_fields(self):
         proof = DAEMON.pokeratlas_room_hours(self.page(["4:00pm - 2:00am"] * 7))

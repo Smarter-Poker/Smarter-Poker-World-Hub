@@ -3,6 +3,7 @@ import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOri
 import { discoverPages, coarsePoint } from '../../../src/lib/home-games/savedSearchMatch.mjs';
 import { readReturnedRequest } from '../../../src/lib/home-games/localInterest.mjs';
 import LookingForGame from '../../../src/components/home-games/LookingForGame';
+import ImportedHomeGames from '../../../src/components/home-games/ImportedHomeGames';
 // ═══════════════════════════════════════════════════════════════════════
 //  HOME GAMES NEAR ME
 // ═══════════════════════════════════════════════════════════════════════
@@ -37,7 +38,6 @@ import Head from 'next/head';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
 import Link from 'next/link';
-import { handleCommanderLinkClick } from '../../../src/lib/commander/openClubCommander';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PokerNearMeConsole, {
   PokerNearMePanelShell,
@@ -468,8 +468,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             <span>Home Games</span>
           </Link>
           <Link
-            href="https://commander.smarter.poker/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-            onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+            href="/hub/commander/home-games/create?from=poker_near_me"
             className={`${homeGameStyles.paintedAction} ${homeGameStyles.paintedActionPrimary} ${homeGameStyles.topbarAction}`}
           >
             Host A Game
@@ -678,8 +677,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                 {isNearbyMode ? 'Try Expanding Your Radius, Or Start A Game Yourself.' : 'Try A Different State Or City.'}
               </p>
               <Link
-                href="https://commander.smarter.poker/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                href="/hub/commander/home-games/create?from=poker_near_me"
                 className={`${homeGameStyles.paintedAction} ${homeGameStyles.paintedActionPrimary} ${homeGameStyles.emptyAction}`}
               >
                 Host A Home Game
@@ -841,6 +839,9 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             </div>
           </div>
         )}
+        <div style={{ maxWidth: 980, margin: '24px auto', padding: '0 12px' }}>
+          <ImportedHomeGames near={coords} startOpen />
+        </div>
         {/* Where public home games exist today. Server rendered (see
             getServerSideProps): each link is a real city directory page. */}
         {publicCities.length > 0 && (
@@ -869,7 +870,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             canonicalPath="/hub/home-games/near-me"
             title="Poker Home Games Near Me"
             slug="near-me"
-            summary="Discover Active Poker Home Games Near You On Smarter.Poker, Free For Players. Smarter.Poker Takes No Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
+            summary="Discover Active Poker Home Games Near You On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring Leagues Can Use Club Commander Home Game Software Free For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
           />
         </div>
       </main>

@@ -15,61 +15,49 @@ description: How "Cash Games Running" is produced and published, why the Bravo l
 to bring `bravo-live-daemon.py` back, and do not treat its `connect_failed`
 heartbeat as an incident to resolve.
 
-**The estimator is switched off too (2026-12-26).** It reads only observed Bravo
-history, which stays at 0 rows while the live scraper is off, so it ran every 15
-minutes from 2026-09-18 without publishing one row. Both are declared off in
-`src/lib/poker-near-me/disabledScrapers.mjs`, and the health routes read that
-list. To bring either back, observed Bravo history has to exist first; then
-remove its entry, restore its source in the health and metrics routes, and load
-its LaunchAgent. To switch a daemon off, get its entry live BEFORE stopping it,
-or the public health route reports "critical".
+**The separate estimator is switched off for good (2026-12-26).** It read only
+observed Bravo history, which is at 0 rows (the history tables keep about 90 days and
+the scraper has been off longer than that), so it published nothing and every room read
+"Live Count Unknown".
 
-"Cash Games Running" may be published by
-**`scripts/bravo-simulator-daemon.py`** only when `game_live_history` contains
-qualified Bravo observations for the exact venue, game, Central weekday, and
-Central hour. The estimate is the saved context median and requires multiple
-samples across multiple dates. PokerAtlas catalog rows, `games_offered`, room
-capacity, generic traffic curves, and random values can never establish a
-running-table count.
+**The site works the estimate out itself (owner, 2027-01-01).** Dan: show "approx how
+many tables" are active through the day, from what was collected about each room.
+`src/lib/poker-near-me/usualTables.mjs` is that estimate and the only place it is made.
+It uses:
 
-Production truth audit, 2026-09-06: `game_live_history` contains 182,377
-PokerAtlas catalog rows and **0 Bravo rows**; `venue_live_history` contains
-37,155 PokerAtlas catalog rows and **0 Bravo rows**. Therefore no production
-venue currently has a qualified historical activity estimate. Until observed
-history is collected, cards must show their saved catalog with the live count
-unavailable. Do not manufacture a count to fill that gap.
+- each game's collected pattern (`runs_schedule`: "Always", "Usually one table",
+  "Weekends"...), in the room's own time zone;
+- the room's opening hours and its number of tables, which cap it;
+- the original simulator's hour and weekday curve. That curve was written by hand. It is
+  not measured, which is one reason the number is always "Approx.".
 
-The rule that matters: **publish a qualified estimate, label the estimate.**
-Never present a modelled number as a live observation, and never publish a
-number whose venue/game/time baseline is not backed by qualified observations.
-Both failure modes have already happened in this repo:
+`/api/poker/live-tables` applies it on every read. There is no daemon, table or
+heartbeat to keep alive, so do not bring one back.
 
-- Suppressing it: `total_tables_running` once counted observed tables only. With
-  Bravo off that is permanently 0, so the page showed "0 Live Tables" above a
-  full list of games.
-- Passing it off: rows were written with `source='bravo'`,
-  `data_quality='scraped_verified'` and a fabricated `scrape_html_hash`, and the
-  API certified them with `data_is_live: true`.
+What it must never do: call an estimate live, give a waiting list, replace a room's own
+report, or put a number on a game whose listing says too little ("Occasionally",
+"Rarely", "Once per week", blank). Those stay listed with no count.
+
+Every page says so in the same words: `USUAL_TABLES_NOTE` in `usualTablesNote.mjs`.
+Law: `__tests__/pnm-live-games-show-about-how-many-tables.law.test.mjs`.
 
 ## 2. The API contract (`/api/poker/live-tables`)
 
-Simulator rows are identified by `scrape_batch_id` starting `sim-`.
+Estimated rows carry `observation_kind: 'estimated'` and `is_simulated: true`.
 
 | Field | Meaning |
 |---|---|
 | `total_tables_running` | **What the UI shows.** Live when observed, otherwise the modelled estimate. |
 | `total_tables_live` | Observed by a real scrape only. 0 while Bravo is off. |
-| `total_tables_simulated` | Modelled from historical observation. |
+| `total_tables_simulated` | The estimate. |
 | `total_tables_catalog` | Room capacity. Never folded into the running count. |
 | `data_mode` | `live` \| `mixed` \| `estimated` \| `none` |
 | `data_is_live` | Strictly observation-only. **Never true for an estimate.** |
 | per-game `is_simulated` | true for modelled rows |
 | per-game `data_quality` | `modeled_estimate` for modelled rows |
 
-When no qualified context exists, the simulator owns no current count. It
-purges only rows whose batch id starts `sim-`; observed Bravo and PokerAtlas
-catalog rows remain. The API then reports catalog/unknown rather than an
-estimate.
+A room with no usable pattern keeps its listing and reports catalog/unknown. One room
+asked for by name also gets `usual_tables_by_hour`, 24 numbers from its own midnight.
 
 UI consumers must read `data_mode` and label accordingly. `[pnmTab].js` renders
 `N Tables (Approx.)` when `data_mode === 'estimated'`; `LiveGamesFeed` carries

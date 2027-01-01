@@ -660,12 +660,22 @@ async function buildHomeGameUrls() {
     const visibleRows = unpausedRows.filter(
       (r) => r.linked_entity_id && visibleGroupIds.has(String(r.linked_entity_id))
     );
+    // Towns with a league night, a lodge game or a senior table have a page too.
+    const { publicGameLeagues, publicGameTowns } = await import('../src/lib/home-games/geoDirectoryServer.mjs');
+    const townRows = (await publicGameTowns(supabase).catch(() => []))
+      .map((town) => ({ location_state: town.state, location_city: town.city }));
+
 
     const urls = [];
+    // A league with enough nights has one page for all of them.
+    const leagues = await publicGameLeagues(supabase).catch(() => []);
+    for (const path of leagues.length ? ['', ...leagues.map((league) => '/' + league.slug)] : []) {
+      urls.push({ path: `/hub/home-games/in/league${path}`, priority: '0.6', changefreq: 'daily' });
+    }
     const seenStates = new Set();
     const seenCities = new Set();
 
-    for (const row of visibleRows) {
+    for (const row of [...visibleRows, ...townRows]) {
       // Individual home-game page (was missing from sitemap before)
       if (row.slug) {
         urls.push({

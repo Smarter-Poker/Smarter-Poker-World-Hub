@@ -11,7 +11,8 @@ body.world-poker-near-me {
   --pnc-silver: #e4e7ec;
   --pnc-white: #f4f7fb;
   --pnc-blue: #45adff;
-  --pnc-green: #c8ffd2;
+  /* Kept for its callers; it draws ice blue. No green on smarter.poker. */
+  --pnc-green: #bae6fd;
   --pnc-red: #ff5b6e;
   --pnc-gold: #86daff;
   --pnc-muted: #9aa5b3;
@@ -99,7 +100,7 @@ body.world-poker-near-me {
 .pnc-ink--green {
   color: var(--pnc-green);
   -webkit-text-fill-color: var(--pnc-green);
-  text-shadow: 0 0 1cqw rgb(53 217 90 / 80%), 0 0 2cqw rgb(53 217 90 / 35%),
+  text-shadow: 0 0 1cqw rgb(56 189 248 / 80%), 0 0 2cqw rgb(56 189 248 / 35%),
     0 0.25cqw 0 rgb(0 0 0 / 70%);
 }
 
@@ -262,30 +263,30 @@ p.pnc-label {
   background-size: contain;
 }
 
-.pnc-icon--search { background-image: url('/images/pnm-console/painted-controls-v1/icon-search.png'); }
-.pnc-icon--location { background-image: url('/images/pnm-console/painted-controls-v1/icon-location.png'); }
-.pnc-icon--fullscreen { background-image: url('/images/pnm-console/painted-controls-v1/icon-fullscreen.png'); }
-.pnc-icon--back { background-image: url('/images/pnm-console/painted-controls-v1/icon-back.png'); }
-.pnc-icon--close { background-image: url('/images/pnm-console/painted-controls-v1/icon-close.png'); }
-.pnc-icon--saved { background-image: url('/images/pnm-console/painted-controls-v1/icon-saved.png'); }
-.pnc-icon--share { background-image: url('/images/pnm-console/painted-controls-v1/icon-share.png'); }
-.pnc-icon--phone { background-image: url('/images/pnm-console/painted-controls-v1/icon-phone.png'); }
-.pnc-icon--globe { background-image: url('/images/pnm-console/painted-controls-v1/icon-globe.png'); }
-.pnc-icon--directions { background-image: url('/images/pnm-console/painted-controls-v1/icon-directions.png'); }
-.pnc-icon--calendar { background-image: url('/images/pnm-console/painted-controls-v1/icon-calendar.png'); }
-.pnc-icon--home { background-image: url('/images/pnm-console/painted-controls-v1/icon-home.png'); }
-.pnc-icon--menu { background-image: url('/images/pnm-console/painted-controls-v1/icon-menu.png'); }
-.pnc-icon--edit { background-image: url('/images/pnm-console/painted-controls-v1/icon-edit.png'); }
-.pnc-icon--event-ticket { background-image: url('/images/pnm-console/painted-controls-v1/icon-event-ticket.png'); }
-.pnc-icon--live-games { background-image: url('/images/pnm-console/painted-controls-v1/icon-live-games.png'); }
-.pnc-icon--roadtrip { background-image: url('/images/pnm-console/painted-controls-v1/icon-roadtrip.png'); }
-.pnc-icon--trophy { background-image: url('/images/pnm-console/painted-controls-v1/icon-trophy.png'); }
-.pnc-icon--alert { background-image: url('/images/pnm-console/painted-controls-v1/icon-alert.png'); }
-.pnc-icon--filter { background-image: url('/images/pnm-console/painted-controls-v1/icon-filter.png'); }
-.pnc-icon--community { background-image: url('/images/pnm-console/painted-controls-v1/icon-community.png'); }
-.pnc-icon--info { background-image: url('/images/pnm-console/painted-controls-v1/icon-info.png'); }
-.pnc-icon--review { background-image: url('/images/pnm-console/painted-controls-v1/icon-review.png'); }
-.pnc-icon--more { background-image: url('/images/pnm-console/painted-controls-v1/icon-more.png'); }
+.pnc-icon--search { background-image: url('/images/smarterdesign/icons-v3/search.webp'); }
+.pnc-icon--location { background-image: url('/images/smarterdesign/icons-v3/location.webp'); }
+.pnc-icon--fullscreen { background-image: url('/images/smarterdesign/icons-v3/fullscreen.webp'); }
+.pnc-icon--back { background-image: url('/images/smarterdesign/icons-v3/back.webp'); }
+.pnc-icon--close { background-image: url('/images/smarterdesign/icons-v3/close.webp'); }
+.pnc-icon--saved { background-image: url('/images/smarterdesign/icons-v3/saved.webp'); }
+.pnc-icon--share { background-image: url('/images/smarterdesign/icons-v3/share.webp'); }
+.pnc-icon--phone { background-image: url('/images/smarterdesign/icons-v3/phone.webp'); }
+.pnc-icon--globe { background-image: url('/images/smarterdesign/icons-v3/globe.webp'); }
+.pnc-icon--directions { background-image: url('/images/smarterdesign/icons-v3/directions.webp'); }
+.pnc-icon--calendar { background-image: url('/images/smarterdesign/icons-v3/calendar.webp'); }
+.pnc-icon--home { background-image: url('/images/smarterdesign/icons-v3/home.webp'); }
+.pnc-icon--menu { background-image: url('/images/smarterdesign/icons-v3/menu.webp'); }
+.pnc-icon--edit { background-image: url('/images/smarterdesign/icons-v3/edit.webp'); }
+.pnc-icon--event-ticket { background-image: url('/images/smarterdesign/icons-v3/event-ticket.webp'); }
+.pnc-icon--live-games { background-image: url('/images/smarterdesign/icons-v3/live-games.webp'); }
+.pnc-icon--roadtrip { background-image: url('/images/smarterdesign/icons-v3/roadtrip.webp'); }
+.pnc-icon--trophy { background-image: url('/images/smarterdesign/icons-v3/trophy.webp'); }
+.pnc-icon--alert { background-image: url('/images/smarterdesign/icons-v3/alert.webp'); }
+.pnc-icon--filter { background-image: url('/images/smarterdesign/icons-v3/filter.webp'); }
+.pnc-icon--community { background-image: url('/images/smarterdesign/icons-v3/community.webp'); }
+.pnc-icon--info { background-image: url('/images/smarterdesign/icons-v3/info.webp'); }
+.pnc-icon--review { background-image: url('/images/smarterdesign/icons-v3/review.webp'); }
+.pnc-icon--more { background-image: url('/images/smarterdesign/icons-v3/more.webp'); }
 
 /* Compact result-panel chassis: three discrete, native-ratio raster slices. */
 .pnc-panel {

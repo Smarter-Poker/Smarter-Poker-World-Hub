@@ -153,6 +153,7 @@ import { SoundEngine } from '../src/audio/SoundEngine';
 import { AvatarProvider, useAvatar } from '../src/contexts/AvatarContext';
 import useEasterEggSweep from '../src/hooks/useEasterEggSweep';
 import usePresenceHeartbeat from '../src/hooks/usePresenceHeartbeat';
+import { usePresenceLocation } from '../src/hooks/usePresenceHeartbeat';
 import { ExternalLinkProvider } from '../src/components/ui/ExternalLinkContext';
 import { PushProvider } from '../src/contexts/PushContext';
 import { TrainingSettingsProvider } from '../src/contexts/TrainingSettingsContext';
@@ -201,6 +202,10 @@ const KingsClubAdOfferBanner = forMembers(() => import('../src/components/acquis
 import WorldCopyPolicy from '../src/components/ui/WorldCopyPolicy';
 import BottomNavBar, { BottomNavSpacer } from '../src/components/ui/BottomNavBar';
 const ActivePokerSeatLink = dynamic(() => import('../src/components/ui/ActivePokerSeatLink'), {
+  ssr: false,
+  loading: () => null,
+});
+const BackToClubLink = dynamic(() => import('../src/components/ui/BackToClubLink'), {
   ssr: false,
   loading: () => null,
 });
@@ -875,13 +880,16 @@ function NavigationGuard({ children }) {
       transitionOwned = false;
       setIsNavigating(false);
       if (preserveMedia) return;
-      // Scroll to the very top so the global header is always visible
-      window.scrollTo(0, 0);
-      setTimeout(() => {
-        requestAnimationFrame(() => {
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        });
-      }, 100);
+      // Scroll to the very top so the global header is always visible, unless the
+      // link named a section of the new page (`/page#section`): land on that.
+      const land = () => {
+        const id = String(nextUrl || '').split('#')[1];
+        const section = id ? document.getElementById(id) : null;
+        if (section) section.scrollIntoView({ block: 'start', behavior: 'instant' });
+        else window.scrollTo({ top: 0, behavior: 'instant' });
+      };
+      land();
+      setTimeout(() => requestAnimationFrame(land), 100);
       // ═══════════════════════════════════════════════════════════════════
       // SCROLL SAFETY VALVE — Clear any stale overflow:hidden left by
       // modals, reels, or overlays that failed to restore body scroll
@@ -1005,6 +1013,9 @@ function EasterEggWatcher() {
 function PresenceHeartbeat() {
   const { user } = useAvatar();
   usePresenceHeartbeat(user?.id || null);
+  // Where they are, for their club's Player Management (2026-12-31).
+  // @see src/lib/presenceLocation.mjs
+  usePresenceLocation(user?.id || null);
   return null;
 }
 
@@ -1521,6 +1532,7 @@ export default function App({ Component, pageProps }) {
                               </PageErrorBoundary>
                               {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
                               {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path.startsWith('/hub') && <BackToClubLink />}
                               {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
                               {showBottomNav && (
                                 <BottomNavSpacer

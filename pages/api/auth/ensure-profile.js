@@ -682,12 +682,17 @@ export default async function handler(req, res) {
                   && /^\/avatars\/free\/[A-Za-z0-9._-]+\.(?:webp|png|jpg|jpeg)$/i.test(existingProfile.avatar_url.trim())
                   ? existingProfile.avatar_url.trim()
                   : null;
-              const needsArenaAvatarSync = Boolean(
-                  chosenFreeAvatar && (
-                      !existingProfile.arena_avatar_url
-                      || existingProfile.arena_avatar_url === DEFAULT_POKER_AVATAR_PERSISTED
-                  )
-              );
+              /* Ninja is the portrait nobody chose AND one a player may choose. A
+                 saved selection says it was chosen: without that question the
+                 signup portrait came back over it on the next visit (2026-12-31).
+                 Unread is not "never chose". */
+              let needsArenaAvatarSync = Boolean(chosenFreeAvatar && !existingProfile.arena_avatar_url);
+              if (chosenFreeAvatar && existingProfile.arena_avatar_url === DEFAULT_POKER_AVATAR_PERSISTED
+                  && chosenFreeAvatar !== DEFAULT_POKER_AVATAR_PERSISTED) {
+                  const { data: selection, error: selectionError } = await getSupabase()
+                      .from('user_avatars').select('user_id').eq('user_id', user_id).eq('is_active', true).maybeSingle();
+                  needsArenaAvatarSync = !selectionError && !selection;
+              }
               if (existingProfile.birth_year == null && !authUserHydrated) {
                   await ensureFullAuthUser();
               }

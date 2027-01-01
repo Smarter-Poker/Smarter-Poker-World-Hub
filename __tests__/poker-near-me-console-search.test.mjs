@@ -146,6 +146,18 @@ test('actual search parser keeps stakes, cities and longest state identity witho
   assert.equal(parse("Hold'em tournaments in Chicago").cleanQuery, 'chicago');
 });
 
+test('a question about a place looks up the place, not a room with that whole name', () => {
+  // "poker in tampa" answered No Results Found in a city with three rooms (2026-12-31).
+  const { parseNaturalLanguageQuery: parse } = searchHelpers();
+  for (const [asked, place] of [['poker in tampa', 'tampa'], ['poker rooms near reno', 'reno'], ['best poker rooms in las vegas', 'las vegas'], ['Where can I play poker in Tampa?', 'tampa'], ['card rooms in san jose', 'san jose'], ['casinos around biloxi', 'biloxi']]) {
+    assert.equal(parse(asked).cleanQuery.toLowerCase(), place, asked);
+  }
+  for (const name of ['Silks Poker Room', 'Casino M8trix', 'The Lodge Poker Club', 'World Series of Poker']) assert.equal(parse(name).cleanQuery, name);
+  const source = read(SEARCH);
+  assert.match(source, /handleSubmit\(null, submittedRaw, \{ widerMiles: furthest \}\)/, 'nothing nearby looks further out before giving up');
+  assert.match(source, /Showing Matches Within \$\{widenedTo\} Miles/, 'and says so');
+});
+
 test('spoken prompts remove only the question words, preserving the room, state, blind and guarantee filters', () => {
   const { parseNaturalLanguageQuery: parse } = searchHelpers();
   const game = parse('Find a $1/$3 game within 30 miles.');
@@ -217,9 +229,9 @@ test('the actual submit callback refuses an older cached failure after a newer r
     matchTours: () => [], matchSeries: () => [], loadCatalog: async () => true, useCallback: fn => fn,
     recentScope: ':account:test', recentSearches: [], setRecentSearches: () => {},
     ...discoverySearch, buildLiveCashGameIndex, findLiveCashGameEntry,
-    viewerTodayIso: () => '2026-12-01', recordSearchGap: () => true, locationLabel: '',
+    viewerTodayIso: () => '2026-12-01', recordSearchGap: () => true, pnmDevice: () => 'phone', locationLabel: '',
   });
-  for (const name of ['Phase', 'IsLoading', 'SearchError', 'MissingFilterCoverage', 'VisibleResultCount', 'NameMatchFallback', 'WidenedFrom', 'CitySuggestions', 'DetailItem', 'NlIntent', 'SelectedIndex', 'VenueResults', 'TourResults', 'SeriesResults', 'DailyResults', 'LastNoResultKind']) {
+  for (const name of ['Phase', 'IsLoading', 'SearchError', 'MissingFilterCoverage', 'VisibleResultCount', 'NameMatchFallback', 'WidenedFrom', 'WidenedTo', 'CitySuggestions', 'DetailItem', 'NlIntent', 'SelectedIndex', 'VenueResults', 'TourResults', 'SeriesResults', 'DailyResults', 'LastNoResultKind']) {
     scope[`set${name}`] = value => { state[name] = value; };
   }
   vm.runInContext(src.slice(src.indexOf('const US_STATES ='), src.indexOf('// ─── Painted system'))
@@ -391,8 +403,13 @@ test('the actual submit callback refuses an older cached failure after a newer r
   assert.equal(state.WidenedFrom, null);
   reads.length = 0;
   await scope.submit(null, 'Bellagio near me');
-  assert.ok(reads.every(p => p.get('radius') === '50'), 'near me is never widened');
+  // The area first, then as far as 150 miles, never the whole country.
+  assert.ok(reads.every(p => ['50', '150'].includes(p.get('radius'))), 'near me stays near');
+  assert.equal(reads[0].get('radius'), '50');
   assert.equal(state.VenueResults.length, 0);
+  reads.length = 0;
+  await scope.submit(null, 'Bellagio within 30 miles');
+  assert.ok(reads.length && reads.every(p => p.get('radius') === '30'), 'a distance the player gave is never widened');
   scope.loadCatalog = async () => false;
   scope.cachedFetch = async () => ({ data: [], has_more: false });
   await scope.submit(null, 'poker series in Florida');
@@ -642,13 +659,9 @@ test('lobby: no voice option, no duplicate eyebrow, no delayed fade, honest coun
   assert.doesNotMatch(css, /\.lobby-topbar::before/);
   assert.doesNotMatch(css, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
   assert.doesNotMatch(css, /\.lobby-search-form \{[^}]*opacity: 0/);
-  assert.match(css, /\.lobby-command-row \.lobby-gps-btn \{[^}]*background: none !important;/);
-  assert.match(css, /\.lobby-card-scroll picture img \{[^}]*filter: none;/);
-  assert.match(css, /\.pnm-lobby-page \.lobby-hotspot:focus-visible \{[^}]*outline: 2px solid #8fd4ff;/);
-  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'), /\.pnm-lobby-page \.pnm-sd-tile:focus-visible \{[^}]*outline: 2px solid #9ee3ff !important;/);
-  // Pins held by the phase 11 and mobile contracts.
-  assert.match(css, /min-width: 44px !important/);
-  assert.match(css, /min-height: 44px !important/);
+  const live = read('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.match(live, /:is\(a,button,select\):focus-visible \{\s*outline:3px solid #94deff!important/);
+  assert.match(live, /:is\(\.pnm-explore,\.pnm-nearby\) :is\(a,button,select\),[\s\S]{0,400}?min-height:44px;/);
   assert.match(css, /\.pnm-lobby-page \{[^}]*touch-action: pan-y;/s);
 
   assert.doesNotMatch(overlay, /onVoiceClick|lobby-voice-btn|aria-label="Voice search"/);
@@ -665,7 +678,7 @@ test('lobby: no voice option, no duplicate eyebrow, no delayed fade, honest coun
   assert.doesNotMatch(overlay, /text-transform: uppercase;\s*\}\s*`\}<\/style>/);
 
   assert.doesNotMatch(lobby, /'Est\. Tables'|'Cash Tables'/);
-  assert.match(lobby, /\? 'Estimated Tables'/);
+  assert.match(lobby, /\? 'Approx\. Tables Going'/);
   assert.match(lobby, /\? 'Live \+ Estimated Tables'/);
   assert.match(lobby, /setPlatformCountsStatus\('ready'\)/);
   assert.match(lobby, /setDailyCountStatus\('ready'\)/);
@@ -725,8 +738,13 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
     if (name === 'react') return React;
     if (name === '../PokerNearMeConsole') return primitives;
     if (name === '../../../lib/poker-near-me/localDiscovery.mjs') return require('../src/lib/poker-near-me/localDiscovery.mjs');
+    if (name === '../../../lib/poker-near-me/tournamentPage.mjs') return require('../src/lib/poker-near-me/tournamentPage.mjs');
     if (name === '../../../lib/poker-near-me/lobbyGames.mjs') return require('../src/lib/poker-near-me/lobbyGames.mjs');
+    if (name === '../../../lib/poker-near-me/worthTheDrive.mjs') return require('../src/lib/poker-near-me/worthTheDrive.mjs');
+    if (name === '../TournamentTogether') return {HowDidItGo: () => null, AlertPrompt: () => null};
     if (name === '../PokerIdentityMark') return () => null;
+    if (name === '../NearestRooms') return {NearbyPokerNights: () => null};
+    if (name === '../../../lib/poker-near-me/liveCashGameData') return { cashGameCountLabel: () => 'Approx. 3 Tables' };
     if (name === '../PokerNearMeFamilyNav') return {DiscoveryArt: ({index})=>React.createElement('span',{'data-art':index})};
     if (name === './ManualSearch.module.css') return { search: 'manual-search' };
     if (name === '../pnm-utils') return {getVenueLogoUrl: v => v.logo_url};

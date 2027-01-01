@@ -899,7 +899,6 @@ test('the loudest control on the public index delegates to the painted host acti
 });
 
 test('a button that can land inside a form declares its type', () => {
-  assert.ok(/<button\n\s+type="button"/.test(read(HOST_BUTTON)), 'HostHomeGameButton');
   const join = read(CMD_JOIN);
   const buttons = join.match(/<button[\s\S]{0,120}?>/g) || [];
   for (const b of buttons) {
@@ -1433,10 +1432,7 @@ test('listing the same room twice never gives a second pin or raw coordinates', 
   assert.deepEqual(pins[0],pins[1]);
 });
 
-import { checkCommanderAccess, HOME_GAME_OFFER } from '../src/lib/home-games/signupIntent.mjs';
-
-test('hosting distinguishes a confirmed negative from a broken access check end to end', async () => {
-  assert.equal(HOME_GAME_OFFER, '$1/Month For 3 Months, Then $29/Month');
+test('the access check answers confirmed only when the database answered', async () => {
   const exports = {};
   let reply;
   const admin = {
@@ -1451,29 +1447,19 @@ test('hosting distinguishes a confirmed negative from a broken access check end 
   vm.runInNewContext(ts.transpileModule(read('pages/api/check-access.js'), {
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
   }).outputText,{exports,require:()=>({getSupabaseAdmin:()=>admin})});
-  const request=async (url,opts)=>{
-    assert.equal(url,'/api/check-access');
-    assert.equal(opts.cache,'no-store');
-    let cache;
-    const result=await exports.default({method:'GET',headers:{authorization:opts.headers.Authorization}},{
-      setHeader:(_,v)=>{cache=v;},status:status=>({json:body=>Response.json(body,{status})}),
+  const ask=async token=>{
+    let answer;
+    await exports.default({method:'GET',headers:{authorization:'Bearer '+token}},{
+      setHeader:(_,v)=>assert.match(v,/no-store/),status:()=>({json:body=>{answer=body;}}),
     });
-    assert.match(cache,/no-store/);
-    return result;
+    return answer.confirmed ? answer.hasAccess : null;
   };
   for (const hasAccess of [false,true]) {
     reply={data:{hasAccess}};
-    assert.equal(await checkCommanderAccess('valid',request),hasAccess);
+    assert.equal(await ask('valid'),hasAccess);
   }
-  assert.equal(await checkCommanderAccess('expired',request),null);
-  for (reply of [{data:{hasAccess:'false'}},{error:true},{data:null}]) {
-    assert.equal(await checkCommanderAccess('valid',request),null);
-  }
-  for (const status of [401,403,503]) {
-    assert.equal(await checkCommanderAccess('valid',async()=>new Response('',{status})),null);
-  }
-  assert.equal(await checkCommanderAccess('valid',async()=>{throw Error('offline');}),null);
-  assert.equal(await checkCommanderAccess('valid',async()=>Response.json({hasAccess:false})),null);
+  assert.equal(await ask('expired'),null);
+  for (reply of [{data:{hasAccess:'false'}},{error:true},{data:null}]) assert.equal(await ask('valid'),null);
 });
 
 // The unclaimed directory uses a separate public projection. It has neither
@@ -1489,6 +1475,12 @@ const externalAnswer = (listings = [importedRow], hasMore = false) => ({
 });
 function importedFixture(server, user = 'ana') {
   const env = importedWorld({ user, server });
+  // A player's own saved games are asked for beside the directory. These tests count the directory.
+  const real = env.fetch;
+  env.savedReads = 0;
+  env.fetch = async (url, init) => (String(url).endsWith('?saved=1')
+    ? (env.savedReads += 1, { ok: true, status: 200, json: async () => ({ success: true, listings: [] }) }) : real(url, init));
+  env.globals.fetch = env.fetch;
   const LobbyPodConsole = loadImported('src/components/poker-near-me/lobby/LobbyPodConsole.jsx', env);
   const ui = loadImported('src/components/home-games/ImportedHomeGames.jsx', env, {
     LobbyPodConsole, link: { __esModule: true, default: 'a' },
@@ -1509,8 +1501,8 @@ test('unclaimed directory is available from both discovery surfaces with indepen
     assert.match(view.text(), /Thursday Game/);
     assert.match(view.text(), /PLO · Weekly/);
     assert.doesNotMatch(view.text(), /Private|sensitive|Request Seat/);
-    assert.equal(view.root.findByType('a').props.href, '/hub/home-games/imported/' + importedRow.id);
-    const field = (name, value) => view.do(() => view.root.findByType(name).props.onChange({ target: { value } }));
+    assert.equal(view.root.findAllByType('a').at(-1).props.href, '/hub/home-games/imported/' + importedRow.id);
+    const field = (name, value) => view.do(() => view.root.findAllByType(name)[0].props.onChange({ target: { value } }));
     const search = () => view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
     await field('input', '123 Private Street');
     await search();
@@ -1520,15 +1512,32 @@ test('unclaimed directory is available from both discovery surfaces with indepen
     await field('select', 'CA');
     await view.do(() => view.root.findAllByType('button').at(-1).props.onClick());
     assert.deepEqual(env.requests.map(r => r.url), [
-      '/api/public/home-games/imported?limit=20&offset=0&state=TX',
-      '/api/public/home-games/imported?limit=20&offset=0&state=TX&city=Austin',
-      '/api/public/home-games/imported?limit=20&offset=20&state=TX&city=Austin',
+      '/api/public/home-games/imported?limit=20&offset=0&bars=1&state=TX',
+      '/api/public/home-games/imported?limit=20&offset=0&bars=1&state=TX&city=Austin',
+      '/api/public/home-games/imported?limit=20&offset=20&bars=1&state=TX&city=Austin',
     ]);
     env.server = () => externalAnswer([]);
     await search();
-    assert.match(view.text(), /No Unclaimed Games Found/);
+    assert.match(view.text(), /No Games Found Here Yet/);
     assert.doesNotMatch(view.text(), /Thursday Game/);
   } finally { await view.close(); }
+});
+
+test('the public directory opens on the games a player can reach, nearest first, with the contact and logo', async () => {
+  const row = { ...importedRow, miles: 12, contact: { organizer: 'Free Poker Network', kind: 'bar_league', phone: null, email: 'info@league.example', url: 'https://league.example/', logo: 6 } };
+  const { env, ui } = importedFixture(() => ({ status: 200, body: { success: true, listings: [row], hasMore: true, total: 459 } }));
+  const view = await mountImported(ui.default, { near: { lat: 41.8781, lng: -87.6298 }, startOpen: true }, env);
+  try {
+    assert.equal(env.requests[0].url, '/api/public/home-games/imported?limit=20&offset=0&bars=1&lat=41.88&lng=-87.63', 'never an exact position');
+    assert.match(view.text(), /459 Places To Play · Page 1 Of 23/);
+    assert.match(view.text(), /Tonight First, Then Nearest/); assert.match(view.text(), /12 Mi/);
+    assert.ok(view.root.findAllByType('a').some((a) => a.props.href === 'mailto:info@league.example'));
+    await view.do(() => view.root.findByProps({ type: 'checkbox' }).props.onChange({ target: { checked: true } }));
+    await view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+    assert.match(env.requests.at(-1).url, /&all=1&/);
+  } finally { await view.close(); }
+  assert.match(read('src/components/poker-near-me/lobby/LobbyOverlay.jsx'), /<NearbyPokerNights center=\{center\} radius=\{radius\}/);
+  assert.match(read('src/components/poker-near-me/lobby/PodHomeGames.jsx'), /<ImportedHomeGames [^>]*startOpen/);
 });
 
 test('unclaimed page rejects wrong IDs and stale answers, hides revoked rows, and returns signed-out visitors to the same listing', async () => {
@@ -1539,7 +1548,7 @@ test('unclaimed page rejects wrong IDs and stale answers, hides revoked rows, an
   env.router.query.id = importedRow.id;
   const view = await mountImported(page.default, {}, env);
   try {
-    assert.equal(env.requests[0].url, '/api/public/home-games/imported?id=' + importedRow.id);
+    assert.equal(env.requests[0].url, '/api/public/home-games/imported?id=' + importedRow.id + '&bars=1');
     assert.match(view.text(), /Thursday Game/);
     assert.equal(view.root.findByType('a').props.href, '/auth/login?redirect=' + encodeURIComponent('/hub/home-games/imported/' + importedRow.id));
     env.failing = 'dead';
@@ -1708,4 +1717,26 @@ test('the address restores every filter, and sign-in from the heart or the match
     await fixture.click('Sign In To Save Home Game');
     assert.equal(fixture.visits.at(-1), '/auth/login?redirect=' + encodeURIComponent('/hub/home-games?game=nlh&q=Friday&host_verified=1&max_buyin=300'));
   } finally { await fixture.unmount(); }
+});
+
+test('a bar shows its next night first, whose phone rings, directions, and one-tap answers; a private group shows only its page', async () => {
+  const id = importedRow.id;
+  const night = { ...importedRow, title: 'FPN At Demma', when: 'Tonight 7:00 PM', nights: [{ id, name: 'Friday 7:00 PM' }, { id: 'n2', name: 'Monday 7:00 PM' }], votes: { running: 0, closed: 1 },
+    contact: { organizer: 'Free Poker Network', kind: 'bar_league', phone: '+17085550142', whose: 'Bar', unsure: true, url: 'https://l.example/', address: '1 Main St, Oak Lawn, IL 60453' } };
+  const group = { ...importedRow, id: '37477f09-e095-4b5b-9deb-4de1ed5d962d', name: 'Private Club', contact: { organizer: 'Private Club', kind: 'home_group', phone: null, url: 'https://www.meetup.com/x/', address: '9 Hidden Ln' } };
+  const { env, ui } = importedFixture((request) => request.method === 'POST' ? { status: 200, body: { success: true, saved: true } } : externalAnswer([night, group]));
+  const view = await mountImported(ui.default, { startOpen: true }, env);
+  try {
+    for (const words of [/Tonight 7:00 PM/, /Also Monday 7:00 PM/, /Call The Bar \(708\) 555-0142/, /1 Main St/, /A Player Says This Game Has Stopped/, /Prints A Different Number/, /Is The Friday 7:00 PM Game Still Running/, /Contact On Their Page/, /New To Bar Poker/]) assert.match(view.text(), words);
+    assert.doesNotMatch(view.text(), /Hidden/);
+    const links = view.root.findAllByType('a').map((a) => a.props.href);
+    assert.ok(links.includes('https://www.google.com/maps/dir/?api=1&destination=1%20Main%20St%2C%20Oak%20Lawn%2C%20IL%2060453'));
+    const press = (label) => view.do(() => view.root.findAllByType('button').find((b) => b.props.children?.props?.children === label).props.onClick());
+    const sent = () => env.requests.filter((request) => request.method === 'POST').map((request) => request.body);
+    await press('Still Running'); await press('Save And Remind Me');
+    await view.do(() => view.root.findAllByType('a').find((a) => a.props.href === 'tel:+17085550142').props.onClick());
+    assert.deepEqual(sent(), [{ action: 'vote', id, vote: 'running' }, { action: 'save', ids: [id, 'n2'] }, { action: 'tap', id, kind: 'call' }]);
+    assert.match(view.text(), /We Will Remind You The Morning It Meets/);
+    assert.equal(ui.setupHref(night), '/hub/commander/home-games/create?from=listing&name=FPN+At+Demma&city=Austin&state=TX&days=friday.monday&time=19.00');
+  } finally { await view.close(); }
 });

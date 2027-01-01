@@ -213,18 +213,18 @@ test('the host can review one pasted game and apply selected settings without sa
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
   await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
   await page.getByPlaceholder('Friday Night Poker Club').fill('Fixture Host');
-  await page.getByRole('button', { name: called('Import My Game') }).click();
-  const input = page.getByLabel('Paste Your Game Invite');
+  await page.getByRole('button', { name: called('Paste Your Ad Or Import A File') }).click();
+  const input = page.getByLabel('Paste Your Ad');
   const review = page.getByRole('button', { name: called('Review Details') });
   await input.fill('PLO 234 W 2nd Ave');
   await review.click();
-  await expect(page.getByText(/Remove Street Addresses/)).toBeVisible();
+  await expect(page.getByText(/Left Out Of Your Listing: Address Wording/)).toBeVisible();
   await input.fill('Every Sunday at 8 PM $2/$4 PLO 8-max. Private marker XYZ314.');
   await review.click();
   const apply = page.getByRole('button', { name: called('Use Selected Settings') });
-  await expect(apply).toBeDisabled();
-  await expect(page.getByRole('checkbox', { name: /Game.*PLO/ })).not.toBeChecked();
-  await page.getByRole('checkbox', { name: /Player Limit.*8/ }).check();
+  // What the ad says starts checked. The host keeps only the player limit.
+  for (const name of [/^Game.*PLO/, /^Blinds/, /^Every Sunday/, /^Start Time/, /^Description/]) await page.getByRole('checkbox', { name }).uncheck();
+  await expect(page.getByRole('checkbox', { name: /Player Limit.*8/ })).toBeChecked();
   await noSidewaysScroll(page, 'review imported game');
   await usable(apply, 'apply imported game');
   await apply.click();
@@ -241,7 +241,7 @@ test('the host can review one pasted game and apply selected settings without sa
 test('host calendar import clears prior selections and proposes only the chosen event', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
   await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
-  await page.getByRole('button', { name: called('Import My Game') }).click();
+  await page.getByRole('button', { name: called('Paste Your Ad Or Import A File') }).click();
   const picker = page.getByLabel('Flyer, Calendar Or List File');
   await picker.setInputFiles({ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
   await expect(page.getByText(/^Choose A JPG/)).toBeVisible();
@@ -271,7 +271,7 @@ test('host calendar import clears prior selections and proposes only the chosen 
 test('host list import proposes one game and Undo puts the earlier setup back', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
   await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
-  await page.getByRole('button', { name: called('Import My Game') }).click();
+  await page.getByRole('button', { name: called('Paste Your Ad Or Import A File') }).click();
   await page.getByLabel('Flyer, Calendar Or List File').setInputFiles({ name: 'games.csv', mimeType: 'text/csv',
     buffer: Buffer.from('Game,Stakes,Max Players\nPLO,$2/$4,8\n') });
   await page.getByLabel('Choose One Game From The List').selectOption('0');
@@ -320,6 +320,18 @@ test('a game name typed before the page finishes loading is kept', async ({ brow
   await expect(name).toHaveValue('Typed On A Slow Phone');
   await page.getByRole('button', { name: called('Continue') }).click();
   await expect(page.getByText('Step 2 Of 6 · Describe', { exact: true })).toBeVisible();
+});
+
+test('a visitor with no account is asked for a free one before the form, and comes back to it', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, null, '/hub/commander/home-games/create?city=Austin');
+  const back = encodeURIComponent('/hub/commander/home-games/create?city=Austin');
+  for (const [name, path] of [['Create Free Account', 'signup'], ['Sign In', 'login']]) {
+    const link = page.locator('main').getByRole('link', { name, exact: true });
+    await usable(link, name);
+    await expect(link).toHaveAttribute('href', `/auth/${path}?redirect=${back}`);
+  }
+  await expect(page.getByPlaceholder('Friday Night Poker Club')).toHaveCount(0);
+  await noSidewaysScroll(page, 'the free account step');
 });
 
 test('signing in keeps what the host typed, and signing out clears it', async ({ browser, baseURL }) => {

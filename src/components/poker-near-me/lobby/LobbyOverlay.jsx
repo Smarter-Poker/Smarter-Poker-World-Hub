@@ -1,8 +1,13 @@
+import { tournamentPagePath } from '../../../lib/poker-near-me/tournamentPage.mjs';
 import styles from './ManualSearch.module.css';
 import React from 'react';
 import { localRows, milesFrom } from '../../../lib/poker-near-me/localDiscovery.mjs';
-import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritizeCash, cashPicks, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
+import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritizeCash, cashPicks, playingToday, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
+import { bestEntry } from '../../../lib/poker-near-me/worthTheDrive.mjs';
 import PokerIdentityMark from '../PokerIdentityMark';
+import { NearbyPokerNights } from '../NearestRooms';
+import { AlertPrompt, HowDidItGo } from '../TournamentTogether';
+import { cashGameCountLabel } from '../../../lib/poker-near-me/liveCashGameData';
 import { DiscoveryArt } from '../PokerNearMeFamilyNav';
 import { getVenueLogoUrl } from '../pnm-utils';
 
@@ -94,8 +99,19 @@ export default function LobbyOverlay({
   const eligible = nearby.filter(room=>eligibleRoom(room,choices,favorites,now));
   const cash = prioritizeCash(cashPicks(eligible, searchQuery, now, choices.game), choices.live);
   const matchingRooms = new Set(cash.map(item=>item.room));
-  const starts = React.useMemo(() => upcomingPicks(events, searchQuery, now), [events, searchQuery, now]);
-  const picks = starts.filter(entry=>eligibleTournament(entry,choices,favorites,now));
+  const tonight = React.useMemo(() => playingToday(events, searchQuery, now), [events, searchQuery, now]);
+  // Today's, soonest to close first, and then the days after it.
+  const starts = React.useMemo(() => {
+    const today = new Set(tonight.map(({row}) => row));
+    return [...tonight, ...upcomingPicks(events, searchQuery, now).filter(({row}) => !today.has(row))];
+  }, [events, searchQuery, now, tonight]);
+  // The rooms a player saved come first, with tonight's next start at each.
+  const mine = nearby.filter(room => favorites?.['venue-'+room.id]).slice(0,2);
+  const evening = new Date(now).getHours() >= 15;
+  const soonest = starts.filter(entry=>eligibleTournament(entry,choices,favorites,now));
+  // A player sent here from a club lobby sees the best nearby tournament of the day first.
+  const best = center ? bestEntry(soonest.filter(({row}) => tonight.some(item => item.row === row)), center, new Date(now)) : null;
+  const picks = best ? [best.entry, ...soonest.filter(entry => entry !== best.entry)] : soonest;
   const expandTo = [10,25,50,100,150].find(value => value > Number(radius));
   const venues = eligible.filter(room=>(!choices.live && choices.game==='ALL') || matchingRooms.has(room)).filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const shortcuts = [['livegames','Cash',0],['calendar','Tournaments',1],['nearme','Venues',2]];
@@ -156,27 +172,40 @@ export default function LobbyOverlay({
         Use GPS Or Choose A City Above
       </button> : <>
         {previewAt && <p role="status" className={styles.preview}>Saved Listings · {new Date(previewAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} · {roomsError || status === 'error' ? 'Offline Copy' : 'Refreshing'}</p>}
+        <HowDidItGo/>
+        {mine.length>0 && <div data-testid="my-rooms"><h2>Your Rooms <a href="/hub/poker-near-me/saved">All Saved</a></h2>
+          {mine.map(room => {
+            const next = tonight.find(({row}) => String(row.venue_id) === String(room.id));
+            return <a className="pnm-pick pnm-game" key={room.id} href={venueLink(room)}>
+              <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={44}/>
+              <span><strong>{room.name}</strong>{next ? `${next.row.start_time}${next.row.buy_in ? ' \u00b7 $'+next.row.buy_in : ''} Tournament Today` : 'No More Tournaments Today'}</span>
+              <span className="pnm-facts"><b>{distance(room)}</b>{cashGameCountLabel(room.live_data)}</span>
+            </a>;
+          })}</div>}
         <h2>Cash Games <a href="/hub/poker-near-me/live-games">All Cash</a></h2>
         {cash.slice(0,moreCash ? 20 : 2).map(({room, labels, status: report}) =>
           <a className="pnm-pick pnm-game" key={room.id} href={venueLink(room)}>
             <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={44}/>
             <span><strong>{labels.slice(0,2).join(' · ')}</strong>{room.name}</span>
             <span className="pnm-facts"><b>{distance(room)}</b>{report}
-              {report !== 'Listed' && <small style={{display:"block"}}>{Math.max(0,Math.floor((now-Date.parse(room.live_data.last_activity_updated || room.live_data.last_updated))/60000))} Min Ago</small>}</span>
+              {report !== 'Listed' && !room.live_data.is_simulated && <small style={{display:"block"}}>{Math.max(0,Math.floor((now-Date.parse(room.live_data.last_activity_updated || room.live_data.last_updated))/60000))} Min Ago</small>}</span>
           </a>)}
         {cash.length>2 && <button className={styles.more} type="button" aria-expanded={moreCash} onClick={()=>setMoreCash(!moreCash)}>{moreCash ? 'Show Fewer Cash Games' : 'See More Cash Games'}</button>}
         {(!cash.length || roomsError) && <p role="status">{roomsLoading ? 'Checking Nearby Rooms…' : roomsError ? 'Cash Listings Unavailable' : choices.live ? 'No Confirmed Live Cash Games Within '+radius+' Mi. Turn Off Live Only To Include Listed Games.' : 'No Matching Cash Listings Within '+radius+' Mi'}</p>}
-        <h2>Next Tournaments <a href="/hub/events-calendar">Calendar</a></h2>
-        {picks.slice(0,moreStarts ? 20 : 3).map(({row, date, time, at}) =>
+        <h2>{!tonight.some(({row}) => picks[0]?.row === row) ? 'Next Tournaments' : evening ? 'Playing Tonight' : 'Playing Today'} <a href="/hub/events-calendar">Calendar</a></h2>
+        {picks.slice(0,moreStarts ? 20 : 3).map(({row, date, time, at, actBy = at, closes}) =>
           <a key={row.id || [row.venue_id,date,time,row.tournament_name].join('-')} className="pnm-pick pnm-game"
-            href={row.venue_id && !row.is_home_game ? '/hub/venues/'+encodeURIComponent(row.venue_slug || row.venue_id) : '/hub/events-calendar'}>
+            href={tournamentPagePath(row.id) && !row.is_home_game ? tournamentPagePath(row.id) : row.venue_id && !row.is_home_game ? '/hub/venues/'+encodeURIComponent(row.venue_slug || row.venue_id) : '/hub/events-calendar'}>
             <PokerIdentityMark src={getVenueLogoUrl(row)} name={row.venue_name} size={44}/>
             <span><strong>{Number(row.buy_in) > 0 && !String(row.tournament_name || '').includes('$'+row.buy_in) ? '$'+row.buy_in+' ' : ''}{row.tournament_name || row.game_type || 'Tournament'}</strong>
               {row.venue_name} · {distance(row)}
-              {choices.lead>0 && <small className={styles.deadline}>Leave In {Math.floor((at-now)/60000)-choices.lead} Min</small>}</span>
-            <span className="pnm-facts"><b>{time}</b>{at-now <= 7200000 ? 'In ' + Math.ceil((at-now)/60000) + ' Min' : date}</span>
+              {row === best?.entry.row && <small className={styles.best} data-testid="best-nearby">Best {evening ? 'Tonight' : 'Today'} · ${Number(row.guaranteed).toLocaleString('en-US')} Guaranteed</small>}
+              {choices.lead>0 && <small className={styles.deadline}>Leave In {Math.floor((actBy-now)/60000)-choices.lead} Min</small>}</span>
+            <span className="pnm-facts"><b>{time}</b>{closes ? 'Late Reg To ' + closes : at-now <= 7200000 ? 'In ' + Math.ceil((at-now)/60000) + ' Min' : date}</span>
           </a>)}
         {picks.length>3 && <button className={styles.more} type="button" aria-expanded={moreStarts} onClick={()=>setMoreStarts(!moreStarts)}>{moreStarts ? 'Show Fewer Starts' : 'See More Starts'}</button>}
+        {tonight.length>0 && <a className={styles.more} href={'/hub/daily-tournaments?tonight=1&distance='+radius}>All {tonight.length} You Can Still Enter {evening ? 'Tonight' : 'Today'}</a>}
+        {status === 'ready' && <AlertPrompt/>}
         {(!picks.length || status === 'error') && <p role="status">{status === 'loading' ? 'Checking Today’s Schedule…' : status === 'error' ? 'Schedule Unavailable' : 'No Upcoming Tournaments Within '+radius+' Mi'}</p>}
         {active>0 && (!picks.length || !cash.length) && !expanded && <button className={styles.more} type="button" onClick={()=>setChoices(defaultLobbyChoices)}>Clear Game Filters</button>}
         {expandTo && !roomsError && !roomsLoading && status === 'ready' && (!cash.length || !picks.length) &&
@@ -184,6 +213,7 @@ export default function LobbyOverlay({
             Expand Search To {expandTo} Mi
           </button>}
         {(roomsError || status === 'error') && <button type="button" onClick={onRetry}>Retry Listings</button>}
+        <NearbyPokerNights center={center} radius={radius}/>
         <h2>Closest Venues <a href="/hub/poker-near-me/map" data-tutorial="map"><DiscoveryArt index={5}/> Map</a></h2>
         {venues.slice(0,4).map(room => <a key={room.id} className="pnm-pick" href={venueLink(room)}>
           <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={48}/>

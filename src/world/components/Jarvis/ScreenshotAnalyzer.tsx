@@ -79,7 +79,7 @@ export function ScreenshotAnalyzer({ onAnalysis, onClose }: ScreenshotAnalyzerPr
         <div
             style={{
                 background: 'rgba(20, 10, 40, 0.98)',
-                border: '1px solid rgba(255, 215, 0, 0.3)',
+                border: '1px solid rgba(134, 218, 255, 0.3)',
                 borderRadius: '12px',
                 padding: '16px',
                 maxWidth: '400px',
@@ -96,7 +96,7 @@ export function ScreenshotAnalyzer({ onAnalysis, onClose }: ScreenshotAnalyzerPr
             }}>
                 <h4 style={{
                     margin: 0,
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '14px',
                     fontWeight: 600
                 }}>
@@ -108,7 +108,7 @@ export function ScreenshotAnalyzer({ onAnalysis, onClose }: ScreenshotAnalyzerPr
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: 'rgba(255, 215, 0, 0.6)',
+                            color: 'rgba(134, 218, 255, 0.6)',
                             fontSize: '18px',
                             cursor: 'pointer'
                         }}
@@ -125,12 +125,12 @@ export function ScreenshotAnalyzer({ onAnalysis, onClose }: ScreenshotAnalyzerPr
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
                 style={{
-                    border: `2px dashed ${dragOver ? '#FFD700' : 'rgba(255, 215, 0, 0.3)'}`,
+                    border: `2px dashed ${dragOver ? '#86daff' : 'rgba(134, 218, 255, 0.3)'}`,
                     borderRadius: '8px',
                     padding: '24px',
                     textAlign: 'center',
                     cursor: 'pointer',
-                    background: dragOver ? 'rgba(255, 215, 0, 0.1)' : 'rgba(0, 0, 0, 0.2)',
+                    background: dragOver ? 'rgba(134, 218, 255, 0.1)' : 'rgba(0, 0, 0, 0.2)',
                     transition: 'all 0.2s ease',
                     marginBottom: '12px'
                 }}
@@ -154,7 +154,7 @@ export function ScreenshotAnalyzer({ onAnalysis, onClose }: ScreenshotAnalyzerPr
                             fontSize: '13px'
                         }}>
                             Drop Screenshot Here, Click To Upload,<br />
-                            Or <strong style={{ color: '#FFD700' }}>Ctrl+V</strong> To Paste
+                            Or <strong style={{ color: '#86daff' }}>Ctrl+V</strong> To Paste
                         </p>
                     </>
                 )}
@@ -175,7 +175,7 @@ export function ScreenshotAnalyzer({ onAnalysis, onClose }: ScreenshotAnalyzerPr
                 marginBottom: '12px',
                 lineHeight: 1.5
             }}>
-                <strong style={{ color: '#FFD700' }}>💡 Tips:</strong>
+                <strong style={{ color: '#86daff' }}>💡 Tips:</strong>
                 <ul style={{ margin: '4px 0 0 0', paddingLeft: '16px' }}>
                     <li>Works With PokerStars, GGPoker, ACR, Etc.</li>
                     <li>Include Visible Hole Cards And Board</li>
@@ -208,8 +208,8 @@ export function ScreenshotAnalyzer({ onAnalysis, onClose }: ScreenshotAnalyzerPr
                         flex: 1,
                         padding: '10px 16px',
                         background: image && !isAnalyzing
-                            ? 'linear-gradient(135deg, #FFD700, #FFA500)'
-                            : 'rgba(255, 215, 0, 0.2)',
+                            ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
+                            : 'rgba(134, 218, 255, 0.2)',
                         border: 'none',
                         borderRadius: '6px',
                         color: image && !isAnalyzing ? '#000' : 'rgba(255, 255, 255, 0.3)',

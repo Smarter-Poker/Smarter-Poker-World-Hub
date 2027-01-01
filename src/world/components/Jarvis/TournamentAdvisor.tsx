@@ -22,7 +22,7 @@ interface TournamentAdvisorProps {
 const PHASE_INFO = {
     'early': { label: 'Early Stage', color: '#4CAF50', strategy: 'Play solid, build stack' },
     'middle': { label: 'Middle Stage', color: '#2196F3', strategy: 'Accumulate chips, attack weakness' },
-    'bubble': { label: 'Bubble', color: '#FF9800', strategy: 'ICM pressure, exploit tight players' },
+    'bubble': { label: 'Bubble', color: '#86daff', strategy: 'ICM pressure, exploit tight players' },
     'itm': { label: 'In The Money', color: '#8BC34A', strategy: 'Laddering vs chip accumulation' },
     'final-table': { label: 'Final Table', color: '#9C27B0', strategy: 'ICM + exploitation' },
     'heads-up': { label: 'Heads Up', color: '#f44336', strategy: 'Max aggression, adjust to villain' }
@@ -52,7 +52,7 @@ export function TournamentAdvisor({ onAskJarvis, onClose }: TournamentAdvisorPro
     const getStackStatus = () => {
         if (mRatio >= 20) return { label: 'Deep', color: '#4CAF50' };
         if (mRatio >= 10) return { label: 'Healthy', color: '#8BC34A' };
-        if (mRatio >= 6) return { label: 'Short', color: '#FF9800' };
+        if (mRatio >= 6) return { label: 'Short', color: '#86daff' };
         return { label: 'Critical', color: '#f44336' };
     };
     const stackStatus = getStackStatus();
@@ -86,7 +86,7 @@ What hands should I shove from each position? Give me a quick chart.`;
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '350px',
@@ -101,7 +101,7 @@ What hands should I shove from each position? Give me a quick chart.`;
             }}>
                 <h4 style={{
                     margin: 0,
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '14px',
                     fontWeight: 600
                 }}>
@@ -110,14 +110,14 @@ What hands should I shove from each position? Give me a quick chart.`;
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
 
             {/* Phase Selector */}
             <div style={{ marginBottom: '12px' }}>
-                <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)' }}>
+                <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)' }}>
                     Tournament Phase:
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
@@ -159,7 +159,7 @@ What hands should I shove from each position? Give me a quick chart.`;
                 marginBottom: '12px'
             }}>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Your Stack</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Your Stack</label>
                     <input
                         type="number"
                         value={state.yourStack}
@@ -168,7 +168,7 @@ What hands should I shove from each position? Give me a quick chart.`;
                             width: '100%',
                             padding: '6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
                             color: '#fff',
                             fontSize: '12px'
@@ -176,7 +176,7 @@ What hands should I shove from each position? Give me a quick chart.`;
                     />
                 </div>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Avg Stack</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Avg Stack</label>
                     <input
                         type="number"
                         value={state.avgStack}
@@ -185,7 +185,7 @@ What hands should I shove from each position? Give me a quick chart.`;
                             width: '100%',
                             padding: '6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
                             color: '#fff',
                             fontSize: '12px'
@@ -193,7 +193,7 @@ What hands should I shove from each position? Give me a quick chart.`;
                     />
                 </div>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Blinds</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Blinds</label>
                     <input
                         value={state.blinds}
                         onChange={e => setState(s => ({ ...s, blinds: e.target.value }))}
@@ -202,7 +202,7 @@ What hands should I shove from each position? Give me a quick chart.`;
                             width: '100%',
                             padding: '6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
                             color: '#fff',
                             fontSize: '12px'
@@ -210,7 +210,7 @@ What hands should I shove from each position? Give me a quick chart.`;
                     />
                 </div>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Players Left</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Players Left</label>
                     <input
                         type="number"
                         value={state.playersLeft}
@@ -219,7 +219,7 @@ What hands should I shove from each position? Give me a quick chart.`;
                             width: '100%',
                             padding: '6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
                             color: '#fff',
                             fontSize: '12px'
@@ -249,7 +249,7 @@ What hands should I shove from each position? Give me a quick chart.`;
                         </div>
                     </div>
                     <div>
-                        <div style={{ fontSize: '18px', fontWeight: 700, color: '#FFD700' }}>
+                        <div style={{ fontSize: '18px', fontWeight: 700, color: '#86daff' }}>
                             {bigBlinds}
                         </div>
                         <div style={{ fontSize: '9px', color: 'rgba(255, 255, 255, 0.6)' }}>
@@ -281,7 +281,7 @@ What hands should I shove from each position? Give me a quick chart.`;
                     style={{
                         flex: 1,
                         padding: '10px',
-                        background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                        background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                         border: 'none',
                         borderRadius: '8px',
                         color: '#000',
@@ -297,10 +297,10 @@ What hands should I shove from each position? Give me a quick chart.`;
                     style={{
                         flex: 1,
                         padding: '10px',
-                        background: 'rgba(255, 215, 0, 0.2)',
-                        border: '1px solid rgba(255, 215, 0, 0.4)',
+                        background: 'rgba(134, 218, 255, 0.2)',
+                        border: '1px solid rgba(134, 218, 255, 0.4)',
                         borderRadius: '8px',
-                        color: '#FFD700',
+                        color: '#86daff',
                         fontSize: '11px',
                         fontWeight: 600,
                         cursor: 'pointer'

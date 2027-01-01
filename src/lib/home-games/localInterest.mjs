@@ -38,7 +38,8 @@ export function cleanCity(value) {
   return /^\p{L}[\p{L} .'-]{0,59}$/u.test(city) && !/^local area$/i.test(city) ? city : '';
 }
 const cityKey = value => cleanCity(value).toLowerCase().replace(/[.']/g, '').replace(/-/g, ' ').replace(/^st /, 'saint ');
-const cityLabel = value => (value === value.toLowerCase() || value === value.toUpperCase()
+/** A city as written, in title case when it was typed all in one case. */
+export const cityLabel = value => (value === value.toLowerCase() || value === value.toUpperCase()
   ? value.toLowerCase().replace(/(^|[ '-])\p{L}/gu, c => c.toUpperCase()) : value);
 
 function gameValue(value) {
@@ -103,6 +104,27 @@ export function aggregateInterest(rows, { city = '' } = {}) {
     .slice(0, GROUP_LIMIT);
 }
 
+/**
+ * How many different players near one city are looking for any game: 0 unless it
+ * is enough of them. When the groups above are shown beside it, a remainder of
+ * one or two players could be worked out by subtraction, so it is left off.
+ */
+export function countPlayers(rows, city) {
+  const only = cityKey(city);
+  const groups = new Map();
+  for (const row of only ? rows || [] : []) {
+    const request = row?.user_id && normalizeRequest(row);
+    if (!request || cityKey(request.city) !== only) continue;
+    const key = requestKey(request);
+    groups.set(key, (groups.get(key) || new Set()).add(row.user_id));
+  }
+  const everyone = new Set([...groups.values()].flatMap(players => [...players]));
+  const shown = new Set([...groups.values()].filter(players => players.size >= INTEREST_MIN_PLAYERS).flatMap(players => [...players]));
+  const others = everyone.size - shown.size;
+  const count = others && others < INTEREST_MIN_PLAYERS ? shown.size : everyone.size;
+  return count >= INTEREST_MIN_PLAYERS ? count : 0;
+}
+
 /** Open requests of the last 30 days, in one state or everywhere. A failed or incomplete read throws: it is never "no interest". */
 async function readRequests(db, now, state = '') {
   const name = US_STATES_BY_CODE[state];
@@ -125,9 +147,10 @@ async function readRequests(db, now, state = '') {
   throw new Error('Local Interest Read Incomplete');
 }
 
-/** One state's groups of enough players, for the public. */
+/** One state's groups of enough players, and with a city how many players in all, for the public. */
 export async function readLocalInterest(db, { state, city = '' }, now = Date.now()) {
-  return aggregateInterest(await readRequests(db, now, state), { city });
+  const rows = await readRequests(db, now, state);
+  return { groups: aggregateInterest(rows, { city }), players: countPlayers(rows, city) };
 }
 
 /**
@@ -152,13 +175,19 @@ export async function readDemand(db, now = Date.now()) {
 }
 
 /** The one client read of the public endpoint. Throws unless the server confirmed an answer. */
-export async function fetchInterest({ state, city = '' }, options = {}) {
+async function readInterest({ state, city = '' }, options = {}) {
   const params = new URLSearchParams({ state });
   if (city) params.set('city', city);
   const reply = await fetch('/api/public/home-games/interest?' + params, options);
   const body = await reply.json();
   if (!reply.ok || body?.success !== true || !Array.isArray(body.groups)) throw new Error('Local Interest Unavailable');
-  return body.groups;
+  return body;
+}
+export const fetchInterest = async (area, options) => (await readInterest(area, options)).groups;
+/** Players near one city looking for a game: 0 unless there are enough to say so. */
+export async function fetchPlayerCount(area, options) {
+  const { players } = await readInterest(area, options);
+  return Number.isInteger(players) && players >= INTEREST_MIN_PLAYERS ? players : 0;
 }
 
 /** "5 Players Near Austin Want $1/$2 NLH On Fridays" */
@@ -220,9 +249,21 @@ function ownPrefill(params, stakesOptions) {
     ? { stakes } : { stakes: 'Custom', custom_stakes: stakes }), ...numbers };
   return Object.keys(fields).length ? fields : null;
 }
+const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+/** What a claimed public listing already says: its name, town, nights and start time. */
+function listingPrefill(params) {
+  const name = (params.get('name') || '').trim();
+  const city = (params.get('city') || '').trim();
+  const state = params.get('state') || '';
+  const days = (params.get('days') || '').split('.').filter(day => WEEK.includes(day));
+  const [, hour, minute] = /^([01]\d|2[0-3])\.([0-5]\d)$/.exec(params.get('time') || '') || [];
+  if (name.length < 3 || name.length > 80 || !/^[\p{L}][\p{L} .’'-]{0,59}$/u.test(city) || !/^[A-Z]{2}$/.test(state) || /[<>@]|https?:/i.test(name)) return null;
+  return { name, city, state, ...(days.length && { recurring: true, schedule_days: [...new Set(days)] }), ...(hour && { start_time: hour + ':' + minute }) };
+}
 /** The wizard fields such a link fills in, or null for any other address. `stakesOptions` are the wizard's own buttons. */
 export function hostPrefill(search, stakesOptions) {
   const params = new URLSearchParams(search);
+  if (params.get('from') === 'listing') return listingPrefill(params);
   if (params.get('from') === 'my_games') return ownPrefill(params, stakesOptions);
   const asked = params.get('from') === 'local_interest'
     && normalizeRequest(Object.fromEntries(FIELDS.map(field => [field, params.get(field)])));

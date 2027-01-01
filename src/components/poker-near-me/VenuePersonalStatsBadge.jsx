@@ -9,7 +9,8 @@ import { extractVenueAmenities, buildWebcalFeedUrl } from '../../lib/poker-near-
  *  - Signed-in player's personal Bankroll Manager record at this room (when available)
  *  - Quick Compare, Live Calendar Feed (webcal://), and Customizable Embed Schedule Widget
  */
-export default function VenuePersonalStatsBadge({ venue }) {
+export default function VenuePersonalStatsBadge({ venue, part = 'facts' }) {
+  const tools = part === 'tools';
   const [summary, setSummary] = useState(null);
   const [embedCopied, setEmbedCopied] = useState(false);
   const [showEmbedCustomizer, setShowEmbedCustomizer] = useState(false);
@@ -27,7 +28,7 @@ export default function VenuePersonalStatsBadge({ venue }) {
 
   useEffect(() => {
     setSummary(null);
-    if (!venueId || !/^\d+$/.test(String(venueId).trim())) return;
+    if (tools || !venueId || !/^\d+$/.test(String(venueId).trim())) return;
     const token = typeof getAccessToken === 'function' ? getAccessToken() : null;
     if (!token) return;
     let cancelled = false;
@@ -40,7 +41,7 @@ export default function VenuePersonalStatsBadge({ venue }) {
       })
       .catch(() => { /* optional auth badge */ });
     return () => { cancelled = true; };
-  }, [venueId]);
+  }, [venueId, tools]);
 
   useEffect(() => () => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -88,7 +89,7 @@ export default function VenuePersonalStatsBadge({ venue }) {
     }
   };
 
-  if (!venueId) return null;
+  if (!venueId || (!tools && !amenities.length && !summary?.hasHistory)) return null;
 
   const isPositive = summary && Number(summary.totalNet) >= 0;
   const formattedNet = summary
@@ -97,7 +98,7 @@ export default function VenuePersonalStatsBadge({ venue }) {
 
   return (
     <div className="pnm-venue-intel-strip">
-      {amenities.length > 0 && (
+      {!tools && amenities.length > 0 && (
         <div className="pnm-amenity-row" aria-label="Room Features">
           {amenities.map((chip) => (
             <span
@@ -110,8 +111,8 @@ export default function VenuePersonalStatsBadge({ venue }) {
         </div>
       )}
 
-      <div className="pnm-intel-actions-row">
-        {summary?.hasHistory && (
+      {(tools || summary?.hasHistory) && <div className="pnm-intel-actions-row">
+        {!tools && summary?.hasHistory && (
           <Link
             href={`/hub/bankroll-manager?view=log-session&category=cash&venue_name=${encodeURIComponent(venue.name || '')}${venueId ? `&venue_id=${encodeURIComponent(String(venueId))}` : ''}`}
             className={`pnm-personal-roi ${isPositive ? 'pnm-personal-roi-pos' : 'pnm-personal-roi-neg'}`}
@@ -120,28 +121,21 @@ export default function VenuePersonalStatsBadge({ venue }) {
           </Link>
         )}
 
-        <Link
-          href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(venueId)}`}
-          className="pnm-intel-btn"
-        >
-          Compare Room
-        </Link>
-
-        {webcalHref && (
+        {tools && webcalHref && (
           <a href={webcalHref} className="pnm-intel-btn">
             Subscribe Calendar
           </a>
         )}
 
-        <button
+        {tools && <button
           type="button"
           onClick={() => setShowEmbedCustomizer((prev) => !prev)}
           className="pnm-intel-btn"
           aria-expanded={showEmbedCustomizer}
         >
           {showEmbedCustomizer ? 'Hide Embed Builder' : 'Embed Live Widget'}
-        </button>
-      </div>
+        </button>}
+      </div>}
 
       {showEmbedCustomizer && (
         <div className="pnm-embed-builder" role="region" aria-label="Venue Embed Customizer">
@@ -218,9 +212,9 @@ export default function VenuePersonalStatsBadge({ venue }) {
           font-weight: 600;
         }
         .pnm-amenity-chip-live {
-          background: rgba(16, 185, 129, 0.16);
-          border-color: rgba(16, 185, 129, 0.45);
-          color: #6ee7b7;
+          background: rgba(56, 189, 248, 0.16);
+          border-color: rgba(56, 189, 248, 0.45);
+          color: #7dd3fc;
         }
         .pnm-intel-actions-row {
           display: flex;
@@ -239,9 +233,9 @@ export default function VenuePersonalStatsBadge({ venue }) {
           text-decoration: none;
         }
         .pnm-personal-roi-pos {
-          background: rgba(16, 185, 129, 0.16);
-          border: 1px solid rgba(16, 185, 129, 0.4);
-          color: #6ee7b7;
+          background: rgba(56, 189, 248, 0.16);
+          border: 1px solid rgba(56, 189, 248, 0.4);
+          color: #7dd3fc;
         }
         .pnm-personal-roi-neg {
           background: rgba(239, 68, 68, 0.14);

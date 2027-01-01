@@ -137,6 +137,26 @@ test('the host card appears only for an invited player and stays away once dismi
   assert.match(stuck.screen.text(), /Could Not Save That/, 'the card does not pretend');
 });
 
+test('a setup left unfinished is offered back once, and discarding it is asked for and confirmed', async () => {
+  const saved = { step: 3, saved_at: '2026-12-20T18:00:00Z', fields: { name: 'Secret Name', city: 'Joliet' } };
+  const server = clear => r => (r.rpc === 'hg_setup_draft_load' ? { status: 200, body: saved } : r.rpc === 'hg_setup_draft_clear' ? clear : { status: 200, body: { ok: true, invite: INVITE } });
+  const { env, screen } = await openInvite(server({ status: 200, body: { cleared: true } }));
+  assert.match(screen.text(), /Finish Setting Up Your Game/);
+  assert.doesNotMatch(screen.text(), /Host Your Own Game|Secret/, 'one card, and no saved words on it');
+  assert.equal(screen.root.findAll(node => node.type === 'a')[0].props.href, '/hub/commander/home-games/create');
+  await screen.do(() => screen.button('Discard Setup').props.onClick());
+  assert.equal(env.requests.some(r => r.rpc === 'hg_setup_draft_clear'), false);
+  await screen.do(() => screen.button('Keep It').props.onClick());
+  await screen.do(() => screen.button('Discard Setup').props.onClick());
+  await screen.do(() => screen.button('Yes, Discard It').props.onClick());
+  assert.equal(env.requests.at(-1).rpc, 'hg_setup_draft_clear');
+  assert.equal(screen.text(), '');
+  const stuck = await openInvite(server({ status: 500, body: {} }));
+  await stuck.screen.do(() => stuck.screen.button('Discard Setup').props.onClick());
+  await stuck.screen.do(() => stuck.screen.button('Yes, Discard It').props.onClick());
+  assert.match(stuck.screen.text(), /Could Not Save That/);
+});
+
 test('the setup wizard opens with the usual game and nothing else', () => {
   const stakes = ['$1/$2', '$2/$5', 'Custom'];
   const fill = (over = {}) => hostPrefill(hostOwnHref({ ...INVITE, ...over }).split('?')[1], stakes);
@@ -161,8 +181,8 @@ test('demand joins stakes and days, needs three players, and sends ids only to t
   const demand = await readDemand(db, due);
   assert.deepEqual(demand, [{ city: 'Austin', key: 'austin', states: ['TX', 'Texas'], game: 'NLH', label: 'NLH', players: ['a', 'b', 'c'] }]);
   const stats = await sendHostNotices(db, due);
-  assert.deepEqual(stats, { due: true, reviews: 2, demand: 1, invites: 1 });
-  assert.deepEqual(db.calls.map(([name]) => name), ['fn_home_game_recap_prompt', 'hg_send_demand_alerts', 'hg_send_host_invites']);
+  assert.deepEqual(stats, { due: true, reviews: 2, demand: 1, invites: 1, rewards: 1 });
+  assert.deepEqual(db.calls.map(([name]) => name), ['fn_home_game_recap_prompt', 'hg_send_demand_alerts', 'hg_send_host_invites', 'hg_pay_first_game_rewards']);
   const two = dispatcher([request('a'), request('b')]);
   await sendHostNotices(two, due);
   assert.ok(!two.calls.some(([name]) => name === 'hg_send_demand_alerts'), 'two players are never mentioned');
@@ -173,7 +193,7 @@ test('the lane runs one minute an hour, never throws, and one failure does not s
   assert.deepEqual(await sendHostNotices(idle, due + 60000), { due: false });
   assert.equal(idle.calls.length, 0);
   const bad = dispatcher([], { read: { message: 'down' }, fn_home_game_recap_prompt: { data: null, error: { message: 'down' } } });
-  assert.deepEqual(await sendHostNotices(bad, due), { due: true, reviews: -1, demand: -1, invites: 1 });
+  assert.deepEqual(await sendHostNotices(bad, due), { due: true, reviews: -1, demand: -1, invites: 1, rewards: 1 });
   const route = sourceOf('pages/api/cron/push-dispatch.js');
   assert.match(route, /sendHostNotices\(supabase\)\.catch\(/);
   assert.doesNotMatch(route, /homeIncomplete[^\n]*hostNotices/, 'it never fails the push run');

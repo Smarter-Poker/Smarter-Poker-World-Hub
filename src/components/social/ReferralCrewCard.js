@@ -15,7 +15,7 @@ const T = {
     border: '#3E4042',
     text: '#E4E6EB',
     textSec: '#B0B3B8',
-    gold: '#FFD700',
+    gold: '#86daff',
     accent: '#4facfe',
     green: '#2ECC71',
 };
@@ -120,7 +120,7 @@ export default function ReferralCrewCard() {
 
             {/* Referral Code Display */}
             <div style={{
-                background: 'rgba(255,215,0,0.05)', borderRadius: 10,
+                background: 'rgba(134,218,255,0.05)', borderRadius: 10,
                 border: `1px solid ${T.gold}22`, padding: '12px 16px',
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 marginBottom: 12,

@@ -905,6 +905,20 @@ function BottomNavBar({ config = null, theme = 'auto', noSafeArea = false }) {
   // is the only way out and nothing sets it.
   const { hidden, armed, reveal } = useHideOnScroll(footer.hideOnScroll !== false, path);
 
+  // The installed iPhone app measures the screen one status bar short until the
+  // page is as tall as the glass. src/index.css uses this height; see there.
+  useEffect(() => {
+    if (window.navigator?.standalone !== true) return undefined;
+    const publish = () => {
+      const { width, height } = window.screen;
+      const tall = window.innerWidth > window.innerHeight ? Math.min(width, height) : Math.max(width, height);
+      document.documentElement.style.setProperty('--sp-screen-height', `${tall}px`);
+    };
+    publish();
+    window.addEventListener('resize', publish);
+    return () => window.removeEventListener('resize', publish);
+  }, []);
+
   const warm = useCallback(
     (href) => {
       if (isClubArenaHref(href)) return;

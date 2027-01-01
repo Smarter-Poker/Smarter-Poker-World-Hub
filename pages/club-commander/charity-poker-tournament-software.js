@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
 import { handleCommanderLinkClick } from '../../src/lib/commander/openClubCommander';
@@ -10,7 +11,7 @@ import { handleCommanderLinkClick } from '../../src/lib/commander/openClubComman
 const PAGE_URL = 'https://smarter.poker/club-commander/charity-poker-tournament-software';
 const PAGE_TITLE = 'Charity Poker Tournament & Fundraiser Management Software';
 const PAGE_DESC =
-  'Run Nonprofit Poker Fundraisers, Multi-Table Charity Tournaments, And Social Club Events In A Browser With Club Commander: Smart TV Blind Clocks, Mobile Registration, Waitlists, And Dealer Rotations From $199 A Month For Charity Rooms ($29 For Home Games, First Month $1).';
+  'Run Nonprofit Poker Fundraisers, Multi-Table Charity Tournaments, And Social Club Events In A Browser With Club Commander: Smart TV Blind Clocks, Mobile Registration, Waitlists, And Dealer Rotations From $199 A Month For Charity Rooms (First Month $1; Home Games Free).';
 
 const CHARITY_FEATURES = [
   {
@@ -34,7 +35,7 @@ const CHARITY_FEATURES = [
 const CHARITY_FAQS = [
   {
     q: 'How Much Does Club Commander Charity Poker Software Cost?',
-    a: 'Club Commander Paid Monthly Plans For Rooms Are Home Game $29, Charity $199, And Club $299 A Month, With A $1 First Month. Players Always Use Smarter.Poker Free.',
+    a: 'Club Commander Is Free For Home Games. Paid Monthly Plans For Rooms Are Charity $199 And Club $299, With A $1 First Month. Players Always Use Smarter.Poker Free.',
   },
   {
     q: 'Does Smarter.Poker Handle Charity Buy-Ins Or Take A Cut Of Donations?',
@@ -60,7 +61,7 @@ export async function getServerSideProps({ req, res, query }) {
       PAGE_DESC,
       '',
       '## Pricing For Rooms',
-      '- Home Game $29, Charity $199, Club $299 A Month; First Month $1 (Home Game $1 A Month For 3 Months). Free For Players.',
+      '- Home Game Free; Charity $199, Club $299 A Month, First Month $1. Free For Players.',
       '- Smarter.Poker Takes No Rake And Handles No Money.',
       '',
       '## Core Charity Tournament Capabilities',
@@ -104,7 +105,7 @@ export default function CharityPokerTournamentSoftwarePage() {
         '@type': 'Offer',
         price: '199',
         priceCurrency: 'USD',
-        description: 'Charity $199 A Month After A $1 First Month (Home Game $29, Club $299); Free For Players.',
+        description: 'Charity $199 A Month After A $1 First Month (Home Games Free, Club $299); Free For Players.',
       },
     },
     {
@@ -166,6 +167,8 @@ export default function CharityPokerTournamentSoftwarePage() {
           <span style={{ color: '#f8fafc' }}>Charity Poker Tournament Software</span>
         </nav>
 
+        <CommanderDemoCallout />
+
         <header style={{ background: '#0a1628', border: '1px solid rgba(56,189,248,0.32)', padding: '24px 22px', marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>
             Club Commander For Charity Rooms &amp; Fundraisers
@@ -176,7 +179,7 @@ export default function CharityPokerTournamentSoftwarePage() {
           <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.6, color: '#cbd5e1', maxWidth: 820 }}>
             Run Multi-Table Nonprofit Poker Nights, Licensed Charity Cardrooms, And Annual Fundraiser Tournaments
             From Any Browser. Synchronized Smart TV Blind Clocks, QR Check-In, Automated Waitlists, And Floor Displays
-            At Charity $199 A Month After A $1 First Month (Home Game $29, Club $299; Free For Players).
+            At Charity $199 A Month After A $1 First Month (Home Games Free, Club $299; Free For Players).
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link
@@ -252,7 +255,7 @@ export default function CharityPokerTournamentSoftwarePage() {
           canonicalPath="/club-commander/charity-poker-tournament-software"
           title={PAGE_TITLE}
           slug="charity-poker-tournament-software"
-          summary="Club Commander Charity Poker Tournament Software Powers Nonprofit Fundraisers And Licensed Charity Rooms With Smart TV Blind Clocks, QR Check-In, And Automated Waitlists At Charity $199 A Month After A $1 First Month (Home Game $29, Club $299; Free For Players)."
+          summary="Club Commander Charity Poker Tournament Software Powers Nonprofit Fundraisers And Licensed Charity Rooms With Smart TV Blind Clocks, QR Check-In, And Automated Waitlists At Charity $199 A Month After A $1 First Month (Home Games Free, Club $299; Free For Players)."
         />
       </main>
     </div>

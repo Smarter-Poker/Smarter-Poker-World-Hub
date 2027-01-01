@@ -50,7 +50,7 @@ function fixture() {
     signup: [{ ...award, stripe_invoice_id: first.id, amount_paid_cents: 100, chips_status: 'granted',
       chips_detail: { amount: 25, success: true }, diamonds_status: 'granted', diamonds: 500 }],
     renewal: [{ ...award, stripe_invoice_id: second.id, amount_paid_cents: 2000, status: 'awarded',
-      chips: 20, diamonds: 500, stipend_reference_id: 'PRIVATE' }],
+      chips: 25, diamonds: 500, stipend_reference_id: 'PRIVATE' }],
     grants: [{ invoice: first.id, amount: 25, used: 15 }]
   };
 }
@@ -59,7 +59,7 @@ test('paid invoices count once, retention waits for maturity, unrelated activity
   const input = fixture();
   const report = vipReport(input);
   assert.deepEqual([report.invoices, report.gross, report.fees, report.net, report.mrr], [2, 2100, 121, 1979, 2000]);
-  assert.deepEqual([report.chips, report.diamonds, report.used, report.linked], [45, 1000, 15, 25]);
+  assert.deepEqual([report.chips, report.diamonds, report.used, report.linked], [50, 1000, 15, 25]);
   assert.deepEqual(report.renewal, [1, 1]);
   assert.equal(report.delivered, 1);
   assert.deepEqual(report.months[0].retained, [[1, 1], [0, 0], [0, 0], [0, 0], [0, 0]]);
@@ -157,9 +157,9 @@ paymentTest('read-only provider loading uses verified refunds, linked grants and
     vip_subscriptions: input.subscriptions, profiles: input.profiles, vip_signup_promo_awards: [],
     vip_renewal_promo_awards: [{ ...input.renewal[0], op_id: 'op' }],
     chip_ledger: [{ id: 'ledger', status: 'posted', category: 'promo', correlation_id: 'op',
-      to_type: 'player_wallet', to_entity_id: user, amount: '20' }],
+      to_type: 'player_wallet', to_entity_id: user, amount: '25' }],
     diamond_transactions: [{ user_id: user, reference_id: 'PRIVATE', amount: 500, transaction_type: 'vip_stipend' }],
-    ca_promo_play_through_grants: [{ source_ledger_id: 'ledger', user_id: user, amount: '20', remaining: '8' }]
+    ca_promo_play_through_grants: [{ source_ledger_id: 'ledger', user_id: user, amount: '25', remaining: '8' }]
   };
   const db = { from: table => ({
     select() { return this }, eq() { return this }, gte() { return this }, ilike() { return this },
@@ -176,7 +176,7 @@ paymentTest('read-only provider loading uses verified refunds, linked grants and
       metadata: { stripe_invoice_id: first.id, stripe_subscription_id: sub, smarter_poker_reason: 'vip_intro_card_reused' } }] }) }
   };
   const report = await loadVipOperations({ db, stripe, now: input.now });
-  assert.deepEqual([report.reused, report.refunded, report.used, report.linked], [1, 1, 12, 20]);
+  assert.deepEqual([report.reused, report.refunded, report.used, report.linked], [1, 1, 17, 25]);
   assert.equal(report.diamonds, 500);
   assert.equal(report.signals, null);
   const original = { ...second };
@@ -232,7 +232,7 @@ test('independent journals reveal orphaned, duplicate and shared award evidence 
   assert.equal(result.review.duplicates, 1);
   assert.equal(result.results.name, 'SamplePlayer');
   assert.equal(result.delivered, 0);
-  assert.equal(result.chips, 20);
+  assert.equal(result.chips, 25);
   assert.equal(result.diamonds, 500);
   assert.deepEqual(result.review.queue.map(issue => issue.reason),
     ['Award Without Verified Payment', 'Duplicate Award Evidence']);
@@ -353,7 +353,7 @@ test('award statuses alone cannot stand in for posted wallet evidence', () => {
   assert.deepEqual(report.alerts[0].issues, [
     'Chip Ledger Match Missing', 'Diamond Ledger Match Missing', 'Check Chips', 'Check Diamonds'
   ]);
-  assert.deepEqual([report.chips, report.diamonds], [20, 500]);
+  assert.deepEqual([report.chips, report.diamonds], [25, 500]);
 });
 
 test('a checkout reference belongs only to its verified initial payment, including expanded ids', () => {

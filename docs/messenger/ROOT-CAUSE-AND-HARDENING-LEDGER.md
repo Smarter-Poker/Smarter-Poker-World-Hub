@@ -685,3 +685,55 @@ for exact and partial matches, including player numbers. Both message search
 handlers require a listed sender. Stored conversations remain intact.
 `__tests__/listed-players-in-search-and-rankings.test.mjs` exercises both scopes,
 the numeric lookup and the exclusion of a hidden sender.
+
+## 2026-12-31 · Header and menu taps did nothing in the installed iPhone app
+
+Messenger declared its own viewport without `viewport-fit=cover`, and kept the
+scroll iOS adds for the keyboard. The page was drawn one status bar away from
+where taps landed. It got in because the page needed `user-scalable=no` and
+replaced the whole declaration to get it. It returns to the top when the keyboard
+closes. Seen on a real iPhone 15.
+
+A black gap stayed under the bottom menu after both that fix and removing Messenger's
+own viewport, so the viewport was not its cause. iOS lays an installed page out one
+status bar short until the page is as tall as the screen (webkit.org/b/313800), and
+Messenger is exactly one short screen tall. The document is now at least as tall as
+the screen. Focus zoom, the reason for the old viewport, is stopped by 16px boxes.
+
+Guard: `every-hub-page-fills-the-iphone-screen.law.test.mjs`.
+
+## 2027-01-01 · Send Chips and Claim Back worked for one club
+
+**What people saw.** Owners and agents of every club but KINGS CLUB had no chip buttons in a chat.
+
+**Cause.** `messengerChipTransfer.mjs` held KINGS CLUB's id, and the bar was drawn from `kingsManager`, a flag
+the inbox route sets for that club's managers. The cashier's own doors never had that limit. It got in because the
+feature was asked for by one club and the id was the shortest way to build it.
+
+**Fix.** `fn_messenger_chip_clubs` (Club Arena migration 20270101163320) names the open clubs in which the sender may
+send chips to this person. One is used and named; of several the sender chooses, unless the chat or the open club says
+which. The form opens on the wallet that holds the chips, agents take back their own ten-minute sends, a refusal says
+why, and the Cashier's three-minute duplicate question is asked here too, which this copy never did. The link
+on a player's name followed the same day; see below.
+
+**Also fixed.** A send the server refused and closed kept its saved request, so the same amount to the same player was
+refused again for good, even after the cause was gone. The saved request is now dropped when the server says it is
+closed. Unknown outcomes keep theirs. Club Arena's copy already did this.
+
+**Keep together.** `messengerChipClubs.mjs`, `messengerChipTransfer.mjs` and the two transfer notes match Club Arena's
+dock, because both apps share the saved requests in the browser.
+
+Guard: `messenger-chips-in-every-club.test.mjs` presses the buttons. Club Arena proves the doors on production's own
+function bodies in `messengerChipsInEveryClub.pg.test.ts`.
+
+## 2027-01-01 · A player's name opened the record for one club
+
+**Cause.** The inbox route put `kingsManager` on every chat of a KINGS CLUB manager, and `dockAccount` wrote that club's
+slug into the address. It checked that the viewer managed the club, never that the player was in it.
+
+**Fix.** The name in an open chat opens the record in the club chosen on its chip bar, which asks the server
+(`fn_messenger_chip_clubs`) and hands the club up through `onClub`. Club Arena compares that answer with the record page's
+own (`ca_club_roster_access`) for every pair of people. `kingsManager` is gone. With no club chosen, and for everybody
+else, the name opens the public profile. So does a name in the chat list, which has no chosen club.
+
+Guards: `messenger-dock.test.mjs`, `messenger-chips-in-every-club.test.mjs` and the official-account law.

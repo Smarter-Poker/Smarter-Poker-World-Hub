@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import * as display from '../src/lib/invoiceDisplay.mjs';
 import { eventToTypeKey } from '../src/lib/push/push-prefs.js';
 import { resolveNotificationRoute } from '../src/lib/notificationRoute.js';
+import { withInvoiceParts } from './helpers/invoiceParts.mjs';
 
 const require = createRequire(import.meta.url);
 const React = require('react');
@@ -33,7 +34,7 @@ function compileCard() {
     }).outputText;
     const module = { exports: {} };
     const resolve = name => (name === 'react' ? React : name.endsWith('invoiceDisplay.mjs') ? display : name.endsWith('invoiceReceivablesClient') ? {} : require(name));
-    new Function('require', 'module', 'exports', code)(resolve, module, module.exports);
+    new Function('require', 'module', 'exports', code)(withInvoiceParts(resolve), module, module.exports);
     return module.exports.ReminderBalances;
 }
 

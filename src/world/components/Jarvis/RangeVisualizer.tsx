@@ -82,11 +82,11 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
 
     // Get frequency color
     const getColor = (frequency: number): string => {
-        if (frequency >= 1) return 'rgba(255, 215, 0, 0.9)';      // Gold - always
-        if (frequency >= 0.7) return 'rgba(255, 215, 0, 0.65)';   // Strong
-        if (frequency >= 0.5) return 'rgba(255, 215, 0, 0.45)';   // Mixed
-        if (frequency >= 0.3) return 'rgba(255, 215, 0, 0.25)';   // Occasionally
-        if (frequency > 0) return 'rgba(255, 215, 0, 0.12)';      // Rarely
+        if (frequency >= 1) return 'rgba(134, 218, 255, 0.9)';      // Gold - always
+        if (frequency >= 0.7) return 'rgba(134, 218, 255, 0.65)';   // Strong
+        if (frequency >= 0.5) return 'rgba(134, 218, 255, 0.45)';   // Mixed
+        if (frequency >= 0.3) return 'rgba(134, 218, 255, 0.25)';   // Occasionally
+        if (frequency > 0) return 'rgba(134, 218, 255, 0.12)';      // Rarely
         return 'transparent';
     };
 
@@ -129,7 +129,7 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '400px',
@@ -145,7 +145,7 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
                 <div>
                     <h4 style={{
                         margin: 0,
-                        color: '#FFD700',
+                        color: '#86daff',
                         fontSize: '14px',
                         fontWeight: 600
                     }}>
@@ -154,7 +154,7 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
                     <p style={{
                         margin: '4px 0 0 0',
                         fontSize: '11px',
-                        color: 'rgba(255, 215, 0, 0.7)'
+                        color: 'rgba(134, 218, 255, 0.7)'
                     }}>
                         {description}
                     </p>
@@ -165,7 +165,7 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: 'rgba(255, 215, 0, 0.6)',
+                            color: 'rgba(134, 218, 255, 0.6)',
                             fontSize: '18px',
                             cursor: 'pointer'
                         }}
@@ -183,10 +183,10 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
                     width: '100%',
                     padding: '8px 12px',
                     marginBottom: '12px',
-                    background: 'rgba(255, 215, 0, 0.1)',
-                    border: '1px solid rgba(255, 215, 0, 0.3)',
+                    background: 'rgba(134, 218, 255, 0.1)',
+                    border: '1px solid rgba(134, 218, 255, 0.3)',
                     borderRadius: '6px',
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '12px',
                     cursor: 'pointer'
                 }}
@@ -228,7 +228,7 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
                                     border: type === 'suited'
                                         ? '1px solid rgba(100, 200, 255, 0.3)'
                                         : type === 'pair'
-                                            ? '1px solid rgba(255, 215, 0, 0.4)'
+                                            ? '1px solid rgba(134, 218, 255, 0.4)'
                                             : '1px solid rgba(255, 255, 255, 0.1)',
                                     borderRadius: '2px',
                                     cursor: 'pointer',
@@ -237,7 +237,7 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
                                     zIndex: isHovered ? 10 : 1,
                                     position: 'relative',
                                     boxShadow: isHovered
-                                        ? '0 4px 12px rgba(255, 215, 0, 0.4)'
+                                        ? '0 4px 12px rgba(134, 218, 255, 0.4)'
                                         : 'none'
                                 }}
                                 title={`${hand}: ${(frequency * 100).toFixed(0)}%`}
@@ -261,7 +261,7 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     <span style={{
                         padding: '2px 4px',
-                        border: '1px solid rgba(255, 215, 0, 0.4)',
+                        border: '1px solid rgba(134, 218, 255, 0.4)',
                         borderRadius: '2px'
                     }}>Pairs</span>
                     <span style={{
@@ -283,15 +283,15 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
                 display: 'flex',
                 justifyContent: 'space-between',
                 padding: '8px 12px',
-                background: 'rgba(255, 215, 0, 0.1)',
+                background: 'rgba(134, 218, 255, 0.1)',
                 borderRadius: '6px',
                 fontSize: '11px'
             }}>
                 <span style={{ color: 'rgba(255, 255, 255, 0.7)' }}>
-                    Combos: <strong style={{ color: '#FFD700' }}>{totalCombos}</strong>
+                    Combos: <strong style={{ color: '#86daff' }}>{totalCombos}</strong>
                 </span>
                 <span style={{ color: 'rgba(255, 255, 255, 0.7)' }}>
-                    Frequency: <strong style={{ color: '#FFD700' }}>{percentage}%</strong>
+                    Frequency: <strong style={{ color: '#86daff' }}>{percentage}%</strong>
                 </span>
             </div>
 
@@ -306,7 +306,7 @@ export function RangeVisualizer({ rangeName, customRange, onClose }: RangeVisual
                     color: '#fff',
                     textAlign: 'center'
                 }}>
-                    <strong style={{ color: '#FFD700' }}>{hoveredHand}</strong>
+                    <strong style={{ color: '#86daff' }}>{hoveredHand}</strong>
                     {' - '}
                     {currentRange[hoveredHand]
                         ? `${(currentRange[hoveredHand] * 100).toFixed(0)}% frequency`

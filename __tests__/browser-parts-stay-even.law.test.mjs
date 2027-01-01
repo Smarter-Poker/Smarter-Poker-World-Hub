@@ -43,6 +43,7 @@ const SECONDS = {
     'e2e/025-horses-console-phase9.spec.ts': 61,
     'e2e/home-games-live-seats.spec.ts': 187,
     'e2e/pnm-smarterdesign-render.spec.ts': 523,
+    '--project=pnm-pictures': 19,
 };
 const isSuite = (step) => /playwright test|scripts\/qualification\/|browser-race-proof|zap-gate/.test(step.run ?? '');
 

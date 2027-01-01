@@ -1,6 +1,7 @@
 import React from 'react';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell, usePnmConsoleFitText } from './PokerNearMeConsole';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 import { discoveryDate, nextTourSchedule, scheduleDateBucket } from '../../lib/poker-near-me/scheduleDiscovery.mjs';
 
 /**
@@ -121,7 +122,7 @@ function TourCard({ tour, isFavorited, onFavorite, onNavigate }) {
             <div className="card-header">
                 {logoUrl && !logoFailed ? (
                     <img
-                        src={logoUrl}
+                        src={roomLogo(logoUrl, 256)}
                         alt={`${displayName} logo`}
                         loading="lazy"
                         decoding="async"

@@ -1,10 +1,15 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { buildVenueNavigationLinks } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
+import { acceptGuestOffer } from '../seo/GuestConversionBar';
+import { getActiveGuestOffer, guestOfferForPath, subscribeGuestOffers } from '../../lib/seo/guestOffers.mjs';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
 /**
  * Sticky thumb-friendly mobile action bar for venue detail pages.
+ * Once a guest scrolls, the free-account offer is the last button here, in place of Report
+ * Issue (the page has its own Report A Problem), and never a second bar on top of this one.
  * Keeps Save Venue in the single hero deck action while surfacing Directions,
  * Ride Share, Call Floor For Waitlist, Log Session, and Report Issue at the bottom of mobile viewports.
  */
@@ -13,7 +18,14 @@ export default function VenueMobileActionBar({
   locationConflict = false,
   onReportProblem,
 }) {
+  // The guest offer's turn at the bottom of the screen, as one button of this bar.
+  const guest = useSyncExternalStore(subscribeGuestOffers, getActiveGuestOffer, () => null) === 'mobile-sticky';
   if (!venue) return null;
+  const joinFree = () => {
+    const currentPath = window.location.pathname;
+    trackSeoFunnelEvent('mobile_sticky_cta_click', { path: '/hub/venues/[id]' });
+    acceptGuestOffer({ offer: guestOfferForPath(currentPath), spot: null, currentPath, unlockKey: 'mobile-sticky-vip', source: 'mobile-sticky-cta' });
+  };
   const navLinks = !locationConflict ? buildVenueNavigationLinks(venue) : null;
   const phoneDigits = venue.phone ? String(venue.phone).replace(/[^0-9+]/g, '') : '';
   const hasValidPhone = phoneDigits.replace(/\D/g, '').length >= 7;
@@ -66,7 +78,10 @@ export default function VenueMobileActionBar({
           Log Session
         </Link>
       )}
-      {typeof onReportProblem === 'function' && (
+      {guest && (
+        <button type="button" className="venue-mobile-sticky-btn" data-testid="venue-bar-join" onClick={joinFree}>Save Room Free</button>
+      )}
+      {!guest && typeof onReportProblem === 'function' && (
         <button
           type="button"
           className="venue-mobile-sticky-btn"
@@ -76,7 +91,8 @@ export default function VenueMobileActionBar({
         </button>
       )}
 
-      <style jsx>{`
+      {/* Global: a scoped rule never reaches the Link, which drew as bare text. */}
+      <style jsx global>{`
         .venue-mobile-sticky-bar {
           display: none;
         }
@@ -87,10 +103,9 @@ export default function VenueMobileActionBar({
             right: 0;
             bottom: 0;
             z-index: 95;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: center;
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
             gap: 6px;
             padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
             background: rgba(10, 15, 28, 0.96);
@@ -98,22 +113,24 @@ export default function VenueMobileActionBar({
             backdrop-filter: blur(12px);
           }
           .venue-mobile-sticky-btn {
-            flex: 1 1 auto;
+            min-width: 0;
             min-height: 44px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            padding: 8px 10px;
+            padding: 4px;
             border-radius: 10px;
             border: 1px solid rgba(148, 163, 184, 0.28);
             background: rgba(30, 41, 59, 0.85);
             color: #f8fafc;
-            font-size: 13px;
+            font-family: inherit;
+            /* Wins over the page's larger control text, which ran out of the button. */
+            font-size: clamp(11px, 3.3vw, 13px) !important;
             font-weight: 600;
+            line-height: 1.15;
             text-decoration: none;
             text-align: center;
             cursor: pointer;
-            white-space: nowrap;
           }
           .venue-mobile-sticky-btn--primary {
             background: #2563eb;

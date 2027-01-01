@@ -13,14 +13,18 @@
 
 import { randomUUID } from 'node:crypto';
 import { buildUserOfferHistory } from './feed/aggregate.mjs';
+import { parseClickReceipt } from './feedIntelligence.mjs';
 import { rawOfferId } from './listedTerms.mjs';
 import { loadActivityRows, loadLedgerRows } from './playerRows.mjs';
 import { dropProof, readProof, storeProof } from './proof.mjs';
 import { PROOF_LINE, hasProof } from './proofLine.mjs';
 import { cleanMicroTaskTitle } from './ratings.mjs';
+import { tellOwnerOfAddition } from './ticketAddition.mjs';
 
 export const HELP_SUBJECT = 'Micro Task Help:';
 export const HELP_NOTE_MAX = 1000;
+/** What one ticket may hold once later reports are added to it. */
+export const TICKET_WORDS_MAX = 6000;
 const PART_RE = /^[^\s[\]]{1,200}$/;
 const REFERENCE_RE = /\[([^[\]]+)\]$/;
 
@@ -30,7 +34,18 @@ const STAGE_WORDS = Object.freeze({
 
 const chicagoTime = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' });
 
-function when(raw) {
+const OPENED_AS = Object.freeze({ store: 'An App Store Page', tab: 'Its Own Tab', frame: 'A Frame On Our Page' });
+
+/** How often the task was opened, how, and whether a start followed: a task that never opens shows here. */
+export function openingWords(rows) {
+  const clicks = rows.filter((row) => row.event === 'click').sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  if (!clicks.length) return 'Times Opened: 0';
+  const starts = rows.filter((row) => row.event === 'start').length;
+  const way = OPENED_AS[parseClickReceipt(clicks.at(-1))?.opens];
+  return `Times Opened: ${clicks.length}. Starts On Record: ${starts}.${way ? ` Last Opened As: ${way}.` : ''}`;
+}
+
+export function when(raw) {
   const at = Date.parse(raw || '');
   return Number.isFinite(at) ? `${chicagoTime.format(new Date(at))} Central` : 'Not Recorded';
 }
@@ -52,9 +67,31 @@ async function openTicketFor(supabase, userId, key) {
   return (data || []).find((row) => REFERENCE_RE.exec(String(row.subject || ''))?.[1] === key) || null;
 }
 
-/** The answer for a ticket that is already open. A picture sent now is added to it. */
-async function alreadyOpen(supabase, ticket, picture) {
+/**
+ * The answer for a ticket that is already open. New words and a picture sent now
+ * are added to it: until 2026-12-31 a second report was answered and thrown away.
+ * The owner is messaged about what was added, after it is saved.
+ */
+async function alreadyOpen(supabase, open, picture, { words = '', detail = '', userId, tellOwner }) {
+  const answer = await addToOpenTicket(supabase, open, picture, words, detail);
+  const added = { words: answer.body.added ? words : '', picture: answer.body.proof?.stored ? PROOF_LINE : '' };
+  if (added.words || added.picture) await tellOwner(supabase, { ticket: open, reference: answer.body.ticket, userId, ...added });
+  return answer;
+}
+
+async function addToOpenTicket(supabase, open, picture, words, detail) {
+  let ticket = open;
   const body = { ok: true, ticket: ticketReference(ticket.id), duplicate: true };
+  const held = String(ticket.description || '');
+  if (words && !held.includes(words)) {
+    const description = `${held}\n\nAdded ${when(new Date().toISOString())}:\n${words}${detail ? `\n${detail}` : ''}`;
+    const { error } = description.length > TICKET_WORDS_MAX
+      ? { error: { message: 'the ticket is full' } }
+      : await supabase.from('live_help_tickets').update({ description }).eq('id', ticket.id);
+    if (error) console.error('[offerwall/help] words not added', error.message);
+    else ticket = { ...ticket, description };
+    body.added = !error;
+  }
   if (!picture) return { statusCode: 200, body };
   if (!picture.ok) return { statusCode: 200, body: { ...body, proof: { stored: false, error: picture.error } } };
   let proof = await storeProof(supabase, ticket.id, picture);
@@ -77,7 +114,7 @@ async function alreadyOpen(supabase, ticket, picture) {
  *   ticket is written; when it answers false it has already answered the request
  * @returns {Promise<{ statusCode: number, body: object } | null>} null after mayOpen said no
  */
-export async function openTaskHelpTicket(supabase, { userId, provider: rawProvider, offerId: rawId, note, proof: rawProof }, { mayOpen = async () => true } = {}) {
+export async function openTaskHelpTicket(supabase, { userId, provider: rawProvider, offerId: rawId, note, detail = '', proof: rawProof }, { mayOpen = async () => true, tellOwner = tellOwnerOfAddition } = {}) {
   const provider = String(rawProvider || '').trim().toLowerCase();
   const offerId = rawOfferId(provider, rawId);
   if (!userId || !PART_RE.test(provider) || !PART_RE.test(offerId)) {
@@ -86,9 +123,11 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
   const key = `${provider}:${offerId}`;
   const failed = { statusCode: 503, body: { ok: false, ticket: null, error: 'Your Help Ticket Could Not Be Opened Right Now. Please Try Again.' } };
   const picture = rawProof ? readProof(rawProof) : null;
+  const words = String(note || '').trim().slice(0, HELP_NOTE_MAX);
+  const more = { words, detail, userId, tellOwner };
   try {
     const existing = await openTicketFor(supabase, userId, key);
-    if (existing) return alreadyOpen(supabase, existing, picture);
+    if (existing) return alreadyOpen(supabase, existing, picture, more);
 
     const [catalog, ledgerRows, activityRows] = await Promise.all([
       supabase
@@ -105,9 +144,10 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
     if (!item && !catalogRow) {
       return { statusCode: 404, body: { ok: false, ticket: null, error: 'Open This Task First, Then Ask For Help With It.' } };
     }
-    const firstStart = (activityRows || [])
+    const openings = (activityRows || [])
       .filter((row) => (row.event === 'start' || row.event === 'click')
-        && String(row.provider).toLowerCase() === provider && rawOfferId(provider, row.offer_id) === offerId)
+        && String(row.provider).toLowerCase() === provider && rawOfferId(provider, row.offer_id) === offerId);
+    const firstStart = openings
       .map((row) => row.created_at)
       .sort()[0];
 
@@ -121,7 +161,6 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
 
     // The subject ends with the task's own key, so a bracket in a title cannot be read as one.
     const title = cleanMicroTaskTitle(item?.title || catalogRow?.title).slice(0, 120);
-    const words = String(note || '').trim().slice(0, HELP_NOTE_MAX);
     const { data, error } = await supabase
       .from('live_help_tickets')
       .insert({
@@ -130,12 +169,14 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
         subject: `${HELP_SUBJECT} ${title} [${key}]`,
         description: [
           words || 'The Player Left No Note.',
+          ...(detail ? [detail] : []),
           '',
           `Task: ${title}`,
           `Partner: ${provider}`,
           `Task Reference: ${key}`,
           `Listed Reward: ${Number(item?.payoutDiamonds ?? catalogRow?.payout_diamonds ?? 0).toLocaleString('en-US')} Diamonds`,
           `Started: ${firstStart ? when(firstStart) : 'Not Started'}`,
+          openingWords(openings),
           `Stage: ${item ? STAGE_WORDS[item.stage] || item.stage : 'Not Started'}${item?.stageNote ? ` (${item.stageNote})` : ''}`,
           `Player: ${userId}`,
           ...(proof?.stored ? [PROOF_LINE] : []),
@@ -148,7 +189,7 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
     if ((error || !data?.id) && proof?.stored) await dropProof(supabase, id);
     if (error?.code === '23505') {
       const other = await openTicketFor(supabase, userId, key);
-      return other ? alreadyOpen(supabase, other, picture) : failed;
+      return other ? alreadyOpen(supabase, other, picture, more) : failed;
     }
     if (error || !data?.id) {
       console.error('[offerwall/help] ticket not written', error?.message || 'no row');

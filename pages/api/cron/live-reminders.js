@@ -19,6 +19,8 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { notify } from '../../../src/lib/notify';
 import { runTaskReminders } from '../../../src/lib/offerwall/taskReminders.mjs';
 import { runComebackNudges } from '../../../src/lib/offerwall/comebackNudges.mjs';
+import { runReplyProbe } from '../../../src/lib/growth/replyProbe.mjs';
+import { sendApprovedLetters } from '../../../src/lib/growth/outreachLetters.server.mjs';
 import * as growthLifecycle from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import {
   ALLOWED_SOCIAL_SOURCE_KINDS,
@@ -258,12 +260,40 @@ async function growthEventRemindersHandler(req, res) {
   const startedMs = Date.now();
   try {
     const dryRun = req.query?.dry === '1';
+    if (!dryRun) await sendApprovedLetters(supabase).catch(() => null);
     const hasOutreachRunner =
       typeof growthLifecycle.runAutonomousLeadOutreachAndFollowups === 'function';
+    const microScrapeRunner =
+      typeof growthLifecycle.runMicroBatchLeadScraper === 'function'
+        ? growthLifecycle.runMicroBatchLeadScraper
+        : typeof growthLifecycle.runAutonomousLeadScraper === 'function'
+          ? growthLifecycle.runAutonomousLeadScraper
+          : typeof growthLifecycle.runAutonomousMultiSourceLeadScraper === 'function'
+            ? growthLifecycle.runAutonomousMultiSourceLeadScraper
+            : null;
     const summary = await growthLifecycle.runGrowthEventLifecycle(supabase, {
       dryRun,
       skipAutonomousOutreach: hasOutreachRunner,
     });
+    let microScrapeSummary = null;
+    if (microScrapeRunner) {
+      const microDeadlineMs = Math.min(18_000, Math.max(5_000, 44_000 - (Date.now() - startedMs)));
+      microScrapeSummary = await microScrapeRunner(supabase, {
+        dryRun,
+        deadlineMs: microDeadlineMs,
+        missingWebsiteBatchSize: 3,
+        // 211 casinos had never been read on 2026-12-31: at 6 a run they waited behind every club.
+        venueBatchSize: 16,
+        domainSearchBatchSize: 4,
+        bounceRescueBatchSize: 3,
+        seriesBatchSize: 4,
+        tourRegistryBatchSize: 3,
+        socialBatchSize: 5,
+        proPublicaBatchSize: 2,
+        webDiscoveryBatchSize: 3,
+        barNetworkSupplierBatchSize: 2,
+      }).catch(() => null);
+    }
     let outreachSummary = summary.autonomousOutreach || null;
     if (hasOutreachRunner) {
       outreachSummary = await growthLifecycle
@@ -271,14 +301,37 @@ async function growthEventRemindersHandler(req, res) {
         .catch(() => summary.autonomousOutreach || null);
     }
     if (!dryRun && typeof growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub === 'function') {
-      await growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub(supabase).catch(() => null);
+      const jaqkStartedMs = Date.now();
+      const jaqkSummary = await growthLifecycle
+        .runClubJaqk24x7FloorHeartbeatFromHub(supabase)
+        .catch((err) => ({ ok: false, error: String(err?.message || err) }));
+      const jaqkDurationMs = Math.max(0, Date.now() - jaqkStartedMs);
+      await recordGrowthCronModeTelemetry('jaqk-demo-heartbeat', {
+        status: jaqkSummary?.ok ? 'success' : 'error',
+        durationMs: jaqkDurationMs,
+        errorMessage: jaqkSummary?.ok ? null : jaqkSummary?.error || 'jaqk_heartbeat_failed',
+        metadata: {
+          mode: 'growth-events',
+          recordedAt: new Date().toISOString(),
+          durationMs: jaqkDurationMs,
+          venueId: jaqkSummary?.venueId || 1996,
+          runningCashGames: Number(jaqkSummary?.runningCashGames || 0),
+          waitlistCount: Number(jaqkSummary?.waitlistCount || 0),
+          tournamentsMaintained: Number(jaqkSummary?.tournamentsMaintained || 0),
+        },
+      });
     }
     const autoTouch1SentCount = Number(outreachSummary?.touch1SentCount || 0);
     const autoTouch2SentCount = Number(outreachSummary?.touch2SentCount || 0);
     const autoTouch3SentCount = Number(outreachSummary?.touch3SentCount || 0);
     const demoFollowupSentCount = Number(outreachSummary?.demoFollowupSentCount || 0);
     const clickedFollowupSentCount = Number(outreachSummary?.clickedFollowupSentCount || 0);
+    const resurrection60dSentCount = Number(outreachSummary?.resurrection60dSentCount || 0);
     const dormantReactivationsSent = Number(summary.dormantReactivationsSent || 0);
+    const microScrapeScannedCount = Number(microScrapeSummary?.totalScanned || 0);
+    const microScrapeEmailsExtracted = Number(microScrapeSummary?.totalEmailsExtracted || 0);
+    const microScrapeQueuedCount = Number(microScrapeSummary?.totalQueuedForOutreach || 0);
+    const microScrapeBounceRescuedCount = Number(microScrapeSummary?.bounceRescuedCount || 0);
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
     if (!dryRun) {
@@ -308,12 +361,20 @@ async function growthEventRemindersHandler(req, res) {
           autoTouch3SentCount,
           demoFollowupSentCount,
           clickedFollowupSentCount,
+          resurrection60dSentCount,
+          activationAutopilot: summary.activationAutopilot || null,
+          scheduledDigestCheck: summary.scheduledDigestCheck || null,
+          microScrapeScannedCount,
+          microScrapeEmailsExtracted,
+          microScrapeQueuedCount,
+          microScrapeBounceRescuedCount,
         },
       });
     }
     return res.status(summary.ok ? 200 : 500).json({
       success: summary.ok,
       ...summary,
+      ...(microScrapeSummary ? { microScrape: microScrapeSummary } : {}),
       ...(outreachSummary ? { autonomousOutreach: outreachSummary } : {}),
       dormantReactivationsSent,
       autoTouch1SentCount,
@@ -321,6 +382,11 @@ async function growthEventRemindersHandler(req, res) {
       autoTouch3SentCount,
       demoFollowupSentCount,
       clickedFollowupSentCount,
+      resurrection60dSentCount,
+      microScrapeScannedCount,
+      microScrapeEmailsExtracted,
+      microScrapeQueuedCount,
+      microScrapeBounceRescuedCount,
     });
   } catch (err) {
     console.error('[growth-event-reminders]', err?.message || err);
@@ -380,6 +446,16 @@ async function growthHarvesterHandler(req, res) {
         summary.autonomousScrape?.venues?.domainSearchRescuedCount ??
         0
     );
+    const bounceRescuedCount = Number(
+      summary.autonomousScrape?.bounceRescuedCount ??
+        summary.autonomousScrape?.bounceRescue?.rescuedCount ??
+        0
+    );
+    const contactPacketsPreparedCount = Number(
+      summary.autonomousScrape?.contactPacketsPreparedCount ??
+        summary.autonomousScrape?.domainSearch?.contactPacketsPreparedCount ??
+        0
+    );
     const autoTouch3SentCount = Number(
       summary.autonomousOutreach?.touch3SentCount || 0
     );
@@ -393,6 +469,8 @@ async function growthHarvesterHandler(req, res) {
       summary.autonomousOutreach?.clickedFollowupSentCount || 0
     );
     if (!dry) {
+      const replies = await runReplyProbe(supabase).catch(() => ({ state: null }));
+      await sendApprovedLetters(supabase).catch(() => null);
       await recordGrowthCronModeTelemetry('growth-lead-harvester', {
         status: summary.ok ? 'success' : 'error',
         durationMs,
@@ -430,12 +508,20 @@ async function growthHarvesterHandler(req, res) {
           healedCorruptedWebsitesCount,
           pdfEmailsExtractedCount,
           domainSearchRescuedCount,
+          bounceRescuedCount,
+          contactPacketsPreparedCount,
           autoTouch1SentCount: Number(summary.autonomousOutreach?.touch1SentCount || 0),
           autoTouch2SentCount: Number(summary.autonomousOutreach?.touch2SentCount || 0),
           autoTouch3SentCount,
           deliverabilityCircuitState,
           claimInvitationsQueuedCount: Number(summary.autonomousOutreach?.claimInvitations?.queued || 0),
-          claimInvitationsHeld: summary.autonomousOutreach?.claimInvitations?.reason || null,
+          claimInvitationsHeld: summary.autonomousOutreach?.claimInvitations?.reason
+            || summary.autonomousOutreach?.claimInvitations?.error
+            || (summary.autonomousOutreach?.pausedByCircuitBreaker ? 'bounce_guard' : null),
+          outreachDailyCap: summary.autonomousOutreach?.pausedByCircuitBreaker ? 0 : summary.autonomousOutreach?.maxDailySends ?? null,
+          outreachSentLast24h: summary.autonomousOutreach?.dailySentCount ?? null,
+          outreachAwaitingApproval: summary.autonomousOutreach?.awaitingApprovalCount ?? null,
+          replyPath: replies.state,
           demoFollowupSentCount,
           clickedFollowupSentCount,
         },
@@ -451,6 +537,8 @@ async function growthHarvesterHandler(req, res) {
       healedCorruptedWebsitesCount,
       pdfEmailsExtractedCount,
       domainSearchRescuedCount,
+      bounceRescuedCount,
+      contactPacketsPreparedCount,
       autoTouch3SentCount,
       deliverabilityCircuitState,
       demoFollowupSentCount,
@@ -498,6 +586,8 @@ async function growthMorningPlaybookHandler(req, res) {
           unifiedB2BTotalCount: Number(summary.unifiedB2BPipeline?.totalCount || 0),
           socialDraftsCount: Number(summary.socialDraftsCount || 0),
           charityRenewalsCount: Number(summary.charityRenewalsCount || 0),
+          watchdogHealthy: summary.watchdog ? Boolean(summary.watchdog.healthy) : true,
+          watchdogAnomaliesCount: Number(summary.watchdog?.anomalies?.length || 0),
         },
       });
     }
@@ -808,8 +898,23 @@ async function growthIngestHandler(req, res) {
       const logicalPlatform = INGEST_ALLOWED_PLATFORMS.includes(normLogicalPlat)
         ? normLogicalPlat
         : 'web';
-      const rawLang = String(item.language || 'en').trim().toLowerCase().slice(0, 2);
+      const rawLang = String(
+        item.locale_preference || item.localePreference || item.language || 'en'
+      )
+        .trim()
+        .toLowerCase()
+        .slice(0, 2);
       const language = rawLang === 'es' || rawLang === 'pt' ? rawLang : 'en';
+      const explicitOrgName = String(
+        item.resolved_org_name ||
+          item.resolvedOrgName ||
+          item.org ||
+          item.organizationName ||
+          item.organization_name ||
+          ''
+      )
+        .trim()
+        .slice(0, 140);
 
       const rawText =
         typeof item.rawText === 'string'
@@ -939,7 +1044,7 @@ async function growthIngestHandler(req, res) {
       const prebuiltAssetPath =
         buildPersonalizedStartAssetPath({
           vertical: logicalVertical,
-          organizationName: item.organizationName || item.organization_name || null,
+          organizationName: explicitOrgName || null,
           authorHandle,
           rawText,
           city: city || '',
@@ -1031,6 +1136,7 @@ async function growthIngestHandler(req, res) {
         )
         .slice(0, 4);
       const rawPhoneE164 = String(item.phoneE164 || item.phone_e164 || '').trim();
+      const validPhoneE164 = /^\+[1-9]\d{7,14}$/.test(rawPhoneE164) ? rawPhoneE164 : null;
       const validFacebookUrl = item.facebookUrl || item.facebook_url
         ? ingestSanitizeHttpUrl(String(item.facebookUrl || item.facebook_url), 300)
         : null;
@@ -1051,9 +1157,159 @@ async function growthIngestHandler(req, res) {
           : state && typeof growthLifecycle.resolveProspectIanaTimezone === 'function'
             ? growthLifecycle.resolveProspectIanaTimezone(state)
             : rawProspectTimezone || null;
+
+      const resolvedOrgName = explicitOrgName || authorHandle;
+      const preservedSourceType = String(item.source_type || item.sourceType || '')
+        .trim()
+        .slice(0, 64);
+      const directoryHygieneStatus = String(
+        item.directory_hygiene_status || item.directoryHygieneStatus || ''
+      )
+        .trim()
+        .toLowerCase()
+        .slice(0, 40);
+      const excludeFromOutreach = Boolean(
+        item.exclude_from_outreach === true ||
+          item.excludeFromOutreach === true ||
+          ['permanently_closed', 'suspect_parked', 'dead_domain'].includes(directoryHygieneStatus)
+      );
+      const evidenceSnippet = String(
+        item.evidence_snippet || item.evidenceSnippet || ''
+      )
+        .trim()
+        .slice(0, 200);
+      const evidenceSourceUrl =
+        item.evidence_source_url || item.evidenceSourceUrl
+          ? ingestSanitizeHttpUrl(String(item.evidence_source_url || item.evidenceSourceUrl), 500)
+          : null;
+      const domainConfidenceTier = String(
+        item.domain_confidence_tier || item.domainConfidenceTier || ''
+      )
+        .trim()
+        .toUpperCase()
+        .slice(0, 8);
+      const operatorGroupKey =
+        String(item.operator_group_key || item.operatorGroupKey || '')
+          .trim()
+          .slice(0, 120) || null;
+      const rawRollupCount = Number(item.venue_rollup_count ?? item.venueRollupCount);
+      const venueRollupCount =
+        Number.isFinite(rawRollupCount) && rawRollupCount >= 1
+          ? Math.round(rawRollupCount)
+          : null;
+      const rawMultiVenue = item.is_multi_venue_operator ?? item.isMultiVenueOperator;
+      const isMultiVenueOperator =
+        typeof rawMultiVenue === 'boolean'
+          ? rawMultiVenue
+          : venueRollupCount !== null
+            ? venueRollupCount > 1
+            : null;
+      const multiVenuePitchHook =
+        String(item.multi_venue_pitch_hook || item.multiVenuePitchHook || '')
+          .trim()
+          .slice(0, 320) || null;
+      const localizedOutreachDraft =
+        item.localized_outreach_draft ?? item.localizedOutreachDraft ?? null;
+      const rawPreviewUrl = String(item.preview_url || item.previewUrl || '').trim();
+      const previewUrl = rawPreviewUrl
+        ? ingestSanitizeHttpUrl(rawPreviewUrl, 500) ||
+          (rawPreviewUrl.startsWith('/') ? rawPreviewUrl.slice(0, 240) : null)
+        : null;
+      const peakCrunchTrigger =
+        String(item.peak_crunch_trigger || item.peakCrunchTrigger || '')
+          .trim()
+          .slice(0, 64) || null;
+      const operationalHookLine =
+        String(item.operational_hook_line || item.operationalHookLine || '')
+          .trim()
+          .slice(0, 320) || null;
+      const switchIntent = item.switch_intent ?? item.switchIntent ?? null;
+      const competitorMentioned =
+        String(item.competitor_mentioned || item.competitorMentioned || '')
+          .trim()
+          .slice(0, 80) || null;
+      const rawBuyingWindowTier = Number(item.buying_window_tier ?? item.buyingWindowTier);
+      const buyingWindowTier =
+        Number.isFinite(rawBuyingWindowTier) && rawBuyingWindowTier >= 0 && rawBuyingWindowTier <= 3
+          ? Math.round(rawBuyingWindowTier)
+          : null;
+      const rawDaysUntilEvent = Number(item.days_until_event ?? item.daysUntilEvent);
+      const daysUntilEvent = Number.isFinite(rawDaysUntilEvent)
+        ? Math.round(rawDaysUntilEvent)
+        : null;
+      const rawEventKickoffDate = String(
+        item.event_kickoff_date || item.eventKickoffDate || ''
+      ).trim();
+      const eventKickoffDate = /^\d{4}-\d{2}-\d{2}/.test(rawEventKickoffDate)
+        ? rawEventKickoffDate.slice(0, 10)
+        : null;
+      const rawNonprofitEin = String(item.nonprofit_ein || item.nonprofitEin || '')
+        .trim()
+        .replace(/[^0-9-]/g, '')
+        .slice(0, 20);
+      const nonprofitEin = rawNonprofitEin || null;
+      const rawNonprofitRev = Number(
+        item.nonprofit_revenue_dollars ?? item.nonprofitRevenueDollars
+      );
+      const nonprofitRevenueDollars =
+        Number.isFinite(rawNonprofitRev) && rawNonprofitRev >= 0
+          ? Math.round(rawNonprofitRev)
+          : null;
+      const rawRoiUrl = String(item.roi_calculator_url || item.roiCalculatorUrl || '').trim();
+      const roiCalculatorUrl = rawRoiUrl
+        ? ingestSanitizeHttpUrl(rawRoiUrl, 500) ||
+          (rawRoiUrl.startsWith('/') ? rawRoiUrl.slice(0, 240) : null)
+        : null;
+      const rawJaqkUrl = String(item.club_jaqk_demo_url || item.clubJaqkDemoUrl || '').trim();
+      const clubJaqkDemoUrl = rawJaqkUrl
+        ? ingestSanitizeHttpUrl(rawJaqkUrl, 500) ||
+          (rawJaqkUrl.startsWith('/') ? rawJaqkUrl.slice(0, 240) : null)
+        : null;
+      const instagramHandle =
+        String(item.instagram_handle || item.instagramHandle || '')
+          .trim()
+          .replace(/^@+/, '')
+          .slice(0, 80) || null;
+      const whalePreviewMp4 =
+        item.whale_preview_mp4 || item.whalePreviewMp4
+          ? ingestSanitizeHttpUrl(String(item.whale_preview_mp4 || item.whalePreviewMp4), 500)
+          : null;
+      const whalePreviewGif =
+        item.whale_preview_gif || item.whalePreviewGif
+          ? ingestSanitizeHttpUrl(String(item.whale_preview_gif || item.whalePreviewGif), 500)
+          : null;
+
       const extraSyncContactMeta = {
+        resolvedOrgName,
+        sourceType: preservedSourceType || null,
+        directoryHygieneStatus: directoryHygieneStatus || null,
+        excludeFromOutreach,
+        evidenceSnippet: evidenceSnippet || null,
+        evidenceSourceUrl,
+        domainConfidenceTier: domainConfidenceTier || null,
+        operatorGroupKey,
+        venueRollupCount,
+        isMultiVenueOperator,
+        multiVenuePitchHook,
+        localePreference: language,
+        localizedOutreachDraft,
+        previewUrl,
+        peakCrunchTrigger,
+        operationalHookLine,
+        switchIntent,
+        competitorMentioned,
+        buyingWindowTier,
+        daysUntilEvent,
+        eventKickoffDate,
+        nonprofitEin,
+        nonprofitRevenueDollars,
+        roiCalculatorUrl,
+        clubJaqkDemoUrl,
+        instagramHandle,
+        whalePreviewMp4,
+        whalePreviewGif,
         alternateEmails: validAlternateEmails,
-        phoneE164: /^\+1[2-9]\d{9}$/.test(rawPhoneE164) ? rawPhoneE164 : null,
+        phoneE164: validPhoneE164,
         facebookUrl: validFacebookUrl,
         instagramUrl: validInstagramUrl,
         contactFormUrl: validContactFormUrl,
@@ -1088,6 +1344,10 @@ async function growthIngestHandler(req, res) {
         state,
         ...(matchedVenueSlug ? { matched_venue_slug: matchedVenueSlug } : {}),
         ...(matchedVenueName ? { matched_venue_name: matchedVenueName } : {}),
+        ...(nonprofitEin ? { nonprofit_ein: nonprofitEin } : {}),
+        ...(nonprofitRevenueDollars !== null
+          ? { nonprofit_revenue_dollars: nonprofitRevenueDollars }
+          : {}),
         ...(validExtractedEmail
           ? { extracted_email: validExtractedEmail, deep_crawled_at: nowIso }
           : {}),
@@ -1137,36 +1397,131 @@ async function growthIngestHandler(req, res) {
         dedupe_key: `${r.platform}|${r.normalized_handle}|${r.post_url}`,
       }));
 
-      // Phase 12/13: Automatically enqueue any synced residential-IP lead that carries a verified organizer email (+ alternateEmails & multi-channel metadata)
+      // Phase 12-20: Persist & conditionally enqueue synced leads carrying an organizer email OR multi-channel contact
       if (typeof growthLifecycle.upsertScrapedLeadAndEnqueueOutreach === 'function') {
         const idByDedupe = new Map(
           upsertedRows.map((r) => [`${r.platform}|${r.normalized_handle}|${r.post_url}`, r.id])
         );
         for (const [dKey, payload] of dedupedUpserts.entries()) {
-          if (!payload.extracted_email) continue;
           const syncMeta = payload.__syncContactMeta || {};
+          const hasMultiChannel = Boolean(
+            syncMeta.contactFormUrl ||
+              syncMeta.facebookUrl ||
+              syncMeta.instagramUrl ||
+              syncMeta.phoneE164
+          );
+          if (!payload.extracted_email && !hasMultiChannel) continue;
+
+          const resolvedOrg = syncMeta.resolvedOrgName || payload.author_handle;
+          const resolvedSourceType =
+            syncMeta.sourceType ||
+            (payload.vertical === 'creators' ? 'creator_channel' : 'social_lead_website');
+
           await growthLifecycle
             .upsertScrapedLeadAndEnqueueOutreach(supabase, {
-              email: payload.extracted_email,
+              email: payload.extracted_email || null,
               alternateEmails: syncMeta.alternateEmails || [],
               phoneE164: syncMeta.phoneE164 || null,
-              prospectName: payload.author_handle,
-              organizationName: payload.author_handle,
+              contactFormUrl: syncMeta.contactFormUrl || null,
+              socialLinks:
+                syncMeta.facebookUrl || syncMeta.instagramUrl
+                  ? {
+                      ...(syncMeta.facebookUrl ? { facebookUrl: syncMeta.facebookUrl } : {}),
+                      ...(syncMeta.instagramUrl ? { instagramUrl: syncMeta.instagramUrl } : {}),
+                    }
+                  : null,
+              prospectName: resolvedOrg,
+              organizationName: resolvedOrg,
               vertical: payload.vertical,
-              sourceType: payload.vertical === 'creators' ? 'creator_channel' : 'social_lead_website',
+              sourceType: resolvedSourceType,
               sourceUrl: payload.post_url,
               websiteUrl: payload.extracted_website || payload.post_url,
               socialLeadId: idByDedupe.get(dKey) || null,
+              sourceRefCode: payload.ref_code || null,
               city: payload.city || null,
               state: payload.state || null,
               prospectTimezone: syncMeta.prospectTimezone || null,
+              language: syncMeta.localePreference || payload.language || 'en',
+              localePreference: syncMeta.localePreference || payload.language || 'en',
+              directoryHygieneStatus: syncMeta.directoryHygieneStatus || null,
+              excludeFromOutreach: Boolean(syncMeta.excludeFromOutreach),
+              eventDate: syncMeta.eventKickoffDate || null,
               prebuiltAssetPath: payload.prebuilt_asset_path || null,
               whaleScore: payload.whale_score || 82,
               extraMetadata: {
+                resolvedOrgName: resolvedOrg,
+                ...(syncMeta.sourceType ? { sourceType: syncMeta.sourceType } : {}),
+                ...(syncMeta.directoryHygieneStatus
+                  ? { directoryHygieneStatus: syncMeta.directoryHygieneStatus }
+                  : {}),
+                ...(syncMeta.excludeFromOutreach ? { excludeFromOutreach: true } : {}),
+                ...(syncMeta.evidenceSnippet ? { evidenceSnippet: syncMeta.evidenceSnippet } : {}),
+                ...(syncMeta.evidenceSourceUrl
+                  ? { evidenceSourceUrl: syncMeta.evidenceSourceUrl }
+                  : {}),
+                ...(syncMeta.domainConfidenceTier
+                  ? { domainConfidenceTier: syncMeta.domainConfidenceTier }
+                  : {}),
+                ...(syncMeta.operatorGroupKey
+                  ? { operatorGroupKey: syncMeta.operatorGroupKey }
+                  : {}),
+                ...(syncMeta.venueRollupCount !== null && syncMeta.venueRollupCount !== undefined
+                  ? { venueRollupCount: syncMeta.venueRollupCount }
+                  : {}),
+                ...(syncMeta.isMultiVenueOperator !== null &&
+                syncMeta.isMultiVenueOperator !== undefined
+                  ? { isMultiVenueOperator: syncMeta.isMultiVenueOperator }
+                  : {}),
+                ...(syncMeta.multiVenuePitchHook
+                  ? { multiVenuePitchHook: syncMeta.multiVenuePitchHook }
+                  : {}),
+                ...(syncMeta.localePreference
+                  ? { localePreference: syncMeta.localePreference }
+                  : {}),
+                ...(syncMeta.localizedOutreachDraft
+                  ? { localizedOutreachDraft: syncMeta.localizedOutreachDraft }
+                  : {}),
+                ...(syncMeta.previewUrl ? { previewUrl: syncMeta.previewUrl } : {}),
+                ...(syncMeta.peakCrunchTrigger
+                  ? { peakCrunchTrigger: syncMeta.peakCrunchTrigger }
+                  : {}),
+                ...(syncMeta.operationalHookLine
+                  ? { operationalHookLine: syncMeta.operationalHookLine }
+                  : {}),
+                ...(syncMeta.switchIntent !== null && syncMeta.switchIntent !== undefined
+                  ? { switchIntent: syncMeta.switchIntent }
+                  : {}),
+                ...(syncMeta.competitorMentioned
+                  ? { competitorMentioned: syncMeta.competitorMentioned }
+                  : {}),
+                ...(syncMeta.buyingWindowTier !== null &&
+                syncMeta.buyingWindowTier !== undefined
+                  ? { buyingWindowTier: syncMeta.buyingWindowTier }
+                  : {}),
+                ...(syncMeta.daysUntilEvent !== null && syncMeta.daysUntilEvent !== undefined
+                  ? { daysUntilEvent: syncMeta.daysUntilEvent }
+                  : {}),
+                ...(syncMeta.eventKickoffDate
+                  ? { eventKickoffDate: syncMeta.eventKickoffDate }
+                  : {}),
+                ...(syncMeta.nonprofitEin ? { nonprofitEin: syncMeta.nonprofitEin } : {}),
+                ...(syncMeta.nonprofitRevenueDollars !== null &&
+                syncMeta.nonprofitRevenueDollars !== undefined
+                  ? { nonprofitRevenueDollars: syncMeta.nonprofitRevenueDollars }
+                  : {}),
+                ...(syncMeta.roiCalculatorUrl
+                  ? { roiCalculatorUrl: syncMeta.roiCalculatorUrl }
+                  : {}),
+                ...(syncMeta.clubJaqkDemoUrl ? { clubJaqkDemoUrl: syncMeta.clubJaqkDemoUrl } : {}),
+                ...(syncMeta.instagramHandle ? { instagramHandle: syncMeta.instagramHandle } : {}),
+                ...(syncMeta.whalePreviewMp4 ? { whalePreviewMp4: syncMeta.whalePreviewMp4 } : {}),
+                ...(syncMeta.whalePreviewGif ? { whalePreviewGif: syncMeta.whalePreviewGif } : {}),
                 ...(syncMeta.facebookUrl ? { facebookUrl: syncMeta.facebookUrl } : {}),
                 ...(syncMeta.instagramUrl ? { instagramUrl: syncMeta.instagramUrl } : {}),
                 ...(syncMeta.contactFormUrl ? { contactFormUrl: syncMeta.contactFormUrl } : {}),
-                ...(syncMeta.prospectTimezone ? { prospectTimezone: syncMeta.prospectTimezone } : {}),
+                ...(syncMeta.prospectTimezone
+                  ? { prospectTimezone: syncMeta.prospectTimezone }
+                  : {}),
               },
               nowIso,
             })
@@ -1241,15 +1596,78 @@ async function jaqkDemoHeartbeatHandler(req, res) {
           recordedAt,
           durationMs,
           venueId: summary?.venueId || 1996,
-          runningCashGames: Number(summary?.runningCashGames || 0),
+          runningCashGames: Number(summary?.runningCashGamesCount ?? summary?.runningCashGames ?? 0),
           waitlistCount: Number(summary?.waitlistCount || 0),
-          tournamentsMaintained: Number(summary?.tournamentsMaintained || 0),
+          tournamentsMaintained: Number(
+            summary?.tournamentsMaintained ??
+              (Number(summary?.registrationTournamentsCount || 0) +
+                Number(summary?.completedTodayCount || 0) +
+                (summary?.runningTournamentLevel ? 1 : 0))
+          ),
         },
       });
     }
     return res.status(summary?.ok ? 200 : 500).json({ success: Boolean(summary?.ok), ...summary });
   } catch (err) {
     console.error('[jaqk-demo-heartbeat]', err?.message || err);
+    return res.status(500).json({ success: false, error: String(err?.message || err) });
+  }
+}
+
+async function growthWatchdogHandler(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return res.status(500).json({ error: 'Server Misconfigured' });
+  }
+  if (!authorizedAlert(req, cronSecret)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  if (req.method && req.method !== 'GET' && req.method !== 'POST') {
+    if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET, POST');
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+  const startedMs = Date.now();
+  try {
+    const dryRun = req.query?.dry === '1';
+    const scorecard = req.query?.scorecard === '1';
+    const runWatchdog = growthLifecycle.runGrowthPipelineWatchdog;
+    if (typeof runWatchdog !== 'function') {
+      return res.status(503).json({ success: false, error: 'Growth Pipeline Watchdog Unavailable' });
+    }
+    const summary = await runWatchdog(supabase, {
+      dryRun,
+      scorecard,
+      skipDnsNetworkCheck: dryRun,
+    });
+    const durationMs = Math.max(0, Date.now() - startedMs);
+    const recordedAt = new Date().toISOString();
+    if (!dryRun) {
+      await recordGrowthCronModeTelemetry('growth-pipeline-watchdog', {
+        status: summary?.ok ? 'success' : 'error',
+        durationMs,
+        errorMessage: summary?.ok ? null : summary?.error || 'growth_watchdog_failed',
+        metadata: {
+          mode: 'growth-watchdog',
+          dryRun,
+          scorecard,
+          recordedAt,
+          durationMs,
+          healthy: Boolean(summary?.healthy),
+          queuedCount: Number(summary?.queuedCount || 0),
+          sentLast18h: Number(summary?.sentLast18h || 0),
+          anomaliesCount: Number(summary?.anomalies?.length || 0),
+          ownerAlertSent: Boolean(summary?.ownerAlertSent),
+          scorecardDelivered: Boolean(summary?.scorecardDelivered),
+        },
+      });
+    }
+    return res.status(summary?.ok ? 200 : 500).json({
+      success: Boolean(summary?.ok),
+      mode: 'growth-watchdog',
+      ...summary,
+    });
+  } catch (err) {
+    console.error('[growth-pipeline-watchdog]', err?.message || err);
     return res.status(500).json({ success: false, error: String(err?.message || err) });
   }
 }
@@ -1264,6 +1682,7 @@ const growthHarvester = withCronHealth('growth-lead-harvester', growthHarvesterH
 const growthMorningPlaybook = withCronHealth('growth-morning-playbook', growthMorningPlaybookHandler);
 const growthIngest = withCronHealth('growth-lead-ingest', growthIngestHandler);
 const jaqkDemoHeartbeat = withCronHealth('jaqk-demo-heartbeat', jaqkDemoHeartbeatHandler);
+const growthWatchdog = withCronHealth('growth-pipeline-watchdog', growthWatchdogHandler);
 
 export default function reminders(req, res) {
   if (typeof res?.setHeader === 'function') {
@@ -1275,5 +1694,6 @@ export default function reminders(req, res) {
   if (req.query?.mode === 'growth-morning-playbook') return growthMorningPlaybook(req, res);
   if (req.query?.mode === 'growth-ingest') return growthIngest(req, res);
   if (req.query?.mode === 'jaqk-demo-heartbeat') return jaqkDemoHeartbeat(req, res);
+  if (req.query?.mode === 'growth-watchdog') return growthWatchdog(req, res);
   return liveReminders(req, res);
 }

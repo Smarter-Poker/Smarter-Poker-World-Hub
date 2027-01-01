@@ -7,13 +7,16 @@ const React = require('react');
 const { act, create } = require('react-test-renderer');
 const ts = require('typescript');
 
+// Creation is off for players (custom-avatar-creation-is-off.law.test.mjs). The creator stays
+// proven here with its switch on, so turning it back on is not a rebuild.
+const switchedOn = { 'passes.mjs': { CUSTOM_AVATAR_CREATION_OPEN: true } };
 function mountComponent(path, fixtures, request) {
   const js = ts.transpileModule(readFileSync(path, 'utf8'), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, allowJs: true, esModuleInterop:true },
   }).outputText;
   const out = {};
   new Function('exports','require','document','window','fetch',js)(out,
-    name => fixtures[name.split('/').pop()] || require(name), {body:{}}, {dispatchEvent(){}}, request);
+    name => fixtures[name.split('/').pop()] || switchedOn[name.split('/').pop()] || require(name), {body:{}}, {dispatchEvent(){}}, request);
   return out.default;
 }
 
@@ -70,6 +73,30 @@ test('The gallery opens an in-page popup, a failed generation is visible, a save
   assert.doesNotMatch(readFileSync('src/components/avatars/CustomAvatarBuilder.jsx','utf8'),/window\.(?:open|close|location)|router\.(push|replace)/);
 });
 
+test('a list asked for before VIP was known never locks a member\'s avatars', async t => {
+  let context = {user:{id:'player'},isVip:false,vipResolved:false,refreshAvatar:async()=>{}};
+  const answers = [];
+  const fixtures = {
+    AvatarContext:{useAvatar:()=>context},
+    'avatar-service':{getCustomAvatarGallery:async()=>[],getAvailableAvatars:(id,tier,vip)=>new Promise(done=>answers.push({vip,done}))},
+    'customPortraitStyle.mjs':{customPortraitStyle:()=>({})},CustomAvatarBuilder:()=>null,AvatarExamples:()=>null,
+    SPImage:({alt})=>React.createElement('img',{alt}),toastStore:{},
+  };
+  const Gallery = mountComponent('src/components/avatars/AvatarGallery.jsx',fixtures);
+  const avatar = isLocked=>[{id:'vip-1',name:'Pro Wrestler',tier:'VIP',category:'SPORTS',image:'/avatars/vip/x.webp',isLocked}];
+  let view;
+  await act(async()=>{view=create(React.createElement(Gallery));});
+  t.after(()=>act(()=>view.unmount()));
+  context = {...context,isVip:true,vipResolved:true};
+  await act(async()=>{view.update(React.createElement(Gallery));});
+  assert.deepEqual(answers.map(a=>a.vip),[false,true]);
+  await act(async()=>answers[1].done(avatar(false)));
+  await act(async()=>answers[0].done(avatar(true)));
+  const page = JSON.stringify(view.toJSON());
+  assert.match(page,/Pro Wrestler/);
+  assert.doesNotMatch(page,/VIP ONLY|LOCKED/);
+});
+
 test('Profile Edit opens the creator in place and can return to the gallery without navigation', async t => {
   const source = readFileSync('pages/hub/profile-edit.js','utf8');
   // The original six-button flex row pushed Create to x=426 on a 390px viewport.
@@ -77,7 +104,7 @@ test('Profile Edit opens the creator in place and can return to the gallery with
   assert.match(source,/\.profile-edit-tools\s*\{\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(source,/\.profile-create-avatar\s*\{\s*grid-column:\s*1 \/ -1;/);
   assert.doesNotMatch(source,/router\.push\(['"]\/hub\/avatars/);
-  assert.match(source,/onClick=\{\(\) => setAvatarCreatorOpen\(true\)\}[^]*?Build A Custom Avatar[^]*?avatarCreatorOpen && \(\s*<AvatarSelectorModal isOpen startCreating/);
+  assert.match(source,/onClick=\{\(\) => setAvatarCreatorOpen\(true\)\}[^]*?Build A Custom Avatar[^]*?CUSTOM_AVATAR_CREATION_OPEN && avatarCreatorOpen && \(\s*<AvatarSelectorModal isOpen startCreating/);
   const Creator = () => null;
   const Gallery = () => null;
   const Selector = mountComponent('src/components/avatars/AvatarSelectorModal.jsx', {
@@ -225,7 +252,11 @@ test('a verified VIP receipt opens the creator over the receipt, and no other re
     assert.equal(view.root.findAllByType(Creator).length,0);
   }
   const panel = readFileSync('src/components/diamond-store/CheckoutStatusPanel.jsx','utf8');
-  assert.ok(panel.indexOf('Verify Phone</Link>') < panel.indexOf('Create Your VIP Avatar'),'delivering the benefits comes first');
+  assert.ok(
+    panel.indexOf('Verify Phone To Claim 25 Chips</Link>') > 0 &&
+      panel.indexOf('Verify Phone To Claim 25 Chips</Link>') < panel.indexOf('Create Your VIP Avatar'),
+    'delivering the benefits comes first'
+  );
   for (const [status,receipt] of [['pending',vip],['verifying',vip],['refunded',vip],['failed',vip],
     ['pending',{...vip,vipSignup:{...signup,vipThrough:null}}],['complete',{...vip,type:'diamonds',orderSource:'diamonds'}],
     ['complete',{...vip,orderSource:null}],['canceled',null]]) {

@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 import { createPokerVenueIcon, buildPokerVenuePopupHtml } from '../src/components/poker-near-me/mapPresentation.js';
 import { getVenueLogoUrl } from '../src/components/poker-near-me/pnm-utils.js';
 import { venuePlateUrl } from '../src/components/poker-near-me/venuePlates.js';
+import { roomLogo } from '../src/lib/poker-near-me/roomLogo.mjs';
 
+// The page asks for the reviewed mark at the size it is shown, inside an HTML attribute.
+const sized = (url, width) => roomLogo(url, width).replaceAll('&', '&amp;');
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const sql = read('supabase/migrations/20261229053342_pnm_verified_room_logos.sql');
 const sources = JSON.parse(read('data/venue-logo-sources.json'));
@@ -48,8 +51,8 @@ test('the directory, card and both map sizes use the reviewed Ace 1 and Atlantic
     for (const variant of ['compact', 'full']) {
       const pin = createPokerVenueIcon(leaflet, room, { variant });
       const popup = buildPokerVenuePopupHtml(room, { variant });
-      for (const html of [pin.html, popup]) {
-        assert.ok(html.includes('src="' + mirror + '"'));
+      for (const [html, width] of [[pin.html, 128], [popup, 256]]) {
+        assert.ok(html.includes('src="' + sized(mirror, width) + '"'));
         assert.ok(!html.includes(sources[id].source_url));
       }
     }
@@ -119,8 +122,8 @@ test('Rimrock uses the reviewed host mark for its plate, pin and popup', () => {
   assert.doesNotMatch(listing, /(?:last_verified_at|last_scraped(?:_at)?|scrape_status)\s*=/i);
   for (const variant of ['compact', 'full']) {
     const pin = createPokerVenueIcon({divIcon: options => options}, room, {variant});
-    assert.ok(pin.html.includes(mirror));
-    assert.ok(buildPokerVenuePopupHtml(room, {variant}).includes(mirror));
+    assert.ok(pin.html.includes(sized(mirror)));
+    assert.ok(buildPokerVenuePopupHtml(room, {variant}).includes(sized(mirror, 256)));
   }
 });
 
@@ -148,8 +151,8 @@ test('operator artwork is tied to the reviewed host on both sizes of map markers
     assert.equal(venuePlateUrl(id), '/images/venues/plates/' + id + '.webp');
     for (const variant of ['compact','full']) {
       const pin = createPokerVenueIcon({ divIcon: options => options }, room, {variant});
-      assert.ok(pin.html.includes(room.logo_url));
-      assert.ok(buildPokerVenuePopupHtml(room,{variant}).includes(room.logo_url));
+      assert.ok(pin.html.includes(sized(room.logo_url)));
+      assert.ok(buildPokerVenuePopupHtml(room,{variant}).includes(sized(room.logo_url, 256)));
     }
   }
 });

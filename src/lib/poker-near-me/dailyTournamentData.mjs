@@ -116,6 +116,15 @@ export function decodeScrapedTournamentText(value) {
   return decoded;
 }
 
+/**
+ * "No Limit Hold'em 6:00PM $200 Buy In" is a listing site's template. The time and price
+ * are shown beside the name from their own columns, so the name is only the name.
+ */
+export function plainTournamentName(value) {
+  const name = decodeScrapedTournamentText(value);
+  return name.replace(/\s+\d{1,2}:\d{2}\s*[AP]M\s+\$[\d,]+\s+Buy[- ]?In$/i, '').trim() || name;
+}
+
 export function isSafeScrapedTournamentText(value) {
   return typeof value === 'string' && decodeScrapedTournamentText(value).length > 0;
 }
@@ -458,7 +467,7 @@ export function qualifyVenueTournamentRows(rows, nowMs = Date.now(), venueDay = 
   const part = type => dateParts.find(value => value.type === type).value;
   const today = `${part('year')}-${part('month')}-${part('day')}`;
   return (rows || []).flatMap(row => {
-    const name = decodeScrapedTournamentText(row?.tournament_name);
+    const name = plainTournamentName(row?.tournament_name);
     if (!name || !['scraped_verified', 'scraped_inferred', 'manual_research'].includes(row?.data_quality)
       || row?.is_active === false || row?.is_suppressed === true
       || !isServableDailyTournamentRow(row, nowMs)
@@ -479,7 +488,7 @@ export function groupVenueDailyTournamentRows(rows, nowMs = Date.now()) {
     if (seen.has(key)) continue;
     seen.add(key);
     const schedule = {};
-    for (const field of ['start_time', 'tournament_name', 'buy_in', 'rebuy_addon',
+    for (const field of ['id', 'start_time', 'tournament_name', 'buy_in', 'rebuy_addon',
       'starting_stack', 'blind_levels', 'level_duration_minutes', 'late_registration',
       'structure_sheet_url', 'bounty_amount', 'number_of_levels', 'max_entries',
       'game_type', 'format', 'guaranteed', 'event_date']) {
@@ -489,6 +498,89 @@ export function groupVenueDailyTournamentRows(rows, nowMs = Date.now()) {
     schedules.push(schedule);
   }
   return schedules.length ? [{ source_url: qualified[0].source_url || null, schedules }] : [];
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const USUAL_WINDOW_DAYS = 35;
+const USUAL_LATEST_DAYS = 14;
+const USUAL_MIN_WEEKS = 3;
+const USUAL_STATED_DAYS = 90;
+const DAY_MS = 86400000;
+
+/**
+ * What a room usually runs each week, for a room with no confirmed date ahead.
+ * Never a date, and never mixed into a dated schedule. Two sources only:
+ *   - what its own published calendar showed on at least three of the last five
+ *     weeks, on the same weekday at the same time, most recently within 14 days;
+ *   - a weekly schedule the room states on its own website, read by a person
+ *     within 90 days (venue_tournament_schedules).
+ */
+export function usualWeeklyTournaments({ past = [], stated = [], today }) {
+  const day = (iso) => Date.parse(`${String(iso || '').slice(0, 10)}T00:00:00Z`);
+  const now = day(today);
+  if (!Number.isFinite(now)) return [];
+  const usual = new Map();
+  const slot = (dow, minutes) => `${dow}|${minutes}`;
+  for (const row of stated) {
+    const [hour, minute] = String(row?.start_time || '').split(':').map(Number);
+    const start = formatStoredTournamentStartTime(String(row?.start_time || ''));
+    const name = decodeScrapedTournamentText(row?.name);
+    const age = (now - day(row?.updated_at)) / DAY_MS;
+    if (!start || !name || row?.is_recurring !== true || !/^https?:\/\//.test(row?.source || '') || !(age >= -1 && age <= USUAL_STATED_DAYS)) continue;
+    // Stored as 0 (Sunday) to 6 (Saturday).
+    for (const dow of row.days_of_week || []) {
+      if (!WEEKDAYS[dow]) continue;
+      usual.set(slot(dow, hour * 60 + minute), { dow, minutes: hour * 60 + minute, day: WEEKDAYS[dow], start_time: start, name,
+        buy_in: Number.isInteger(row.total_buyin) ? row.total_buyin : null, weeks_seen: null, checked: String(row.updated_at).slice(0, 10) });
+    }
+  }
+  const seen = new Map();
+  for (const row of past) {
+    const at = day(row?.event_date);
+    const minutes = parseDailyTournamentStartMinutes(row?.start_time);
+    const name = plainTournamentName(row?.tournament_name);
+    const flags = Array.isArray(row?.flags) ? row.flags : [];
+    if (!(at < now && now - at <= USUAL_WINDOW_DAYS * DAY_MS) || minutes < 0 || !name || row.is_suppressed === true
+      || !flags.includes('pa_calendar') || flags.includes('pnm_recurring_projection')) continue;
+    const key = slot(new Date(at).getUTCDay(), minutes);
+    if (!seen.has(key)) seen.set(key, { minutes, dates: new Set(), rows: [] });
+    seen.get(key).dates.add(at);
+    seen.get(key).rows.push({ at, name, buyIn: Number(row.buy_in) });
+  }
+  for (const [key, { minutes, dates, rows }] of seen) {
+    const latest = Math.max(...dates);
+    if (usual.has(key) || dates.size < USUAL_MIN_WEEKS || now - latest > USUAL_LATEST_DAYS * DAY_MS) continue;
+    const names = new Set(rows.map((row) => row.name));
+    const prices = new Set(rows.map((row) => row.buyIn));
+    const dow = Number(key.split('|')[0]);
+    usual.set(key, { dow, minutes, day: WEEKDAYS[dow],
+      start_time: formatStoredTournamentStartTime(`${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`),
+      // A name or price that changed from week to week is not the usual one.
+      name: names.size === 1 ? rows[0].name : 'Tournament',
+      buy_in: prices.size === 1 && rows[0].buyIn > 0 ? rows[0].buyIn : null,
+      weeks_seen: dates.size, checked: null });
+  }
+  return [...usual.values()].sort((a, b) => a.dow - b.dow || a.minutes - b.minutes)
+    .map(({ dow: _dow, minutes: _minutes, ...row }) => row);
+}
+
+/** Shared by the room page and /api/poker/venues so hydration cannot change it. */
+export async function readUsualWeeklyTournaments(client, venue, confirmedCount, nowMs = Date.now()) {
+  const id = Number(venue?.id);
+  if (!Number.isInteger(id) || id < 1 || confirmedCount > 0 || /temporarily closed/i.test(venue?.hours || '')) return [];
+  let today;
+  try {
+    today = new Intl.DateTimeFormat('en-CA', { timeZone: venue.timezone || 'America/Chicago' }).format(new Date(nowMs));
+  } catch { return []; }
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - USUAL_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
+  const [past, stated] = await Promise.all([
+    client.from('venue_daily_tournaments').select('event_date,start_time,tournament_name,buy_in,flags,is_suppressed')
+      .eq('venue_id', id).gte('event_date', from).lt('event_date', today).order('event_date').limit(500),
+    client.from('venue_tournament_schedules').select('name,days_of_week,start_time,total_buyin,is_recurring,source,updated_at')
+      .eq('venue_id', id).eq('is_recurring', true).limit(50),
+  ]);
+  if (past.error || stated.error) return [];
+  return usualWeeklyTournaments({ past: past.data || [], stated: stated.data || [], today });
 }
 
 /** Complete, stably ordered profile/preview source read, never a partial success. */
@@ -727,4 +819,10 @@ export function sanitizePublicTournamentRow(row) {
   if (feePct !== null) publicRow.fee_pct = feePct;
   if (structureSpeed !== null) publicRow.structure_speed = structureSpeed;
   return publicRow;
+}
+
+/** "1 Tournament At 1 Venue Within 50 Mi": a count cut by distance says so. */
+export function scheduleCountLine(tournaments, venues, miles = null) {
+  const some = (count, word) => `${Number(count) || 0} ${word}${Number(count) === 1 ? '' : 's'}`;
+  return `${some(tournaments, 'Tournament')} At ${some(venues, 'Venue')}${miles ? ` Within ${miles} Mi` : ''}`;
 }

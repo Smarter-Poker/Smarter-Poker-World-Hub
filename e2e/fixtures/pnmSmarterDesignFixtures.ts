@@ -190,7 +190,23 @@ function apiResponse(url: URL): unknown {
     const events = TOURNAMENTS.map((t) => ({ ...t, date: day(0), event_date: day(0), title: t.name }));
     return { success: true, data: events, events, days: { [day(0)]: events } };
   }
-  if (p === '/api/poker/live-tables') return { venues: [], truncated: false, rows_scanned: 0 };
+  if (p === '/api/poker/live-tables') {
+    // What the route answers for a listed room: an estimate that says it is one.
+    const at = new Date().toISOString();
+    const game = (name: string, tables: number | null) => ({
+      game: name, tables_running: tables, players_waiting: null, source: 'pokeratlas', buyin: '$100 to $300', runs: tables === null ? 'Rarely' : 'Always',
+      is_simulated: tables !== null, observation_kind: tables === null ? 'catalog' : 'estimated', live_count_known: tables !== null,
+      data_quality: tables === null ? 'catalog_verified' : 'modeled_estimate', scraped_at: at, age_minutes: 0,
+    });
+    const venues = VENUES.slice(0, 2).map((v) => ({
+      venue_id: v.id, venue_name: v.name, state: v.state, city: v.city, bravo_slug: `pa-fixture-${v.id}`, last_updated: at, last_activity_updated: at, last_catalog_updated: at,
+      games: [game('1/3 No Limit Holdem', 3), game('2/5 No Limit Holdem', 2), game('5/10 Pot Limit Omaha', null)],
+      data_mode: 'estimated', is_simulated: true, has_simulated_data: true, has_catalog_data: true, live_count_known: true, is_stale: false,
+      tables_running_total: 5, tables_running_simulated: 5, tables_running_observed: 0,
+      usual_tables_by_hour: [4, 3, 2, 2, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 5, 5, 5, 5, 5],
+    }));
+    return { venues, truncated: false, rows_scanned: 6, metadata: { data_mode: 'estimated', estimated: true, data_is_live: false, total_tables_running: 10, total_tables_simulated: 10, total_tables_live: 0 } };
+  }
   if (p === '/api/poker/venue-schedules') return { success: true, data: [], schedules: [] };
   if (p === '/api/poker/promotions') return { success: true, data: [], promotions: [] };
   if (p === '/api/poker/reviews') return { success: true, data: [], reviews: [], average: null, count: 0 };

@@ -589,9 +589,8 @@ test('cross-surface wiring contracts across LiveClubFloorPanel, ClubWaitlistModa
   const venueDetail = maskComments(read('pages/hub/venues/[id].js'));
   assert.match(venueDetail, /<LiveClubFloorPanel/);
   assert.match(venueDetail, /<ClubWaitlistModal/);
-  assert.match(venueDetail, /Verified-Session Floor Vibe/);
-  assert.match(venueDetail, /Deep Stacked/);
-  assert.match(venueDetail, /Fast Waitlist/);
+  // The Floor Vibe strip is gone (2027-01-01): its four tags changed nothing and were saved nowhere.
+  assert.doesNotMatch(venueDetail, /Floor Vibe/);
 
   const embedBoard = maskComments(read('pages/embed/club/[slug].js'));
   assert.match(embedBoard, /\/api\/social\/pages\/games/);

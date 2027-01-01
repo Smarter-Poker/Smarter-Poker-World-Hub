@@ -384,17 +384,20 @@ export function newClickId(random = Math.random, now = Date.now) {
   return `${now().toString(36)}${Math.floor(random() * 36 ** 6).toString(36).padStart(6, '0')}`;
 }
 
-/** Receipt stored in the click row's transaction_id: clk_<id>.<os> (launched_at is the row time). */
-export function buildClickReceipt({ clickId, deviceOs = 'unknown' } = {}) {
+/**
+ * Receipt stored in the click row's transaction_id: clk_<id>.<os>[.<opens>] (launched_at is the row
+ * time). `opens` is how the page was told to open the task: store, tab or frame.
+ */
+export function buildClickReceipt({ clickId, deviceOs = 'unknown', opens = '' } = {}) {
   const id = String(clickId || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
   if (!id) return '';
-  return `${RECEIPT_PREFIX}${id}.${String(deviceOs || 'unknown').replace(/[^a-z]/gi, '').toLowerCase() || 'unknown'}`;
+  return `${RECEIPT_PREFIX}${id}.${String(deviceOs || 'unknown').replace(/[^a-z]/gi, '').toLowerCase() || 'unknown'}${opens ? `.${opens}` : ''}`;
 }
 
 export function parseClickReceipt(row) {
   const tx = String(row?.transaction_id || row?.transactionId || '');
   if (!tx.startsWith(RECEIPT_PREFIX)) return null;
-  const [id, os] = tx.slice(RECEIPT_PREFIX.length).split('.');
+  const [id, os, opens] = tx.slice(RECEIPT_PREFIX.length).split('.');
   if (!id) return null;
   return {
     click_id: id,
@@ -402,6 +405,7 @@ export function parseClickReceipt(row) {
     launched_at: row?.created_at || row?.launched_at || null,
     provider: row?.provider || '',
     offer_id: row?.offer_id || '',
+    ...(opens ? { opens } : {}),
   };
 }
 

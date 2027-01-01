@@ -35,7 +35,7 @@ const REASON_LABEL = {
 const KIND_COLOR = {
     user_choice: '#10B981',
     not_enrolled: '#AABCC4',
-    throttled: '#F59E0B',
+    throttled: '#ff8a93',
     fault: '#EF4444',
 };
 const KIND_LABEL = {
@@ -47,7 +47,7 @@ const KIND_LABEL = {
 
 const STATUS_COLOR = {
     ok: '#10B981',
-    zombie: '#F59E0B',
+    zombie: '#ff8a93',
     subscription_dead: '#EF4444',
     never_enabled: '#AABCC4',
 };

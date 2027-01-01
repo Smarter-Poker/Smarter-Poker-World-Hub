@@ -9,7 +9,7 @@ export default comparisonTable({
   competitors: [pokeratlas, bravo],
   rows: [
     ['Pricing', facts.price, 'price'],
-    ['What It Lists', '800+ Tournaments Listed Weekly, Rooms And Series', 'coverage'],
+    ['What It Lists', '1,800+ Tournaments Listed Weekly, Rooms And Series', 'coverage'],
     ['Devices', 'Any Web Browser', 'platforms'],
   ],
 });

@@ -35,7 +35,7 @@ const STYLE_COLORS = {
     'tight-passive': '#2196F3',
     'tight-aggressive': '#f44336',
     'loose-passive': '#4CAF50',
-    'loose-aggressive': '#FF9800',
+    'loose-aggressive': '#86daff',
     'unknown': '#9E9E9E'
 };
 
@@ -194,7 +194,7 @@ Give me 3 specific exploits for this player type.`;
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '380px',
@@ -209,7 +209,7 @@ Give me 3 specific exploits for this player type.`;
             }}>
                 <h4 style={{
                     margin: 0,
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '14px',
                     fontWeight: 600
                 }}>
@@ -218,7 +218,7 @@ Give me 3 specific exploits for this player type.`;
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -238,8 +238,8 @@ Give me 3 specific exploits for this player type.`;
                             padding: '4px 10px',
                             background: activeProfile === p.id
                                 ? STYLE_COLORS[p.style]
-                                : 'rgba(255, 215, 0, 0.1)',
-                            border: '1px solid rgba(255, 215, 0, 0.3)',
+                                : 'rgba(134, 218, 255, 0.1)',
+                            border: '1px solid rgba(134, 218, 255, 0.3)',
                             borderRadius: '12px',
                             color: '#fff',
                             fontSize: '10px',
@@ -278,7 +278,7 @@ Give me 3 specific exploits for this player type.`;
                                 flex: 1,
                                 padding: '6px 10px',
                                 background: 'rgba(0, 0, 0, 0.3)',
-                                border: '1px solid rgba(255, 215, 0, 0.2)',
+                                border: '1px solid rgba(134, 218, 255, 0.2)',
                                 borderRadius: '6px',
                                 color: '#fff',
                                 fontSize: '12px'
@@ -290,9 +290,9 @@ Give me 3 specific exploits for this player type.`;
                             style={{
                                 padding: '6px',
                                 background: 'rgba(0, 0, 0, 0.3)',
-                                border: '1px solid rgba(255, 215, 0, 0.2)',
+                                border: '1px solid rgba(134, 218, 255, 0.2)',
                                 borderRadius: '6px',
-                                color: '#FFD700',
+                                color: '#86daff',
                                 fontSize: '11px'
                             }}
                         >
@@ -304,7 +304,7 @@ Give me 3 specific exploits for this player type.`;
 
                     {/* Style Selector */}
                     <div style={{ marginBottom: '10px' }}>
-                        <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)' }}>
+                        <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)' }}>
                             Player Style:
                         </p>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
@@ -332,7 +332,7 @@ Give me 3 specific exploits for this player type.`;
 
                     {/* Tags */}
                     <div style={{ marginBottom: '10px' }}>
-                        <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)' }}>
+                        <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)' }}>
                             Quick Tags:
                         </p>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px' }}>
@@ -343,13 +343,13 @@ Give me 3 specific exploits for this player type.`;
                                     style={{
                                         padding: '2px 6px',
                                         background: current.tags.includes(tag)
-                                            ? 'rgba(255, 215, 0, 0.3)'
+                                            ? 'rgba(134, 218, 255, 0.3)'
                                             : 'transparent',
                                         border: current.tags.includes(tag)
-                                            ? '1px solid #FFD700'
+                                            ? '1px solid #86daff'
                                             : '1px solid rgba(255, 255, 255, 0.2)',
                                         borderRadius: '3px',
-                                        color: current.tags.includes(tag) ? '#FFD700' : 'rgba(255, 255, 255, 0.5)',
+                                        color: current.tags.includes(tag) ? '#86daff' : 'rgba(255, 255, 255, 0.5)',
                                         fontSize: '8px',
                                         cursor: 'pointer'
                                     }}
@@ -362,7 +362,7 @@ Give me 3 specific exploits for this player type.`;
 
                     {/* Notes */}
                     <div style={{ marginBottom: '10px' }}>
-                        <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)' }}>
+                        <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)' }}>
                             Notes ({current.notes.length}):
                         </p>
                         <div style={{ display: 'flex', gap: '6px' }}>
@@ -375,7 +375,7 @@ Give me 3 specific exploits for this player type.`;
                                     flex: 1,
                                     padding: '6px 10px',
                                     background: 'rgba(0, 0, 0, 0.3)',
-                                    border: '1px solid rgba(255, 215, 0, 0.2)',
+                                    border: '1px solid rgba(134, 218, 255, 0.2)',
                                     borderRadius: '6px',
                                     color: '#fff',
                                     fontSize: '11px'
@@ -385,10 +385,10 @@ Give me 3 specific exploits for this player type.`;
                                 onClick={addNote}
                                 style={{
                                     padding: '6px 12px',
-                                    background: 'rgba(255, 215, 0, 0.2)',
-                                    border: '1px solid rgba(255, 215, 0, 0.3)',
+                                    background: 'rgba(134, 218, 255, 0.2)',
+                                    border: '1px solid rgba(134, 218, 255, 0.3)',
                                     borderRadius: '6px',
-                                    color: '#FFD700',
+                                    color: '#86daff',
                                     fontSize: '11px',
                                     cursor: 'pointer'
                                 }}
@@ -417,7 +417,7 @@ Give me 3 specific exploits for this player type.`;
                         style={{
                             width: '100%',
                             padding: '10px',
-                            background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                            background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                             border: 'none',
                             borderRadius: '8px',
                             color: '#000',

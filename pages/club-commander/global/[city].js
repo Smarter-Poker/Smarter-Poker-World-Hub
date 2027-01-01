@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../../src/components/commander/CommanderDemoCallout';
 import ClubCommanderSeoFooterKit from '../../../src/components/commander/ClubCommanderSeoFooterKit';
 import CommanderRoiCalculator from '../../../src/components/commander/CommanderRoiCalculator';
 import {
@@ -73,7 +74,7 @@ export default function ClubCommanderGlobalCityPage({ market, otherCities = [] }
     },
     {
       q: `How Much Does Club Commander Cost For Cardrooms In ${market.city}?`,
-      a: `Club Commander Plans Start At $29 USD A Month After 3 Months At $1 A Month With Zero Proprietary On-Premise Servers Required.`,
+      a: `Club Commander Is Free For Home Games. Plans For Rooms Start At $199 A Month After A $1 First Month With Zero Proprietary On-Premise Servers Required.`,
     },
   ];
 
@@ -87,7 +88,7 @@ export default function ClubCommanderGlobalCityPage({ market, otherCities = [] }
       url: pageUrl,
       description: market.description,
       featureList: market.highlights,
-      offers: { '@type': 'Offer', price: '29', priceCurrency: 'USD' },
+      offers: { '@type': 'Offer', price: '199', priceCurrency: 'USD' },
     },
     {
       '@context': 'https://schema.org',
@@ -131,6 +132,8 @@ export default function ClubCommanderGlobalCityPage({ market, otherCities = [] }
           {' / '}
           <span>{market.city}</span>
         </nav>
+
+        <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
@@ -212,7 +215,7 @@ export default function ClubCommanderGlobalCityPage({ market, otherCities = [] }
         <ClubCommanderSeoFooterKit
           canonicalPath={`/club-commander/global/${market.slug}`}
           title={`Club Commander Poker Room Software In ${market.city} (${market.countryCode})`}
-          summary={`Cloud Poker Room Software For ${market.city} (${market.countryCode}) Cardrooms And Casinos: Live Waitlists, Multi-Currency Tournament Clocks, And Smart TV Signage Starting At $29 A Month After 3 Months At $1 A Month.`}
+          summary={`Cloud Poker Room Software For ${market.city} (${market.countryCode}) Cardrooms And Casinos: Live Waitlists, Multi-Currency Tournament Clocks, And Smart TV Signage Starting At $199 A Month After A $1 First Month, And Free For Home Games.`}
           slug={`global-${market.slug}`}
           quickAnswerLabel={`Quick Answer: Cardroom Software In ${market.city} (2027)`}
         />

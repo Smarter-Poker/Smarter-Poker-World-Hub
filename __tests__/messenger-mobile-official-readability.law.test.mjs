@@ -158,11 +158,6 @@ test('Smarter.Poker Official and Support never receive Kings Club Send Chips, Cl
 
     await messengerAccounts(db, caller, VIEWER_ID, workspace);
 
-    // Server projection: official accounts never receive kingsManager, regular players still do.
-    assert.equal(officialConv.kingsManager, undefined);
-    assert.equal(supportConv.kingsManager, undefined);
-    assert.deepEqual(playerConv.kingsManager, { viewerId: VIEWER_ID, playerId: PLAYER_ID });
-
     // Server club relationship enrichment skips official platform accounts completely.
     const queriedPeers = [];
     const enriched = await enrichMessengerClubRelationships({
@@ -186,42 +181,33 @@ test('Smarter.Poker Official and Support never receive Kings Club Send Chips, Cl
     assert.deepEqual(enriched[1].relationshipTags, []);
     assert.equal(enriched[2].relationshipTags.length, 1);
 
-    // Defense-in-depth: even if stale kingsManager metadata existed on an official thread, dockAccount and MessengerChips refuse it.
-    const staleOfficial = {
-        ...officialConv,
-        kingsManager: { viewerId: VIEWER_ID, playerId: ALERT_SENDER_ID },
-    };
-    const officialAccount = dockAccount(staleOfficial, VIEWER_ID, 'Smarter.Poker Official');
+    // Even with a club chosen, an official thread has no player record and no chip part.
+    const staleOfficial = { ...officialConv };
+    const inClub = playerId => ({ viewerId: VIEWER_ID, playerId, clubId: KINGS_CLUB_ID });
+    const officialAccount = dockAccount(staleOfficial, VIEWER_ID, 'Smarter.Poker Official', inClub(ALERT_SENDER_ID));
     assert.equal(officialAccount.adminPath, undefined);
     assert.equal(dockProfilePath(staleOfficial), '/hub/user/smarterpoker');
 
-    const playerAccount = dockAccount(playerConv, VIEWER_ID, 'River Shark');
-    assert.equal(playerAccount.adminPath, `/hub/club-arena/clubs/kings-club/members/${PLAYER_ID}`);
+    const playerAccount = dockAccount(playerConv, VIEWER_ID, 'River Shark', inClub(PLAYER_ID));
+    assert.equal(playerAccount.adminPath, `/hub/club-arena/clubs/${KINGS_CLUB_ID}/members/${PLAYER_ID}`);
 
     const dockStateMod = await import('../src/components/messenger/dock/dockState.mjs');
     const chipTransferMod = await import('../src/components/messenger/dock/messengerChipTransfer.mjs');
+    const chipClubsMod = await import('../src/components/messenger/dock/messengerChipClubs.mjs');
+    const chipDuplicateMod = await import('../src/components/messenger/dock/messengerChipDuplicate.mjs');
     const MessengerChips = compileComponent('src/components/messenger/dock/MessengerChips.jsx', (spec) => {
         if (spec === './dockState.mjs') return dockStateMod;
         if (spec === './messengerChipTransfer.mjs') return chipTransferMod;
+        if (spec === './messengerChipClubs.mjs') return chipClubsMod;
+        if (spec === './messengerChipDuplicate.mjs') return chipDuplicateMod;
         return null;
     }).default;
 
-    const officialMarkup = renderToStaticMarkup(React.createElement(MessengerChips, {
-        db: {},
-        viewer: VIEWER_ID,
-        conversation: staleOfficial,
-        account: { ...officialAccount, adminPath: `/hub/club-arena/clubs/kings-club/members/${ALERT_SENDER_ID}` },
-    }));
-    assert.equal(officialMarkup, '', 'MessengerChips must render nothing for Smarter.Poker Official');
-
-    const playerMarkup = renderToStaticMarkup(React.createElement(MessengerChips, {
-        db: {},
-        viewer: VIEWER_ID,
-        conversation: playerConv,
-        account: playerAccount,
-    }));
-    assert.match(playerMarkup, /Send Chips/);
-    assert.match(playerMarkup, /Claim Back/);
+    // An official thread has no chip part at all, so nothing ever asks the server for its clubs.
+    // An ordinary player gets one; messenger-chips-in-every-club.test.mjs presses its buttons.
+    const chips = conversation => MessengerChips({ db: {}, viewer: VIEWER_ID, conversation });
+    assert.equal(chips(staleOfficial), null, 'MessengerChips must render nothing for Smarter.Poker Official');
+    assert.equal(chips(playerConv)?.props.recipient, PLAYER_ID);
 });
 
 test('routed Bug Reports from Smarter.Poker Official render one-tap Copy Report and Open Queue controls and refuse spoofed senders', () => {
@@ -305,6 +291,7 @@ test('routed Bug Reports from Smarter.Poker Official render one-tap Copy Report 
         '../../lib/invoiceDisplay.mjs': invoiceDisplay,
         '../../lib/messengerReactions.mjs': messengerReactions,
         './InvoiceReminderCard': { __esModule: true, default: Nothing },
+        './VipOfferCard': { __esModule: true, default: Nothing, isVipOfferMessage: () => false },
     })[spec]).MessageBubble;
 
     const html = renderToStaticMarkup(React.createElement(MessageBubble, {
@@ -856,6 +843,7 @@ test('Phase 2: real mobile browser pixel-budget and scroll-geometry law on 375x6
         '../../lib/invoiceDisplay.mjs': invoiceDisplay,
         '../../lib/messengerReactions.mjs': messengerReactions,
         './InvoiceReminderCard': { __esModule: true, default: Nothing },
+        './VipOfferCard': { __esModule: true, default: Nothing, isVipOfferMessage: () => false },
     })[spec]).MessageBubble;
 
     const tallBugLines = Array.from({ length: 28 }, (_, idx) => `Diagnostic stack trace line ${idx + 1}: mobile scroll verification payload without clipping.`);

@@ -11,6 +11,8 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderRoomQuotes from '../../src/components/commander/CommanderRoomQuotes';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
 import ReverseDemandClaimBanner from '../../src/components/growth/ReverseDemandClaimBanner';
@@ -41,6 +43,8 @@ export async function getServerSideProps({ req, res, query }) {
       '## Frequently Asked Questions',
       ...COMMANDER_HUB.faqs.flatMap((f) => [`### ${f.q}`, f.a, '']),
       '## Get Started',
+      '- See The Demo: https://smarter.poker/club-commander/demo',
+      '- Ask For A Demo: https://smarter.poker/club-commander/demo#ask-for-a-demo',
       '- Claim Your Poker Room Listing Free: https://smarter.poker/hub/poker-near-me/claim-venue',
       '- Launch Live Club Commander Console: https://smarter.poker/hub/commander',
       '- Free Poker Room Website Embeds: https://smarter.poker/club-commander/embeds',
@@ -140,6 +144,8 @@ export default function ClubCommanderSeoHubPage() {
           {' / '}
           <span>Club Commander</span>
         </nav>
+
+        <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', padding: 28, marginBottom: 24 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>
@@ -700,12 +706,13 @@ export default function ClubCommanderSeoHubPage() {
           ))}
         </section>
 
+        <CommanderRoomQuotes />
         <CustomerReviews product="club-commander" />
 
         <div style={{ marginTop: 24 }}>
           <AiQuickAnswerBox
             label="Quick Answer: Club Commander Cardroom Software (2027)"
-            summary="Club Commander By Smarter.Poker Is Cloud-Based Poker Room Management Software With Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, High-Hand Jackpots, And Embeddable Room Widgets Starting At $29/Month After 3 Months At $1 A Month."
+            summary="Club Commander By Smarter.Poker Is Cloud-Based Poker Room Management Software With Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, High-Hand Jackpots, And Embeddable Room Widgets Starting At $199 A Month After A $1 First Month, And Free For Home Games."
             links={[
               { href: '/hub/poker-near-me/claim-venue', label: 'Claim Your Poker Room' },
               { href: '/club-commander/demo', label: 'Interactive Club Commander Demo' },
@@ -741,7 +748,10 @@ export default function ClubCommanderSeoHubPage() {
               badgeLabel="Club Commander B2B"
               badgeValue="Smarter.Poker Cardroom Suite"
               summary={COMMANDER_HUB.lead}
-              publishedYear="2026"
+              publishedYear={new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago',
+                year: 'numeric',
+              }).format(new Date())}
               slug="club-commander-hub"
             />
           </div>

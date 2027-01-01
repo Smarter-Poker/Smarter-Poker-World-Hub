@@ -120,7 +120,7 @@ function generateGradientColors(name: string): [string, string] {
 function getProfileGlow(profile: VillainProfile): string {
     switch (profile) {
         case 'Maniac': return 'rgba(239, 68, 68, 0.6)';   // Red - most aggressive
-        case 'LAG': return 'rgba(245, 158, 11, 0.5)';      // Orange
+        case 'LAG': return 'rgba(134, 218, 255, 0.5)';      // Orange
         case 'TAG': return 'rgba(59, 130, 246, 0.4)';      // Blue - controlled
         case 'Nit': return 'rgba(107, 114, 128, 0.3)';     // Gray - passive
         case 'Fish': return 'rgba(34, 197, 94, 0.4)';      // Green - target
@@ -131,7 +131,7 @@ function getProfileGlow(profile: VillainProfile): string {
 function getProfileBorderColor(profile: VillainProfile): string {
     switch (profile) {
         case 'Maniac': return '#ef4444';
-        case 'LAG': return '#f59e0b';
+        case 'LAG': return '#86daff';
         case 'TAG': return '#3b82f6';
         case 'Nit': return '#6b7280';
         case 'Fish': return '#22c55e';

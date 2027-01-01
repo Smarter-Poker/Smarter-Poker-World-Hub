@@ -692,8 +692,8 @@ test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noinde
   // 1. 84+ MCP tools live execution + per-state guide URL
   const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
-  assert.equal(MCP_TOOLS_COUNT, 90);
-  assert.equal(MCP_TOOLS.length, 90);
+  assert.equal(MCP_TOOLS_COUNT, 91);
+  assert.equal(MCP_TOOLS.length, 91);
 
   const rebRpc = await handleMcpRpc({
     jsonrpc: '2.0',
@@ -1082,8 +1082,8 @@ test('Phase 5 & Forensic Root-Cause Hardening: 11 Markdown twins, 86th MCP tool,
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
 
   // 1. 86th MCP tool live execution & embed iframe parity
-  assert.equal(MCP_TOOLS_COUNT, 90);
-  assert.equal(MCP_TOOLS.length, 90);
+  assert.equal(MCP_TOOLS_COUNT, 91);
+  assert.equal(MCP_TOOLS.length, 91);
   const leagueMcpRes = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 501,
@@ -1455,8 +1455,8 @@ test('Phase 6 Master Build & Forensic Hardening: native Postgres Phase 6 constra
   assert.equal(installedHist.files.some((f) => f.installedVersion === '20261229170446'), true);
 
   // 2. 87th MCP Tool (discover_public_poker_leagues_and_circuits)
-  assert.equal(MCP_TOOLS_COUNT, 90);
-  assert.equal(MCP_TOOLS.length, 90);
+  assert.equal(MCP_TOOLS_COUNT, 91);
+  assert.equal(MCP_TOOLS.length, 91);
   const discRes = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 601,
@@ -2974,8 +2974,8 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
   assert.match(clockSyncSrc, /claimed_at/, 'clock-sync.js must select claimed_at so live refreshes preserve Verified Claimed Profile badges (#70)');
 
   // 9. 88th Zero-Auth MCP Tool (generate_recurring_game_night_kit) & Discovery Parity (#18)
-  assert.equal(MCP_TOOLS_COUNT, 90);
-  assert.equal(MCP_TOOLS.length, 90);
+  assert.equal(MCP_TOOLS_COUNT, 91);
+  assert.equal(MCP_TOOLS.length, 91);
   const kitRpc = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 801,
@@ -3348,7 +3348,7 @@ test('Phase 10 End-to-End Forensic Root-Cause Hardening Suite (#99-#124): Entity
   assert.match(adminCrmSrc, /step2Unlocked/, 'AdminGrowthLeadsClient.jsx must read step2Unlocked (#116)');
   assert.match(adminCrmSrc, /requiresMfa/, 'AdminGrowthLeadsClient.jsx must handle 403 requiresMfa (#116)');
 
-  assert.equal(MCP_TOOLS.length, 90);
+  assert.equal(MCP_TOOLS.length, 91);
   const aliasRpc = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 1001,
@@ -3544,8 +3544,8 @@ test('Phase 11 Master Build & Forensic Hardening Suite (#1-#27): Metro Shards, P
   assert.match(resendWebhookSrc, /roster_quarantined_at/, 'pages/api/webhooks/resend.js must quarantine contacts at bounce_count >= 2 (#19)');
 
   // 8. 90th Zero-Auth MCP Tool (plan_charity_gala_with_nonprofit_benchmarks) & Manifest Parity (#20)
-  assert.equal(MCP_TOOLS_COUNT, 90);
-  assert.equal(MCP_TOOLS.length, 90);
+  assert.equal(MCP_TOOLS_COUNT, 91);
+  assert.equal(MCP_TOOLS.length, 91);
   const galaRpc = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 1101,
@@ -3900,7 +3900,7 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
     assert.equal(memTables.growth_auto_outreach_queue.length, 2);
 
     // Dispatch Touch 1 automatically during daytime hours
-    const outreachRes = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, {
+    const outreachRes = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, { approval: () => true,
       referenceDate: daytimeCt,
       fetchImpl: fakeFetch,
     });
@@ -3917,7 +3917,7 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
     assert.equal(memTables.growth_auto_outreach_queue[0].touch_count, 1);
 
     // Re-running immediately sends 0 duplicates (next_touch_after is +4 days)
-    const immediateRepeat = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, {
+    const immediateRepeat = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, { approval: () => true,
       referenceDate: daytimeCt,
       fetchImpl: fakeFetch,
     });
@@ -4581,7 +4581,7 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
     reason: 'user_one_click_unsubscribe',
   });
   // An opt-out made seconds after sending is still an opt-out: nothing restores it.
-  await lifecycle.runAutonomousLeadOutreachAndFollowups(p13Sb, { referenceDate: new Date('2026-12-30T21:00:00Z'), fetchImpl: async () => new Response('{}', { status: 500 }) }).catch(() => null);
+  await lifecycle.runAutonomousLeadOutreachAndFollowups(p13Sb, { approval: () => true, referenceDate: new Date('2026-12-30T21:00:00Z'), fetchImpl: async () => new Response('{}', { status: 500 }) }).catch(() => null);
   const optedOut = p13Tables.growth_auto_outreach_queue.find((q) => q.id === 'ffffffff-1111-4222-8333-444444444444');
   assert.equal(optedOut.outreach_status, 'unsubscribed');
   assert.equal(p13Tables.growth_suppressions.some((s) => s.normalized_value === 'info@falseunsubclub.com'), true);
@@ -5192,22 +5192,35 @@ test('Phase 15 Master Suite: Strict Commercial Prospect Classifier (.gov/tourism
   const throttledCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
     Array.from({ length: 25 }, (_, i) => ({
       touch1_sent_at: '2026-12-30T15:00:00Z',
-      outreach_status: i < 1 ? 'bounced' : 'touch1_sent', // 1/25 = 4%
+      outreach_status: i < 1 ? 'bounced' : 'touch1_sent', // 1/25 = 4% -> throttled
     })),
     90
   );
   assert.equal(throttledCircuit.state, 'throttled');
   assert.equal(throttledCircuit.effectiveDailyCap, 45);
 
+  const freshBounceIso = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   const pausedCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
     Array.from({ length: 25 }, (_, i) => ({
-      touch1_sent_at: '2026-12-30T15:00:00Z',
-      outreach_status: i < 2 ? 'bounced' : 'touch1_sent', // 2/25 = 8%
+      touch1_sent_at: freshBounceIso,
+      updated_at: freshBounceIso,
+      outreach_status: i < 2 ? 'bounced' : 'touch1_sent', // 2/25 = 8% >= 5% -> paused_high_bounce (reopened after 12h via outreachTrialCap)
     })),
     90
   );
   assert.equal(pausedCircuit.state, 'paused_high_bounce');
   assert.equal(pausedCircuit.effectiveDailyCap, 0);
+
+  const agedBounceIso = new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString();
+  const reopenedCap = lifecycle.outreachTrialCap(
+    Array.from({ length: 25 }, (_, i) => ({
+      touch1_sent_at: agedBounceIso,
+      updated_at: agedBounceIso,
+      outreach_status: i < 2 ? 'bounced' : 'touch1_sent',
+    })),
+    Date.now()
+  );
+  assert.equal(reopenedCap, lifecycle.OUTREACH_TRIAL_DAILY_CAP);
 
   const banditHistory = [
     ...Array.from({ length: 12 }, () => ({ subject_variant: 'a', human_click_count: 0, outreach_status: 'touch1_sent' })),
@@ -5563,4 +5576,224 @@ test('Phase 16 Master Suite: Migration 20261231054000, Dynamic <=44s Harvester B
   );
   assert.match(adminUi16, /auto-outreach-high-intent-clicked-filter/);
   assert.match(adminUi16, /auto-outreach-copy-roi-link-btn/);
+});
+
+test('Phase 17 Master Suite: Entity-Domain Precision, Scanner-Only Click Isolation, Detonation Unsubscribe Shield, SQL Priority-Tier Venues, Future-Only Series PDF, 3x/Hr Micro-Batch, Public Charity Hygiene, ROI/Owner-Proposal Attribution, Twilio B2B SMS & 91st MCP Tool', async () => {
+  const scraper = await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
+  const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
+  const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
+  const { shouldQuarantineAutomatedScannerUnsubscribe, parseB2BOrganizerSmsKeyword } = lifecycle;
+
+  // 1. Extractor v17 & DB CHECK Constraint Source-Type Normalization Guard (#177)
+  assert.equal(scraper.CURRENT_OUTREACH_EXTRACTOR_VERSION, 17);
+  assert.equal(scraper.VALID_AUTO_OUTREACH_SOURCE_TYPES.length, 18);
+  for (const sub of ['host_venue_email', 'series_pdf_flyer', 'bounce_domain_rescue', 'annual_gala_recap', 'unknown_sub_source']) {
+    const normalized = scraper.normalizeAutoOutreachSourceType(sub);
+    assert.ok(
+      scraper.VALID_AUTO_OUTREACH_SOURCE_TYPES.includes(normalized),
+      `normalizeAutoOutreachSourceType(${sub}) -> ${normalized} must belong to DB CHECK constraint`
+    );
+  }
+  assert.equal(scraper.normalizeAutoOutreachSourceType('host_venue_email'), 'poker_series_website');
+  assert.equal(scraper.normalizeAutoOutreachSourceType('series_pdf_flyer'), 'poker_series_website');
+  assert.equal(scraper.normalizeAutoOutreachSourceType('bounce_domain_rescue'), 'domain_search_rescue');
+
+  // 2. Entity-to-Domain Semantic Overlap Verifier & Sports Portal Blocklist (#179: Knights of Columbus vs nhl.com)
+  assert.equal(
+    scraper.verifyEntityMatchesDiscoveredDomain(
+      'Knights of Columbus',
+      'https://www.nhl.com/goldenknights/',
+      'Vegas Golden Knights Official NHL'
+    ),
+    false
+  );
+  assert.equal(
+    scraper.verifyEntityMatchesDiscoveredDomain(
+      'Knights of Columbus',
+      'https://www.kofc4422.org/charity-poker',
+      'Knights of Columbus Council 4422 Poker Night'
+    ),
+    true
+  );
+  assert.equal(scraper.isEligibleScrapedOutreachEmail('eurorep@nhl.com', 'https://www.nhl.com/goldenknights/'), false);
+  assert.equal(scraper.isEligibleScrapedOutreachEmail('info@espn.com', 'https://www.espn.com/poker'), false);
+
+  // 3. Series & Venue Mail-Merge Organization Name Sanitizer (#180: '$30K' -> 'Spades Social')
+  assert.equal(
+    scraper.sanitizeProspectOrganizationName('$30K', 'Spades Social', 'https://www.spadessocial.com/'),
+    'Spades Social'
+  );
+  assert.equal(
+    scraper.sanitizeProspectOrganizationName('$100,000 GTD Main Event #331', '', 'https://www.spadessocial.com/'),
+    'Spades Social'
+  );
+
+  // 4. Mail-Gateway Sandbox Detonation Unsubscribe Shield (#181: Hon-Dah Casino <45s scanner detonation)
+  const sentIso = '2026-12-31T08:00:00.000Z';
+  const baseOutreachRow = {
+    touch1_sent_at: sentIso,
+    human_click_count: 0,
+    scanner_prefetch_count: 2,
+  };
+  assert.equal(
+    shouldQuarantineAutomatedScannerUnsubscribe({
+      method: 'POST',
+      userAgent: 'Proofpoint-URLDefense/2.0',
+      outreachRow: baseOutreachRow,
+      hasExplicitHumanConfirm: false,
+      nowMs: Date.parse('2026-12-31T08:05:00.000Z'),
+    }),
+    true
+  );
+  assert.equal(
+    shouldQuarantineAutomatedScannerUnsubscribe({
+      method: 'POST',
+      userAgent: 'Mozilla/5.0',
+      outreachRow: baseOutreachRow,
+      hasExplicitHumanConfirm: false,
+      nowMs: Date.parse('2026-12-31T08:00:18.000Z'),
+    }),
+    true
+  );
+  assert.equal(
+    shouldQuarantineAutomatedScannerUnsubscribe({
+      method: 'POST',
+      userAgent: 'Mozilla/5.0',
+      outreachRow: baseOutreachRow,
+      hasExplicitHumanConfirm: true,
+      nowMs: Date.parse('2026-12-31T08:00:18.000Z'),
+    }),
+    false,
+    'Explicit human confirm=1 POST must NEVER be quarantined'
+  );
+  assert.equal(
+    shouldQuarantineAutomatedScannerUnsubscribe({
+      method: 'POST',
+      userAgent: 'Mozilla/5.0',
+      outreachRow: baseOutreachRow,
+      hasExplicitHumanConfirm: false,
+      nowMs: Date.parse('2026-12-31T08:10:00.000Z'),
+    }),
+    false,
+    'Legitimate RFC 8058 user One-Click POST outside <45s detonation window must unsubscribe immediately'
+  );
+
+  // 5. Scanner-Only Click Isolation & Modeled Annual Savings in +24h Clicked Follow-Up (#181)
+  const captureSrc = readFileSync(join(REPO_ROOT, 'pages/api/growth/capture.js'), 'utf8');
+  assert.match(captureSrc, /record_roi_calculation/);
+  assert.match(captureSrc, /send_commander_owner_proposal/);
+
+  const roiFollowupMail = lifecycle.buildAutonomousOutreachEmail({
+    organizationName: 'Turlock Poker Room',
+    city: 'Turlock',
+    state: 'CA',
+    vertical: 'poker_clubs',
+    trackingToken: 'ao_aabbccddeeff001122334455',
+    touchNumber: 'clicked_followup',
+    pokerTables: 14,
+    metadata: { modeledAnnualSavingsDollars: 10692 },
+  });
+  assert.match(roiFollowupMail.html, /\$10,692\/yr/);
+  assert.doesNotMatch(roiFollowupMail.html, /[\u2013\u2014]/);
+
+  // 6. Public /charity Directory Sanitizer & Past-Recap -> Annual-Gala Classifier (#183)
+  const pubOnly = lifecycle.sanitizeSeededCharityListingCandidate({
+    title: 'Virginia Mercury',
+    organizationName: 'Virginia Mercury',
+    city: 'Baltimore',
+    state: 'MD',
+    sourceUrl: 'https://news.google.com/rss/articles/test',
+  });
+  assert.equal(pubOnly.eligibleForPublicDirectory, false);
+
+  const pastRecap = lifecycle.sanitizeSeededCharityListingCandidate({
+    title: "High rollers break Rotary's Casino Night record, raise over $415,000 for scholarships - Jackson Hole News&Guide",
+    organizationName: 'Colorado Springs Charity Poker Fundraiser',
+    city: 'Jackson Hole',
+    state: 'WY',
+    sourceUrl: 'https://www.jhnewsandguide.com/charity-poker-recap',
+  });
+  assert.equal(pastRecap.eligibleForPublicDirectory, false);
+  assert.equal(pastRecap.isAnnualGalaRecapLead, true);
+
+  const cleanAnte = lifecycle.sanitizeSeededCharityListingCandidate({
+    title: 'Ante4Autism poker event ready with industry leaders, celebrity players.',
+    organizationName: 'Furniture Today',
+    city: 'SACRAMENTO',
+    state: 'CA',
+    sourceUrl: 'https://www.furnituretoday.com/ante4autism',
+  });
+  assert.equal(cleanAnte.eligibleForPublicDirectory, true);
+  assert.equal(cleanAnte.city, 'Sacramento');
+  assert.match(cleanAnte.organizationName, /Ante4Autism/i);
+
+  // 7. Adaptive Warmup Daily Cap, 80/20 Bandit Winner Allocation & Twilio B2B SMS Bridge
+  const healthyRows = Array.from({ length: 30 }, (_, idx) => ({
+    outreach_status: idx < 4 ? 'clicked' : 'touch1_sent',
+    human_click_count: idx < 4 ? 1 : 0,
+    touch1_sent_at: new Date().toISOString(),
+  }));
+  const rampedCap = lifecycle.computeAdaptiveOutreachWarmupDailyCap(healthyRows, 90);
+  assert.ok(rampedCap > 90 && rampedCap <= 125, `Expected healthy ramp > 90, got ${rampedCap}`);
+
+  const banditStats = {
+    a: { sent: 15, clicks: 0 },
+    b: { sent: 15, clicks: 6 },
+    c: { sent: 15, clicks: 1 },
+  };
+  let bWins = 0;
+  for (let i = 0; i < 20; i += 1) {
+    if (lifecycle.selectOutreachSubjectVariantBandit(banditStats, `seed_room_${i}`) === 'b') bWins += 1;
+  }
+  assert.ok(bWins >= 13, `Expected winning arm 'b' to receive ~80% allocation, got ${bWins}/20`);
+
+  const b2bDemoSms = parseB2BOrganizerSmsKeyword('DEMO');
+  assert.ok(b2bDemoSms && b2bDemoSms.vertical === 'poker_clubs');
+  assert.match(b2bDemoSms.replyMessage, /commander\/demo/);
+  assert.equal(parseB2BOrganizerSmsKeyword('JOIN HG-849201'), null);
+  assert.equal(parseB2BOrganizerSmsKeyword('STOP'), null);
+
+  // 8. 3x/Hr :14/:44 Micro-Batch, SQL Priority-Tier Venues, UI Source Contracts & 91st MCP Tool
+  assert.equal(typeof lifecycle.runMicroBatchLeadScraper, 'function');
+  assert.equal(typeof scraper.rescueBouncedOutreachViaDomainAndSocial, 'function');
+  const scraperSrc17 = readFileSync(join(REPO_ROOT, 'src/lib/growth/autonomousLeadScraper.server.mjs'), 'utf8');
+  assert.match(scraperSrc17, /\['poker_club',\s*'charity'\]\.slice\(0,\s*2\)/);
+  assert.match(scraperSrc17, /structure_pdf_url/);
+  assert.match(scraperSrc17, /host-a-league/);
+
+  const roiUi17 = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/PokerRoomRoiCalculatorClient.jsx'), 'utf8');
+  assert.match(roiUi17, /roi-open-owner-proposal-btn/);
+  assert.match(roiUi17, /record_roi_calculation/);
+
+  const charityUi17 = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/CharityEventClient.jsx'), 'utf8');
+  assert.match(charityUi17, /charity-unclaimed-pre-rsvp-card/);
+
+  const adminUi17 = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'), 'utf8');
+  assert.match(adminUi17, /auto-outreach-modeled-roi-badge/);
+  assert.match(adminUi17, /auto-outreach-contact-packet-filter/);
+  assert.match(adminUi17, /auto-outreach-copy-contact-packet-btn/);
+
+  assert.equal(MCP_TOOLS_COUNT, 91);
+  assert.equal(MCP_TOOLS.length, 91);
+  const roiMcpRes = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 1701,
+    method: 'tools/call',
+    params: {
+      name: 'calculate_poker_room_software_roi_and_demo',
+      arguments: {
+        organizationName: 'Turlock Poker Room',
+        city: 'Turlock',
+        state: 'CA',
+        pokerTables: 14,
+        weeklyTournaments: 4,
+        legacyPerTableMonthlyFee: 85,
+      },
+    },
+  });
+  const roiMcpJson = JSON.parse(roiMcpRes.result.content[0].text);
+  assert.ok(roiMcpJson.projectedAnnualSavingsDollars > 0);
+  assert.match(roiMcpJson.live24x7ClubJaqkSandboxUrl, /commander\/demo/);
+  assert.match(roiMcpJson.interactiveRoiCalculatorUrl, /poker-room-roi-calculator/);
 });

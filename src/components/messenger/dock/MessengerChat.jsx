@@ -1,3 +1,4 @@
+import VipOfferCard, { isVipOfferMessage } from '../VipOfferCard';
 import MessengerChips from './MessengerChips';
 import { ArenaRewardMessage, useArenaRewards } from '../ArenaRewardMessage';
 import { arenaCard } from '../../../lib/messenger/arenaRewards.mjs';
@@ -452,6 +453,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
     const [officialStatusById, setOfficialStatusById] = useState({});
     const [clearingResolved, setClearingResolved] = useState(false);
     const [batchCopied, setBatchCopied] = useState(false);
+    const [recordClub, setRecordClub] = useState(null);
     const incidentResultsRef = useRef({});
     const syncedTicketKeysRef = useRef(new Set());
     const batchCopyTimerRef = useRef(null);
@@ -843,7 +845,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
         return { ok: response.ok, status: response.status, data };
     };
     const name = dockName(conversation);
-    const account = dockAccount(conversation, actorId);
+    const account = dockAccount(conversation, actorId, undefined, recordClub);
     const rawChatAvatar = typeof conversation.otherUser?.avatar_url === 'string' ? conversation.otherUser.avatar_url.trim() : '';
     const isLegacyChatSvg = /^data:image\/svg\+xml\b/i.test(rawChatAvatar) && (() => {
         let decoded = rawChatAvatar;
@@ -1025,7 +1027,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
             <button type="button" aria-label="Minimize Conversation" onClick={onMinimize}><Minus size={20} /></button>
             <button type="button" aria-label="Close Conversation" onClick={onClose}><X size={20} /></button>
         </header>
-        <MessengerChips db={services.supabase} viewer={actorId} conversation={conversation} account={account} />
+        <MessengerChips db={services.supabase} viewer={actorId} conversation={conversation} onClub={setRecordClub} />
         {!official && conversation.relationshipTags?.length > 0 && <div className="dock-chat-relationships" aria-label="Club Relationships">
             {conversation.relationshipTags.map(tag => <p key={tag.clubId}>{tag.label}</p>)}
         </div>}
@@ -1102,7 +1104,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                 const payableInvoice = !message.is_deleted && isDockPayableInvoice(message);
                 const structuredOfficial = !message.is_deleted && Boolean(reliabilityIncidentControls(message) || officialBugReportControls(message));
                 return <div key={message.id} data-message-id={message.id} className={`dock-message ${own ? 'dock-own' : ''} ${(officialBroadcaster || structuredOfficial) ? 'dock-official-message' : ''}`}>
-                    <div className={`dock-message-bubble ${visualMedia ? 'dock-media-bubble' : ''} ${payableInvoice ? 'dock-invoice-bubble' : ''} ${structuredOfficial ? 'dock-official-bubble' : ''}`} data-media-frame={visualMedia ? media.kind : undefined} title={new Date(message.created_at).toLocaleString()}>
+                    <div className={`dock-message-bubble ${visualMedia || isVipOfferMessage(message) ? 'dock-media-bubble' : ''} ${payableInvoice ? 'dock-invoice-bubble' : ''} ${structuredOfficial ? 'dock-official-bubble' : ''}`} data-media-frame={visualMedia ? media.kind : undefined} title={new Date(message.created_at).toLocaleString()}>
                         {message.is_deleted ? <em key="dock-removed">Message Removed</em> : payableInvoice ? <DockInvoiceCard key="dock-invoice" conversationId={message.conversation_id} meta={message.media_metadata || message.metadata} request={invoiceRequest} onOpen={openFull} />
                             : message.message_type === 'invoice' ? <button type="button" onClick={openFull}>Open Invoice In Messenger</button>
                             : visualMedia ? <DockMedia key="dock-visual-media" media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
@@ -1129,6 +1131,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                                     }}
                                 />
                             )
+                            : isVipOfferMessage(message) ? <VipOfferCard key="dock-vip-offer" message={message} />
                             : rewardCard ? <ArenaRewardMessage key="dock-reward" card={rewardCard} messageId={message.id} />
                             : <Fragment key="dock-text-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<span>{body}</span></Fragment>}
                         {receivedCriticalAlert(message, own) && (

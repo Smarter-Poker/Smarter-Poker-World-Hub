@@ -1,3 +1,4 @@
+import { plainTournamentName } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -136,7 +137,7 @@ export default async function handler(req, res) {
         gameType: t.game_type || 'NLH',
         format: t.format || null,
         guaranteed: t.guaranteed || null,
-        tournamentName: t.tournament_name,
+        tournamentName: plainTournamentName(t.tournament_name),
         startingStack: t.starting_stack || null,
         blindLevels: t.blind_levels || (t.level_duration_minutes ? `${t.level_duration_minutes}m` : null),
         lateRegistration: t.late_registration || null,

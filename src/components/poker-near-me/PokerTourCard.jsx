@@ -10,6 +10,7 @@ import { tourCanonical } from '../../lib/seo/tourPageSeo';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
 import { PnmPlateLabel } from './TourCard';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 
 // BUG FIX: `colors` and `typeInfo` were hardcoded literals despite the comment
 // "Default to circuit styling as fallback", so every tour rendered in identical
@@ -72,7 +73,7 @@ export default function PokerTourCard({ tourPin = {} }) {
                 <div className="pnm-console-card__brand-row">
                     {safeImageUrl(tourPin.logo_url) && (
                         <div className="tour-logo-container pnm-console-card__logo-frame">
-                            <img src={safeImageUrl(tourPin.logo_url)} alt={`${tourPin.tour_name || tourPin.name || 'Tour'} logo`} width="44" height="44" loading="lazy" decoding="async" className="tour-logo-img" />
+                            <img src={roomLogo(tourPin.logo_url)} alt={`${tourPin.tour_name || tourPin.name || 'Tour'} logo`} width="44" height="44" loading="lazy" decoding="async" className="tour-logo-img" />
                         </div>
                     )}
                     <div className="tour-code-badge pnm-console-card__brand" data-tone={style.tone}>

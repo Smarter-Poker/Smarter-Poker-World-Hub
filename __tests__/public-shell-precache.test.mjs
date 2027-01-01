@@ -120,7 +120,14 @@ test('page JS chunks stay out of the precache', () => {
   // Dan-fix/mobile-white-screen mitigation). precacheAndRoute registers its
   // route FIRST and workbox matches in registration order, so a precached page
   // chunk was served from the precache and that rule never got a look in.
+  // The rule itself is run, on names as webpack writes them and as the site serves them.
   const config = fs.readFileSync(path.join(ROOT, 'next.config.js'), 'utf8');
-  assert.match(config, /chunks\\\/pages\\\//, 'the manifestTransform must drop page chunks');
-  assert.match(config, /dynamic-css-manifest/, 'the manifestTransform must drop the 404 build artifact');
+  const rule = config.match(/manifest\.filter\((\(entry\) => .+?)\),\n/);
+  assert.ok(rule, 'next.config.js filters the precache manifest');
+  const kept = new Function(`return ${rule[1]}`)();
+  for (const url of ['static/chunks/pages/hub-1.js', '/_next/static/chunks/main-2.js', '/_next/static/css/3.css', 'static/media/a.woff2',
+    '/_next/dynamic-css-manifest.json', 'dynamic-css-manifest.json', '/_next/static/build-1/_buildManifest.js']) {
+    assert.equal(kept({ url }), false, `${url} is never matched from the precache, so it must not hold up the worker`);
+  }
+  assert.equal(kept({ url: '/offline.html' }), true);
 });

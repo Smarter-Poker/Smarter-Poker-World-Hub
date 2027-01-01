@@ -37,6 +37,8 @@ export default defineConfig({
   use: { baseURL, trace: 'off', video: 'off', screenshot: 'only-on-failure', serviceWorkers: 'block', timezoneId: 'America/Chicago', locale: 'en-US' },
   projects: [
     { name: 'hub-live-phone', use: { ...devices['Pixel 5'], viewport: { width: 390, height: 664 }, ...signedIn } },
+    // Every browser on an iPhone is WebKit. Claiming a daily reward is the one action checked there.
+    { name: 'hub-live-iphone', grep: /waiting daily reward/, use: { ...devices['iPhone 13'], ...signedIn } },
     { name: 'hub-live-desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, ...signedIn } },
   ],
 });

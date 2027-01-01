@@ -293,7 +293,7 @@ Available bundles(prices may vary):
 - ** Yearly VIP **: $200/year by card
 - ** Lifetime VIP **: $500, one payment, never renews
 - ** With Diamonds **: VIP cannot be bought with Diamonds. Every VIP term is paid by card
-- Cancel anytime. Every paid renewal gives 20 promo chips and 500 Diamonds; on the $1 offer it starts with the first full-price renewal
+- Cancel anytime. Every paid renewal gives 25 promo chips and 500 Diamonds; on the $1 offer it starts with the first full-price renewal
 - Verifying your phone number gives 500 free Diamonds once per account, no card needed (Diamonds only, no VIP or chips).
 - Purchase at `/hub/vip-membership/monthly`
 
@@ -615,11 +615,9 @@ A: Try password reset, clear cache, use incognito mode, or check browser compati
 ## ═══════════════════════════════════════════════════════════════════════════
 
 ### Custom Avatar Builder
-    - ** AI - Powered **: Generate custom avatars using Grok AI
-- ** From Photo **: Upload your photo for AI transformation
-    - ** From Text **: Describe your ideal avatar
-        - ** Edit **: Modify existing avatars
-            - ** Access **: Profile → Build Avatar
+    - ** Status **: Not available right now. Players cannot create a custom avatar.
+    - ** Saved Avatars **: Custom avatars already saved still work and can be equipped.
+    - ** Instead **: Choose an avatar from the Avatar Library.
 
 ### Live Video Calling
     - ** Technology **: LiveKit Enterprise

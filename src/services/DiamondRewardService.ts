@@ -625,7 +625,6 @@ export class DiamondRewardService {
                     reward_id: result.reward_id,
                     diamonds: result.diamonds_awarded,
                     rarity: result.rarity || 'common',
-                    icon: result.icon || '💎',
                     multiplier: result.multiplier || 1,
                     message: this.getCelebrationMessage(result.rarity || 'common'),
                 }
@@ -635,11 +634,11 @@ export class DiamondRewardService {
 
     private getCelebrationMessage(rarity: string): string {
         switch (rarity) {
-            case 'legendary': return '🎊 LEGENDARY ACHIEVEMENT UNLOCKED!';
-            case 'epic': return '⭐ EPIC DISCOVERY!';
-            case 'rare': return '✨ RARE FIND!';
-            case 'uncommon': return '💎 NICE WORK!';
-            default: return '💎 DIAMONDS EARNED!';
+            case 'legendary': return 'Legendary Achievement Unlocked';
+            case 'epic': return 'Epic Discovery';
+            case 'rare': return 'Rare Find';
+            case 'uncommon': return 'Nice Work';
+            default: return 'Diamonds Earned';
         }
     }
 

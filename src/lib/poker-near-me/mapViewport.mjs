@@ -28,7 +28,8 @@ function recentViews() {
 
 // Camera positions belong to this tab, never to a public/shareable link,
 // device-wide filters, search origins, notifications, or an API request.
-export function bindMapViewport(map, origin, radius, onMoved) {
+// `restore` is false on a phone, where the small map always shows the whole area.
+export function bindMapViewport(map, origin, radius, onMoved, { restore = true } = {}) {
   const point = toLeafletLatLng(origin?.lat, origin?.lng);
   const miles = Number(radius);
   if (!map || !point || !Number.isFinite(miles) || miles <= 0) return;
@@ -36,7 +37,7 @@ export function bindMapViewport(map, origin, radius, onMoved) {
   const valid = view => view?.scope === scope && Number.isInteger(view.zoom)
     && view.zoom >= map.getMinZoom() && view.zoom <= map.getMaxZoom()
     && milesFrom(origin, view) <= miles;
-  const saved = recentViews().find(valid);
+  const saved = restore ? recentViews().find(valid) : null;
   if (saved) {
     map.setView([Number(saved.lat), Number(saved.lng)], saved.zoom, {animate:false});
     onMoved(true);

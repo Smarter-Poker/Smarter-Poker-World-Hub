@@ -12,11 +12,13 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../types/supabase';
 import { resolveAnonKey, anonKeyWarning } from './supabaseKeys';
 import { createHardenedSupabaseClient } from './realtimeTransportGuard';
+import { fetchAuthWithDeadline } from './authFetchDeadline';
 import {
    AUTH_STORAGE_KEY,
    REQUEST_TOKEN_MARGIN_MS,
    attachLockFreeAccessToken,
    createWakeupResilientFetch,
+   putAwayDemoSession,
 } from './supabaseBrowserResilience.mjs';
 
 // CRITICAL: .trim() removes trailing newlines/whitespace that cause connection issues
@@ -49,6 +51,15 @@ if (typeof window !== 'undefined' && supabaseUrl) {
    console.log('[Supabase] Init:', supabaseUrl.substring(8, 30) + '...');
 }
 
+// Before any session is read: the Commander demo login is never a player.
+if (typeof window !== 'undefined') {
+   try {
+      putAwayDemoSession(window.localStorage, window.sessionStorage);
+   } catch (_) {
+      /* storage blocked: there is no stored login to put away */
+   }
+}
+
 let _supabase: any = null;
 const wakeupResilientRestFetch = createWakeupResilientFetch();
 
@@ -69,7 +80,6 @@ function getSupabase() {
             fetch: async (input, init) => {
                const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
                if (url.startsWith(`${safeUrl.replace(/\/+$/, '')}/auth/v1/`)) {
-                  const { fetchAuthWithDeadline } = await import('./authFetchDeadline');
                   // A full-page email signup keeps the SDK's original PKCE challenge, session
                   // parser, and retry path. Its own origin supplies the signed referral binding.
                   if (typeof window !== 'undefined' && window.location.pathname.replace(/\/$/, '') === '/auth/signup'

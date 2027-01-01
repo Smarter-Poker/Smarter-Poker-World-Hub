@@ -11,7 +11,8 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
 import { discoveryDown, refreshDueSources } from '../../../src/lib/home-games/collectorSchedule.mjs';
 import { refreshDueContacts } from '../../../src/lib/poker-near-me/organizerContactSchedule.mjs';
-import { checkClaimPath } from '../../../src/lib/growth/claimInvitations.server.mjs';
+import { addNewTowns, confirmLeagueNights, placeAddresses, recheckFoundGames, recheckNumbers } from '../../../src/lib/home-games/foundGames.mjs';
+import { checkClaimPath, queueGameInvitations } from '../../../src/lib/growth/claimInvitations.server.mjs';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 
 export const config = { maxDuration: 300 };
@@ -55,21 +56,46 @@ async function handler(req, res) {
     } catch {
       return res.status(503).json({ ok: false, ...result, error: 'Discovery registry unavailable' });
     }
+    // Some leagues refuse a robot on their own site, and another public site prints
+    // their week. Read daily, because one day shows only the next few nights.
+    const leagueNights = await confirmLeagueNights(getSupabase())
+      .catch((error) => ({ error: String(error?.message || error).slice(0, 160) }));
+    // Pages a person read are opened again every two weeks. One that no longer
+    // advertises its game is ordinary: the listing ends on its own date.
+    const foundGames = await recheckFoundGames(getSupabase())
+      .catch((error) => ({ error: String(error?.message || error).slice(0, 160) }));
+    // A town we cannot place hides its games from every nearby search, and a bar changes
+    // its number without telling anybody. A few of each are looked up every day.
+    const quiet = (work) => work.catch((error) => ({ error: String(error?.message || error).slice(0, 160) }));
+    const newTowns = await quiet(addNewTowns(getSupabase()));
+    const places = await quiet(placeAddresses(getSupabase()));
+    const numbers = await quiet(recheckNumbers(getSupabase()));
     // A website that refuses collection is an ordinary outcome, not a job
     // failure. Only an unreadable schedule makes this run unhealthy.
     let contacts;
     try {
       contacts = await refreshDueContacts(getSupabase());
+      console.log('[pnm-integrity-refresh] venue contacts', JSON.stringify(contacts));
     } catch {
       return res.status(503).json({ ok: false, discovery, ...result, error: 'Contact schedule unavailable' });
     }
     // Proves daily that an invited venue can still claim its listing. Every row it
     // writes is undone, and no invitation is sent on a day this fails.
     const claims = await checkClaimPath(getSupabase());
+    // Public games and leagues share the venue invitations' daily limit and queue. The
+    // outreach job sends them. A failure here never marks the venue refresh unhealthy.
+    const gameInvitations = await queueGameInvitations(getSupabase(), { check: async () => claims })
+      .catch((error) => ({ queued: 0, reason: 'unavailable', error: String(error?.message || error).slice(0, 160) }));
     const down = discoveryDown(discovery) || !claims.ok;
     return res.status(down ? 503 : 200).json({
       ok: !down,
       claims,
+      gameInvitations,
+      leagueNights,
+      foundGames,
+      newTowns,
+      places,
+      numbers,
       discovery,
       contacts,
       ...result,

@@ -3,9 +3,9 @@ import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
-import { handleCommanderLinkClick } from '../../src/lib/commander/openClubCommander';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/home-game-partners';
 const PAGE_TITLE = 'Home Game Partner Badges, Embeds & League Software';
@@ -62,14 +62,14 @@ const EMBED_TOOLS = [
     title: 'Club Commander Home Game & League Software',
     href: '/club-commander/home-game-and-league-software',
     url: 'https://smarter.poker/club-commander/home-game-and-league-software',
-    desc: 'Upgrade Recurring Home Games And Bar Poker Leagues With Mobile Seat Waitlists, QR Check-In, Smart TV Displays, And Season Leaderboards ($29 A Month After 3 Months At $1 A Month).',
+    desc: 'Upgrade Recurring Home Games And Bar Poker Leagues With Mobile Seat Waitlists, QR Check-In, Smart TV Displays, And Season Leaderboards (Free).',
   },
 ];
 
 const PARTNER_FAQS = [
   {
     q: 'How Do Home Game Sites, Poker Leagues, And Hosts Partner With Smarter.Poker?',
-    a: 'Any Home Game Host, Bar Poker League, Meetup Group, Discord Server, Or Poker Community Website Can List Their Game In The Smarter.Poker Home Games Directory, Embed Our Free Backlink Badges And Calculators, Or Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Full League Operations.',
+    a: 'Any Home Game Host, Bar Poker League, Meetup Group, Discord Server, Or Poker Community Website Can List Their Game In The Smarter.Poker Home Games Directory, Embed Our Free Backlink Badges And Calculators, Or Use Club Commander Home Game Software Free For Full League Operations.',
   },
   {
     q: 'Are The Home Game Badges And Embeds Free To Use On External Websites?',
@@ -77,7 +77,7 @@ const PARTNER_FAQS = [
   },
   {
     q: 'What Does The Club Commander Home Game Plan Include?',
-    a: 'Browsing The Smarter.Poker Home Games Directory Is Free For Players. Smarter.Poker Takes No Rake. Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) Adds Pro Cardroom Operations Including Smart TV Tournament Clocks, Automated Seat Waitlists, QR Player Check-In, Season Point Leaderboards, And Multi-Table League Management.',
+    a: 'Browsing The Smarter.Poker Home Games Directory Is Free For Hosts And Players. Smarter.Poker Takes No Rake. Club Commander Home Game Software (Free) Adds Pro Cardroom Operations Including Smart TV Tournament Clocks, Automated Seat Waitlists, QR Player Check-In, Season Point Leaderboards, And Multi-Table League Management.',
   },
   {
     q: 'Do Hosts Reveal Their Street Address When Partnering Or Listing A Game?',
@@ -105,10 +105,10 @@ export async function getServerSideProps({ req, res, query }) {
       ...EMBED_TOOLS.map((t) => `- **${t.title}**: ${t.desc} (${t.url})`),
       '',
       '## Club Commander Home Game & League Software',
-      '- Home Game Plan: $29 A Month After 3 Months At $1 A Month (Free For Players).',
-      '- Directory Listing: Included With The Home Game Plan; Free To Browse For Players. Smarter.Poker Takes No Rake And Handles No Money.',
+      '- Home Game Software: Free For Hosts And Players.',
+      '- Directory Listing: Free For Hosts And Players. Smarter.Poker Takes No Rake And Handles No Money.',
       '- Overview: https://smarter.poker/club-commander/home-game-and-league-software',
-      '- Host A Game ($1 A Month For 3 Months, Then $29 A Month): https://smarter.poker/hub/commander/home-games/create',
+      '- Host A Game (Free): https://smarter.poker/hub/commander/home-games/create',
       '- Home Games By State: https://smarter.poker/hub/home-games/in',
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
@@ -254,6 +254,8 @@ export default function HomeGamesPartnersPage() {
           <span style={{ color: '#f8fafc' }}>Partners, Badges &amp; Embeds</span>
         </nav>
 
+        <CommanderDemoCallout />
+
         <header style={{ background: '#0a1628', border: '1px solid rgba(56,189,248,0.32)', padding: '24px 22px', marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>
             Home Games Partner &amp; Backlink Program
@@ -264,7 +266,7 @@ export default function HomeGamesPartnersPage() {
           <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.6, color: '#cbd5e1', maxWidth: 820 }}>
             Connect Your Home Game Site, Bar Poker League, Meetup Group, Facebook Community, Or Weekly Table To Smarter.Poker.
             Generate Free Zero-Cookie HTML &amp; Markdown Badges Below, Link Your Players To Free Host Tools, Or Upgrade Your
-            Recurring League To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month).
+            Recurring League To Club Commander Home Game Software (Free).
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link
@@ -274,8 +276,7 @@ export default function HomeGamesPartnersPage() {
               Explore Club Commander Home Games
             </Link>
             <Link
-              href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-              onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+              href="/hub/commander/home-games/create?from=club_commander"
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#0f2744', border: '1px solid rgba(56,189,248,0.45)', color: '#e2e8f0', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
             >
               List Your Home Game
@@ -564,8 +565,7 @@ export default function HomeGamesPartnersPage() {
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link
-              href="https://commander.smarter.poker/commander/register?tier=home_game&source=home-game-partner-embed&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-              onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&source=home-game-partner-embed&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+              href="/hub/commander/home-games/create?source=home-game-partner-embed"
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: 42, padding: '0 16px', background: '#0284c7', color: '#fff', fontWeight: 800, fontSize: 13.5, textDecoration: 'none' }}
             >
               Submit Your League For Directory Listing
@@ -598,7 +598,7 @@ export default function HomeGamesPartnersPage() {
           canonicalPath="/club-commander/home-game-partners"
           title={PAGE_TITLE}
           slug="partners"
-          summary="Partner Your Poker Home Game, Bar League, Or Home Game Website With Smarter.Poker. Embed Free Verified Home Game HTML/Markdown Badges And Upgrade Recurring Leagues To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month)."
+          summary="Partner Your Poker Home Game, Bar League, Or Home Game Website With Smarter.Poker. Embed Free Verified Home Game HTML/Markdown Badges And Upgrade Recurring Leagues To Club Commander Home Game Software (Free)."
         />
       </main>
     </div>

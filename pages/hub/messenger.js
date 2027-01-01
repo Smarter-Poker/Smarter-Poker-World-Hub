@@ -6,6 +6,7 @@
  */
 
 import Head from 'next/head';
+import { useAvatar } from '../../src/contexts/AvatarContext';
 import { invoiceQuestionHref } from '../../src/lib/invoiceDisplay.mjs';
 import { toggleMessageReaction } from '../../src/lib/messengerReactions.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -94,6 +95,7 @@ import { useActiveIdentity } from '../../src/contexts/ActiveIdentityContext';
 // BottomNavBar intentionally removed from messenger — input area was blocked
 
 import ClubArenaWorkspace from '../../src/components/messenger/ClubArenaWorkspace';
+import ClubPicture from '../../src/components/ui/ClubPicture';
 import { requestPushNudge } from '../../src/lib/push/enrollment-nudge.mjs';
 const NoticeBoard = dynamic(() => import('../../src/components/messenger/NoticeBoard'), { ssr: false });
 const InvoicesFolder = dynamic(() => import('../../src/components/messenger/InvoicesFolder'), { ssr: false });
@@ -472,6 +474,7 @@ function MessengerPage() {
     const workspaceRef = useRef(workspaceKey);
     workspaceRef.current = workspaceKey;
     const [activeConversation, setActiveConversation] = useState(null);
+    const [recordClub, setRecordClub] = useState(null);
     const [messages, setMessages] = useState([]);
     const arenaRewards = useArenaRewards(supabase, user?.id, messages);
     const messagesRef = useRef(messages);
@@ -623,7 +626,9 @@ function MessengerPage() {
         return ids;
     };
     const deletionFlightsRef = useRef(new Set());
-    const [isVip, setIsVip] = useState(false); // VIP status for Jarvis daily limits
+    // Jarvis's daily limit applies only once the server has said "not VIP".
+    const { isVip, vipResolved } = useAvatar();
+    const jarvisLimited = vipResolved && !isVip;
     const { startCall: startAppCall } = useCall();
 
     // Hamburger Menu State
@@ -773,7 +778,23 @@ function MessengerPage() {
         window.addEventListener('resize', check);
         window.visualViewport?.addEventListener('resize', check);
         window.visualViewport?.addEventListener('scroll', check);
+        // iOS scrolls the whole page to clear the keyboard and can leave it there
+        // when the keyboard closes. This page is exactly one screen tall on a
+        // phone, so any scroll left over is that, and taps land beside the buttons.
+        let settling = null;
+        const settle = () => {
+            clearTimeout(settling);
+            settling = setTimeout(() => {
+                const typing = document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]');
+                if (!typing && window.innerWidth < 768 && window.scrollY > 0) window.scrollTo(0, 0);
+            }, 300);
+        };
+        document.addEventListener('focusout', settle);
+        document.addEventListener('visibilitychange', settle);
         return () => {
+            clearTimeout(settling);
+            document.removeEventListener('focusout', settle);
+            document.removeEventListener('visibilitychange', settle);
             window.removeEventListener('resize', check);
             window.visualViewport?.removeEventListener('resize', check);
             window.visualViewport?.removeEventListener('scroll', check);
@@ -971,7 +992,6 @@ function MessengerPage() {
                         is_vip: prof.is_vip
                     });
                     authIdentityRef.current = authUser.id;
-                    setIsVip(!!prof.is_vip);
 
                     // Process friends
                     const friendsResp = friendsResult.status === 'fulfilled' ? friendsResult.value : {};
@@ -1083,7 +1103,7 @@ function MessengerPage() {
             setPendingConversationId(result.conversation.id);
             if (controls.invoiceId) {
                 setQuestionChoices(null);
-                deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: result.question.text, messageId: result.question.messageId };
+                deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: [result.question.text, draftText.slice(0, 300)].filter(Boolean).join('\n'), messageId: result.question.messageId };
                 explicitAnchorRef.current = { conversationId: target, messageId: result.question.messageId };
             } else {
                 if (controls.messageId) {
@@ -1284,7 +1304,6 @@ function MessengerPage() {
                 forwardOperationRef.current = null;
                 sendLockRef.current = null;
                 setFriends([]);
-                setIsVip(false);
             }
             if (!authUser) {
                 setUser(null);
@@ -1305,7 +1324,6 @@ function MessengerPage() {
                         .select('id, username, avatar_url, is_vip').eq('id', nextId).maybeSingle();
                     if (cancelled || sequence !== profileSequence || authIdentityRef.current !== nextId) return;
                     setUser(previous => previous?.id === nextId ? { ...previous, ...(profile || {}) } : previous);
-                    setIsVip(!!profile?.is_vip);
                 } catch (error) {
                     if (!cancelled && sequence === profileSequence) console.warn('[Messenger] Profile refresh failed:', error?.message || error);
                 }
@@ -2402,10 +2420,10 @@ function MessengerPage() {
             const usageKey = `jarvis_daily_usage_${today}`;
             const currentUsage = parseInt(localStorage.getItem(usageKey) || '0', 10);
 
-            if (!isVip && currentUsage >= JARVIS_DAILY_LIMIT) {
+            if (jarvisLimited && currentUsage >= JARVIS_DAILY_LIMIT) {
                 const limitMsg = {
                     id: `jarvis-limit-${Date.now()}`,
-                    content: `⚡ You've used all ${JARVIS_DAILY_LIMIT} free Jarvis messages today. Upgrade to **VIP** for unlimited Jarvis AI access, advanced analytics, and more!\n\n👑 [Upgrade to VIP →](/hub/diamond-store)`,
+                    content: `⚡ You've used all ${JARVIS_DAILY_LIMIT} free Jarvis messages today. Upgrade to **VIP** for unlimited Jarvis AI access, advanced analytics, and more!\n\n👑 [Upgrade to VIP →](/hub/vip-membership/monthly)`,
                     created_at: new Date().toISOString(),
                     sender_id: 'jarvis',
                     profiles: { id: 'jarvis', username: 'jarvis', full_name: 'Jarvis', avatar_url: null },
@@ -2416,7 +2434,7 @@ function MessengerPage() {
             }
 
             // Increment daily usage for non-VIP
-            if (!isVip) {
+            if (jarvisLimited) {
                 localStorage.setItem(usageKey, String(currentUsage + 1));
             }
             const userMsg = {
@@ -3568,7 +3586,7 @@ function MessengerPage() {
         || activeConversation?.title
         || activeConversation?.group_name
         || (activeConversation?.is_group ? 'Group' : '');
-    const account = dockAccount(currentThread, user?.id, activeTitle);
+    const account = dockAccount(currentThread, user?.id, activeTitle, recordClub);
     const accountLabel = dockAccountLabel(currentThread, user?.id, activeTitle);
     const isOfficialAccount = isOfficialMessengerAccount(currentThread);
     const isOfficialBroadcaster = isOfficialBroadcastAccount(currentThread);
@@ -3582,7 +3600,6 @@ function MessengerPage() {
                 jsonLd={MESSENGER_SCHEMA}
             />
             <Head>
-                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
                 <style dangerouslySetInnerHTML={{ __html: `
                     /* MOBILE-FIRST MESSENGER */
                     .messenger-page { 
@@ -3604,6 +3621,13 @@ function MessengerPage() {
                     
                     /* Mobile-specific messenger styles */
                     @media (max-width: 768px) {
+                        /* iOS zooms the page when a text box under 16px is focused. This
+                           page used to stop that with its own viewport, but changing the
+                           viewport while the installed app runs makes iOS measure the
+                           screen short: a gap opened under the bottom menu. */
+                        input, textarea, select, [contenteditable="true"] {
+                            font-size: 16px !important;
+                        }
                         .messenger-page {
                             height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 0px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
                             height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
@@ -3839,7 +3863,7 @@ function MessengerPage() {
                         openThread={supportThread ? () => handleSelectConversation(supportThread) : null} />}
                     {questionChoices && questionChoices.actor === user?.id && questionChoices.invoiceId === router.query.askInvoice && <section aria-label="Choose Invoice Conversation" style={{ padding: 16 }}>
                         {questionChoices.error ? <p role="alert">{questionChoices.error}</p> : <strong>Who Would You Like To Ask?</strong>}
-                        {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id)}
+                        {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id, router.query.draft)}
                             style={{ display: 'block', padding: '8px 0', color: C.blue }}>{choice.label}</a>)}
                     </section>}
                     <ClubArenaWorkspace clubs={joinedClubs} open={clubDrawerOpen}
@@ -3890,7 +3914,8 @@ function MessengerPage() {
                         </Link>
                     )}
 
-                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C} />}
+                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C}
+                        onInboxChanged={() => { loadConversationsRef.current?.(user.id, { invalidate: true }); refreshUnread?.(); }} />}
                     {/* Conversations List - Only show actual conversations with messages */}
                     <div hidden={['statements', 'notice-board'].includes(workspaceSelection.folder)}>
                         {depositInbox.filtered ? (
@@ -4322,7 +4347,7 @@ function MessengerPage() {
                                     </div>
                                 </div >
 
-                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} account={account} />
+                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} clubId={workspaceSelection.clubId} onClub={setRecordClub} />
 
                                 {/* Message Search Bar */}
                                 {
@@ -4442,7 +4467,7 @@ function MessengerPage() {
                                 {connectionStatus !== 'connected' && (
                                     <div key="connection-banner" style={{
                                         padding: '6px 16px',
-                                        background: connectionStatus === 'reconnecting' ? '#FFA500' : C.red,
+                                        background: connectionStatus === 'reconnecting' ? '#0866ff' : C.red,
                                         color: 'white',
                                         fontSize: 12,
                                         fontWeight: 600,
@@ -4922,11 +4947,11 @@ function MessengerPage() {
                                     }}>
                                         <div style={{
                                             width: 20, height: 20, borderRadius: '50%', flexShrink: 0,
-                                            background: clubPage.avatar_url ? `url(${clubPage.avatar_url}) center/cover` : '#1877F2',
+                                            background: '#1877F2',
                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                             color: 'white', fontSize: 9, fontWeight: 700
                                         }}>
-                                            {!clubPage.avatar_url && <span>{clubPage.name?.[0] || 'C'}</span>}
+                                            <ClubPicture src={clubPage.avatar_url} name={clubPage.name} />
                                         </div>
                                         <span style={{ fontWeight: 600 }}>{`Messaging As ${clubPage.name}`}</span>
                                     </div>

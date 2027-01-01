@@ -144,10 +144,6 @@ body.world-poker-near-me .pnm-deep-deck__visual img {
   filter: saturate(0.88) contrast(1.12) brightness(0.7);
 }
 
-body.world-poker-near-me .pnm-deep-deck__scan {
-  display: none !important;
-}
-
 body.world-poker-near-me .pnm-deep-deck__content {
   position: relative;
   z-index: 1;

@@ -415,7 +415,18 @@ export const COMMANDER_CITY_MARKETS = [
 
 export function findCommanderCityMarket(slug) {
   const key = String(slug || '').trim().toLowerCase();
-  return COMMANDER_CITY_MARKETS.find((c) => c.slug === key) || null;
+  if (!key) return null;
+  const exact = COMMANDER_CITY_MARKETS.find((c) => c.slug === key);
+  if (exact) return exact;
+  const stateSuffixMatch = /^([a-z0-9-]+)-([a-z]{2})$/.exec(key);
+  if (stateSuffixMatch) {
+    const [, baseSlug, stateCodeLower] = stateSuffixMatch;
+    const byCityAndState = COMMANDER_CITY_MARKETS.find(
+      (c) => c.slug === baseSlug && c.stateCode.toLowerCase() === stateCodeLower
+    );
+    if (byCityAndState) return byCityAndState;
+  }
+  return null;
 }
 
 export function getCityTournamentsHref(market) {

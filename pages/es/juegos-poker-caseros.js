@@ -9,7 +9,7 @@ import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain'
 const PAGE_URL = 'https://smarter.poker/es/juegos-poker-caseros';
 const PAGE_TITLE = 'Juegos De Poker Caseros Y Software Para Ligas | Smarter.Poker';
 const PAGE_DESC =
-  'Encuentra Y Organiza Juegos De Poker Caseros Gratis Con Reloj De Ciegas, Lista De Espera Y Club Commander Home Games ($29 Al Mes Despues De 3 Meses A $1 Al Mes).';
+  'Encuentra Y Organiza Juegos De Poker Caseros Gratis Con Reloj De Ciegas, Lista De Espera Y Club Commander Home Games (Gratis).';
 
 const ES_FAQS = [
   {
@@ -18,7 +18,7 @@ const ES_FAQS = [
   },
   {
     q: 'Que Incluye Club Commander Para Ligas Y Juegos Caseros?',
-    a: 'Club Commander ($29 Al Mes Despues De 3 Meses A $1 Al Mes; Gratis Para Jugadores) Agrega Reloj De Ciegas En Smart TV, Registro Por QR, Lista De Espera Automatica Y Tabla De Posiciones De Temporada.',
+    a: 'Club Commander (Gratis Para Anfitriones Y Jugadores) Agrega Reloj De Ciegas En Smart TV, Registro Por QR, Lista De Espera Automatica Y Tabla De Posiciones De Temporada.',
   },
 ];
 
@@ -37,7 +37,7 @@ export async function getServerSideProps({ req, res, query }) {
       '- Directorio De Juegos Caseros: https://smarter.poker/hub/home-games',
       '- Reloj De Ciegas Gratis: https://smarter.poker/tools/home-game-director',
       '- Calculadora De Fichas: https://smarter.poker/tools/home-game-kit',
-      '- Club Commander Home Games ($29 Al Mes Despues De 3 Meses A $1 Al Mes): https://smarter.poker/club-commander/home-game-and-league-software',
+      '- Club Commander Home Games (Gratis): https://smarter.poker/club-commander/home-game-and-league-software',
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -118,7 +118,7 @@ export default function EsHomeGamesPage() {
           </h1>
           <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.6, color: '#cbd5e1', maxWidth: 820 }}>
             Organiza Tu Mesa Semanal O Liga De Poker Casera Con Herramientas Gratis En El Navegador: Reloj De Torneos,
-            Calculadora De Fichas, Plantillas Imprimibles Y Software Club Commander Home Games ($29 Al Mes Despues De 3 Meses A $1 Al Mes).
+            Calculadora De Fichas, Plantillas Imprimibles Y Software Club Commander Home Games (Gratis).
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link href="/hub/home-games" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#0284c7', color: '#fff', fontWeight: 800, fontSize: 14, textDecoration: 'none' }}>

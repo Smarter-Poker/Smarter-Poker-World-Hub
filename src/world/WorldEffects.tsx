@@ -19,7 +19,7 @@ function FloatingParticles() {
             new THREE.Color('#00f6ff'),
             new THREE.Color('#9d4edd'),
             new THREE.Color('#ff006e'),
-            new THREE.Color('#ffd60a'),
+            new THREE.Color('#86daff'),
         ];
 
         for (let i = 0; i < particleCount; i++) {
@@ -81,7 +81,7 @@ export function WorldEffects() {
             <EnergyWave color="#00f6ff" delay={0} />
             <EnergyWave color="#9d4edd" delay={1} />
             <EnergyWave color="#ff006e" delay={2} />
-            <EnergyWave color="#ffd60a" delay={3} />
+            <EnergyWave color="#86daff" delay={3} />
         </group>
     );
 }

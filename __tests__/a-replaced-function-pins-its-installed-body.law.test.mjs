@@ -114,6 +114,22 @@ export const INSTALLED_BEFORE_THE_LAW_WAS_READ = Object.freeze({
   // change was replaced. Read-only counts. It cannot gain a pin now.
   '20261226021940_welcome_flow_lane_from_referral.sql': Object.freeze([
     'public.fn_welcome_flow_summary']),
+  // Installed 2026-12-31 16:14 UTC without a pin: its author read this law only
+  // when the suite refused it. Read the same hour: in this repository the only
+  // earlier file that defines the function is 20261226202643, a code search of
+  // Club Arena finds no mention of it, and the new body was written from that
+  // file with its keys kept. The body installed before was NOT read first, so
+  // this is proof from both repositories, not from the database. Read-only
+  // counts. It cannot gain a pin now.
+  '20261231161405_signup_scorecard_says_who_invited_and_leaves_out_bonus_farms.sql': Object.freeze([
+    'public.signup_scorecard']),
+  // Installed 2027-01-01 12:47 PM Chicago without declaring its functions new: its author read
+  // this law only when CI refused it. Proven new: this file is the only entry in
+  // schema_migrations (read 1:10 PM Chicago, both repositories record there) that ever named
+  // either function, and a read of pg_proc one minute before the install found neither. So
+  // nothing was replaced. The bytes are installed, so it cannot gain the declaration now.
+  '20270101184730_a_guarantee_in_the_name_is_saved.sql': Object.freeze([
+    'public.pnm_guarantee_in_name', 'public.pnm_vdt_guarantee_from_name']),
 });
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -272,6 +288,8 @@ test('the installed-before-the-law list is closed and names exactly what it excu
     '20261225204652_magazine_manifest_edit_clears_pdf.sql',
     '20261225210343_magazine_reader_counts_filters.sql',
     '20261226021940_welcome_flow_lane_from_referral.sql',
+    '20261231161405_signup_scorecard_says_who_invited_and_leaves_out_bonus_farms.sql',
+    '20270101184730_a_guarantee_in_the_name_is_saved.sql',
   ]);
   const dir = new URL('../supabase/migrations/', import.meta.url);
   for (const [file, fns] of Object.entries(INSTALLED_BEFORE_THE_LAW_WAS_READ)) {

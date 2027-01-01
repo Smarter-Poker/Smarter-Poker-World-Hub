@@ -420,6 +420,7 @@ export default function LeafletLocationPicker({ value, onChange, approximateOnly
       title="Home game area map"
       detail="Only the approximate one-kilometre area is published"
       onLayoutChange={handleMapLayoutChange}
+      tapOpens={false}
     >
     <div className="pnm-location-picker pnm-map-stage">
       {(tileStatus === 'degraded' || tileStatus === 'unavailable') && (

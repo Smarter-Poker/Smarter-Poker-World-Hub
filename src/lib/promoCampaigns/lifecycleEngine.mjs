@@ -601,7 +601,9 @@ export async function runLifecycleRetention(
         // Non-fatal in lightweight test mocks without notification_preferences.
     }
 
-    // 4. Load SMS carrier refusals and recent texts from sms_delivery_receipts
+    // 4. Load SMS opt-outs, carrier refusals, and recent texts
+    // (Inactive sms:<phone> rows from newsletter_subscribers were already loaded in step 2,
+    // and filterSuppressedLifecyclePhones checks fn_sms_number_is_suppressed.)
     const recentlyTextedPhones = new Set();
     const recentSmsCutoffMs = nowMs - 7 * DAY_MS;
     try {
@@ -724,7 +726,7 @@ export async function runLifecycleRetention(
             supabase
                 .from('profiles')
                 .select(
-                    'id, username, email, phone, phone_verified, diamonds, is_vip, vip_expires_at, player_number, is_horse, created_at, last_active'
+                    'id, username, email, phone, phone_verified, diamonds, is_vip, vip_tier, vip_expires_at, player_number, is_horse, created_at, last_active'
                 )
                 .order('id', { ascending: true })
                 .range(offset, upper),
@@ -743,6 +745,26 @@ export async function runLifecycleRetention(
     const hashSuppressedPhones = await filterSuppressedPhones(supabase, candidateLifecyclePhones);
     for (const sp of hashSuppressedPhones) {
         suppressedPhones.add(sp);
+    }
+
+    // 6c. A Card membership that renews by itself never "expires soon". Its
+    // vip_expires_at is only the end of the paid period, so every member got the
+    // expiry email before an ordinary renewal (2026-12-31). Unread: nobody is told.
+    let renewingMembers = null;
+    try {
+        const subscriptions = await fetchPaged((offset, upper) =>
+            supabase
+                .from('vip_subscriptions')
+                .select('id, user_id, status, cancel_at_period_end')
+                .in('status', ['active', 'trialing', 'past_due'])
+                .order('id', { ascending: true })
+                .range(offset, upper)
+        );
+        renewingMembers = new Set(
+            subscriptions.filter((s) => s?.user_id && s.cancel_at_period_end !== true).map((s) => String(s.user_id))
+        );
+    } catch (subscriptionError) {
+        console.warn('[lifecycleEngine] memberships unread, no VIP expiry email this run:', subscriptionError?.message || subscriptionError);
     }
 
     const queues = {
@@ -857,7 +879,8 @@ export async function runLifecycleRetention(
         const vipExpMs = parseTimestampMs(p?.vip_expires_at);
         const diamonds = Number(p?.diamonds || 0);
         const dormantMs = lastTouchMs > 0 ? nowMs - lastTouchMs : 0;
-        const vipExpiringSoon = vipExpMs > 0 && vipExpMs >= nowMs - 3 * DAY_MS && vipExpMs <= nowMs + 3 * DAY_MS;
+        const vipExpiringSoon = renewingMembers !== null && !renewingMembers.has(id) &&
+            p?.vip_tier !== 'lifetime' && vipExpMs > 0 && vipExpMs >= nowMs - 3 * DAY_MS && vipExpMs <= nowMs + 3 * DAY_MS;
         const dormantDiamonds = diamonds >= 500 && dormantMs >= 14 * DAY_MS && dormantMs <= 20 * DAY_MS;
 
         if (vipExpiringSoon || dormantDiamonds) {
@@ -872,7 +895,8 @@ export async function runLifecycleRetention(
                         email: deliverableEmail,
                         phone: null,
                         diamonds,
-                        vipExpiresAt: p?.vip_expires_at || null,
+                        // The email's own wording turns on this date, so it is sent only with that reason.
+                        vipExpiresAt: vipExpiringSoon ? p.vip_expires_at : null,
                         reason: vipExpiringSoon ? 'vip_window' : 'unclaimed_diamonds',
                         markerUuid: marker,
                     });
@@ -880,6 +904,26 @@ export async function runLifecycleRetention(
                     queuedEmails.add(deliverableEmail);
                 }
             }
+        }
+    }
+
+    if (queuedSmsPhones.size > 0 && typeof supabase?.rpc === 'function') {
+        try {
+            const { filterSuppressedPhones } = await import('../dailyDigest/delivery.mjs');
+            const rpcSuppressed = await filterSuppressedPhones([...queuedSmsPhones], { sb: supabase });
+            if (rpcSuppressed.size > 0) {
+                for (const sp of rpcSuppressed) {
+                    suppressedPhones.add(sp);
+                    queuedSmsPhones.delete(sp);
+                }
+                for (const item of queues.welcome_back_21d) {
+                    if (item.phone && rpcSuppressed.has(item.phone)) {
+                        item.phone = null;
+                    }
+                }
+            }
+        } catch (_rpcSupErr) {
+            // Non-fatal in lightweight test mocks.
         }
     }
 

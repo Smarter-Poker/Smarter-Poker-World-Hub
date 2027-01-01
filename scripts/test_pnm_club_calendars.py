@@ -99,6 +99,29 @@ class Readers(unittest.TestCase):
         self.assertEqual(cal.read_club(ship, [month(), ""], TODAY), ([], False, False))
         self.assertEqual(cal.read_club(ship, [month(), month({**BOARD, "buyin": None})], TODAY), ([], False, False))
 
+    def test_a_dated_cell_takes_its_price_from_the_night_it_names(self):
+        royale = cal.CLUBS[3734]
+        def cell(day, name, notes="", kind="", key="", clock="6:30 PM &middot; doors 4:30 PM", tail=""):
+            tie = f' data-w="{key}.name"' if key else ""
+            return (f'<div class="cd{kind}" data-d="{day}" id="d-{day}"><span class="num">1</span><div class="body">'
+                    f'<span class="tm">{clock}</span><span class="ev"{tie}>{name}</span><span class="cs">{notes}</span></div>{tail}</div>')
+        def page(*cells, price="$15 for 20K chips. Late registration through level 8."):
+            return " ".join(royale["proof"]) + f'<span data-w="week.5.blurb">{price}</span>' + "".join(cells)
+        played = cell("2026-12-29", "$1,500 GTD", kind=" past", key="week.2", tail='<span class="past">played</span>')
+        whole = page(played, cell("2026-12-31", "$2/$5 No-Limit Hold&#39;em", key="week.1"),
+                     cell("2027-01-01", "$3,000 GTD", key="week.5"), cell("2027-01-02", "$60 Mystery Bounty", "$60 / 40K", " hot", "week.6"),
+                     cell("2027-02-06", "Winter Royale Points Freeroll", "Top 20 on the board \u00b7 $1,000 GTD"),
+                     cell("2027-02-14", "Winter Royale Series Final", "$250 / 50K \u00b7 $15,000 GTD", clock="2:00 PM"))
+        events, complete, lists_none = cal.read_club(royale, [whole], TODAY)
+        self.assertEqual([(e["day"].isoformat(), e["clock"], e["buy_in"], e.get("guaranteed")) for e in events],
+                         [("2027-01-01", "6:30 PM", 15, 3000), ("2027-01-02", "6:30 PM", 60, None), ("2027-02-14", "2:00 PM", 250, 15000)])
+        self.assertEqual((complete, lists_none), (True, False))
+        # No price on the page for that night, or a day it cannot read: never retire what we hold.
+        for bad in (page(cell("2027-01-01", "$3,000 GTD", key="week.5"), price="Ask us."),
+                    page(cell("2027-01-01", "$3,000 GTD", key="week.5"), cell("soon", "$60 Mystery Bounty", "$60 / 40K"))):
+            self.assertFalse(cal.read_club(royale, [bad], TODAY)[1])
+        self.assertEqual(cal.read_club(royale, [whole.replace("South Point", "Elsewhere")], TODAY), ([], False, False))
+
     def test_a_booking_page_must_be_this_club_and_todays_page(self):
         for vid in (2807, 3733, 3739):
             page = cardopz(vid)
@@ -150,6 +173,25 @@ class Wiring(unittest.TestCase):
             for change in (dict(name="Other"), dict(city="Other"), dict(state="NV"), dict(website="https://other.example/"),
                            dict(website=None), dict(is_claimed=True), dict(is_suppressed=True), dict(id=1)):
                 self.assertIsNone(cal.club_for({**venue(vid), **change}))
+
+    def test_a_day_cell_is_read_with_its_own_night_price(self):
+        def cell(day, name, notes="", kind="", week=""):
+            return (f'<div class="cd {kind}" data-d="{day}"><span class="ev"{week}>{name}</span>'
+                    f'<span class="tm">6:30 PM \u00b7 Doors 5</span><span class="cs">{notes}</span></div>')
+        proof = " ".join(cal.CLUBS[3734]["proof"])
+        weekly = '<p data-w="week.5.blurb">$60 for 40K chips and a bounty</p>'
+        page = proof + weekly + "".join([
+            cell("2026-12-29", "Gone", "$40 / 20K", kind="past"),
+            cell("2026-12-31", "$3,000 GTD", "$15 / 20K"),
+            cell("2027-01-01", "$1/$3 Cash Night"),
+            cell("2027-01-02", "Mystery Bounty", week=' data-w="week.5.name"')])
+        events, complete = cal.read_day_cells([page], TODAY, cal.CLUBS[3734])
+        self.assertTrue(complete)
+        self.assertEqual([(e["day"].isoformat(), e["buy_in"], e.get("guaranteed")) for e in events],
+                         [("2026-12-31", 15, 3000), ("2027-01-02", 60, None)])
+        # A cell it cannot read is never called a complete schedule, and another page is not this room.
+        self.assertFalse(cal.read_day_cells([page + '<div class="cd" data-d="2027-01-03">?</div>'], TODAY, cal.CLUBS[3734])[1])
+        self.assertEqual(cal.read_day_cells([page.replace("(681) 535-2350", "")], TODAY, cal.CLUBS[3734]), ([], False))
 
     def test_every_club_has_a_reader_and_an_https_feed_and_ships_in_the_release(self):
         for club in cal.CLUBS.values():
