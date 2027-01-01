@@ -94,7 +94,6 @@ import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution'
 import ReportTables from '../../../src/components/poker-near-me/ReportTables';
 import NearestRooms, { ROOM_IS_SHUT } from '../../../src/components/poker-near-me/NearestRooms';
 import { detectHolidayScheduleWarning } from '../../../src/lib/poker-near-me/scheduleIntelligence.mjs';
-import UsualNights from '../../../src/components/poker-near-me/UsualNights';
 import UsualDay from '../../../src/components/poker-near-me/UsualDay';
 import { USUAL_TABLES_NOTE } from '../../../src/lib/poker-near-me/usualTablesNote.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
@@ -4029,8 +4028,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             <div ref={lowerMark} aria-hidden="true" />
             {lowerNear && <BestTimeToGoWidget venueId={id} venueName={venue.name} onAvailabilityChange={onBestTimeAvailability} />}
-
-            {!(groupedSchedules && Object.keys(groupedSchedules).length > 0) && <UsualNights venueId={id} />}
 
             {/* Daily Tournaments Section */}
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (
