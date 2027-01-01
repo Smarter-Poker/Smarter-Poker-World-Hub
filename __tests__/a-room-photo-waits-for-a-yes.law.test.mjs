@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addPhoto, decidePhoto, shownPhotos, venueNumber } from '../src/lib/poker-near-me/venuePhotos.mjs';
+import { addPhoto, decidePhoto, removePlayerPhotos, shownPhotos, venueNumber } from '../src/lib/poker-near-me/venuePhotos.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const ACTOR = '11111111-1111-4111-8111-111111111111'; const PHOTO = '22222222-2222-4222-8222-222222222222';
@@ -58,4 +58,10 @@ test('both screens are wired in and the owner is told', () => {
   assert.match(read('pages/admin/venue-reports.js'), /<VenuePhotoReview \/>/);
   const sql = read('supabase/migrations/20270101010500_players_show_what_a_room_looks_like.sql');
   assert.match(sql, /AFTER INSERT ON public\.pnm_venue_photos/); assert.match(sql, /\/admin\/venue-reports#photos/); assert.match(sql, /@probe\.smarter\.poker/);
+});
+
+test('closing an account removes the player\'s photos', async () => {
+  const w = world({ rows: [{ table: 'pnm_venue_photos', id: PHOTO, user_id: ACTOR, status: 'approved', path: 'venue-photos/7/c.jpg' }] });
+  assert.equal(await removePlayerPhotos(w.db, ACTOR), 1); assert.deepEqual(w.removed, ['venue-photos/7/c.jpg']);
+  assert.match(read('pages/api/account/delete-gdpr.js'), /removePlayerPhotos\(supabase, user\.id\)/);
 });

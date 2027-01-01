@@ -3943,6 +3943,12 @@
       "sha256": "6e88dbe8411f1e80d38d142ea07ff5a906a973639d39c1e9da0022c651bbc260",
       "installedVersion": "20270101001453",
       "installedName": "a_venue_page_counts_its_views"
+    },
+    {
+      "path": "supabase/migrations/20270101010500_players_show_what_a_room_looks_like.sql",
+      "sha256": "b7957d79cf46f54474ef470c16993ae157df72dee3e97f3fe13678a6faeac7d6",
+      "installedVersion": "20270101010518",
+      "installedName": "players_show_what_a_room_looks_like"
     }
   ]
 }

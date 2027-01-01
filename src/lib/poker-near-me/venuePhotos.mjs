@@ -56,3 +56,14 @@ export async function decidePhoto(db, { id, decision }, actor) {
   }
   return { id: row.id };
 }
+
+/** A closed account leaves no photo behind, shown or waiting. */
+export async function removePlayerPhotos(db, userId) {
+  const rows = await read(db.from('pnm_venue_photos').select('id, path').eq('user_id', userId).limit(1000));
+  for (let i = 0; i < rows.length; i += 100) {
+    const { error } = await db.storage.from(PHOTO_BUCKET).remove(rows.slice(i, i + 100).map((row) => row.path));
+    if (error) throw error;
+  }
+  if (rows.length) await read(db.from('pnm_venue_photos').delete().eq('user_id', userId).select('id'));
+  return rows.length;
+}
