@@ -16,8 +16,8 @@ export default async function handler(req, res) {
         client ||= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
         const { user } = await getServerUserWithFallback(req, client);
         if (!user) return res.status(401).json({ success: false, error: 'Sign in required' });
-        const { clubId, agentId, weekStart, membersOf = null, full = false } = req.body || {};
-        if (!validStatementRequest({ clubId, agentId, weekStart, membersOf, full })) return res.status(400).json({ success: false, error: 'Invalid statement request' });
+        const { clubId, agentId, weekStart, membersOf = null, full = false, linesFrom = null } = req.body || {};
+        if (!validStatementRequest({ clubId, agentId, weekStart, membersOf, full, linesFrom })) return res.status(400).json({ success: false, error: 'Invalid statement request' });
         const { data, error } = await client.rpc('fn_agent_weekly_statement', {
             p_user: user.id, p_agent: agentId, p_club: clubId, p_week_start: new Date(weekStart).toISOString(),
         });
@@ -28,7 +28,7 @@ export default async function handler(req, res) {
         if (data?.success !== true) throw new Error('Invalid statement response');
         // A big downline is hundreds of people. The card gets the sub agent rows
         // and loads one branch when it is opened; a download asks for everyone.
-        return res.status(200).json(statementForWire(data, { membersOf, full }));
+        return res.status(200).json(statementForWire(data, { membersOf, full, linesFrom }));
     } catch (e) {
         console.warn('[messenger/agent-statement]', e.message);
         return res.status(503).json({ success: false, error: 'Statement service unavailable. Please retry.' });

@@ -15,7 +15,10 @@ export function isAgentStatementMeta(meta) {
         && Number.isFinite(Date.parse(meta.period_start));
 }
 
-export function validStatementRequest({ clubId, agentId, weekStart, membersOf = null, full = false } = {}) {
+export const STATEMENT_PAGE = 50;
+
+export function validStatementRequest({ clubId, agentId, weekStart, membersOf = null, full = false, linesFrom = null } = {}) {
+    if (linesFrom !== null && (!Number.isInteger(linesFrom) || linesFrom < 1 || linesFrom > 5000)) return false;
     if ((membersOf !== null && !UUID.test(membersOf || '')) || typeof full !== 'boolean') return false;
     if (!UUID.test(clubId || '') || !UUID.test(agentId || '')) return false;
     if (typeof weekStart !== 'string' || weekStart.length > 64) return false;
@@ -23,13 +26,16 @@ export function validStatementRequest({ clubId, agentId, weekStart, membersOf = 
     return Number.isFinite(time) && time > Date.UTC(2020, 0, 1) && time < Date.now() + WEEK_MS;
 }
 
-// What the reader sends: every line, and each sub agent's people only as a
-// count, unless one branch (membersOf) or the whole statement (full) is asked for.
-export function statementForWire(statement, { membersOf = null, full = false } = {}) {
+// What the reader sends: the first page of lines, and each sub agent's people only
+// as a count, unless one branch (membersOf), the next lines (linesFrom) or the whole
+// statement (full) is asked for. The biggest statement is hundreds of rows.
+export function statementForWire(statement, { membersOf = null, full = false, linesFrom = null } = {}) {
     const lines = Array.isArray(statement?.lines) ? statement.lines : null;
     if (!lines || full) return statement;
     if (membersOf) return { success: true, members_of: membersOf, members: lines.find(line => line?.user_id === membersOf)?.members || [] };
-    return { ...statement, lines: lines.map(line => ({ ...line, member_count: Array.isArray(line?.members) ? line.members.length : 0, members: [] })) };
+    const light = lines.map(line => ({ ...line, member_count: Array.isArray(line?.members) ? line.members.length : 0, members: [] }));
+    if (linesFrom) return { success: true, lines_from: linesFrom, line_count: lines.length, lines: light.slice(linesFrom, linesFrom + STATEMENT_PAGE) };
+    return { ...statement, line_count: lines.length, lines: light.slice(0, STATEMENT_PAGE) };
 }
 
 // An instant inside the week before or after, for Earlier Week and Later Week.

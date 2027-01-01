@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { canMarkInvoicePaid, formatInvoiceChips } from '../../lib/invoiceDisplay.mjs';
+import { metalKey, metalWell } from '../../lib/invoiceSkin.mjs';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
 export default function PartialInvoicePayment({ row, disabled, onChanged, theme = {} }) {
@@ -44,9 +45,8 @@ export default function PartialInvoicePayment({ row, disabled, onChanged, theme 
             sending.current = false; setBusy(false);
         }
     };
-    const control = { border: '1px solid ' + (theme.border || '#45566b'), borderRadius: 6,
-        background: theme.card || '#1b2738', color: theme.text || '#fff', padding: '7px 10px', font: 'inherit' };
-    const input = { ...control, boxSizing: 'border-box', width: '100%', minWidth: 0, marginTop: 3 };
+    const control = { ...metalKey(theme), padding: '9px 12px', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' };
+    const input = { ...metalWell(theme), borderRadius: 8, padding: '8px 10px', font: 'inherit', boxSizing: 'border-box', width: '100%', minWidth: 0, marginTop: 3 };
     if (!open) return <button type="button" style={control} disabled={disabled} onClick={() => setOpen(true)}>Record Partial Payment</button>;
     return <form onSubmit={record} aria-label="Record Partial Payment" style={{ display: 'grid', gap: 8, width: '100%', minWidth: 0 }}>
         <label>Amount Received <input style={input} inputMode="decimal" value={amount} disabled={busy || !!pending.current} onChange={e => setAmount(e.target.value)} /></label>

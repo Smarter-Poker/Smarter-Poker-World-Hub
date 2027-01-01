@@ -1101,7 +1101,7 @@ function MessengerPage() {
             setPendingConversationId(result.conversation.id);
             if (controls.invoiceId) {
                 setQuestionChoices(null);
-                deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: result.question.text, messageId: result.question.messageId };
+                deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: [result.question.text, draftText.slice(0, 300)].filter(Boolean).join('\n'), messageId: result.question.messageId };
                 explicitAnchorRef.current = { conversationId: target, messageId: result.question.messageId };
             } else {
                 if (controls.messageId) {
@@ -3861,7 +3861,7 @@ function MessengerPage() {
                         openThread={supportThread ? () => handleSelectConversation(supportThread) : null} />}
                     {questionChoices && questionChoices.actor === user?.id && questionChoices.invoiceId === router.query.askInvoice && <section aria-label="Choose Invoice Conversation" style={{ padding: 16 }}>
                         {questionChoices.error ? <p role="alert">{questionChoices.error}</p> : <strong>Who Would You Like To Ask?</strong>}
-                        {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id)}
+                        {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id, router.query.draft)}
                             style={{ display: 'block', padding: '8px 0', color: C.blue }}>{choice.label}</a>)}
                     </section>}
                     <ClubArenaWorkspace clubs={joinedClubs} open={clubDrawerOpen}
