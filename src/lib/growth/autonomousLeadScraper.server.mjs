@@ -292,6 +292,14 @@ const DIRECTORY_AGGREGATOR_DOMAINS = Object.freeze([
   'wiktionary.org',
 ]);
 
+const SOCIAL_PROFILE_DOMAINS = Object.freeze([
+  'facebook.com',
+  'instagram.com',
+  'x.com',
+  'twitter.com',
+  'linktr.ee',
+]);
+
 const BIO_LINK_HUB_DOMAINS = Object.freeze([
   'linktr.ee',
   'beacons.ai',
@@ -6085,8 +6093,11 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
               });
 
         const failedHttpOrDns = !validExistingEmail && !crawled.ok;
+        // A social page shows a robot little or nothing, so its words cannot prove
+        // that it is the wrong page.
         const failedHomepageValidity =
           !validExistingEmail &&
+          !hostMatchesDomainList(rawHost, SOCIAL_PROFILE_DOMAINS) &&
           (isKnownOffTopicStoredHost ||
             (crawled.ok &&
               !isLikelyValidPokerVenueHomepage(
