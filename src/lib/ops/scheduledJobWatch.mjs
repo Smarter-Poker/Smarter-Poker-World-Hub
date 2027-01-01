@@ -7,10 +7,14 @@
  * database function (migration scheduled_job_watch, ledger row 198).
  */
 import { recordOperationalAlerts } from '../operationalAlerts.mjs';
+import { CANCELLED } from './cancelledCallAlert.mjs';
 
 export const JOB_WATCH_SOURCE = 'worldhub.scheduled-job-watch';
 const JOB = 'HetznerJobFailing';
 const LIMIT = 'DatabaseCallNearItsTimeLimit';
+// A server reports a cancelled call when it happens, so this watch cannot ask whether it still does.
+// A function still being cancelled files a row for the new day; the old one closes after a quiet day.
+const CANCELLED_QUIET_MS = 24 * 60 * 60 * 1000;
 
 /** Every condition the watch answer names, keyed by alert and subject. Pure. */
 export function jobWatchConditions(watch) {
@@ -50,13 +54,13 @@ export async function watchScheduledJobs(sb, { nowMs = Date.now(), record = reco
   const { data: watch, error } = await sb.rpc('scheduled_job_watch_v1');
   if (error || watch?.success !== true) throw new Error(`job watch: ${error?.message || 'no answer'}`);
   const { data: openRows, error: openError } = await sb.from('operational_alert_events')
-    .select('id,alertname,payload').eq('source', JOB_WATCH_SOURCE).eq('status', 'firing')
-    // Only what this watch can see: it must not close a DatabaseCallCancelled (cancelledCallAlert.mjs).
-    .in('alertname', [JOB, LIMIT])
+    .select('id,alertname,payload,last_received_at').eq('source', JOB_WATCH_SOURCE).eq('status', 'firing')
+    .in('alertname', [JOB, LIMIT, CANCELLED])
     .in('investigation_status', ['new', 'investigating']).limit(200);
   if (openError) throw new Error(`open alerts: ${openError.message}`);
   const conditions = jobWatchConditions(watch);
-  const events = jobWatchEvents(conditions, openRows || [], nowMs);
+  const closable = (openRows || []).filter((r) => r.alertname !== CANCELLED || nowMs - Date.parse(r.last_received_at) > CANCELLED_QUIET_MS);
+  const events = jobWatchEvents(conditions, closable, nowMs);
   if (events.length) await record(events);
   return { conditions: conditions.length, recorded: events.length };
 }

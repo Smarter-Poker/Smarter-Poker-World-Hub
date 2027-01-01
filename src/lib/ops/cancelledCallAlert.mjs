@@ -8,7 +8,6 @@
  * server client reports it here, once a day for each function.
  */
 export const CANCELLED = 'DatabaseCallCancelled';
-const REPORT_WAIT_MS = 2000;
 const reported = new Set();
 
 async function recordInStore(events) {
@@ -39,33 +38,30 @@ export function cancelledCallEvent(fn, nowMs) {
   };
 }
 
-/** Wrap a fetch: the answer is returned unchanged, and a cancelled call is reported first. Never throws of its own. */
-export function withCancelledCallAlert(baseFetch, { record = recordInStore, now = Date.now, seen = reported } = {}) {
+/** Vercel's own "finish this after the response". Absent elsewhere, where the process is not frozen. */
+function afterTheAnswer(work) {
+  try { globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(work); } catch { /* the work is already running */ }
+}
+
+/** Wrap a fetch: the answer is returned unchanged and at once; a cancelled call is reported after it. Never throws of its own. */
+export function withCancelledCallAlert(baseFetch, { record = recordInStore, now = Date.now, seen = reported, defer = afterTheAnswer } = {}) {
   const doFetch = baseFetch || ((input, init) => fetch(input, init));
   return async function cancelledCallFetch(input, init) {
     const response = await doFetch(input, init);
     const fn = response.status === 500 ? calledFunction(input) : null;
     if (!fn) return response;
-    let key = null;
-    let timer;
     try {
       if ((await response.clone().json())?.code !== '57014') return response;
       const event = cancelledCallEvent(fn, now());
-      if (seen.has(event.event_key)) return response;
-      key = event.event_key;
+      const key = event.event_key;
+      if (seen.has(key)) return response;
       seen.add(key);
-      // Awaited, because a serverless function is frozen once it has answered; bounded, because a player is waiting.
-      await Promise.race([record([event]), new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('alert store did not answer in time')), REPORT_WAIT_MS);
-      })]);
-    } catch (error) {
-      if (key) {
+      // A player is waiting for this failure, so nobody waits for the report.
+      defer(Promise.resolve().then(() => record([event])).catch((error) => {
         seen.delete(key); // the next cancelled call tries again
         console.error('[cancelled call] not recorded:', fn, error?.message || error);
-      }
-    } finally {
-      clearTimeout(timer);
-    }
+      }));
+    } catch { /* not a database answer we can read */ }
     return response;
   };
 }

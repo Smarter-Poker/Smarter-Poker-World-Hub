@@ -35,6 +35,25 @@ test('a cancelled call files one event for its function and hands back the same 
   assert.equal(withDestination(events[0].payload).target_task_id, ALERT_TASK_ID);
 });
 
+test('nobody waits for the report, and the platform is asked to let it finish', async () => {
+  let finish;
+  const kept = [];
+  const call = withCancelledCallAlert(cancelled, { now: () => NOW, seen: new Set(), defer: (work) => kept.push(work),
+    record: () => new Promise((resolve) => { finish = resolve; }) });
+  const started = Date.now();
+  assert.equal((await call(RPC)).status, 500, 'answered while the store has not');
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(kept.length, 1);
+  finish();
+  await kept[0];
+
+  const asked = [];
+  const key = Symbol.for('@vercel/request-context');
+  globalThis[key] = { get: () => ({ waitUntil: (work) => asked.push(work) }) };
+  try { await withCancelledCallAlert(cancelled, { now: () => NOW, seen: new Set(), record: async () => {} })(RPC); } finally { delete globalThis[key]; }
+  assert.equal(asked.length, 1, 'on Vercel the function stays awake for it');
+});
+
 test('nothing else files an event', async () => {
   for (const [base, url] of [
     [answer(200, { code: '57014' }), RPC],
@@ -56,7 +75,9 @@ test('a store that is down never changes the answer, and the next call reports a
   console.error = () => {};
   try {
     assert.equal((await call(RPC)).status, 500);
+    await new Promise((resolve) => { setImmediate(resolve); });
     assert.equal((await call(RPC)).status, 500);
+    await new Promise((resolve) => { setImmediate(resolve); });
   } finally {
     console.error = quiet;
   }
@@ -76,13 +97,20 @@ test('the function is read from a string, a URL and a Request', () => {
   assert.equal(calledFunction('https://x.supabase.co/auth/v1/user'), null);
 });
 
-test('every server client reports, and the job watch never closes such an alert', async () => {
+test('every server client reports', () => {
   const source = readFileSync(new URL('../src/lib/supabaseServerClient.js', import.meta.url), 'utf8');
   assert.equal(source.match(/sharedCreateClient\(url, \w+, reporting\(options\)\)/g)?.length, 2);
   assert.equal(source.match(/sharedCreateClient\(url/g).length, 2, 'no client is built without it');
+});
 
+test('the job watch closes a cancelled call after a quiet day, and not before', async () => {
+  const hours = (n) => new Date(NOW - n * 3_600_000).toISOString();
+  const rows = [
+    { id: 7, alertname: 'DatabaseCallCancelled', payload: { subject: 'slow_fn' }, last_received_at: hours(23) },
+    { id: 8, alertname: 'DatabaseCallCancelled', payload: { subject: 'mended_fn' }, last_received_at: hours(25) },
+    { id: 9, alertname: 'SomebodyElses', payload: { subject: 'x' }, last_received_at: hours(99) },
+  ];
   const filters = [];
-  const rows = [{ id: 7, alertname: 'DatabaseCallCancelled', payload: { subject: 'slow_fn' } }];
   const query = {
     select: () => query, eq: () => query,
     in: (column, values) => { filters.push([column, values]); return query; },
@@ -91,5 +119,5 @@ test('every server client reports, and the job watch never closes such an alert'
   const recorded = [];
   await watchScheduledJobs({ rpc: async () => ({ data: { success: true, failing: [], near_limit: [] } }), from: () => query },
     { nowMs: NOW, record: async (e) => recorded.push(...e) });
-  assert.deepEqual(recorded, []);
+  assert.deepEqual(recorded.map((e) => [e.status, e.payload.subject, e.payload.resolves_event_ids]), [['resolved', 'mended_fn', [8]]]);
 });
