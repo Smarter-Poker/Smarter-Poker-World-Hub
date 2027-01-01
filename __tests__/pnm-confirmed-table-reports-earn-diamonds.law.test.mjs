@@ -45,3 +45,9 @@ test('the route pays, the player is told, and the amount is the catalog one', ()
   assert.match(read('src/components/poker-near-me/ReportTables.jsx'), /body\.diamonds > 0/);
   assert.deepEqual([REWARDS.table_report_confirmed.diamonds, REWARDS.table_report_confirmed.maxPerDay, REWARDS.table_report_confirmed.countsTowardDailyCap], [10, 2, true]);
 });
+
+test('a room sees its own week only when it may see its numbers', () => {
+  const read = (path) => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.match(read('pages/hub/venues/[id].js'), /permissions\?\.can_view_analytics === true && <RoomWeek/);
+  assert.match(read('pages/api/poker/venue-contributions.js'), /contributionRpc\(session\.client, 'pnm_room_week'/, 'as the player, so the database decides');
+});

@@ -191,6 +191,7 @@ const VenueReviews = dynamic(
 
 // Report A Problem and Player Notes load on demand: the sheet only when a
 // player opens it, the notes after hydration. Neither is in the first load.
+const RoomWeek = dynamic(() => import('../../../src/components/poker-near-me/RoomWeek'), { ssr: false });
 const WasThisRight = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight'), { ssr: false });
 const RoomConfirmed = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight').then((m) => m.RoomConfirmed), { ssr: false });
 const VenueReportProblem = dynamic(
@@ -5311,6 +5312,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     Your Page Was Opened {pageViews.toLocaleString('en-US')} Times In The Last 30 Days.
                   </p>
                 )}
+                {venueContributionAccess?.permissions?.can_view_analytics === true && <RoomWeek venueId={venue.id} />}
                 <VenueContributions key={id} venue={venue} onAccessChange={function (access) {
                   setVenueContributionAccess(access);
                   setClaimStatus(access?.claim?.status || null);
