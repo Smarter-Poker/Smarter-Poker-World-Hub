@@ -714,3 +714,15 @@ test('a tournament on a later day sits under Coming Up, never under tonight', as
   const from = order.findIndex((text) => /^Playing (Tonight|Today)/.test(text));
   expect(order.slice(from + 1, from + 4)).toEqual([expect.stringContaining('Fixture Tonight'), 'Coming Up', expect.stringContaining('Fixture Another Day')]);
 });
+
+test('a room page shows its games before its map, and other rooms last', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/venues/' + VENUES[1].id, { waitUntil: 'load' });
+  await page.waitForTimeout(2500);
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  const order = ['[data-venue-live-games]', '.map-section', '.pnm-recent-rail'];
+  for (const part of order) await expect(page.locator(part).first()).toBeAttached({ timeout: 30_000 });
+  const tops = await page.evaluate((parts) => parts.map((part) => document.querySelector(part)!.getBoundingClientRect().top), order);
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+});
