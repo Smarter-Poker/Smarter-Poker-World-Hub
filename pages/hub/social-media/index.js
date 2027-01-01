@@ -190,6 +190,7 @@ import { isVisibleNotification } from '../../../src/lib/notificationVisibility.m
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
+import ClubPicture from '../../../src/components/ui/ClubPicture';
 
 // AEO phase 3 (2026-09-17).
 const SOCIAL_SCHEMA = hubProductSchema({
@@ -7211,7 +7212,7 @@ function SocialMediaPage() {
                       height: 56,
                       margin: '0 auto',
                       borderRadius: 12,
-                      background: page.avatar_url ? `url(${page.avatar_url}) center/cover` : 'linear-gradient(135deg, #1f2937 0%, #111827 100%)',
+                      background: 'linear-gradient(135deg, #1f2937 0%, #111827 100%)',
                       border: '1px solid ' + C.border,
                       boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
                       display: 'flex',
@@ -7221,7 +7222,7 @@ function SocialMediaPage() {
                       fontWeight: 700,
                     }}
                   >
-                    {!page.avatar_url && (page.name || 'C').charAt(0).toUpperCase()}
+                    <ClubPicture src={page.avatar_url} name={page.name} />
                   </div>
                   <div style={{ fontSize: 11, marginTop: 6, color: C.textSec, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {page.name}
@@ -8701,15 +8702,7 @@ function SocialMediaPage() {
                             overflow: 'hidden',
                           }}
                         >
-                          {(myClubPage.metadata || {}).logo_url ? (
-                            <img
-                              src={myClubPage.metadata.logo_url}
-                              alt={myClubPage.name}
-                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                            />
-                          ) : (
-                            (myClubPage.name || 'C')[0].toUpperCase()
-                          )}
+                          <ClubPicture src={(myClubPage.metadata || {}).logo_url} name={myClubPage.name} />
                         </div>
                         <div>
                           <div style={{ fontSize: 16, fontWeight: 700, color: '#050505' }}>

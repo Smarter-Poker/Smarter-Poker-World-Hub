@@ -159,3 +159,24 @@ test('the promoted Social Page redirects to the public Home Game without embeddi
     assert.equal(result.props, undefined);
   }
 });
+
+// January 1, 2027: a closed club is kept and its members keep their rows, so every
+// club a person was ever in stayed in the header menu as a page to act as.
+test('the pages a person can act as leave out closed clubs, and only there', async () => {
+  const fixtures = seed();
+  const CLOSED = 'c0000000-0000-4000-8000-0000000000bb';
+  const page = (id, club, owner_id = STRANGER) => ({ id, owner_id, name: id, slug: id, page_type: 'club',
+    is_public: true, follower_count: 0, metadata: {}, linked_entity_type: 'club', linked_entity_id: club });
+  fixtures.clubs = [
+    { id: CLUB, owner_id: STRANGER, lifecycle_status: 'active' },
+    { id: CLOSED, owner_id: OWNER, lifecycle_status: 'retired' },
+    { id: 'left', owner_id: STRANGER, lifecycle_status: 'retired' },
+  ];
+  for (const club_id of [CLOSED, 'left']) fixtures.club_members.push({ user_id: OWNER, club_id, status: 'active' });
+  fixtures.social_pages.push(page('closed-own', CLOSED, OWNER), page('closed-joined', 'left'), page('open-joined', CLUB));
+  const acting = await get({ owner_id: OWNER, include_memberships: 'true' }, { viewer: OWNER, fixtures });
+  assert.equal(acting.res.statusCode, 200);
+  assert.deepEqual(ids(acting.res.body.data), [HOME_PAGE, PRIVATE_PAGE, PUBLIC_PAGE, 'open-joined'].sort());
+  const managing = await get({ owner_id: OWNER }, { viewer: OWNER, fixtures });
+  assert.ok(ids(managing.res.body.data).includes('closed-own'), 'its owner can still find it among his pages');
+});
