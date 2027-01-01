@@ -10,7 +10,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { findYellowText, yellowText } from './helpers/yellow-text.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { code, findYellowText, yellowLiterals, yellowText } from './helpers/yellow-text.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -52,4 +53,11 @@ test('no text on the site is yellow, gold or amber', () => {
     const found = findYellowText(ROOT, ['src', 'pages', 'lib', 'styles']);
     assert.deepEqual(found.filter((h) => !ARTWORK[h.file]).map((h) => `${h.file}:${h.line} ${h.what}`), []);
     for (const file of Object.keys(ARTWORK)) assert.ok(found.some((h) => h.file === file), `${file} no longer needs its exemption; remove it`);
+});
+
+test('no config names a yellow: the menu and the footer write their text in a world\'s accent', () => {
+    const dir = new URL('../src/config/', import.meta.url);
+    const files = readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.(json|jsx?|tsx?|mjs)$/.test(f));
+    assert.ok(files.includes('world-footer-navigation.json'), 'the footer config was found');
+    assert.deepEqual(files.flatMap((f) => yellowLiterals(code(readFileSync(new URL(f.replaceAll('\\', '/'), dir), 'utf8'))).map((c) => `${f} ${c}`)), []);
 });

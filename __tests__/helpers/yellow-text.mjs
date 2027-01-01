@@ -15,7 +15,7 @@ export const code = (s) => s
 export function isYellow([r, g, b]) {
     const max = Math.max(r, g, b);
     const d = max - Math.min(r, g, b);
-    if (d === 0 || d / max <= 0.28 || max <= 128 || max === b) return false;
+    if (d === 0 || d / max <= 0.2 || max <= 128 || max === b) return false;
     const h = max === r ? 60 * ((g - b) / d) : 60 * ((b - r) / d + 2);
     return h >= 30 && h <= 70;
 }

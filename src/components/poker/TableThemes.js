@@ -211,7 +211,7 @@ export const TABLE_THEMES = {
     accent: '#86daff',
     accentDim: '#5fa8d3',
     textPrimary: '#f5f0e0',
-    textSecondary: '#a8a080',
+    textSecondary: '#9fbacc',
     textMuted: '#686040',
 
     foldRed: '#ef4444',
