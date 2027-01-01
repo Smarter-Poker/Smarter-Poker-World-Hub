@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { foundGame, addFoundGame, confirmLeagueNights, LEAGUE_OFFICES, LEAGUE_SCHEDULES, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
-import { publicFilters, publicGamesInTown, publicGameTowns, publicImports, refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
-import { milesToTown } from '../src/lib/home-games/geoDirectoryServer.mjs';
+import { publicFilters, publicGamesInTown, publicImports, refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
+import { milesToTown, publicGameTowns } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
 import { weekRows } from '../src/lib/dailyDigest/homeGames.mjs';
 import { queueGameInvitations } from '../src/lib/growth/claimInvitations.server.mjs';
@@ -296,5 +296,6 @@ test('every town with a reachable game has a page, and the state pages, the town
   assert.deepEqual([town.city, town.games.length, town.games[0].contact.phone], ['St. Louis', 2, '+13145550142'], 'the address drops the dot and the page keeps it');
   assert.deepEqual(await publicGamesInTown(db(() => ({ data: rows, error: null })), 'MO', 'nowhere'), { city: null, games: [] });
   for (const file of ['pages/hub/home-games/in/index.js', 'pages/hub/home-games/in/[state]/index.js', 'pages/sitemap.xml.js', 'src/lib/seo/sitemapBuilders.mjs']) assert.match(read(file), /publicGameTowns\(supabase/, file);
+  assert.doesNotMatch(read('src/lib/home-games/geoDirectoryServer.mjs'), /^import /m, 'the sitemap builders also run where node: modules do not exist');
   assert.match(read('pages/hub/home-games/in/[state]/[city].js'), /publicGamesInTown\(supabase, stateCode, citySlug\)/);
 });

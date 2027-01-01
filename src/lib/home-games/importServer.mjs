@@ -298,26 +298,6 @@ export async function publicImports(db, filters, now = new Date()) {
   };
 }
 
-/** Every town with a game a player can reach, and how many it has: [{ state, city, count }]. */
-export async function publicGameTowns(db, states = null, now = new Date()) {
-  const towns = new Map();
-  for (let start = 0, page; !page || page.length === PAGE; start += PAGE) {
-    let q = db.from('pnm_game_imports').select('id,state,city,pnm_game_sources!inner(enabled),pnm_game_contacts!inner(phone,email)')
-      .eq('status', 'published').eq('pnm_game_sources.enabled', true).gt('expires_at', now.toISOString())
-      .or('phone.not.is.null,email.not.is.null', { referencedTable: 'pnm_game_contacts' });
-    // in-list: bounded by the fifty states
-    if (states) q = q.in('state', states);
-    const { data, error } = await q.order('id').range(start, start + PAGE - 1);
-    if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
-    page = data;
-    for (const { state, city } of page) {
-      const key = state + '|' + city;
-      towns.set(key, { state, city, count: (towns.get(key)?.count || 0) + 1 });
-    }
-  }
-  return [...towns.values()];
-}
-
 /** One town's public games, by the town's address on the site ("st-louis"), and the town's written name. */
 export async function publicGamesInTown(db, state, slug) {
   const { listings } = await publicImports(db, { state, offset: 0, limit: PAGE });

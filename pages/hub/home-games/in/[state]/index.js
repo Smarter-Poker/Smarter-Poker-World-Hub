@@ -36,6 +36,7 @@ import {
   fetchAllHomeGameDirectoryRows,
   fetchHomeGameGroupsInChunks,
   homeGameDirectoryUnavailable,
+  publicGameTowns,
 } from '../../../../../src/lib/home-games/geoDirectoryServer.mjs';
 
 // isGroupPubliclyVisible now lives in locationUtils (audit M-4) — it was
@@ -292,7 +293,6 @@ export async function getServerSideProps({ params, req, res, query }) {
   const neighborCodes = (NEIGHBOR_STATES[code] || []).filter(c => US_STATES_BY_CODE[c] && c !== code);
   let towns;
   try {
-    const { publicGameTowns } = await import('../../../../../src/lib/home-games/importServer.mjs');
     towns = await publicGameTowns(supabase, [code, ...neighborCodes]);
   } catch (error) {
     console.warn(`[home-games/in/${code}] public games fetch failed:`, error?.message || error);

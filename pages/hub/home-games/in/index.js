@@ -24,6 +24,7 @@ import {
   fetchAllHomeGameDirectoryRows,
   fetchHomeGameGroupsInChunks,
   homeGameDirectoryUnavailable,
+  publicGameTowns,
 } from '../../../../src/lib/home-games/geoDirectoryServer.mjs';
 
 // isGroupPubliclyVisible now lives in locationUtils (audit M-4) — it was
@@ -103,7 +104,6 @@ export async function getServerSideProps({ req, res, query }) {
   // said "No Active Home Games Listed Yet" while hundreds were listed (2027-01-01).
   let towns;
   try {
-    const { publicGameTowns } = await import('../../../../src/lib/home-games/importServer.mjs');
     towns = await publicGameTowns(supabase);
   } catch (error) {
     console.warn('[home-games/in] public games fetch failed:', error?.message || error);
