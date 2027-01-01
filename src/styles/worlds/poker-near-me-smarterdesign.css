@@ -1532,3 +1532,7 @@ body.world-poker-near-me .tournament-card > .card-actions > :is(.card-more[open]
 .pnm-report-tables p {margin:8px 0 0;font-size:14px;color:#c9e5ff}
 .pnm-closed-room {margin:0 0 16px;padding:14px 16px;border:1px solid #6d8bab;border-radius:14px;background:linear-gradient(164deg,#1d3a5c,#0a1a2c)}
 .pnm-closed-room > strong {display:block;font-size:16px;color:#fff}
+.pnm-usual-nights ul {list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.pnm-usual-nights li {font-size:15px;color:#c9e5ff}
+.pnm-usual-nights li b {display:block;color:#fff}
+.pnm-usual-nights p {margin:12px 0 0;font-size:13px;color:#adc5da}
