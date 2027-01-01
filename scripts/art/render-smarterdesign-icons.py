@@ -6,7 +6,7 @@ in 3D here, in polished steel with domed cobalt enamel under studio light, so th
 beside it. Do not replace these with flat vector drawings; that was tried and refused.
 
   pip install bpy shapely pillow
-  python scripts/art/render-smarterdesign-icons.py public/images/smarterdesign/icons [name ...]
+  python scripts/art/render-smarterdesign-icons.py public/images/smarterdesign/icons-v2 [name ...]
 """
 import math
 import os

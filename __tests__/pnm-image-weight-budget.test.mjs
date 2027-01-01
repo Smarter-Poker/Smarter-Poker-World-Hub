@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HEADERS = 'public/images/smarterdesign/headers';
 // The framed lobby tiles went on 2026-12-31 (Dan: no bulky icons); these replaced them.
-const ICONS = 'public/images/smarterdesign/icons';
+const ICONS = 'public/images/smarterdesign/icons-v2';
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const list = (dir, re) => fs.readdirSync(path.join(ROOT, dir)).filter((n) => re.test(n)).sort();
 const size = (dir, name) => fs.statSync(path.join(ROOT, dir, name)).size;

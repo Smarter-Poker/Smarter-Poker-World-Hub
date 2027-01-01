@@ -960,6 +960,11 @@ export default async function handler(req, res) {
                                   clientIp,
                                   carrierType,
                               });
+                              // Facebook shared no email (Dan, 2026-12-31). The door calls that
+                              // account ineligible; what it is missing is the email.
+                              if (!authedEmail && adOffer?.status === 'ineligible_account') {
+                                  adOffer = { ...adOffer, status: 'waiting_email_verification', needsEmailAddress: true };
+                              }
                           }
                       } catch (adOfferThrow) {
                           console.warn('[verify-otp] Kings Club ad offer auto-payout threw (non-blocking):', adOfferThrow?.message || adOfferThrow);

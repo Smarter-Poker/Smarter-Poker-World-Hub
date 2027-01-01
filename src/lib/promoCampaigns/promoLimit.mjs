@@ -55,6 +55,8 @@ export const MESSAGE_RULES = Object.freeze([
     [/^step2-recovery:/, 'promo', 'finish_signup'],
     // The $1 VIP offer 20 minutes after joining KINGS CLUB (vipSignupNudge.mjs).
     [/^vip-signup-20m:/, 'timed', 'vip_signup_20m'],
+    // What a Facebook signup must verify before the free 25 chips (verifyForChips.mjs).
+    [/^verify-for-chips:/, 'timed', 'verify_for_chips'],
     [/^join-club:/, 'promo', 'join_club'],
     [/^page-setup:/, 'promo', 'page_setup'],
     [/^referral-verification:/, 'free'],

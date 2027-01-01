@@ -496,7 +496,7 @@ test('road-trip form controls sit in painted wells and plates without frames on 
   }
 
   assert.match(styles, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
-  assert.match(styles, /input\[type='date'\]::-webkit-calendar-picker-indicator \{[^}]*icons\/calendar\.webp/s);
+  assert.match(styles, /input\[type='date'\]::-webkit-calendar-picker-indicator \{[^}]*icons-v2\/calendar\.webp/s);
   assert.match(styles, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
   assert.match(styles, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
   assert.match(styles, /font:\s*600 16px\/1\.2 var\(--font-inter\)/, 'fields stay at 16px so iOS never zooms');

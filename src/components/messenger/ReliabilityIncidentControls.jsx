@@ -159,7 +159,7 @@ export function OfficialBugReportControls({ queueHref, content, getHandoffText, 
 
 const BADGE_PALETTE = {
     resolved: { bg: 'rgba(16,185,129,0.16)', border: 'rgba(16,185,129,0.45)', color: '#10b981' },
-    claimed: { bg: 'rgba(245,158,11,0.16)', border: 'rgba(245,158,11,0.45)', color: '#f59e0b' },
+    claimed: { bg: 'rgba(0, 132, 255, 0.16)', border: 'rgba(0, 132, 255, 0.45)', color: '#0084FF' },
     open: { bg: 'rgba(239,68,68,0.16)', border: 'rgba(239,68,68,0.45)', color: '#ef4444' },
 };
 

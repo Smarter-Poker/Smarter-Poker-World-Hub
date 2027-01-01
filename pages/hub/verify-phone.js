@@ -325,6 +325,9 @@ export default function VerifyPhonePage() {
     const [emailCodeInfo, setEmailCodeInfo] = useState('');
     const [emailCodeCooldown, setEmailCodeCooldown] = useState(0);
     const [emailMasked, setEmailMasked] = useState('');
+    // A Facebook signup can have no email at all: ask for one, never for a code to it.
+    const [noEmailOnFile, setNoEmailOnFile] = useState(false);
+    const askForEmail = noEmailOnFile && !emailMasked;
     const [emailBounceReason, setEmailBounceReason] = useState('');
     const [editingEmailTypo, setEditingEmailTypo] = useState(false);
     const [correctedEmail, setCorrectedEmail] = useState('');
@@ -481,6 +484,7 @@ export default function VerifyPhonePage() {
             .then((info) => {
                 if (cancelled || !info?.ok) return;
                 if (info.emailVerified === true) setProfileEmailVerified(true);
+                else if (info.emailMasked === '') { setNoEmailOnFile(true); setProfileEmailVerified(false); }
                 if (info.suggestedPhone) {
                     if (phoneRef.current) return;
                     const split = splitStoredPhone(info.suggestedPhone);
@@ -583,6 +587,7 @@ export default function VerifyPhonePage() {
                 if (info?.ok) {
                     setProfileEmailVerified(info.emailVerified === true);
                     if (info.emailMasked) setEmailMasked(info.emailMasked);
+                    else if (info.emailVerified !== true) setNoEmailOnFile(true);
                     if (info.offer?.emailBounceReason) setEmailBounceReason(info.offer.emailBounceReason);
                     if (info.offer?.cooldownRemainingSec > 0) setEmailCodeCooldown(info.offer.cooldownRemainingSec);
                     if (
@@ -812,6 +817,7 @@ export default function VerifyPhonePage() {
             setResult(data);
             if (data.emailMasked) setEmailMasked(data.emailMasked);
             if (data.emailCodeSent) setEmailCodeCooldown(60);
+            if (data.adOffer?.needsEmailAddress === true) setNoEmailOnFile(true);
             if (
                 data.adOffer?.status === 'declined'
                 && ['duplicate_device', 'duplicate_identity'].includes(String(data.adOffer.reason || '').toLowerCase())
@@ -1386,7 +1392,9 @@ export default function VerifyPhonePage() {
                                     : ' · 1 Quick Step: Verify Your Phone Below To Auto-Drop Your 25 Free Chips Immediately')
                                 : (pendingAdOffer.offerType === 'ticket35'
                                     ? ' · Verify Your Phone Below & Enter Your 6-Digit Email Code To Auto-Drop Your 35 Free Ticket'
-                                    : ' · Verify Your Phone Below & Enter Your 6-Digit Email Code To Auto-Drop Your 25 Free Chips')}
+                                    : (askForEmail
+                                        ? ' · Verify Your Phone Below, Then Your Email, To Get Your 25 Free Chips'
+                                        : ' · Verify Your Phone Below & Enter Your 6-Digit Email Code To Auto-Drop Your 25 Free Chips'))}
                         </span>
                     </div>
                 </div>
@@ -1485,19 +1493,23 @@ export default function VerifyPhonePage() {
                             Step 2 Of 2 · Instant Email Unlock
                         </div>
                         <h1 style={{ margin: '0 0 10px', fontSize: 22, fontWeight: 800, color: '#ffffff', lineHeight: 1.25 }}>
-                            {activeAdOfferType === 'ticket35'
+                            {askForEmail
+                                ? `Verify Your Email To Get Your ${activeAdOfferType === 'ticket35' ? '35 Free Ticket' : '25 Free Chips'}`
+                                : activeAdOfferType === 'ticket35'
                                 ? 'Enter Your 6-Digit Email Code For Your 35 Free Ticket'
                                 : 'Enter Your 6-Digit Email Code For Your 25 Free Chips'}
                         </h1>
                         <p style={{ margin: '0 0 16px', fontSize: 14, color: '#cbd5e1', lineHeight: 1.5 }}>
-                            {`Your phone is verified${welcomeDiamonds > 0 ? ` (+${welcomeDiamonds} Diamonds)` : ''}. Enter the 6-digit code we emailed to ${emailMasked || 'your email'} (or tap the link inside that email) so your reward drops into KINGS CLUB immediately.`}
+                            {askForEmail
+                                ? 'Your Phone Is Verified. Facebook Did Not Share An Email, So Enter Yours Below And We Will Send A 6-Digit Code.'
+                                : `Your phone is verified${welcomeDiamonds > 0 ? ` (+${welcomeDiamonds} Diamonds)` : ''}. Enter the 6-digit code we emailed to ${emailMasked || 'your email'} (or tap the link inside that email) so your reward drops into KINGS CLUB immediately.`}
                         </p>
                         {emailBounceReason && (
                             <div style={{ margin: '0 0 12px', padding: '10px 12px', borderRadius: 8, background: 'rgba(190, 18, 60, 0.2)', border: '1px solid #fb7185', color: '#fecdd3', fontSize: 13 }}>
                                 Our Last Email Bounced. Tap Fix Email Typo Below To Update Your Email And Send A Fresh Code.
                             </div>
                         )}
-                        <form onSubmit={submitEmailCode} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {!askForEmail && <form onSubmit={submitEmailCode} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                             <input
                                 type="text"
                                 inputMode="numeric"
@@ -1545,8 +1557,9 @@ export default function VerifyPhonePage() {
                                         ? 'Verify Email & Unlock 35 Free Ticket'
                                         : 'Verify Email & Unlock 25 Free Chips'}
                             </button>
-                        </form>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
+                        </form>}
+                        {askForEmail && emailCodeError && <div role="alert" style={{ color: '#fda4af', fontSize: 13, fontWeight: 600 }}>{emailCodeError}</div>}
+                        {!askForEmail && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
                             <button
                                 type="button"
                                 disabled={emailCodeBusy || emailCodeCooldown > 0}
@@ -1580,15 +1593,16 @@ export default function VerifyPhonePage() {
                             >
                                 {editingEmailTypo ? 'Cancel Email Edit' : 'Wrong Email? Fix Typo'}
                             </button>
-                        </div>
-                        {editingEmailTypo && (
+                        </div>}
+                        {(editingEmailTypo || askForEmail) && (
                             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                                 <input
                                     type="email"
                                     value={correctedEmail}
                                     onChange={(e) => setCorrectedEmail(e.target.value)}
-                                    placeholder="Enter Your Correct Email Address"
-                                    aria-label="Correct Email Address"
+                                    placeholder={askForEmail ? 'Enter Your Email Address' : 'Enter Your Correct Email Address'}
+                                    autoComplete="email"
+                                    aria-label={askForEmail ? 'Email Address' : 'Correct Email Address'}
                                     style={{
                                         width: '100%',
                                         padding: '10px 12px',
