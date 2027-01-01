@@ -99,3 +99,29 @@ test('a player who checks in is asked to rate the room', () => {
   const banner = page.slice(page.indexOf('{checkinConfirm && ('), page.indexOf('{showCheckinForm && !hasCheckedIn && ('));
   assert.match(banner, /data-review-after-checkin[\s\S]*setReviewOpenRequest[\s\S]*Rate This Room/);
 });
+
+test('a website builder or a dictionary is never a room\'s social page', async () => {
+  const { extractContactsFromOrgHtml } = await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
+  const page = (...urls) => extractContactsFromOrgHtml(
+    `<h1>Final Table Poker Club</h1>${urls.map((u) => `<a href="${u}">Follow</a>`).join('')}`,
+    'https://finaltable.example.com/', { organizationName: 'Final Table Poker Club' }
+  );
+  const wrong = page('https://www.facebook.com/CUPCambridgeDictionary', 'https://www.instagram.com/wix');
+  assert.equal(wrong.facebookUrl, null);
+  assert.equal(wrong.instagramUrl, null);
+  const right = page('https://www.facebook.com/squarespace', 'https://www.facebook.com/FinalTablePoker', 'https://www.instagram.com/finaltable');
+  assert.equal(right.facebookUrl, 'https://www.facebook.com/FinalTablePoker');
+  assert.equal(right.instagramUrl, 'https://www.instagram.com/finaltable');
+});
+
+test('the spa desk is not the poker room, and a reference site is not a prospect', async () => {
+  const { isPrintedOnlyForAnotherDesk, classifyCommercialPokerProspect } =
+    await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
+  const site = 'https://www.riverspirittulsa.com/contact/';
+  const spa = '<p>Call us at 1-918-995-8909 or <a href="mailto:info@emergeriverspirit.com">Contact the Spa</a> (info@emergeriverspirit.com)</p>';
+  assert.equal(isPrintedOnlyForAnotherDesk(spa, 'info@emergeriverspirit.com', site), true);
+  assert.equal(isPrintedOnlyForAnotherDesk('<p>Spa hours 9 to 5. Poker room: club@gmail.com</p>', 'club@gmail.com', site), false);
+  assert.equal(isPrintedOnlyForAnotherDesk('<p>Spa: info@riverspirittulsa.com</p>', 'info@riverspirittulsa.com', site), false);
+  const ref = classifyCommercialPokerProspect({ url: 'https://ballotpedia.org/Nevada', email: 'data@ballotpedia.org' });
+  assert.equal(ref.reason, 'disqualified_non_prospect_domain');
+});

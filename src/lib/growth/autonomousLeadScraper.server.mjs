@@ -279,6 +279,17 @@ const DIRECTORY_AGGREGATOR_DOMAINS = Object.freeze([
   'opentable.com',
   'wikimedia.org',
   'wikidata.org',
+  // Reference works, never a prospect. On 2027-01-01 Ballotpedia was waiting for
+  // approval and three rooms carried the Cambridge Dictionary's social pages.
+  'ballotpedia.org',
+  'votesmart.org',
+  'opensecrets.org',
+  'cambridge.org',
+  'merriam-webster.com',
+  'dictionary.com',
+  'thefreedictionary.com',
+  'britannica.com',
+  'wiktionary.org',
 ]);
 
 const BIO_LINK_HUB_DOMAINS = Object.freeze([
@@ -1910,6 +1921,7 @@ function isScraperDisqualifiedDomainOrOrg(input = {}) {
     if (
       hostMatchesDomainList(host, SPORTS_AND_ENTERTAINMENT_PORTAL_DOMAINS) ||
       hostMatchesDomainList(host, SCRAPER_MEGA_COMPETITOR_DOMAINS) ||
+      hostMatchesDomainList(host, DIRECTORY_AGGREGATOR_DOMAINS) ||
       hostMatchesDomainList(host, PARKED_OR_OFF_TOPIC_HOSTS)
     ) {
       return true;
@@ -2882,6 +2894,50 @@ export function hasNonprofitOrPokerPageSignals(html, _orgName = '') {
   return NONPROFIT_OR_POKER_PAGE_SIGNAL_RE.test(sanitized);
 }
 
+// A website builder's own account in a template footer, or a reference site's
+// account, is never the account of the business whose page carries it.
+const NOT_THE_BUSINESS_SOCIAL_HANDLES = new Set([
+  'wix', 'wixcom', 'squarespace', 'wordpress', 'wordpressdotcom', 'wordpresscom', 'shopify',
+  'godaddy', 'weebly', 'webflow', 'duda', 'facebook', 'meta', 'instagram', 'msftissues',
+  'microsoft', 'cupcambridgedictionary', 'cambridgewords', 'merriamwebster', 'cardgamesio',
+]);
+
+function isNotTheBusinessSocialHandle(handle) {
+  return NOT_THE_BUSINESS_SOCIAL_HANDLES.has(String(handle || '').toLowerCase().replace(/[^a-z0-9]/g, ''));
+}
+
+const ANOTHER_DESK_RE =
+  /\b(?:spa|salon|golf|pro shop|weddings?|hotel reservations?|rv park|careers|employment)\b/i;
+
+/**
+ * True when an address on a different domain is only ever printed beside another
+ * desk's name ("Contact the Spa"), so it is not the poker room's address.
+ */
+export function isPrintedOnlyForAnotherDesk(html, email, siteUrl = '', organizationName = '') {
+  const address = String(email || '').trim().toLowerCase();
+  const domain = address.split('@')[1] || '';
+  if (!domain || ANOTHER_DESK_RE.test(organizationName)) return false;
+  let host = '';
+  try {
+    host = new URL(siteUrl).hostname;
+  } catch {
+    return false;
+  }
+  if (registrableDomainApprox(host) === registrableDomainApprox(domain)) return false;
+  const source = String(html || '');
+  const lower = source.toLowerCase();
+  const text = (part) => part.replace(/^[^<]*>/, ' ').replace(/<[^>]*>?/g, ' ').replace(/\s+/g, ' ');
+  let seen = 0;
+  for (let at = lower.indexOf(address); at !== -1 && seen < 20; at = lower.indexOf(address, at + 1)) {
+    seen += 1;
+    const before = text(source.slice(Math.max(0, at - 400), at)).slice(-60);
+    const after = text(source.slice(at + address.length, at + address.length + 200)).slice(0, 40);
+    const around = `${before} ${after}`;
+    if (/poker|card ?room/i.test(around) || !ANOTHER_DESK_RE.test(around)) return false;
+  }
+  return seen > 0;
+}
+
 function normalizePublicFacebookUrl(resolvedUrl) {
   try {
     const u = resolvedUrl instanceof URL ? resolvedUrl : new URL(String(resolvedUrl || ''));
@@ -2906,6 +2962,7 @@ function normalizePublicFacebookUrl(resolvedUrl) {
       return `https://www.facebook.com/${segments.slice(0, 3).join('/')}`;
     }
     if (!/^[a-zA-Z0-9._-]{2,80}$/.test(segments[0])) return null;
+    if (isNotTheBusinessSocialHandle(segments[0])) return null;
     return `https://www.facebook.com/${segments[0]}`;
   } catch {
     return null;
@@ -2928,6 +2985,7 @@ function normalizePublicInstagramUrl(resolvedUrl) {
       return null;
     }
     if (!/^[a-zA-Z0-9._]{2,40}$/.test(first)) return null;
+    if (isNotTheBusinessSocialHandle(first)) return null;
     return `https://www.instagram.com/${first}`;
   } catch {
     return null;
@@ -3097,6 +3155,10 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '', { organization
   while ((m = bodyEmailRe.exec(strippedText)) !== null && bodyMatches < 40) {
     bodyMatches += 1;
     recordCandidate(m[1], 'body');
+  }
+
+  for (const email of [...candidateScores.keys()]) {
+    if (isPrintedOnlyForAnotherDesk(decodedHtml, email, pageUrl, organizationName)) candidateScores.delete(email);
   }
 
   // Phone extraction (`tel:` links first, then visible US phone)
