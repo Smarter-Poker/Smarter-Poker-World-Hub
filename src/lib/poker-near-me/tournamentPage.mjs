@@ -55,6 +55,8 @@ export function friendsGoingLine(names) {
 /** A friend's chat with the invitation in the box (the messenger takes 200 characters). */
 export function askAFriendHref(friendId, tournament) {
   const link = `https://smarter.poker${tournamentPagePath(tournament.id)}`;
-  const text = `Want To Play? ${tournamentShareText(tournament)}`.slice(0, 199 - link.length).trim();
+  // When and where first: a long festival name is what gets cut.
+  const when = [tournamentDay(tournament.event_date, { weekday: 'short', month: 'short', day: 'numeric' }), tournamentTime(tournament.start_time)].filter(Boolean).join(' ');
+  const text = `Want To Play? ${when} At ${tournament.venue_name}: ${tournamentTitle(tournament)}`.slice(0, 199 - link.length).trim();
   return `/hub/messenger?recipientId=${encodeURIComponent(friendId)}&suggest=${encodeURIComponent(`${text} ${link}`)}`;
 }

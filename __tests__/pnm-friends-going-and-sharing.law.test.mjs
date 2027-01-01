@@ -106,6 +106,7 @@ test('Ask A Friend lists accepted friends only, and writes an invitation the pla
     const text = href.searchParams.get('suggest');
     assert.ok(text.length <= 200, String(text.length));
     assert.ok(text.endsWith(`https://smarter.poker/hub/poker-near-me/tournament/${ID}`), 'the link is never cut');
+    assert.match(text, /^Want To Play\? Sat, Jan 2 7:10 PM At /);
   }
 });
 
