@@ -1,6 +1,6 @@
 /**
  * Dynamic OpenGraph Smarter.Poker Magazine Social Card Generator
- * GET /api/og/magazine-card?issue=2026-11&issueNum=1&vol=1&page=20&dept=POY+Standings&headline=...&sub=...
+ * GET /api/og/magazine-card?issue=2026-11&vol=1&page=20&dept=POY+Standings&headline=...&sub=...
  *
  * Generates an authoritative, branded 1200x630 social card using @vercel/og (Satori)
  * for any Smarter.Poker Magazine issue or deep-linked page spread (1..44).
@@ -37,14 +37,25 @@ function clampPage(raw, totalPages = 44) {
     return Math.min(Math.max(1, n), Math.max(1, totalPages));
 }
 
+/**
+ * magazineIssueLabel from magazineSchema.mjs, kept here because this route runs
+ * on the edge without that module; a law test holds the two together. The card
+ * names its issue by month, so an older link carrying issueNum is right too.
+ */
+export function issueLabelForPeriod(period) {
+    const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(period || ''));
+    if (!m) return 'Monthly Issue';
+    const n = Number(m[1]) * 12 + Number(m[2]) - (2026 * 12 + 12) + 1;
+    return n < 1 ? 'Preview Issue' : `Issue #${n}`;
+}
+
 export default async function handler(req) {
     try {
         const { searchParams } = new URL(req.url);
         const issue = cardText(searchParams.get('issue'), '2026-11').slice(0, 32);
         const rawVol = parseInt(String(searchParams.get('vol') || '1'), 10);
         const vol = Number.isFinite(rawVol) && rawVol > 0 ? Math.min(999, rawVol) : 1;
-        const rawIssueNum = parseInt(String(searchParams.get('issueNum') || '1'), 10);
-        const issueNum = Number.isFinite(rawIssueNum) && rawIssueNum > 0 ? Math.min(9999, rawIssueNum) : 1;
+        const issueLabel = issueLabelForPeriod(issue);
         const rawPages = parseInt(String(searchParams.get('pages') || '44'), 10);
         const totalPages = Number.isFinite(rawPages) && rawPages >= 36 ? Math.min(96, rawPages) : 44;
         const pageNum = clampPage(searchParams.get('page'), totalPages);
@@ -62,7 +73,7 @@ export default async function handler(req) {
                 searchParams.get('headline'),
                 pageNum && pageNum > 1
                     ? `Smarter.Poker Magazine Page ${pageNum} Spread`
-                    : `Smarter.Poker Magazine Issue #${issueNum}`
+                    : `Smarter.Poker Magazine ${issueLabel}`
             ),
             92
         );
@@ -76,8 +87,8 @@ export default async function handler(req) {
         );
 
         const folioLine = pageNum
-            ? `PAGE ${pageNum} OF ${totalPages} - VOL. ${vol} ISSUE #${issueNum} (${issue.toUpperCase()})`
-            : `48-PAGE EDITION - VOL. ${vol} ISSUE #${issueNum} (${issue.toUpperCase()})`;
+            ? `PAGE ${pageNum} OF ${totalPages} - VOL. ${vol} ${issueLabel.toUpperCase()} (${issue.toUpperCase()})`
+            : `48-PAGE EDITION - VOL. ${vol} ${issueLabel.toUpperCase()} (${issue.toUpperCase()})`;
 
         const sharePath = pageNum && pageNum > 1
             ? `smarter.poker/hub/magazine/${issue}?page=${pageNum}`
@@ -280,7 +291,7 @@ export default async function handler(req) {
                                         lineHeight: 1.05,
                                     }}
                                 >
-                                    {pageNum ? `P.${pageNum}` : `NO.${issueNum}`}
+                                    {pageNum ? `P.${pageNum}` : issueLabel.replace('Issue #', 'NO.').toUpperCase()}
                                 </div>
                                 <div
                                     style={{

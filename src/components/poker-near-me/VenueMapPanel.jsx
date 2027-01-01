@@ -420,14 +420,13 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
 
       userMarkerRef.current = L.marker(userCoords, {
         icon: userIcon,
-        // A ZIP center can cover the only room. Keep venue taps above the search pin.
-        zIndexOffset: -1000,
+        zIndexOffset: 2000,
         keyboard: true,
-        title: 'Your location',
+        title: 'You Are Here',
         alt: 'Your location map marker',
       })
         .addTo(map)
-        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Search Center' }), { className: 'pnm-popup', maxWidth: 300, closeButton: true });
+        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'You Are Here' }), { className: 'pnm-popup', maxWidth: 300, closeButton: true });
       scheduleKeyboardTargetSync();
     }
 

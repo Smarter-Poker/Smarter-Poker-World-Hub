@@ -8,6 +8,7 @@ import {
     padPagesToSignature,
 } from '../../../../src/lib/magazine/magazineImposition.mjs';
 import {
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_TRIM,
     isValidIssuePeriod,
@@ -525,8 +526,8 @@ function MagazinePrintSheet({
                         </div>
                         <div style={{ fontSize: '12px', color: '#9fb3c8' }}>
                             {isBooklet
-                                ? `Issue #${safeManifest.issueNumber} (${safeManifest.periodLabel}) \u2022 ${bookletSpreads.length} Printer's Spreads (${Math.max(1, bookletSpreads.length / 2)} Physical 17x11 Sheets) \u2022 Trim 16.75" \u00d7 10.875"${showBleed ? ' + 0.125" Full Bleed (17.0" \u00d7 11.125")' : ''}`
-                                : `Issue #${safeManifest.issueNumber} (${safeManifest.periodLabel}) \u2022 ${pages.length} Sheets \u2022 Trim 8.375" \u00d7 10.875"${showBleed ? ' + 0.125" Full Bleed (8.625" \u00d7 11.125")' : ''}`}
+                                ? `${magazineIssueLabel(safeManifest)} (${safeManifest.periodLabel}) \u2022 ${bookletSpreads.length} Printer's Spreads (${Math.max(1, bookletSpreads.length / 2)} Physical 17x11 Sheets) \u2022 Trim 16.75" \u00d7 10.875"${showBleed ? ' + 0.125" Full Bleed (17.0" \u00d7 11.125")' : ''}`
+                                : `${magazineIssueLabel(safeManifest)} (${safeManifest.periodLabel}) \u2022 ${pages.length} Sheets \u2022 Trim 8.375" \u00d7 10.875"${showBleed ? ' + 0.125" Full Bleed (8.625" \u00d7 11.125")' : ''}`}
                         </div>
                     </div>
 
@@ -777,7 +778,7 @@ function MagazinePrintSheet({
                                                       zIndex: 24,
                                                   }}
                                               >
-                                                  {`${MAGAZINE_MASTHEAD} \u2022 Issue #${safeManifest.issueNumber} \u2022 ${sigLabel}`}
+                                                  {`${MAGAZINE_MASTHEAD} \u2022 ${magazineIssueLabel(safeManifest)} \u2022 ${sigLabel}`}
                                               </span>
                                           </>
                                       )}

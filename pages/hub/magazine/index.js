@@ -13,6 +13,8 @@ import {
     handleMagazineImageError,
 } from '../../../src/components/magazine/MagazineSpreadRenderer.js';
 import {
+    magazineIssueNumberText,
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     MAGAZINE_TAGLINE,
@@ -225,7 +227,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                 return false;
             }
             if (!q) return true;
-            const hay = `issue ${item.issueNumber} #${item.issueNumber} ${item.issuePeriod} ${item.periodLabel} ${item.title} ${item.searchText}`.toLowerCase();
+            const hay = `${magazineIssueLabel(item)} ${item.issuePeriod} ${item.periodLabel} ${item.title} ${item.searchText}`.toLowerCase();
             return q
                 .split(/\s+/)
                 .filter(Boolean)
@@ -262,7 +264,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                 },
                 hasPart: issues.slice(0, 24).map((iss) => ({
                     '@type': 'PublicationIssue',
-                    issueNumber: String(iss.issueNumber),
+                    issueNumber: magazineIssueNumberText(iss),
                     name: iss.title,
                     url: `${MAGAZINE_SITE_URL}/hub/magazine/${iss.slug}`,
                     ...(iss.publishedAt ? { datePublished: iss.publishedAt } : {}),
@@ -399,8 +401,8 @@ export default function SmarterPokerMagazineNewsstandPage({
                                 <span className={`sd-metric ${styles.badgeStrong}`}>
                                     {currentHero
                                         ? isPreviewOnly
-                                            ? `Preview Staging \u2022 Issue #${currentHero.issueNumber}`
-                                            : `Current Issue #${currentHero.issueNumber} \u2022 ${currentHero.periodLabel}`
+                                            ? `Preview Staging \u2022 ${magazineIssueLabel(currentHero)}`
+                                            : `Current ${magazineIssueLabel(currentHero)} \u2022 ${currentHero.periodLabel}`
                                         : `Inaugural Issue Compiling \u2022 ${fallbackPeriodLabel}`}
                                 </span>
                                 <span className="sd-metric">{`${currentHero?.pageCount || 48} Pages \u2022 Monthly Issue`}</span>
@@ -437,7 +439,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                                 href={`/hub/magazine/${currentHero.slug}?page=${leadSavedPage}${isPreviewOnly ? '&preview=1' : ''}`}
                                                 className="sd-button"
                                             >
-                                                {`Continue Reading Issue #${currentHero.issueNumber} (Page ${leadSavedPage})`} &rarr;
+                                                {`Continue Reading ${magazineIssueLabel(currentHero)} (Page ${leadSavedPage})`} &rarr;
                                             </Link>
                                         )}
                                         <Link href={`/hub/magazine/${currentHero.slug}${readerSuffix}`} className="sd-button">
@@ -581,7 +583,7 @@ export default function SmarterPokerMagazineNewsstandPage({
 
                                             <div className={styles.issueBody}>
                                                 <div className={styles.issueMeta}>
-                                                    <span>{`Issue #${iss.issueNumber}`}</span>
+                                                    <span>{magazineIssueLabel(iss)}</span>
                                                     <span className={styles.issuePeriod}>{iss.periodLabel}</span>
                                                 </div>
                                                 <h3 className={styles.issueTitle}>{iss.coverHeadline}</h3>

@@ -155,6 +155,21 @@ export function followMapFrame(map, container) {
 }
 
 /**
+ * Opens a redrawn pin's card where the old one was, without moving the map. The
+ * pin may sit inside a group and so not be on the map itself; the card still can.
+ */
+export function keepPokerPopupOpen(map, marker) {
+  const card = marker?.getPopup?.();
+  if (!map || !card) return false;
+  const { autoPan } = card.options;
+  card.options.autoPan = false;
+  card.setLatLng(marker.getLatLng());
+  map.openPopup(card);
+  card.options.autoPan = autoPan;
+  return true;
+}
+
+/**
  * A map that has just filled the screen shows every room it has, not the small
  * map's crop. If a room's card is open that room is centred with its area, and a camera
  * the player already moved is left alone.

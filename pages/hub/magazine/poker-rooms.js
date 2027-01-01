@@ -8,6 +8,7 @@ import {
 } from '../../../src/components/magazine/MagazineSpreadRenderer.js';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import {
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     formatPeriodLabel,
@@ -381,7 +382,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                             textDecoration: 'none',
                                         }}
                                     >
-                                        {`Vol. ${latestIssue.volumeNumber} \u2022 Issue #${latestIssue.issueNumber} (${latestIssue.periodLabel})`}
+                                        {`Vol. ${latestIssue.volumeNumber} \u2022 ${magazineIssueLabel(latestIssue)} (${latestIssue.periodLabel})`}
                                     </Link>
                                 )}
                             </div>

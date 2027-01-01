@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 import {
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_POSTAL_ADDRESS,
     MAGAZINE_SITE_URL,
@@ -661,7 +662,7 @@ function drawInteriorChrome(doc, page, issueMeta, darkPage = false) {
     setTextRgb(doc, darkPage ? RGB.slateMuted : RGB.slateBody);
     const leftFolio = isEven
         ? `Page ${pageNum} | ${MAGAZINE_MASTHEAD}`
-        : `${periodLabel} | Vol. ${issueMeta?.volumeNumber || 1} No. ${issueMeta?.issueNumber || 1}`;
+        : `${periodLabel} | Vol. ${issueMeta?.volumeNumber || 1} ${magazineIssueLabel(issueMeta, 'No. ')}`;
     const rightFolio = isEven
         ? `${periodLabel} | Smarter.Poker`
         : `Page ${pageNum} | ${MAGAZINE_MASTHEAD}`;
@@ -703,13 +704,13 @@ function renderFrontCoverPdfPage(doc, page, issueMeta, coverPhoto) {
     doc.line(MARGIN_X, 0.56, PAGE_W - MARGIN_X, 0.56);
 
     const vol = issueMeta?.volumeNumber || 1;
-    const iss = issueMeta?.issueNumber || 1;
+    const iss = magazineIssueLabel(issueMeta).toUpperCase();
     const periodLabel = toPdfSafeText(issueMeta?.periodLabel || formatPeriodLabel(issueMeta?.issuePeriod));
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     setTextRgb(doc, RGB.teal);
-    doc.text(`VOLUME ${vol} | ISSUE #${iss} | ${periodLabel.toUpperCase()}`, MARGIN_X, 0.44);
+    doc.text(`VOLUME ${vol} | ${iss} | ${periodLabel.toUpperCase()}`, MARGIN_X, 0.44);
 
     setTextRgb(doc, RGB.blue);
     doc.text('SMARTER.POKER PRINT & DIGITAL', PAGE_W - MARGIN_X, 0.44, { align: 'right' });
@@ -1941,7 +1942,7 @@ function endPressPage(doc, { pageIndex, pageCount, normalized }) {
     doc.setFontSize(5.5);
     doc.setTextColor(0, 0, 0, 1);
     const label = toPdfSafeText(
-        `${MAGAZINE_MASTHEAD} ${formatPeriodLabel(normalized?.issuePeriod)} Issue ${normalized?.issueNumber || ''} . Page ${pageIndex + 1} Of ${pageCount} . Trim ${PAGE_W} x ${PAGE_H} in . Bleed ${PRESS_BLEED_IN} in`,
+        `${MAGAZINE_MASTHEAD} ${formatPeriodLabel(normalized?.issuePeriod)} ${magazineIssueLabel(normalized, 'Issue ')} . Page ${pageIndex + 1} Of ${pageCount} . Trim ${PAGE_W} x ${PAGE_H} in . Bleed ${PRESS_BLEED_IN} in`,
         MAGAZINE_MASTHEAD
     );
     doc.text(label, o + 0.6, o + PAGE_H + PRESS_BLEED_IN + 0.12);

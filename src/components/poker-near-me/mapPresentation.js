@@ -295,10 +295,14 @@ export function syncPokerMapKeyboardTargets(container) {
   return { visible, hidden };
 }
 
+/**
+ * The player's own spot, named on the map (Dan, 2027-01-01: "map needs a pin, You Are Here").
+ * It is drawn over every room so it is never hidden, and taps pass through it to a room underneath.
+ */
 export function createPokerUserLocationIcon(L) {
   return L.divIcon({
     className: 'user-location-pin',
-    html: '<span class="pnm-painted-user-location" aria-hidden="true"></span>',
+    html: '<span class="pnm-you-are-here" aria-hidden="true">You Are Here</span><span class="pnm-painted-user-location" aria-hidden="true"></span>',
     iconSize: [40, 40],
     iconAnchor: [20, 40],
     popupAnchor: [0, -40],

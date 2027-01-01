@@ -38,6 +38,7 @@ import {
     buildSpotCardImageUrl,
 } from '../newsletter/emailImageProxy.mjs';
 import {
+    magazineIssueLabel,
     MAGAZINE_FREE_TOOL_COUNT,
     MAGAZINE_WELCOME_OFFER,
     welcomeOfferParagraphs,
@@ -900,6 +901,8 @@ export function buildMagazineManifestFromVault({
     const periodLabel = formatPeriodLabel(period);
     const yearNum = Number(period.slice(0, 4)) || new Date().getUTCFullYear();
     const issueNum = Math.max(1, Math.round(Number(issueNumber) || 1));
+    const issueLabel = magazineIssueLabel(period);
+    const issueLabelPlain = magazineIssueLabel(period, 'Issue ');
     const volNum = Math.max(1, Math.round(Number(volumeNumber) || 1));
     const siteOrigin = String(overrides?.siteUrl || MAGAZINE_SITE_URL).replace(/\/+$/, '');
     const slug = (String(overrides?.slug || period).trim() || period).slice(0, 128);
@@ -1498,7 +1501,7 @@ export function buildMagazineManifestFromVault({
     // Editor's "First Hand" Note (p. 3)
     const editorNote = stripMagazineDashes(
         overrides?.editorNote ||
-            `Welcome to Volume ${volNum}, Issue #${issueNum} (${periodLabel}) of ${MAGAZINE_MASTHEAD}. Built in the classic tradition of print poker journalism and powered by real-time solver math, live tour telemetry, and our 42-tool pro suite, every spread is engineered to sharpen your decisions whether you are flipping through on desktop, reading on mobile between hands, or picking up a print copy in your local cardroom.`
+            `Welcome to Volume ${volNum}, ${issueLabel} (${periodLabel}) of ${MAGAZINE_MASTHEAD}. Built in the classic tradition of print poker journalism and powered by real-time solver math, live tour telemetry, and our 42-tool pro suite, every spread is engineered to sharpen your decisions whether you are flipping through on desktop, reading on mobile between hands, or picking up a print copy in your local cardroom.`
     );
 
     const issueStats = [
@@ -1595,7 +1598,7 @@ export function buildMagazineManifestFromVault({
             items: coverLines.map((line, i) => ({ number: i + 1, headline: line, title: line })),
             paragraphs: [coverSubheadline],
             meta: {
-                volumeIssueLine: `Vol. ${volNum} • Issue ${issueNum} • ${periodLabel}`,
+                volumeIssueLine: `Vol. ${volNum} • ${issueLabelPlain} • ${periodLabel}`,
                 coverLines,
                 coverImageStoragePath,
             },
@@ -1627,7 +1630,7 @@ export function buildMagazineManifestFromVault({
             tocGroup: 'departments',
             runningHeader: `First Hand • ${periodLabel}`,
             headline: 'First Hand: Precision At Every Decision Point',
-            subheadline: `From The Smarter.Poker Editorial Desk • Vol. ${volNum}, Issue #${issueNum}`,
+            subheadline: `From The Smarter.Poker Editorial Desk • Vol. ${volNum}, ${issueLabel}`,
             byline: 'Smarter.Poker Editorial Board',
             imageUrl: IMAGE_VAULT_FALLBACK_URL,
             masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
@@ -1655,7 +1658,7 @@ export function buildMagazineManifestFromVault({
             tocGroup: 'features',
             runningHeader: `Contents • ${periodLabel}`,
             headline: 'In This Issue: Features & Departments',
-            subheadline: `Vol. ${volNum} • Issue ${issueNum} • ${periodLabel}`,
+            subheadline: `Vol. ${volNum} • ${issueLabelPlain} • ${periodLabel}`,
             imageUrl: coverWebImage,
             masterImageUrl: coverMasterImage,
             ctaLabel: 'Jump To Cover Story',
@@ -2508,7 +2511,7 @@ export function buildMagazineManifestFromVault({
     });
 
     const signaturePageCount = normalizeSignaturePageCount(taggedPages.length);
-    const title = stripMagazineDashes(`${MAGAZINE_MASTHEAD} - Issue #${issueNum} (${periodLabel})`).slice(0, 240);
+    const title = stripMagazineDashes(`${MAGAZINE_MASTHEAD} - ${issueLabel} (${periodLabel})`).slice(0, 240);
 
     const assembledManifest = normalizeIssueManifest({
         masthead: MAGAZINE_MASTHEAD,

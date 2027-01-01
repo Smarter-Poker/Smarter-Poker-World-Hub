@@ -869,12 +869,9 @@ test('a nearby ZIP center cannot take the first tap on an overlapping room pin',
     const js = await source('src/components/poker-near-me/' + file);
     const markers = [...js.matchAll(/userMarkerRef\.current = L\.marker\([^,]+, \{([^}]+)\}/g)];
     assert.equal(markers.length, expected, file);
-    for (const [, options] of markers) {
-      const offset = Number(options.match(/zIndexOffset:\s*(-?\d+)/)?.[1]);
-      // Leaflet adds the projected y coordinate. Even 40px lower (the full
-      // location icon height), the center must sit below ordinary venues.
-      assert.ok(40 + offset < 0, file);
-      assert.match(options, /keyboard: true/);
-    }
+    for (const [, options] of markers) assert.match(options, /keyboard: true/);
   }
+  // "You Are Here" is drawn over the rooms (Dan, 2027-01-01), so every tap on it must pass through to them.
+  const css = await source('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.match(css, /\.user-location-pin,\s*[^{]*\.user-location-pin \* \{\s*pointer-events: none !important;/);
 });
