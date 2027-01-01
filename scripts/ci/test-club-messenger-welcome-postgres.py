@@ -124,8 +124,11 @@ try:
  ok((fixtures/'arena-login-before.sql').read_text())
  ok((fixtures/'arena-login-setup.sql').read_text())
  login=next((root/'supabase/migrations').glob('*_arena_login_messages.sql')).read_text()
- domains=(root/'src/lib/antiAbuse.js').read_text().split('const DISPOSABLE_DOMAINS = new Set([')[1].split(']);')[0].strip().rstrip(',')
- assert domains in login, 'Phone reminder and award disposable domains drifted'
+ # Every domain the reminder refuses is one the award refuses too. The award's list may be longer.
+ import re
+ listed=set(re.findall(r"'([a-z0-9.-]+)'",(root/'src/lib/disposableEmailDomains.js').read_text().split('new Set([')[1].split(']))')[0]))
+ reminder=set(re.findall(r"'([a-z0-9-]+(?:\.[a-z0-9-]+)+)'",login[login.index("'guerrillamail.com'"):login.index("'greensloth.com'")+16]))
+ assert len(reminder)>50 and reminder<=listed, ('Phone reminder and award disposable domains drifted', reminder-listed)
  ok(next((root/'supabase/migrations').glob('*_arena_login_welcome_queue.sql')).read_text())
  refused('SET ROLE authenticated; SELECT * FROM public.arena_login_welcomes;','permission denied')
  ok(login)

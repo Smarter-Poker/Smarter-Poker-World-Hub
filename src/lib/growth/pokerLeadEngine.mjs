@@ -15,6 +15,7 @@
  */
 
 import { validateSignupEmail } from '../acquisition/emailValidation.mjs';
+import disposableEmailDomains from '../disposableEmailDomains.js';
 
 function randomHexBytes(byteLen) {
   const arr = new Uint8Array(byteLen);
@@ -246,24 +247,7 @@ export function normalizeCircuitCode(raw) {
   return clean;
 }
 
-export const DISPOSABLE_CAPTURE_DOMAINS = Object.freeze([
-  'mailinator.com',
-  'guerrillamail.com',
-  'guerrillamailblock.com',
-  '10minutemail.com',
-  'tempmail.com',
-  'temp-mail.org',
-  'yopmail.com',
-  'sharklasers.com',
-  'trashmail.com',
-  'maildrop.cc',
-  'getnada.com',
-  'mail.tm',
-  'throwawaymail.com',
-  'fakeinbox.com',
-]);
-
-const DISPOSABLE_DOMAIN_SET = new Set(DISPOSABLE_CAPTURE_DOMAINS);
+const { isDisposableDomain } = disposableEmailDomains;
 
 export const GROWTH_UI_COPY = Object.freeze({
   en: {
@@ -721,7 +705,7 @@ export function evaluateCaptureBotSignals({ honeypot = '', elapsedMs = null, ema
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (cleanEmail.includes('@')) {
     const domain = cleanEmail.split('@').pop() || '';
-    if (DISPOSABLE_DOMAIN_SET.has(domain)) {
+    if (isDisposableDomain(domain)) {
       return {
         ok: false,
         reason: 'disposable_email',
@@ -2677,7 +2661,7 @@ export function classifyEmailDomainTier(email = '') {
       b2bDomainTier = 'nonprofit_org';
     } else if (FREEMAIL_DOMAINS.has(emailDomain) || FREEMAIL_ROOT_LABELS.has(rootLabel)) {
       b2bDomainTier = 'freemail';
-    } else if (!DISPOSABLE_DOMAIN_SET.has(emailDomain)) {
+    } else if (!isDisposableDomain(emailDomain)) {
       b2bDomainTier = 'corporate_custom';
     }
   }
