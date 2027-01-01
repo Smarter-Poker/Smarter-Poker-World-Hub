@@ -13,21 +13,68 @@ import { bindSignupReferral, resolveSignupReferralCode, signupHrefForBinding } f
 import { normalizePlayerInviteCode, playerInviteSignupHref } from '../../src/lib/growth/playerInviteLink.mjs';
 import { recordFirstTouch } from '../../src/lib/acquisition/firstTouch.mjs';
 
+const GROWTH_TABLE_CODE_REDIRECT_RE = /^(?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{3,16}$/i;
+const SIX_CHAR_LIVE_CLOCK_CODE_RE = /^[A-Z0-9]{6}$/;
+
+async function isProvisionedLiveClockCode(upperCode) {
+    if (!SIX_CHAR_LIVE_CLOCK_CODE_RE.test(upperCode)) return false;
+    const hasServiceKey = Boolean(
+        process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
+    if (!hasServiceKey) return false;
+    try {
+        const { getServiceSupabase } = await import('../../src/lib/apiSupabase.js');
+        const adm = getServiceSupabase();
+        if (!adm || typeof adm.from !== 'function') return false;
+        const [clockRes, leadRes] = await Promise.all([
+            Promise.resolve(
+                adm.from('growth_live_clocks').select('table_code').eq('table_code', upperCode).maybeSingle()
+            ).catch(() => ({ data: null })),
+            Promise.resolve(
+                adm.from('growth_captured_leads').select('table_code').eq('table_code', upperCode).maybeSingle()
+            ).catch(() => ({ data: null })),
+        ]);
+        return Boolean(clockRes?.data?.table_code || leadRes?.data?.table_code);
+    } catch {
+        return false;
+    }
+}
+
 export async function getServerSideProps({ params, req, res }) {
     res.setHeader('Cache-Control', 'private, no-store');
-    const code = normalizePlayerInviteCode(params?.code);
-    if (!code) return { notFound: true };
-    const preview = isLinkPreviewBot(req.headers['user-agent']);
-    let referral;
-    try {
-        referral = preview ? await resolveSignupReferralCode(code) : await bindSignupReferral(req, res, code);
-    } catch (error) {
-        // Could not look it up is not "no such player": the form reads ref= again.
-        console.warn('[join] invite lookup failed:', error?.message || error);
-        return { props: { alias: null, signupHref: playerInviteSignupHref(code), preview } };
+    const rawParam = Array.isArray(params?.code) ? params.code[0] : params?.code;
+    const upperCode = typeof rawParam === 'string' ? rawParam.trim().toUpperCase() : '';
+    if (!upperCode) return { notFound: true };
+
+    const code = normalizePlayerInviteCode(rawParam);
+    const preview = isLinkPreviewBot(req?.headers?.['user-agent']);
+    if (code) {
+        let referral;
+        try {
+            referral = preview ? await resolveSignupReferralCode(code) : await bindSignupReferral(req, res, code);
+        } catch (error) {
+            // Could not look it up is not "no such player": the form reads ref= again.
+            console.warn('[join] invite lookup failed:', error?.message || error);
+            return { props: { alias: null, signupHref: playerInviteSignupHref(code), preview } };
+        }
+        if (referral) {
+            return { props: { alias: referral.alias || null, signupHref: signupHrefForBinding(referral), preview } };
+        }
     }
-    if (!referral) return { notFound: true };
-    return { props: { alias: referral.alias || null, signupHref: signupHrefForBinding(referral), preview } };
+
+    if (
+        GROWTH_TABLE_CODE_REDIRECT_RE.test(upperCode) ||
+        (await isProvisionedLiveClockCode(upperCode))
+    ) {
+        return {
+            redirect: {
+                destination: `/table-scan/${encodeURIComponent(upperCode)}`,
+                permanent: false,
+            },
+        };
+    }
+
+    return { notFound: true };
 }
 
 export default function PlayerInviteLanding({ alias, signupHref, preview }) {

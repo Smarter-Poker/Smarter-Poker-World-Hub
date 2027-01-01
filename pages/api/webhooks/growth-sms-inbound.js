@@ -42,7 +42,15 @@ import {
 
 const OPT_OUT_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'OPTOUT']);
 const OPT_IN_WORDS = new Set(['START', 'UNSTOP', 'YES']);
-const TABLE_CODE_FIND_RE = /\b([A-Z]{2,4}-[A-Z0-9]{4,16})\b/;
+const TABLE_CODE_FIND_RE = /\b([A-Z]{2,4}-[A-Z0-9]{4,16})\b|(?:^(?:JOIN|IN|OUT)\s+([A-Z0-9]{6})\b)/;
+const RESERVED_SIX_CHAR_WORDS = new Set([
+  'CANCEL',
+  'UNSTOP',
+  'OPTOUT',
+  'LEAGUE',
+  'PLEASE',
+  'THANKS',
+]);
 const SITE_ORIGIN = 'https://smarter.poker';
 const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 const DEFAULT_OWNER_SMS_PHONE = '+17088863172';
@@ -365,7 +373,10 @@ export default async function handler(req, res) {
     }
 
     const codeMatch = upperBody.match(TABLE_CODE_FIND_RE);
-    const tableCode = codeMatch ? codeMatch[1] : null;
+    const candidateSixChar = codeMatch?.[2] && !RESERVED_SIX_CHAR_WORDS.has(codeMatch[2])
+      ? codeMatch[2]
+      : null;
+    const tableCode = codeMatch ? (codeMatch[1] || candidateSixChar) : null;
 
     if (OPT_IN_WORDS.has(firstWord) && !tableCode) {
       const { data: clearedSup, error: clrErr } = await adm
@@ -855,7 +866,7 @@ export default async function handler(req, res) {
       if (provisionsClock && provisionedClockCode) {
         return sendTwiml(
           res,
-          `Smarter.Poker Live Clock Ready! Smart TV Clock: ${SITE_ORIGIN}/tv/${provisionedClockCode} | Player Check-In: ${SITE_ORIGIN}/join/${provisionedClockCode} Reply STOP to opt out.`
+          `Smarter.Poker Live Clock Ready! Smart TV Clock: ${SITE_ORIGIN}/tv/${provisionedClockCode} | Player Check-In: ${SITE_ORIGIN}/table-scan/${provisionedClockCode} Reply STOP to opt out.`
         );
       }
 
@@ -877,6 +888,106 @@ export default async function handler(req, res) {
           ? parseB2BOrganizerSmsKeyword(rawBody)
           : null;
       if (kwHit?.replyMessage) {
+        const isSyntheticTestPhone = /^\+1555000\d*$/.test(fromPhone);
+        try {
+          const b2bDbVertical = toDbGrowthVertical(kwHit.vertical);
+          const b2bRawRole =
+            kwHit.vertical === 'poker_clubs'
+              ? 'club_manager'
+              : kwHit.vertical === 'charities'
+                ? 'charity_organizer'
+                : 'bar_league_director';
+          const b2bDbRoleType = toDbGrowthRoleType(b2bRawRole, b2bDbVertical);
+          const b2bContactKey = `phone:${fromPhone}`;
+
+          const { data: clrB2bSup, error: clrB2bErr } = await adm
+            .from('growth_suppressions')
+            .delete()
+            .eq('suppression_type', 'phone')
+            .eq('normalized_value', fromPhone)
+            .select('id');
+          if (clrB2bErr) void clrB2bSup;
+
+          await mirrorCarrierSmsOptStateBestEffort(adm, {
+            fromPhone,
+            optingOut: false,
+            params,
+            nowIso,
+          });
+
+          const { data: existingB2bLead } = await Promise.resolve(
+            adm
+              .from('growth_captured_leads')
+              .select('id, capture_token_hash, table_code, step_completed, triage_status, whale_score, tool_config')
+              .eq('vertical', b2bDbVertical)
+              .eq('contact_key', b2bContactKey)
+              .maybeSingle()
+          ).catch(() => ({ data: null }));
+
+          const existingB2bTc =
+            existingB2bLead?.tool_config &&
+            typeof existingB2bLead.tool_config === 'object' &&
+            !Array.isArray(existingB2bLead.tool_config)
+              ? existingB2bLead.tool_config
+              : {};
+          const nextTriage =
+            existingB2bLead?.triage_status === 'converted' ? 'converted' : 'vip_starred';
+          const nextWhaleScore = Math.max(93, Number(existingB2bLead?.whale_score || 93));
+          const nextB2bTc = {
+            ...existingB2bTc,
+            ...(kwHit.vertical === 'bar_leagues' ? { verticalSubtype: 'bar_leagues' } : {}),
+            b2bSmsKeyword: kwHit.keyword,
+            b2bSmsReceivedAt: nowIso,
+            triageStatus: nextTriage,
+            whaleScore: nextWhaleScore,
+            ...(isSyntheticTestPhone ? { isSyntheticProbe: true } : {}),
+          };
+          const { tokenHash: b2bTokenHash } = issueProgressiveCaptureToken(
+            b2bContactKey,
+            b2bDbVertical
+          );
+          const b2bLandingPath = kwHit.landingUrl
+            ? new URL(kwHit.landingUrl, SITE_ORIGIN).pathname
+            : '/commander/demo';
+
+          const { data: savedB2bLead } = await adm
+            .from('growth_captured_leads')
+            .upsert(
+              {
+                capture_token_hash: existingB2bLead?.capture_token_hash || b2bTokenHash,
+                table_code:
+                  existingB2bLead?.table_code || generateTableCode(kwHit.vertical),
+                vertical: b2bDbVertical,
+                role_type: b2bDbRoleType,
+                phone_e164: fromPhone,
+                contact_key: b2bContactKey,
+                sms_opt_in: true,
+                step_completed: Math.max(1, Number(existingB2bLead?.step_completed || 1)),
+                utm_source: 'twilio_b2b_sms',
+                utm_medium: 'sms',
+                utm_campaign: `b2b_keyword_${String(kwHit.keyword || 'b2b').toLowerCase()}`,
+                triage_status: nextTriage,
+                whale_score: nextWhaleScore,
+                landing_path: b2bLandingPath,
+                tool_config: nextB2bTc,
+                updated_at: nowIso,
+              },
+              { onConflict: 'vertical,contact_key' }
+            )
+            .select('id, table_code, vertical, role_type, phone_e164, whale_score, triage_status, tool_config')
+            .maybeSingle();
+
+          if (!isSyntheticTestPhone && savedB2bLead?.id) {
+            const lifecycleMod = await import('../../../src/lib/growth/growthEventLifecycle.server.mjs');
+            const alertFn =
+              lifecycleMod.notifyOwnerOnHighValueLead || lifecycleMod.sendInstantOwnerWhaleAlert;
+            if (typeof alertFn === 'function') {
+              await alertFn(adm, savedB2bLead, { reason: 'twilio_b2b_sms_keyword' }).catch(() => null);
+            }
+          }
+        } catch {
+          /* best-effort B2B keyword lead capture */
+        }
         return sendTwiml(res, kwHit.replyMessage);
       }
 

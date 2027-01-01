@@ -168,15 +168,21 @@ export default function GrowthFastUnlockBar({
       let urlRef;
       let urlDealer;
       let urlCreator;
+      let urlRefPlayer;
+      let urlRefHandle;
       if (typeof window !== 'undefined') {
         try {
           const sp = new URLSearchParams(window.location.search || '');
           const rawRef = (sp.get('ref') || '').trim();
           const rawDealer = (sp.get('dealer') || '').trim().toUpperCase();
           const rawCreator = (sp.get('creator') || '').trim().toUpperCase();
+          const rawRefPlayer = (sp.get('ref_player') || '').trim();
+          const rawRefHandle = (sp.get('ref_handle') || '').trim();
           if (rawRef) urlRef = rawRef;
           if (rawDealer) urlDealer = rawDealer;
           if (rawCreator) urlCreator = rawCreator;
+          if (rawRefPlayer) urlRefPlayer = rawRefPlayer;
+          if (rawRefHandle) urlRefHandle = rawRefHandle;
         } catch {
           /* ignore URL search parse errors */
         }
@@ -185,6 +191,8 @@ export default function GrowthFastUnlockBar({
       const resolvedDealer =
         extra?.dealerReferralCode || urlDealer || urlCreator || undefined;
       const resolvedCreator = extra?.creatorReferralCode || urlCreator || undefined;
+      const resolvedRefPlayer = extra?.refPlayer || extra?.ref_player || urlRefPlayer || undefined;
+      const resolvedRefHandle = extra?.refHandle || extra?.ref_handle || urlRefHandle || undefined;
       const bodyPayload = {
         step: 1,
         vertical,
@@ -202,6 +210,8 @@ export default function GrowthFastUnlockBar({
         ...(resolvedRef ? { ref: resolvedRef } : {}),
         ...(resolvedDealer ? { dealerReferralCode: resolvedDealer } : {}),
         ...(resolvedCreator ? { creatorReferralCode: resolvedCreator } : {}),
+        ...(resolvedRefPlayer ? { refPlayer: resolvedRefPlayer } : {}),
+        ...(resolvedRefHandle ? { refHandle: resolvedRefHandle } : {}),
       };
 
       const headers = { 'Content-Type': 'application/json' };

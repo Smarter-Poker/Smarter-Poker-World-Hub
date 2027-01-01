@@ -704,18 +704,41 @@ function sanitizePayoutStructure(raw) {
     }));
 }
 
-function sanitizeSponsorBanners(raw) {
+export function sanitizeSponsorBanners(raw) {
   if (!Array.isArray(raw)) return undefined;
   return raw
     .slice(0, 30)
     .map((item, idx) => {
+      if (typeof item === 'string') {
+        const strName = cleanStr(item, 100);
+        if (!strName) return null;
+        return {
+          id: `sp_${idx + 1}`,
+          name: strName,
+          businessName: strName,
+          tier: 'Table Sponsor',
+          tableNumber: idx + 1,
+          tagline: null,
+        };
+      }
       if (!item || typeof item !== 'object') return null;
-      const businessName = cleanStr(item.businessName || item.name, 100);
+      const businessName = cleanStr(
+        item.businessName || item.name || item.companyName || item.sponsorName || item.displayName,
+        100
+      );
       if (!businessName) return null;
+      const rawId = cleanStr(String(item.id || ''), 64);
+      const cleanId =
+        (rawId ? rawId.replace(/[^A-Za-z0-9_:-]/g, '') : '') || `sp_${idx + 1}`;
+      const cleanTier =
+        cleanStr(item.tier || item.tierLabel, 60) || 'Table Sponsor';
       return {
+        id: cleanId,
+        name: businessName,
         businessName,
-        tableNumber: cleanInt(item.tableNumber, 1, 500) || idx + 1,
-        tagline: cleanStr(item.tagline, 140) || null,
+        tier: cleanTier,
+        tableNumber: cleanInt(item.tableNumber ?? item.table_number, 1, 500) || idx + 1,
+        tagline: cleanStr(item.tagline || item.subtitle || item.item, 140) || null,
       };
     })
     .filter(Boolean);

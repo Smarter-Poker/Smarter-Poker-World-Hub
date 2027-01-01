@@ -748,7 +748,10 @@ export default function ClubCommanderSeoHubPage() {
               badgeLabel="Club Commander B2B"
               badgeValue="Smarter.Poker Cardroom Suite"
               summary={COMMANDER_HUB.lead}
-              publishedYear="2026"
+              publishedYear={new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago',
+                year: 'numeric',
+              }).format(new Date())}
               slug="club-commander-hub"
             />
           </div>

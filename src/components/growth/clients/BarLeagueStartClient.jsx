@@ -512,6 +512,14 @@ export default function StartBarLeaguePage() {
       const creatorReferralCode =
         (typeof router.query.creator === 'string' && router.query.creator) ||
         (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
+      const refPlayer =
+        typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+          ? router.query.ref_player.trim()
+          : undefined;
+      const refHandle =
+        typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+          ? router.query.ref_handle.trim()
+          : undefined;
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -531,6 +539,8 @@ export default function StartBarLeaguePage() {
           smsOptIn,
           onlineOptIn: true,
           ref,
+          refPlayer,
+          refHandle,
           dealerReferralCode,
           creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
@@ -1500,6 +1510,14 @@ export default function StartBarLeaguePage() {
                       state: stateCode || undefined,
                       maxSeats: plan.avgPlayersPerNight,
                       ref: typeof router.query.ref === 'string' ? router.query.ref : undefined,
+                      refPlayer:
+                        typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+                          ? router.query.ref_player.trim()
+                          : undefined,
+                      refHandle:
+                        typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+                          ? router.query.ref_handle.trim()
+                          : undefined,
                       dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
                       creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                       landingPath: router.asPath || '/start/bar-league',
