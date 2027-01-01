@@ -11,7 +11,7 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
 import { discoveryDown, refreshDueSources } from '../../../src/lib/home-games/collectorSchedule.mjs';
 import { refreshDueContacts } from '../../../src/lib/poker-near-me/organizerContactSchedule.mjs';
-import { addNewTowns, confirmLeagueNights, recheckFoundGames, recheckNumbers } from '../../../src/lib/home-games/foundGames.mjs';
+import { addNewTowns, confirmLeagueNights, placeAddresses, recheckFoundGames, recheckNumbers } from '../../../src/lib/home-games/foundGames.mjs';
 import { checkClaimPath, queueGameInvitations } from '../../../src/lib/growth/claimInvitations.server.mjs';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 
@@ -68,6 +68,7 @@ async function handler(req, res) {
     // its number without telling anybody. A few of each are looked up every day.
     const quiet = (work) => work.catch((error) => ({ error: String(error?.message || error).slice(0, 160) }));
     const newTowns = await quiet(addNewTowns(getSupabase()));
+    const places = await quiet(placeAddresses(getSupabase()));
     const numbers = await quiet(recheckNumbers(getSupabase()));
     // A website that refuses collection is an ordinary outcome, not a job
     // failure. Only an unreadable schedule makes this run unhealthy.
@@ -93,6 +94,7 @@ async function handler(req, res) {
       leagueNights,
       foundGames,
       newTowns,
+      places,
       numbers,
       discovery,
       contacts,

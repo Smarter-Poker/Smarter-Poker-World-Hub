@@ -299,6 +299,7 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | Two Public Sources Printed Different Numbers For One Bar And Nothing Noticed. | A number was read once and never compared. | A few numbers are checked every day against OpenStreetMap and their own page. A different number is flagged to players and staff, and never replaces the one shown. | `__tests__/found-games.law.test.mjs` |
 | One Bar With Five Nights Was Five Cards, In State Order. | A night was the unit everywhere, and nothing worked out its next date. | One card for each bar, tonight first where a player would drive, dated in the bar's own town. | `__tests__/found-games.law.test.mjs` |
 | A Public Bar Had No Street Address, Directions Or Map Pin. | Only the town was kept. | 350 nights carry a printed address, each checked to sit in its own town. The database refuses an address for a private host, and the page would not send one. | `__tests__/found-games.law.test.mjs` |
+| New Poker Nights Were Found Only When A Person Went Looking. | The reader opened three leagues' schedules to confirm what we had and ignored every night we did not. | Sixteen leagues are read. A night we do not list is added with its printed street, and published once a second week proves it is not a single event. | `__tests__/found-games.law.test.mjs` |
 
 ## Club Commander
 

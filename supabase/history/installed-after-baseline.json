@@ -4051,6 +4051,12 @@
       "sha256": "a75bf8c66c734d7b3ee58c88ff33d51c5290a9d7f23009dd914fbd4a72cec125",
       "installedVersion": "20270101184730",
       "installedName": "a_guarantee_in_the_name_is_saved"
+    },
+    {
+      "path": "supabase/migrations/20270101190645_public_game_places_votes_and_saves.sql",
+      "sha256": "80869808e95c74dee193cb8fb6d910ae153034d5941beceb4a988c710b2c3e28",
+      "installedVersion": "20270101190645",
+      "installedName": "public_game_places_votes_and_saves"
     }
   ]
 }

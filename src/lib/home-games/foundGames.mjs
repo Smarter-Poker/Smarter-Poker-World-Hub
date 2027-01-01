@@ -9,6 +9,7 @@ import { PAGE_QUERY, checkedSource, readSource } from './collectorSource.mjs';
 import { knownTowns, milesBetweenTowns, townKnown } from './geoDirectoryServer.mjs';
 import { listingTextProblem } from './listingText.mjs';
 import { locationProblem } from './memberPrivacy.mjs';
+import { US_STATE_TIME_ZONES } from '../poker-near-me/pnmToday.mjs';
 
 export const KINDS = Object.freeze({
   bar_league: 'Poker League', bar: 'Bar Poker Game', vfw: 'Lodge Poker Game', legion: 'Lodge Poker Game', elks: 'Lodge Poker Game',
@@ -29,6 +30,8 @@ const WEEKS = ['1st', '2nd', '3rd', '4th', '5th', 'Last'];
 const dayIn = (name) => DAYS.find((day) => RegExp(`, (?:[\\w ]+ )?${day}\\b`).test(name));
 const GAMES = ['NLH', 'PLO', 'PLO5', 'PLO8', 'Big O', 'Stud', 'Mixed'];
 const LIFE = 30 * 86400000;
+// Marks a night the daily schedule reader added, which no person has looked at.
+export const FOUND_BY_SCHEDULE = 'Printed On A Public League Schedule. Facts Only: Who, Where, Day And Time. No Written Permission On File.';
 // Pages that many organizers share. The website's name says nothing about whose page it is.
 export const SHARED_PAGES = /(?:^|\.)(?:facebook|fb|instagram|meetup|eventbrite|linktr|x|twitter|nextdoor|craigslist|yelp|pokerdiy|google|wixsite|squarespace|discord|reddit|tiktok|youtube)\.(?:com|ee|gg)$/i;
 // Cards played in a licensed room belong in the room directory, not here.
@@ -166,9 +169,10 @@ export function foundGame(input, actor, now = new Date()) {
   const name = [/poker|hold'?em/i.test(label) ? label : `${label} Poker`, when].filter(Boolean).join(', ');
   return {
     source: { ...source, read_by: 'person', created_by: actor, accepted: 1, rejected: 0, last_run: now.toISOString(),
-      permission: `Public Page Read By A Person ${checked}. Facts Only: Who, Where, Day And Time. No Written Permission On File.` },
+      permission: input.permission === FOUND_BY_SCHEDULE ? FOUND_BY_SCHEDULE : `Public Page Read By A Person ${checked}. Facts Only: Who, Where, Day And Time. No Written Permission On File.` },
     contact: { organizer, kind, phone: phone || office?.phone || null, email: email || office?.email || null,
-      contact_url: secure(input?.contact_url, 500) || pageUrl, proof_url: office?.page || proof, checked_on: checked },
+      contact_url: secure(input?.contact_url, 500) || pageUrl, proof_url: office?.page || proof, checked_on: checked,
+      ...(!home && input.permission === FOUND_BY_SCHEDULE && STREET.test(input.address || '') && { address: input.address }) },
     listing: {
       name, city, state, country: 'US', game_type: GAMES.includes(game) ? game : null, stakes: cost && cost.length <= 40 ? cost : null,
       frequency: day ? rate || null : null, starts_at: null, expires_at: new Date(now.getTime() + LIFE).toISOString(),
@@ -282,17 +286,46 @@ export async function publicGameFigures(db, now = new Date()) {
   return { listed, reachable, ending, waiting, disagree, calls: taps.reduce((sum, row) => sum + row.taps, 0) };
 }
 
-// Leagues whose nights another public site prints week by week. The No Limit site and
-// Meetup refuse a robot, so without this their games would all end on one day.
+// Leagues whose nights another public site prints week by week, with each bar's street. The No
+// Limit site and Meetup refuse a robot, so without this their games would all end on one day.
 const BPO = 'https://barpokeropen.com/leagues/';
+const regions = (league, ...names) => (names.length ? names.map((name) => `${BPO}${league}/${name}`) : [BPO + league]);
 export const LEAGUE_SCHEDULES = Object.freeze({
-  'No Limit Pub Poker Tour': ['primary', 'south-west-florida', 'jacksonville-florida'].map((region) => `${BPO}no-limit-pub-poker-tour/${region}`),
-  'No Limit New York': [BPO + 'no-limit-new-york'],
-  'DeepStacks Poker League': ['region-1', 'region-2', 'region-3'].map((region) => `${BPO}deepstacks-poker-league/${region}`),
+  'No Limit Pub Poker Tour': regions('no-limit-pub-poker-tour', 'primary', 'south-west-florida', 'jacksonville-florida'),
+  'No Limit New York': regions('no-limit-new-york'),
+  'DeepStacks Poker League': regions('deepstacks-poker-league', 'region-1', 'region-2', 'region-3'),
+  'Eastern Poker Tour': regions('eastern-poker-tour'),
+  'Pikes Peak Poker': regions('pikes-peak-poker'),
+  'Over The Top Poker League': regions('over-the-top-poker-league'),
+  'Sunshine Poker League': regions('sunshine-poker-league'),
+  'Grinders Poker Tour': regions('grinders-poker-tour'),
+  'On Tilt Poker Utah': regions('on-tilt-poker-utah'),
+  'One Time Poker Tour': regions('one-time-poker-tour'),
+  'Str8 Luck Poker League': regions('str8-luck-poker-league'),
+  'New York Free Poker': regions('new-york-free-poker'),
+  Riverchasers: regions('riverchasers'),
+  'KB Kings Poker': regions('kb-kings-poker-company'),
+  'Gorilla Games': regions('gorilla-games'),
+  'KOntenders Poker USA': regions('kontenders-poker-usa', 'austin', 'san-antonio', 'houston', 'dallas-fort-worth', 'temple-tx', 'charlotte', 'raleigh-durham'),
 });
+// The leagues no other page confirms are read daily, and the rest every third day.
+const DAILY = 3;
 const core = (words) => words.split(/[^A-Za-z0-9']+/).filter((word) => !PLAIN.test(word)).map(letters).join('');
 const LAST_WEEK = 7 * 86400000, THREE_WEEKS = 21 * 86400000;
-/** The dated nights a schedule page prints: [{ day, words }]. Old results stay on the same page, so the date must be near and fall on its weekday. */
+const STREET = /^(\d[^,]{2,60}(?:, (?:#|Suite|Ste|Unit|Bldg) ?[\w-]+)?),{1,2} ([A-Z][A-Za-z.' -]{1,40}), ([A-Z]{2}) (\d{5})$/;
+const DAY_NOTE = /\s*[-–]\s*(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?s?\s*$/i;
+/** The bar, town and street of one schedule row, when it prints all three. */
+function rowPlace(cells) {
+  const [, , venue, town] = [...cells.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(([, cell]) => visible(cell).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim());
+  const link = /maps\/place\/([^"'<>]{5,300})/.exec(cells)?.[1];
+  const [, city, state] = /^(.{2,40}), ([A-Z]{2})$/.exec(town || '') || [];
+  if (!venue || !city || !link) return null;
+  let printed = '';
+  try { printed = decodeURIComponent(link.replaceAll('+', ' ')).trim(); } catch { /* No street then. */ }
+  const street = STREET.exec(printed);
+  return { venue: bareName(venue).replace(DAY_NOTE, '').trim(), city, state, address: street && street[3] === state ? `${street[1]}, ${street[2]}, ${street[3]} ${street[4]}` : null };
+}
+/** The dated nights a schedule page prints: [{ day, words, time, date, venue, city, state, address }]. Old results stay on the same page, so the date must be near and fall on its weekday. */
 export function scheduleNights(html, now) {
   return [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].flatMap(([, cells]) => {
     const row = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]* (\d{1,2})\/(\d{1,2}) (\d{1,2}:\d\d [ap]m) (.+)$/i.exec(visible(cells).replace(/&amp;/g, ' ').replace(/\s+/g, ' ').trim());
@@ -300,9 +333,11 @@ export function scheduleNights(html, now) {
     const day = DAYS.find((name) => name.startsWith(row[1]));
     const year = new Date(now).getUTCFullYear();
     const near = [year - 1, year, year + 1].map((y) => Date.UTC(y, row[2] - 1, row[3])).find((at) => at > now - LAST_WEEK && at < now + THREE_WEEKS);
-    return near && DAYS[(new Date(near).getUTCDay() + 6) % 7] === day ? [{ day, words: row[5] }] : [];
+    return near && DAYS[(new Date(near).getUTCDay() + 6) % 7] === day
+      ? [{ day, words: row[5], time: row[4].toUpperCase(), date: new Date(near).toISOString().slice(0, 10), ...rowPlace(cells) }] : [];
   });
 }
+const startIn = (name) => / (\d{1,2}:\d\d [AP]M)$/.exec(name)?.[1];
 /** True when a schedule prints this listing's bar on its day. Towns are spelled more than one way, so the bar's own name counts first. */
 export function onSchedule(nights, { name, city }) {
   const place = / At (.+?)(?: Poker)?(?:, |$)/.exec(name)?.[1];
@@ -316,17 +351,18 @@ export function onSchedule(nights, { name, city }) {
 }
 /** Keeps the nights a league's public schedule still prints. Runs daily: one page shows only the next few days. */
 export async function confirmLeagueNights(db, { now = Date.now(), read = readSource, schedules = LEAGUE_SCHEDULES } = {}) {
-  const counts = { confirmed: 0, unread: 0 };
+  const counts = { confirmed: 0, unread: 0, found: 0, published: 0 };
   const stamp = new Date(now).toISOString();
   const run = new Map();
-  for (const [organizer, pages] of Object.entries(schedules)) {
+  const turn = Math.floor(now / 86400000) % 3;
+  for (const [organizer, pages] of Object.entries(schedules).filter((_, i) => i < DAILY || i % 3 === turn)) {
     const nights = [];
     for (const url of pages) {
       const html = await read({ url, format: 'html', city: 'Las Vegas', state: 'NV', country: 'US', timezone: 'America/Los_Angeles' }, run).catch(() => null);
       if (html === null) counts.unread += 1; else nights.push(...scheduleNights(html, now));
     }
     if (!nights.length) continue;
-    const { data, error } = await db.from('pnm_game_imports').select('id,name,city,source_id,pnm_game_contacts!inner(organizer)')
+    const { data, error } = await db.from('pnm_game_imports').select('id,name,city,state,status,source_id,first_seen_at,pnm_game_contacts!inner(organizer,address),pnm_game_sources!inner(created_by,timezone)')
       .eq('pnm_game_contacts.organizer', organizer).in('status', ['published', 'review']).gt('expires_at', stamp).limit(1000);
     if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
     const alive = data.filter((game) => onSchedule(nights, game));
@@ -343,6 +379,91 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
       if (unsaved) throw unsaved;
     }
     counts.confirmed += alive.length;
+    for (const game of alive) {
+      const contact = [game.pnm_game_contacts].flat()[0];
+      const printed = contact && !contact.address && nights.find((night) => night.address && night.state === game.state && onSchedule([night], game));
+      if (!printed) continue;
+      const { error: unplaced } = await db.from('pnm_game_contacts').update({ address: printed.address, lat: null, lng: null }).eq('listing_id', game.id).neq('kind', 'home_group');
+      if (unplaced) throw unplaced;
+    }
+    await addNewNights(db, { organizer, page: pages[0], nights, data, now, counts });
+  }
+  return counts;
+}
+
+const door = (address) => /^(\d+).* (\d{5})$/.exec(address || '')?.slice(1).join(' ');
+/** One bar spelled two ways: the same street number and ZIP that day, or the same town and hour under a name that starts alike. */
+function sameDoor(game, night) {
+  if (dayIn(game.name) !== night.day) return false;
+  const address = [game.pnm_game_contacts].flat()[0]?.address;
+  if (address && night.address && door(address) === door(night.address)) return true;
+  const place = / At (.+?)(?: Poker)?(?:, |$)/.exec(game.name)?.[1] || '';
+  return game.city === night.city && startIn(game.name) === night.time && core(place).slice(0, 4) === core(night.venue).slice(0, 4);
+}
+const NEW_A_DAY = 12;
+// Schedules print at most 12 days ahead, so a date this far past the first sighting is a later week.
+const PROVEN = 14 * 86400000;
+/**
+ * Adds the nights a league prints that we do not list. One date may be a single event, so a new
+ * night waits for review and is published by itself once the schedule prints it for a second
+ * week. A hidden or claimed listing keeps its name in the directory, so it is never added again.
+ */
+async function addNewNights(db, { organizer, page, nights, data, now, counts }) {
+  const home = data.map((game) => [game.pnm_game_sources].flat()[0]).find((source) => source?.created_by);
+  if (!home) return;
+  // A holiday game at another hour is not a second week of the same night.
+  const proven = (game) => {
+    const dates = new Set(nights.filter((night) => onSchedule([night], game) && (!startIn(game.name) || startIn(game.name) === night.time)).map((night) => night.date));
+    return dates.size > 1 || [...dates].some((date) => Date.parse(date) > Date.parse(game.first_seen_at) + PROVEN);
+  };
+  const publish = async (id) => {
+    // reviewed_at stays empty: the schedule proved it, and no person is said to have looked.
+    const { error } = await db.from('pnm_game_imports').update({ status: 'published', reviewed_by: home.created_by }).eq('id', id).eq('status', 'review').is('reviewed_at', null);
+    if (error) throw error;
+    counts.published += 1;
+  };
+  const { data: waiting, error: unread } = await db.from('pnm_game_imports').select('id,name,city,first_seen_at,pnm_game_sources!inner(permission)')
+    .eq('status', 'review').eq('pnm_game_sources.permission', FOUND_BY_SCHEDULE).gt('expires_at', new Date(now).toISOString()).limit(500);
+  if (unread) throw unread;
+  for (const game of waiting) if (game.name.startsWith(organizer) && proven(game)) await publish(game.id);
+  // One league leaves 7:00 PM on nights its own site starts at one. Its clock is copied only when
+  // it agrees with nearly every start we already know; otherwise the night is added without one.
+  const clocks = data.flatMap((game) => { const night = startIn(game.name) && nights.find((one) => onSchedule([one], game)); return night ? [nights.some((one) => onSchedule([one], game) && one.time === startIn(game.name))] : []; });
+  const punctual = clocks.length > 4 && clocks.filter(Boolean).length >= clocks.length * 0.9;
+  const seen = new Set();
+  for (const night of nights) {
+    if (counts.found >= NEW_A_DAY) return;
+    if (!night.venue || !night.address || /\bonline\b/i.test(night.words) || core(night.venue).length < 4 || core(night.venue).startsWith(core(organizer).slice(0, 8))) continue;
+    const key = [night.venue, night.city, night.day].join('|').toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (data.some((game) => game.state === night.state && (onSchedule([night], game) || sameDoor(game, night)))) continue;
+    const [, hour, minute, half] = /^(\d{1,2}):(\d\d) ([AP])M$/.exec(night.time) || [];
+    if (!hour) continue;
+    const timezone = data.map((game) => game.state === night.state && [game.pnm_game_sources].flat()[0]?.timezone).find(Boolean) || US_STATE_TIME_ZONES[night.state];
+    const added = await addFoundGame(db, { kind: 'bar_league', organizer, venue_name: night.venue, city: night.city, state: night.state, timezone, day: night.day, rate: 'weekly',
+      time: punctual ? String(Number(hour) % 12 + (half === 'P' ? 12 : 0)).padStart(2, '0') + ':' + minute : '', url: page, address: night.address, permission: FOUND_BY_SCHEDULE }, home.created_by, new Date(now));
+    if (!added.id) continue;
+    counts.found += 1;
+    if (new Set(nights.filter((one) => one.venue === night.venue && one.city === night.city && one.day === night.day && one.time === night.time).map((one) => one.date)).size > 1) await publish(added.id);
+  }
+}
+
+const PLACES_RUN = 15;
+/** Puts a printed street on the map with the Census address lookup, so directions, pins and distances are exact. */
+export async function placeAddresses(db, { fetcher = fetch } = {}) {
+  const counts = { placed: 0, unknown: 0 };
+  const { data, error } = await db.from('pnm_game_contacts').select('listing_id,address').not('address', 'is', null).is('lat', null).neq('kind', 'home_group')
+    .order('phone_checked_on', { ascending: false, nullsFirst: true }).order('listing_id').limit(60);
+  if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
+  for (const address of [...new Set(data.map((row) => row.address))].slice(0, PLACES_RUN)) {
+    const answer = await fetcher('https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?' + new URLSearchParams({ address: address.replace(/,? (?:#|Suite|Ste|Unit) ?[\w-]+/i, ''), benchmark: 'Public_AR_Current', format: 'json' }),
+      { signal: AbortSignal.timeout(6000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
+    const { x: lng, y: lat } = answer?.result?.addressMatches?.[0]?.coordinates || {};
+    if (!(lat > 17 && lat < 72 && lng > -180 && lng < -64)) { counts.unknown += 1; continue; }
+    const { error: unsaved } = await db.from('pnm_game_contacts').update({ lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5 }).eq('address', address).is('lat', null).neq('kind', 'home_group');
+    if (unsaved) throw unsaved;
+    counts.placed += 1;
   }
   return counts;
 }
