@@ -1,0 +1,47 @@
+/** LAW: a table report earns diamonds only when a different player confirms it. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { agreeingReport, rewardAgreement } from '../src/lib/poker-near-me/tableReportReward.mjs';
+import { REWARDS } from '../src/config/diamondRewards.js';
+
+const now = new Date('2027-01-16T02:00:00Z');
+const report = (user_id, table_count, minutesAgo = 10, extra = {}) => ({ user_id, table_count, venue_id: 7, stakes: '1/3', game_type: 'No Limit Holdem',
+  created_at: new Date(now - minutesAgo * 60000).toISOString(), ...extra });
+const mine = report('me', 3, 0);
+
+test('agreement is another player, the same game, the same hour and nearly the same count', () => {
+  assert.equal(agreeingReport(mine, [report('you', 4)]).user_id, 'you');
+  assert.equal(agreeingReport(mine, [report('you', 3, 10, { stakes: '$1/$3' })]).user_id, 'you');
+  for (const no of [report('me', 3), report('you', 5), report('you', 3, 61), report('you', 3, 5, { stakes: '2/5' }), report(null, 3)]) {
+    assert.equal(agreeingReport(mine, [no]), null);
+  }
+});
+
+function database(others, ages) {
+  const paid = [];
+  const chain = (data) => { const step = new Proxy({}, { get: (_t, key) => key === 'then' ? (done) => done({ data, error: null }) : () => step }); return step; };
+  return { paid, supabase: { from: (table) => chain(table === 'live_games' ? others : Object.entries(ages).map(([id, days]) => ({ id, created_at: new Date(now - days * 86400000).toISOString() }))) },
+    award: async (_db, call) => { paid.push(call); return { ok: true, data: { success: true, awarded: 10 } }; } };
+}
+
+test('both players are paid once per room per Chicago day, by the one capped payer', async () => {
+  const db = database([report('you', 3)], { me: 9, you: 9 });
+  assert.equal(await rewardAgreement({ ...db, mine, now }), 10);
+  assert.deepEqual(db.paid.map((call) => call.p_reference_id), ['table_report_confirmed_7_2027-01-15_me', 'table_report_confirmed_7_2027-01-15_you']);
+});
+
+test('no agreement, or an account made today, pays nobody, and a failure never loses the report', async () => {
+  for (const db of [database([], { me: 9 }), database([report('you', 3)], { me: 9, you: 0.5 }), database([report('you', 3)], { me: 0.5, you: 9 })]) {
+    assert.equal(await rewardAgreement({ ...db, mine, now }), 0);
+    assert.deepEqual(db.paid, []);
+  }
+  assert.equal(await rewardAgreement({ supabase: { from: () => { throw new Error('down'); } }, mine, now }), 0);
+});
+
+test('the route pays, the player is told, and the amount is the catalog one', () => {
+  const read = (path) => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.match(read('pages/api/poker/live-games.js'), /rewardAgreement\(\{ supabase: getSupabase\(\), award: safeAward/);
+  assert.match(read('src/components/poker-near-me/ReportTables.jsx'), /body\.diamonds > 0/);
+  assert.deepEqual([REWARDS.table_report_confirmed.diamonds, REWARDS.table_report_confirmed.maxPerDay, REWARDS.table_report_confirmed.countsTowardDailyCap], [10, 2, true]);
+});
