@@ -277,29 +277,32 @@ test('the rendered alias is an independent profile link, even when it doubles as
     assert.doesNotMatch(render({ ...dm, pokerAlias: 'Stale' }), /<a /);
 });
 
-test('Kings Club managers open the exact member from a social DM, independent of real-name access', async () => {
+test('a name in a chat opens the record in the club chosen there, and nobody else gets one', async () => {
     const { default: { AccountLabel } } = await import('./helpers/messengerAlias.mjs');
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
-    const kings = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
-    const project = async (staff, canManage, clubId = kings) => {
-        const row = { otherUser: { id: id(3), username: 'Ace' }, clubId: null };
-        const db = { from: () => ({ select: () => ({ in: () => ({ data: [row.otherUser] }) }) }) };
-        await messengerAccounts(db, { rpc: async () => ({ data: staff }) }, id(1),
-            { conversations: [row], clubs: [{ id: clubId, canManage }] });
-        return row;
-    };
-    const html = (conversation, viewer = id(1)) => renderToStaticMarkup(createElement(AccountLabel,
-        { conversation, account: dockAccount(conversation, viewer) }));
-    const managed = await project(false, true);
-    const path = '/hub/club-arena/clubs/kings-club/members/' + id(3);
-    assert.ok(html(managed).includes('href="' + path + '"'));
-    assert.ok(html(await project(true, true)).includes(path));
-    assert.ok(html(managed, id(2)).includes('/hub/user/Ace'));
-    assert.ok(html(await project(true, true, id(5))).includes('/hub/user/Ace'));
-    assert.ok(html(await project(true, false)).includes('/hub/user/Ace'));
-    assert.ok(!html({ ...managed, otherUser: { ...managed.otherUser, id: id(6) } }).includes('/members/'));
-    assert.ok(!html({ ...managed, is_group: true }).includes('<a '));
+    const row = { otherUser: { id: id(3), username: 'Ace' }, clubId: null };
+    const db = { from: () => ({ select: () => ({ in: () => ({ data: [row.otherUser] }) }) }) };
+    await messengerAccounts(db, { rpc: async () => ({ data: false }) }, id(1), { conversations: [row],
+        clubs: [{ id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', canManage: true }] });
+    assert.equal(row.kingsManager, undefined, 'no club is singled out by the server');
+    const chosen = { viewerId: id(1), playerId: id(3), clubId: id(21) };
+    const html = (conversation, viewer = id(1), club = chosen) => renderToStaticMarkup(createElement(AccountLabel,
+        { conversation, account: dockAccount(conversation, viewer, undefined, club) }));
+    assert.ok(html(row).includes(`href="/hub/club-arena/clubs/${id(21)}/members/${id(3)}"`));
+    assert.ok(html(row, id(1), { ...chosen, clubId: id(22) }).includes(`/clubs/${id(22)}/members/`));
+    assert.ok(html(row, id(1), null).includes('/hub/user/Ace'), 'no club chosen, and the chat list');
+    assert.ok(html(row, id(2)).includes('/hub/user/Ace'), 'another viewer');
+    assert.ok(!html({ ...row, otherUser: { ...row.otherUser, id: id(6) } }).includes('/members/'), 'another peer');
+    assert.ok(!html({ ...row, is_group: true }).includes('<a '));
+    for (const path of ['pages/hub/messenger.js', 'src/components/messenger/dock/MessengerChat.jsx']) {
+        const source = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+        assert.match(source, /onClub=\{setRecordClub\} \/>/, path);
+        assert.match(source, /= dockAccount\([^)]+, recordClub\)/, path);
+        // Declared in the component that uses it: in any other one the chat would crash as it opens.
+        const owner = found => source.slice(0, source.search(found)).match(/^(?:export default )?function \w+/gm).at(-1);
+        assert.equal(owner(/const \[recordClub, setRecordClub\] = useState\(null\)/), owner(/onClub=\{setRecordClub\}/), path);
+    }
 });
 
 test('Messenger opens the same club cashier in both direct-message views', async () => {
