@@ -473,6 +473,7 @@ function MessengerPage() {
     const workspaceRef = useRef(workspaceKey);
     workspaceRef.current = workspaceKey;
     const [activeConversation, setActiveConversation] = useState(null);
+    const [recordClub, setRecordClub] = useState(null);
     const [messages, setMessages] = useState([]);
     const arenaRewards = useArenaRewards(supabase, user?.id, messages);
     const messagesRef = useRef(messages);
@@ -3584,7 +3585,7 @@ function MessengerPage() {
         || activeConversation?.title
         || activeConversation?.group_name
         || (activeConversation?.is_group ? 'Group' : '');
-    const account = dockAccount(currentThread, user?.id, activeTitle);
+    const account = dockAccount(currentThread, user?.id, activeTitle, recordClub);
     const accountLabel = dockAccountLabel(currentThread, user?.id, activeTitle);
     const isOfficialAccount = isOfficialMessengerAccount(currentThread);
     const isOfficialBroadcaster = isOfficialBroadcastAccount(currentThread);
@@ -4345,7 +4346,7 @@ function MessengerPage() {
                                     </div>
                                 </div >
 
-                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} clubId={workspaceSelection.clubId} />
+                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} clubId={workspaceSelection.clubId} onClub={setRecordClub} />
 
                                 {/* Message Search Bar */}
                                 {

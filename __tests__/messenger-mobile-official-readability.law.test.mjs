@@ -158,11 +158,6 @@ test('Smarter.Poker Official and Support never receive Kings Club Send Chips, Cl
 
     await messengerAccounts(db, caller, VIEWER_ID, workspace);
 
-    // Server projection: official accounts never receive kingsManager, regular players still do.
-    assert.equal(officialConv.kingsManager, undefined);
-    assert.equal(supportConv.kingsManager, undefined);
-    assert.deepEqual(playerConv.kingsManager, { viewerId: VIEWER_ID, playerId: PLAYER_ID });
-
     // Server club relationship enrichment skips official platform accounts completely.
     const queriedPeers = [];
     const enriched = await enrichMessengerClubRelationships({
@@ -186,17 +181,15 @@ test('Smarter.Poker Official and Support never receive Kings Club Send Chips, Cl
     assert.deepEqual(enriched[1].relationshipTags, []);
     assert.equal(enriched[2].relationshipTags.length, 1);
 
-    // Defense-in-depth: even if stale kingsManager metadata existed on an official thread, dockAccount and MessengerChips refuse it.
-    const staleOfficial = {
-        ...officialConv,
-        kingsManager: { viewerId: VIEWER_ID, playerId: ALERT_SENDER_ID },
-    };
-    const officialAccount = dockAccount(staleOfficial, VIEWER_ID, 'Smarter.Poker Official');
+    // Even with a club chosen, an official thread has no player record and no chip part.
+    const staleOfficial = { ...officialConv };
+    const inClub = playerId => ({ viewerId: VIEWER_ID, playerId, clubId: KINGS_CLUB_ID });
+    const officialAccount = dockAccount(staleOfficial, VIEWER_ID, 'Smarter.Poker Official', inClub(ALERT_SENDER_ID));
     assert.equal(officialAccount.adminPath, undefined);
     assert.equal(dockProfilePath(staleOfficial), '/hub/user/smarterpoker');
 
-    const playerAccount = dockAccount(playerConv, VIEWER_ID, 'River Shark');
-    assert.equal(playerAccount.adminPath, `/hub/club-arena/clubs/kings-club/members/${PLAYER_ID}`);
+    const playerAccount = dockAccount(playerConv, VIEWER_ID, 'River Shark', inClub(PLAYER_ID));
+    assert.equal(playerAccount.adminPath, `/hub/club-arena/clubs/${KINGS_CLUB_ID}/members/${PLAYER_ID}`);
 
     const dockStateMod = await import('../src/components/messenger/dock/dockState.mjs');
     const chipTransferMod = await import('../src/components/messenger/dock/messengerChipTransfer.mjs');

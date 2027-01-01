@@ -62,6 +62,7 @@ function DockAudio({ url }) {
 function DockBugScreenshot({ url }) {
     const { src, status } = useMessageAttachmentSrc(url);
     const [viewing, setViewing] = useState(false);
+    const [recordClub, setRecordClub] = useState(null);
     if (!url) return null;
     if (status === 'pending') return <div className="dock-official-screenshot-pending">Loading Screenshot...</div>;
     if (!src) return null;
@@ -844,7 +845,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
         return { ok: response.ok, status: response.status, data };
     };
     const name = dockName(conversation);
-    const account = dockAccount(conversation, actorId);
+    const account = dockAccount(conversation, actorId, undefined, recordClub);
     const rawChatAvatar = typeof conversation.otherUser?.avatar_url === 'string' ? conversation.otherUser.avatar_url.trim() : '';
     const isLegacyChatSvg = /^data:image\/svg\+xml\b/i.test(rawChatAvatar) && (() => {
         let decoded = rawChatAvatar;
@@ -1026,7 +1027,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
             <button type="button" aria-label="Minimize Conversation" onClick={onMinimize}><Minus size={20} /></button>
             <button type="button" aria-label="Close Conversation" onClick={onClose}><X size={20} /></button>
         </header>
-        <MessengerChips db={services.supabase} viewer={actorId} conversation={conversation} />
+        <MessengerChips db={services.supabase} viewer={actorId} conversation={conversation} onClub={setRecordClub} />
         {!official && conversation.relationshipTags?.length > 0 && <div className="dock-chat-relationships" aria-label="Club Relationships">
             {conversation.relationshipTags.map(tag => <p key={tag.clubId}>{tag.label}</p>)}
         </div>}

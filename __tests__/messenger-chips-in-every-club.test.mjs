@@ -107,7 +107,7 @@ const open = async (props = {}) => {
     const conversation = { id: 'chat', pokerAlias: 'Ace', otherUser: { id: PEER }, ...props.conversation };
     act(() => {
         view = TestRenderer.create(
-            React.createElement(MessengerChips, { db, viewer: VIEWER, clubId: props.clubId, conversation }),
+            React.createElement(MessengerChips, { db, viewer: VIEWER, clubId: props.clubId, onClub: club => { world.recordClub = club; }, conversation }),
             { createNodeMock: () => ({ open: false, showModal() { this.open = true; }, close() { this.open = false; } }) });
     });
     await settle();
@@ -142,9 +142,14 @@ test('several clubs ask which, unless the chat or the page already says', async 
     await open();
     assert.equal(chooser().props.value, '');
     assert.equal(button('Send Chips'), undefined);
+    assert.equal(world.recordClub, null);
     set(chooser(), ALONE);
     await settle();
     assert.match(text(), /Alone · Player/);
+    // The name in the header opens the record in the same club, and not once the chat is gone.
+    assert.deepEqual(world.recordClub, { viewerId: VIEWER, playerId: PEER, clubId: ALONE });
+    close();
+    assert.equal(world.recordClub, null);
     await open({ clubId: KINGS });
     assert.equal(chooser().props.value, KINGS);
     await open({ clubId: KINGS, conversation: { clubId: ALONE } });
