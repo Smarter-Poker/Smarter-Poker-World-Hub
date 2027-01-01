@@ -1,7 +1,7 @@
 import { locationProblem, publicLocationFilter } from './memberPrivacy.mjs';
-import { HOME_GAME_DIRECTORY_MAX_ROWS, fetchAllHomeGameDirectoryRows, markHomeGameDirectoryUnavailable } from './geoDirectoryServer.mjs';
+import { HOME_GAME_DIRECTORY_MAX_ROWS, fetchAllHomeGameDirectoryRows, fetchHomeGameGroupsInChunks, markHomeGameDirectoryUnavailable, publicGameTowns } from './geoDirectoryServer.mjs';
 import { gameStart, nextGame } from './playerSchedule.mjs';
-import { isGroupPubliclyVisible } from './locationUtils.js';
+import { US_STATES_BY_CODE, cityTitleToSlug, isGroupPubliclyVisible } from './locationUtils.js';
 import { homeListingHidden } from './publicVenueProjection.mjs';
 
 export { publicLocationFilter };
@@ -144,4 +144,26 @@ export async function publishedHomeSchedule(db,slug,now=Date.now()) {
       default_game_type:group.default_game_type,default_stakes:group.default_stakes},
     events,
   });
+}
+
+/**
+ * Does /hub/home-games/in/<state>/<town> answer? It is a 404 for a town with nothing listed, so a page
+ * that is not itself the listing asks before it links there. The same two sources the town page reads:
+ * listed rooms and reachable public games. Throws when it cannot tell.
+ */
+export async function homeGameTownListed(db, state, city, now = new Date()) {
+  const code = String(state || '').trim().toUpperCase();
+  const slug = cityTitleToSlug(city);
+  if (!US_STATES_BY_CODE[code] || !slug) return false;
+  const here = (name) => cityTitleToSlug(name) === slug;
+  if ((await publicGameTowns(db, [code], now)).some((town) => here(town.city))) return true;
+  const pages = await fetchAllHomeGameDirectoryRows((from, to) => db.from('social_pages')
+    .select('id, location_city, linked_entity_id').eq('page_type', 'home_game').eq('is_public', true)
+    .not('slug', 'is', null).eq('location_state', code).order('id', { ascending: true }).range(from, to));
+  if (pages.error || !pages.complete) throw pages.error || Error('Home Game Towns Unavailable');
+  const groups = await fetchHomeGameGroupsInChunks(
+    pages.rows.filter((page) => here(page.location_city)).map((page) => page.linked_entity_id),
+    (ids) => db.from('commander_home_groups').select('id, is_active, is_private, inactivity_hidden_sent_at').in('id', ids));
+  if (groups.error || !groups.complete) throw groups.error || Error('Home Game Towns Unavailable');
+  return groups.rows.some(isGroupPubliclyVisible);
 }

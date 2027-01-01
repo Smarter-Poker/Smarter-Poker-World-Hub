@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { homeGameTownListed } from '../src/lib/home-games/geoDirectoryServer.mjs';
+import { homeGameTownListed } from '../src/lib/home-games/publicScheduleServer.mjs';
 import { cityTitleToSlug, stateCodeToSlug } from '../src/lib/home-games/locationUtils.js';
 
 const at = (path) => new URL('../' + path, import.meta.url);

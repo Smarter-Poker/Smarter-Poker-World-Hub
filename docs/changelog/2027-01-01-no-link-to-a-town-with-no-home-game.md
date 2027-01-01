@@ -9,7 +9,7 @@ wrote `/hub/home-games/in/null` for a room outside the United States.
 The sitemap had the same gap in one case: it took the town from a club page that holds a home game group, and the
 town page lists `home_game` rooms only.
 
-**Fix.** `homeGameTownListed` reads the same two sources as the town page (listed rooms and public games). The room's
+**Fix.** `homeGameTownListed` (`publicScheduleServer.mjs`) reads the same two sources as the town page (listed rooms and public games). The room's
 API answers `city_listed`, and the page links the town only on a yes. A lookup that fails means no link, and the page
 still opens. Both sitemap builders take places from `home_game` rows only.
 

@@ -18,11 +18,10 @@ import { homeListingHidden } from '../../../../src/lib/home-games/publicVenuePro
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable, publicLocationFilter } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
+import { homeGameTownListed, publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable, publicLocationFilter } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
 import { gamesAhead } from '../../../../src/lib/home-games/playerSchedule.mjs';
 import { publicProfileSettings, publicRatingSummary } from '../../../../src/lib/home-games/publicProfile.mjs';
 import { withHostReliability } from '../../../../src/lib/home-games/hostReliability.mjs';
-import { homeGameTownListed } from '../../../../src/lib/home-games/geoDirectoryServer.mjs';
 import { jitterCoord } from '../../../../src/lib/home-games/geoPrivacy.js';
 
 const LISTING_CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless/i;
