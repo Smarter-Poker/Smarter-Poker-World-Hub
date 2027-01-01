@@ -593,12 +593,13 @@ body.world-poker-near-me .pnm-lobby-page #pnm-lobby-main {
 body.world-poker-near-me .pnm-shortcuts a {padding:2px;gap:2px;font-size:clamp(13px,3.6vw,18px)}
 .pnm-shortcuts .pnm-art {width:clamp(24px,8vw,40px)}
 body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore {gap:4px;padding-inline:8px}
-/* The class is named twice to outrank the site's 16px phone rule for buttons: Search and
-   Explore are buttons, so they stood larger than the three links beside them. */
-body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore.pnm-explore > :is(a,button) {
+body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button) {
   flex:1 1 0;padding:2px;gap:3px;min-height:52px;font:700 clamp(13px,3.65vw,18px)/1.2 var(--pnm-type);
 }
 .pnm-explore > :is(a,button) .pnm-art {width:clamp(23px,7vw,38px)}
+/* Search and Explore are buttons, and the site's 16px phone rule for buttons outranks the
+   size above, so they stood larger than the three links beside them. */
+nav.pnm-explore.pnm-explore.pnm-explore > button {font-size:clamp(13px,3.65vw,18px)}
 @media(max-width:480px) {
   body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button) {flex-direction:column;gap:0}
 }
