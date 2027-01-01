@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { removePlayerPhotos } from '../../src/lib/poker-near-me/venuePhotos.mjs';
 import { declineFriendship } from '../../src/lib/friends/declineFriendship.mjs';
 import { AUTH_ORIGIN, mintVipMenuQaSession } from './vip-menu-qa-identity.mjs';
 import { mintHomeGamesQaSession } from './home-games-qa-identity.mjs';
@@ -40,6 +41,10 @@ export async function clearBetween(admin, a, b) {
   ok(await admin.from('social_follows').delete().or(both('follower_id', 'following_id', a, b)), 'social_follows');
   ok(await admin.from('user_reports').delete().eq('reporter_id', a).eq('reported_user_id', b), 'user_reports');
 }
+
+// One grey dot, a whole PNG.
+const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const PHOTO_ROOM = 2893;
 
 /** `first` and `second` are { id, token, db }: db is a client that holds only that player's session. */
 export function playerActions({ first, second, fetchImpl = fetch }) {
@@ -123,6 +128,19 @@ export function playerActions({ first, second, fetchImpl = fetch }) {
       } finally { await ask(`${api}=${event.id}`, { method: 'DELETE' }); }
       assert.ok(!(await ask(api)).reminders.includes(event.id), 'the reminder is still there');
     }],
+    // A photo of a room is kept, waits for the owner, and is shown to nobody. The
+    // run removes it afterwards with its file (removePlayerPhotos).
+    ['Add A Room Photo That Nobody Sees Yet', async () => {
+      const api = `${SITE}/api/poker/venue-photos`;
+      const form = new FormData();
+      form.append('venue_id', String(PHOTO_ROOM)); form.append('photo', new Blob([DOT], { type: 'image/png' }), 'room.png');
+      const sent = await fetchImpl(api, { method: 'POST', headers: { Authorization: `Bearer ${first.token}` }, body: form });
+      const saved = await sent.json().catch(() => ({}));
+      assert.equal(sent.status, 201, `the photo answered HTTP ${sent.status} ${saved.error || ''}`);
+      const seen = await (await fetchImpl(`${api}?venue_id=${PHOTO_ROOM}&check=${saved.id}`)).json();
+      assert.equal(seen.success, true, 'the room photos could not be read');
+      assert.ok(saved.id && !seen.photos.some((photo) => photo.id === saved.id), 'a photo nobody approved is shown');
+    }],
   ];
 }
 
@@ -157,9 +175,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const first = await player((client) => mintVipMenuQaSession({ admin, anon: client }));
   const second = await player((client) => mintHomeGamesQaSession({ admin, anon: client, role: 'player' }));
   await clearBetween(admin, first.id, second.id);
+  await removePlayerPhotos(admin, first.id);
   let report;
   try { report = await runSteps(playerActions({ first, second })); } finally {
     await clearBetween(admin, first.id, second.id);
+    await removePlayerPhotos(admin, first.id);
     for (const { db } of [first, second]) await db.auth.signOut({ scope: 'local' }).catch(() => {});
   }
   fs.mkdirSync(path.dirname(out), { recursive: true });

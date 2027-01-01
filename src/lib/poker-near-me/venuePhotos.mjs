@@ -5,7 +5,8 @@ export const PHOTO_BUCKET = 'social-media';
 export const PHOTO_TYPES = Object.freeze(['image/jpeg', 'image/png', 'image/webp']);
 export const PHOTO_MAX_BYTES = 4 * 1024 * 1024;
 // Sized for one signed-in player showing the room he is in; the owner looks at each.
-export const PHOTOS_A_DAY = 6;
+// The four-hourly live check adds one as a test player each time.
+export const PHOTOS_A_DAY = 12;
 export const PHOTOS_SHOWN = 12;
 const isId = (value) => typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 
