@@ -95,6 +95,7 @@ import { useActiveIdentity } from '../../src/contexts/ActiveIdentityContext';
 // BottomNavBar intentionally removed from messenger — input area was blocked
 
 import ClubArenaWorkspace from '../../src/components/messenger/ClubArenaWorkspace';
+import ClubPicture from '../../src/components/ui/ClubPicture';
 import { requestPushNudge } from '../../src/lib/push/enrollment-nudge.mjs';
 const NoticeBoard = dynamic(() => import('../../src/components/messenger/NoticeBoard'), { ssr: false });
 const InvoicesFolder = dynamic(() => import('../../src/components/messenger/InvoicesFolder'), { ssr: false });
@@ -4945,11 +4946,11 @@ function MessengerPage() {
                                     }}>
                                         <div style={{
                                             width: 20, height: 20, borderRadius: '50%', flexShrink: 0,
-                                            background: clubPage.avatar_url ? `url(${clubPage.avatar_url}) center/cover` : '#1877F2',
+                                            background: '#1877F2',
                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                             color: 'white', fontSize: 9, fontWeight: 700
                                         }}>
-                                            {!clubPage.avatar_url && <span>{clubPage.name?.[0] || 'C'}</span>}
+                                            <ClubPicture src={clubPage.avatar_url} name={clubPage.name} />
                                         </div>
                                         <span style={{ fontWeight: 600 }}>{`Messaging As ${clubPage.name}`}</span>
                                     </div>

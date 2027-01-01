@@ -27,7 +27,7 @@ test('rendered board hydrates socket events, removes pins/tombstones and isolate
   const snapshot=records;
   if(wait)await new Promise(resolve=>{pending=resolve;});
   return {status:allow?200:403,ok:allow,json:async()=>allow?{success:true,entries:snapshot,pinned:snapshot.filter(r=>r.is_pinned),canManage:manage,hasMore:false,cursor:null}:{success:false,error:'Active Club Membership Required'}};
- }}),'../../lib/broadcastSync':synthetic({listenBroadcast:()=>()=>{},BROADCAST_TAB_ID:'test-tab'}),'../../lib/clubNoticeBoard.mjs':synthetic(board),'../../lib/requestPace/pacedRouteBudget.mjs':synthetic(pacedRouteBudget), '../../hooks/usePresence':synthetic({usePresence:()=>new Set(['u1'])}),'./CashoutRequestActions':synthetic({default:()=>null})};
+ }}),'../../lib/broadcastSync':synthetic({listenBroadcast:()=>()=>{},BROADCAST_TAB_ID:'test-tab'}),'../../lib/clubNoticeBoard.mjs':synthetic(board),'../../lib/requestPace/pacedRouteBudget.mjs':synthetic(pacedRouteBudget), '../../hooks/usePresence':synthetic({usePresence:()=>new Set(['u1'])}),'../ui/ClubPicture':synthetic({default:()=>null}),'./CashoutRequestActions':synthetic({default:()=>null})};
  const source=transformSync(readFileSync('src/components/messenger/NoticeBoard.jsx','utf8'),{loader:'jsx',format:'esm'}).code;
  const module=new vm.SourceTextModule(source,{context});await module.link(name=>modules[name]);await module.evaluate();
  const scrollBox={scrollTop:0,scrollHeight:1000,clientHeight:100,getBoundingClientRect:()=>({top:0}),querySelectorAll:()=>[]};
@@ -145,7 +145,7 @@ test('Telegram-style Notice Board renders member counts, role badges, pinned clu
   }}),
   '../../lib/broadcastSync':synthetic({listenBroadcast:()=>()=>{},BROADCAST_TAB_ID:'test-tab'}),
   '../../lib/clubNoticeBoard.mjs':synthetic(board),'../../lib/requestPace/pacedRouteBudget.mjs':synthetic(pacedRouteBudget),
-  '../../hooks/usePresence':synthetic({usePresence:()=>new Set(['u1'])}),'./CashoutRequestActions':synthetic({default:()=>null}),
+  '../../hooks/usePresence':synthetic({usePresence:()=>new Set(['u1'])}),'../ui/ClubPicture':synthetic({default:()=>null}),'./CashoutRequestActions':synthetic({default:()=>null}),
  };
  const source=transformSync(readFileSync('src/components/messenger/NoticeBoard.jsx','utf8'),{loader:'jsx',format:'esm'}).code;
  const mod=new vm.SourceTextModule(source,{context});await mod.link(name=>modules[name]);await mod.evaluate();

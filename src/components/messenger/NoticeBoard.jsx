@@ -23,6 +23,7 @@ import {
     formatMemberSummary,
 } from '../../lib/clubNoticeBoard.mjs';
 import { usePresence } from '../../hooks/usePresence';
+import ClubPicture from '../ui/ClubPicture';
 import { NOTICE_BOARD_REFRESH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 function compressImageIfSupported(file) {
@@ -2098,9 +2099,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                             fontSize: 13,
                         }}
                     >
-                        {club.avatar_url
-                            ? <img src={club.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            : initialsOf(club.name)}
+                        <ClubPicture src={club.avatar_url} name={club.name} initial={initialsOf(club.name)} />
                     </div>
                     <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
