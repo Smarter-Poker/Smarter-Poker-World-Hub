@@ -701,3 +701,27 @@ Messenger is exactly one short screen tall. The document is now at least as tall
 the screen. Focus zoom, the reason for the old viewport, is stopped by 16px boxes.
 
 Guard: `every-hub-page-fills-the-iphone-screen.law.test.mjs`.
+
+## 2027-01-01 · Send Chips and Claim Back worked for one club
+
+**What people saw.** Owners and agents of every club but KINGS CLUB had no chip buttons in a chat.
+
+**Cause.** `messengerChipTransfer.mjs` held KINGS CLUB's id, and the bar was drawn from `kingsManager`, a flag
+the inbox route sets for that club's managers. The cashier's own doors never had that limit. It got in because the
+feature was asked for by one club and the id was the shortest way to build it.
+
+**Fix.** `fn_messenger_chip_clubs` (Club Arena migration 20270101163320) names the open clubs in which the sender may
+send chips to this person. One is used and named; of several the sender chooses, unless the chat or the open club says
+which. The form opens on the wallet that holds the chips, agents take back their own ten-minute sends, a refusal says
+why, and the Cashier's three-minute duplicate question is asked here too, which this copy never did. `kingsManager`
+still decides only the link on a player's name.
+
+**Also fixed.** A send the server refused and closed kept its saved request, so the same amount to the same player was
+refused again for good, even after the cause was gone. The saved request is now dropped when the server says it is
+closed. Unknown outcomes keep theirs. Club Arena's copy already did this.
+
+**Keep together.** `messengerChipClubs.mjs`, `messengerChipTransfer.mjs` and the two transfer notes match Club Arena's
+dock, because both apps share the saved requests in the browser.
+
+Guard: `messenger-chips-in-every-club.test.mjs` presses the buttons. Club Arena proves the doors on production's own
+function bodies in `messengerChipsInEveryClub.pg.test.ts`.

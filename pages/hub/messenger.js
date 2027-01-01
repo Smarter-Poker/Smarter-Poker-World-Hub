@@ -4345,7 +4345,7 @@ function MessengerPage() {
                                     </div>
                                 </div >
 
-                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} account={account} />
+                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} clubId={workspaceSelection.clubId} />
 
                                 {/* Message Search Bar */}
                                 {
