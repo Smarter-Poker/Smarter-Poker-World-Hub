@@ -53,6 +53,10 @@
       "kind": "twin-event",
       "via": "scripts/scrape_tours_fast.py calls resolve_scraper_alerts in scripts/operational_alerts.py to post :resolved twins after a healthy run"
     },
+    "tournament-schedule-daemon": {
+      "kind": "twin-event",
+      "via": "scripts/tournament-schedule-daemon.py calls resolve_scraper_alerts in scripts/operational_alerts.py to post :resolved twins after a clean full cycle"
+    },
     "worldhub.auth-anomaly": {
       "kind": "point-in-time",
       "via": "Hourly security anomaly burst (2FA failure spike, Sign Out Everywhere burst, multi-account device login); reviewed per incident in operational_alert_events"
