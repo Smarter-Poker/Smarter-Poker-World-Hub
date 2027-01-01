@@ -4,6 +4,8 @@ import { stateCode } from './adFacts.mjs';
 import { collectHomeGames } from './collector.mjs';
 import { checkedSource, DISALLOWED } from './collectorSource.mjs';
 import { listingTextProblem } from './listingText.mjs';
+import { organizerLogo } from './organizerLogos.mjs';
+import { milesToTown, statesWithin } from './townPoints.mjs';
 
 export const isId = (value) =>
   typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -208,7 +210,7 @@ export async function refreshSource(db, source, run) {
 }
 
 export function publicFilters(input) {
-  const { id, city, state, day, offset = '0', limit = '20' } = input;
+  const { id, city, state, day, all, lat, lng, radius, offset = '0', limit = '20' } = input;
   if (id !== undefined && !isId(id)) return null;
   if (
     ![city, state].every((v) => v === undefined || (typeof v === 'string' && (!v || area.test(v))))
@@ -222,40 +224,76 @@ export function publicFilters(input) {
   )
     return null;
   if (day !== undefined && !/^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/.test(day)) return null;
-  return { id, city, state, day, offset: +offset, limit: +limit };
+  if (all !== undefined && all !== '1') return null;
+  const point = [lat, lng, radius].map((v) => (v === undefined ? null : typeof v === 'string' && /^-?\d{1,3}(?:\.\d{1,6})?$/.test(v) ? +v : NaN));
+  if (point.some(Number.isNaN) || (point[0] === null) !== (point[1] === null) || Math.abs(point[0]) > 90 || Math.abs(point[1]) > 180
+    || (point[2] !== null && (point[0] === null || point[2] < 1 || point[2] > 500))) return null;
+  return { id, city, state, day, all: all === '1', offset: +offset, limit: +limit,
+    ...(point[0] !== null && { from: { lat: point[0], lng: point[1] }, radius: point[2] }) };
 }
 
+const PAGE = 1000;
+/**
+ * Published games, the ones a player can reach by phone or email unless `all` is asked for.
+ * With a place to measure from, the nearest town comes first.
+ */
 export async function publicImports(db, filters, now = new Date()) {
-  const { id, city, state, day, offset, limit } = filters;
+  const { id, city, state, day, all, from, radius, offset, limit } = filters;
   const fields = 'id,name,city,state,country,game_type,stakes,frequency,starts_at,last_seen_at';
-  let q = db
-    .from('pnm_game_imports')
-    .select(fields + ',pnm_game_sources!inner(enabled),pnm_game_contacts(organizer,kind,phone,contact_url)')
-    .eq('status', 'published')
-    .eq('pnm_game_sources.enabled', true)
-    .gt('expires_at', now.toISOString());
-  if (id) q = q.eq('id', id);
-  if (city) q = q.ilike('city', city);
-  if (state) q = q.ilike('state', state);
-  // A found game's night is the last part of its name: "..., 2nd Friday 7:00 PM".
-  if (day) q = q.ilike('name', `%, %${day}%`);
-  const { data, error } = await q
-    .order('state')
-    .order('city')
-    .order('name')
-    .order('id')
-    .range(offset, offset + limit);
-  if (error) throw error;
+  const reachable = !all && !id;
+  const read = (first, last) => {
+    let q = db
+      .from('pnm_game_imports')
+      .select(`${fields},pnm_game_sources!inner(enabled),pnm_game_contacts${reachable ? '!inner' : ''}(organizer,kind,phone,email,contact_url)`, { count: 'exact' })
+      .eq('status', 'published')
+      .eq('pnm_game_sources.enabled', true)
+      .gt('expires_at', now.toISOString());
+    if (reachable) q = q.or('phone.not.is.null,email.not.is.null', { referencedTable: 'pnm_game_contacts' });
+    if (id) q = q.eq('id', id);
+    if (city) q = q.ilike('city', city);
+    if (state) q = q.ilike('state', state);
+    // in-list: bounded by the fifty states
+    else if (from && radius) q = q.in('state', statesWithin(from, radius));
+    // A found game's night is the last part of its name: "..., 2nd Friday 7:00 PM".
+    if (day) q = q.ilike('name', `%, %${day}%`);
+    return q.order('state').order('city').order('name').order('id').range(first, last);
+  };
+  let rows = [];
+  let total = null;
+  let page;
+  if (from) {
+    for (let start = 0; !page || page.length === PAGE; start += PAGE) {
+      const { data, error } = await read(start, start + PAGE - 1);
+      if (error) throw error;
+      page = data;
+      rows.push(...page.map((row) => ({ ...row, miles: milesToTown(from, row.city, row.state) })));
+    }
+    if (radius) rows = rows.filter((row) => row.miles !== null && row.miles <= radius);
+    // The database's own order settles two games in one town.
+    rows.sort((a, b) => (a.miles ?? Infinity) - (b.miles ?? Infinity) || 0);
+    total = rows.length;
+    rows = rows.slice(offset, offset + limit + 1);
+  } else {
+    const { data, error, count } = await read(offset, offset + limit);
+    if (error) throw error;
+    rows = data;
+    if (Number.isInteger(count)) total = count;
+  }
   return {
-    listings: data
+    listings: rows
       .slice(0, limit)
       .map((row) => {
-        // The organizer's email stays with staff. Players get the published phone and page.
         const contact = [row.pnm_game_contacts].flat()[0];
+        const logo = contact && organizerLogo(contact.organizer);
+        // Players get the published phone. An organization with no phone is reached at the
+        // address it publishes. A private host's page is all anybody is given.
+        const email = contact && !contact.phone && contact.kind !== 'home_group' ? contact.email : null;
         return { ...Object.fromEntries(fields.split(',').map((k) => [k, row[k]])),
-          ...(contact && { contact: { organizer: contact.organizer, kind: contact.kind, phone: contact.phone, url: contact.contact_url } }) };
+          ...(from && { miles: row.miles }),
+          ...(contact && { contact: { organizer: contact.organizer, kind: contact.kind, phone: contact.phone, url: contact.contact_url, ...(email && { email }), ...(logo && { logo }) } }) };
       }),
-    hasMore: data.length > limit,
+    hasMore: rows.length > limit,
+    ...(total !== null && { total }),
   };
 }
 

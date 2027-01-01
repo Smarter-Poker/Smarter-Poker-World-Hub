@@ -1517,6 +1517,23 @@ test('unclaimed directory is available from both discovery surfaces with indepen
   } finally { await view.close(); }
 });
 
+test('the public directory opens on the games a player can reach, nearest first, with the contact and logo', async () => {
+  const row = { ...importedRow, miles: 12, contact: { organizer: 'Free Poker Network', kind: 'bar_league', phone: null, email: 'info@league.example', url: 'https://league.example/', logo: '/images/home-games/logos/free-poker-network.webp' } };
+  const { env, ui } = importedFixture(() => ({ status: 200, body: { success: true, listings: [row], hasMore: true, total: 459 } }));
+  const view = await mountImported(ui.default, { near: { lat: 41.8781, lng: -87.6298 }, startOpen: true }, env);
+  try {
+    assert.equal(env.requests[0].url, '/api/public/home-games/imported?limit=20&offset=0&lat=41.88&lng=-87.63', 'never an exact position');
+    assert.match(view.text(), /459 Games With A Phone Or Email · Page 1 Of 23/);
+    assert.match(view.text(), /Nearest First/); assert.match(view.text(), /12 Mi/);
+    assert.ok(view.root.findAllByType('a').some((a) => a.props.href === 'mailto:info@league.example'));
+    await view.do(() => view.root.findByProps({ type: 'checkbox' }).props.onChange({ target: { checked: true } }));
+    await view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+    assert.match(env.requests.at(-1).url, /&all=1&/);
+  } finally { await view.close(); }
+  assert.match(read('src/components/poker-near-me/lobby/LobbyOverlay.jsx'), /<NearbyPokerNights center=\{center\} radius=\{radius\}/);
+  assert.match(read('src/components/poker-near-me/lobby/PodHomeGames.jsx'), /<ImportedHomeGames [^>]*startOpen/);
+});
+
 test('unclaimed page rejects wrong IDs and stale answers, hides revoked rows, and returns signed-out visitors to the same listing', async () => {
   const { env, ui } = importedFixture(() => externalAnswer(), null);
   const page = loadImported('pages/hub/home-games/imported/[id].js', env, {
