@@ -68,8 +68,8 @@ export default function VenuePhotos({ venueId, venueName }) {
       <p role="status" className={note ? (note.bad ? styles.bad : styles.good) : styles.none}>{note?.text}</p>
       {open && (
         <div className={styles.viewer} role="dialog" aria-modal="true" aria-label="Room Photo" onClick={() => setOpen(null)}>
-          <img src={open.url} alt={`${venueName || 'Poker Room'}, Photo From A Player`} />
           <button ref={closer} type="button" aria-label="Close Photo" onClick={() => setOpen(null)}>{'×'}</button>
+          <img src={open.url} alt={`${venueName || 'Poker Room'}, Photo From A Player`} />
         </div>
       )}
     </section>
