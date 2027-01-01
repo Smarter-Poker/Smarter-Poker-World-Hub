@@ -80,3 +80,24 @@ export function captureInboundPnmReferral({ surface = 'venue_detail', venueId = 
     return false;
   }
 }
+
+/** Fewer than this says more about a new counter than about the room, so it is not shown. */
+export const VENUE_VIEWS_SHOWN_FROM = 20;
+/**
+ * Counts this room page once per browser tab and answers how often it was opened in the
+ * last 30 days. null when it was counted already, cannot be read, or is too small to show.
+ */
+export async function countVenueView(venueId) {
+  const id = Number(venueId);
+  if (typeof window === 'undefined' || !Number.isInteger(id) || id < 1) return null;
+  const key = `pnm-viewed-${id}`;
+  try {
+    const before = window.sessionStorage.getItem(key);
+    if (before !== null) return Number(before) >= VENUE_VIEWS_SHOWN_FROM ? Number(before) : null;
+    const response = await fetch('/api/poker/search-telemetry', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_type: 'venue_view', surface: 'venue_detail', venue_id: id }) });
+    const { views } = response.ok ? await response.json() : {};
+    window.sessionStorage.setItem(key, String(Number.isInteger(views) ? views : 0));
+    return Number.isInteger(views) && views >= VENUE_VIEWS_SHOWN_FROM ? views : null;
+  } catch { return null; }
+}
