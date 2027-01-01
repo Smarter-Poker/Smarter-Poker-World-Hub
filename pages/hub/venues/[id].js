@@ -672,6 +672,9 @@ const PUBLIC_VENUE_FIELDS = [
   'games_offered', 'stakes_cash', 'poker_tables',
   'follower_count', 'social_links', 'timezone',
   'last_scraped', 'last_scraped_at',
+  // What "Open For Poker" is decided from (roomProof). Left out, a checked room
+  // was drawn as not confirmed until the browser had asked again.
+  'last_verified_at', 'website_health_status',
 ];
 
 function pickPublicVenueFields(row) {
@@ -2544,7 +2547,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             .then(function(j) { if (j.success) setPopularHours({ hours: j.hours || [], maxCount: j.maxCount || 1, peakHour: j.peakHour || '' }); })
             .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
         }, 500);
-        setTimeout(function () { setCheckinConfirm(false); }, 8000);
+        setTimeout(function () { setCheckinConfirm(false); }, 20000);
       } else {
         throw new Error(json.error || 'Check-in failed');
       }
@@ -4679,6 +4682,18 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     Checked In! Others Can See You&apos;Re Here.
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <button
+                      type="button"
+                      data-review-after-checkin
+                      onClick={function () { setReviewOpenRequest(function (n) { return n + 1; }); openQuietSection('reviews-section'); }}
+                      style={{
+                        background: 'rgba(0,212,255,0.15)', border: '1px solid rgba(0,212,255,0.3)',
+                        borderRadius: 0, padding: '6px 10px', color: '#00D4FF',
+                        fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Rate This Room
+                    </button>
                     <Link
                       href={`/hub/bankroll-manager?view=log-session&category=cash${venue?.id ? `&venue_id=${encodeURIComponent(String(venue.id))}` : ''}&venue_name=${encodeURIComponent(venue?.name || '')}`}
                       style={{

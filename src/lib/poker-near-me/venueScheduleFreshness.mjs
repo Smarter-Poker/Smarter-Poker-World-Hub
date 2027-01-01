@@ -95,6 +95,7 @@ export function roomProof(venue, nowMs = Date.now()) {
   const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' });
   const past = (iso) => { const ms = Date.parse(iso || ''); return ms > 0 && ms <= nowMs + 86400000 ? ms : null; };
   if (venue?.is_claimed === true || venue?.commander_enabled === true) return { confirmed: true, label: 'Kept Up To Date By The Room' };
+  if (venue?.website_health_status === 'permanently_closed') return { confirmed: false, label: 'Its Website Mentions A Closing. Call Before You Go.' };
   const read = venue?.schedule_freshness?.status === 'current' ? past(venue.schedule_freshness.verified_at) : null;
   const checked = past(venue?.last_verified_at);
   if (read && nowMs - read <= PROOF_DAYS * 86400000 && read >= (checked || 0)) return { confirmed: true, label: `Schedule Read ${day(read)}` };
