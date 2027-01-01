@@ -276,7 +276,9 @@ export function getCrowdLevel(venue, checkinCount = 0) {
     if (score >= 80) return { score, label: 'Packed', color: '#ef4444' };
     if (score >= 60) return { score, label: 'Busy', color: '#9fd8ff' };
     if (score >= 35) return { score, label: 'Active', color: '#7dd3fc' };
-    if (score >= 10) return { score, label: 'Quiet', color: '#ffffff' };
+    // A table, a waiting player or a check-in means the room is not empty, however large it is.
+    const someoneThere = venue?.live_data?.tables_running > 0 || venue?.live_data?.players_waiting > 0 || checkinCount > 0;
+    if (score >= 10 || someoneThere) return { score, label: 'Quiet', color: '#ffffff' };
     return { score, label: 'Empty', color: '#6b7280' };
 }
 

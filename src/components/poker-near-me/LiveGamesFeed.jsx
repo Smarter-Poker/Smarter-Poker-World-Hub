@@ -1392,6 +1392,18 @@ function LiveGamesFeed({
                                 </button>
                             </div>
 
+                            {/* In the page with its name on it: as a floating icon it sat on top of other buttons. */}
+                            {user && (
+                                <button
+                                    type="button"
+                                    className="pnm-console-cta"
+                                    style={{ width: '100%', marginBottom: 12 }}
+                                    onClick={() => { setReportVenue(null); setReportModalOpen(true); }}
+                                >
+                                    Report A Live Game
+                                </button>
+                            )}
+
                             {/* Color Coded Map Legend for Venues */}
                             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16, padding: '0 4px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ffffff', boxShadow: '0 0 6px rgba(255,255,255,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Casino</span></div>
@@ -1497,33 +1509,6 @@ function LiveGamesFeed({
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
                     Game Reported At {reportSuccess}
                 </div>
-            )}
-
-            {/* ─── FLOATING REPORT BUTTON ─── */}
-            {user && !reportModalOpen && (
-                <button
-                    onClick={() => { setReportVenue(null); setReportModalOpen(true); }}
-                    type="button"
-                    aria-label="Report A Live Game"
-                    className="sp-icon-btn"
-                    style={{ '--sp-btn-size': '52px',
-                        // Above the app footer (mobile standard: never hardcode 56).
-                        position: 'fixed', bottom: 'calc(var(--sp-bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 16px)', right: 16, zIndex: 900,
-                        width: 52, height: 52, borderRadius: '50%',
-                        background: 'linear-gradient(135deg, #ffffff, #cbd5e1)',
-                        border: '2px solid rgba(255,255,255,0.2)',
-                        boxShadow: '0 6px 24px rgba(255,255,255,0.5)',
-                        color: '#000', cursor: 'pointer',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        transition: 'transform 0.2s, box-shadow 0.2s',
-                    }}
-                    title="Report A Live Game"
-                >
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                        <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                    </svg>
-                </button>
             )}
 
             {/* ─── SCOPED CSS ─── */}

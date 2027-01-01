@@ -641,3 +641,47 @@ test('the events page on a phone has one filter box, and no button against the e
   });
   expect(found).toEqual({ boxes: [], edge: [] });
 });
+
+test('the daily list shows a lone tournament once, and the week on one row', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const only = { ...TOURNAMENTS[0], start_time: '23:59' };
+  await page.route('**/api/poker/daily-tournaments?*', (route) => route.fulfill({ json: { success: true, meta: { degraded: false }, day: only.day_of_week, tournaments: [only], data: [only] } }));
+  await page.goto('/hub/poker-near-me/daily-tournaments', { waitUntil: 'load' });
+  const days = page.locator('.day-selector .day-btn');
+  await expect(days.first()).toBeVisible({ timeout: 30_000 });
+  expect(await days.evaluateAll((all) => ({
+    rows: new Set(all.map((day) => Math.round(day.getBoundingClientRect().top))).size,
+    cut: all.filter((day) => day.scrollWidth > day.clientWidth + 1).map((day) => day.textContent),
+  }))).toEqual({ rows: 1, cut: [] });
+  await page.goto('/hub/daily-tournaments', { waitUntil: 'load' });
+  await expect(page.locator('.tournament-card').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.tournament-card')).toHaveCount(1);
+  await expect(page.getByTestId('pnm-next-starting-banner')).toHaveCount(0);
+});
+
+test('reporting a live game is a named button in the page, not an icon over other buttons', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, true);
+  await page.goto('/hub/poker-near-me/live-games', { waitUntil: 'load' });
+  const report = page.getByRole('button', { name: 'Report A Live Game', exact: true });
+  await expect(report).toHaveCount(1, { timeout: 30_000 });
+  expect(await report.evaluate((el) => getComputedStyle(el).position)).not.toBe('fixed');
+  await report.click();
+  await expect(page.locator('.rgm-scrim')).toBeVisible();
+});
+
+test('long posted hours wrap inside the room card', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/poker-near-me/venues', { waitUntil: 'load' });
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => {
+    const card = Object.assign(document.createElement('div'), { className: 'pnm-console-card' });
+    card.style.width = '320px';
+    card.innerHTML = '<div class="pnm-console-card__status-line"><span class="vc3-hours-compact">First Tournaments Fri/Sat 2pm, Sun Noon (Confirm Host And Date) And Most Evenings</span></div>';
+    document.querySelector('main')!.append(card);
+    const hours = card.querySelector('.vc3-hours-compact')!.getBoundingClientRect();
+    return { inside: hours.right <= card.getBoundingClientRect().right, lines: hours.height > 20 };
+  })).toEqual({ inside: true, lines: true });
+});

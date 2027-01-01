@@ -375,6 +375,12 @@ body.world-poker-near-me :is(.load-more-btn, .pnm-empty-state button, .empty-sta
     font-size: 11px !important;
   }
 
+  /* The week is one row, so no day is left alone underneath the others. */
+  body.world-poker-near-me .day-selector .day-btn {
+    width: calc((100% - 24px) / 7);
+    padding-inline: 0 !important;
+  }
+
   body.world-poker-near-me .daily-filter-input,
   body.world-poker-near-me :is(.pnm-filter-select, .sort-select) {
     width: calc(50% - 12px);
