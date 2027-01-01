@@ -721,7 +721,8 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
   const [copiedTxId, setCopiedTxId] = useState(null);
   // ── H7: Transfer state ──
   const [showTransfer, setShowTransfer] = useState(false);
-  const [transferFriends, setTransferFriends] = useState([]);
+  const [transferFriends, setTransferFriends] = useState(null); // null until read
+  const friendsRequestedRef = useRef(false);
   const [transferLoading, setTransferLoading] = useState(false);
   const [transferRecipient, setTransferRecipient] = useState(null);
   const [transferAmount, setTransferAmount] = useState('');
@@ -1211,8 +1212,13 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
     touchStartY.current = 0;
   }, []);
 
-  // ── H7: Fetch friends list when transfer panel opens ──
+  // H7: the friends are read when something is typed in the search bar, never
+  // when the Send panel opens (owner, 2027-01-01). Once per opening; a failed
+  // read is asked again on the next letter.
   const fetchFriends = useCallback(async () => {
+    if (friendsRequestedRef.current) return;
+    friendsRequestedRef.current = true;
+    let loaded = false;
     setFriendsLoading(true);
     try {
       const session = getSession();
@@ -1223,12 +1229,14 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
       if (res.ok) {
         const data = await res.json();
         setTransferFriends(data.data?.friends || []);
+        loaded = true;
       }
     } catch (_) {
       console.warn('[App] Handled exception:', _?.message || _);
     } finally {
       // ── BUG-FIX: Always clear loading state, even on early returns ──
       setFriendsLoading(false);
+      if (!loaded) friendsRequestedRef.current = false;
     }
   }, [getSession]);
 
@@ -1844,7 +1852,8 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                 aria-expanded={showTransfer}
                 onClick={() => {
                   setShowTransfer((value) => !value);
-                  fetchFriends();
+                  friendsRequestedRef.current = false;
+                  setTransferFriends(null);
                 }}
               >
                 <WalletMark name="send" /> Send<span className={styles.srOnly}> Diamonds To A Friend</span>
@@ -2024,7 +2033,10 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                           data-preserve-case="true"
                           type="text"
                           value={friendSearch}
-                          onChange={(e) => setFriendSearch(e.target.value)}
+                          onChange={(e) => {
+                            setFriendSearch(e.target.value);
+                            if (e.target.value.trim()) fetchFriends();
+                          }}
                           autoComplete="off"
                           spellCheck={false}
                           onKeyDown={(e) => { if (e.key === 'Escape' && (friendSearch)) { e.preventDefault(); e.stopPropagation(); setFriendSearch(''); } }}
@@ -2048,7 +2060,11 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                       {friendSearch.trim().length >= 3 && (
                         <div className={styles.sendDropdown}>
                           {friendsLoading ? (
-                            <div className={styles.sendDropdownNote}>Loading Friends...</div>
+                            <div className={styles.sendDropdownNote}>Finding Friends...</div>
+                          ) : transferFriends === null ? (
+                            <div className={styles.sendDropdownNote} role="alert">
+                              Could Not Load Friends. Keep Typing To Try Again.
+                            </div>
                           ) : (
                             (() => {
                               const q = friendSearch.trim().toLowerCase();
