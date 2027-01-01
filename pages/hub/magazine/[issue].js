@@ -12,6 +12,8 @@ import {
     toInternalMagazineHref,
 } from '../../../src/components/magazine/MagazineSpreadRenderer.js';
 import {
+    magazineIssueNumberText,
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     MAGAZINE_TOC_GROUPS,
@@ -394,8 +396,7 @@ function sortReaderPages(pages) {
 
 function readerEditionLabel(manifest) {
     const vol = Math.max(1, parseInt(String(manifest?.volumeNumber ?? 1), 10) || 1);
-    const num = Math.max(1, parseInt(String(manifest?.issueNumber ?? 1), 10) || 1);
-    return `Reader Edition \u2022 Vol. ${vol}, No. ${num}`;
+    return `Reader Edition \u2022 Vol. ${vol}, ${magazineIssueLabel(manifest, 'No. ')}`;
 }
 
 function usableImageUrl(raw) {
@@ -479,7 +480,6 @@ function buildMagazineCardOgUrl(manifest, pageObj, explicitPageNumber) {
     const pageNum = Number(explicitPageNumber || pageObj?.pageNumber || 1);
     const params = new URLSearchParams();
     params.set('issue', String(manifest?.slug || manifest?.issuePeriod || '2026-11'));
-    params.set('issueNum', String(manifest?.issueNumber || 1));
     params.set('vol', String(manifest?.volumeNumber || 1));
     params.set('pages', String(manifest?.pageCount || manifest?.pages?.length || 48));
     params.set('page', String(pageNum));
@@ -549,7 +549,7 @@ function buildAudioNarrationChapters(pages, manifest) {
             startPage: 1,
             endPage: 1,
             headline: stripMagazineDashes(manifest?.coverHeadline || MAGAZINE_MASTHEAD),
-            script: `${MAGAZINE_MASTHEAD} Issue ${manifest?.issueNumber || 1}. ${stripMagazineDashes(
+            script: `${MAGAZINE_MASTHEAD} ${magazineIssueLabel(manifest, 'Issue ')}. ${stripMagazineDashes(
                 manifest?.coverHeadline || ''
             )}. ${stripMagazineDashes(manifest?.coverSubheadline || '')}`,
         },
@@ -1950,7 +1950,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
         const shareTitle = stripMagazineDashes(
             activePg?.headline
                 ? `${activePg.headline} - ${MAGAZINE_MASTHEAD} Page ${activePageNumber}`
-                : `${MAGAZINE_MASTHEAD} Issue #${manifest.issueNumber} (Page ${activePageNumber})`
+                : `${MAGAZINE_MASTHEAD} ${magazineIssueLabel(manifest)} (Page ${activePageNumber})`
         );
 
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -1972,7 +1972,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                 // Ignore clipboard permission restrictions
             }
         }
-    }, [manifest.slug, manifest.issueNumber, activePageNumber, pages]);
+    }, [manifest.slug, manifest.issuePeriod, activePageNumber, pages]);
 
     const searchMatches = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
@@ -2116,9 +2116,9 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
 
     const canonicalUrl = `${MAGAZINE_SITE_URL}/hub/magazine/${manifest.slug}`;
     const fittedBaseTitle = firstThatFits([
-        `Magazine Issue #${manifest.issueNumber} (${manifest.periodLabel})`,
-        `Poker Magazine Issue #${manifest.issueNumber}`,
-        `Magazine Issue #${manifest.issueNumber}`,
+        `Magazine ${magazineIssueLabel(manifest)} (${manifest.periodLabel})`,
+        `Poker Magazine ${magazineIssueLabel(manifest)}`,
+        `Magazine ${magazineIssueLabel(manifest)}`,
     ]);
     const pageTitle = fittedBaseTitle.includes('Smarter.Poker')
         ? fittedBaseTitle
@@ -2128,7 +2128,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
         rawPageDesc.length >= 110
             ? rawPageDesc
             : stripMagazineDashes(
-                  `${rawPageDesc}. Read The Full ${maxPageCount}-Page Smarter.Poker Magazine Issue #${manifest.issueNumber} (${manifest.periodLabel}) Featuring GTO Strategy Labs, Global POY Standings, And Kings Club 25450 Champions.`
+                  `${rawPageDesc}. Read The Full ${maxPageCount}-Page Smarter.Poker Magazine ${magazineIssueLabel(manifest)} (${manifest.periodLabel}) Featuring GTO Strategy Labs, Global POY Standings, And Kings Club 25450 Champions.`
               );
     const activePageObj = useMemo(
         () => pages.find((p) => Number(p.pageNumber) === Number(activePageNumber)) || pages[0] || null,
@@ -2165,7 +2165,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                 '@type': 'PublicationIssue',
                 '@id': `${canonicalUrl}#issue`,
                 url: canonicalUrl,
-                issueNumber: String(manifest.issueNumber),
+                issueNumber: magazineIssueNumberText(manifest),
                 name: manifest.title,
                 description: pageDesc,
                 image: coverImageUrl,
@@ -2187,7 +2187,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                     {
                         '@type': 'ListItem',
                         position: 4,
-                        name: `Issue #${manifest.issueNumber} (${manifest.periodLabel})`,
+                        name: `${magazineIssueLabel(manifest)} (${manifest.periodLabel})`,
                         item: canonicalUrl,
                     },
                 ],
@@ -2321,7 +2321,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         </Link>
                         <div>
                             <div style={{ fontSize: '14px', fontWeight: 900, color: '#ffffff' }}>
-                                {`${MAGAZINE_MASTHEAD} \u2022 Issue #${manifest.issueNumber}`}
+                                {`${MAGAZINE_MASTHEAD} \u2022 ${magazineIssueLabel(manifest)}`}
                             </div>
                             <div style={{ fontSize: '11.5px', color: '#9fb3c8' }}>
                                 {`${manifest.periodLabel} \u2022 ${currentSpread.label}`}

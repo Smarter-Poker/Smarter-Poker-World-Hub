@@ -32,6 +32,7 @@ import {
     commissionedCoverPath,
     formatChipsOnly,
     isMagazineFallbackImageUrl,
+    magazineIssueLabel,
     stripMagazineDashes,
 } from '../src/lib/magazine/magazineSchema.mjs';
 import { optimizedImageUrl } from '../src/lib/images/optimizedSrcSet.mjs';
@@ -101,9 +102,10 @@ function loadReaderHelpers() {
         'isMagazineFallbackImageUrl',
         'optimizedImageUrl',
         'commissionedCoverPath',
+        'magazineIssueLabel',
         `${block}\nreturn { ${names.join(', ')} };`
     );
-    return factory(stripMagazineDashes, formatChipsOnly, isMagazineFallbackImageUrl, optimizedImageUrl, commissionedCoverPath);
+    return factory(stripMagazineDashes, formatChipsOnly, isMagazineFallbackImageUrl, optimizedImageUrl, commissionedCoverPath, magazineIssueLabel);
 }
 
 const H = loadReaderHelpers();
@@ -398,8 +400,8 @@ test('LAW 4: reader articles follow page numbers and items keep the flipbook ord
         ['X', 'Y']
     );
 
-    assert.equal(H.readerEditionLabel({ volumeNumber: 1, issueNumber: 1 }), 'Reader Edition • Vol. 1, No. 1');
-    assert.equal(H.readerEditionLabel({ volumeNumber: 2, issueNumber: 14 }), 'Reader Edition • Vol. 2, No. 14');
+    assert.equal(H.readerEditionLabel({ volumeNumber: 1, issueNumber: 2, issuePeriod: '2026-12' }), 'Reader Edition • Vol. 1, No. 1');
+    assert.equal(H.readerEditionLabel({ volumeNumber: 2, issueNumber: 14, issuePeriod: '2027-12' }), 'Reader Edition • Vol. 2, No. 13');
     assert.doesNotMatch(issueSrc, /Clean Mobile Reader/);
 
     assert.match(issueSrc, /const readerPages = useMemo\(\(\) => sortReaderPages\(pages\), \[pages\]\);/);

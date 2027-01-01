@@ -2230,7 +2230,7 @@ test('MAG LAW 21: MagazineSpreadRenderer + [issue].js + index.js wire live /api/
 
     const indexSrc = read('pages/hub/magazine/index.js');
     assert.match(indexSrc, /sp_mag_progress_v1:/);
-    assert.match(indexSrc, /Continue Reading Issue #/);
+    assert.match(indexSrc, /Continue Reading \$\{magazineIssueLabel\(currentHero\)\}/);
     assert.match(indexSrc, /\/api\/news\/magazine-pdf\?issue=/);
     assert.match(indexSrc, /\/hub\/magazine\/table-tent/);
 });

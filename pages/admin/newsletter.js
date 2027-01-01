@@ -5,6 +5,7 @@ import OperatorGlyph from '../../src/components/admin/OperatorGlyph';
 import { authedFetch, getFreshAccessToken } from '../../src/lib/authUtils';
 import { resolveFreshAccessToken } from '../../src/lib/admin/adminClientFetch';
 import {
+    magazineIssueLabel,
     MAGAZINE_POSTAL_ADDRESS,
     currentIssuePeriod,
     formatPeriodLabel,
@@ -919,8 +920,8 @@ export default function NewsletterOperations() {
                 await load(token, page, search);
             } else if (action === 'compile') {
                 const pagesBuilt = body?.issue?.page_count || body?.manifest?.pageCount || 44;
-                const issueNum = body?.issue?.issue_number || body?.manifest?.issueNumber || '';
-                const msg = `Compiled ${pagesBuilt}-Page Magazine Preview${issueNum ? ` (Issue #${issueNum})` : ''} For ${cleanPeriod}.`;
+                const issueLabel = magazineIssueLabel(cleanPeriod);
+                const msg = `Compiled ${pagesBuilt}-Page Magazine Preview (${issueLabel}) For ${cleanPeriod}.`;
                 setNotice(msg);
                 setMagInlineNotice(msg);
                 await load(token, page, search);
@@ -2379,7 +2380,7 @@ export default function NewsletterOperations() {
                                         Active Studio Issue Snapshot
                                     </div>
                                     <div style={{ color: '#ffffff', fontSize: 13.5, fontWeight: 700, marginTop: 4 }}>
-                                        Issue #{magazineResult.issue.issue_number || 1} ({magazineResult.issue.issue_period || activeMagPeriod}) - {magazineResult.issue.page_count || 44} Pages - Status: {String(magazineResult.issue.status || 'review').toUpperCase()}
+                                        {magazineIssueLabel(magazineResult.issue.issue_period || activeMagPeriod)} ({magazineResult.issue.issue_period || activeMagPeriod}) - {magazineResult.issue.page_count || 44} Pages - Status: {String(magazineResult.issue.status || 'review').toUpperCase()}
                                     </div>
                                 </div>
                             )}
@@ -2405,7 +2406,7 @@ export default function NewsletterOperations() {
                                             >
                                                 <div>
                                                     <div style={{ color: '#ffffff', fontSize: 13, fontWeight: 700 }}>
-                                                        Issue #{iss.issue_number || 1} - {iss.title || formatPeriodLabel(iss.issue_period)}
+                                                        {magazineIssueLabel(iss)} - {iss.title || formatPeriodLabel(iss.issue_period)}
                                                     </div>
                                                     <div style={{ color: '#9fb3c8', fontSize: 11.5, marginTop: 2 }}>
                                                         Period: {iss.issue_period} | {iss.page_count || 44} Pages | Status: {String(iss.status || 'review').toUpperCase()}
