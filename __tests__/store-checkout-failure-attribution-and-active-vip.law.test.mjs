@@ -61,13 +61,17 @@ describe('store checkout failure attribution and active VIP handling law', () =>
     assert.match(activeBranch, /return false;/);
   });
 
-  test('VIP checkout_session_created and checkout_failed use checkoutType rather than hardcoded subscription', () => {
+  test('VIP checkout_session_created uses checkoutType and non-subscription checkout_failed preserves lifetime type', () => {
     const fnStart = diamondStoreSrc.indexOf('const startStripeCheckout = async');
     const fnEnd = diamondStoreSrc.indexOf('const continueOpenVipCheckout = async', fnStart);
     const block = diamondStoreSrc.slice(fnStart, fnEnd);
     assert.doesNotMatch(
       block,
-      /captureStoreEvent\(\s*['"]checkout_(?:session_created|failed)['"][\s\S]{0,120}type:\s*['"]subscription['"]/
+      /captureStoreEvent\(\s*['"]checkout_session_created['"][\s\S]{0,120}type:\s*['"]subscription['"]/
+    );
+    assert.match(
+      block,
+      /captureStoreEvent\('checkout_failed', \{ route: 'vip', type: checkoutType, product: plan\?\.id, reason: failureReason \}\);/
     );
   });
 

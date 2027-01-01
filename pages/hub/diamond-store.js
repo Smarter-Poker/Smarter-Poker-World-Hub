@@ -2589,7 +2589,11 @@ export default function DiamondStorePage({
       console.warn('VIP subscription error:', error);
       // Why it failed, so a report can be read from the funnel.
       const failureReason = resolveCheckoutFailureReason(error);
-      captureStoreEvent('checkout_failed', { route: 'vip', type: checkoutType, product: plan?.id, reason: failureReason });
+      if (checkoutType === 'subscription') {
+        captureStoreEvent('checkout_failed', { route: 'vip', type: 'subscription', reason: failureReason });
+      } else {
+        captureStoreEvent('checkout_failed', { route: 'vip', type: checkoutType, product: plan?.id, reason: failureReason });
+      }
       showStoreToast('error', error.message || 'Failed to start VIP checkout. Please try again.');
     } finally {
       if (vipCardAbortRef.current === controller) {
