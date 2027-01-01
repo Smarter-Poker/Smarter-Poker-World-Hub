@@ -151,6 +151,39 @@ test('health alerts fire and resolve through the operational inbox', async () =>
   assert.equal(recorded[0].source, 'worldhub.offerwall-postback-health');
 });
 
+/* Alert 467016, 2027-01-01: one Offery start, seven days old, was reported as an overdue credit. */
+test('an unpaid claim is an overdue credit, and a start alone is not', async () => {
+  const ago = (days) => new Date(NOW - days * 24 * 3_600_000).toISOString();
+  const alertsFor = async (activityRows, open = []) => {
+    const recorded = [];
+    const health = buildPostbackHealth({ activityRows, providers: [{ id: 'offery' }], now: NOW });
+    await recordPostbackHealthAlerts(health, {
+      record: async (rows) => { recorded.push(...rows); return rows.map((_, i) => i + 1); },
+      openIds: async ({ alertname }) => (alertname === 'OfferwallCreditOverdue' ? open : []),
+    });
+    return { row: health.byProvider[0], recorded };
+  };
+  const start = { user_id: USER, provider: 'offery', offer_id: '45119', event: 'start', created_at: ago(8) };
+  const claim = { ...start, event: 'missing_claim', created_at: ago(3) };
+
+  const started = await alertsFor([start], [467016]);
+  assert.equal(started.row.overdueStarts, 1, 'the admin page still counts the start');
+  assert.deepEqual(started.recorded.map((row) => [row.alertname, row.status]), [
+    ['OfferwallCreditOverdue', 'resolved'],
+  ]);
+  assert.deepEqual(started.recorded[0].payload.resolves_event_ids, [467016]);
+
+  const claimed = await alertsFor([start, claim], [467016]);
+  assert.deepEqual(claimed.recorded.map((row) => [row.alertname, row.status]), [
+    ['OfferwallCreditOverdue', 'firing'],
+  ]);
+  assert.equal(claimed.recorded[0].payload.overdueClaims, 1);
+  assert.equal(claimed.recorded[0].payload.overdueStarts, 1);
+
+  const paid = await alertsFor([start, claim, { ...start, event: 'credit', created_at: ago(1) }]);
+  assert.deepEqual(paid.recorded, []);
+});
+
 test('owner surfaces stay behind admin auth and read real tables', () => {
   for (const file of [
     'pages/api/admin/micro-task-postback-health.js',
