@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useMemo, useTransition, useRef } from 'react';
 import { resolveVenueTimeZone } from './pnm-utils';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 import { qualifiedScheduleZone, scheduleCountdown } from '../../lib/poker-near-me/scheduleTemporal.mjs';
 import { homeGameUrl } from '../../lib/home-games/urls';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
@@ -12,7 +13,7 @@ import LiveClubFreerollsBanner from './LiveClubFreerollsBanner';
 
 // ─── Game type normalization ───
 function formatGameType(raw) {
-  if (!raw) return 'NLH';
+  if (!raw) return 'Game Not Listed';
   const lower = raw.toLowerCase();
   if (lower === 'holdem' || lower === "hold'em" || lower === "texas hold'em") return "Hold'em";
   if (lower === 'nlh' || lower === 'no limit holdem' || lower === "no limit hold'em") return 'NLH';
@@ -354,7 +355,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
         <div className="ev-card-logo">
           {safeImageUrl(t.logo_url) ? (
             <img
-              src={safeImageUrl(t.logo_url)}
+              src={roomLogo(t.logo_url)}
               alt={t.venue_name || ''}
               className="ev-logo-img"
               loading="lazy"
@@ -397,7 +398,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
                 {source.label}
               </span>
               <h3 className="ev-name" style={{ margin: '6px 0 4px', fontSize: 15, fontWeight: 700, color: '#f8fafc', lineHeight: 1.3, textTransform: 'capitalize' }}>
-                {t.tournament_name || t.name || `${formatGameType(t.game_type)} Tournament`}
+                {t.tournament_name || t.name || (t.game_type ? `${formatGameType(t.game_type)} Tournament` : 'Poker Tournament')}
               </h3>
             </div>
 

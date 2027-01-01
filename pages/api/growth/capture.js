@@ -22,6 +22,8 @@
  *    (supporting `'cash_split'` and `'prize_in_kind'` compliance modes)
  *
  * Actions (`action`):
+ *  - `'request_commander_demo'`: saves a Club Commander demo request, tells the
+ *    owner, and records how that notice went (`commanderDemoRequest.server.mjs`)
  *  - `'record_invite'`: atomic invite counter bump via `fn_growth_increment_event_counters`
  *  - `'rsvp_toggle'`: player switches `'confirmed'` / `'declined'`, auto-promoting
  *    the oldest `'waitlist'` player when a confirmed seat opens
@@ -60,7 +62,15 @@ import {
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
 import * as growthLifecycleMod from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import {
+  DEMO_TOOL_KEYS,
+  readDemoRequest,
+  withoutDemoKeys,
+} from '../../../src/lib/growth/commanderDemoRequest.mjs';
+import { recordCommanderDemoRequest } from '../../../src/lib/growth/commanderDemoRequest.server.mjs';
 import { submitToIndexNow } from '../../../src/lib/seo/indexingService.mjs';
+
+const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 
 const {
   broadcastTableWebPush,
@@ -91,6 +101,43 @@ const TABLE_CODE_RE = /^[A-Z]{2,4}-[A-Z0-9]{4,16}$/;
 const DEALER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 const CREATOR_CODE_RE = /^CREATOR-[A-Z0-9]{4,16}$/i;
 const OUTREACH_TRACKING_TOKEN_RE = /^ao_[a-f0-9]{16,64}$/i;
+const STRICT_OUTREACH_TOKEN_RE = /^ao_[0-9a-f]{20,40}$/i;
+const DEMO_SURFACE_KEY_RE = /^[a-z0-9_-]{1,32}$/;
+const MAIL_SCANNER_USER_AGENT_RE =
+  /\b(?:Proofpoint|Mimecast|Barracuda|SafeLinks|ATP|URLDefense|TrendMicro|Trend\s*Micro|Symantec|Sophos|FireEye|CheckPoint|Check\s*Point|FortiMail|Cisco|Bitdefender|Forcepoint|MailScanner|SpamAssassin|IronPort|HeadlessChrome|PhantomJS|python-requests|Go-http-client|Apache-HttpClient|facebookexternalhit|Slackbot|Discordbot)\b|\b(?:curl|wget)\//i;
+
+export function classifyOutreachClickRequest(req, queueRow = null, nowMs = Date.now()) {
+  const method = String(req?.method || '').trim().toUpperCase();
+  if (method === 'HEAD') {
+    return { isScannerPrefetch: true, reason: 'head_method' };
+  }
+  const userAgent = String(
+    req?.headers?.['user-agent'] || req?.headers?.['User-Agent'] || ''
+  ).trim();
+  if (userAgent && MAIL_SCANNER_USER_AGENT_RE.test(userAgent)) {
+    return { isScannerPrefetch: true, reason: 'scanner_user_agent' };
+  }
+  const acceptLang = String(
+    req?.headers?.['accept-language'] || req?.headers?.['Accept-Language'] || ''
+  ).trim();
+  if (!acceptLang && queueRow && typeof queueRow === 'object') {
+    const sentCandidates = [
+      queueRow.touch3_sent_at,
+      queueRow.touch2_sent_at,
+      queueRow.touch1_sent_at,
+    ]
+      .filter(Boolean)
+      .map((ts) => Date.parse(String(ts)))
+      .filter((ms) => Number.isFinite(ms));
+    for (const sentMs of sentCandidates) {
+      const elapsedMs = nowMs - sentMs;
+      if (elapsedMs >= 0 && elapsedMs < 25_000) {
+        return { isScannerPrefetch: true, reason: 'rapid_post_send_no_accept_language' };
+      }
+    }
+  }
+  return { isScannerPrefetch: false, reason: 'verified_human_click' };
+}
 
 function sanitizeAllowlistedOutreachDestination(rawDest, fallbackUrl = null) {
   const candidates = [rawDest, fallbackUrl, '/commander/demo'];
@@ -102,14 +149,112 @@ function sanitizeAllowlistedOutreachDestination(rawDest, fallbackUrl = null) {
       const parsed = trimmed.startsWith('/')
         ? new URL(trimmed, 'https://smarter.poker')
         : new URL(trimmed);
-      if (parsed.origin !== 'https://smarter.poker') continue;
+      if (
+        parsed.origin !== 'https://smarter.poker' &&
+        parsed.origin !== 'https://www.smarter.poker' &&
+        parsed.origin !== 'https://commander.smarter.poker'
+      ) {
+        continue;
+      }
       if (parsed.pathname.startsWith('//') || parsed.pathname.startsWith('/api/')) continue;
+      if (parsed.origin === 'https://commander.smarter.poker') {
+        return parsed.href;
+      }
       return `${parsed.pathname}${parsed.search}`;
     } catch {
       continue;
     }
   }
   return '/commander/demo';
+}
+
+export function enrichOutreachRedirectDestination(destUrl, qRow = null, outreachToken = '') {
+  if (typeof destUrl !== 'string' || !destUrl.trim()) {
+    return '/commander/demo';
+  }
+  const trimmed = destUrl.trim();
+  const isRelative = trimmed.startsWith('/') && !trimmed.startsWith('//');
+  let parsed;
+  try {
+    parsed = isRelative ? new URL(trimmed, 'https://smarter.poker') : new URL(trimmed);
+  } catch {
+    return trimmed;
+  }
+
+  if (parsed.pathname.startsWith('//') || parsed.pathname.startsWith('/api/')) {
+    return trimmed;
+  }
+
+  if (isRelative) {
+    if (!/^\/(?:commander|start|club-commander)(?:\/|$)/i.test(parsed.pathname)) {
+      return trimmed;
+    }
+  } else {
+    const host = parsed.hostname.toLowerCase();
+    const isAllowlistedHost =
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      (host === 'smarter.poker' ||
+        host === 'www.smarter.poker' ||
+        host === 'commander.smarter.poker');
+    if (!isAllowlistedHost) {
+      return trimmed;
+    }
+  }
+
+  const meta =
+    qRow?.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+      ? qRow.metadata
+      : {};
+  const token = String(outreachToken || qRow?.tracking_token || '').trim();
+  const org = String(
+    qRow?.organization_name ||
+      qRow?.organizationName ||
+      meta.organizationName ||
+      meta.organization_name ||
+      ''
+  )
+    .trim()
+    .slice(0, 80);
+  const city = String(qRow?.city || meta.city || '')
+    .trim()
+    .slice(0, 50);
+  const state = String(qRow?.state || meta.state || '')
+    .trim()
+    .slice(0, 16);
+  const rawVenueId = qRow?.venue_id ?? qRow?.venueId ?? meta.venueId ?? meta.venue_id ?? null;
+  const cleanVenueId =
+    rawVenueId !== null && rawVenueId !== undefined ? String(rawVenueId).trim() : '';
+  const rawTables = Number(
+    qRow?.poker_tables ??
+      qRow?.pokerTables ??
+      qRow?.tables ??
+      meta.pokerTables ??
+      meta.poker_tables ??
+      meta.tables ??
+      meta.tableCount ??
+      0
+  );
+
+  if (org && !parsed.searchParams.get('org')) {
+    parsed.searchParams.set('org', org);
+  }
+  if (city && !parsed.searchParams.get('city')) {
+    parsed.searchParams.set('city', city);
+  }
+  if (state && !parsed.searchParams.get('state')) {
+    parsed.searchParams.set('state', state);
+  }
+  if (cleanVenueId && cleanVenueId !== '0' && !parsed.searchParams.get('venueId')) {
+    parsed.searchParams.set('venueId', cleanVenueId);
+  }
+  if (Number.isFinite(rawTables) && rawTables > 0 && !parsed.searchParams.get('tables')) {
+    parsed.searchParams.set('tables', String(Math.round(rawTables)));
+  }
+  if (token && !parsed.searchParams.get('outreach')) {
+    parsed.searchParams.set('outreach', token);
+  }
+
+  return isRelative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.href;
 }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NATIVE_CAPTURED_TRIAGE_STATUSES = [
@@ -136,8 +281,9 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'reengageAlertedAt',
   'lastReengagedAt',
   'reengageCount',
-  'demoRequestedAt',
-  'demoPreferredWindow',
+  ...DEMO_TOOL_KEYS,
+  'demoLaunchedAt',
+  'demoLaunchedAlertedAt',
   'hourlyDigestIncludedAt',
   'nurtureD2SentAt',
   'nurtureD7SentAt',
@@ -171,7 +317,186 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'onlineWarmupClubUrl',
   'guestSponsorPledges',
   'isSyntheticProbe',
+  'customMirrorRequestedAt',
+  'trialProvisionedAt',
+  'provisionedVenueId',
+  'lastReplyIntent',
+  'smartReplyDraft',
+  'referredManagerEmail',
+  'warmupOrigin',
+  'vip_starred',
+  'bookedSetupSlot',
+  'setupCallBookedAt',
+  'whisperCallbackRequestedAt',
+  'callbackPhoneE164',
 ];
+
+export function extractOutreachCookieToken(req) {
+  const rawCookie = String(req?.headers?.cookie || req?.headers?.Cookie || '');
+  if (!rawCookie) return '';
+  for (const part of rawCookie.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq < 0) continue;
+    if (part.slice(0, eq).trim() !== 'sp_jaqk_outreach') continue;
+    try {
+      const val = decodeURIComponent(part.slice(eq + 1).trim());
+      if (OUTREACH_TRACKING_TOKEN_RE.test(val)) return val;
+    } catch {
+      /* ignore malformed cookie */
+    }
+  }
+  return '';
+}
+
+export function normalizeUsCallbackPhoneE164(rawPhone) {
+  if (typeof rawPhone !== 'string') return null;
+  const trimmed = rawPhone.trim();
+  if (!trimmed) return null;
+  if (/^\+[1-9]\d{9,14}$/.test(trimmed)) return trimmed;
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 10 && /^[2-9]\d{2}[2-9]\d{6}$/.test(digits)) {
+    return `+1${digits}`;
+  }
+  if (digits.length === 11 && digits.startsWith('1') && /^[2-9]\d{2}[2-9]\d{6}$/.test(digits.slice(1))) {
+    return `+${digits}`;
+  }
+  return null;
+}
+
+export function getCentralHour(nowDate = new Date()) {
+  const targetDate =
+    nowDate && typeof nowDate.getTime === 'function' ? nowDate : new Date(nowDate || Date.now());
+  try {
+    const raw = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago',
+      hour: 'numeric',
+      hour12: false,
+    }).format(targetDate);
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return 12;
+    return parsed === 24 ? 0 : parsed;
+  } catch {
+    return targetDate.getUTCHours();
+  }
+}
+
+export function isCentralWhisperWindowOpen(nowDate = new Date()) {
+  const hour = getCentralHour(nowDate);
+  return hour >= 9 && hour <= 20;
+}
+
+export function initiateTwilioWhisperBridgeCall(options = {}) {
+  if (typeof growthLifecycleMod.initiateTwilioWhisperBridgeCall === 'function') {
+    return growthLifecycleMod.initiateTwilioWhisperBridgeCall(options);
+  }
+  return Promise.resolve({ initiated: false, reason: 'unavailable' });
+}
+
+async function findMatchingAutoOutreachRow(adm, { outreachToken = '', email = '' } = {}) {
+  if (!adm || typeof adm.from !== 'function') return null;
+  const cols =
+    'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, captured_lead_id, city, state, outreach_status, metadata';
+  const cleanTok = String(outreachToken || '').trim();
+  if (OUTREACH_TRACKING_TOKEN_RE.test(cleanTok)) {
+    try {
+      const { data: tokRows, error: tokErr } = await adm
+        .from('growth_auto_outreach_queue')
+        .select(cols)
+        .eq('tracking_token', cleanTok)
+        .limit(1);
+      if (!tokErr && Array.isArray(tokRows) && tokRows[0]) return tokRows[0];
+    } catch {
+      /* continue to email lookup */
+    }
+  }
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (cleanEmail && cleanEmail.includes('@')) {
+    try {
+      const { data: emRows, error: emErr } = await adm
+        .from('growth_auto_outreach_queue')
+        .select(cols)
+        .eq('prospect_email', cleanEmail)
+        .order('updated_at', { ascending: false })
+        .limit(1);
+      if (!emErr && Array.isArray(emRows) && emRows[0]) return emRows[0];
+    } catch {
+      /* fail-soft */
+    }
+  }
+  return null;
+}
+
+async function dispatchDirectOwnerPushAndBell(
+  adm,
+  { title, message, link = '/admin/growth-leads?tab=captured', data = {}, leadRow = null, reason = 'hot_setup_action', demoRequest = null } = {}
+) {
+  if (!adm || typeof adm.from !== 'function') return null;
+  if (typeof growthLifecycleMod.notifyOwnerHotSetupAction === 'function') {
+    return await Promise.resolve(
+      growthLifecycleMod.notifyOwnerHotSetupAction(adm, {
+        title,
+        message,
+        link,
+        data,
+        leadRow,
+        reason,
+        demoRequest,
+      })
+    ).catch(() => null);
+  }
+  const notifyHighValueFn =
+    growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+  if (leadRow && typeof notifyHighValueFn === 'function' && !isSyntheticGrowthRecord(leadRow)) {
+    return await Promise.resolve(notifyHighValueFn(adm, leadRow, { reason, demoRequest })).catch(() => null);
+  }
+  return null;
+}
+
+/** A prospect we wrote to has asked for us: stop the follow-up emails and note why. Never blocks the request. */
+async function markOutreachProspectAsked(adm, { req, body, email, phoneE164 = null, leadId, metadata }) {
+  try {
+    const qRow = await findMatchingAutoOutreachRow(adm, {
+      outreachToken:
+        String(body.outreachToken || body.outreach || body.trackingToken || '').trim() ||
+        extractOutreachCookieToken(req),
+      email: email || '',
+    });
+    if (!qRow) return;
+    const previous =
+      qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata) ? qRow.metadata : {};
+    const { error } = await adm
+      .from('growth_auto_outreach_queue')
+      .update({
+        outreach_status: qRow.outreach_status === 'converted' ? 'converted' : 'claimed',
+        next_touch_after: null,
+        ...(phoneE164 && !qRow.prospect_phone ? { prospect_phone: phoneE164 } : {}),
+        ...(leadId && !qRow.captured_lead_id ? { captured_lead_id: leadId } : {}),
+        metadata: { ...previous, ...metadata },
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', qRow.id)
+      .select('id');
+    if (error) throw new Error('Outreach Prospect Could Not Be Marked');
+  } catch (err) {
+    try { reportApiError(err, req); } catch { /* the request itself is already saved */ }
+  }
+}
+
+async function isContactSuppressed(adm, { email = null, phoneE164 = null } = {}, { whenUnread = false } = {}) {
+  if (!adm || typeof adm.from !== 'function') return false;
+  const cleanEmail = email ? String(email).trim().toLowerCase() : null;
+  const cleanPhone = phoneE164 ? String(phoneE164).trim() : null;
+  const checkValues = [cleanEmail, cleanPhone].filter(Boolean).slice(0, 2);
+  if (checkValues.length === 0) return false;
+  const { data: supRows, error: supErr } = await adm
+    .from('growth_suppressions')
+    .select('id')
+    // in-list: bounded max 2 normalized email/phone values
+    .in('normalized_value', checkValues.slice(0, 2))
+    .limit(1);
+  if (supErr) return whenUnread;
+  return Array.isArray(supRows) && supRows.length > 0;
+}
 
 function cleanStr(val, max = 160) {
   if (typeof val !== 'string') return null;
@@ -495,109 +820,195 @@ async function promoteOldestWaitlistPlayer(adm, tableCode, hostMaxSeats = 9) {
   };
 }
 
+// Mail security gateways open every link within moments of delivery. Those
+// opens are not interest: they must not star a lead, alert the owner or stop
+// the follow-up. The visitor is still redirected normally.
+export const OUTREACH_SCANNER_WINDOW_MS = 3 * 60 * 1000;
+export function isLikelyMailScannerClick(row, nowMs = Date.now()) {
+  const sentMs = Date.parse(
+    row?.touch3_sent_at || row?.touch2_sent_at || row?.touch1_sent_at || ''
+  );
+  return Number.isFinite(sentMs) && nowMs - sentMs < OUTREACH_SCANNER_WINDOW_MS;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'GET, POST');
 
-  if (req.method === 'GET') {
+  if (req.method === 'GET' || (req.method === 'HEAD' && req.query?.outreach)) {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-    // Phase 12: 1-Click Tracked Autonomous Outreach Click -> Instant Hot Lead Promotion + Safe Redirect
+    // Phase 12, 13 & 17: 1-Click Tracked Autonomous Outreach Click -> Scanner-Only Click State Isolation + Hot Lead Promotion
     const rawOutreachToken = String(req.query?.outreach || '').trim();
     if (rawOutreachToken) {
       if (!OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachToken)) {
         res.writeHead(302, { Location: '/commander/demo' });
         return res.end();
       }
-      let redirectDest = sanitizeAllowlistedOutreachDestination(req.query?.dest, null);
+      let redirectDest = enrichOutreachRedirectDestination(
+        sanitizeAllowlistedOutreachDestination(req.query?.dest, null),
+        null,
+        rawOutreachToken
+      );
       try {
         const adm = getServiceSupabase();
         if (adm) {
-          const nowIso = new Date().toISOString();
+          const nowMs = Date.now();
+          const nowIso = new Date(nowMs).toISOString();
           const { data: qRows } = await adm
             .from('growth_auto_outreach_queue')
             .select(
-              'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, city, state, prebuilt_asset_url, demo_url, captured_lead_id, social_lead_id, outreach_status, click_count, first_clicked_at'
+              'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, city, state, prebuilt_asset_url, demo_url, captured_lead_id, social_lead_id, outreach_status, click_count, human_click_count, scanner_prefetch_count, metadata, touch3_sent_at, next_touch_after, first_clicked_at, touch1_sent_at, touch2_sent_at'
             )
             .eq('tracking_token', rawOutreachToken)
             .limit(1);
           const qRow = Array.isArray(qRows) ? qRows[0] || null : null;
           if (qRow) {
-            redirectDest = sanitizeAllowlistedOutreachDestination(
-              req.query?.dest,
-              qRow.prebuilt_asset_url || qRow.demo_url
+            redirectDest = enrichOutreachRedirectDestination(
+              sanitizeAllowlistedOutreachDestination(
+                req.query?.dest,
+                qRow.prebuilt_asset_url || qRow.demo_url
+              ),
+              qRow,
+              rawOutreachToken
             );
-            const isFirstClick = !qRow.first_clicked_at;
-            const nextStatus = ['replied', 'claimed', 'converted'].includes(qRow.outreach_status)
-              ? qRow.outreach_status
-              : 'clicked';
+          }
+          if (qRow && isLikelyMailScannerClick(qRow)) {
             await Promise.resolve(
               adm
                 .from('growth_auto_outreach_queue')
                 .update({
-                  outreach_status: nextStatus,
                   click_count: Math.max(0, Number(qRow.click_count || 0)) + 1,
-                  ...(isFirstClick ? { first_clicked_at: nowIso } : {}),
-                  last_clicked_at: nowIso,
-                  next_touch_after: null,
+                  scanner_prefetch_count:
+                    Math.max(0, Number(qRow.scanner_prefetch_count || 0)) + 1,
                   updated_at: nowIso,
                 })
                 .eq('id', qRow.id)
                 .select('id')
             ).catch(() => null);
-
-            if (qRow.social_lead_id) {
+          } else if (qRow) {
+            const clickClass = classifyOutreachClickRequest(req, qRow, nowMs);
+            if (clickClass.isScannerPrefetch) {
+              // Scanner-only prefetch: increment click_count & scanner_prefetch_count WITHOUT
+              // changing outreach_status to 'clicked' and WITHOUT nulling next_touch_after!
               await Promise.resolve(
                 adm
-                  .from('growth_social_leads')
-                  .update({ status: 'clicked', clicked_at: nowIso, updated_at: nowIso })
-                  .eq('id', qRow.social_lead_id)
+                  .from('growth_auto_outreach_queue')
+                  .update({
+                    click_count: Math.max(0, Number(qRow.click_count || 0)) + 1,
+                    scanner_prefetch_count:
+                      Math.max(0, Number(qRow.scanner_prefetch_count || 0)) + 1,
+                    updated_at: nowIso,
+                  })
+                  .eq('id', qRow.id)
                   .select('id')
               ).catch(() => null);
-            }
+            } else {
+              if (typeof res.setHeader === 'function') {
+                const reqHost = String(req.headers?.host || '')
+                  .toLowerCase()
+                  .replace(/:\d+$/, '');
+                const cookieDomainAttrs = reqHost.endsWith('smarter.poker')
+                  ? '; Domain=.smarter.poker; Secure'
+                  : '';
+                res.setHeader(
+                  'Set-Cookie',
+                  `sp_jaqk_outreach=${encodeURIComponent(rawOutreachToken)}; Path=/; Max-Age=604800; SameSite=Lax${cookieDomainAttrs}`
+                );
+              }
 
-            if (qRow.captured_lead_id) {
-              const { data: capRows } = await adm
-                .from('growth_captured_leads')
-                .select('id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config')
-                .eq('id', qRow.captured_lead_id)
-                .limit(1);
-              const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
-              if (capLead) {
-                const prevTc =
-                  capLead.tool_config && typeof capLead.tool_config === 'object' && !Array.isArray(capLead.tool_config)
-                    ? capLead.tool_config
-                    : {};
-                const upgradedWhaleScore = Math.max(88, Number(capLead.whale_score || 82));
-                const nextTc = {
-                  ...prevTc,
-                  autoOutreachClickedAt: prevTc.autoOutreachClickedAt || nowIso,
-                  lastAutoOutreachClickDest: redirectDest,
-                  triageStatus: 'vip_starred',
-                };
+              const prevHumanClicks = Math.max(0, Number(qRow.human_click_count || 0));
+              const nextHumanClickCount = prevHumanClicks + 1;
+              const isFirstHumanClick = prevHumanClicks === 0;
+              const currentStatus = String(qRow.outreach_status || '').trim().toLowerCase();
+              const canTransitionToClicked =
+                nextHumanClickCount >= 1 &&
+                ['queued', 'touch1_sent', 'touch2_sent', 'touch3_sent', 'clicked'].includes(
+                  currentStatus
+                );
+              const nextStatus = ['replied', 'claimed', 'converted'].includes(currentStatus)
+                ? qRow.outreach_status
+                : canTransitionToClicked
+                  ? 'clicked'
+                  : qRow.outreach_status;
+
+              await Promise.resolve(
+                adm
+                  .from('growth_auto_outreach_queue')
+                  .update({
+                    outreach_status: nextStatus,
+                    click_count: Math.max(0, Number(qRow.click_count || 0)) + 1,
+                    human_click_count: nextHumanClickCount,
+                    ...(isFirstHumanClick || !qRow.first_clicked_at
+                      ? { first_clicked_at: qRow.first_clicked_at || nowIso }
+                      : {}),
+                    last_clicked_at: nowIso,
+                    ...(canTransitionToClicked ? { next_touch_after: null } : {}),
+                    updated_at: nowIso,
+                  })
+                  .eq('id', qRow.id)
+                  .select('id')
+              ).catch(() => null);
+
+              if (qRow.social_lead_id) {
                 await Promise.resolve(
                   adm
-                    .from('growth_captured_leads')
-                    .update({
-                      whale_score: upgradedWhaleScore,
-                      triage_status: 'vip_starred',
-                      tool_config: nextTc,
-                      updated_at: nowIso,
-                    })
-                    .eq('id', capLead.id)
+                    .from('growth_social_leads')
+                    .update({ status: 'clicked', clicked_at: nowIso, updated_at: nowIso })
+                    .eq('id', qRow.social_lead_id)
                     .select('id')
                 ).catch(() => null);
+              }
 
-                if (isFirstClick && !isSyntheticGrowthRecord(capLead)) {
-                  await sendInstantOwnerWhaleAlert(
-                    adm,
-                    {
-                      ...capLead,
-                      whale_score: upgradedWhaleScore,
-                      tool_config: nextTc,
-                    },
-                    { reason: 'auto_outreach_clicked' }
+              if (qRow.captured_lead_id) {
+                const { data: capRows } = await adm
+                  .from('growth_captured_leads')
+                  .select(
+                    'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config'
+                  )
+                  .eq('id', qRow.captured_lead_id)
+                  .limit(1);
+                const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+                if (capLead) {
+                  const prevTc =
+                    capLead.tool_config &&
+                    typeof capLead.tool_config === 'object' &&
+                    !Array.isArray(capLead.tool_config)
+                      ? capLead.tool_config
+                      : {};
+                  const upgradedWhaleScore = Math.max(88, Number(capLead.whale_score || 82));
+                  const nextTriage =
+                    capLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
+                  const nextTc = {
+                    ...prevTc,
+                    autoOutreachClickedAt: prevTc.autoOutreachClickedAt || nowIso,
+                    lastAutoOutreachClickDest: redirectDest,
+                    triageStatus: nextTriage,
+                  };
+                  await Promise.resolve(
+                    adm
+                      .from('growth_captured_leads')
+                      .update({
+                        whale_score: upgradedWhaleScore,
+                        triage_status: nextTriage,
+                        tool_config: nextTc,
+                        updated_at: nowIso,
+                      })
+                      .eq('id', capLead.id)
+                      .select('id')
                   ).catch(() => null);
+
+                  if (isFirstHumanClick && !isSyntheticGrowthRecord(capLead)) {
+                    await sendInstantOwnerWhaleAlert(
+                      adm,
+                      {
+                        ...capLead,
+                        whale_score: upgradedWhaleScore,
+                        tool_config: nextTc,
+                      },
+                      { reason: 'auto_outreach_clicked' }
+                    ).catch(() => null);
+                  }
                 }
               }
             }
@@ -777,95 +1188,1435 @@ export default async function handler(req, res) {
     const skipOwnerAlert = Boolean(body.skipOwnerAlert);
     const incomingCaptureToken = body.captureToken || body.leadToken || '';
 
-    // ── Action: Request 1-on-1 Club Commander Demo ──
-    if (body.action === 'request_commander_demo') {
-      const preferredWindow =
-        cleanStr(body.preferredWindow, 120) || 'Next Available 15-Minute Floor Walkthrough';
-      const tokenHash = incomingCaptureToken ? hashProgressiveCaptureToken(incomingCaptureToken) : null;
-      const rawLeadId = String(body.leadId || '').trim();
-      const validLeadId = UUID_RE.test(rawLeadId) ? rawLeadId : null;
-      const rawTableCode = String(body.tableCode || '').trim().toUpperCase();
-      const validTableCode = TABLE_CODE_RE.test(rawTableCode) ? rawTableCode : null;
-
-      if (!tokenHash && !validLeadId && !validTableCode) {
-        return res.status(400).json({ error: 'Provide captureToken, leadId, Or tableCode.' });
+    // ── Actions: "Call Me" (`request_whisper_callback`) And "Book A Setup Call" (`book_setup_call`) ──
+    // Both are demo requests: saved first by the same recorder, then the owner is
+    // told and that outcome kept, and only then is a call placed or an email sent.
+    if (body.action === 'request_whisper_callback' || body.action === 'book_setup_call') {
+      const isCallback = body.action === 'request_whisper_callback';
+      if (!applyRateLimit(req, res, { max: 8, windowMs: 600_000, scope: 'commander-demo' })) return;
+      const botCheck = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: null,
+        email: body.email,
+      });
+      if (!botCheck.ok) {
+        return res.status(400).json({ ok: false, error: botCheck.error, reason: botCheck.reason });
       }
 
-      const authedUser = await resolveAuthenticatedCaptureUser(req, adm);
-      if (!tokenHash && !authedUser?.id) {
-        return res.status(403).json({
-          error: 'Valid Capture Token Or Authenticated Organizer Session Is Required.',
+      const callbackPhone = isCallback
+        ? normalizeUsCallbackPhoneE164(String(body.phoneE164 || body.phone || ''))
+        : null;
+      if (isCallback && !callbackPhone) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Valid 10-Digit US Or E.164 Mobile Phone Number Is Required For Callback.',
+        });
+      }
+      const preferredSlot = isCallback ? null : cleanStr(body.preferredSlot, 90);
+      if (!isCallback && !preferredSlot) {
+        return res.status(400).json({ ok: false, error: 'Preferred Setup Call Slot Is Required.' });
+      }
+      const contact = validateAndNormalizeContact({
+        email: body.email,
+        phone: callbackPhone || body.phoneE164 || body.phone,
+      });
+      if (!contact.ok) {
+        return res.status(400).json({
+          ok: false,
+          error: contact.error || 'Enter A Valid Work Email Or Mobile Phone Number.',
+          ...(contact.suggestion ? { suggestion: contact.suggestion } : {}),
         });
       }
 
-      let demoQuery = adm
-        .from('growth_captured_leads')
-        .select(
-          'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, expected_players, table_count, converted_user_id, tool_config'
-        );
-      if (tokenHash) demoQuery = demoQuery.eq('capture_token_hash', tokenHash);
-      else if (validLeadId) demoQuery = demoQuery.eq('id', validLeadId);
-      else demoQuery = demoQuery.eq('table_code', validTableCode);
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const tables = cleanInt(body.tables ?? body.pokerTables ?? body.tableCount, 1, 200);
+      const askedOn = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Chicago', weekday: 'short', month: 'short', day: 'numeric',
+      }).format(now);
+      const asked = readDemoRequest({
+        ...body,
+        tables,
+        // "Tomorrow" means nothing later without the day it was said.
+        preferredWindow: preferredSlot ? `${preferredSlot} (Asked ${askedOn})` : undefined,
+      }, { requireNames: false, requireContact: false });
+      const isSynthetic = Boolean(body.isSyntheticProbe || skipOwnerAlert);
+      // Only a figure the visitor worked out themselves. Nothing is guessed here.
+      const rawSavings = Number(body.modeledAnnualSavingsDollars ?? body.savingsDollars);
+      const savings =
+        Number.isFinite(rawSavings) && rawSavings > 0 && rawSavings <= 5000000 ? Math.round(rawSavings) : null;
+      const roomLabel = asked.value.roomName || 'Room Not Named';
 
-      const { data: demoLead, error: demoFindErr } = await demoQuery.limit(1).maybeSingle();
-      if (demoFindErr || !demoLead) {
-        return res.status(404).json({ error: 'Lead Session Not Found For Demo Request.' });
+      let saved;
+      try {
+        saved = await recordCommanderDemoRequest(adm, {
+          contact,
+          details: asked.value,
+          kind: isCallback ? 'callback' : 'setup_call',
+          synthetic: isSynthetic,
+          now,
+          hot: {
+            whaleScore: isCallback ? 98 : 96,
+            toolConfig: {
+              ...(isCallback
+                ? { whisperCallbackRequestedAt: nowIso, callbackPhoneE164: callbackPhone }
+                : { bookedSetupSlot: preferredSlot, setupCallBookedAt: nowIso }),
+              ...(tables ? { modeledPokerTables: tables } : {}),
+              ...(savings ? { modeledAnnualSavingsDollars: savings } : {}),
+            },
+          },
+          sendNotice: (_db, leadRow, { demoRequest }) =>
+            dispatchDirectOwnerPushAndBell(adm, {
+              title: isCallback ? 'Hot Setup Callback Requested' : '10-Min Setup Call Requested',
+              message: [
+                `Org: ${roomLabel}`,
+                contact.phoneE164 ? `Phone: ${contact.phoneE164}` : null,
+                contact.email ? `Email: ${contact.email}` : null,
+                asked.value.preferredWindow ? `Time: ${asked.value.preferredWindow}` : null,
+                tables ? `Tables: ${tables}` : null,
+                savings ? `Their Calculator Result: $${savings.toLocaleString()}/Yr` : null,
+              ].filter(Boolean).join(' | '),
+              link: `/admin/growth-leads?tab=demos&lead=${encodeURIComponent(String(leadRow.id))}`,
+              data: { leadId: String(leadRow.id), requestId: demoRequest.noticeId || demoRequest.id },
+              leadRow,
+              demoRequest,
+              reason: isCallback ? 'whisper_callback_requested' : 'setup_call_booked',
+            }),
+        });
+      } catch (err) {
+        try { reportApiError(err, req); } catch { /* noop */ }
+        return res.status(500).json({
+          ok: false,
+          error: 'Your Request Was Not Saved. Please Try Again, Or Email support@smarter.poker.',
+        });
       }
 
-      if (tokenHash) {
-        if (validTableCode && demoLead.table_code && demoLead.table_code !== validTableCode) {
-          return res.status(403).json({ error: 'Capture Token Does Not Match This Table Code.' });
-        }
-      } else if (!demoLead.converted_user_id || demoLead.converted_user_id !== authedUser.id) {
-        return res.status(403).json({ error: 'Not Authorized For This Organizer Table Session.' });
-      }
+      await markOutreachProspectAsked(adm, {
+        req,
+        body,
+        email: contact.email,
+        phoneE164: contact.phoneE164,
+        leadId: saved.leadId,
+        metadata: isCallback
+          ? { whisper_callback_requested_at: nowIso, callback_phone_e164: callbackPhone }
+          : { booking_requested_at: nowIso, booking_slot: preferredSlot },
+      });
 
+      // Someone who opted out still gets their request answered by a person, but
+      // no machine calls or emails them.
+      // An opt-out list that cannot be read counts as an opt-out here.
+      const mayAutomate =
+        !isSynthetic && !(await isContactSuppressed(adm, contact, { whenUnread: true }));
+      if (isCallback) {
+        const bridge = mayAutomate
+          ? await initiateTwilioWhisperBridgeCall({
+              organizationName: roomLabel,
+              prospectPhoneE164: callbackPhone,
+              tables,
+              env: process.env,
+              nowDate: now,
+            })
+          : null;
+        return res.status(200).json({
+          ok: true,
+          callbackQueued: true,
+          bridgeInitiated: Boolean(bridge?.initiated),
+          phoneE164: callbackPhone,
+        });
+      }
+      const mailRes =
+        mayAutomate && contact.email && typeof growthLifecycleMod.dispatchSetupCallBookingReceipt === 'function'
+          ? await Promise.resolve(
+              growthLifecycleMod.dispatchSetupCallBookingReceipt({
+                toEmail: contact.email,
+                contactKey: contact.contactKey,
+                organizationName: asked.value.roomName || undefined,
+                preferredSlot,
+              })
+            ).catch(() => null)
+          : null;
+      return res.status(200).json({
+        ok: true,
+        bookingConfirmed: true,
+        preferredSlot,
+        confirmationEmailSent: Boolean(mailRes?.sent),
+      });
+    }
+
+    // ── Action: Closed-Loop ROI Calculator Telemetry (`record_roi_calculation` / `record_roi_engagement`) ──
+    if (body.action === 'record_roi_calculation' || body.action === 'record_roi_engagement') {
+      const rawTables = Number(body.pokerTables ?? body.tables);
+      const rawSavings = Number(
+        body.modeledAnnualSavingsDollars ??
+          body.estimatedAnnualSavingsDollars ??
+          body.roiAnnualSavingsDollars ??
+          body.annualSavingsDollars
+      );
+      if (
+        !Number.isFinite(rawTables) ||
+        rawTables < 1 ||
+        rawTables > 200 ||
+        !Number.isFinite(rawSavings) ||
+        rawSavings < 0 ||
+        rawSavings > 500000
+      ) {
+        return res.status(400).json({
+          ok: false,
+          error:
+            'Valid pokerTables (1..200) And modeledAnnualSavingsDollars (0..500000) Are Required.',
+        });
+      }
+      const tables = Math.round(rawTables);
+      const savings = Math.round(rawSavings);
+      const rawFee = Number(body.legacyMonthlyFee);
+      const fee =
+        Number.isFinite(rawFee) && rawFee >= 0 && rawFee <= 100000 ? Math.round(rawFee) : null;
+      const cleanOrg = cleanStr(body.organizationName, 140);
+      const cleanCity = cleanStr(body.city, 80);
+      const rawRoiState = cleanStr(body.state, 16);
+      const cleanState = rawRoiState ? rawRoiState.toUpperCase() : null;
+      const cleanRoiEmail =
+        typeof body.email === 'string' && body.email.includes('@')
+          ? body.email.trim().toLowerCase()
+          : '';
+      const isSynthetic = Boolean(body.isSyntheticProbe || skipOwnerAlert);
+      const rawOutreachTok =
+        String(body.outreachToken || body.outreach || body.trackingToken || '').trim() ||
+        extractOutreachCookieToken(req);
       const nowIso = new Date().toISOString();
-      const existingTc =
-        demoLead.tool_config && typeof demoLead.tool_config === 'object' && !Array.isArray(demoLead.tool_config)
-          ? demoLead.tool_config
-          : {};
-      const nextTc = {
-        ...existingTc,
-        demoPreferredWindow: preferredWindow,
-        ...(skipOwnerAlert
-          ? {
-              demoRequestedAt: existingTc.demoRequestedAt || nowIso,
-              isSyntheticProbe: true,
-              hourlyDigestIncludedAt: existingTc.hourlyDigestIncludedAt || nowIso,
-            }
-          : {}),
-      };
 
-      const { data: updDemo, error: updDemoErr } = await adm
-        .from('growth_captured_leads')
-        .update({
+      let qRow = null;
+      if (STRICT_OUTREACH_TOKEN_RE.test(rawOutreachTok) || OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachTok)) {
+        const { data: qRows } = await adm
+          .from('growth_auto_outreach_queue')
+          .select(
+            'id, tracking_token, organization_name, vertical, venue_id, captured_lead_id, city, state, outreach_status, metadata'
+          )
+          .eq('tracking_token', rawOutreachTok)
+          .limit(1);
+        qRow = Array.isArray(qRows) ? qRows[0] || null : null;
+      }
+      if (!qRow && cleanRoiEmail) {
+        qRow = await findMatchingAutoOutreachRow(adm, { email: cleanRoiEmail });
+      }
+
+      if (qRow) {
+        const existingMeta =
+          qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+            ? qRow.metadata
+            : {};
+        const nextMeta = {
+          ...existingMeta,
+          roiCalculatedAt: nowIso,
+          roi_calculated_at: nowIso,
+          modeledAnnualSavingsDollars: savings,
+          roi_annual_savings_dollars: savings,
+          modeledPokerTables: tables,
+          roi_tables: tables,
+          ...(fee !== null ? { modeledLegacyMonthlyFee: fee } : {}),
+          ...(isSynthetic ? { isSyntheticProbe: true } : {}),
+        };
+        await Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .update({
+              metadata: nextMeta,
+              updated_at: nowIso,
+            })
+            .eq('id', qRow.id)
+            .select('id')
+        ).catch(() => null);
+
+        if (qRow.captured_lead_id) {
+          const { data: capRows } = await adm
+            .from('growth_captured_leads')
+            .select(
+              'id, organization_name, city, state, table_count, whale_score, triage_status, tool_config'
+            )
+            .eq('id', qRow.captured_lead_id)
+            .limit(1);
+          const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+          if (capLead) {
+            const existingTc =
+              capLead.tool_config &&
+              typeof capLead.tool_config === 'object' &&
+              !Array.isArray(capLead.tool_config)
+                ? capLead.tool_config
+                : {};
+            const nextScore = Math.max(Number(capLead.whale_score || 0), 94);
+            const nextTriage =
+              capLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
+            const nextTc = {
+              ...existingTc,
+              roiCalculatedAt: nowIso,
+              modeledAnnualSavingsDollars: savings,
+              modeledPokerTables: tables,
+              ...(fee !== null ? { modeledLegacyMonthlyFee: fee } : {}),
+              triageStatus: nextTriage,
+              whaleScore: nextScore,
+              ...(isSynthetic ? { isSyntheticProbe: true } : {}),
+            };
+            await Promise.resolve(
+              adm
+                .from('growth_captured_leads')
+                .update({
+                  triage_status: nextTriage,
+                  whale_score: nextScore,
+                  table_count: tables,
+                  ...(cleanOrg && !capLead.organization_name
+                    ? { organization_name: cleanOrg }
+                    : {}),
+                  ...(cleanCity && !capLead.city ? { city: cleanCity } : {}),
+                  ...(cleanState && !capLead.state ? { state: cleanState } : {}),
+                  tool_config: nextTc,
+                  updated_at: nowIso,
+                })
+                .eq('id', capLead.id)
+                .select('id')
+            ).catch(() => null);
+          }
+        }
+      }
+
+      return res.status(200).json({
+        ok: true,
+        recorded: true,
+        modeledAnnualSavingsDollars: savings,
+      });
+    }
+
+    // ── Action: Club JAQK Owner Proposal & Custom ROI Summary (`send_commander_owner_proposal`) ──
+    if (body.action === 'send_commander_owner_proposal') {
+      const botCheck = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: null,
+        email: body.recipientEmail,
+      });
+      if (!botCheck.ok) {
+        return res.status(400).json({ ok: false, error: botCheck.error, reason: botCheck.reason });
+      }
+
+      const contact = validateAndNormalizeContact({ email: body.recipientEmail });
+      if (!contact.ok || !contact.email) {
+        return res.status(400).json({
+          ok: false,
+          error: contact.error || 'Enter A Valid Business Or Owner Email Address.',
+          ...(contact.suggestion ? { suggestion: contact.suggestion } : {}),
+        });
+      }
+
+      const tables = cleanInt(body.pokerTables, 1, 200) || 10;
+      let savings = 0;
+      if (
+        body.modeledAnnualSavingsDollars !== undefined &&
+        body.modeledAnnualSavingsDollars !== null &&
+        body.modeledAnnualSavingsDollars !== ''
+      ) {
+        const suppliedSavings = Number(body.modeledAnnualSavingsDollars);
+        if (
+          !Number.isFinite(suppliedSavings) ||
+          suppliedSavings < 0 ||
+          suppliedSavings > 500000
+        ) {
+          return res.status(400).json({
+            ok: false,
+            error: 'modeledAnnualSavingsDollars Must Be Between 0 And 500000.',
+          });
+        }
+        savings = Math.round(suppliedSavings);
+      } else {
+        savings =
+          tables >= 4
+            ? Math.max(0, (tables * 85 - 299) * 12)
+            : Math.max(0, (tables * 85 - 149) * 12);
+      }
+
+      const cleanOrg = cleanStr(body.organizationName, 140);
+      const cleanCity = cleanStr(body.city, 80);
+      const rawPropState = cleanStr(body.state, 16);
+      const cleanState = rawPropState ? rawPropState.toUpperCase() : null;
+      const cleanRecipientName = cleanStr(body.recipientName, 120);
+      const cleanSenderName = cleanStr(body.senderName, 120);
+      const isSynthetic = Boolean(body.isSyntheticProbe || skipOwnerAlert);
+      const rawOutreachTok = String(
+        body.outreachToken || body.outreach || body.trackingToken || ''
+      ).trim();
+      const validOutreachTok = OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachTok)
+        ? rawOutreachTok
+        : '';
+      const recipientDomain = contact.email.split('@')[1]?.toLowerCase() || null;
+      const nowIso = new Date().toISOString();
+
+      const recipientSuppressed = await isContactSuppressed(adm, { email: contact.email });
+
+      let qRow = null;
+      if (validOutreachTok) {
+        const { data: qRows } = await adm
+          .from('growth_auto_outreach_queue')
+          .select(
+            'id, tracking_token, organization_name, vertical, venue_id, captured_lead_id, city, state, outreach_status, metadata'
+          )
+          .eq('tracking_token', validOutreachTok)
+          .limit(1);
+        qRow = Array.isArray(qRows) ? qRows[0] || null : null;
+      }
+
+      const resolvedOrg = cleanOrg || qRow?.organization_name || 'Your Poker Room';
+      const resolvedCity = cleanCity || qRow?.city || null;
+      const resolvedState = cleanState || qRow?.state || null;
+
+      let sent = false;
+      if (
+        !isSynthetic &&
+        !recipientSuppressed &&
+        typeof growthLifecycleMod.dispatchCommanderOwnerProposalPacket === 'function'
+      ) {
+        const mailRes = await Promise.resolve(
+          growthLifecycleMod.dispatchCommanderOwnerProposalPacket({
+            organizationName: resolvedOrg,
+            city: resolvedCity,
+            state: resolvedState,
+            pokerTables: tables,
+            modeledAnnualSavingsDollars: savings,
+            recipientEmail: contact.email,
+            recipientName: cleanRecipientName,
+            senderName: cleanSenderName,
+            outreachToken: validOutreachTok,
+            nowIso,
+            env: process.env,
+            ...(typeof fetch === 'function' ? { fetchImpl: fetch } : {}),
+          })
+        ).catch(() => ({ ok: false }));
+        sent = Boolean(mailRes?.ok);
+      }
+
+      if (qRow) {
+        const nextOutreachStatus =
+          qRow.outreach_status === 'converted' ? 'converted' : 'claimed';
+        const existingMeta =
+          qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+            ? qRow.metadata
+            : {};
+        const nextMeta = {
+          ...existingMeta,
+          ownerProposalRequestedAt: nowIso,
+          ...(recipientDomain ? { ownerProposalRecipientDomain: recipientDomain } : {}),
+          modeledAnnualSavingsDollars: savings,
+          modeledPokerTables: tables,
+          ...(isSynthetic ? { isSyntheticProbe: true } : {}),
+        };
+        await Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .update({
+              outreach_status: nextOutreachStatus,
+              next_touch_after: null,
+              metadata: nextMeta,
+              updated_at: nowIso,
+            })
+            .eq('id', qRow.id)
+            .select('id')
+        ).catch(() => null);
+      }
+
+      if (!recipientSuppressed) {
+        const { data: existingProposalLead } = await adm
+          .from('growth_captured_leads')
+          .select(
+            'id, capture_token_hash, table_code, organization_name, display_name, email, phone_e164, city, state, triage_status, whale_score, utm_source, tool_config'
+          )
+          .eq('vertical', 'poker_clubs')
+          .eq('contact_key', contact.contactKey)
+          .maybeSingle();
+
+        const { tokenHash } = issueProgressiveCaptureToken(contact.contactKey, 'poker_clubs');
+        const tableCode = existingProposalLead?.table_code || generateTableCode('poker_clubs');
+        const nextTriage =
+          existingProposalLead?.triage_status === 'converted' ? 'converted' : 'vip_starred';
+        const nextWhaleScore = Math.max(98, Number(existingProposalLead?.whale_score || 98));
+        const prevTc =
+          existingProposalLead?.tool_config &&
+          typeof existingProposalLead.tool_config === 'object' &&
+          !Array.isArray(existingProposalLead.tool_config)
+            ? existingProposalLead.tool_config
+            : {};
+        const nextTc = {
+          ...prevTc,
+          ownerProposalRequestedAt: nowIso,
+          modeledAnnualSavingsDollars: savings,
+          modeledPokerTables: tables,
+          triageStatus: nextTriage,
+          whaleScore: nextWhaleScore,
+          isSyntheticProbe: Boolean(isSynthetic),
+        };
+
+        const proposalLeadPayload = {
+          capture_token_hash: existingProposalLead?.capture_token_hash || tokenHash,
+          table_code: tableCode,
+          vertical: 'poker_clubs',
+          role_type: 'club_manager',
+          email: contact.email,
+          phone_e164: existingProposalLead?.phone_e164 || null,
+          contact_key: contact.contactKey,
+          display_name: cleanRecipientName || existingProposalLead?.display_name || null,
+          organization_name: resolvedOrg,
+          city: resolvedCity || existingProposalLead?.city || null,
+          state: resolvedState || existingProposalLead?.state || null,
+          table_count: tables,
+          triage_status: nextTriage,
+          whale_score: nextWhaleScore,
+          step_completed: 2,
+          utm_source: existingProposalLead?.utm_source || 'commander_owner_proposal',
           tool_config: nextTc,
           updated_at: nowIso,
-        })
-        .eq('id', demoLead.id)
-        .select('id, table_code, tool_config')
-        .maybeSingle();
+        };
 
-      if (updDemoErr || !updDemo) {
-        return res.status(500).json({ error: 'Failed To Save Demo Request.' });
+        const { data: savedProposalLead } = await adm
+          .from('growth_captured_leads')
+          .upsert(proposalLeadPayload, { onConflict: 'vertical,contact_key' })
+          .select(
+            'id, table_code, vertical, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config'
+          )
+          .maybeSingle();
+
+        const notifyHighValueFn =
+          growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+        if (
+          !isSynthetic &&
+          savedProposalLead &&
+          typeof notifyHighValueFn === 'function' &&
+          !isSyntheticGrowthRecord(savedProposalLead)
+        ) {
+          await Promise.resolve(
+            notifyHighValueFn(adm, savedProposalLead, {
+              reason: 'commander_owner_proposal_requested',
+            })
+          ).catch(() => null);
+        }
       }
 
-      if (!skipOwnerAlert) {
-        await sendInstantOwnerWhaleAlert(
-          adm,
-          { ...demoLead, tool_config: nextTc },
-          { reason: 'commander_demo' }
+      return res.status(200).json({
+        ok: true,
+        proposalQueued: true,
+        emailDispatched: Boolean(sent),
+        modeledAnnualSavingsDollars: savings,
+      });
+    }
+
+    // ── Action: Record Interactive Club JAQK Demo Launch & Surface Engagement (#5a, #10a) ──
+    if (body.action === 'record_demo_engagement') {
+      const rawOutreachTok = String(
+        body.outreachToken || body.outreach || body.trackingToken || ''
+      ).trim();
+      if (!OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachTok)) {
+        return res.status(400).json({ ok: false, error: 'Valid outreachToken Is Required.' });
+      }
+
+      const { data: qRows, error: qErr } = await adm
+        .from('growth_auto_outreach_queue')
+        .select(
+          'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, captured_lead_id, city, state, demo_launched_at, demo_surfaces_explored, outreach_status, metadata'
+        )
+        .eq('tracking_token', rawOutreachTok)
+        .limit(1);
+      const qRow = !qErr && Array.isArray(qRows) ? qRows[0] || null : null;
+      if (!qRow) {
+        return res.status(404).json({ ok: false, error: 'Outreach Prospect Session Not Found.' });
+      }
+
+      const rawSurface = typeof body.surface === 'string' ? body.surface.trim().toLowerCase() : '';
+      const cleanSurface = DEMO_SURFACE_KEY_RE.test(rawSurface) ? rawSurface : null;
+      const existingSurfaces = Array.isArray(qRow.demo_surfaces_explored)
+        ? qRow.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
+        : [];
+      const nextSurfaces = [
+        ...new Set([...existingSurfaces, ...(cleanSurface ? [cleanSurface] : [])]),
+      ].slice(0, 12);
+
+      const nowIso = new Date().toISOString();
+      const isFirstDemoLaunch = !qRow.demo_launched_at;
+      const nextOutreachStatus = ['replied', 'claimed', 'converted'].includes(qRow.outreach_status)
+        ? qRow.outreach_status
+        : 'clicked';
+
+      await Promise.resolve(
+        adm
+          .from('growth_auto_outreach_queue')
+          .update({
+            demo_launched_at: qRow.demo_launched_at || nowIso,
+            demo_surfaces_explored: nextSurfaces,
+            outreach_status: nextOutreachStatus,
+            next_touch_after: null,
+            updated_at: nowIso,
+          })
+          .eq('id', qRow.id)
+          .select('id')
+      ).catch(() => null);
+
+      if (isFirstDemoLaunch && qRow.captured_lead_id) {
+        try {
+          const { data: capRows } = await adm
+            .from('growth_captured_leads')
+            .select(
+              'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config'
+            )
+            .eq('id', qRow.captured_lead_id)
+            .limit(1);
+          const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+          if (capLead) {
+            const prevTc =
+              capLead.tool_config &&
+              typeof capLead.tool_config === 'object' &&
+              !Array.isArray(capLead.tool_config)
+                ? capLead.tool_config
+                : {};
+            const upgradedWhaleScore = Math.max(92, Number(capLead.whale_score || 85));
+            const nextTriage =
+              capLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
+            const nextTc = {
+              ...prevTc,
+              demoLaunchedAt: prevTc.demoLaunchedAt || nowIso,
+              demoSurfacesExplored: nextSurfaces,
+              triageStatus: nextTriage,
+            };
+            await Promise.resolve(
+              adm
+                .from('growth_captured_leads')
+                .update({
+                  whale_score: upgradedWhaleScore,
+                  triage_status: nextTriage,
+                  tool_config: nextTc,
+                  updated_at: nowIso,
+                })
+                .eq('id', capLead.id)
+                .select('id')
+            ).catch(() => null);
+
+            const notifyHighValueFn =
+              growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+            if (
+              !skipOwnerAlert &&
+              typeof notifyHighValueFn === 'function' &&
+              !isSyntheticGrowthRecord(capLead)
+            ) {
+              await Promise.resolve(
+                notifyHighValueFn(
+                  adm,
+                  { ...capLead, whale_score: upgradedWhaleScore, tool_config: nextTc },
+                  { reason: 'club_jaqk_demo_launched' }
+                )
+              ).catch(() => null);
+            }
+          }
+        } catch {
+          /* best-effort hot demo launch promotion */
+        }
+      }
+
+      const meta =
+        qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+          ? qRow.metadata
+          : {};
+      return res.status(200).json({
+        ok: true,
+        isFirstDemoLaunch,
+        surfacesExplored: nextSurfaces,
+        prefill: {
+          outreachToken: qRow.tracking_token,
+          organizationName: qRow.organization_name || null,
+          city: qRow.city || null,
+          state: qRow.state || null,
+          venueId: qRow.venue_id || null,
+          venueSlug: meta.venueSlug || null,
+          pokerTables: meta.pokerTables || null,
+          vertical: qRow.vertical || 'poker_clubs',
+        },
+      });
+    }
+
+    // ── Action: Request Custom Club JAQK Mirror Room (#10a-hub) ──
+    if (body.action === 'request_custom_jaqk_mirror') {
+      const rawOutreachTok = String(
+        body.outreachToken || body.outreach || body.trackingToken || ''
+      ).trim();
+      const cleanOrg = cleanStr(body.organizationName, 140);
+      const cleanCity = cleanStr(body.city, 80);
+      const rawMirrorState = cleanStr(body.state, 32);
+      const cleanState = rawMirrorState ? rawMirrorState.toUpperCase() : null;
+      const cleanVenueId = cleanInt(body.venueId, 1, 100000000);
+      const cleanVenueSlug = cleanStr(body.venueSlug, 120);
+      const cleanPokerTables = cleanInt(body.pokerTables, 1, 2000);
+      const cleanNotes = cleanStr(body.notes, 500);
+      const nowIso = new Date().toISOString();
+      const hasContactInput = Boolean(
+        (typeof body.contactEmail === 'string' && body.contactEmail.trim()) ||
+          (typeof body.contactPhone === 'string' && body.contactPhone.trim())
+      );
+      const suppliedContact = hasContactInput
+        ? validateAndNormalizeContact({
+            email: body.contactEmail,
+            phone: body.contactPhone,
+          })
+        : null;
+
+      // Case A: Tracked Autonomous Outreach Prospect Token (`ao_...`)
+      if (OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachTok)) {
+        const { data: qRows, error: qErr } = await adm
+          .from('growth_auto_outreach_queue')
+          .select(
+            'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, captured_lead_id, city, state, custom_mirror_requested_at, outreach_status, metadata'
+          )
+          .eq('tracking_token', rawOutreachTok)
+          .limit(1);
+        const qRow = !qErr && Array.isArray(qRows) ? qRows[0] || null : null;
+
+        if (qRow) {
+          const nextOutreachStatus =
+            qRow.outreach_status === 'converted' ? 'converted' : 'claimed';
+          await Promise.resolve(
+            adm
+              .from('growth_auto_outreach_queue')
+              .update({
+                custom_mirror_requested_at: qRow.custom_mirror_requested_at || nowIso,
+                outreach_status: nextOutreachStatus,
+                next_touch_after: null,
+                updated_at: nowIso,
+              })
+              .eq('id', qRow.id)
+              .select('id')
+          ).catch(() => null);
+
+          let alertedViaCapturedLead = false;
+          if (qRow.captured_lead_id) {
+            try {
+              const { data: capRows } = await adm
+                .from('growth_captured_leads')
+                .select(
+                  'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, table_count, whale_score, triage_status, tool_config'
+                )
+                .eq('id', qRow.captured_lead_id)
+                .limit(1);
+              const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+              if (capLead) {
+                const prevTc =
+                  capLead.tool_config &&
+                  typeof capLead.tool_config === 'object' &&
+                  !Array.isArray(capLead.tool_config)
+                    ? capLead.tool_config
+                    : {};
+                const upgradedWhaleScore = Math.max(96, Number(capLead.whale_score || 90));
+                const nextTriage =
+                  capLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
+                const nextTc = {
+                  ...prevTc,
+                  customMirrorRequestedAt: prevTc.customMirrorRequestedAt || nowIso,
+                  triageStatus: nextTriage,
+                  whaleScore: upgradedWhaleScore,
+                  ...(cleanVenueId ? { venueId: cleanVenueId, matchedVenueId: String(cleanVenueId) } : {}),
+                  ...(cleanVenueSlug ? { venueSlug: cleanVenueSlug } : {}),
+                  ...(cleanPokerTables ? { pokerTables: cleanPokerTables } : {}),
+                  ...(cleanNotes ? { customMirrorNotes: cleanNotes } : {}),
+                  ...(suppliedContact?.ok && suppliedContact.email
+                    ? { mirrorContactEmail: suppliedContact.email }
+                    : {}),
+                  ...(suppliedContact?.ok && suppliedContact.phoneE164
+                    ? { mirrorContactPhone: suppliedContact.phoneE164 }
+                    : {}),
+                };
+                const enrichedEmail =
+                  capLead.email || (suppliedContact?.ok ? suppliedContact.email : null);
+                const enrichedPhone =
+                  capLead.phone_e164 || (suppliedContact?.ok ? suppliedContact.phoneE164 : null);
+                const resolvedLeadOrg =
+                  cleanOrg || capLead.organization_name || qRow.organization_name || null;
+                const resolvedLeadCity = cleanCity || capLead.city || qRow.city || null;
+                const resolvedLeadState = cleanState || capLead.state || qRow.state || null;
+
+                await Promise.resolve(
+                  adm
+                    .from('growth_captured_leads')
+                    .update({
+                      whale_score: upgradedWhaleScore,
+                      triage_status: nextTriage,
+                      organization_name: resolvedLeadOrg,
+                      city: resolvedLeadCity,
+                      state: resolvedLeadState,
+                      ...(enrichedEmail ? { email: enrichedEmail } : {}),
+                      ...(enrichedPhone ? { phone_e164: enrichedPhone } : {}),
+                      ...(cleanPokerTables
+                        ? { table_count: cleanPokerTables }
+                        : {}),
+                      tool_config: nextTc,
+                      updated_at: nowIso,
+                    })
+                    .eq('id', capLead.id)
+                    .select('id')
+                ).catch(() => null);
+
+                alertedViaCapturedLead = true;
+                const notifyHighValueFn =
+                  growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+                if (
+                  !skipOwnerAlert &&
+                  typeof notifyHighValueFn === 'function' &&
+                  !isSyntheticGrowthRecord(capLead)
+                ) {
+                  await Promise.resolve(
+                    notifyHighValueFn(
+                      adm,
+                      {
+                        ...capLead,
+                        organization_name: resolvedLeadOrg,
+                        email: enrichedEmail,
+                        phone_e164: enrichedPhone,
+                        city: resolvedLeadCity,
+                        state: resolvedLeadState,
+                        whale_score: upgradedWhaleScore,
+                        tool_config: nextTc,
+                      },
+                      { reason: 'custom_jaqk_mirror_requested' }
+                    )
+                  ).catch(() => null);
+                }
+              }
+            } catch {
+              /* non-blocking captured lead enrichment */
+            }
+          }
+
+          if (!alertedViaCapturedLead && !skipOwnerAlert && !isSyntheticGrowthRecord(qRow)) {
+            const notifyHighValueFn =
+              growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+            if (typeof notifyHighValueFn === 'function') {
+              await Promise.resolve(
+                notifyHighValueFn(
+                  adm,
+                  {
+                    id: qRow.captured_lead_id || qRow.id,
+                    vertical: qRow.vertical || 'poker_clubs',
+                    organization_name: cleanOrg || qRow.organization_name || 'Poker Room',
+                    email:
+                      (suppliedContact?.ok ? suppliedContact.email : null) ||
+                      qRow.prospect_email ||
+                      null,
+                    phone_e164:
+                      (suppliedContact?.ok ? suppliedContact.phoneE164 : null) ||
+                      qRow.prospect_phone ||
+                      null,
+                    city: cleanCity || qRow.city || null,
+                    state: cleanState || qRow.state || null,
+                    whale_score: 96,
+                    tool_config: { customMirrorRequestedAt: nowIso },
+                  },
+                  { reason: 'custom_jaqk_mirror_requested' }
+                )
+              ).catch(() => null);
+            }
+          }
+
+          return res.status(200).json({
+            ok: true,
+            mirrorRequested: true,
+            mode: 'outreach_token',
+            organizationName: cleanOrg || qRow.organization_name || null,
+          });
+        }
+
+        if (!suppliedContact?.ok) {
+          return res
+            .status(404)
+            .json({ ok: false, error: 'Outreach Prospect Session Not Found.' });
+        }
+      }
+
+      // Case B: Organic / Direct Contact Custom Mirror Request
+      const contact =
+        suppliedContact ||
+        validateAndNormalizeContact({
+          email: body.contactEmail,
+          phone: body.contactPhone,
+        });
+      if (!contact.ok) {
+        return res.status(400).json({
+          ok: false,
+          error:
+            contact.error ||
+            'Provide A Valid Outreach Session Or Business Email / Phone Number.',
+          ...(contact.suggestion ? { suggestion: contact.suggestion } : {}),
+        });
+      }
+
+      const supChecks = [contact.email, contact.phoneE164].filter(Boolean);
+      if (supChecks.length > 0) {
+        const { data: supRows, error: supErr } = await adm
+          .from('growth_suppressions')
+          .select('id')
+          // in-list: bounded max 2 normalized email/phone values
+          .in('normalized_value', supChecks)
+          .limit(1);
+        if (supErr) {
+          return res
+            .status(500)
+            .json({ ok: false, error: 'Unable To Verify Contact Preferences.' });
+        }
+        if (Array.isArray(supRows) && supRows.length > 0) {
+          return res
+            .status(403)
+            .json({ ok: false, error: 'This Contact Has Opted Out Of Communications.' });
+        }
+      }
+
+      const { data: existingMirrorLead } = await adm
+        .from('growth_captured_leads')
+        .select(
+          'id, capture_token_hash, table_code, organization_name, email, phone_e164, city, state, step_completed, triage_status, whale_score, utm_source, tool_config'
+        )
+        .eq('vertical', 'poker_clubs')
+        .eq('contact_key', contact.contactKey)
+        .maybeSingle();
+
+      const { tokenHash } = issueProgressiveCaptureToken(contact.contactKey, 'poker_clubs');
+      const tableCode = existingMirrorLead?.table_code || generateTableCode('poker_clubs');
+      const resolvedOrg =
+        cleanOrg || existingMirrorLead?.organization_name || 'Poker Room Custom Mirror';
+      const nextTriage =
+        existingMirrorLead?.triage_status === 'converted' ? 'converted' : 'vip_starred';
+      const nextWhaleScore = Math.max(95, Number(existingMirrorLead?.whale_score || 95));
+      const prevMirrorTc =
+        existingMirrorLead?.tool_config &&
+        typeof existingMirrorLead.tool_config === 'object' &&
+        !Array.isArray(existingMirrorLead.tool_config)
+          ? existingMirrorLead.tool_config
+          : {};
+      const nextMirrorTc = {
+        ...prevMirrorTc,
+        customMirrorRequestedAt: prevMirrorTc.customMirrorRequestedAt || nowIso,
+        triageStatus: nextTriage,
+        whaleScore: nextWhaleScore,
+        ...(cleanVenueId ? { venueId: cleanVenueId, matchedVenueId: String(cleanVenueId) } : {}),
+        ...(cleanVenueSlug ? { venueSlug: cleanVenueSlug } : {}),
+        ...(cleanPokerTables ? { pokerTables: cleanPokerTables } : {}),
+        ...(cleanNotes ? { customMirrorNotes: cleanNotes } : {}),
+        ...(skipOwnerAlert ? { isSyntheticProbe: true } : {}),
+      };
+
+      const mirrorLeadPayload = {
+        capture_token_hash: existingMirrorLead?.capture_token_hash || tokenHash,
+        table_code: tableCode,
+        vertical: 'poker_clubs',
+        role_type: 'club_manager',
+        email: contact.email || existingMirrorLead?.email || null,
+        phone_e164: contact.phoneE164 || existingMirrorLead?.phone_e164 || null,
+        contact_key: contact.contactKey,
+        organization_name: resolvedOrg,
+        city: cleanCity || existingMirrorLead?.city || null,
+        state: cleanState || existingMirrorLead?.state || null,
+        ...(cleanPokerTables ? { table_count: cleanPokerTables } : {}),
+        triage_status: nextTriage,
+        whale_score: nextWhaleScore,
+        step_completed: 2,
+        utm_source: existingMirrorLead?.utm_source || 'club_jaqk_custom_mirror',
+        tool_config: nextMirrorTc,
+        updated_at: nowIso,
+      };
+
+      const { data: savedMirrorLead, error: saveMirrorErr } = await adm
+        .from('growth_captured_leads')
+        .upsert(mirrorLeadPayload, { onConflict: 'vertical,contact_key' })
+        .select(
+          'id, table_code, vertical, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config'
+        )
+        .maybeSingle();
+
+      if (saveMirrorErr || !savedMirrorLead) {
+        return res
+          .status(500)
+          .json({ ok: false, error: 'Failed To Save Custom Club Mirror Request.' });
+      }
+
+      const notifyHighValueFn =
+        growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+      if (
+        !skipOwnerAlert &&
+        typeof notifyHighValueFn === 'function' &&
+        !isSyntheticGrowthRecord(savedMirrorLead)
+      ) {
+        await Promise.resolve(
+          notifyHighValueFn(adm, savedMirrorLead, {
+            reason: 'custom_jaqk_mirror_requested',
+          })
         ).catch(() => null);
       }
 
       return res.status(200).json({
         ok: true,
-        demoRequested: true,
-        leadId: updDemo.id,
-        tableCode: updDemo.table_code,
-        preferredWindow,
+        mirrorRequested: true,
+        mode: 'direct_contact',
+        organizationName: resolvedOrg,
       });
+    }
+
+    // ── Action: Closed-Loop Self-Serve Trial Provisioning (#15-trial) ──
+    if (body.action === 'record_commander_trial_provisioned') {
+      const rawOutreachTok = String(
+        body.outreachToken || body.outreach || body.trackingToken || ''
+      ).trim();
+      const hasValidOutreachToken = OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachTok);
+      const cleanVenueId = cleanInt(body.venueId ?? body.venue_id, 1, 100000000);
+
+      if (!hasValidOutreachToken && !cleanVenueId) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Valid outreachToken Or venueId Is Required.',
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      let qRow = null;
+      const queueColsPrimary =
+        'id, tracking_token, organization_name, vertical, venue_id, captured_lead_id, city, state, outreach_status, trial_provisioned_at, provisioned_venue_id, metadata';
+      const queueColsFallback =
+        'id, tracking_token, organization_name, vertical, venue_id, captured_lead_id, city, state, outreach_status, metadata';
+
+      const fetchQueueByFilter = async (filterCol, filterVal) => {
+        try {
+          const primary = await adm
+            .from('growth_auto_outreach_queue')
+            .select(queueColsPrimary)
+            .eq(filterCol, filterVal)
+            .limit(1);
+          if (!primary?.error && Array.isArray(primary?.data) && primary.data[0]) {
+            return primary.data[0];
+          }
+          if (primary?.error) {
+            const fb = await adm
+              .from('growth_auto_outreach_queue')
+              .select(queueColsFallback)
+              .eq(filterCol, filterVal)
+              .limit(1);
+            if (!fb?.error && Array.isArray(fb?.data) && fb.data[0]) {
+              return fb.data[0];
+            }
+          }
+        } catch {
+          /* fail-soft queue lookup */
+        }
+        return null;
+      };
+
+      if (hasValidOutreachToken) {
+        qRow = await fetchQueueByFilter('tracking_token', rawOutreachTok);
+      }
+      if (!qRow && cleanVenueId) {
+        qRow = await fetchQueueByFilter('venue_id', cleanVenueId);
+      }
+
+      const resolvedVenueId = cleanVenueId || cleanInt(qRow?.venue_id, 1, 100000000) || null;
+      const alreadyProvisionedOnQueue = Boolean(qRow?.trial_provisioned_at);
+
+      if (qRow) {
+        await Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .update({
+              outreach_status: 'converted',
+              trial_provisioned_at: qRow.trial_provisioned_at || nowIso,
+              ...(resolvedVenueId ? { provisioned_venue_id: resolvedVenueId } : {}),
+              next_touch_after: null,
+              updated_at: nowIso,
+            })
+            .eq('id', qRow.id)
+            .select('id')
+        ).catch(() => null);
+      }
+
+      let capLead = null;
+      if (qRow?.captured_lead_id) {
+        try {
+          const { data: capRows } = await adm
+            .from('growth_captured_leads')
+            .select(
+              'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, triage_status, trial_provisioned_at, provisioned_venue_id, tool_config'
+            )
+            .eq('id', qRow.captured_lead_id)
+            .limit(1);
+          capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+        } catch {
+          capLead = null;
+        }
+      }
+
+      const alreadyProvisionedOnLead = Boolean(capLead?.trial_provisioned_at);
+      if (capLead) {
+        const prevTc =
+          capLead.tool_config &&
+          typeof capLead.tool_config === 'object' &&
+          !Array.isArray(capLead.tool_config)
+            ? capLead.tool_config
+            : {};
+        const nextTc = {
+          ...prevTc,
+          triageStatus: 'converted',
+          whaleScore: 99,
+          trialProvisionedAt: prevTc.trialProvisionedAt || nowIso,
+          ...(resolvedVenueId ? { provisionedVenueId: resolvedVenueId } : {}),
+        };
+        await Promise.resolve(
+          adm
+            .from('growth_captured_leads')
+            .update({
+              triage_status: 'converted',
+              trial_provisioned_at: capLead.trial_provisioned_at || nowIso,
+              ...(resolvedVenueId ? { provisioned_venue_id: resolvedVenueId } : {}),
+              whale_score: 99,
+              tool_config: nextTc,
+              updated_at: nowIso,
+            })
+            .eq('id', capLead.id)
+            .select('id')
+        ).catch(() => null);
+        capLead = { ...capLead, whale_score: 99, triage_status: 'converted', tool_config: nextTc };
+      }
+
+      const alertTarget = capLead || qRow;
+      if (
+        alertTarget &&
+        !alreadyProvisionedOnQueue &&
+        !alreadyProvisionedOnLead &&
+        !skipOwnerAlert &&
+        !isSyntheticGrowthRecord(alertTarget)
+      ) {
+        const notifyHighValueFn =
+          growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+        if (typeof notifyHighValueFn === 'function') {
+          await Promise.resolve(
+            notifyHighValueFn(
+              adm,
+              capLead || {
+                id: qRow.captured_lead_id || qRow.id,
+                vertical: qRow.vertical || 'poker_clubs',
+                organization_name: qRow.organization_name || 'Club Commander Self-Serve Trial',
+                city: qRow.city || null,
+                state: qRow.state || null,
+                whale_score: 99,
+                tool_config: {
+                  trialProvisionedAt: nowIso,
+                  ...(resolvedVenueId ? { provisionedVenueId: resolvedVenueId } : {}),
+                },
+              },
+              { reason: 'commander_trial_provisioned' }
+            )
+          ).catch(() => null);
+        }
+      }
+
+      return res.status(200).json({
+        ok: true,
+        converted: true,
+        venueId: resolvedVenueId || null,
+      });
+    }
+
+    // ── Action: Trojan-Horse Player Venue Demand & B2B Auto-Trigger (#15-demand) ──
+    if (body.action === 'express_venue_player_demand') {
+      const botCheck = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: null,
+        email: body.email,
+      });
+      if (!botCheck.ok) {
+        return res.status(400).json({ ok: false, error: botCheck.error, reason: botCheck.reason });
+      }
+
+      const contact = validateAndNormalizeContact({ email: body.email });
+      if (!contact.ok || !contact.email) {
+        return res.status(400).json({
+          ok: false,
+          error: contact.error || 'Enter A Valid Player Email Address.',
+          ...(contact.suggestion ? { suggestion: contact.suggestion } : {}),
+        });
+      }
+
+      if (await isContactSuppressed(adm, { email: contact.email })) {
+        return res.status(403).json({
+          ok: false,
+          error: 'This Contact Has Opted Out Of Communications.',
+        });
+      }
+
+      const cleanVenueId = cleanInt(body.venueId ?? body.venue_id, 1, 100000000);
+      let venue = null;
+      if (cleanVenueId) {
+        try {
+          const { data: vRow, error: vErr } = await adm
+            .from('poker_venues')
+            .select(
+              'id, name, slug, city, state, email, website, is_active, is_claimed, commander_enabled, is_suppressed'
+            )
+            .eq('id', cleanVenueId)
+            .maybeSingle();
+          if (!vErr && vRow) {
+            venue = vRow;
+          }
+        } catch {
+          venue = null;
+        }
+      }
+
+      const resolvedVenueName = cleanStr(venue?.name || body.venueName, 140);
+      const resolvedCity = cleanStr(venue?.city || body.city, 80);
+      const rawDemandState = cleanStr(venue?.state || body.state, 32);
+      const resolvedState = rawDemandState ? rawDemandState.toUpperCase() : null;
+      const rawSlug = cleanStr(
+        venue?.slug || body.venueSlug || (cleanVenueId ? `venue-${cleanVenueId}` : null),
+        120
+      );
+      const resolvedSlug = rawSlug
+        ? rawSlug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+        : null;
+
+      if (!resolvedSlug && !resolvedCity) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Venue Or City Is Required To Record Live Game Demand.',
+        });
+      }
+
+      const citySlug = slugifyDemandToken(resolvedCity || resolvedVenueName, 'general');
+      const venueKey = resolvedSlug
+        ? `venue:${resolvedSlug}`
+        : `city:${citySlug}:${(resolvedState || 'us').toLowerCase()}`;
+
+      const rpcRes = await incrementVenueDemand(adm, {
+        venueSlug: resolvedSlug,
+        venueName: resolvedVenueName,
+        city: resolvedCity || 'Local Area',
+        state: resolvedState,
+      });
+
+      const rpcObj = Array.isArray(rpcRes) ? rpcRes[0] : rpcRes;
+      let demandCount = Number(rpcObj?.player_request_count || 0);
+
+      try {
+        const { data: demandRows, error: demandReadErr } = await adm
+          .from('growth_venue_demand')
+          .select('venue_key, player_request_count')
+          .eq('venue_key', venueKey)
+          .limit(1);
+        const existingDemand =
+          !demandReadErr && Array.isArray(demandRows) ? demandRows[0] || null : null;
+        if (existingDemand && Number(existingDemand.player_request_count) > 0) {
+          demandCount = Math.max(demandCount, Number(existingDemand.player_request_count));
+        } else if (!rpcObj) {
+          const fallbackCount = Math.max(1, demandCount + 1);
+          const nowIso = new Date().toISOString();
+          const { data: savedRows } = await adm
+            .from('growth_venue_demand')
+            .upsert(
+              {
+                venue_key: venueKey,
+                venue_slug: resolvedSlug,
+                venue_name: resolvedVenueName,
+                city: resolvedCity || 'Local Area',
+                state: resolvedState,
+                player_request_count: fallbackCount,
+                claim_alert_ready: fallbackCount >= 5,
+                last_requested_at: nowIso,
+              },
+              { onConflict: 'venue_key' }
+            )
+            .select('player_request_count')
+            .limit(1);
+          const savedDemand = Array.isArray(savedRows) ? savedRows[0] : savedRows;
+          demandCount = Math.max(
+            fallbackCount,
+            Number(savedDemand?.player_request_count || fallbackCount)
+          );
+        }
+      } catch {
+        /* keep RPC demandCount */
+      }
+      demandCount = Math.max(1, demandCount);
+
+      // Persist player opt-in subscription without leaking PII
+      try {
+        const nowIso = new Date().toISOString();
+        const playerContactKey = `venue_alert:${venueKey}:${contact.contactKey}`;
+        const { tokenHash } = issueProgressiveCaptureToken(playerContactKey, 'online_players');
+        await adm
+          .from('growth_captured_leads')
+          .upsert(
+            {
+              capture_token_hash: tokenHash,
+              table_code: generateTableCode('online_players'),
+              vertical: 'online_players',
+              role_type: 'online_player',
+              email: contact.email,
+              contact_key: playerContactKey,
+              organization_name: resolvedVenueName,
+              city: resolvedCity,
+              state: resolvedState,
+              online_opt_in: true,
+              step_completed: 1,
+              utm_source: 'pnm_venue_player_demand',
+              tool_config: {
+                ...(cleanVenueId ? { matchedVenueId: String(cleanVenueId), venueId: cleanVenueId } : {}),
+                ...(resolvedVenueName ? { matchedVenueName: resolvedVenueName } : {}),
+                ...(skipOwnerAlert ? { isSyntheticProbe: true } : {}),
+              },
+              updated_at: nowIso,
+            },
+            { onConflict: 'vertical,contact_key' }
+          )
+          .select('id');
+      } catch {
+        /* non-blocking player alert subscription upsert */
+      }
+
+      // Trojan-Horse B2B Auto-Trigger: when unclaimed venue has email and demand >= 3
+      const venueEmail = typeof venue?.email === 'string' ? venue.email.trim() : '';
+      if (
+        venue &&
+        venue.id !== 1996 &&
+        venue.is_claimed === false &&
+        venue.commander_enabled === false &&
+        venue.is_suppressed === false &&
+        venueEmail &&
+        demandCount >= 3
+      ) {
+        if (typeof growthLifecycleMod.upsertScrapedLeadAndEnqueueOutreach === 'function') {
+          await Promise.resolve(
+            growthLifecycleMod.upsertScrapedLeadAndEnqueueOutreach(adm, {
+              sourceType: 'player_demand_trigger',
+              vertical: 'poker_clubs',
+              venueId: venue.id,
+              venueSlug: resolvedSlug || null,
+              organizationName: venue.name || resolvedVenueName,
+              prospectName: venue.name || resolvedVenueName,
+              email: venueEmail,
+              websiteUrl: venue.website || null,
+              sourceUrl: venue.website || null,
+              city: venue.city || resolvedCity || null,
+              state: venue.state || resolvedState || null,
+              metadata: { playerDemandCount: demandCount },
+              extraMetadata: {
+                extractionMethod: 'mailto',
+                playerDemandCount: demandCount,
+              },
+            })
+          ).catch(() => null);
+        }
+      }
+
+      return res.status(200).json({
+        ok: true,
+        demandRecorded: true,
+        demandCount,
+      });
+    }
+
+    // ── Action: Ask For A Club Commander Demo ──
+    // Two ways in. A visitor with contact details asks directly. A visitor who
+    // already holds a room session (token, or the signed-in owner of the lead)
+    // asks on that lead.
+    if (body.action === 'request_commander_demo') {
+      if (!applyRateLimit(req, res, { max: 8, windowMs: 600_000, scope: 'commander-demo' })) return;
+      const demoBotCheck = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: body.elapsedMs,
+        email: body.email,
+      });
+      if (!demoBotCheck.ok) {
+        const wrongEmail = demoBotCheck.reason === 'disposable_email';
+        return res.status(400).json({
+          error: wrongEmail ? 'Please Use Your Regular Email So We Can Reach You.' : demoBotCheck.error,
+          reason: demoBotCheck.reason,
+          ...(wrongEmail ? { field: 'email' } : {}),
+        });
+      }
+
+      const tokenHash = incomingCaptureToken ? hashProgressiveCaptureToken(incomingCaptureToken) : null;
+      const rawLeadId = String(body.leadId || '').trim();
+      const validLeadId = UUID_RE.test(rawLeadId) ? rawLeadId : null;
+      const rawTableCode = String(body.tableCode || '').trim().toUpperCase();
+      const validTableCode = TABLE_CODE_RE.test(rawTableCode) ? rawTableCode : null;
+      const hasContact = Boolean(String(body.email || '').trim() || String(body.phone || '').trim());
+
+      let provenLeadId = null;
+      let sessionError = null;
+      if (tokenHash || validLeadId || validTableCode) {
+        const authedUser = tokenHash ? null : await resolveAuthenticatedCaptureUser(req, adm);
+        if (!tokenHash && !authedUser?.id) {
+          sessionError = [403, 'Valid Capture Token Or Authenticated Organizer Session Is Required.'];
+        } else {
+          let demoQuery = adm.from('growth_captured_leads').select('id, table_code, converted_user_id');
+          if (tokenHash) demoQuery = demoQuery.eq('capture_token_hash', tokenHash);
+          else if (validLeadId) demoQuery = demoQuery.eq('id', validLeadId);
+          else demoQuery = demoQuery.eq('table_code', validTableCode);
+          const { data: demoLead, error: demoFindErr } = await demoQuery.limit(1).maybeSingle();
+          if (demoFindErr || !demoLead) {
+            sessionError = [404, 'Lead Session Not Found For Demo Request.'];
+          } else if (tokenHash && validTableCode && demoLead.table_code && demoLead.table_code !== validTableCode) {
+            sessionError = [403, 'Capture Token Does Not Match This Table Code.'];
+          } else if (!tokenHash && demoLead.converted_user_id !== authedUser.id) {
+            sessionError = [403, 'Not Authorized For This Organizer Table Session.'];
+          } else {
+            provenLeadId = demoLead.id;
+          }
+        }
+      }
+      // An expired session never costs us the request while we know who is asking.
+      if (sessionError && !hasContact) return res.status(sessionError[0]).json({ error: sessionError[1] });
+
+      let demoContact = null;
+      if (!provenLeadId || hasContact) {
+        const checkedContact = validateAndNormalizeContact({ email: body.email, phone: body.phone });
+        if (checkedContact.ok) demoContact = checkedContact;
+        else if (!provenLeadId) {
+          const read = readDemoRequest(body, { requireNames: !validTableCode });
+          return res.status(400).json({
+            error: read.error || checkedContact.error,
+            field: read.field || (String(body.email || '').trim() ? 'email' : 'phone'),
+            suggestion: checkedContact.suggestion,
+          });
+        }
+      }
+      const demo = readDemoRequest(body, {
+        requireNames: !provenLeadId && !validTableCode,
+        requireContact: !provenLeadId,
+      });
+      if (demo.error) return res.status(400).json({ error: demo.error, field: demo.field });
+
+      try {
+        const saved = await recordCommanderDemoRequest(adm, {
+          leadId: provenLeadId,
+          contact: demoContact,
+          details: demo.value,
+          synthetic: skipOwnerAlert,
+          sendNotice: sendInstantOwnerWhaleAlert,
+        });
+        await markOutreachProspectAsked(adm, {
+          req,
+          body,
+          email: demoContact?.email,
+          phoneE164: demoContact?.phoneE164,
+          leadId: saved.leadId,
+          metadata: { demo_requested_at: new Date().toISOString() },
+        });
+        return res.status(200).json({
+          ok: true,
+          demoRequested: true,
+          alreadyAsked: saved.repeated,
+          preferredWindow: demo.value.preferredWindow,
+          // Only someone who proved the session learns which room it is.
+          ...(provenLeadId ? { leadId: saved.leadId, tableCode: saved.tableCode } : {}),
+        });
+      } catch (err) {
+        try { reportApiError(err, req); } catch { /* noop */ }
+        return res.status(500).json({
+          error: 'Your Request Was Not Saved. Please Try Again, Or Email support@smarter.poker.',
+        });
+      }
     }
 
     // ── Action: Record viral post-capture table/buddy invites ──
@@ -1609,7 +3360,7 @@ export default async function handler(req, res) {
           : existingTc.calculatorPayload || null;
 
       // Deep-preserve protected Step-1 tool_config attributes while merging incoming Step-2 toolConfig
-      const sanitizedIncomingTc = { ...incomingTc };
+      const sanitizedIncomingTc = withoutDemoKeys(incomingTc);
       for (const protectedKey of PROTECTED_STEP1_TOOL_KEYS) {
         if (existingTc[protectedKey] !== undefined && existingTc[protectedKey] !== null) {
           delete sanitizedIncomingTc[protectedKey];
@@ -2144,6 +3895,27 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Unable To Check Existing Lead Record.' });
     }
 
+    // A room card can carry "I also want a demo". That is a demo request like any
+    // other: it is saved on its own, whatever happens to the rest of the capture.
+    const demoWithCapture =
+      incomingStep1Tc.commanderDemoRequested === true && dbVertical === 'poker_clubs' && !parentTableCode;
+    const saveDemoWithCapture = async () => {
+      const demo = readDemoRequest(body, { requireNames: false });
+      if (demo.error) return false;
+      try {
+        await recordCommanderDemoRequest(adm, {
+          contact,
+          details: demo.value,
+          synthetic: skipOwnerAlert,
+          sendNotice: sendInstantOwnerWhaleAlert,
+        });
+        return true;
+      } catch (err) {
+        try { reportApiError(err, req); } catch { /* noop */ }
+        return false;
+      }
+    };
+
     // Host Session Takeover Guard: an unauthenticated Step-1 submission matching an already-configured
     // Step-2 or PIN-protected host NEVER rotates capture_token_hash or overwrites host settings.
     const existingHasHostProtection =
@@ -2184,6 +3956,7 @@ export default async function handler(req, res) {
         stepCompleted: existingLead.step_completed,
         tableTentUrl: `/table-tent/${existingLead.table_code}`,
         tableScanUrl: `/table-scan/${existingLead.table_code}`,
+        ...(demoWithCapture ? { demoRequested: await saveDemoWithCapture() } : {}),
       });
     }
 
@@ -2322,7 +4095,7 @@ export default async function handler(req, res) {
 
     const rawIncomingStep1Tc =
       body.toolConfig && typeof body.toolConfig === 'object' && !Array.isArray(body.toolConfig)
-        ? { ...body.toolConfig }
+        ? withoutDemoKeys(body.toolConfig)
         : {};
     if (existingLead) {
       for (const protectedKey of PROTECTED_STEP1_TOOL_KEYS) {
@@ -2635,7 +4408,14 @@ export default async function handler(req, res) {
     }
 
     // Real-time owner whale alert (atomic DB lock + skipOwnerAlert guard for synthetic E2E probes)
-    if (!skipOwnerAlert && !step1VendorRfpRequested && b2bScore.isWhaleAlertEligible && !parentTableCode) {
+    const demoSaved = demoWithCapture ? await saveDemoWithCapture() : null;
+    if (
+      !skipOwnerAlert &&
+      !step1VendorRfpRequested &&
+      b2bScore.isWhaleAlertEligible &&
+      !parentTableCode &&
+      !demoSaved // the demo notice already told the owner about this room
+    ) {
       await sendInstantOwnerWhaleAlert(
         adm,
         {
@@ -2672,6 +4452,7 @@ export default async function handler(req, res) {
       championshipDate: toolConfig.championshipDate || null,
       vendorRfpRequested: step1VendorRfpRequested,
       ...(step1VendorRfpMatchSummary ? { vendorRfpMatchSummary: step1VendorRfpMatchSummary } : {}),
+      ...(demoWithCapture ? { demoRequested: demoSaved } : {}),
       fastUnlocked: Boolean(savedLead.converted_user_id),
       convertedUserId: savedLead.converted_user_id || null,
       tableTentUrl: `/table-tent/${savedLead.table_code}`,

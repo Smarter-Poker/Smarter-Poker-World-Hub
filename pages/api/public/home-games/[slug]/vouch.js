@@ -16,6 +16,7 @@
 import { createClient } from '../../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../../src/lib/apiErrorHandler';
+import { playersBlocked } from '../../../../../src/lib/home-games/playerBlocks.server.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -83,7 +84,7 @@ export default async function handler(req, res) {
             // Fetch the group's vouch_count + visibility flags so private/inactive groups stay hidden
             const { data: group, error: groupErr } = await supabase
                 .from('commander_home_groups')
-                .select('vouch_count, quality_score, vitality_score, is_private, is_active')
+                .select('vouch_count, is_private, is_active')
                 .eq('id', page.linked_entity_id)
                 .maybeSingle();
             if (groupErr) throw groupErr;
@@ -153,8 +154,6 @@ export default async function handler(req, res) {
                 success: true,
                 has_vouched: hasVouched,
                 vouch_count: group?.vouch_count || 0,
-                quality_score: group?.quality_score || 0,
-                vitality_score: group?.vitality_score || 0,
                 vouchers: voucherList,
             });
         }
@@ -169,9 +168,8 @@ export default async function handler(req, res) {
         if (method === 'POST') {
             // ELIGIBILITY GATE.
             // A vouch is presented to visitors as a strong trust signal ("These
-            // players have personally vouched for this home game") and feeds the
-            // reputation badge through quality_score. Unrestricted, a host can
-            // farm it from throwaway accounts. Two rules:
+            // players have personally vouched for this home game").
+            // Unrestricted, a host can farm it from throwaway accounts. Two rules:
             //   1. The host cannot vouch for their own group.
             //   2. Everyone else must actually be in the group — an approved
             //      commander_home_members row (status 'approved' or 'active';
@@ -191,6 +189,10 @@ export default async function handler(req, res) {
                     success: false,
                     error: 'You Cannot Vouch For Your Own Home Game.',
                 });
+            }
+
+            if (await playersBlocked(supabase, user.id, [groupRow.owner_id])) {
+                return res.status(403).json({ success: false, error: 'You Cannot Vouch For This Home Game.' });
             }
 
             const { data: membership, error: memErr } = await supabase

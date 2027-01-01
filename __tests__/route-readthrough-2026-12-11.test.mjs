@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRouteContext, fakeSupabase, loadModule, response } from './helpers/api-route-vm.mjs';
 import * as followPrivacy from '../src/lib/home-games/socialFollowPrivacy.mjs';
+import * as playerBlocks from '../src/lib/home-games/playerBlocks.server.mjs';
 import * as inBatches from '../src/lib/inBatches.mjs';
 import * as pageReadAccess from '../src/lib/home-games/pageReadAccess.mjs';
 
@@ -53,6 +54,7 @@ async function loadRoute(path, { db, user = { id: USER }, requires = {}, extra =
         publicVenuePrivacy: { redactPublicVenue: (venue) => venue },
         pushNotifications: { sendPushNotification: async () => ({ ok: true }) },
         socialFollowPrivacy: { ...followPrivacy },
+        'playerBlocks.server': { ...playerBlocks },
         inBatches: { ...inBatches },
         ...extra,
     }, context);
@@ -178,12 +180,13 @@ function homeGameWorld({ memberStatus = null, active = true, followerStatus = nu
             social_pages: [pageType === 'home_game'
                 ? { id: 'page-1', slug: 'garage-game', page_type: 'home_game', is_public: true, follower_count: 4, name: 'Garage Game', linked_entity_id: 'group-1', linked_entity_type: 'home_group' }
                 : { id: 'page-1', slug: 'garage-game', page_type: pageType, is_public: true, follower_count: 4, name: 'Garage Club', linked_entity_id: null, linked_entity_type: null }],
-            commander_home_groups: [{ id: 'group-1', owner_id: OWNER, is_active: active, is_private: false, name: 'Garage Game' }],
+            commander_home_groups: [{ id: 'group-1', owner_id: OWNER, is_active: active, is_private: false, inactivity_hidden_sent_at: null, name: 'Garage Game' }],
             commander_home_members: memberStatus ? [{ group_id: 'group-1', user_id: USER, role: 'member', status: memberStatus }] : [],
             social_page_followers: followerStatus ? [{ id: 'follow-1', page_id: 'page-1', user_id: USER, role: 'follower', status: followerStatus }] : [],
             notifications: [],
             profiles: [{ id: USER, display_name: 'Railbird' }],
         },
+        rpc: { fn_players_are_blocked: async () => ({ data: false, error: null }) },
     });
     db.auth.getUser = async () => ({ data: { user: { id: USER } }, error: null });
     return db;
@@ -412,7 +415,7 @@ function privateGameWorld({ groupPrivate = true, pagePublic = true, memberStatus
                 },
             ],
             commander_home_groups: [{
-                id: 'group-9', owner_id: OWNER, is_active: true, is_private: groupPrivate, default_game_type: 'nlh', default_stakes: '1/2',
+                id: 'group-9', owner_id: OWNER, is_active: true, is_private: groupPrivate, inactivity_hidden_sent_at: null, default_game_type: 'nlh', default_stakes: '1/2',
                 city: 'Austin', state: 'TX', timezone: 'America/Chicago', created_at: new Date().toISOString(), latitude: 30.25558, longitude: -97.71446,
                 settings: { tables: [{ game_type: 'nlh', stakes: '1/2' }], tournaments: [{ name: 'Friday Bounty', buy_in: 60 }] },
             }],
@@ -518,11 +521,12 @@ test('restricted: a Home Game venue requires current publication or current Comm
     assertReduced(await readVenue(paused), 'paused listing');
     assertReduced(await readVenue(privateGameWorld({ groupPrivate: false, pagePublic: null })), 'unknown listing');
     const expired = privateGameWorld({ groupPrivate: false, memberStatus: 'approved' });
-    expired.tables.commander_home_groups[0].created_at = '2000-01-01';
-    assertReduced(await readVenue(expired), 'stale public venue');
+    expired.tables.commander_home_groups[0].inactivity_hidden_sent_at = '2026-12-01T00:00:00Z';
+    assertReduced(await readVenue(expired), 'hidden for inactivity');
     assertFull(await readVenue(expired, { user: { id: USER } }), 'approved member');
-    expired.tables.commander_home_groups[0].visibility_override_until = '2099-01-01';
-    assertFull(await readVenue(expired), 'current host override');
+    expired.tables.commander_home_groups[0].inactivity_hidden_sent_at = null;
+    expired.tables.commander_home_groups[0].created_at = '2000-01-01';
+    assertFull(await readVenue(expired), 'quiet, and never hidden');
     const stale = privateGameWorld();
     stale.tables.social_pages[0].owner_id = OTHER;
     assertReduced(await readVenue(stale, { user: { id: OTHER } }), 'former host');

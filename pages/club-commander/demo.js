@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoForm from '../../src/components/commander/CommanderDemoForm';
+import CommanderRoomQuotes from '../../src/components/commander/CommanderRoomQuotes';
+import ClubCommanderLiveDemoClient from '../../src/components/growth/clients/ClubCommanderLiveDemoClient';
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
+import { COMMANDER_PLANS } from '../../src/lib/commanderPlans.mjs';
+import { estimateMetroActivePlayerDemand } from '../../src/lib/growth/structureSheetImporter.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/demo';
@@ -26,33 +30,207 @@ const BLIND_LEVELS = [
   { level: 4, blinds: '500 / 1,000', ante: '1,000 BB Ante', minutes: 20 },
 ];
 
-const ClubCommanderLiveDemoClient = dynamic(
-  () => import('../../src/components/growth/clients/ClubCommanderLiveDemoClient'),
-  {
-    ssr: false,
-    loading: () => (
-      <section style={{ background: '#081526', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
-        <h2 style={{ fontSize: 22, fontWeight: 900, color: '#f8fafc', margin: 0 }}>
-          Club JAQK - 24/7 Live Running Club Commander Sample Room
-        </h2>
-      </section>
-    ),
+// An example of what per-table software can cost, used only to show the arithmetic.
+const EXAMPLE_LEGACY_BILL = { perTable: 85, base: 250 };
+
+function cleanPreviewParam(raw, maxLen = 100) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+export function slugifyPreviewToken(raw) {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 100);
+}
+
+function humanizeSlugName(slug) {
+  const clean = slugifyPreviewToken(slug);
+  if (!clean) return '';
+  const acronyms = new Set(['nlh', 'plo', 'tx', 'ca', 'fl', 'nv', 'ny', 'pa', 'nj', 'il', 'az', 'co', 'wa', 'oh', 'mi', 'vip', 'tv']);
+  return clean
+    .split('-')
+    .filter(Boolean)
+    .map((word) => (acronyms.has(word) ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(' ');
+}
+
+export function normalizePreviewLang(rawLang) {
+  const clean = String(rawLang || '').trim().toLowerCase();
+  if (clean === 'es' || clean.startsWith('es-')) return 'es';
+  if (clean === 'pt' || clean.startsWith('pt-')) return 'pt';
+  return 'en';
+}
+
+export function buildPersonalizedPreviewModel(venueRow = null, query = {}) {
+  const rawPreview = cleanPreviewParam(query?.preview, 100);
+  const rawOrg = cleanPreviewParam(query?.org, 100);
+  const rawCity = cleanPreviewParam(query?.city, 80);
+  const rawState = cleanPreviewParam(query?.state, 16).toUpperCase();
+  const rawOutreach = cleanPreviewParam(query?.outreach, 80);
+  const previewLang = normalizePreviewLang(query?.lang);
+  const rawVenueId = cleanPreviewParam(
+    String(query?.venue_id || query?.venueId || ''),
+    32
+  );
+  const rawTablesNum = Number(query?.tables);
+
+  if (!venueRow && !rawPreview && !rawOrg) {
+    return null;
   }
-);
+
+  const venueName =
+    cleanPreviewParam(venueRow?.name, 120) ||
+    rawOrg ||
+    humanizeSlugName(rawPreview) ||
+    'Your Poker Room';
+  const city = cleanPreviewParam(venueRow?.city, 80) || rawCity || '';
+  const candidateState = cleanPreviewParam(venueRow?.state, 16).toUpperCase() || rawState;
+  const state = /^[A-Z]{2}$/.test(candidateState) ? candidateState : '';
+  const resolvedTables =
+    Number.isFinite(Number(venueRow?.poker_tables)) && Number(venueRow?.poker_tables) > 0
+      ? Math.max(1, Math.min(200, Math.round(Number(venueRow.poker_tables))))
+      : Number.isFinite(rawTablesNum) && rawTablesNum > 0
+        ? Math.max(1, Math.min(200, Math.round(rawTablesNum)))
+        : 12;
+
+  const venueId =
+    venueRow?.id !== undefined && venueRow?.id !== null
+      ? Number(venueRow.id) || String(venueRow.id)
+      : /^\d+$/.test(rawVenueId)
+        ? Number(rawVenueId)
+        : /^\d+$/.test(rawPreview)
+          ? Number(rawPreview)
+          : null;
+  const slug =
+    cleanPreviewParam(venueRow?.slug, 100) ||
+    (!/^\d+$/.test(rawPreview) ? slugifyPreviewToken(rawPreview) : slugifyPreviewToken(venueName));
+  const outreachToken = /^ao_[0-9a-f]{16,64}$/i.test(rawOutreach) ? rawOutreach : '';
+
+  const defaultGames = ['1/2 NLH', '2/5 NLH', '1/2/5 PLO'];
+  // Plain arithmetic on an example bill ($85 a table and $250 a month) against the
+  // Club plan. It is not this room's bill, and the page says so.
+  const exampleMonthlyBill = resolvedTables * EXAMPLE_LEGACY_BILL.perTable + EXAMPLE_LEGACY_BILL.base;
+  const clubPlanMonthly = COMMANDER_PLANS.club.cents / 100;
+  const annualSoftwareSavings = Math.max(0, (exampleMonthlyBill - clubPlanMonthly) * 12);
+  const localDemand =
+    typeof estimateMetroActivePlayerDemand === 'function'
+      ? estimateMetroActivePlayerDemand({
+          city,
+          state,
+          tableCount: resolvedTables,
+        })
+      : null;
+
+  return {
+    venueId,
+    slug: slug || null,
+    name: venueName,
+    city: city || null,
+    state: state || null,
+    lang: previewLang,
+    pokerTables: resolvedTables,
+    tablesKnown: Number(venueRow?.poker_tables) > 0 || rawTablesNum > 0,
+    games: defaultGames,
+    exampleBill: { ...EXAMPLE_LEGACY_BILL, monthly: exampleMonthlyBill, clubPlanMonthly },
+    annualSoftwareSavings,
+    totalEstimatedAnnualValue: annualSoftwareSavings,
+    localDemand,
+    outreachToken: outreachToken || null,
+  };
+}
+
+export async function resolvePreviewVenue(adm, query = {}) {
+  const rawPreview = cleanPreviewParam(query?.preview, 100);
+  const rawOrg = cleanPreviewParam(query?.org, 100);
+  const rawVenueId = cleanPreviewParam(String(query?.venue_id || query?.venueId || ''), 32);
+
+  if (!rawPreview && !rawOrg && !rawVenueId) {
+    return null;
+  }
+
+  let matchedVenue = null;
+  if (adm && typeof adm.from === 'function') {
+    const numericId = /^\d+$/.test(rawPreview)
+      ? Number(rawPreview)
+      : /^\d+$/.test(rawVenueId)
+        ? Number(rawVenueId)
+        : null;
+
+    if (numericId && numericId > 0) {
+      try {
+        const { data: byId, error: idErr } = await adm
+          .from('poker_venues')
+          .select('id, name, slug, city, state, poker_tables, stakes_cash, games_offered, venue_type, is_claimed, commander_enabled')
+          .eq('id', numericId)
+          .maybeSingle();
+        if (!idErr && byId) {
+          matchedVenue = byId;
+        }
+      } catch {
+        matchedVenue = null;
+      }
+    }
+
+    if (!matchedVenue && rawPreview && !/^\d+$/.test(rawPreview)) {
+      const cleanSlug = slugifyPreviewToken(rawPreview);
+      if (cleanSlug) {
+        try {
+          const { data: slugRows, error: slugErr } = await adm
+            .from('poker_venues')
+            .select('id, name, slug, city, state, poker_tables, stakes_cash, games_offered, venue_type, is_claimed, commander_enabled')
+            .eq('is_active', true)
+            .eq('slug', cleanSlug)
+            .limit(1);
+          if (!slugErr && Array.isArray(slugRows) && slugRows[0]) {
+            matchedVenue = slugRows[0];
+          }
+        } catch {
+          matchedVenue = null;
+        }
+
+        if (!matchedVenue) {
+          const safeNameSearch = cleanSlug.replace(/-+/g, ' ').replace(/[%_,()'"\\]/g, ' ').trim().slice(0, 60);
+          if (safeNameSearch.length >= 3) {
+            try {
+              const { data: nameRows, error: nameErr } = await adm
+                .from('poker_venues')
+                .select('id, name, slug, city, state, poker_tables, stakes_cash, games_offered, venue_type, is_claimed, commander_enabled')
+                .eq('is_active', true)
+                .ilike('name', `%${safeNameSearch}%`)
+                .limit(8);
+              if (!nameErr && Array.isArray(nameRows) && nameRows.length > 0) {
+                matchedVenue =
+                  nameRows.find((r) => slugifyPreviewToken(r?.name) === cleanSlug) || nameRows[0];
+              }
+            } catch {
+              matchedVenue = null;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return buildPersonalizedPreviewModel(matchedVenue, query);
+}
 
 export async function getServerSideProps({ req, res, query }) {
   const wantsMd =
     query?.format === 'md' ||
     String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
 
-  let telemetry = {
-    runningCashGames: 6,
-    activeTournaments: 1,
-    tournamentLevelLabel: 'Level 4 Live',
-    activeWaitlistPlayers: 14,
-    floorTablesCount: 22,
-    cashGameStakes: ['1/3 NLH (3 Tables)', '2/5 NLH (2 Tables)', '2/5 PLO (1 Table)'],
-  };
+  // The sample room's own numbers, or none: a failed read shows no numbers at all.
+  let telemetry = null;
+  let previewVenue = buildPersonalizedPreviewModel(null, query);
+  const previewLang = normalizePreviewLang(query?.lang);
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
   const hasKey = Boolean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -60,32 +238,36 @@ export async function getServerSideProps({ req, res, query }) {
     try {
       const { createClient } = await import('../../src/lib/supabaseServerClient.js');
       const adm = createClient(supabaseUrl);
-      const [gamesRes, tournRes, waitRes, tablesRes] = await Promise.all([
+      const [gamesRes, tournRes, waitRes, tablesRes, resolvedPreview] = await Promise.all([
         adm.from('commander_games').select('id, game_type, stakes, status').eq('venue_id', 1996).eq('status', 'running').limit(40),
         adm.from('commander_tournaments').select('id, name, status').eq('venue_id', 1996).in('status', ['running', 'registration']).limit(10),
         adm.from('commander_waitlist').select('id, status').eq('venue_id', 1996).in('status', ['waiting', 'called']).limit(120),
         adm.from('commander_tables').select('id', { count: 'exact', head: true }).eq('venue_id', 1996),
+        resolvePreviewVenue(adm, query),
       ]);
-      const games = !gamesRes.error && Array.isArray(gamesRes.data) ? gamesRes.data : [];
-      const tourns = !tournRes.error && Array.isArray(tournRes.data) ? tournRes.data : [];
-      const waits = !waitRes.error && Array.isArray(waitRes.data) ? waitRes.data : [];
-      const tblCount = !tablesRes.error && Number(tablesRes.count) > 0 ? Number(tablesRes.count) : 22;
-      const stakeCounts = new Map();
-      games.forEach((g) => {
-        const lbl = [g.stakes, g.game_type].filter(Boolean).join(' ').trim() || '1/3 NLH';
-        stakeCounts.set(lbl, (stakeCounts.get(lbl) || 0) + 1);
-      });
-      const formattedStakes = [...stakeCounts.entries()].map(([k, cnt]) => `${k} (${cnt} ${cnt === 1 ? 'Table' : 'Tables'})`);
-      telemetry = {
-        runningCashGames: games.length > 0 ? games.length : 6,
-        activeTournaments: tourns.length > 0 ? tourns.length : 1,
-        tournamentLevelLabel: tourns[0]?.name ? `${String(tourns[0].name).slice(0, 28)} (${tourns[0].status === 'running' ? 'Running' : 'Reg Open'})` : 'Level 4 Live',
-        activeWaitlistPlayers: waits.length > 0 ? waits.length : 14,
-        floorTablesCount: tblCount,
-        cashGameStakes: formattedStakes.length > 0 ? formattedStakes : telemetry.cashGameStakes,
-      };
+      if (resolvedPreview) {
+        previewVenue = resolvedPreview;
+      }
+      const answers = [gamesRes, tournRes, waitRes, tablesRes];
+      if (answers.every((r) => !r.error) && Number(tablesRes.count) > 0) {
+        const games = gamesRes.data || [];
+        const tourn = tournRes.data?.[0] || null;
+        const stakeCounts = new Map();
+        games.forEach((g) => {
+          const lbl = [g.stakes, g.game_type].filter(Boolean).join(' ').trim();
+          if (lbl) stakeCounts.set(lbl, (stakeCounts.get(lbl) || 0) + 1);
+        });
+        telemetry = {
+          runningCashGames: games.length,
+          activeTournaments: (tournRes.data || []).length,
+          tournamentLevelLabel: tourn?.name ? `${String(tourn.name).slice(0, 28)} (${tourn.status === 'running' ? 'Running' : 'Reg Open'})` : 'None Right Now',
+          activeWaitlistPlayers: (waitRes.data || []).length,
+          floorTablesCount: Number(tablesRes.count),
+          cashGameStakes: [...stakeCounts.entries()].map(([k, cnt]) => `${k} (${cnt} ${cnt === 1 ? 'Table' : 'Tables'})`),
+        };
+      }
     } catch {
-      /* graceful offline fallback */
+      /* the page still opens, without numbers */
     }
   }
 
@@ -97,10 +279,13 @@ export async function getServerSideProps({ req, res, query }) {
       '',
       PAGE_DESC,
       '',
-      `- **Running Cash Games**: ${telemetry.runningCashGames}`,
-      `- **Live Tournament Status**: ${telemetry.tournamentLevelLabel}`,
-      `- **Active Waitlist Players**: ${telemetry.activeWaitlistPlayers}`,
-      `- **Floor Tables**: ${telemetry.floorTablesCount}`,
+      ...(telemetry ? [
+        `- **Running Cash Games**: ${telemetry.runningCashGames}`,
+        `- **Live Tournament Status**: ${telemetry.tournamentLevelLabel}`,
+        `- **Active Waitlist Players**: ${telemetry.activeWaitlistPlayers}`,
+        `- **Floor Tables**: ${telemetry.floorTablesCount}`,
+      ] : []),
+      `- **Ask For A Demo**: ${PAGE_URL}#ask-for-a-demo`,
       '- **1-Click Live Sample Dashboard**: https://smarter.poker/commander/demo',
       '- **Sample Login**: demo@clubjaqk.com / ClubJAQK247! / Manager PIN 1234',
     ].join('\n');
@@ -115,13 +300,27 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   if (res) {
-    setPublicSeoHtmlCache(res, { req });
+    if (previewVenue) {
+      res.setHeader('Cache-Control', 'private, no-store');
+    } else {
+      setPublicSeoHtmlCache(res, { req });
+    }
     res.setHeader('Vary', 'Accept');
   }
-  return { props: { initialTelemetry: telemetry } };
+  return {
+    props: {
+      initialTelemetry: telemetry,
+      previewVenue: previewVenue || null,
+      initialLang: previewLang,
+    },
+  };
 }
 
-export default function ClubCommanderDemoPage({ initialTelemetry = null }) {
+export default function ClubCommanderDemoPage({
+  initialTelemetry = null,
+  previewVenue = null,
+  initialLang = 'en',
+}) {
   const [waitlist, setWaitlist] = useState(INITIAL_WAITLIST);
   const [selectedStake, setSelectedStake] = useState('All Stakes');
   const [levelIdx, setLevelIdx] = useState(0);
@@ -211,7 +410,14 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null }) {
           <span>Club JAQK 24/7 Live Sample Floor</span>
         </nav>
 
-        <ClubCommanderLiveDemoClient initialTelemetry={initialTelemetry} />
+        <ClubCommanderLiveDemoClient
+          initialTelemetry={initialTelemetry}
+          previewVenue={previewVenue}
+          initialLang={initialLang}
+        >
+          <CommanderDemoForm preview={previewVenue} />
+          <CommanderRoomQuotes />
+        </ClubCommanderLiveDemoClient>
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
@@ -259,7 +465,7 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null }) {
               Claim Your Poker Room Free
             </Link>
             <a
-              href="/commander/demo"
+              href="https://commander.smarter.poker/commander/demo"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -451,7 +657,7 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null }) {
         <NextStepSessionChain
           heading="Ready To Launch Club Commander In Your Room?"
           steps={[
-            { href: '/commander/demo', label: 'Launch Club JAQK Live Console' },
+            { href: 'https://commander.smarter.poker/commander/demo', label: 'Launch Club JAQK Live Console' },
             { href: '/club-commander/vs-bravo-poker-live', label: 'Compare Vs. Bravo Poker Live' },
             { href: '/club-commander/home-game-and-league-software', label: 'Home Game & League Software' },
             { href: '/hub/poker-near-me/claim-venue', label: 'Claim Your Poker Room Free' },

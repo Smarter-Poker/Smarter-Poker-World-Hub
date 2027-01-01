@@ -11,7 +11,47 @@
  */
 const int = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Math.round(Number(v)).toLocaleString('en-US') : 'Unavailable');
 
+const STEPS = [['invited', 'Venues Invited'], ['claimed', 'Listings Claimed'], ['setUp', 'Setups Finished'],
+  ['scheduled', 'First Games Scheduled'], ['played', 'First Games Played']];
+
+/** Each step for the day with its running total, so the step where hosts are lost is visible. */
+export function invitationRows(digest) {
+  const f = digest && digest.organizer_invitations;
+  if (!f) return [];
+  if (f.error) return [['Invitation Report', 'Unavailable', `organizer_invite_funnel could not be read: ${String(f.error).slice(0, 160)}`, true]];
+  return [...STEPS.map(([key, label]) => [label, int(f[key]), `${int(f[key + 'Total'])} in all`, false]), ...sendingRow(f.sending)];
+}
+
+/** On 2026-12-31 a bounce guard had stopped every invitation and no report said so. */
+function sendingRow(s) {
+  if (!s) return [];
+  return [s.waiting > 0 && !(s.sent > 0)
+    ? ['Organizer Email', 'Waiting For You', 'No email leaves until you approve its wording and who gets it', false]
+    : s.cap > 0
+    ? ['Organizer Email', 'On', `${int(s.sent)} sent in the last 24 hours, limit ${int(s.cap)}`, false]
+    : ['Organizer Email', 'Stopped', 'The bounce guard is holding every invitation', true],
+  ...(s.replies ? [s.replies === 'broken'
+    ? ['Organizer Replies', 'Not Arriving', 'The daily test email did not come back', true]
+    : ['Organizer Replies', 'Arriving', 'Tested every day with an email to ourselves', false]] : [])];
+}
+
+/** Hosts for the digest day, with the seven days that end on it. Absent when the figures could not be read; the card above says so. */
+export function homeGameHostRows(digest) {
+  const h = digest && digest.home_games && !digest.home_games.error && digest.home_games.hosts;
+  if (!h) return [];
+  const row = (label, key, what) => [label, int(h[key]), `${int(h[`${key}Week`])} in the last 7 days. ${what}`, false];
+  return [
+    row('Hosts Signed Up', 'signedUp', 'Accepted the host terms for the first time'),
+    row('Listings Published', 'published', 'Home games made public for the first time'),
+    row('First Games Played', 'firstGames', 'Hosts whose first game with a checked-in or seated player was that day'),
+  ];
+}
+
 export function homeGamesRows(digest) {
+  return [...figureRows(digest), ...invitationRows(digest)];
+}
+
+function figureRows(digest) {
   const h = digest && digest.home_games;
   if (!h) return [];
   if (h.error) return [['Home Games Report', 'Unavailable', `hg_daily_summary could not be read: ${String(h.error).slice(0, 160)}`, true]];
@@ -25,4 +65,15 @@ export function homeGamesRows(digest) {
     ['Support Reports', `${int(h.openSupport)} Open`, `${int(h.newSupport)} new that day`, n('openSupport') > 0],
     ['Operational Alerts', `${int(h.openOpsAlerts)} Open`, 'Home Games checks recorded for the internal alert team', n('openOpsAlerts') > 0],
   ];
+}
+
+const WEEK = [['venueViews', 'Room Pages Opened', 'By real visitors'], ['claims', 'Rooms Claimed', 'By an owner or manager'],
+  ['games', 'Home Games Played', 'Test groups left out'], ['checkins', 'Room Check-Ins', ''], ['reviews', 'Room Reviews', ''],
+  ['emailsSent', 'Organizer Emails Sent', 'Only ones you approved'], ['replies', 'Organizer Replies', '']];
+/** Seven days of what real people did, with the seven before. Figures that could not be read say so. */
+export function weekRows(digest) {
+  const w = digest && digest.poker_near_me_week;
+  if (!w) return [];
+  if (w.error) return [['Week Report', 'Unavailable', `poker_near_me_week could not be read: ${String(w.error).slice(0, 160)}`, true]];
+  return WEEK.map(([key, label, what]) => [label, int(w[key]?.[0]), `${int(w[key]?.[1])} the week before${what ? `. ${what}` : ''}`, false]);
 }

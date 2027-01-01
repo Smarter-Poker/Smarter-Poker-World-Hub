@@ -1,8 +1,9 @@
+import { sparseIntentResponse } from '../../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 /**
  * "Poker Tournaments This Weekend In <City>" (intentPages.mjs). 404 below
  * the tournament floor; 503 when the schedule could not be read.
  */
-import PokerNearMeIntentPage from '../../../../../../src/components/poker-near-me/PokerNearMeIntentPage';
+import PokerNearMeIntentPage, { SparseIntentPage } from '../../../../../../src/components/poker-near-me/PokerNearMeIntentPage';
 import { resolveStateSlug } from '../../../../../../src/lib/poker-near-me/locationPages';
 import { cityTitleToSlug } from '../../../../../../src/lib/home-games/locationUtils';
 import {
@@ -30,7 +31,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   const { complete, rows } = await fetchIntentRows({ origin, dates, state: state.code });
   const cityName = rows.map((row) => String(row.city || '').trim()).find((city) => city && cityTitleToSlug(city) === cityTitleToSlug(citySlug)) || null;
   if (!cityName) {
-    if (complete) return { notFound: true };
+    if (complete) return sparseIntentResponse(res, state);
     res.statusCode = 503;
     res.setHeader('Retry-After', '120');
     res.setHeader('Cache-Control', 'no-store');
@@ -41,7 +42,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { redirect: { destination: canonicalPath, permanent: true } };
   }
   const tournaments = tournamentsForIntent(rows, { state: state.code, city: cityName, intent: 'this-weekend', dates });
-  if (!tournamentPageQualifies(tournaments, { city: cityName }) && complete) return { notFound: true };
+  if (!tournamentPageQualifies(tournaments, { city: cityName }) && complete) return sparseIntentResponse(res, state);
   const publicRows = complete ? tournaments.map(publicTournamentRow) : [];
   const related = await intentRelatedLinks({ origin, state, city: cityName, excludePath: canonicalPath });
 
@@ -85,7 +86,8 @@ export async function getServerSideProps({ params, req, res, query }) {
   };
 }
 
-export default function CityWeekendTournamentsPage({ state, city, tournaments, related, unavailable }) {
+export default function CityWeekendTournamentsPage({ sparse, state, city, tournaments, related, unavailable }) {
+  if (sparse) return <SparseIntentPage state={state} />;
   const place = city || state.name;
   const title = tournamentPageTitle('this-weekend', place);
   const rooms = roomCount(tournaments);

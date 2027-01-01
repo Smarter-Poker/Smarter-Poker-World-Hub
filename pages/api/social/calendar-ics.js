@@ -140,7 +140,7 @@ export default async function handler(req, res) {
       // A home-group card links with the group's own id.
       const { data: grp, error: groupError } = await sb
         .from('commander_home_groups')
-        .select('id, name, city, state, timezone, is_active, is_private, default_game_type, default_stakes, created_at, last_activity_at, visibility_override_until')
+        .select('id, name, city, state, timezone, is_active, is_private, default_game_type, default_stakes, inactivity_hidden_sent_at')
         .eq('id', event ? event.group_id : id)
         .maybeSingle();
       if (groupError && groupError.code !== '22P02') throw groupError;

@@ -3,7 +3,7 @@
  * tournaments one state or city runs in a window (intentPages.mjs). Server
  * rendered from the page's props; nothing on it waits for JavaScript.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../seo/SEOHead';
@@ -14,7 +14,7 @@ import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import { buildIntentPageSchema } from '../../lib/poker-near-me/intentPageSchema.mjs';
 import { serializePokerJsonLd } from '../../lib/poker-near-me/structuredData';
 import { parseTournamentClock } from '../../lib/poker-near-me/eventSchema.mjs';
-import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
+import { getClockedOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
 import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -62,6 +62,9 @@ export default function PokerNearMeIntentPage({
   related = [],
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // Null on the server and the first browser render (getClockedOpenStatus).
+  const [openClock, setOpenClock] = useState(null);
+  useEffect(() => { setOpenClock(new Date()); }, []);
   const [filterText, setFilterText] = useState('');
   const [gtdOnly, setGtdOnly] = useState(false);
 
@@ -223,7 +226,7 @@ export default function PokerNearMeIntentPage({
             <h2 id="pnm-intent-rooms-heading">Poker Rooms ({filteredRooms.length})</h2>
             <ul className="pnm-location-index__list">
               {filteredRooms.map((room) => {
-                const openInfo = getVenueOpenStatus(room);
+                const openInfo = getClockedOpenStatus(room, openClock);
                 const metaParts = [
                   [room.city, room.state].filter(Boolean).join(', '),
                   (room.commander_enabled || room.commander_venue_id) ? 'Club Commander Live' : null,
@@ -296,6 +299,32 @@ export default function PokerNearMeIntentPage({
             </ul>
           </section>
         )}
+      </main>
+    </div>
+  );
+}
+
+export function SparseIntentPage({ state }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Null on the server and the first browser render (getClockedOpenStatus).
+  const [openClock, setOpenClock] = useState(null);
+  useEffect(() => { setOpenClock(new Date()); }, []);
+  return (
+    <div className="pnm-location-listing" data-pnm-intent-page="true">
+      <SEOHead title="Poker Schedule Unavailable" noindex />
+      <UniversalHeader pageDepth={3} onMenuClick={() => setMenuOpen(true)} />
+      <PokerNearMeFamilyNav />
+      <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
+      <main className="pnm-location-listing__main">
+        <PokerNearMePanelShell as="header" className="pnm-location-listing__section-head">
+          <span>Poker Near Me</span>
+          <h1>Not Enough Verified Listings</h1>
+          <p>We Do Not Have Enough Confirmed Matches For This Page. Check The Room Directory Or Return To Your Nearby Games.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>
+            <Link className="pnm-console-cta pnm-console-cta--primary" href={`/hub/poker-near-me/in/${state.slug}`}>{state.name} Poker Rooms</Link>
+            <Link className="pnm-console-cta" href="/hub/poker-near-me/lobby">My Nearby Games</Link>
+          </div>
+        </PokerNearMePanelShell>
       </main>
     </div>
   );

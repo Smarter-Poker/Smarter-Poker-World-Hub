@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { UNDERAGE_NOTE_LIMIT, download, exportRoster, fileName, flagUnderage, myDataExport, transferCandidates, transferGroup } from '../../lib/home-games/hostTools.mjs';
+import { exportGroup } from '../../lib/home-games/groupExport.mjs';
 import { trustErrorMessage } from '../../lib/home-games/trustMessages.mjs';
 
 const button = {
@@ -86,6 +87,23 @@ export function ExportRoster({ groupId, groupName, db = supabase }) {
       setState('');
     } catch (error) { setState(fail(error, 'The Export Failed. Try Again.')); }
   }}>{state === 'busy' ? 'Preparing Roster' : state || 'Export Roster'}</button>;
+}
+
+// Owner: every game with its attendance totals, and the roster, before a delete.
+export function ExportEverything({ groupId, groupName, db = supabase }) {
+  const [state, setState] = useState('');
+  return <div style={{ display: 'grid', gap: 8, justifyItems: 'start' }}>
+    <button type="button" style={button} disabled={state === 'busy'} onClick={async () => {
+      setState('busy');
+      try {
+        const files = await exportGroup(db, groupId);
+        for (const [part, csv] of files) download(fileName(`${String(groupName || 'home-game').slice(0, 18)}-${part}`, 'csv'), csv, 'text/csv;charset=utf-8');
+        setState(files.length ? `${files.length} ${files.length === 1 ? 'File' : 'Files'} Requested. Open Your Downloads And Check Them Before You Delete.` : 'There Is Nothing To Export Yet.');
+      } catch (error) { setState(fail(error, 'The Export Failed. Nothing Was Saved. Try Again Before You Delete.')); }
+    }}>{state === 'busy' ? 'Preparing Export' : 'Export Everything First'}</button>
+    <p style={{ margin: 0, fontSize: '.85rem', color: '#cfe3ff' }}>Downloads Your Games With Attendance Totals, And Your Roster, As Spreadsheets.</p>
+    {state && state !== 'busy' && <p role="status" style={{ margin: 0 }}>{state}</p>}
+  </div>;
 }
 
 // Player: download everything Home Games holds about them.

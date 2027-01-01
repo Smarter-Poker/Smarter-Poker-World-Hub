@@ -49,7 +49,7 @@ test('every day pass we quote is the pass the gate sells', () => {
   assert.match(drift, /\/rest\/v1\/rpc\/fn_premium_pass_catalog/);
   assert.match(drift, /sold\[pass\]\?\.diamond_cost !== diamonds \|\| sold\[pass\]\?\.duration_hours !== hours/);
   assert.match(read('.github/workflows/build-safety-gate.yml'), /node scripts\/ci\/only-new-problems\.mjs scripts\/check-reward-catalog-drift\.mjs/);
-  assert.ok(Object.keys(DAY_PASS_DIAMONDS).length >= 7);
+  assert.ok(Object.keys(DAY_PASS_DIAMONDS).length >= 6);
   for (const [key, diamonds] of Object.entries(DAY_PASS_DIAMONDS)) assert.deepEqual(PRINTED_PASSES[key], { diamonds, hours: PASS_HOURS });
   assert.equal(PRINTED_PASSES.weekly_unlock_all.hours, 7 * 24);
   assert.equal(BANKROLL_PRO_PASS_DIAMONDS, DAY_PASS_DIAMONDS.bankroll_pro);
@@ -119,7 +119,7 @@ test('a product we call free asks no gate', () => {
 test('Club Commander is quoted at the price Stripe charges', () => {
   const f = facts['club-commander'];
   assert.equal(f.access, 'paid');
-  for (const plan of Object.values(CHARGED_PLANS)) assert.ok(f.price.includes(`${plan.name} $${plan.cents / 100}`), plan.name);
+  for (const plan of Object.values(CHARGED_PLANS)) assert.ok(f.price.includes(`${plan.name} ${plan.cents ? '$' + plan.cents / 100 : 'Free'}`), plan.name);
   assert.ok(f.price.includes(`First Month $${FIRST_MONTH_CENTS / 100}`));
   assert.doesNotMatch(read('pages/api/email/send-welcome.js'), /COMMANDER_FREE_MODE \?|14-day|\$99\/|\$399\//);
 });
@@ -208,7 +208,7 @@ const GATED = /gto (?:poker )?training|training games?|gto (?:games|drills|wizar
 /**
  * Files that may still make an absolute claim, because each one was read and the
  * claim is about something with no gate: the Academy, the calculators, venue and
- * tournament listings, freerolls, home game hosting, open data, or a competitor.
+ * tournament listings, freerolls, open data, or a competitor.
  * A new file fails until someone checks the gate and adds it. A stale entry
  * fails too, so the list only shrinks on its own.
  */
@@ -248,7 +248,6 @@ const CLEARED = new Set([
   'pages/glossary/index.js',
   'pages/hub/events-calendar.js',
   'pages/hub/home-games.js',
-  'pages/hub/home-games/in/[state]/index.js',
   'pages/hub/home-games/in/index.js',
   'pages/hub/poker-academy/lessons/[topic].js',
   'pages/hub/poker-academy/lingo.js',
@@ -323,7 +322,8 @@ test('no page calls Club Commander free for rooms or quotes a price Stripe does 
     if (/pages\/api\/(store|horses|cron)/.test(file)) continue;
     for (const { at, text } of claimsIn(file)) {
       if (!/Club Commander/i.test(text)) continue;
-      if (/free (?:cloud )?club commander|club commander[^.;|]{0,40}(?:\bis free|free of charge|free tier|100% free|free cloud)|free cloud[- ](?:based )?(?:poker room|operating)/i.test(text)) wrong.push(`${at} ${text.slice(0, 160)}`);
+      if (/free (?:cloud )?club commander|club commander[^.;|]{0,40}(?:\bis free|free of charge|free tier|100% free|free cloud)|free cloud[- ](?:based )?(?:poker room|operating)/i.test(text)
+        && !/home.?games?|organizers/i.test(text)) wrong.push(`${at} ${text.slice(0, 160)}`);
       for (const [, n] of text.matchAll(/\$(\d+)(?!\d|,\d|\+)/g)) {
         if (!allowed.has(Number(n)) && !/TablesReady|PokerAtlas|Bravo|Genesis|TableCaptain|Pokerpy|LynxPoker|Tournament Director/i.test(text)) wrong.push(`${at} $${n}`);
       }

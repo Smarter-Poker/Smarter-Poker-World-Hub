@@ -53,3 +53,26 @@ test('cache hits do no install work and misses remain lockfile-exact without lif
 test('the existing required check executes this cache wiring regression', () => {
   assert.ok(requiredGate().steps.some(step => step.run?.includes('__tests__/shared-dependency-cache.test.mjs')));
 });
+
+// Why: 2026-12-28 to 30 a slow Ubuntu mirror used up the PostgreSQL install step and
+// failed five required jobs whose code passed when it was run again.
+test('PostgreSQL 17 comes from packages main keeps, and no pull request waits for a mirror', () => {
+  const install = 'bash scripts/ci/install-postgres-17.sh install';
+  const jobs = Object.entries(gate.jobs).filter(([, job]) => job.steps.some(step => step.run === install));
+  assert.ok(jobs.length >= 3, 'main and every part that starts PostgreSQL 17');
+  for (const [name, job] of jobs) {
+    const at = job.steps.findIndex(step => step.run === install);
+    const restore = job.steps.findIndex(step => step.uses?.startsWith('actions/cache/restore@') && step.with.path === '~/postgres-17-debs');
+    const key = job.steps.findIndex(step => step.run?.startsWith('bash scripts/ci/install-postgres-17.sh key'));
+    assert.ok(key >= 0 && key < restore && restore < at, `${name}: name the packages, restore them, then install`);
+    assert.equal(job.steps[restore].with.key, `\${{ steps.${job.steps[key].id}.outputs.key }}`, name);
+  }
+  const text = readFileSync(new URL('../.github/workflows/build-safety-gate.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(text, /apt-get[^\n]*postgresql-17/, 'the gate installs PostgreSQL 17 through the one script');
+  const script = readFileSync(new URL('../scripts/ci/install-postgres-17.sh', import.meta.url), 'utf8');
+  assert.match(script, /install postgresql-17 locales libfaketime/);
+  const warm = gate.jobs['dependency-cache'].steps;
+  const save = warm.find(step => step.uses?.startsWith('actions/cache/save@') && step.with.path === '~/postgres-17-debs');
+  assert.ok(save, 'only main can keep packages every pull request can read');
+  assert.match(save.if, /cache-hit != 'true'/);
+});

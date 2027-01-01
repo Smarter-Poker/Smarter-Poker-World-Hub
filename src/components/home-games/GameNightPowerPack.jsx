@@ -2,7 +2,7 @@
  * GameNightPowerPack - Lazy-loaded Game Night tools for hosts and players:
  *  - Non-Cash Chip & Rebuy Ledger (minimum-transfer chip math + Bankroll Manager handoff)
  *  - Side-Game Floor Timers (Bomb Pot & Dealer Shift with Web Audio chimes + High-Hand tracker)
- *  - Local Area Player Demand Radar (k >= 3 anonymized buckets) & 90-Day Source Attribution
+ *  - Local Player Interest (groups of 3 or more players only) & 90-Day Source Attribution
  *  - Multi-Season League Archive & Trophy Badges
  *  - 4-Hour Late-Cancel Fill Cascade, 60-Second End-Game Wrap-Up & Club Arena Online Bridge
  */
@@ -10,6 +10,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { hostReadiness } from '../../lib/home-games/hostForecast.mjs';
 import useHomeFeatureSwitches from './useHomeFeatureSwitches';
+import { fetchInterest, hostInterestHref, interestPhrase, sameRequest } from '../../lib/home-games/localInterest.mjs';
+import { stateSlugToCode } from '../../lib/home-games/locationUtils';
 import { computeChipSettlement, playClockChime } from '../../lib/home-games/powerPack.mjs';
 
 const btn = 'min-h-[44px] px-3 py-2 rounded-lg border border-[#62829e] bg-[#0b2037] text-white text-sm font-semibold cursor-pointer';
@@ -260,18 +262,31 @@ function ChipLedgerSection({ gameId, game, members = [], canManage }) {
 
 function DemandRadarAndSeasons({ groupId, season, people = [] }) {
   const [radar, setRadar] = useState(null);
+  const [interest, setInterest] = useState(null);
   const [history, setHistory] = useState(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // The radar RPC still supplies attribution. Its demand list is not used: it
+  // reads saved-search keys no saved search has, so it is always empty.
   async function loadRadar() {
-    setBusy(true);
     try {
       const { data, error } = await supabase.rpc('hg_local_demand_radar', { p_group: groupId });
-      if (!error && data?.ok) setRadar(data);
-    } finally {
-      setBusy(false);
-    }
+      if (error || !data?.ok) throw new Error();
+      setRadar(data);
+    } catch { setRadar({ failed: true }); }
+  }
+
+  async function loadInterest() {
+    try {
+      const { data, error } = await supabase.from('commander_home_groups').select('city, state').eq('id', groupId).maybeSingle();
+      if (error || !data) throw new Error();
+      const state = stateSlugToCode(data.state);
+      if (!state) { setInterest({ noArea: true }); return; }
+      const near = group => sameRequest(group, { ...group, city: data.city });
+      const groups = await fetchInterest({ state });
+      setInterest({ state, groups: [...groups].sort((a, b) => near(b) - near(a)) });
+    } catch { setInterest({ failed: true }); }
   }
 
   async function loadHistory() {
@@ -313,17 +328,27 @@ function DemandRadarAndSeasons({ groupId, season, people = [] }) {
 
   return (
     <>
-      <details onToggle={(e) => { if (e.currentTarget.open && !radar) void loadRadar(); }}>
-        <summary>Local Demand Radar And Channel Attribution</summary>
+      <details onToggle={(e) => {
+        if (!e.currentTarget.open) return;
+        if (!radar || radar.failed) void loadRadar();
+        if (!interest || interest.failed) void loadInterest();
+      }}>
+        <summary>Local Player Interest And Channel Attribution</summary>
         <div className="grid gap-2 pt-2">
-          <p>Aggregated Saved-Search Interest In Your State (Only Shown When 3 Or More Players Match; Zero Personal Details).</p>
-          {radar?.demand?.length ? radar.demand.map((d) => (
-            <p key={d.game_type}><strong>{String(d.game_type).toUpperCase()}</strong> · {d.interested_players} Active Saved-Search Alerts In {radar.state}</p>
-          )) : <p>No State Demand Buckets Above Privacy Threshold Yet.</p>}
+          <p>What Players In Your State Asked To Play In The Last 30 Days. Shown Only When 3 Or More Players Want The Same Game. No Names Or Notes.</p>
+          {!interest && <p role="status">Checking Local Interest...</p>}
+          {interest?.failed && <p role="alert">Local Interest Could Not Be Loaded. Close And Open This Section To Try Again.</p>}
+          {interest?.noArea && <p>Add A City And State To Your Group To See Local Interest.</p>}
+          {interest?.groups?.map((group) => {
+            const phrase = interestPhrase(group);
+            return <p key={phrase}><strong>{phrase}</strong> <a href={hostInterestHref(group)}>Host This Game</a></p>;
+          })}
+          {interest?.groups && !interest.groups.length && <p>Not Enough Local Interest To Show Yet.</p>}
           <strong className="mt-2">90-Day Source Attribution</strong>
           {radar?.attribution?.length ? radar.attribution.map((a) => (
             <p key={a.source}>{a.source} · {a.views} Views · {a.joins} Joins · {a.rsvps} RSVPs · {a.checkins} Check-Ins</p>
-          )) : <p>No Attributed Visits Recorded Yet.</p>}
+          )) : radar?.failed ? <p role="alert">Source Attribution Could Not Be Loaded.</p>
+            : radar ? <p>No Attributed Visits Recorded Yet.</p> : <p role="status">Checking Source Attribution...</p>}
         </div>
       </details>
 

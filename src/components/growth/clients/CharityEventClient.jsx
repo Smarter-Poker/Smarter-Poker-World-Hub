@@ -57,6 +57,11 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
   const [claimBusy, setClaimBusy] = useState(false);
   const [claimErr, setClaimErr] = useState('');
   const [claimResult, setClaimResult] = useState(null);
+  const [preRsvpPlayerName, setPreRsvpPlayerName] = useState('');
+  const [preRsvpEmail, setPreRsvpEmail] = useState('');
+  const [preRsvpBusy, setPreRsvpBusy] = useState(false);
+  const [preRsvpError, setPreRsvpError] = useState('');
+  const [preRsvpResult, setPreRsvpResult] = useState(null);
   const [guestSponsorName, setGuestSponsorName] = useState('');
   const [guestSponsorBrand, setGuestSponsorBrand] = useState('');
   const [guestSponsorContact, setGuestSponsorContact] = useState('');
@@ -65,6 +70,8 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
   const [guestSponsorBusy, setGuestSponsorBusy] = useState(false);
   const [guestSponsorErr, setGuestSponsorErr] = useState('');
   const [guestSponsorDone, setGuestSponsorDone] = useState(false);
+  const [promoKitOpen, setPromoKitOpen] = useState(true);
+  const [rsvpLinkCopied, setRsvpLinkCopied] = useState(false);
   const [liveClockMetrics, setLiveClockMetrics] = useState({
     qrScansTotal: 0,
     qrScansBySurface: {},
@@ -521,6 +528,78 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
     }
   };
 
+  const handlePlayerPreRsvp = async (e) => {
+    e.preventDefault();
+    if (!activeSlug || preRsvpBusy) return;
+    const cleanEmail = preRsvpEmail.trim();
+    const cleanPlayerName = preRsvpPlayerName.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setPreRsvpError('Enter A Valid Email Address For Seat Alerts.');
+      return;
+    }
+    setPreRsvpBusy(true);
+    setPreRsvpError('');
+    try {
+      const res = await fetch('/api/growth/charity-event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'express_charity_player_pre_rsvp',
+          slug: activeSlug,
+          email: cleanEmail,
+          playerName: cleanPlayerName || 'Charity Poker Player',
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.ok === false) {
+        setPreRsvpError(body?.error || 'Could Not Record Pre-RSVP Seat Alert. Verify Your Email.');
+        return;
+      }
+      const fallbackNextCount =
+        Math.max(
+          0,
+          Number(
+            eventData?.pre_rsvp_count ??
+              eventData?.preRsvpCount ??
+              eventData?.rsvp_player_count ??
+              0
+          ) || 0
+        ) + 1;
+      const resolvedCount = Number(
+        body?.preRsvpCount ??
+          body?.playerPreRsvpCount ??
+          body?.rsvpPlayerCount ??
+          body?.pre_rsvp_count ??
+          fallbackNextCount
+      );
+      const nextCount = Number.isFinite(resolvedCount) ? Math.max(1, resolvedCount) : fallbackNextCount;
+      setPreRsvpResult({
+        preRsvpCount: nextCount,
+        email: cleanEmail,
+        playerName: cleanPlayerName || 'Charity Poker Player',
+      });
+      setEventData((prev) =>
+        prev
+          ? {
+              ...prev,
+              pre_rsvp_count: nextCount,
+              rsvp_player_count:
+                typeof body?.rsvpPlayerCount === 'number'
+                  ? body.rsvpPlayerCount
+                  : Math.max(Number(prev.rsvp_player_count || 0), nextCount),
+            }
+          : prev
+      );
+    } catch {
+      setPreRsvpError('Network Error Recording Pre-RSVP Seat Alert.');
+    } finally {
+      setPreRsvpBusy(false);
+    }
+  };
+
   const handleGuestSponsorPledge = async (e) => {
     e.preventDefault();
     if (!activeSlug || guestSponsorBusy) return;
@@ -903,6 +982,169 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       </form>
                     )}
                   </div>
+                )}
+
+                {(eventData.listing_origin === 'public_unclaimed' || eventData.isUnclaimed === true) && (
+                  <section
+                    data-testid="charity-unclaimed-pre-rsvp-card"
+                    aria-label="Pre-RSVP And Get Seat Alerts"
+                    style={{
+                      marginBottom: '18px',
+                      background: '#081121',
+                      border: '1.5px solid rgba(16, 185, 129, 0.5)',
+                      borderRadius: '16px',
+                      padding: '18px',
+                      display: 'grid',
+                      gap: '12px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                      }}
+                    >
+                      <div>
+                        <div
+                          style={{
+                            fontSize: '12px',
+                            fontWeight: 900,
+                            color: '#34d399',
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          Player Demand &amp; Instant Seat Alert Queue
+                        </div>
+                        <h2 style={{ margin: '4px 0 0', fontSize: '19px', fontWeight: 900, color: '#f8fafc' }}>
+                          Pre-RSVP &amp; Get Seat Alerts
+                        </h2>
+                        <div style={{ fontSize: '13px', color: '#cbd5e1', marginTop: '4px' }}>
+                          Get Notified Immediately When The Nonprofit Organizer Opens Official Table Check-In And Seat Assignments.
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          padding: '6px 14px',
+                          borderRadius: '999px',
+                          background: 'rgba(56, 189, 248, 0.16)',
+                          border: '1px solid #38bdf8',
+                          color: '#38bdf8',
+                          fontSize: '12.5px',
+                          fontWeight: 900,
+                        }}
+                      >
+                        {`${
+                          preRsvpResult?.preRsvpCount ??
+                          Math.max(
+                            0,
+                            Number(
+                              eventData.pre_rsvp_count ??
+                                eventData.preRsvpCount ??
+                                eventData.rsvp_player_count ??
+                                0
+                            ) || 0
+                          )
+                        } Player Pre-RSVPs Waiting`}
+                      </div>
+                    </div>
+
+                    {preRsvpResult ? (
+                      <div
+                        role="status"
+                        style={{
+                          padding: '12px 14px',
+                          borderRadius: '12px',
+                          background: 'rgba(16, 185, 129, 0.16)',
+                          border: '1px solid #10b981',
+                          color: '#34d399',
+                          fontSize: '13.5px',
+                          fontWeight: 800,
+                        }}
+                      >
+                        {`Seat Alert Confirmed For ${preRsvpResult.playerName} (${preRsvpResult.email}) - ${preRsvpResult.preRsvpCount} Total Player Pre-RSVPs Recorded.`}
+                      </div>
+                    ) : (
+                      <form
+                        onSubmit={handlePlayerPreRsvp}
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+                          gap: '10px',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <input
+                          type="text"
+                          required
+                          maxLength={80}
+                          value={preRsvpPlayerName}
+                          onChange={(e) => setPreRsvpPlayerName(e.target.value.slice(0, 80))}
+                          placeholder="Your Full Name"
+                          aria-label="Player Full Name"
+                          style={{
+                            minHeight: '46px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(148, 184, 224, 0.32)',
+                            background: '#060d1a',
+                            color: '#f8fafc',
+                            padding: '0 12px',
+                            fontSize: '15px',
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                        <input
+                          type="email"
+                          required
+                          maxLength={160}
+                          value={preRsvpEmail}
+                          onChange={(e) => {
+                            setPreRsvpEmail(e.target.value.slice(0, 160));
+                            if (preRsvpError) setPreRsvpError('');
+                          }}
+                          placeholder="player@example.com"
+                          aria-label="Player Email For Seat Alerts"
+                          style={{
+                            minHeight: '46px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(148, 184, 224, 0.32)',
+                            background: '#060d1a',
+                            color: '#f8fafc',
+                            padding: '0 12px',
+                            fontSize: '15px',
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                        <button
+                          type="submit"
+                          disabled={preRsvpBusy}
+                          data-testid="charity-pre-rsvp-submit-btn"
+                          style={{
+                            minHeight: '46px',
+                            padding: '0 18px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: '#10b981',
+                            color: '#060d1a',
+                            fontWeight: 900,
+                            fontSize: '14px',
+                            cursor: preRsvpBusy ? 'wait' : 'pointer',
+                          }}
+                        >
+                          {preRsvpBusy ? 'Saving Spot Alert...' : 'Reserve My Spot Alert'}
+                        </button>
+                      </form>
+                    )}
+
+                    {preRsvpError ? (
+                      <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                        {preRsvpError}
+                      </div>
+                    ) : null}
+                  </section>
                 )}
 
                 {claimResult && (
@@ -2041,6 +2283,197 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
 
                 {/* RIGHT: QR CHECK-IN, ONLINE WARMUP SATELLITE, GUEST SPONSOR INTAKE, AND BLIND STRUCTURE */}
                 <div style={{ display: 'grid', gap: '18px' }}>
+                  {/* PHASE 18: FREE CO-BRANDED CHARITY EVENT PROMO KIT */}
+                  <section
+                    aria-label="Free Charity Event Promo Kit"
+                    data-testid="charity-event-promo-kit"
+                    className="ce-no-print"
+                    style={{
+                      background: '#081526',
+                      border: '1.5px solid rgba(16, 185, 129, 0.5)',
+                      borderRadius: '18px',
+                      padding: '20px',
+                      display: 'grid',
+                      gap: '12px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                          Organizer Marketing &amp; Donor Promotion Suite
+                        </div>
+                        <h3 style={{ margin: '4px 0 0', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
+                          Free Charity Event Promo Kit
+                        </h3>
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-expanded={promoKitOpen}
+                        data-testid="charity-promo-kit-toggle"
+                        onClick={() => setPromoKitOpen((prev) => !prev)}
+                        style={{
+                          minHeight: '40px',
+                          padding: '0 14px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: '#0c213b',
+                          color: '#38bdf8',
+                          fontWeight: 800,
+                          fontSize: '12.5px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {promoKitOpen ? 'Hide Promo Kit' : 'Open Promo Kit'}
+                      </button>
+                    </div>
+
+                    {promoKitOpen ? (
+                      <div style={{ display: 'grid', gap: '8px' }}>
+                        <a
+                          href={`/api/og/event-flyer?code=${encodeURIComponent(eventData?.table_code || 'CH-EVENT')}&format=story`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid="charity-promo-story-flyer"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            background: '#060d1a',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            color: '#f8fafc',
+                            textDecoration: 'none',
+                            fontWeight: 800,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          <span>Download 9:16 Story Flyer PNG</span>
+                          <span style={{ color: '#38bdf8', fontSize: '12px' }}>1080x1920 PNG</span>
+                        </a>
+
+                        <a
+                          href={`/api/og/event-flyer?code=${encodeURIComponent(eventData?.table_code || 'CH-EVENT')}&format=poster`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid="charity-promo-qr-poster"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            background: '#060d1a',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            color: '#f8fafc',
+                            textDecoration: 'none',
+                            fontWeight: 800,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          <span>Printable QR Sign-Up Poster</span>
+                          <span style={{ color: '#34d399', fontSize: '12px' }}>High-Res QR</span>
+                        </a>
+
+                        <Link
+                          href={
+                            eventData?.table_code
+                              ? `/table-tent/${encodeURIComponent(eventData.table_code)}`
+                              : '/tools/home-game-kit'
+                          }
+                          data-testid="charity-promo-table-tent-link"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            background: '#060d1a',
+                            border: '1px solid rgba(16, 185, 129, 0.4)',
+                            color: '#34d399',
+                            textDecoration: 'none',
+                            fontWeight: 800,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          <span>Printable Table-Tent Sheet</span>
+                          <span style={{ color: '#cbd5e1', fontSize: '12px' }}>Single Or 4-Up</span>
+                        </Link>
+
+                        <button
+                          type="button"
+                          data-testid="charity-promo-copy-rsvp-btn"
+                          onClick={async () => {
+                            try {
+                              if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                await navigator.clipboard.writeText(inviteLinks.publicUrl);
+                              }
+                              setRsvpLinkCopied(true);
+                              if (typeof window !== 'undefined') {
+                                window.setTimeout(() => setRsvpLinkCopied(false), 2600);
+                              }
+                            } catch {
+                              /* ignore */
+                            }
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            background: rsvpLinkCopied ? '#10b981' : '#1d4ed8',
+                            color: rsvpLinkCopied ? '#060d1a' : '#f8fafc',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span>
+                            {rsvpLinkCopied
+                              ? 'Copied Player RSVP Funnel Link!'
+                              : 'Copy Player RSVP Funnel Link'}
+                          </span>
+                          <span style={{ fontSize: '12px' }}>1-Click Share</span>
+                        </button>
+
+                        <a
+                          href={`/hub/club-arena/?warmup=1&table=${encodeURIComponent(eventData?.table_code || 'CH-EVENT')}`}
+                          data-testid="charity-promo-club-arena-warmup-link"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '46px',
+                            padding: '0 16px',
+                            borderRadius: '10px',
+                            background: '#10b981',
+                            color: '#060d1a',
+                            textDecoration: 'none',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          Launch Club Arena Online Warmup Table
+                        </a>
+                      </div>
+                    ) : null}
+                  </section>
+
                   {/* YEAR-ROUND ONLINE WARMUP CLUB CARD (#12) */}
                   <section
                     data-testid="charity-year-round-warmup-card"

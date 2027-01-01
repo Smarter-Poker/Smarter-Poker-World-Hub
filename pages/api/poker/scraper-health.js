@@ -22,7 +22,7 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { POKERATLAS_HEALTH } from '../../../src/lib/poker-near-me/scraperCadence.mjs';
+import { collectorStatus, POKERATLAS_HEALTH } from '../../../src/lib/poker-near-me/scraperCadence.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import directorySnapshot from '../../../data/poker-venue-directory-snapshot.json';
 import {
@@ -435,6 +435,23 @@ export default async function handler(req, res) {
       }
     }
 
+    // The three collectors that run on one Mac. Public, as a status word and an
+    // age only, because the hourly check that raises the alarm runs elsewhere
+    // (openclaw pnm-collectors): a stopped machine cannot report itself.
+    const [roomRead, seriesRun, tourRun] = await Promise.all([
+      supabase.from('poker_venues').select('schedule_last_scraped_at')
+        .not('schedule_last_scraped_at', 'is', null).lte('schedule_last_scraped_at', nowIso)
+        .order('schedule_last_scraped_at', { ascending: false }).limit(1),
+      ...['series-scraper', 'tour-scraper'].map((source) => supabase.from('scraper_metrics')
+        .select('created_at').eq('source', source).lte('created_at', nowIso)
+        .order('created_at', { ascending: false }).limit(1)),
+    ]);
+    const collectors = {
+      tournaments: collectorStatus('tournaments', roomRead.data?.[0]?.schedule_last_scraped_at, now.getTime()),
+      series: collectorStatus('series', seriesRun.data?.[0]?.created_at, now.getTime()),
+      tours: collectorStatus('tours', tourRun.data?.[0]?.created_at, now.getTime()),
+    };
+
     // A source with zero rows is the WORST failure mode (scraper dead long enough
     // that cleanup purged its rows), so it must escalate to critical/503 too.
     const scraperStatuses = Object.values(health).map(item => item.status);
@@ -467,6 +484,7 @@ export default async function handler(req, res) {
       status: overallStatus,
       checked_at: now.toISOString(),
       scrapers: health,
+      collectors,
       ...(catalogCollectors ? { catalog_collectors: catalogCollectors } : {}),
       ...(directoryHygiene ? { directory_hygiene: directoryHygiene } : {}),
       issues,

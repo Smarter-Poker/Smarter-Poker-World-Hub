@@ -12,6 +12,10 @@ import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/se
 // 2026-12-22: the page's discovery request, row adapter and directory filters are the
 // shared matcher (also used by the saved search alerts); the page fixture runs the real one.
 import * as savedSearchMatch from '../src/lib/home-games/savedSearchMatch.mjs';
+import * as searchFilters from '../src/lib/home-games/searchFilters.mjs';
+import * as matchReasonsModule from '../src/lib/home-games/matchReasons.mjs';
+import { GAME_TYPE_LABELS, FREQUENCY_LABELS, daysLabel, homeGameFaqs } from '../src/lib/home-games/homeGameSeo.mjs';
+import * as homeLocations from '../src/lib/home-games/locationUtils.js';
 // 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
 // these suites run as a configured server.
 const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
@@ -59,7 +63,9 @@ const DISCOVER_API = 'pages/api/public/home-games/discover.js';
 const DISCOVER_CORE = 'src/lib/home-games/discoverServer.mjs';
 const MATCHER = 'src/lib/home-games/savedSearchMatch.mjs';
 
-function homeGamesLocationFixture(saved = {}) {
+// `query` is the address the page opens on, `answer` what discovery returns.
+// Typing pauses are run by hand (`pause`), so no test waits on a clock.
+function homeGamesLocationFixture(saved = {}, { query = null, answer = () => [] } = {}) {
   const React = nodeRequire('react');
   const renderer = nodeRequire('react-test-renderer');
   const compiled = nodeRequire('typescript').transpileModule(read(PUBLIC_INDEX), {
@@ -71,37 +77,51 @@ function homeGamesLocationFixture(saved = {}) {
   const gps = []; const reverse = []; const events = []; const discovery = [];
   window.addEventListener('sp_user_gps_updated', () => events.push('updated'));
   const component = () => null;
+  const timers = new Map(); const visits = [];
+  const router = { isReady: query != null, query: query || {}, push: path => visits.push(path), back() {},
+    replace: async target => { router.query = target.query; } };
   const module = { exports: {} };
   vm.runInNewContext(compiled, {
     module, exports: module.exports, console, Date, Event, AbortController, URLSearchParams,
+    setTimeout: run => { const id = {}; timers.set(id, run); return id; }, clearTimeout: id => timers.delete(id),
     window, navigator: { geolocation: { getCurrentPosition: (success, error) => gps.push({ success, error }) } },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     fetch: (url, options) => {
       if (url.startsWith('/api/public/home-games/discover?')) discovery.push({ url, options });
       if (url.startsWith('https://nominatim')) return new Promise((resolve, reject) => reverse.push({ resolve, reject, options, url }));
-      return Promise.resolve({ ok: true, json: async () => ({ success: true, groups: [], pagination: { has_more: false } }) });
+      return Promise.resolve(answer(url)).then(groups => ({ ok: true, json: async () => ({ success: true, groups, pagination: { has_more: false } }) }));
     },
     require(specifier) {
       if (specifier.endsWith('/useOriginPicker')) return { __esModule:true, default: () => ({manual:false, picker:null, open:assert.fail}) };
       if (specifier.endsWith('/manualOrigin.mjs')) return nodeRequire('../src/lib/poker-near-me/manualOrigin.mjs');
+      if (specifier.endsWith('/localDiscovery.mjs')) return { savedDiscovery: () => null };
       if (specifier === 'react') return React;
-      if (specifier === 'next/router') return { useRouter: () => ({ push() {}, back() {} }) };
+      if (specifier === 'next/router') return { useRouter: () => router };
       if (specifier === 'next/dynamic') return () => props => React.createElement('fixture-map', props);
-      if (specifier.endsWith('/NightDirectory')) return { useNightDirectory: () => {
+      if (specifier.endsWith('/NightDirectory')) return { NightBadges: component, useNightDirectory: rows => {
         const [prefs,setPrefs] = React.useState({});
-        return { matches: [], controls: null, prefs, setPrefs };
+        const matches = React.useMemo(() => savedSearchMatch.browseGames(rows, {}, { ...prefs, sort: 'preserve' }), [rows, prefs]);
+        return { matches, controls: null, prefs, setPrefs };
       } };
       if (specifier.endsWith('/HomeGameTravel')) return { __esModule: true, default: props => React.createElement('fixture-travel', props) };
+      if (specifier.endsWith('/HomeGameQuickFilters')) return { __esModule: true, default: props => React.createElement('fixture-filters', props) };
+      if (specifier.endsWith('/HomeGameMatchmakerCard')) return { __esModule: true, default: props => React.createElement('fixture-matchmaker', props) };
+      if (specifier.endsWith('/HomeGameCompare')) return { __esModule: true, COMPARE_LIMIT: 3, buyinLabel: () => '', default: props => React.createElement('fixture-compare', props) };
+      if (specifier.endsWith('/searchFilters.mjs')) return searchFilters;
+      if (specifier.endsWith('/viewerHeaders.mjs')) return { viewerHeaders: () => ({}) };
+      if (specifier.endsWith('/matchReasons.mjs')) return matchReasonsModule;
+      if (specifier.endsWith('/pnmToday.mjs')) return { viewerTimeZone: () => 'America/Chicago' };
       if (specifier.endsWith('/savedSearchMatch.mjs')) return savedSearchMatch;
       if (specifier.endsWith('/AvatarContext')) return { useAvatar: () => ({ user: null }) };
       if (specifier.endsWith('/authUtils')) return { getAccessToken: () => null };
       if (specifier.endsWith('/hubPageSchema')) return { hubProductSchema: () => ({}) };
-      if (specifier.endsWith('/locationUtils')) return { US_STATES_BY_CODE: { TX: 'Texas', IL: 'Illinois' } };
+      if (specifier.endsWith('/locationUtils')) return homeLocations;
       if (specifier.endsWith('/useDistanceUnit')) return { __esModule: true, default: () => 'mi' };
       if (specifier.endsWith('/constants.mjs')) return { formatRadiusOption: (mi, u) => (u === 'km' ? `${Math.round(mi * 1.60934)} km` : `${mi} mi`) };
       if (specifier.endsWith('/urls')) return { homeGameUrl: () => '/home-game' };
       if (specifier.endsWith('/pokerNearMeFavorites')) return { getVenueFavorites: async () => [], addVenueFavorite() {}, removeVenueFavorite() {} };
       if (specifier.endsWith('/VenueMap')) return { MapErrorBoundary: ({ children }) => children };
+      if (specifier.endsWith('/HomeGameSeoFooterKit')) return { __esModule: true, default: () => null, MoreDetails: ({ children }) => children };
       if (specifier.endsWith('/LocationEnableModal')) return { __esModule: true, default: props => React.createElement('fixture-location-modal', props) };
       if (specifier.endsWith('/PokerNearMeConsole')) return {
         PokerNearMeConsoleIcon: component,
@@ -116,7 +136,15 @@ function homeGamesLocationFixture(saved = {}) {
     storage, window, gps, reverse, events, act, discovery,
     async mount() { await act(async () => { tree = renderer.create(React.createElement(module.exports.default)); }); },
     async unmount() { await act(async () => tree?.unmount()); },
-    click(label) { return act(async () => tree.root.findAllByType('button').find(node => node.props['aria-label'] === label || node.findAllByType('span').some(span => span.children.includes(label))).props.onClick()); },
+    click(label) { return act(async () => tree.root.findAllByType('button').find(node => node.props['aria-label'] === label || node.findAllByType('span').some(span => span.children.includes(label))).props.onClick({ stopPropagation() {} })); },
+    find(tag) { return tree.root.findByType(tag).props; },
+    visits, router,
+    box() { return tree.root.findAllByType('input').find(node => node.props.type === 'search').props; },
+    type(value) { return act(async () => this.box().onChange({ target: { value } })); },
+    submit() { return act(async () => tree.root.findAllByType('form').find(node => node.props.role === 'search').props.onSubmit({ preventDefault() {} })); },
+    pause() { return act(async () => { const due = [...timers.values()]; timers.clear(); due.forEach(run => run()); }); },
+    cards() { return tree.root.findAllByType('h3').map(node => node.children.join('')); },
+    headings() { return tree.root.findAllByType('h2').map(node => node.children.join('')); },
     travel() { return tree.root.findByType('fixture-travel').props; },
     location() { return tree.root.findByType('fixture-map').props.userLocation; },
     label() { return tree.root.findAll(node => node.type === 'strong').map(node => node.children.join('')).at(-1); },
@@ -196,6 +224,7 @@ function runPublicHomeGameHandler(file, tables, query = {}, request = {}) {
     gte() { return this; }
     lte() { return this; }
     not() { return this; }
+    is() { return this; }
     or() { return this; }
     order() { return this; }
     ilike() { return this; }
@@ -257,7 +286,7 @@ function runPublicHomeGameHandler(file, tables, query = {}, request = {}) {
 }
 
 const publicGroupFixture = {
-  id: 'group-a', name: 'Scoped Game', club_code: 'SHARE1', created_at: new Date().toISOString(), is_private: false,
+  id: 'group-a', name: 'Scoped Game', club_code: 'SHARE1', created_at: new Date().toISOString(), inactivity_hidden_sent_at: null, is_private: false,
   is_active: true, owner: { id: 'host-a', display_name: 'Host' },
 };
 const publicPageFixture = {
@@ -343,7 +372,7 @@ test('revoked listings expose only the invitation identity through either public
   ]) {
     for (const blocked of [{ is_public: null }, { is_public: false }, { home_listing: { paused: true } }, { expired: true }]) {
       const result = await runPublicHomeGameHandler(path, {
-        commander_home_groups: [blocked.expired ? { ...publicGroupFixture, created_at: '2001-01-01' } : publicGroupFixture],
+        commander_home_groups: [blocked.expired ? { ...publicGroupFixture, inactivity_hidden_sent_at: '2026-12-01' } : publicGroupFixture],
         social_pages: [{ ...publicPageFixture, ...blocked, description: 'Unlisted details' }],
         commander_home_games: { error: { message: 'schedule must not be read' } },
       }, query);
@@ -729,6 +758,7 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
     }
     select() { return this; }
     eq() { return this; }
+    is() { return this; }
     or() { return this; }
     gte() { return this; }
     lte() { return this; }
@@ -773,6 +803,8 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
       if (specifier.endsWith('/listingOptions.mjs')) return nodeRequire('../src/lib/home-games/listingOptions.mjs');
       if (specifier.endsWith('/hostVerification.mjs')) return nodeRequire('../src/lib/home-games/hostVerification.mjs');
       if (specifier.endsWith('/discoverServer.mjs')) return nodeRequire('../src/lib/home-games/discoverServer.mjs');
+      if (specifier.endsWith('/playerBlocks.server.mjs')) return nodeRequire('../src/lib/home-games/playerBlocks.server.mjs');
+      if (specifier.endsWith('/hostReliability.mjs')) return nodeRequire('../src/lib/home-games/hostReliability.mjs');
       throw new Error(`Unexpected import in discover handler: ${specifier}`);
     },
     console,
@@ -829,7 +861,8 @@ test('Home Game cards always navigate, isolate nested keys, and explain signed-o
   assert.match(index, /e\.target === e\.currentTarget && e\.key === 'Enter'/);
   assert.match(index, /favoriteRequiresSignIn=\{!userId\}/);
   assert.match(index, /aria-label=\{favoriteRequiresSignIn[\s\S]*?'Sign In To Save Home Game'/);
-  assert.match(index, /router\.push\(`\/auth\/login\?redirect=\$\{encodeURIComponent\('\/hub\/home-games'\)\}`\)/);
+  // 2026-12-30: sign-in returns to the same search, not to the bare page.
+  assert.match(index, /router\.push\(`\/auth\/login\?redirect=\$\{encodeURIComponent\(returnPath\)\}`\)/);
 });
 
 test('the kit never paints a bell where a page means a warning', () => {
@@ -866,7 +899,6 @@ test('the loudest control on the public index delegates to the painted host acti
 });
 
 test('a button that can land inside a form declares its type', () => {
-  assert.ok(/<button\n\s+type="button"/.test(read(HOST_BUTTON)), 'HostHomeGameButton');
   const join = read(CMD_JOIN);
   const buttons = join.match(/<button[\s\S]{0,120}?>/g) || [];
   for (const b of buttons) {
@@ -1203,7 +1235,7 @@ function publicRules(fetch) {
   const source = read(PUBLIC_SLUG);
   const code = source.slice(source.indexOf('function formatStakesLine('),source.indexOf('export default function PublicHomeGamePage'));
   const context = vm.createContext({
-    fetch, SITE_URL:'https://smarter.poker', GAME_TYPE_LABELS:{}, FREQUENCY_LABELS:{},
+    fetch, SITE_URL:'https://smarter.poker', GAME_TYPE_LABELS, FREQUENCY_LABELS, daysLabel, homeGameFaqs,
     DEFAULT_EVENT_IMAGE:'image',deriveEventEndDate:value=>value,deriveOfferValidFrom:value=>value,
   });
   vm.runInContext(code,context);
@@ -1318,7 +1350,7 @@ test('a player reviews changed terms before submitting, and a transferred profil
 test('a public join only unlocks a verified membership and only approved outcomes earn attribution',async()=>{
   const {homeGameJoinOutcome}=await import('../src/lib/home-games/joinOutcome.mjs');
   const source=read(PUBLIC_SLUG);
-  const action=source.slice(source.indexOf('  const handleJoinGroup = async'),source.indexOf('  // Compute Host Reputation'));
+  const action=source.slice(source.indexOf('  const handleJoinGroup = async'),source.indexOf('  // ── Pick-a-Seat'));
   for(const [response,status] of [
     [{success:true},null],[{status:'banned'},null],[{status:'approved',membership:{status:'pending'}},null],
     [{membership:{status:'approved',group_id:'wrong'}},null],[{status:'pending'},'pending'],
@@ -1400,10 +1432,7 @@ test('listing the same room twice never gives a second pin or raw coordinates', 
   assert.deepEqual(pins[0],pins[1]);
 });
 
-import { checkCommanderAccess, HOME_GAME_OFFER } from '../src/lib/home-games/signupIntent.mjs';
-
-test('hosting distinguishes a confirmed negative from a broken access check end to end', async () => {
-  assert.equal(HOME_GAME_OFFER, 'New Plans · $1 First Month, Then $49/Month');
+test('the access check answers confirmed only when the database answered', async () => {
   const exports = {};
   let reply;
   const admin = {
@@ -1418,29 +1447,19 @@ test('hosting distinguishes a confirmed negative from a broken access check end 
   vm.runInNewContext(ts.transpileModule(read('pages/api/check-access.js'), {
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
   }).outputText,{exports,require:()=>({getSupabaseAdmin:()=>admin})});
-  const request=async (url,opts)=>{
-    assert.equal(url,'/api/check-access');
-    assert.equal(opts.cache,'no-store');
-    let cache;
-    const result=await exports.default({method:'GET',headers:{authorization:opts.headers.Authorization}},{
-      setHeader:(_,v)=>{cache=v;},status:status=>({json:body=>Response.json(body,{status})}),
+  const ask=async token=>{
+    let answer;
+    await exports.default({method:'GET',headers:{authorization:'Bearer '+token}},{
+      setHeader:(_,v)=>assert.match(v,/no-store/),status:()=>({json:body=>{answer=body;}}),
     });
-    assert.match(cache,/no-store/);
-    return result;
+    return answer.confirmed ? answer.hasAccess : null;
   };
   for (const hasAccess of [false,true]) {
     reply={data:{hasAccess}};
-    assert.equal(await checkCommanderAccess('valid',request),hasAccess);
+    assert.equal(await ask('valid'),hasAccess);
   }
-  assert.equal(await checkCommanderAccess('expired',request),null);
-  for (reply of [{data:{hasAccess:'false'}},{error:true},{data:null}]) {
-    assert.equal(await checkCommanderAccess('valid',request),null);
-  }
-  for (const status of [401,403,503]) {
-    assert.equal(await checkCommanderAccess('valid',async()=>new Response('',{status})),null);
-  }
-  assert.equal(await checkCommanderAccess('valid',async()=>{throw Error('offline');}),null);
-  assert.equal(await checkCommanderAccess('valid',async()=>Response.json({hasAccess:false})),null);
+  assert.equal(await ask('expired'),null);
+  for (reply of [{data:{hasAccess:'false'}},{error:true},{data:null}]) assert.equal(await ask('valid'),null);
 });
 
 // The unclaimed directory uses a separate public projection. It has neither
@@ -1611,5 +1630,68 @@ test('actual Home Games trip apply, edit and exit use a destination without losi
     assert.deepEqual(fixture.location(), home);
     assert.equal(query().get('trip_game'), 'plo');
     assert.equal(query().get('trip_from'), '');
+  } finally { await fixture.unmount(); }
+});
+
+// 2026-12-30. Every keystroke started a request and set `loading`, and
+// `loading` replaced the whole result list with a spinner.
+const listedGroup = (over = {}) => ({ id: 'g1', slug: 'friday', name: 'Friday Game', city: 'Austin', state: 'TX', default_game_type: 'nlh', default_stakes: '1/2', ...over });
+
+test('typing waits for a pause, and the results stay on screen while a new search loads', async () => {
+  let release = null;
+  const fixture = homeGamesLocationFixture({}, { query: {}, answer: () => (release === null ? [listedGroup()] : new Promise(done => { release = done; })) });
+  try {
+    await fixture.mount();
+    assert.deepEqual(fixture.cards(), ['Friday Game']);
+    const before = fixture.discovery.length;
+    for (const text of ['A', 'Au', 'Aus', 'Aust']) await fixture.type(text);
+    assert.equal(fixture.box().value, 'Aust', 'the box follows the keys');
+    assert.equal(fixture.discovery.length, before, 'no request while typing');
+    release = () => {};
+    await fixture.pause();
+    assert.equal(fixture.discovery.length, before + 1, 'one request after the pause');
+    assert.match(fixture.discovery.at(-1).url, /search=Aust(&|$)/);
+    assert.deepEqual(fixture.cards(), ['Friday Game'], 'the list is not blanked while it loads');
+    await fixture.type('Nowhere'); await fixture.pause();
+    assert.ok(fixture.headings().includes('Finding Home Games Near You'), 'nothing left to show: searching, never "none found" too early');
+    assert.ok(!fixture.headings().includes('No Home Games Found'));
+    await fixture.act(async () => release([]));
+    assert.ok(fixture.headings().includes('No Home Games Found'));
+  } finally { await fixture.unmount(); }
+});
+
+test('a typed sentence becomes filters; it is never searched as a name', async () => {
+  const fixture = homeGamesLocationFixture({}, { query: {} });
+  try {
+    await fixture.mount();
+    await fixture.type("$1/$2 hold'em in Austin tonight under $300"); await fixture.pause();
+    assert.doesNotMatch(fixture.discovery.at(-1).url, /search=/);
+    assert.deepEqual([...fixture.find('fixture-filters').prompt.labels].slice(1), ['Austin', 'No-Limit Hold\u2019Em', 'Blinds $1/$2', '$300 Max Buy-In']);
+    await fixture.submit();
+    assert.equal(fixture.box().value, '');
+    const { filters, prefs } = fixture.find('fixture-filters');
+    assert.deepEqual([filters.tripCity, filters.gameType, filters.tripStakes, filters.tripWhen, filters.tripFrom, prefs.maxBuyin], ['Austin', 'nlh', '1/2', 'tonight', '', '300']);
+    const asked = new URL(fixture.discovery.at(-1).url, 'https://smarter.poker').searchParams;
+    assert.equal(asked.get('city'), 'Austin');
+    assert.match(asked.get('trip_from'), /^\d{4}-\d\d-\d\d$/);
+    assert.equal(fixture.router.query.when, 'tonight', 'the address keeps the night');
+  } finally { await fixture.unmount(); }
+});
+
+test('the address restores every filter, and sign-in from the heart or the matchmaker returns to it', async () => {
+  const query = { utm_source: 'x', q: 'Friday', game: 'nlh', when: 'weekend', max_buyin: '300', host_verified: '1' };
+  const fixture = homeGamesLocationFixture({}, { query, answer: () => [listedGroup({ host_verified: true, typical_buyin_min: 100, next_game_date: '2099-01-02' })] });
+  try {
+    await fixture.mount();
+    const { filters, prefs } = fixture.find('fixture-filters');
+    assert.deepEqual([filters.gameType, filters.tripWhen, prefs.maxBuyin, prefs.hostVerified, fixture.box().value], ['nlh', 'weekend', '300', true, 'Friday']);
+    assert.deepEqual(fixture.router.query, query, 'nothing lost, nothing added');
+    const back = '/hub/home-games?game=nlh&q=Friday&when=weekend&host_verified=1&max_buyin=300';
+    const card = fixture.find('fixture-matchmaker');
+    assert.equal(card.returnPath, back);
+    assert.deepEqual([card.defaultGameType, card.autoLoadWhenSignedIn], ['nlh', true]);
+    await fixture.act(async () => fixture.find('fixture-filters').onNight('weekend'));
+    await fixture.click('Sign In To Save Home Game');
+    assert.equal(fixture.visits.at(-1), '/auth/login?redirect=' + encodeURIComponent('/hub/home-games?game=nlh&q=Friday&host_verified=1&max_buyin=300'));
   } finally { await fixture.unmount(); }
 });

@@ -19,7 +19,7 @@ export function vipGiftTerms(plan) {
 export function vipMembershipTerms(plan) {
   const { days, unitText } = VIP_TERMS[plan];
   return days
-    ? `VIP ${VIP_TERMS[plan].label}. Card: Renews Every ${unitText}. Cancel Anytime.`
+    ? `VIP ${VIP_TERMS[plan].label}. Card: Renews Every ${unitText}. Cancel Anytime After The First 10 Days Of Activation.`
     : 'VIP Lifetime. One Card Payment. Lifetime Access. No Expiry Or Renewal.';
 }
 
@@ -113,9 +113,9 @@ export function vipProductContent(catalog, plan, gift = false, { introOffer = tr
     lifetime: `Give Lifetime Smarter.Poker VIP To An Accepted Friend For ${price}. One Payment, No Expiry. Your Friend Chooses When To Redeem.`,
   } : {
     monthly: introOffer
-      ? `Monthly Poker VIP: $1 First Month With 500 Diamonds + 25 Chips For New Card Subscribers, Then ${price}/Month. Premium Training And Club Arena. Cancel Anytime.`
-      : `Monthly Poker VIP: ${price}/Month By Card. Premium Training And Club Arena Benefits. Card Renews Monthly; Cancel Anytime.`,
-    yearly: `Yearly Poker VIP: ${price}/Year By Card. Premium Training And Club Arena Benefits. Card Renews Yearly; Cancel Anytime.`,
+      ? `Monthly Poker VIP: $1 First Month With 500 Diamonds + 25 Chips For New Card Subscribers, Then ${price}/Month. Premium Training And Club Arena. Cancel Anytime After The First 10 Days Of Activation.`
+      : `Monthly Poker VIP: ${price}/Month By Card. Premium Training And Club Arena Benefits. Card Renews Monthly; Cancel Anytime After The First 10 Days Of Activation.`,
+    yearly: `Yearly Poker VIP: ${price}/Year By Card. Premium Training And Club Arena Benefits. Card Renews Yearly; Cancel Anytime After The First 10 Days Of Activation.`,
     lifetime: `Lifetime Poker VIP For ${price}. One Payment, No Expiry Or Renewal. Unlock Premium Training And Lifetime Club Arena Benefits.`,
   };
   const introductions = gift ? {

@@ -16,4 +16,8 @@ try {
     run('initdb', ['-D', data, '-A', 'trust', '--no-locale']);
     run('pg_ctl', ['-D', data, '-l', path.join(dir, 'server.log'), '-o', `-k ${socket} -p ${port} -h ''`, 'start']); started = true;
     run('psql', ['-h', socket, '-p', port, '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'postgres', '-f', '__tests__/sql/agent-weekly-statement.sql']);
+    run('createdb', ['-h', socket, '-p', port, 'issuer']);
+    run('psql', ['-h', socket, '-p', port, '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'issuer', '-f', '__tests__/sql/issuer-marks-paid.sql']);
+    run('createdb', ['-h', socket, '-p', port, 'undone']);
+    run('psql', ['-h', socket, '-p', port, '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'undone', '-f', '__tests__/sql/invoice-payment-undone.sql']);
 } finally { if (started) run('pg_ctl', ['-D', data, '-m', 'fast', 'stop']); rmSync(dir, { recursive: true, force: true }); }

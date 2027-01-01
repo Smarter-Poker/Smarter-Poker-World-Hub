@@ -9,6 +9,7 @@ import { selectedKeys, toggleKey } from '../../lib/home-games/amenityFilters.mjs
 import { listingFields, browseGames, matchFingerprints, sameSavedValue, alertBlocker, searchUsesLocation, SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_MAX } from '../../lib/home-games/savedSearchMatch.mjs';
 import { listSavedSearches, saveSearch, removeSavedSearch, markSavedSearchSeen, setSavedSearchAlerts, importDeviceSearches, savedSearchError } from '../../lib/home-games/savedSearchStore.mjs';
 import { pausedMessage } from '../../lib/home-games/featureSwitches.mjs';
+import { viewerHeaders } from '../../lib/home-games/viewerHeaders.mjs';
 import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/lobby/LobbyPodConsole';
 
 export { listingFields, browseGames };
@@ -81,7 +82,7 @@ export function useNightDirectory(podHomeGames, userId, sort, discoverQuery = nu
   useEffect(() => {
     if (!listingKey || !(prefs.amenity || prefs.style)) { setServer(null); return; }
     let stale = false;
-    const fetcher = url => fetch(url, { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : null);
+    const fetcher = url => fetch(url, { headers: viewerHeaders({ Accept: 'application/json' }) }).then(r => r.ok ? r.json() : null);
     serverListingIds(fetcher, discoverQuery, prefs).then(ids => { if (!stale) setServer(ids ? { key: listingKey, ids } : null); },
       () => { if (!stale) setServer(null); });
     return () => { stale = true; };
@@ -122,16 +123,22 @@ export function useNightDirectory(podHomeGames, userId, sort, discoverQuery = nu
               <p>Next Game Times Are Local To The Host. Recommended Games Prioritize Friends, Playing Now, Starts Within Three Hours, Open Seats And Verified Pages.</p>
               <div className="pnm-lobby-pod__field-row">
                 {!sort && choose('sort', 'Sort', [['', 'Recommended'], ['start', 'Next Start'], ...(displayGames.some(v => v.distance_mi != null) ? [['distance', 'Nearest']] : [])])}
-                <LobbyPodField label="Next Game Date" icon="filter">
+                {/* These two read each group's next game only. The Home Games page
+                    (`sort`) asks the server for dates instead, so a group that
+                    also plays later in the range is found. */}
+                {!sort && <LobbyPodField label="Next Game Date" icon="filter">
                   <input type="date" aria-label="Next Game Date" value={prefs.date || ''} onChange={e => change('date', e.target.value)} />
-                </LobbyPodField>
-                {choose('day', 'Game Day', [['', 'Any Day'], ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day, i) => [String(i), day])])}
+                </LobbyPodField>}
+                {choose('day', 'Next Game Day', [['', 'Any Day'], ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day, i) => [String(i), day])])}
                 <LobbyPodField label="Starts At Or After" icon="filter">
                   <input type="time" value={prefs.start || ''} onChange={e => change('start', e.target.value)} />
                 </LobbyPodField>
                 {!sort && choose('format', 'Format', [['', 'Any Format'], ['cash', 'Cash'], ['tournament', 'Tournament'], ['sitngo', 'Sit And Go'], ['mixed', 'Mixed']])}
                 {!sort && choose('variant', 'Game Type', [['', 'All Games'], ...labels('variant').map(v => [v, v.toUpperCase()])])}
                 {choose('stakes', 'Stakes', [['', 'All Stakes'], ...labels('stakes').map(v => [v, v])])}
+                {!sort && <LobbyPodField label="Max Buy-In (Dollars)" icon="filter">
+                  <input type="number" inputMode="numeric" min="1" max="999999" value={prefs.maxBuyin || ''} onChange={e => change('maxBuyin', e.target.value)} />
+                </LobbyPodField>}
                 {choose('entry', 'New Players', [['', 'Any Entry'], ['instant', 'No Approval Required'], ['approval', 'Host Approval']])}
               </div>
               {chips('amenity', 'Amenities', 'A Game Must Have Every Amenity You Select.', listingAmenities)}
@@ -141,7 +148,7 @@ export function useNightDirectory(podHomeGames, userId, sort, discoverQuery = nu
                   Clear All Amenities And Styles ({picked})</LobbyPodAction>
               </div>}
               <div className="pnm-lobby-pod__actions">
-                {[['welcoming', 'New Players Welcome'], ['invite', 'Invitation Preferred'], ['inviteOnly', 'Invitation Only'], ['confirmed', 'Host Confirmed This Week'], ['open', 'Open Seats'], ['soon', 'Starting Soon'], ['recurring', 'Recurring'], ['verified', 'Verified Page'],
+                {[['welcoming', 'New Players Welcome'], ['invite', 'Invitation Preferred'], ['inviteOnly', 'Invitation Only'], ['confirmed', 'Host Confirmed This Week'], ['open', 'Open Seats'], ['soon', 'Starting Soon'], ['recurring', 'Recurring'], ['verified', 'Verified Page'], ...(sort ? [] : [['hostVerified', 'Verified Host']]),
                   ...(userId ? [['friends', 'Friends Attending'], ['now', 'Playing Now']] : [])].map(([key, label]) => (
                     <LobbyPodAction key={key} variant={prefs[key] ? 'primary' : 'secondary'}
                       aria-pressed={!!prefs[key]} onClick={() => setPrefs(prev => ({...prev,

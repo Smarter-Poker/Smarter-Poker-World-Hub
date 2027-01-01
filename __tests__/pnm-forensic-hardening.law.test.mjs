@@ -194,7 +194,11 @@ test('frontend PNM components reset cross-venue state, sort trends chronological
   assert.match(gso, /intent\.buyIn\s*=\s*\{\s*minBuyIn:\s*null,\s*maxBuyIn:\s*Number\(smartParsed\.maxBuyin\)/);
   assert.match(gso, /gf === 'MIXED' \? 'Mixed'/);
   assert.match(gso, /savedSearchRef\.current\?\.query === submittedRaw/);
-  assert.match(gso, /event_type:\s*totalMatches === 0 \? 'zero_results' : 'search_executed'/);
+  // 2026-12-30: this pinned 'zero_results' here, which writes a second demand
+  // row for the empty search recordSearchGap has already counted.
+  assert.match(gso, /event_type:\s*'search_executed'/);
+  assert.match(gso, /recordSearchGap\(\{\s*surface: 'global-search'/);
+  assert.doesNotMatch(gso, /event_type:[^\n]*zero_results/);
   assert.doesNotMatch(gso, /'GTD \$10K\+'/);
   assert.doesNotMatch(gso, /'Open 24 Hours'/);
 
@@ -208,7 +212,7 @@ test('frontend PNM components reset cross-venue state, sort trends chronological
   assert.match(trends, /orderedHours/);
 
   const mobileBar = read('src/components/poker-near-me/VenueMobileActionBar.jsx');
-  assert.match(mobileBar, /flex-wrap:\s*wrap/);
+  assert.match(mobileBar, /grid-auto-columns:\s*minmax\(0, 1fr\)/);
   assert.doesNotMatch(mobileBar, /scrollbar-width:\s*none/);
   assert.match(mobileBar, /<Link href=\{bankrollHref\}/);
 

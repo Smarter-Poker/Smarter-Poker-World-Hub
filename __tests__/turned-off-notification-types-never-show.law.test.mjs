@@ -36,7 +36,7 @@ const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // ---------------------------------------------------------------------------
 
 // Pinned against a checked-in snapshot of public.fn_notification_type_pref_key
-// (Club Arena migration 20261218015640). Not a live query: CI has no database
+// (Club Arena migration 20261231222015). Not a live query: CI has no database
 // identity for this suite. When Club Arena changes the function, refresh the
 // snapshot from its migration in the same PR that changes this map.
 const SNAPSHOT = JSON.parse(read('__tests__/fixtures/fn-notification-type-pref-key.snapshot.json')).map;

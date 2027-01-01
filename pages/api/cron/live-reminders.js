@@ -19,6 +19,8 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { notify } from '../../../src/lib/notify';
 import { runTaskReminders } from '../../../src/lib/offerwall/taskReminders.mjs';
 import { runComebackNudges } from '../../../src/lib/offerwall/comebackNudges.mjs';
+import { runReplyProbe } from '../../../src/lib/growth/replyProbe.mjs';
+import { sendApprovedLetters } from '../../../src/lib/growth/outreachLetters.server.mjs';
 import * as growthLifecycle from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import {
   ALLOWED_SOCIAL_SOURCE_KINDS,
@@ -258,10 +260,60 @@ async function growthEventRemindersHandler(req, res) {
   const startedMs = Date.now();
   try {
     const dryRun = req.query?.dry === '1';
-    const summary = await growthLifecycle.runGrowthEventLifecycle(supabase, { dryRun });
+    if (!dryRun) await sendApprovedLetters(supabase).catch(() => null);
+    const hasOutreachRunner =
+      typeof growthLifecycle.runAutonomousLeadOutreachAndFollowups === 'function';
+    const microScrapeRunner =
+      typeof growthLifecycle.runMicroBatchLeadScraper === 'function'
+        ? growthLifecycle.runMicroBatchLeadScraper
+        : typeof growthLifecycle.runAutonomousLeadScraper === 'function'
+          ? growthLifecycle.runAutonomousLeadScraper
+          : typeof growthLifecycle.runAutonomousMultiSourceLeadScraper === 'function'
+            ? growthLifecycle.runAutonomousMultiSourceLeadScraper
+            : null;
+    const summary = await growthLifecycle.runGrowthEventLifecycle(supabase, {
+      dryRun,
+      skipAutonomousOutreach: hasOutreachRunner,
+    });
+    let microScrapeSummary = null;
+    if (microScrapeRunner) {
+      const microDeadlineMs = Math.min(18_000, Math.max(5_000, 44_000 - (Date.now() - startedMs)));
+      microScrapeSummary = await microScrapeRunner(supabase, {
+        dryRun,
+        deadlineMs: microDeadlineMs,
+        missingWebsiteBatchSize: 3,
+        // 211 casinos had never been read on 2026-12-31: at 6 a run they waited behind every club.
+        venueBatchSize: 16,
+        domainSearchBatchSize: 4,
+        bounceRescueBatchSize: 3,
+        seriesBatchSize: 4,
+        tourRegistryBatchSize: 3,
+        socialBatchSize: 5,
+        proPublicaBatchSize: 2,
+        webDiscoveryBatchSize: 3,
+        barNetworkSupplierBatchSize: 2,
+      }).catch(() => null);
+    }
+    let outreachSummary = summary.autonomousOutreach || null;
+    if (hasOutreachRunner) {
+      outreachSummary = await growthLifecycle
+        .runAutonomousLeadOutreachAndFollowups(supabase, { dryRun })
+        .catch(() => summary.autonomousOutreach || null);
+    }
     if (!dryRun && typeof growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub === 'function') {
       await growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub(supabase).catch(() => null);
     }
+    const autoTouch1SentCount = Number(outreachSummary?.touch1SentCount || 0);
+    const autoTouch2SentCount = Number(outreachSummary?.touch2SentCount || 0);
+    const autoTouch3SentCount = Number(outreachSummary?.touch3SentCount || 0);
+    const demoFollowupSentCount = Number(outreachSummary?.demoFollowupSentCount || 0);
+    const clickedFollowupSentCount = Number(outreachSummary?.clickedFollowupSentCount || 0);
+    const resurrection60dSentCount = Number(outreachSummary?.resurrection60dSentCount || 0);
+    const dormantReactivationsSent = Number(summary.dormantReactivationsSent || 0);
+    const microScrapeScannedCount = Number(microScrapeSummary?.totalScanned || 0);
+    const microScrapeEmailsExtracted = Number(microScrapeSummary?.totalEmailsExtracted || 0);
+    const microScrapeQueuedCount = Number(microScrapeSummary?.totalQueuedForOutreach || 0);
+    const microScrapeBounceRescuedCount = Number(microScrapeSummary?.bounceRescuedCount || 0);
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
     if (!dryRun) {
@@ -285,10 +337,39 @@ async function growthEventRemindersHandler(req, res) {
           nurtureD2EmailsSent: Number(summary.nurtureD2EmailsSent || 0),
           nurtureD7EmailsSent: Number(summary.nurtureD7EmailsSent || 0),
           guestRecapEmailsSent: Number(summary.guestRecapEmailsSent || 0),
+          dormantReactivationsSent,
+          autoTouch1SentCount,
+          autoTouch2SentCount,
+          autoTouch3SentCount,
+          demoFollowupSentCount,
+          clickedFollowupSentCount,
+          resurrection60dSentCount,
+          activationAutopilot: summary.activationAutopilot || null,
+          scheduledDigestCheck: summary.scheduledDigestCheck || null,
+          microScrapeScannedCount,
+          microScrapeEmailsExtracted,
+          microScrapeQueuedCount,
+          microScrapeBounceRescuedCount,
         },
       });
     }
-    return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
+    return res.status(summary.ok ? 200 : 500).json({
+      success: summary.ok,
+      ...summary,
+      ...(microScrapeSummary ? { microScrape: microScrapeSummary } : {}),
+      ...(outreachSummary ? { autonomousOutreach: outreachSummary } : {}),
+      dormantReactivationsSent,
+      autoTouch1SentCount,
+      autoTouch2SentCount,
+      autoTouch3SentCount,
+      demoFollowupSentCount,
+      clickedFollowupSentCount,
+      resurrection60dSentCount,
+      microScrapeScannedCount,
+      microScrapeEmailsExtracted,
+      microScrapeQueuedCount,
+      microScrapeBounceRescuedCount,
+    });
   } catch (err) {
     console.error('[growth-event-reminders]', err?.message || err);
     return res.status(500).json({ success: false, error: String(err?.message || err) });
@@ -311,12 +392,67 @@ async function growthHarvesterHandler(req, res) {
   try {
     const dry = req.query?.dry === '1';
     const summary = await growthLifecycle.runHourlyPublicLeadHarvesterAndDigest(supabase, { dry });
-    if (!dry && typeof growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub === 'function') {
-      await growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub(supabase).catch(() => null);
-    }
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
+    const tourRegistry =
+      summary.autonomousScrape?.tourRegistry ??
+      summary.autonomousScrape?.pokerTourRegistry ??
+      null;
+    const barNetworksAndSuppliers =
+      summary.autonomousScrape?.barNetworksAndSuppliers ??
+      summary.autonomousScrape?.barLeagueNetworksAndSuppliers ??
+      null;
+    const facebookRescuedCount = Number(
+      summary.autonomousScrape?.facebookRescuedCount ??
+        summary.autonomousScrape?.facebookRescue?.rescuedCount ??
+        summary.autonomousScrape?.venues?.facebookRescuedCount ??
+        0
+    );
+    const healedCorruptedWebsitesCount = Number(
+      summary.autonomousScrape?.healedWebsitesCount ??
+        summary.autonomousScrape?.healedCorruptedWebsitesCount ??
+        summary.autonomousScrape?.websiteHealth?.healedCount ??
+        summary.autonomousScrape?.venues?.healedWebsitesCount ??
+        summary.autonomousScrape?.venues?.healedCorruptedWebsitesCount ??
+        0
+    );
+    const pdfEmailsExtractedCount = Number(
+      summary.autonomousScrape?.pdfEmailsExtractedCount ??
+        summary.autonomousScrape?.venues?.pdfEmailsExtractedCount ??
+        summary.autonomousScrape?.series?.pdfEmailsExtractedCount ??
+        0
+    );
+    const domainSearchRescuedCount = Number(
+      summary.autonomousScrape?.domainSearchRescuedCount ??
+        summary.autonomousScrape?.domainSearchRescue?.rescuedCount ??
+        summary.autonomousScrape?.venues?.domainSearchRescuedCount ??
+        0
+    );
+    const bounceRescuedCount = Number(
+      summary.autonomousScrape?.bounceRescuedCount ??
+        summary.autonomousScrape?.bounceRescue?.rescuedCount ??
+        0
+    );
+    const contactPacketsPreparedCount = Number(
+      summary.autonomousScrape?.contactPacketsPreparedCount ??
+        summary.autonomousScrape?.domainSearch?.contactPacketsPreparedCount ??
+        0
+    );
+    const autoTouch3SentCount = Number(
+      summary.autonomousOutreach?.touch3SentCount || 0
+    );
+    const deliverabilityCircuitState =
+      summary.autonomousOutreach?.deliverabilityCircuit?.state ||
+      (summary.autonomousOutreach?.pausedByCircuitBreaker ? 'paused_high_bounce' : 'healthy');
+    const demoFollowupSentCount = Number(
+      summary.autonomousOutreach?.demoFollowupSentCount || 0
+    );
+    const clickedFollowupSentCount = Number(
+      summary.autonomousOutreach?.clickedFollowupSentCount || 0
+    );
     if (!dry) {
+      const replies = await runReplyProbe(supabase).catch(() => ({ state: null }));
+      await sendApprovedLetters(supabase).catch(() => null);
       await recordGrowthCronModeTelemetry('growth-lead-harvester', {
         status: summary.ok ? 'success' : 'error',
         durationMs,
@@ -326,6 +462,7 @@ async function growthHarvesterHandler(req, res) {
           dryRun: dry,
           recordedAt,
           durationMs,
+          scheduledDigestHoursCt: growthLifecycle.OWNER_LEAD_DIGEST_HOURS_CT,
           harvestedCount: Number(summary.harvestedCandidates || 0),
           upsertedCount: Number(summary.insertedSocialCount || 0),
           undigestedSocialCount: Number(summary.undigestedSocialCount || 0),
@@ -336,12 +473,59 @@ async function growthHarvesterHandler(req, res) {
           autoScrapedCount: Number(summary.autonomousScrape?.totalScanned || 0),
           autoEmailsExtracted: Number(summary.autonomousScrape?.totalEmailsExtracted || 0),
           autoQueuedCount: Number(summary.autonomousScrape?.totalQueuedForOutreach || 0),
+          autoMissingWebsitesResolved: Number(
+            summary.autonomousScrape?.missingWebsitesResolved?.resolvedCount ||
+              summary.autonomousScrape?.missingWebsitesResolved ||
+              0
+          ),
+          autoSeriesCrawledCount: Number(summary.autonomousScrape?.series?.scanned || 0),
+          autoProPublicaQueuedCount: Number(
+            summary.autonomousScrape?.proPublica?.queuedCount ||
+              summary.autonomousScrape?.propublicaCharities?.queuedCount ||
+              0
+          ),
+          tourRegistry,
+          barNetworksAndSuppliers,
+          facebookRescuedCount,
+          healedCorruptedWebsitesCount,
+          pdfEmailsExtractedCount,
+          domainSearchRescuedCount,
+          bounceRescuedCount,
+          contactPacketsPreparedCount,
           autoTouch1SentCount: Number(summary.autonomousOutreach?.touch1SentCount || 0),
           autoTouch2SentCount: Number(summary.autonomousOutreach?.touch2SentCount || 0),
+          autoTouch3SentCount,
+          deliverabilityCircuitState,
+          claimInvitationsQueuedCount: Number(summary.autonomousOutreach?.claimInvitations?.queued || 0),
+          claimInvitationsHeld: summary.autonomousOutreach?.claimInvitations?.reason
+            || summary.autonomousOutreach?.claimInvitations?.error
+            || (summary.autonomousOutreach?.pausedByCircuitBreaker ? 'bounce_guard' : null),
+          outreachDailyCap: summary.autonomousOutreach?.pausedByCircuitBreaker ? 0 : summary.autonomousOutreach?.maxDailySends ?? null,
+          outreachSentLast24h: summary.autonomousOutreach?.dailySentCount ?? null,
+          outreachAwaitingApproval: summary.autonomousOutreach?.awaitingApprovalCount ?? null,
+          replyPath: replies.state,
+          demoFollowupSentCount,
+          clickedFollowupSentCount,
         },
       });
     }
-    return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
+    return res.status(summary.ok ? 200 : 500).json({
+      success: summary.ok,
+      ...summary,
+      scheduledDigestHoursCt: growthLifecycle.OWNER_LEAD_DIGEST_HOURS_CT,
+      tourRegistry,
+      barNetworksAndSuppliers,
+      facebookRescuedCount,
+      healedCorruptedWebsitesCount,
+      pdfEmailsExtractedCount,
+      domainSearchRescuedCount,
+      bounceRescuedCount,
+      contactPacketsPreparedCount,
+      autoTouch3SentCount,
+      deliverabilityCircuitState,
+      demoFollowupSentCount,
+      clickedFollowupSentCount,
+    });
   } catch (err) {
     console.error('[growth-lead-harvester]', err?.message || err);
     return res.status(500).json({ success: false, error: String(err?.message || err) });
@@ -384,6 +568,8 @@ async function growthMorningPlaybookHandler(req, res) {
           unifiedB2BTotalCount: Number(summary.unifiedB2BPipeline?.totalCount || 0),
           socialDraftsCount: Number(summary.socialDraftsCount || 0),
           charityRenewalsCount: Number(summary.charityRenewalsCount || 0),
+          watchdogHealthy: summary.watchdog ? Boolean(summary.watchdog.healthy) : true,
+          watchdogAnomaliesCount: Number(summary.watchdog?.anomalies?.length || 0),
         },
       });
     }
@@ -903,8 +1089,51 @@ async function growthIngestHandler(req, res) {
       const validExtractedWebsite = rawExtractedWebsite
         ? ingestSanitizeHttpUrl(rawExtractedWebsite, 500)
         : null;
+      const rawAltEmails = Array.isArray(item.alternateEmails || item.alternate_emails)
+        ? item.alternateEmails || item.alternate_emails
+        : [];
+      const validAlternateEmails = rawAltEmails
+        .map((e) => String(e || '').trim().toLowerCase())
+        .filter(
+          (e) =>
+            e &&
+            e !== validExtractedEmail &&
+            typeof growthLifecycle.isEligibleScrapedOutreachEmail === 'function' &&
+            growthLifecycle.isEligibleScrapedOutreachEmail(e, { sourceMethod: 'mailto' })
+        )
+        .slice(0, 4);
+      const rawPhoneE164 = String(item.phoneE164 || item.phone_e164 || '').trim();
+      const validFacebookUrl = item.facebookUrl || item.facebook_url
+        ? ingestSanitizeHttpUrl(String(item.facebookUrl || item.facebook_url), 300)
+        : null;
+      const validInstagramUrl = item.instagramUrl || item.instagram_url
+        ? ingestSanitizeHttpUrl(String(item.instagramUrl || item.instagram_url), 300)
+        : null;
+      const validContactFormUrl = item.contactFormUrl || item.contact_form_url
+        ? ingestSanitizeHttpUrl(String(item.contactFormUrl || item.contact_form_url), 400)
+        : null;
+      const rawProspectTimezone = String(
+        item.prospectTimezone || item.prospect_timezone || ''
+      )
+        .trim()
+        .slice(0, 64);
+      const resolvedProspectTimezone =
+        rawProspectTimezone && typeof growthLifecycle.resolveProspectIanaTimezone === 'function'
+          ? growthLifecycle.resolveProspectIanaTimezone(rawProspectTimezone)
+          : state && typeof growthLifecycle.resolveProspectIanaTimezone === 'function'
+            ? growthLifecycle.resolveProspectIanaTimezone(state)
+            : rawProspectTimezone || null;
+      const extraSyncContactMeta = {
+        alternateEmails: validAlternateEmails,
+        phoneE164: /^\+1[2-9]\d{9}$/.test(rawPhoneE164) ? rawPhoneE164 : null,
+        facebookUrl: validFacebookUrl,
+        instagramUrl: validInstagramUrl,
+        contactFormUrl: validContactFormUrl,
+        prospectTimezone: resolvedProspectTimezone,
+      };
 
       dedupedUpserts.set(dedupeKey, {
+        __syncContactMeta: extraSyncContactMeta,
         ref_code: refCode,
         vertical: dbVertical,
         language,
@@ -957,7 +1186,10 @@ async function growthIngestHandler(req, res) {
       });
     }
 
-    const toUpsert = [...dedupedUpserts.values()];
+    const toUpsert = [...dedupedUpserts.values()].map(({ __syncContactMeta, ...dbCols }) => {
+      void __syncContactMeta;
+      return dbCols;
+    });
     let saved = [];
     if (!dryRun && toUpsert.length > 0) {
       const { data: upsertedRows, error: upErr } = await supabase
@@ -977,27 +1209,37 @@ async function growthIngestHandler(req, res) {
         dedupe_key: `${r.platform}|${r.normalized_handle}|${r.post_url}`,
       }));
 
-      // Phase 12: Automatically enqueue any synced residential-IP lead that already carries a verified organizer email
+      // Phase 12/13: Automatically enqueue any synced residential-IP lead that carries a verified organizer email (+ alternateEmails & multi-channel metadata)
       if (typeof growthLifecycle.upsertScrapedLeadAndEnqueueOutreach === 'function') {
         const idByDedupe = new Map(
           upsertedRows.map((r) => [`${r.platform}|${r.normalized_handle}|${r.post_url}`, r.id])
         );
         for (const [dKey, payload] of dedupedUpserts.entries()) {
           if (!payload.extracted_email) continue;
+          const syncMeta = payload.__syncContactMeta || {};
           await growthLifecycle
             .upsertScrapedLeadAndEnqueueOutreach(supabase, {
               email: payload.extracted_email,
+              alternateEmails: syncMeta.alternateEmails || [],
+              phoneE164: syncMeta.phoneE164 || null,
               prospectName: payload.author_handle,
               organizationName: payload.author_handle,
               vertical: payload.vertical,
-              sourceType: 'social_lead_website',
+              sourceType: payload.vertical === 'creators' ? 'creator_channel' : 'social_lead_website',
               sourceUrl: payload.post_url,
               websiteUrl: payload.extracted_website || payload.post_url,
               socialLeadId: idByDedupe.get(dKey) || null,
               city: payload.city || null,
               state: payload.state || null,
+              prospectTimezone: syncMeta.prospectTimezone || null,
               prebuiltAssetPath: payload.prebuilt_asset_path || null,
               whaleScore: payload.whale_score || 82,
+              extraMetadata: {
+                ...(syncMeta.facebookUrl ? { facebookUrl: syncMeta.facebookUrl } : {}),
+                ...(syncMeta.instagramUrl ? { instagramUrl: syncMeta.instagramUrl } : {}),
+                ...(syncMeta.contactFormUrl ? { contactFormUrl: syncMeta.contactFormUrl } : {}),
+                ...(syncMeta.prospectTimezone ? { prospectTimezone: syncMeta.prospectTimezone } : {}),
+              },
               nowIso,
             })
             .catch(() => null);
@@ -1084,6 +1326,64 @@ async function jaqkDemoHeartbeatHandler(req, res) {
   }
 }
 
+async function growthWatchdogHandler(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return res.status(500).json({ error: 'Server Misconfigured' });
+  }
+  if (!authorizedAlert(req, cronSecret)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  if (req.method && req.method !== 'GET' && req.method !== 'POST') {
+    if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET, POST');
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+  const startedMs = Date.now();
+  try {
+    const dryRun = req.query?.dry === '1';
+    const scorecard = req.query?.scorecard === '1';
+    const runWatchdog = growthLifecycle.runGrowthPipelineWatchdog;
+    if (typeof runWatchdog !== 'function') {
+      return res.status(503).json({ success: false, error: 'Growth Pipeline Watchdog Unavailable' });
+    }
+    const summary = await runWatchdog(supabase, {
+      dryRun,
+      scorecard,
+      skipDnsNetworkCheck: dryRun,
+    });
+    const durationMs = Math.max(0, Date.now() - startedMs);
+    const recordedAt = new Date().toISOString();
+    if (!dryRun) {
+      await recordGrowthCronModeTelemetry('growth-pipeline-watchdog', {
+        status: summary?.ok ? 'success' : 'error',
+        durationMs,
+        errorMessage: summary?.ok ? null : summary?.error || 'growth_watchdog_failed',
+        metadata: {
+          mode: 'growth-watchdog',
+          dryRun,
+          scorecard,
+          recordedAt,
+          durationMs,
+          healthy: Boolean(summary?.healthy),
+          queuedCount: Number(summary?.queuedCount || 0),
+          sentLast18h: Number(summary?.sentLast18h || 0),
+          anomaliesCount: Number(summary?.anomalies?.length || 0),
+          ownerAlertSent: Boolean(summary?.ownerAlertSent),
+          scorecardDelivered: Boolean(summary?.scorecardDelivered),
+        },
+      });
+    }
+    return res.status(summary?.ok ? 200 : 500).json({
+      success: Boolean(summary?.ok),
+      mode: 'growth-watchdog',
+      ...summary,
+    });
+  } catch (err) {
+    console.error('[growth-pipeline-watchdog]', err?.message || err);
+    return res.status(500).json({ success: false, error: String(err?.message || err) });
+  }
+}
+
 // cron telemetry (2026-08-14): cron_health_log had readers, a dashboard and a
 // UNIQUE key — and no writer anywhere, ever. This wrapper is the supply side;
 // it is fail-open and skips unauthorized (401/403) hits.
@@ -1094,6 +1394,7 @@ const growthHarvester = withCronHealth('growth-lead-harvester', growthHarvesterH
 const growthMorningPlaybook = withCronHealth('growth-morning-playbook', growthMorningPlaybookHandler);
 const growthIngest = withCronHealth('growth-lead-ingest', growthIngestHandler);
 const jaqkDemoHeartbeat = withCronHealth('jaqk-demo-heartbeat', jaqkDemoHeartbeatHandler);
+const growthWatchdog = withCronHealth('growth-pipeline-watchdog', growthWatchdogHandler);
 
 export default function reminders(req, res) {
   if (typeof res?.setHeader === 'function') {
@@ -1105,5 +1406,6 @@ export default function reminders(req, res) {
   if (req.query?.mode === 'growth-morning-playbook') return growthMorningPlaybook(req, res);
   if (req.query?.mode === 'growth-ingest') return growthIngest(req, res);
   if (req.query?.mode === 'jaqk-demo-heartbeat') return jaqkDemoHeartbeat(req, res);
+  if (req.query?.mode === 'growth-watchdog') return growthWatchdog(req, res);
   return liveReminders(req, res);
 }

@@ -1011,6 +1011,29 @@
     object-fit: cover;
 }
 
+/* Commissioned cover: clear buttons over the three lines printed in the art. */
+.spm-cover-spots {
+    position: absolute;
+    left: 6.5%;
+    right: 6.5%;
+    bottom: 6.6%;
+    height: 9.6%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.spm-cover-spot {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.spm-cover-spot:focus-visible {
+    outline: 2px solid #9ee3ff;
+    outline-offset: -3px;
+}
+
 .spm-shade-top {
     position: absolute;
     inset: 0 0 auto 0;

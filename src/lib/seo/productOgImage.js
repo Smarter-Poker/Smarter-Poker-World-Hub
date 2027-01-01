@@ -31,7 +31,7 @@ export const PRODUCT_OG_IMAGES = Object.freeze([
   },
   {
     prefix: '/hub/home-games',
-    image: 'https://smarter.poker/api/og/tool-card?tool=home-games&badge=HOME+POKER+DIRECTORY&title=Verified+Home+Poker+Games+Near+You&subtitle=Find+And+Host+Private+Home+Games+By+State+And+City&statLabel=HOST+TOOLS&statValue=100%25+FREE',
+    image: 'https://smarter.poker/api/og/tool-card?tool=home-games&badge=HOME+POKER+DIRECTORY&title=Verified+Home+Poker+Games+Near+You&subtitle=Find+And+Host+Private+Home+Games+By+State+And+City&statLabel=PLAYERS+JOIN&statValue=FREE',
   },
   {
     prefix: '/hub/install',

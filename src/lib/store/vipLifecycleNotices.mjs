@@ -20,6 +20,7 @@
  * Delivery never throws: a notice must not be able to fail the webhook that
  * settles the membership.
  */
+import { VIP_SIGNUP_PROMO } from './vipSignupPromo.mjs';
 import { vipCancellationReceipt } from './vipCancelTerms.mjs';
 import { createHash } from 'node:crypto';
 import { isFullPriceVipCharge, isSettledVipAward, vipPaymentModeMatches } from './vipPromoAwards.mjs';
@@ -132,7 +133,7 @@ function composeNotice({ type, dedupeKey, title, message, headline, lines, ctaLa
 }
 
 const FINE_PRINT =
-    'You Are Receiving This Billing Notice Because Of Your Smarter.Poker VIP Card Subscription. Manage Or Cancel It Anytime At smarter.poker/hub/vip-membership/manage.';
+    'You Are Receiving This Billing Notice Because Of Your Smarter.Poker VIP Card Subscription. Manage It, Or Cancel It Anytime After The First 10 Days Of Activation, At smarter.poker/hub/vip-membership/manage.';
 
 /**
  * Notice 1. The first invoice of a $1 subscription was paid.
@@ -172,15 +173,15 @@ export function buildVipIntroConfirmationNotice({ subscription, invoice, tier, s
         type: VIP_NOTICE_TYPES.introConfirmation,
         dedupeKey: `${VIP_NOTICE_TYPES.introConfirmation}:${subscriptionId}`,
         title: 'Welcome To VIP',
-        message: `${charged} Charged Today. ${terms}${ending ? '' : ' Cancel Anytime.'} ${receipt}`,
+        message: `${charged} Charged Today. ${terms}${ending ? '' : ' Cancel Anytime After The First 10 Days Of Activation.'} ${receipt}`,
         headline: `Welcome To VIP: ${charged} Charged Today`,
         lines: [
             `Your Card Was Charged ${charged} Today For Your First Month Of Smarter.Poker VIP.`,
             receipt,
             terms,
             ...(ending ? [] : [
-                'Each Paid Renewal Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP.',
-                'Cancel Anytime From Your VIP Command Center. Your Access Continues Until The End Of The Period You Paid For.',
+                'Each Paid Renewal Includes 25 Promo Chips, 500 Diamonds And A Month Of VIP.',
+                'Cancel From Your VIP Command Center Anytime After The First 10 Days Of Activation. Your Access Continues Until The End Of The Period You Paid For.',
             ]),
         ],
         ctaLabel: ending ? 'View VIP Benefits' : 'Manage Or Cancel VIP',
@@ -242,11 +243,11 @@ export function buildVipFirstRenewalReminderNotice({ subscription, upcomingInvoi
         type: VIP_NOTICE_TYPES.firstRenewalReminder,
         dedupeKey: `${VIP_NOTICE_TYPES.firstRenewalReminder}:${subscriptionId}:${Number(subscription.current_period_end)}`,
         title: 'Your VIP Renews Soon',
-        message: `${amount} On ${renewalDate}. Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP. Cancel Anytime.`,
+        message: `${amount} On ${renewalDate}. Includes 25 Promo Chips, 500 Diamonds And A Month Of VIP. Cancel Anytime.`,
         headline: `Your VIP Renews Soon: ${amount} On ${renewalDate}`,
         lines: [
             `Your $1 First Month Ends Soon. Your Card Will Be Charged ${amount} On ${renewalDate}, And ${amount} Every Month After Until You Cancel.`,
-            'Each Paid Renewal Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP.',
+            'Each Paid Renewal Includes 25 Promo Chips, 500 Diamonds And A Month Of VIP.',
             'Cancel Anytime Before That Date And You Will Not Be Charged. Your Access Continues Until The End Of The Period You Paid For.',
             VIP_YEARLY_PITCH,
         ],
@@ -278,11 +279,11 @@ export function buildVipRenewalRewardNotice({ subscription, invoice, tier, statu
     const nextDate = formatNoticeDate(subscription?.current_period_end);
     const first = invoice.billing_reason === 'subscription_create';
     const event = first ? 'VIP Started' : 'VIP Renewed';
-    const title = award.amount === 20
-        ? `${event}: +20 Promo Chips & +500 Diamonds`
+    const title = award.amount === VIP_SIGNUP_PROMO.renewalChips
+        ? `${event}: +25 Promo Chips & +500 Diamonds`
         : `${event}: +500 Diamonds`;
-    const receipt = award.amount === 20
-        ? '20 Promo Chips And 500 Diamonds Have Been Credited To Your Account.'
+    const receipt = award.amount === VIP_SIGNUP_PROMO.renewalChips
+        ? '25 Promo Chips And 500 Diamonds Have Been Credited To Your Account.'
         : '500 Diamonds Posted. Promo Chips Were Not Added. Contact VIP Support For Help.';
     const nextLine = subscription.cancel_at_period_end === true || subscription.cancel_at != null
         ? 'Your Card Subscription Is Scheduled To End And Will Not Renew.'
@@ -343,12 +344,12 @@ export function buildVipPaymentFailedNotice({ subscription, invoice, status } = 
         type: VIP_NOTICE_TYPES.paymentFailed,
         dedupeKey: `${VIP_NOTICE_TYPES.paymentFailed}:${invoiceId}`,
         title: 'VIP Payment Failed',
-        message: `Your ${amount} VIP Renewal Did Not Go Through. ${VIP_PAYMENT_FAILED_COPY.accessOff} Update Your Card To Get VIP Back, With This Month's 20 Promo Chips And 500 Diamonds.`,
+        message: `Your ${amount} VIP Renewal Did Not Go Through. ${VIP_PAYMENT_FAILED_COPY.accessOff} Update Your Card To Get VIP Back, With This Month's 25 Promo Chips And 500 Diamonds.`,
         headline: `Your ${amount} VIP Renewal Did Not Go Through`,
         lines: [
             `We Could Not Charge Your Card ${amount} For Your Smarter.Poker VIP Renewal. ${VIP_PAYMENT_FAILED_COPY.accessOff}`,
             retryLine,
-            "Choose Update Card In Your VIP Command Center And Check Your Open Invoice. A Paid Renewal Includes 20 Promo Chips And 500 Diamonds. Do Not Start Another Signup.",
+            "Choose Update Card In Your VIP Command Center And Check Your Open Invoice. A Paid Renewal Includes 25 Promo Chips And 500 Diamonds. Do Not Start Another Signup.",
         ],
         ctaLabel: VIP_PAYMENT_FAILED_COPY.cta,
         finePrint: FINE_PRINT,

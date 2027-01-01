@@ -51,12 +51,14 @@ import {
     isMagazineFallbackImageUrl,
     isValidIssuePeriod,
     isVanguardPlateImageUrl,
+    isOutletShareCardVaultRecord,
     isVanguardPlateVaultRecord,
     magazineImageAssetKey,
     normalizeIssueManifest,
     normalizeManifestReaderHand,
     normalizeSignaturePageCount,
     stripMagazineDashes,
+    applyCommissionedCover,
 } from './magazineSchema.mjs';
 import { IMAGE_VAULT_FALLBACK_URL } from './imageVault.mjs';
 import { RELEASE_NOTE_SOURCE_TYPE, mergeReleaseNotes, releaseNotesFromVault } from './featureWire.mjs';
@@ -151,6 +153,11 @@ export function hasRealVaultPhoto(item) {
     return !isVanguardPlateImageUrl(web) && !isVanguardPlateImageUrl(item.vaulted_master_url);
 }
 
+/** The source picture a row may fall back to when the vault holds none: never another outlet's share card. */
+function printableSourceImageUrl(item) {
+    return isOutletShareCardVaultRecord(item) ? '' : item?.original_image_url;
+}
+
 /** Stable reorder: rows with a real photo first, plates and photo-less rows after, each group in its given order. */
 export function rankVaultItemsByRealPhoto(items = [], hasReal = hasRealVaultPhoto) {
     const list = Array.isArray(items) ? items.filter(Boolean) : [];
@@ -217,7 +224,8 @@ export function buildVaultPhotoResolver(vaultItems = []) {
             const hit = realByStory.get(key);
             if (hit) return toPhoto(hit.row, false);
         }
-        if (allowPlate && String(item.vaulted_image_url || '').trim()) return toPhoto(item, true);
+        // A share card is not even a plate: it prints nowhere, so the row runs without a picture.
+        if (allowPlate && !isOutletShareCardVaultRecord(item) && String(item.vaulted_image_url || '').trim()) return toPhoto(item, true);
         return null;
     };
     const isPlateUrl = (url) => {
@@ -1162,9 +1170,9 @@ export function buildMagazineManifestFromVault({
         .map((item) => {
             const meta = readItemMeta(item);
             const briefPhoto = photos.resolve(item, { allowPlate: true });
-            const webImg = ensureFirstPartyMagazineImageUrl(briefPhoto?.web || item.original_image_url);
+            const webImg = ensureFirstPartyMagazineImageUrl(briefPhoto?.web || printableSourceImageUrl(item));
             const masterImg = ensureFirstPartyMagazineImageUrl(
-                briefPhoto?.master || briefPhoto?.web || item.original_image_url
+                briefPhoto?.master || briefPhoto?.web || printableSourceImageUrl(item)
             );
             const byline = stripMagazineDashes(meta.byline || item.author_byline || 'Smarter.Poker News Desk');
             const headline = stripMagazineDashes(item.headline || 'World Poker Report');
@@ -1855,9 +1863,9 @@ export function buildMagazineManifestFromVault({
                             const meta = readItemMeta(f);
                             const byline = stripMagazineDashes(meta.byline || f.author_byline || 'Tournament Results Desk');
                             const ftPhoto = photos.resolve(f, { allowPlate: true });
-                            const webImg = ensureFirstPartyMagazineImageUrl(ftPhoto?.web || f.original_image_url);
+                            const webImg = ensureFirstPartyMagazineImageUrl(ftPhoto?.web || printableSourceImageUrl(f));
                             const masterImg = ensureFirstPartyMagazineImageUrl(
-                                ftPhoto?.master || ftPhoto?.web || f.original_image_url
+                                ftPhoto?.master || ftPhoto?.web || printableSourceImageUrl(f)
                             );
                             const headline = stripMagazineDashes(f.headline);
                             const fParas = String(f.body_text || '')
@@ -2501,7 +2509,8 @@ export function buildMagazineManifestFromVault({
 
     // Art direction: one real picture per placement, no placeholders, brand art on
     // platform and ad pages, and QR codes only where a scan goes somewhere specific.
-    return normalizeIssueManifest(finalizeMagazineIssueManifest(assembledManifest, { vaultItems }));
+    // Last, the cover Dan picked for this issue, so no rebuild ever replaces it.
+    return normalizeIssueManifest(applyCommissionedCover(finalizeMagazineIssueManifest(assembledManifest, { vaultItems })));
 }
 
 function isUniqueViolationError(err) {

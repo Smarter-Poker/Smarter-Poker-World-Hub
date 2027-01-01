@@ -1,10 +1,44 @@
 import GameDiscoveryMetrics from './GameDiscoveryMetrics';
+import GameDiscoveryCoverage from './GameDiscoveryCoverage';
 import React, { useState, useRef } from 'react';
-import { adminFetch } from '../../lib/admin/adminClientFetch';
+import Link from 'next/link';
+import { adminFetch, buildAdminMfaHref } from '../../lib/admin/adminClientFetch';
 
+import { STARTER_SOURCES } from '../../lib/home-games/starterSources.mjs';
 import { metros, intents } from '../../lib/home-games/metroSearch.mjs';
 
+const back = '/admin/venue-reports#discovery';
+const unconfirmed = 'Could Not Confirm This Action. Refresh Discovery To Check It.';
+
+async function request(payload, query) {
+  const { response, redirected } = await adminFetch('/api/admin/game-discovery?' + query, {
+    timeoutMs: ['searchMetro', 'collect', 'preview'].includes(payload?.action) ? 55000 : 20000,
+    redirectPath: back,
+    ...(payload && {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  });
+  if (!response || redirected) throw Object.assign(Error(), { refusal: 'Sign In To Continue.' });
+  const json = await response.json();
+  if (response.status === 403 && (json?.requiresMfa || json?.code === 'mfa_required')) {
+    throw Object.assign(Error(), { mfa: buildAdminMfaHref(json.requiresEnrollment, back) });
+  }
+  if (!response.ok || json?.success !== true) {
+    throw Object.assign(Error(), {
+      refusal: typeof json?.error === 'string' ? json.error : '',
+      duplicates: json?.duplicates,
+    });
+  }
+  return json;
+}
+
 export default function GameDiscovery() {
+  const [coverage, setCoverage] = useState(null);
+  const [problem, setProblem] = useState(null);
+  const [target, setTarget] = useState(null);
+  const lock = useRef(false);
   const [search, setSearch] = useState(null);
   const [usage, setUsage] = useState(null);
   const [candidate, setCandidate] = useState(null);
@@ -14,47 +48,38 @@ export default function GameDiscovery() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [preview, setPreview] = useState(null);
+  // A refused or lost action never clears what staff were reading. The reason
+  // appears beside the record it concerns.
   async function run(body, next = page) {
-    if (busy) return;
+    if (lock.current) return;
+    lock.current = true;
     setBusy(true);
     setNote('');
+    setProblem(null);
     setPreview(null);
-    async function send(payload) {
-      const { response } = await adminFetch('/api/admin/game-discovery?page=' + next, {
-        timeoutMs: payload?.action === 'searchMetro' ? 55000 : 20000,
-        redirectPath: '/admin/venue-reports#discovery',
-        ...(payload
-          ? {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload),
-            }
-          : {}),
-      });
-      if (!response) throw Error('Sign In To Continue');
-      const json = await response.json();
-      if (!response.ok || !json.success)
-        throw Error(json.error || 'Review Your Session And Try Again');
-      return json;
-    }
+    setTarget(body?.id || null);
     try {
       if (body?.action === 'searchStatus') {
-        setUsage(await send(body));
+        setUsage(await request(body, ''));
+        return;
+      }
+      if (body?.action === 'coverage') {
+        setCoverage((await request(null, 'view=coverage')).coverage);
         return;
       }
       if (body?.action === 'searchMetro') {
         setSearch(null);
         try {
-          setSearch((await send(body)).search);
+          setSearch((await request(body, '')).search);
         } finally {
-          setUsage(await send({ action: 'searchStatus' }));
+          await request({ action: 'searchStatus' }, '').then(setUsage, () => {});
         }
         return;
       }
       if (body) {
-        const result = await send(body);
+        const result = await request(body, '');
         if (result.preview) {
-          setPreview(result.preview);
+          setPreview({ ...result.preview, source: body.id });
           return;
         }
         if (body.action === 'add') {
@@ -64,14 +89,47 @@ export default function GameDiscovery() {
         }
         setNote(result.count == null ? 'Saved' : result.count + ' Listings Processed');
       }
-      setData(await send());
+      const fresh = await request(null, 'page=' + next).catch((error) => {
+        // The write is done. Only the reload failed.
+        if (body && !error.mfa) error.refusal = 'Saved, But The Page Could Not Reload. Refresh Discovery.';
+        throw error;
+      });
+      setData(fresh);
       setPage(next);
     } catch (error) {
-      if (!['searchStatus', 'searchMetro'].includes(body?.action)) setData(null);
-      setNote(error.message);
+      if (Array.isArray(error.duplicates)) {
+        setData((old) => old && {
+          ...old,
+          listings: old.listings.map((row) => (row.id === body.id ? { ...row, duplicates: error.duplicates } : row)),
+        });
+      }
+      setNote('');
+      setProblem(error.mfa
+        ? { message: 'Verify Your Staff Account To Continue.', mfa: error.mfa }
+        : { message: error.refusal || unconfirmed });
     } finally {
       setBusy(false);
+      lock.current = false;
     }
+  }
+  const shown = target && data && ['sources', 'listings', 'expired', 'requests', 'suggestions']
+    .some((key) => data[key]?.some((row) => row.id === target));
+  const feedback = (
+    <>
+      <p role="status">{busy ? 'Working…' : note}</p>
+      {problem && (
+        <p role="alert">
+          {problem.message} {problem.mfa && <Link href={problem.mfa}>Complete Verification</Link>}
+        </p>
+      )}
+    </>
+  );
+  const beside = (id) => id === target && feedback;
+  function review(place, url) {
+    registry.current?.reset();
+    setCandidate({ ...place, url, format: /\.ics$|\?ical=1$/.test(url) ? 'text' : 'html' });
+    setNote('Review Area, Format And Permission Before Registering');
+    registry.current?.scrollIntoView({ block: 'start' });
   }
   function button(action, id, label, confirmText) {
     return (
@@ -94,10 +152,14 @@ export default function GameDiscovery() {
       }}
     >
       <summary>Home Game Discovery</summary>
-      <p role="status">{busy ? 'Working…' : note}</p>
+      {!shown && feedback}
       <button type="button" disabled={busy} onClick={() => run()}>
         Refresh Discovery
       </button>
+      <button type="button" disabled={busy} onClick={() => run({ action: 'coverage' })}>
+        {coverage ? 'Refresh Coverage Board' : 'Show Coverage Board'}
+      </button>
+      {coverage && <GameDiscoveryCoverage rows={coverage} />}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -120,6 +182,7 @@ export default function GameDiscovery() {
                 {usage.budget.today}/{usage.budget.dayLimit} Today · {usage.budget.monthly}/
                 {usage.budget.monthLimit} This Month (UTC) ·{' '}
                 {Object.keys(usage.budget.coverage).length}/{metros.length} Metros Searched This Month
+                {usage.history && <> · {metros.filter((m) => usage.history[m.id]?.lastSearch).length}/{metros.length} Ever</>}
               </p>
               <label>
                 Search Area
@@ -127,7 +190,9 @@ export default function GameDiscovery() {
                   {metros.map((place) => (
                     <option key={place.id} value={place.id}>
                       {place.city}, {place.state}
-                      {usage.budget.coverage[place.id] ? ' · ' + usage.budget.coverage[place.id].slice(0,10) : ' · Unsearched'}
+                      {usage.history
+                        ? ' · ' + (usage.history[place.id]?.lastSearch?.slice(0, 10) || 'Unsearched')
+                        : ' · History Unavailable'}
                     </option>
                   ))}
                 </select>
@@ -156,12 +221,7 @@ export default function GameDiscovery() {
                 {search.urls.map((url) => (
                   <article key={url}>
                     <a href={url} rel="noopener noreferrer nofollow" target="_blank">{url}</a>{' '}
-                    <button type="button" onClick={() => {
-                      registry.current?.reset();
-                      setCandidate({ ...place, url, format: 'html' });
-                      setNote('Review Area, Format And Permission Before Registering');
-                      registry.current?.scrollIntoView({ block: 'start' });
-                    }}>
+                    <button type="button" onClick={() => review(place, url)}>
                       Review For Registration
                     </button>
                   </article>
@@ -220,7 +280,7 @@ export default function GameDiscovery() {
             <select name="format" defaultValue={candidate?.format || 'json'}>
               <option value="json">JSON</option>
               <option value="html">HTML</option>
-              <option value="text">Text</option>
+              <option value="text">Text Or ICS Calendar</option>
             </select>
           </label>
           <label>
@@ -231,7 +291,52 @@ export default function GameDiscovery() {
       </form>
       {data && (
         <>
+          <h3>Starter Sources</h3>
+          <p>Public Calendars Organizers Publish Themselves. A Registered Source Is Previewed And Every Listing Is Reviewed Before Players See It.</p>
+          {STARTER_SOURCES.map(({ organizer, evidence, venue, ...source }) => (
+            <article key={source.url}>
+              <strong>{organizer} · {source.city}, {source.state}</strong>
+              <p>{evidence}</p>
+              <p>{source.permission}</p>
+              <p><a href={source.url} rel="noopener noreferrer nofollow" target="_blank">{source.url}</a></p>
+              {data.sources.some((s) => s.url === source.url) ? <p>Registered</p> : (
+                <button type="button" disabled={busy} onClick={() => {
+                  if (window.confirm('Register ' + organizer + '? No Written Permission Is On File. Confirm Collection And Republication Are Authorized For This Area.')) {
+                    run({ ...source, action: 'add', authorized: true }, 0);
+                  }
+                }}>
+                  Register {organizer}
+                </button>
+              )}
+            </article>
+          ))}
           <GameDiscoveryMetrics metrics={data.metrics} />
+          <h3>Player Suggestions {data.suggestions && '(' + data.suggestions.length + ')'}</h3>
+          {!data.suggestions && <p>Suggestions Unavailable</p>}
+          {data.suggestions?.map((item) => (
+            <article key={item.id}>
+              {item.unreadable ? <strong>Suggestion Could Not Be Verified</strong> : (
+                <>
+                  <strong>{item.type} · {item.city}, {item.state}</strong>
+                  <p><a href={item.url} rel="noopener noreferrer nofollow" target="_blank">{item.url}</a></p>
+                </>
+              )}
+              <small>{item.created_at}</small>
+              {beside(item.id)}
+              <div>
+                {!item.unreadable && (
+                  <button type="button" disabled={busy} onClick={() => review(
+                    { city: item.city, state: item.state, country: 'US',
+                      timezone: metros.find((m) => m.city.toLowerCase() === item.city.toLowerCase() && m.state === item.state)?.timezone },
+                    item.url
+                  )}>
+                    Review For Registration
+                  </button>
+                )}{' '}
+                {button('closeSuggestion', item.id, 'Close Suggestion', 'Close This Suggestion?')}
+              </div>
+            </article>
+          ))}
           <h3>Claims And Reports ({data.requests.length})</h3>
           {data.requests.map((r) => (
             <article key={r.id}>
@@ -244,6 +349,7 @@ export default function GameDiscovery() {
               <small>
                 Account {r.reporter_id} · {r.created_at}
               </small>
+              {beside(r.id)}
               {r.action === 'claim' && (
                 <form
                   onSubmit={(e) => {
@@ -274,7 +380,7 @@ export default function GameDiscovery() {
           {data.sources.map((s) => (
             <article key={s.id}>
               <strong>
-                {s.city}, {s.state} · {s.enabled ? 'Enabled' : 'Paused'}
+                {s.city}, {s.state} · {s.health?.label || (s.enabled ? 'Enabled' : 'Paused')}
               </strong>
               <p>
                 {s.url} · {s.permission}
@@ -282,7 +388,7 @@ export default function GameDiscovery() {
               <p>
                 {s.last_run || 'Never Run'} ·{' '}
                 {s.failed
-                  ? 'Check Feed'
+                  ? s.enabled ? 'Check Feed' : 'The Website’s Crawl Rules No Longer Allow This Address. Resume Only After They Change.'
                   : (s.accepted ?? 0) + ' Accepted · ' + (s.rejected ?? 0) + ' Skipped'}
               </p>
               {s.enabled ? (
@@ -292,25 +398,32 @@ export default function GameDiscovery() {
                     'collect',
                     s.id,
                     'Collect',
-                    'Refresh This Feed? Missing Listings Will Expire.'
+                    'Refresh This Feed? Missing Listings Will Expire. An Empty Feed Keeps Them.'
                   )}{' '}
                   {button('disable', s.id, 'Pause And Hide')}
                 </>
               ) : (
                 button('enable', s.id, 'Resume', 'Restore Unexpired Approved Listings?')
               )}
+              {beside(s.id)}
+              {preview?.source === s.id && (
+                <div>
+                  <strong>Preview Only · {preview.rejected} Skipped</strong>
+                  {preview.merged > 0 && (
+                    <p role="alert">
+                      {preview.merged} Skipped {preview.merged === 1 ? 'Ad Shares' : 'Ads Share'} A Title With Another Ad
+                      But {preview.merged === 1 ? 'States' : 'State'} Different Stakes, Days Or Times. Ask The Source For Distinct Titles.
+                    </p>
+                  )}
+                  {preview.games.map((g) => (
+                    <p key={g.fingerprint}>
+                      {[g.name, g.stakes, g.frequency, g.starts_at].filter(Boolean).join(' · ')}
+                    </p>
+                  ))}
+                </div>
+              )}
             </article>
           ))}
-          {preview && (
-            <article>
-              <strong>Preview Only · {preview.rejected} Skipped</strong>
-              {preview.games.map((g) => (
-                <p key={g.fingerprint}>
-                  {g.name} · {g.stakes} · {g.starts_at || g.frequency}
-                </p>
-              ))}
-            </article>
-          )}
           <h3>Current Listings ({data.listings.length})</h3>
           {data.listings.map((g) => (
             <article key={g.id}>
@@ -320,14 +433,52 @@ export default function GameDiscovery() {
               <p>
                 {g.pnm_game_sources?.url} · {g.status} · Expires {g.expires_at}
               </p>
-              {g.status === 'review' &&
-                g.pnm_game_sources?.enabled &&
-                button(
-                  'publish',
-                  g.id,
-                  'Publish',
-                  'Confirm Current Game, Publication Rights, Local Eligibility, Privacy And No Duplicate?'
-                )}{' '}
+              {beside(g.id)}
+              {g.status === 'review' && g.pnm_game_sources?.enabled && (
+                <form
+                  key={JSON.stringify(g.duplicates)}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (window.confirm('Confirm Current Game, Publication Rights, Local Eligibility, Privacy And No Duplicate?')) {
+                      run({ action: 'publish', id: g.id, acknowledged: (g.duplicates || []).map((m) => m.id) });
+                    }
+                  }}
+                >
+                  {!g.duplicates && <p>Duplicate Check Unavailable. Publishing Will Check Again.</p>}
+                  {g.duplicates?.length > 0 && (
+                    <>
+                      <p>Possible Duplicate Of {g.duplicates.length} Hosted {g.duplicates.length === 1 ? 'Game' : 'Games'}</p>
+                      <ul>
+                        {g.duplicates.map((m) => (
+                          <li key={m.id}>
+                            {[m.name, m.city + ', ' + m.state, m.game, m.stakes, m.certain && 'Same Game And Stakes'].filter(Boolean).join(' · ')}
+                          </li>
+                        ))}
+                      </ul>
+                      <label>
+                        <input required type="checkbox" /> I Checked Each Match. This Is A Different Game.
+                      </label>
+                    </>
+                  )}
+                  <button disabled={busy}>Publish</button>
+                </form>
+              )}{' '}
+              {button('remove', g.id, 'Suppress', 'Permanently Suppress This Import?')}
+            </article>
+          ))}
+          <h3>Expired Listings ({data.expired.length})</h3>
+          <p>Suppressed, Claimed And Finished Games Are Not Listed. A Renewed Listing Returns To Review.</p>
+          {data.expired.map((g) => (
+            <article key={g.id}>
+              <strong>
+                {[g.name, g.state, g.stakes, g.frequency, g.starts_at].filter(Boolean).join(' · ')}
+              </strong>
+              <p>
+                {g.pnm_game_sources?.url} · Last Seen {g.last_seen_at} · Expired {g.expires_at}
+              </p>
+              {beside(g.id)}
+              {g.pnm_game_sources?.enabled &&
+                button('renew', g.id, 'Renew For Review', 'Confirm The Ad Is Still Current On Its Source?')}{' '}
               {button('remove', g.id, 'Suppress', 'Permanently Suppress This Import?')}
             </article>
           ))}
@@ -339,7 +490,7 @@ export default function GameDiscovery() {
             type="button"
             disabled={
               busy ||
-              ![data.listings, data.sources, data.requests].some((rows) => rows.length === 30)
+              ![data.listings, data.sources, data.requests, data.expired, data.suggestions].some((rows) => rows?.length === 30)
             }
             onClick={() => run(null, page + 1)}
           >

@@ -8,6 +8,8 @@ import { getFreshAccessToken } from '../../lib/authUtils';
 import { useFeatureGate } from '../gates/FeatureGatePopup';
 import { VipDialog } from '../vip/VipKit';
 import { broadcastSync } from '../../lib/broadcastSync';
+import { CUSTOM_AVATAR_CREATION_OPEN } from '../../content/product/passes.mjs';
+import AvatarExamples from './AvatarExamples';
 import styles from './CustomAvatarBuilder.module.css';
 
 const ideas = [
@@ -35,7 +37,7 @@ async function sendPreviewAction(action, body, onLimit) {
 
 export default function CustomAvatarBuilder(props) {
   const { user } = useAvatar();
-  return typeof document === 'undefined' ? null : createPortal(
+  return !CUSTOM_AVATAR_CREATION_OPEN || typeof document === 'undefined' ? null : createPortal(
     <Creator key={user?.id || 'guest'} {...props} />, document.body
   );
 }
@@ -48,6 +50,7 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange, onViewGallery }) {
   const [photo, setPhoto] = useState(null);
   const [prompt, setPrompt] = useState('');
   const [preview, setPreview] = useState(null);
+  const [versions, setVersions] = useState([]);
   const [imageState, setImageState] = useState('loading');
   const [imageAttempt, setImageAttempt] = useState(0);
   const [edit, setEdit] = useState('');
@@ -74,7 +77,7 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange, onViewGallery }) {
   const full = gate.isVip ? available.length >= 5 : gallery?.length >= 1;
   const close = () => {
     if (pending.current) return setError('Please wait for the current request to finish.');
-    if (!saved && preview && !window.confirm('Discard this unsaved preview?')) return;
+    if (!saved && versions.length && !window.confirm(versions.length > 1 ? 'Discard these unsaved portraits?' : 'Discard this unsaved preview?')) return;
     onClose?.();
   };
   async function run(label, operation) {
@@ -98,6 +101,8 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange, onViewGallery }) {
     setImageState('loading');
     setImageAttempt(n => n + 1);
     setPreview({ url, description });
+    // Regenerate and Apply Edit used to throw away a portrait the player liked.
+    setVersions(all => all.some(v => v.url === url) ? all : [...all, { url, description }].slice(-6));
     setEdit('');
   }
   function generate() {
@@ -159,6 +164,7 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange, onViewGallery }) {
             <p role="alert">We Could Not Verify Your Access Or Load Your Saved Avatars.</p>
             <button className="sd-button" onClick={() => { gate.retry(); setReload(n => n + 1); }}>Try Again</button>
           </> : !gate.hasAccess ? <>
+            <AvatarExamples />
             <p>Create A Transparent Poker Portrait With VIP Or An Avatar Pass.</p>
             <button className="sd-button sd-primary" onClick={gate.showUpgradePopup}>View Access Options</button>
           </> : preview ? <>
@@ -173,6 +179,15 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange, onViewGallery }) {
               <button className="sd-button" onClick={onViewGallery || onClose}>View Gallery</button>
             </> : <>
               <button className="sd-button sd-primary" disabled={!!busy || imageState !== 'ready'} onClick={accept}>Save And Use In Arena</button>
+              {versions.length > 1 && <div className={styles.versions} role="group" aria-label="Your Portraits">
+                {versions.map((version, i) => (
+                  <button key={version.url} className="sd-button" disabled={!!busy} aria-label={'Portrait ' + (i + 1)}
+                    aria-pressed={version.url === preview.url}
+                    onClick={() => version.url !== preview.url && showPreview(version.url, version.description)}>
+                    <img src={version.url} alt="" />
+                  </button>
+                ))}
+              </div>}
               <p>Your Social Profile Photo Stays The Same.</p>
               {gate.isVip && <>
                 <label htmlFor="avatar-edit">Refine Your Preview</label>
@@ -208,14 +223,14 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange, onViewGallery }) {
             <p>{prompt.length}/500 Characters. The Background Will Be Transparent.</p>
             <details>
               <summary>Use A Reference Photo</summary>
-              <p>Choose Your Own JPEG, PNG Or WebP Up To 3 MB. Generating Sends The Photo To {'xAI'} For Styling. Generated Previews Have Public Links.</p>
+              <p>Choose Your Own JPEG, PNG Or WebP. Generating Sends The Photo To {'xAI'} For Styling. Generated Previews Have Public Links.</p>
               <input key={photo ? 'photo' : 'none'} aria-label="Reference Photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={!!busy}
                 onChange={e => {
                   const file = e.target.files?.[0];
-                  if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 3 * 1024 * 1024)) {
+                  if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 30 * 1024 * 1024)) {
                     setPhoto(null);
                     e.target.value = '';
-                    return setError('Choose a JPEG, PNG or WebP photo up to 3 MB.');
+                    return setError('Choose a JPEG, PNG or WebP photo up to 30 MB.');
                   }
                   setError('');
                   setPhoto(file || null);
@@ -223,6 +238,8 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange, onViewGallery }) {
             </details>
             {photo && <button className="sd-button" disabled={!!busy} onClick={() => setPhoto(null)}>Remove Photo ({photo.name})</button>}
             <button className="sd-button sd-primary" disabled={!!busy || (!prompt.trim() && !photo)} onClick={generate}>Generate Avatar</button>
+            {versions.length > 0 && <button className="sd-button" disabled={!!busy}
+              onClick={() => showPreview(versions.at(-1).url, versions.at(-1).description)}>Back To Your Portraits</button>}
           </>}
       </div>
     </VipDialog>

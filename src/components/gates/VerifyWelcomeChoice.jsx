@@ -18,14 +18,14 @@ export function welcomeChoiceCopy(introState, decemberChips = false) {
                 title: VIP_SIGNUP_PROMO_COPY.offerTitle,
                 line: `1 Month Of VIP, ${P.chips} Chips & ${P.diamonds} Diamonds`,
                 cta: 'CLAIM VIP OFFER',
-                note: 'Card Needed. Then $20/Mo, Cancel Anytime. Once Per Account.',
+                note: 'Card Needed. Then $20/Mo, Cancel Anytime After The First 10 Days Of Activation. Once Per Account.',
             }
             : {
                 badge: 'VIP EXCLUSIVE',
                 title: 'Join VIP',
-                line: '$20/Mo, Cancel Anytime',
+                line: '$20/Mo, Cancel Anytime After The First 10 Days Of Activation',
                 cta: 'JOIN VIP',
-                note: 'Card Needed. Cancel Anytime. Once Per Account.',
+                note: 'Card Needed. Cancel Anytime After The First 10 Days Of Activation. Once Per Account.',
             },
         phone: {
             title: 'Verify Phone Only',
@@ -91,7 +91,7 @@ export default function VerifyWelcomeChoice({
                             <span className={styles.art} aria-hidden="true" />
                             <strong>Both</strong>
                             <span className={styles.reward}>{P.chips + DECEMBER_SIGNUP_CHIPS} Promo Chips &amp; {(P.diamonds + P.phoneDiamonds).toLocaleString('en-US')} Diamonds</span>
-                            <p>Verify Your Phone + Join VIP For $1. Then $20/Month. Cancel Anytime.</p>
+                            <p>Verify Your Phone + Join VIP For $1. Then $20/Month. Cancel Anytime After The First 10 Days Of Activation.</p>
                             <span className={styles.action}>Claim Both</span>
                         </button>
                     )}

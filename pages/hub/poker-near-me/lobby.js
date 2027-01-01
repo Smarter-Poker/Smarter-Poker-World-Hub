@@ -563,6 +563,9 @@ export default function PokerNearMeLobby() {
     const params = new URLSearchParams();
     const planning = new URLSearchParams(window.location.search).get('pnm_planning');
     if (planning) params.set('pnm_planning', planning);
+    // A game request carried back from sign in. The Home Games pod loads after
+    // this runs, so dropping it here would lose the player's choices.
+    new URLSearchParams(window.location.search).forEach((value, key) => { if (key.startsWith('lfg_')) params.set(key, value); });
     if (activePod) params.set('pod', activePod);
     if (searchQuery) params.set('q', searchQuery);
     // Persist filter state for shareable URLs
@@ -976,38 +979,17 @@ export default function PokerNearMeLobby() {
 
   // ─── Batch fetch review stats for venue cards (star ratings) ───
   const [reviewStatsMap, setReviewStatsMap] = useState({});
-  const requestedReviewIdsRef = useRef(new Set());
   useEffect(() => {
-    if (venues.length === 0) return;
-    // Only fetch stats for numeric catalog venue IDs we haven't requested yet
-    const newIds = venues
-      .map(v => String(v?.id || '').trim())
-      .filter(id => /^\d+$/.test(id) && !requestedReviewIdsRef.current.has(id));
-    if (newIds.length === 0) return;
-    newIds.forEach(id => requestedReviewIdsRef.current.add(id));
-    const chunks = [];
-    for (let i = 0; i < newIds.length; i += 50) {
-      chunks.push(newIds.slice(i, i + 50));
-    }
-    let cancelled = false;
-    Promise.all(
-      chunks.map((chunk) =>
-        fetch('/api/poker/reviews?stats_only=true&venue_ids=' + chunk.join(','))
-          .then(r => (r.ok ? r.json() : null))
-          .catch(() => null),
-      ),
-    ).then((results) => {
-      if (cancelled) return;
-      const merged = {};
-      for (const j of results) {
-        if (j?.success && j.stats) Object.assign(merged, j.stats);
-      }
-      if (Object.keys(merged).length > 0) {
-        setReviewStatsMap(prev => ({ ...prev, ...merged }));
-      }
-    });
-    return () => { cancelled = true; };
-  }, [venues]);
+    let mounted = true;
+    // One request answers for every reviewed room; the rest have no score.
+    fetch('/api/poker/reviews?stats_only=true')
+      .then(r => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (mounted && j?.success && j.stats) setReviewStatsMap(prev => ({ ...j.stats, ...prev }));
+      })
+      .catch((e) => { console.warn('[App] Review scores could not be read:', e?.message || e); });
+    return () => { mounted = false; };
+  }, []);
 
   // [AUDIT] The global check-in leaderboard fetch was removed. `globalLeaders`
   // was written on every lobby visit and never read, passed down or rendered —
@@ -2530,6 +2512,12 @@ export default function PokerNearMeLobby() {
     showManualLocation || showGlobalSearch || !!selectedVenueForReview || menuOpen;
 
   // Global "/" shortcut opens search from anywhere on the Lobby when no sheet or field is active
+  useEffect(() => {
+    // The Search button lives in the shared navigation (PokerNearMeFamilyNav).
+    const openSearch = (event) => { event.preventDefault(); setShowGlobalSearch(true); };
+    window.addEventListener('pnm:open-search', openSearch);
+    return () => window.removeEventListener('pnm:open-search', openSearch);
+  }, []);
   useEffect(() => {
     if (typeof document === 'undefined' || anySheetOpen) return undefined;
     const onSlash = (e) => {

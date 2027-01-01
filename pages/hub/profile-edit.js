@@ -3,10 +3,11 @@
  * SmarterPoker-style profile with HendonMob integration
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import SEOHead from '../../src/components/seo/SEOHead';
 import Link from 'next/link';
+import { CUSTOM_AVATAR_CREATION_OPEN } from '../../src/content/product/passes.mjs';
 import { claimReward } from '../../src/lib/claimReward';
 import { useRouter } from 'next/router';
 
@@ -759,7 +760,7 @@ export default function ProfilePage() {
                         >
                             View Public Profile
                         </button>
-                        <button
+                        {CUSTOM_AVATAR_CREATION_OPEN && <button
                             type="button"
                             className="profile-create-avatar"
                             aria-haspopup="dialog"
@@ -776,8 +777,8 @@ export default function ProfilePage() {
                             }}
                         >
                             Build A Custom Avatar
-                        </button>
-                        {avatarCreatorOpen && (
+                        </button>}
+                        {CUSTOM_AVATAR_CREATION_OPEN && avatarCreatorOpen && (
                             <AvatarSelectorModal isOpen startCreating onClose={() => setAvatarCreatorOpen(false)} />
                         )}
                     </div>

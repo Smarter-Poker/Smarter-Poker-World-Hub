@@ -473,8 +473,10 @@ export const MAGAZINE_SCREEN_IMAGE_WIDTH = 1200;
 export function magazineScreenImageUrl(rawUrl, width = MAGAZINE_SCREEN_IMAGE_WIDTH) {
     const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
     if (!url) return '';
-    if (/^\/images\/magazine\/[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(url)) {
-        return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+    // Site art, and the commissioned covers, which issues name by their full address.
+    const own = url.startsWith(`${MAGAZINE_SITE_URL}/images/magazine/covers/`) ? url.slice(MAGAZINE_SITE_URL.length) : url;
+    if (/^\/images\/magazine\/(?:covers\/)?[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(own)) {
+        return `/_next/image?url=${encodeURIComponent(own)}&w=${width}&q=75`;
     }
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(url)) return url;
     if (/\.svg(?:[?#]|$)/i.test(url)) return url;
@@ -652,15 +654,71 @@ export function planMagazineQrCodes(pages = []) {
     return plan;
 }
 
+/** Outlets whose feed picture is always their own share card, never a photograph. */
+export const OUTLET_SHARE_CARD_HOSTS = Object.freeze(['pokerfuse.com']);
+
+const SHARE_CARD_PATH_RE = /\/(?:share|og|opengraph|og[-_]image|opengraph[-_]image|social[-_]?cards?|share[-_]?cards?|twitter[-_]image)(?:[/._-]|$)/i;
+
+/**
+ * True when a picture address is an outlet's share card: a poster with the
+ * outlet's name, logo and headline set on it, made for link previews. Our news
+ * mirror keeps the outlet's host in the path (news-mirror/<host>/<hash>), so a
+ * mirrored copy is recognized too. Our own cards are ours to print.
+ */
+export function isOutletShareCardUrl(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return false;
+    let parsed;
+    try {
+        parsed = new URL(u.startsWith('//') ? `https:${u}` : u);
+    } catch {
+        return false; // a path on our own site
+    }
+    const mirrored = parsed.pathname.match(/\/news-mirror\/([a-z0-9.-]+)\//i)?.[1];
+    const host = String(mirrored || parsed.hostname).toLowerCase().replace(/^www\./, '');
+    if (host === 'smarter.poker' || host.endsWith('.smarter.poker')) return false;
+    if (OUTLET_SHARE_CARD_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return true;
+    return !mirrored && SHARE_CARD_PATH_RE.test(parsed.pathname);
+}
+
+/**
+ * The link-preview size (1200 x 630, or a whole multiple). Publishers draw their
+ * share cards at exactly this size. Measured on both issues to date: all 22
+ * pictures at this size were share cards, and none of the 320 pictures
+ * from the other outlets had it.
+ */
+export function isShareCardSize(width, height) {
+    const w = Number(width);
+    const h = Number(height);
+    if (!(w >= 1200) || !(h > 0) || w % 1200 !== 0) return false;
+    const k = w / 1200;
+    return h >= 627 * k && h <= 630 * k;
+}
+
+/**
+ * True when a vault row's picture is another outlet's share card. The first one
+ * reached the December 2026 cover: every Pokerfuse story arrives with its card
+ * as the picture, and nothing told a poster from a photograph.
+ */
+export function isOutletShareCardVaultRecord(row) {
+    if (!row || typeof row !== 'object' || String(row.source_type || '') !== 'poker_news') return false;
+    const meta = row.metadata_json && typeof row.metadata_json === 'object' ? row.metadata_json : row.metadata || {};
+    if (meta?.outletShareCard === true || meta?.outletShareCard === 'true') return true;
+    if (isOutletShareCardUrl(row.original_image_url)) return true;
+    return isShareCardSize(row.image_width, row.image_height);
+}
+
 /**
  * True when a vault row's stored image is the generated "editorial plate"
  * placeholder the image vault writes after a source photo fails to download
- * (always stored at the 1600x2000 print-master size), not a real photograph.
+ * (always stored at the 1600x2000 print-master size), or another outlet's
+ * share card: either way, not a photograph the magazine may print.
  */
 export function isVanguardPlateVaultRecord(row) {
     if (!row || typeof row !== 'object') return false;
     const meta = row.metadata_json && typeof row.metadata_json === 'object' ? row.metadata_json : row.metadata || {};
     if (meta?.usedFallbackImage === true || meta?.usedFallbackImage === 'true') return true;
+    if (isOutletShareCardVaultRecord(row)) return true;
     if (isMagazineFallbackImageUrl(row.vaulted_image_url)) return true;
     if (isVanguardPlateImageUrl(row.vaulted_image_url) || isVanguardPlateImageUrl(row.vaulted_master_url)) return true;
     return Number(row.image_width) === 1600 && Number(row.image_height) === 2000;
@@ -1115,4 +1173,115 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
         readerHand: normalizeManifestReaderHand(m.readerHand),
         pages,
     };
+}
+
+/**
+ * Commissioned covers: a finished, designed front page Dan picked for one issue
+ * (2026-12-30: "This is our first one, so it should feel special").
+ *
+ * The daily refresh and the release both rebuild the whole issue, so a cover
+ * saved only on the issue's row would be replaced by that night's news photo.
+ * A cover listed here is put on after every rebuild instead, so the issue that
+ * goes out always carries the one that was picked.
+ *
+ * The art is the whole page: logo, headline and cover lines are already in it.
+ * Every place that shows a cover asks isCommissionedCoverUrl and draws nothing
+ * over it. Two files sit in public/images/magazine/covers:
+ *   <art>-web.jpg    1200 px wide, for screens, email and share links
+ *   <art>-print.jpg  2588 x 3338 px, the page with its bleed at 300 dpi
+ *
+ * `lines` repeats the cover lines in the art, with the page each one names and
+ * the kind of page it must be. The quality gate stops an issue whose cover
+ * points at the wrong page.
+ */
+
+const COVER_DIR = '/images/magazine/covers';
+const COVER_PATH_RE = /^\/images\/magazine\/covers\/[a-z0-9-]+-(?:web|print)\.jpg$/;
+
+/** Issue period to its picked cover. A period with no entry keeps the photo cover. */
+export const COMMISSIONED_COVERS = Object.freeze({});
+
+/** The site path of a commissioned cover file, or '' for any other picture. */
+export function commissionedCoverPath(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    const path = u.startsWith(`${MAGAZINE_SITE_URL}/`) ? u.slice(MAGAZINE_SITE_URL.length) : u;
+    return COVER_PATH_RE.test(path) ? path : '';
+}
+
+export function isCommissionedCoverUrl(rawUrl) {
+    return Boolean(commissionedCoverPath(rawUrl));
+}
+
+export function commissionedCoverFor(period, covers = COMMISSIONED_COVERS) {
+    const key = String(period || '');
+    return Object.hasOwn(covers, key) ? covers[key] : null;
+}
+
+export function commissionedCoverUrls(cover) {
+    return {
+        web: `${MAGAZINE_SITE_URL}${COVER_DIR}/${cover.art}-web.jpg`,
+        print: `${MAGAZINE_SITE_URL}${COVER_DIR}/${cover.art}-print.jpg`,
+    };
+}
+
+/** Puts the picked cover on a built issue. An issue with no picked cover comes back unchanged. Pure. */
+export function applyCommissionedCover(manifest, covers = COMMISSIONED_COVERS) {
+    const cover = commissionedCoverFor(manifest?.issuePeriod, covers);
+    if (!cover || !Array.isArray(manifest?.pages)) return manifest;
+    const { web, print } = commissionedCoverUrls(cover);
+    const coverLines = cover.lines.map((l) => `${l.label}: ${l.line} (p. ${l.pageNumber})`);
+    const pages = manifest.pages.map((p) =>
+        p?.kind !== 'front_cover'
+            ? p
+            : {
+                  ...p,
+                  headline: cover.headline,
+                  subheadline: cover.subheadline,
+                  paragraphs: [cover.subheadline],
+                  items: coverLines.map((line, i) => ({ number: i + 1, headline: line, title: line })),
+                  imageUrl: web,
+                  masterImageUrl: print,
+                  imageRole: 'art',
+                  imageRights: 'owned',
+                  imageCaption: '',
+                  imageCredit: '',
+                  imageWidth: 0,
+                  leadItemIndex: -1,
+                  meta: {
+                      ...(p.meta || {}),
+                      coverLines,
+                      coverImageStoragePath: '',
+                      commissionedCover: { art: cover.art, alt: cover.alt, lines: cover.lines.map((l) => ({ ...l })) },
+                  },
+              }
+    );
+    return {
+        ...manifest,
+        coverHeadline: cover.headline,
+        coverSubheadline: cover.subheadline,
+        coverLines,
+        coverImageUrl: web,
+        meta: { ...(manifest.meta || {}), coverImageStoragePath: '' },
+        pages,
+    };
+}
+
+/** What is wrong with an issue's picked cover: not on the issue, or a cover line that names the wrong page. Pure. */
+export function auditCommissionedCover(manifest, covers = COMMISSIONED_COVERS) {
+    const cover = commissionedCoverFor(manifest?.issuePeriod, covers);
+    if (!cover) return [];
+    const pages = Array.isArray(manifest?.pages) ? manifest.pages : [];
+    const { web, print } = commissionedCoverUrls(cover);
+    const front = pages.find((p) => p?.kind === 'front_cover');
+    const problems = [];
+    if (front?.imageUrl !== web || front?.masterImageUrl !== print || manifest?.coverImageUrl !== web) {
+        problems.push({ code: 'picked_cover_missing', message: 'The cover picked for this issue is not on it.' });
+    }
+    for (const l of cover.lines) {
+        const page = pages.find((p) => Number(p?.pageNumber) === l.pageNumber);
+        if (page?.kind !== l.kind) {
+            problems.push({ code: 'cover_line_page', message: `The cover sends readers to page ${l.pageNumber} for "${l.label}", and that page is something else.` });
+        }
+    }
+    return problems;
 }

@@ -57,6 +57,13 @@ export function getOrCreateClubArenaDeviceId(storage = typeof window !== 'undefi
         if (stored && UUID_RE.test(stored.trim().toLowerCase())) {
             return stored.trim().toLowerCase();
         }
+        const legacy = storage ? (storage.getItem('sp-device-id') || storage.getItem('sp_device_id')) : null;
+        if (legacy && UUID_RE.test(legacy.trim().toLowerCase())) {
+            const promoted = legacy.trim().toLowerCase();
+            if (storage) storage.setItem(CLUB_ARENA_DEVICE_ID_KEY, promoted);
+            memoryDeviceId = promoted;
+            return promoted;
+        }
         const id = memoryDeviceId || generateDeviceUuid();
         if (storage) storage.setItem(CLUB_ARENA_DEVICE_ID_KEY, id);
         memoryDeviceId = id;

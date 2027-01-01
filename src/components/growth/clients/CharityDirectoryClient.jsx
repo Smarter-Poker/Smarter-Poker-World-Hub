@@ -13,9 +13,37 @@ const EVENT_TYPE_TABS = [
   { key: 'bar', label: 'Free Bar Leagues' },
 ];
 
+const CURATED_EQUIPMENT_PARTNERS = [
+  {
+    id: 'partner-lone-star-tables',
+    name: 'Lone Star Charity Casino & Table Fleet',
+    coverage: 'TX, OK, LA & Southwest Nonprofits',
+    states: ['TX', 'OK', 'LA', 'NM'],
+    fleetSummary: 'Up To 35 Regulation Tables · Certified Dealers · 4K Smart TV Gala Clocks',
+    badge: 'Co-Branded Smart TV Clocks',
+  },
+  {
+    id: 'partner-midwest-charitable-gaming',
+    name: 'Great Lakes Charitable Gaming & Gala Rentals',
+    coverage: 'IL, MI, OH, IN & Midwest 501(c)(3) Nights',
+    states: ['IL', 'MI', 'OH', 'IN', 'WI', 'MN'],
+    fleetSummary: 'Up To 40 Gala Tables · Sponsor Table-Tent QR Kit · Turnkey Floor Directors',
+    badge: '501(c)(3) Turnkey Fleet',
+  },
+  {
+    id: 'partner-coastal-casino-events',
+    name: 'Atlantic & West Coast Casino Night Productions',
+    coverage: 'CA, FL, NY, NJ & Nationwide Corporate Galas',
+    states: ['CA', 'FL', 'NY', 'NJ', 'PA', 'NV', 'AZ'],
+    fleetSummary: '10 To 60 Tables · Donated Prize-In-Kind & Charity Split Ready · Live Donor Leaderboards',
+    badge: 'Nationwide Gala Partner',
+  },
+];
+
 export default function CharityDirectoryClient({
   initialCharityEvents = [],
   initialBarLeagues = [],
+  initialVerifiedPartners = [],
   initialStateFilter = '',
 }) {
   const router = useRouter();
@@ -32,6 +60,85 @@ export default function CharityDirectoryClient({
   const [demandSubmitting, setDemandSubmitting] = useState(false);
   const [demandError, setDemandError] = useState('');
   const [demandResult, setDemandResult] = useState(null);
+
+  const [flywheelEmail, setFlywheelEmail] = useState('');
+  const [flywheelLocation, setFlywheelLocation] = useState(() =>
+    String(initialStateFilter || '').trim().toUpperCase().slice(0, 2)
+  );
+  const [flywheelLocationTouched, setFlywheelLocationTouched] = useState(false);
+  const [flywheelSubmitting, setFlywheelSubmitting] = useState(false);
+  const [flywheelError, setFlywheelError] = useState('');
+  const [flywheelCaptured, setFlywheelCaptured] = useState(false);
+
+  const handleSubmitPlayerFlywheel = async (e) => {
+    e.preventDefault();
+    const cleanEmail = flywheelEmail.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setFlywheelError('Enter A Valid Email Address To Get Local Game Alerts & Warmup Tables.');
+      return;
+    }
+    const rawLoc = flywheelLocation.trim();
+    let parsedCity;
+    let parsedState = selectedState ? selectedState.trim().toUpperCase().slice(0, 2) : undefined;
+    if (rawLoc) {
+      const upperLoc = rawLoc.toUpperCase();
+      const exactCode = STATE_CHARITY_GUIDES.find((g) => g.code === upperLoc);
+      const exactName = STATE_CHARITY_GUIDES.find(
+        (g) => g.name.toLowerCase() === rawLoc.toLowerCase()
+      );
+      if (exactCode) {
+        parsedState = exactCode.code;
+      } else if (exactName) {
+        parsedState = exactName.code;
+      } else if (rawLoc.includes(',')) {
+        const [cPart, sPart] = rawLoc.split(',');
+        if (cPart && cPart.trim()) parsedCity = cPart.trim();
+        const stCand = (sPart || '').trim().toUpperCase().slice(0, 2);
+        if (stCand) parsedState = stCand;
+      } else {
+        const trailingSt = /^(.+?)\s+([A-Za-z]{2})$/.exec(rawLoc);
+        if (
+          trailingSt &&
+          STATE_CHARITY_GUIDES.some((g) => g.code === trailingSt[2].toUpperCase())
+        ) {
+          parsedCity = trailingSt[1].trim();
+          parsedState = trailingSt[2].toUpperCase();
+        } else {
+          parsedCity = rawLoc;
+        }
+      }
+    }
+
+    setFlywheelSubmitting(true);
+    setFlywheelError('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          vertical: 'online_players',
+          roleType: 'online_player',
+          email: cleanEmail,
+          state: parsedState || undefined,
+          city: parsedCity || undefined,
+          onlineOptIn: true,
+          utmSource: 'public_directory_flywheel',
+          utmMedium: 'directory_banner',
+          utmCampaign: 'charity_or_leagues_directory',
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setFlywheelError(body?.error || 'Could Not Save Local Game Alert Subscription.');
+        return;
+      }
+      setFlywheelCaptured(true);
+    } catch {
+      setFlywheelError('Network Error Saving Local Game Alert Subscription.');
+    } finally {
+      setFlywheelSubmitting(false);
+    }
+  };
 
   const handleSubmitCityDemand = async (e) => {
     e.preventDefault();
@@ -85,7 +192,10 @@ export default function CharityDirectoryClient({
 
   useEffect(() => {
     setDemandState(selectedState);
-  }, [selectedState]);
+    if (!flywheelLocationTouched) {
+      setFlywheelLocation(selectedState || '');
+    }
+  }, [selectedState, flywheelLocationTouched]);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -157,6 +267,63 @@ export default function CharityDirectoryClient({
       return true;
     });
   }, [initialBarLeagues, eventTypeFilter, selectedState, searchQuery]);
+
+  const verifiedPartnersToDisplay = useMemo(() => {
+    const merged = [];
+    const seen = new Set();
+    const pushPartner = (item) => {
+      if (!item || !item.name) return;
+      const norm = String(item.name).trim().toLowerCase();
+      if (!norm || seen.has(norm)) return;
+      seen.add(norm);
+      merged.push(item);
+    };
+
+    if (Array.isArray(initialVerifiedPartners)) {
+      for (const p of initialVerifiedPartners) {
+        if (!p || typeof p !== 'object') continue;
+        pushPartner({
+          id: p.id || `prop-${p.name}`,
+          name: p.name || p.organization_name,
+          coverage:
+            [p.city, p.state].filter(Boolean).join(', ') ||
+            p.coverage ||
+            'Verified Regional Gala Fleet',
+          states: p.state ? [String(p.state).toUpperCase()] : [],
+          fleetSummary:
+            p.fleetSummary ||
+            'Regulation Poker Tables · Professional Gala Dealers · Co-Branded Smart TV Clocks',
+          badge: p.badge || 'Verified Equipment Partner',
+        });
+      }
+    }
+
+    for (const ev of Array.isArray(initialCharityEvents) ? initialCharityEvents : []) {
+      if (ev?.cobrand_vendor_name) {
+        pushPartner({
+          id: `ev-vendor-${ev.slug || ev.cobrand_vendor_name}`,
+          name: ev.cobrand_vendor_name,
+          coverage: [ev.city, ev.state].filter(Boolean).join(', ') || 'Verified Gala Partner',
+          states: ev.state ? [String(ev.state).toUpperCase()] : [],
+          fleetSummary:
+            'Active Co-Branded Charity Gala Provider · Smart TV Blind Clocks & Sponsor QR Tents',
+          badge: 'Active Gala Co-Host',
+        });
+      }
+    }
+
+    for (const curated of CURATED_EQUIPMENT_PARTNERS) {
+      pushPartner(curated);
+    }
+
+    if (selectedState) {
+      const stateMatches = merged.filter(
+        (p) => Array.isArray(p.states) && p.states.includes(selectedState.toUpperCase())
+      );
+      if (stateMatches.length > 0) return stateMatches;
+    }
+    return merged.slice(0, 6);
+  }, [initialVerifiedPartners, initialCharityEvents, selectedState]);
 
   const stateGuidesToDisplay = useMemo(() => {
     if (activeStateGuide) return [activeStateGuide];
@@ -386,6 +553,165 @@ export default function CharityDirectoryClient({
               fontSize: '16px',
             }}
           />
+        </section>
+
+        {/* #17b: 1-TAP LOCAL PLAYER & ONLINE WARMUP CAPTURE FLYWHEEL BAR */}
+        <section
+          aria-label="Local Poker Alerts And Online Warmup Club Capture"
+          data-testid="directory-player-capture-bar"
+          style={{
+            background: 'linear-gradient(135deg, #0c192e 0%, #081121 100%)',
+            border: '1px solid rgba(16, 185, 129, 0.45)',
+            borderRadius: '16px',
+            padding: '16px 18px',
+            marginBottom: '22px',
+            display: 'grid',
+            gap: '12px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  color: '#10b981',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                Local Gala Alerts &amp; Year-Round Online Warmup Club
+              </div>
+              <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
+                Get Notified When Charity Galas &amp; Pub Nights Open Near You + Practice Between Live Nights
+              </div>
+            </div>
+          </div>
+
+          {flywheelCaptured ? (
+            <div
+              role="status"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                background: '#060d1a',
+                border: '1px solid rgba(16, 185, 129, 0.5)',
+                borderRadius: '12px',
+                padding: '12px 14px',
+              }}
+            >
+              <span style={{ fontSize: '14px', fontWeight: 800, color: '#34d399' }}>
+                Local Poker Alerts Activated! Jump Into Practice &amp; Warmup Tables Anytime.
+              </span>
+              <a
+                href="/hub/club-arena/?warmup=1"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 18px',
+                  borderRadius: '10px',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                }}
+              >
+                Open Year-Round Online Warmup Club
+              </a>
+            </div>
+          ) : (
+            <form
+              onSubmit={handleSubmitPlayerFlywheel}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+                gap: '10px',
+                alignItems: 'center',
+              }}
+            >
+              <input
+                type="email"
+                required
+                value={flywheelEmail}
+                onChange={(e) => setFlywheelEmail(e.target.value)}
+                placeholder="Enter Your Email Address"
+                aria-label="Email Address"
+                style={{
+                  width: '100%',
+                  minHeight: '44px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(148, 184, 224, 0.32)',
+                  background: '#060d1a',
+                  color: '#f8fafc',
+                  padding: '0 12px',
+                  fontSize: '16px',
+                  boxSizing: 'border-box',
+                }}
+              />
+
+              <input
+                type="text"
+                value={flywheelLocation}
+                onChange={(e) => {
+                  setFlywheelLocationTouched(true);
+                  setFlywheelLocation(e.target.value);
+                }}
+                placeholder="City Or State (Optional)"
+                aria-label="City Or State"
+                style={{
+                  width: '100%',
+                  minHeight: '44px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(148, 184, 224, 0.32)',
+                  background: '#060d1a',
+                  color: '#f8fafc',
+                  padding: '0 12px',
+                  fontSize: '16px',
+                  boxSizing: 'border-box',
+                }}
+              />
+
+              <button
+                type="submit"
+                disabled={flywheelSubmitting}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  cursor: flywheelSubmitting ? 'wait' : 'pointer',
+                }}
+              >
+                {flywheelSubmitting
+                  ? 'Activating Alerts...'
+                  : 'Get Local Game Alerts & Play Warmup Tables'}
+              </button>
+            </form>
+          )}
+
+          {flywheelError ? (
+            <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+              {flywheelError}
+            </div>
+          ) : null}
         </section>
 
         {/* SELECTED STATE COMPLIANCE BANNER */}
@@ -862,6 +1188,119 @@ export default function CharityDirectoryClient({
             )}
           </section>
         ) : null}
+
+        {/* VERIFIED CHARITY & CASINO-NIGHT EQUIPMENT PARTNERS SPOTLIGHT */}
+        <section
+          aria-label="Verified Charity And Casino-Night Equipment Partners"
+          data-testid="verified-charity-partners-spotlight"
+          style={{
+            marginBottom: '26px',
+            background: '#081121',
+            border: '1px solid rgba(56, 189, 248, 0.38)',
+            borderRadius: '18px',
+            padding: '22px',
+            display: 'grid',
+            gap: '16px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+            }}
+          >
+            <div style={{ maxWidth: '720px' }}>
+              <div
+                style={{
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  color: '#38bdf8',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  marginBottom: '4px',
+                }}
+              >
+                {'Turnkey Tables, Certified Dealers & Co-Branded Smart TV Clocks'}
+              </div>
+              <h2 style={{ margin: '0 0 6px', fontSize: '20px', fontWeight: 900, color: '#f8fafc' }}>
+                Verified Charity &amp; Casino-Night Equipment Partners
+              </h2>
+              <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
+                {'Book Experienced Casino-Night Rental Fleets Pre-Equipped With Smarter.Poker Co-Branded 4K Projector Clocks, Donor Seat Check-In QR Tents, And Table Sponsorship Displays.'}
+              </p>
+            </div>
+
+            <Link
+              href="/start/casino-vendor"
+              data-testid="charity-partner-get-listed-link"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '46px',
+                padding: '10px 16px',
+                borderRadius: '12px',
+                border: '1px solid #10b981',
+                background: 'rgba(16, 185, 129, 0.16)',
+                color: '#34d399',
+                textDecoration: 'none',
+                fontWeight: 800,
+                fontSize: '13px',
+              }}
+            >
+              {'Run A Casino-Night Rental Company? Get Listed Free With Co-Branded Smart TV Clocks'}
+            </Link>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+              gap: '12px',
+            }}
+          >
+            {verifiedPartnersToDisplay.map((partner) => (
+              <article
+                key={partner.id}
+                style={{
+                  background: '#060d1a',
+                  border: '1px solid rgba(148, 184, 224, 0.26)',
+                  borderRadius: '14px',
+                  padding: '16px',
+                  display: 'grid',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                  <span
+                    style={{
+                      padding: '3px 9px',
+                      borderRadius: '999px',
+                      background: 'rgba(56, 189, 248, 0.15)',
+                      color: '#38bdf8',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {partner.badge}
+                  </span>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#10b981' }}>
+                    {partner.coverage}
+                  </span>
+                </div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#f8fafc' }}>
+                  {partner.name}
+                </h3>
+                <div style={{ fontSize: '12.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
+                  {partner.fleetSummary}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
 
         {/* #16: ZERO-RESULT OR COMPACT CITY DEMAND CAPTURE CARD */}
         <section

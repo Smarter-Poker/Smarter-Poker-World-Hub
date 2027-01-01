@@ -29,7 +29,7 @@ function intensityColor(intensity) {
 // venue page can list it in its "Not Yet Available" group. A gated reader is
 // never reported: the read did not run, so availability is not known.
 export default function PeakHoursHeatmap({ venueId, onAvailabilityChange }) {
-    const { allowed, showUpgradeModal, upgradePopup } = useVIPGate('poker-near-me');
+    const { allowed, loading: checkingAccess, showUpgradeModal, upgradePopup } = useVIPGate('poker-near-me');
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -55,7 +55,7 @@ export default function PeakHoursHeatmap({ venueId, onAvailabilityChange }) {
         onAvailabilityChange(noHistory);
     }, [onAvailabilityChange, loading, allowed, noHistory]);
 
-    if (loading) return <div style={{ color: T.textSec, fontSize: 13, padding: 12 }}>Loading Activity Data...</div>;
+    if (loading || checkingAccess) return <div style={{ color: T.textSec, fontSize: 13, padding: 12 }}>Loading Activity Data...</div>;
     
     // Gated View
     if (!allowed) {

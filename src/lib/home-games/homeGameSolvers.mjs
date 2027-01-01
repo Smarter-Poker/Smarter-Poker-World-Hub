@@ -161,7 +161,7 @@ export function buildHomeGameInviteKit({
     `**${safeName}** (${safeArea})`,
     `- **Schedule:** ${safeSchedule}`,
     `- **Format & Stakes:** ${safeFormat} (${safeStakes})`,
-    `- **Seats:** ${safeSeats} Max (Zero Rake Social Game)`,
+    `- **Seats:** ${safeSeats} Max`,
     `- **Seat Request:** ${cleanUrl}`,
     `- **Live Blind Clock:** ${blindClockUrl}`,
   ].join('\n');
@@ -190,10 +190,10 @@ export const HOME_GAMES_FEED_ITEMS = [
     headline: 'Smarter.Poker Home Games Directory By State And City',
     link: `${SITE}/hub/home-games/in`,
     guid: 'sp-home-games-by-state',
-    description: 'Browse Active Local Poker Home Games Across US States Free For Hosts And Players With Zero Rake.',
+    description: 'Browse Active Local Poker Home Games Across US States Free For Hosts And Players.',
   },
   {
-    headline: 'Club Commander Home Game & League Software ($49/Mo After $1 First Month)',
+    headline: 'Club Commander Home Game & League Software (Free)',
     link: `${SITE}/club-commander/home-game-and-league-software`,
     guid: 'sp-club-commander-home-games',
     description: 'Run Weekly Home Games And Poker Leagues With Smart TV Blind Clocks, Mobile Seat Requests, Waitlists, And Season Standings.',

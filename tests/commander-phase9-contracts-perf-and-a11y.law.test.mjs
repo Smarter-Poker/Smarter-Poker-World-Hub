@@ -192,7 +192,7 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
       if (spec.endsWith('/SEOHead')) return { __esModule: true, default: () => null };
       if (spec.includes('CommanderDiscoverySeoHead')) return { __esModule: true, default: () => null };
       if (spec.endsWith('/UniversalHeader')) return { __esModule: true, default: () => null };
-      if (spec.endsWith('/ClubCommanderSeoFooterKit')) return { __esModule: true, default: () => null };
+      if (/\/(?:ClubCommanderSeoFooterKit|CommanderDemo(?:Callout|Form)|CommanderRoomQuotes|ClubCommanderLiveDemoClient)$/.test(spec)) return { __esModule: true, default: () => null };
       if (spec.endsWith('/CommanderPageShell')) {
         return {
           __esModule: true,

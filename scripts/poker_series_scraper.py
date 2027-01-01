@@ -684,10 +684,13 @@ def _review_key(value):
     return " ".join(re.findall(r"[a-z0-9]+", str(value or "").casefold().replace("&", " and ")))
 
 
+from pnm_review_sources import held_keys, lapsed_rejections, monitor_calendars, reviewed_keys
+
+
 def _review_catalog():
     # Include suppressed, inactive and canonicalized identities so discovery
     # cannot silently resurrect one under the same name. No account data.
-    rooms = sb_get_paged("poker_venues", "?select=name,city,state,venue_type,pokeratlas_slug"
+    rooms = sb_get_paged("poker_venues", "?select=id,name,city,state,venue_type,pokeratlas_slug"
                          "&venue_type=not.in.(home_game,series)&order=id.asc")
     registry = sb_get_paged("tour_source_registry", "?select=tour_name,tour_code&order=id.asc")
     if not rooms or not registry:
@@ -700,10 +703,12 @@ def _review_catalog():
         room_keys.add(tuple(_review_key(room.get(k)) for k in ("name", "city", "state")))
         if room.get("pokeratlas_slug"):
             slugs.add((str(room["pokeratlas_slug"]).lower(), _review_key(room.get("state"))))
+    # The public registry also serves this tour without a DB tour row.
+    tours.update(map(_review_key, ("PAT", "PokerAtlas Tour")))
     for tour in registry:
         tours.add(_review_key(str(tour.get("tour_name") or "").split("(")[0]))
         tours.add(_review_key(tour.get("tour_code")))
-    return room_keys, slugs, tours
+    return room_keys, slugs, tours, reviewed_keys(rooms, _review_key)
 
 
 def _tour_label(title):
@@ -834,8 +839,72 @@ def chipguide_rooms(state, page):
     return list(rows.values()) if parsed else None
 
 
+POKERYETI_DIRECTORY = "https://pokeryeti.com/rooms"
+
+
+def pokeryeti_rooms(page):
+    """Private discovery only. Table capacity is never an activity observation."""
+    if (re.findall(r'<link\b[^>]*rel="canonical"[^>]*href="([^"]+)"', page, re.I) != [POKERYETI_DIRECTORY]
+            or "<h1>Poker Rooms Directory</h1>" not in page or "</html>" not in page):
+        return None
+    totals = re.findall(r'<p>(\d{1,5}) poker rooms listed\.</p>', page)
+    listings = re.findall(r'<li>\s*<a href="/rooms/([a-z0-9-]{2,180})">([^<>]+)</a>'
+                          r'\s*—\s*([^<>]+?), ([A-Z]{2})(?: \(\d+ tables?\))?</li>', page)
+    if (not listings or len(totals) != 1 or len(listings) != int(totals[0])
+            or len({row[0] for row in listings}) != len(listings)):
+        return None
+    rooms = []
+    for slug, label, town, state in listings:
+        name, city = map(normalize_venue_label, (label, town))
+        # A charity and its host can be separated by a standalone "@".
+        # Never accept an email address as a name or locality.
+        name = name.replace(" @ ", " at ")
+        if (state not in PA_STATE_DIRECTORIES or slug.isdigit() or is_noise_venue_label(name)
+                or not 2 <= len(name) <= 120 or not 2 <= len(city) <= 80
+                or _review_key(name) in {"see all","view all","unknown","tba","tbd","multiple venues"}
+                or re.search(r"\b(?:closed|closing|defunct|retired|sandbox|test)\b", name+" "+slug, re.I)
+                or re.search(r"[<>@\x00-\x1f]|https?://",name + city,re.I)):
+            continue
+        rooms.append({"name":"", "venue_name":name, "city":city, "state":state,
+                      "source_url":POKERYETI_DIRECTORY + "/" + slug, "listing_url":POKERYETI_DIRECTORY})
+    return rooms or None
+
+
+def _directory_alias(loc):
+    # Retain secondary names as evidence, without declaring an identity match,
+    # changing review decisions or enqueuing generic suffixes as new venues.
+    name, city, state = loc
+    ignore = set("the at and casino card cardroom poker room club social hotel resort spa lounge gaming golf".split())
+    words = re.sub(r"\b([a-z]+) s\b",r"\1s",name).split()
+    core = tuple(t for t in words if t not in ignore)
+    return city,state,tuple(t for t in core if t not in city.split()) or core or tuple(words)
+
+
+def _public_room_index():
+    # The published directory is in the HTML response. Browser hydration
+    # replaces it with an interactive filter. No JS, account or redirects.
+    from http.client import HTTPSConnection
+    host = HTTPSConnection("pokeryeti.com",timeout=15)
+    try:
+        host.request("GET","/rooms",headers={"User-Agent":"SmarterPoker-DirectoryReview/1.0 (+https://smarter.poker)"})
+        with host.getresponse() as response:
+            if response.status != 200:
+                return [],None,f"http_{response.status}"
+            body = response.read(4000001)
+            if not 0 < len(body) <= 4000000:
+                return [],None,"invalid_size"
+            rows = pokeryeti_rooms(body.decode("utf-8"))
+            if rows is None:
+                return [],None,"unverified_page"
+            return rows,sha256h(body),None
+    finally:
+        host.close()
+
+
 def read_directory(session, state, source, url):
     try:
+        if source == "pokeryeti":
+            return _public_room_index() if url == POKERYETI_DIRECTORY else ([],None,"redirect")
         response = session.fetch(url, google_search=False, timeout=15000, wait_until="domcontentloaded")
         if response.status != 200:
             return [], None, f"http_{response.status}"
@@ -968,6 +1037,23 @@ class SeriesDiscoveryReview:
                             if reason in {"login_required","http_401","http_403","http_429"}:
                                 counts["paused"] = reason
                         _save_directory_check(db,state,source,url,digest,rows,reason,retry)
+                # Do not retry a login or blocked page. One independent public
+                # nationwide read covers only the states actually represented.
+                if stats["chipguide"].get("paused") and not STOP_REQUESTED and time.monotonic() < deadline:
+                    rows,digest,reason = read_directory(session,"US","pokeryeti",POKERYETI_DIRECTORY)
+                    by_state = {}
+                    for row in rows:
+                        by_state.setdefault(row["state"],[]).append(row)
+                    stats["pokeryeti"] = {"attempted":1, "read":int(bool(digest)), "rooms":len(rows),
+                                          "states":len(by_state), "error":reason}
+                    if digest:
+                        self._store([{**row,"page_hash":digest} for row in rows], directory=True)
+                    prior = {r[0] for r in db.execute("SELECT state FROM directory_checks WHERE source='pokeryeti'")}
+                    for state in sorted(prior | set(by_state)):
+                        present = by_state.get(state)
+                        _save_directory_check(db,state,"pokeryeti",POKERYETI_DIRECTORY,
+                                              digest if present else None,present or [],
+                                              None if present else reason or "not_listed",True)
         except Exception as exc:
             stats["error"] = type(exc).__name__
         complete = all(stats[key]["read"] == stats[key]["attempted"] >= DIRECTORY_BATCH for key in ("pokeratlas","chipguide"))
@@ -980,7 +1066,8 @@ class SeriesDiscoveryReview:
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         if self.directory.is_symlink():
             raise ValueError("review path is a symlink")
-        rooms, slugs, tours = self.catalog
+        rooms, slugs, tours = self.catalog[:3]
+        reviewed = self.catalog[3] if len(self.catalog) > 3 else set()
         now = datetime.now(timezone.utc)
         stamp = now.isoformat()
         path = self.directory / "candidates.sqlite3"
@@ -1013,14 +1100,20 @@ class SeriesDiscoveryReview:
                         loc = _review_key(name), _review_key(city), _review_key(state)
                         alias = CHIPGUIDE_CATALOG_NAMES.get((url,*loc))
                         link = re.fullmatch(r"https://www[.]pokeratlas[.]com/poker-room/([a-z0-9-]{2,180})", room_url or "")
-                        known = (loc in rooms or (alias,loc[1],loc[2]) in rooms or
+                        known = ((url,*loc) in reviewed or loc in rooms or (alias,loc[1],loc[2]) in rooms or
                                  (link and (link[1],loc[2]) in slugs))
                     if known:
                         matches.append((kind,identity))
                 db.executemany("UPDATE candidates SET status='matched' WHERE kind=? AND identity=? AND status='pending'",matches)
+                # A "no poker room here" decision lapses; look again.
+                lapsed = lapsed_rejections(_review_key)
+                db.executemany("UPDATE candidates SET status='pending' WHERE kind='venue' AND identity=? AND status='matched'",
+                    [(identity,) for identity,name,city,state,url in db.execute(
+                        "SELECT identity,name,city,state,source_url FROM candidates WHERE kind='venue' AND status='matched'").fetchall()
+                     if (url,*map(_review_key,(name,city,state))) in lapsed])
                 self._reconciled = True
             if directory:
-                # Retain both sources, including observed links for catalogued rooms.
+                # Retain every source, including observed links for catalogued rooms.
                 # No directory observation ever changes a public room or schedule.
                 db.execute("""CREATE TABLE IF NOT EXISTS directory_links (
                     room_url TEXT PRIMARY KEY, name TEXT NOT NULL, city TEXT NOT NULL,
@@ -1033,6 +1126,12 @@ class SeriesDiscoveryReview:
                     page_hash=excluded.page_hash,last_seen=excluded.last_seen""",
                     [(row["source_url"],row["venue_name"],row["city"],row["state"],row["listing_url"],
                       row["page_hash"],stamp) for row in rows])
+            secondary = directory and rows and rows[0].get("listing_url") == POKERYETI_DIRECTORY
+            if secondary:
+                aliases = {_directory_alias(loc) for loc in rooms}
+                aliases.update(_directory_alias(tuple(map(_review_key,r))) for r in db.execute(
+                    "SELECT name,city,state FROM candidates WHERE kind='venue'"))
+            held = {"|".join(key[1:]): key[0] for key in held_keys(_review_key)}
             for row in rows:
                 candidates = [("venue",row["venue_name"])] if directory else _review_candidates(row, now.date())
                 for kind, name in candidates:
@@ -1047,11 +1146,26 @@ class SeriesDiscoveryReview:
                         # year. A verified room link takes precedence over a
                         # suffix. Avoid guessing from generic casino words.
                         stem = re.sub(r"-20\d{2}$", "", row["source_url"].rsplit("/",1)[-1])
-                        known_slug = (slug, loc[2]) in slugs if slug else any(
+                        known_slug = (slug, loc[2]) in slugs if slug else not directory and any(
                             st == loc[2] and stem.endswith("-" + candidate)
                             for candidate, st in slugs)
                         alias = CHIPGUIDE_CATALOG_NAMES.get((row["source_url"],*loc))
-                        known = loc in rooms or known_slug or (alias,loc[1],loc[2]) in rooms
+                        known = (row["source_url"],*loc) in reviewed or loc in rooms or known_slug or (alias,loc[1],loc[2]) in rooms
+                        if key in held and row["source_url"] != held[key] and not known:
+                            # A second directory now lists a name we parked for
+                            # want of proof: that is the proof to look again.
+                            db.execute("""UPDATE candidates SET status='pending',source_url=?,observed_url=?,last_seen=?
+                                WHERE kind='venue' AND identity=? AND status='matched' AND source_url=?""",
+                                (row["source_url"],row.get("listing_url") or row["source_url"],stamp,key,held[key]))
+                        if secondary:
+                            # A second directory's slug must never be treated as
+                            # a PokerAtlas ID or displace higher-priority proof.
+                            comparison = _directory_alias(loc)
+                            if comparison in aliases and not known:
+                                if not db.execute("""SELECT 1 FROM candidates WHERE kind='venue'
+                                        AND identity=? AND source_url=?""", (key,row["source_url"])).fetchone():
+                                    continue
+                            aliases.add(comparison)
                         if directory and known_slug:
                             # A second source may omit the PokerAtlas slug.
                             rooms.add(loc)
@@ -4403,6 +4517,11 @@ def main():
                 )
             if pass_num == 1 and args.daemon:
                 review.scan_directories(session)
+                if not args.dry_run:
+                    try:
+                        review.summary["calendar_review"] = monitor_calendars(session, review.directory)
+                    except Exception as exc:
+                        log(f"  [DISCOVERY] Calendar review failed: {type(exc).__name__}")
                 RUN_STATS["discovery"] = review.summary
             if listing_status == 200:
                 if discovered_series:

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import styles from "./Passport.module.css";
+import ClubCheckIn from "./ClubCheckIn";
+import RewardPop, { rewardArt } from "./RewardPop";
+import styles from "./RewardPop.module.css";
 import { useRouter } from "next/router";
 import { useAvatar } from "../../contexts/AvatarContext";
 import {
@@ -15,6 +17,7 @@ import {
   diamondsCopy,
   isPassportVisit,
   protectCopy,
+  readyToClaim,
   streakChoice,
 } from "../../lib/rewards/passportMember.mjs";
 
@@ -23,6 +26,7 @@ export default function PassportVisit() {
   const router = useRouter();
   const [notice, setNotice] = useState(null);
   const [choice, setChoice] = useState(null);
+  const [club, setClub] = useState(null);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
   const asked = useRef("");
@@ -32,6 +36,7 @@ export default function PassportVisit() {
   useEffect(() => {
     setNotice(null);
     setChoice(null);
+    setClub(null);
     setIssue("");
     asked.current = "";
     if (!user?.id || !qualifies || window.self !== window.top) return;
@@ -40,7 +45,7 @@ export default function PassportVisit() {
     let completed = "";
     async function visit() {
       if (!active || inFlight || document.visibilityState !== "visible") return;
-      const key = "sp:hub-passport:" + user.id;
+      const key = "sp:hub-passport:claim:" + user.id;
       const date = chicagoRewardDate();
       try {
         if (completed === date || window.sessionStorage.getItem(key) === date)
@@ -67,11 +72,17 @@ export default function PassportVisit() {
           );
           return;
         }
-        completed = date;
-        try {
-          window.sessionStorage.setItem(key, result.date || date);
-        } catch (_) {}
-        if (
+        // Whether a club check-in is waiting could not be read, so this visit is asked again.
+        if (!result.clubCheckInUnread) {
+          completed = date;
+          try {
+            window.sessionStorage.setItem(key, result.date || date);
+          } catch (_) {}
+        }
+        if (active && readyToClaim(result)) {
+          if (path !== "/hub/daily-rewards")
+            setClub({ id: user.id, state: result });
+        } else if (
           active &&
           result.program === "daily_v1" &&
           result.newVisit === true &&
@@ -124,6 +135,16 @@ export default function PassportVisit() {
       window.removeEventListener("online", visit);
     };
   }, [user?.id, qualifies, path]);
+  // With nothing left to press, the notice leaves by itself: the install bar waits for it.
+  const finished = club ? !readyToClaim(club.state) : Boolean(notice && !notice.choice);
+  useEffect(() => {
+    if (!finished) return;
+    const timer = window.setTimeout(() => {
+      setClub(null);
+      setNotice(null);
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [finished]);
   async function answer(protect) {
     if (busy || !user?.id) return;
     const id = user.id;
@@ -134,7 +155,7 @@ export default function PassportVisit() {
       asked.current = "";
       setChoice(null);
       try {
-        window.sessionStorage.setItem("sp:hub-passport:" + id, result.date);
+        window.sessionStorage.setItem("sp:hub-passport:claim:" + id, result.date);
       } catch (_) {}
       setNotice({
         id,
@@ -156,58 +177,74 @@ export default function PassportVisit() {
   }
   if (choice && qualifies && choice.id === user?.id)
     return (
-      <aside className={styles.visitNotice} aria-label="You Missed A Day">
-        <div className={styles.missed}>
-          <strong role="status">You Missed A Day</strong>
-          <p>
-            Protect {dateCopy(streakChoice(choice.state))} And Keep Your Streak,
-            Or Start Again At Day 1.
+      <RewardPop label="You Missed A Day" src={rewardArt("stamp4")}>
+        <strong role="status" className={styles.title}>
+          You Missed A Day
+        </strong>
+        <p className={styles.note}>
+          Protect {dateCopy(streakChoice(choice.state))} And Keep Your Streak,
+          Or Start Again At Day 1.
+        </p>
+        {issue && (
+          <p role="alert" className={styles.issue}>
+            {issue}
           </p>
-          {issue && <p role="alert">{issue}</p>}
-          <button
-            type="button"
-            className={styles.primary}
-            disabled={busy}
-            onClick={() => answer(true)}
-          >
-            {busy ? "Checking…" : protectCopy(choice.state)}
-          </button>
-          <button
-            type="button"
-            className={styles.secondary}
-            disabled={busy}
-            onClick={() => answer(false)}
-          >
-            Start Again
-          </button>
-        </div>
-      </aside>
+        )}
+        <button
+          type="button"
+          className={styles.primary}
+          disabled={busy}
+          onClick={() => answer(true)}
+        >
+          {busy ? "Checking…" : protectCopy(choice.state)}
+        </button>
+        <button
+          type="button"
+          className={styles.secondary}
+          disabled={busy}
+          onClick={() => answer(false)}
+        >
+          Start Again
+        </button>
+      </RewardPop>
+    );
+  if (club && qualifies && club.id === user?.id)
+    return (
+      <ClubCheckIn
+        compact
+        userId={club.id}
+        state={club.state}
+        onDismiss={() => setClub(null)}
+        onState={(state) => {
+          setClub(state.clubCheckIn ? { id: club.id, state } : null);
+          window.dispatchEvent(
+            new CustomEvent("sp:passport-updated", {
+              detail: { userId: club.id, state },
+            }),
+          );
+        }}
+      />
     );
   if (!notice || !qualifies || notice.id !== user?.id) return null;
   return (
-    <aside className={styles.visitNotice} aria-label="Passport Update">
-      <img
-        src={"/rewards/daily-v2/stamp" + notice.slot + ".webp"}
-        width={48}
-        height={48}
-        alt=""
-      />
-      <div>
-        <strong role="status">
-          Passport Stamped Today
-          {notice.diamonds > 0 ? " · " + diamondsCopy(notice.diamonds) : ""}
-        </strong>
-        <Link href="/hub/daily-rewards">
-          {notice.choice ? "Choose Your Milestone Reward" : "View My Passport"}
-        </Link>
-      </div>
-      <button
-        aria-label="Dismiss Passport Update"
-        type="button"
-        onClick={() => setNotice(null)}
-      >
-        ×
-      </button>
-    </aside>
+    <RewardPop
+      label="Passport Update"
+      src={rewardArt("stamp" + notice.slot)}
+      gems={notice.diamonds > 0}
+      onDismiss={() => setNotice(null)}
+      dismissLabel="Dismiss Passport Update"
+    >
+      <strong role="status" className={styles.title}>
+        Passport Stamped Today
+      </strong>
+      {notice.diamonds > 0 && (
+        <p className={styles.prize}>
+          <b>{diamondsCopy(notice.diamonds)}</b>
+        </p>
+      )}
+      <Link href="/hub/daily-rewards" className={styles.primary}>
+        {notice.choice ? "Choose Your Milestone Reward" : "View My Passport"}
+      </Link>
+    </RewardPop>
   );
 }

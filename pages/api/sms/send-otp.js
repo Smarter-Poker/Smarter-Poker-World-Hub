@@ -40,6 +40,11 @@ import {
 } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
 import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
+import {
+    isAllowedSmsOtpOutcome,
+    evaluateCompoundHwFpSubnetShadow,
+    recordShadowEvaluation,
+} from '../../../src/lib/security/antiAbuseShadow.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 
 let _supabase = null;
@@ -62,10 +67,17 @@ function getSupabase() {
    Twilio delivered 11. One row per attempt here (no phone number, no code) is
    what fn_sp_daily_metrics_compute counts. Best-effort: a logging failure must
    never block or fail a send. */
-async function logSendAttempt(supabase, outcome, providerErrorCode = null, twilioSid = null) {
+async function logSendAttempt(supabase, userId, outcome, providerErrorCode = null, twilioSid = null) {
+    if (!isAllowedSmsOtpOutcome(outcome)) {
+        console.warn('[send-otp] refusing unknown send-log outcome:', outcome);
+        return;
+    }
     try {
         const { error } = await supabase.from('sms_otp_send_log').insert({
             purpose: 'phone_verify',
+            // Until 2026-12-31 this was left out: 450 codes in ten days, and no way to
+            // tell which players never got through.
+            user_id: userId,
             outcome,
             provider_error_code: providerErrorCode == null ? null : String(providerErrorCode),
             // 2026-11-06: the carrier's final answer for this code lands in
@@ -240,7 +252,7 @@ export default async function handler(req, res) {
           });
           if (!verdict.ok) {
               if (verdict.status === 429 || verdict.reason === 'limited_global') {
-                  await logSendAttempt(supabase, 'rate_limited');
+                  await logSendAttempt(supabase, authedUserId, 'rate_limited');
               }
               if (verdict.retryAfter) res.setHeader('Retry-After', String(verdict.retryAfter));
               return res.status(verdict.status).json({
@@ -250,18 +262,10 @@ export default async function handler(req, res) {
               });
           }
 
-          // Authenticated and rate limited. Keep the final verification check
-          // too, since ownership can change while a code is in flight.
-          const { data: owners, error: ownershipError } = await supabase
-              .from('profiles').select('id').eq('phone', cleanPhone)
-              .eq('phone_verified', true).neq('id', authedUserId).limit(1);
-          if (ownershipError || !Array.isArray(owners)) {
-              return res.status(503).json({ success: false, error: 'Unable to check this number right now. Please try again.' });
-          }
-          if (owners.length) {
-              return res.status(409).json({ success: false, reason: 'phone_taken',
-                  error: 'This phone number is already registered to another verified account.' });
-          }
+          // [2026-12-31] Never leak existing-account phone ownership in send-otp.js
+          // (before OTP proof). Ownership uniqueness and self-resolution recovery
+          // run strictly in verify-otp.js AFTER the caller submits the valid OTP
+          // code proving real-time possession of the handset.
 
           // ── Guard: pre-Twilio abuse-denied, disposable/duplicate email, VPN ASN & bot velocity ──
           // Accounts denied for multi-account / VoIP / chargeback / VPN / burner-email
@@ -282,7 +286,7 @@ export default async function handler(req, res) {
               ]);
 
               if (reviewRow?.decision === 'denied') {
-                  await logSendAttempt(supabase, 'abuse_denied');
+                  await logSendAttempt(supabase, authedUserId, 'abuse_denied');
                   return res.status(403).json({
                       success: false,
                       reason: 'promo_ineligible',
@@ -293,7 +297,7 @@ export default async function handler(req, res) {
 
               const selfEmail = selfProfile?.email || '';
               if (selfEmail && isDisposableEmailDomain(selfEmail)) {
-                  await logSendAttempt(supabase, 'disposable_email');
+                  await logSendAttempt(supabase, authedUserId, 'disposable_email');
                   return res.status(403).json({
                       success: false,
                       reason: 'promo_ineligible',
@@ -313,7 +317,7 @@ export default async function handler(req, res) {
                       .limit(1)
                       .maybeSingle();
                   if (emailClaim?.user_id) {
-                      await logSendAttempt(supabase, 'duplicate_canonical_email');
+                      await logSendAttempt(supabase, authedUserId, 'duplicate_canonical_email');
                       return res.status(403).json({
                           success: false,
                           reason: 'promo_ineligible',
@@ -325,7 +329,7 @@ export default async function handler(req, res) {
 
               const botVerdict = checkBotVelocityAndAgent(req.headers, selfProfile?.created_at);
               if (!botVerdict.ok) {
-                  await logSendAttempt(supabase, botVerdict.reason || 'bot_velocity');
+                  await logSendAttempt(supabase, authedUserId, botVerdict.reason || 'bot_velocity');
                   return res.status(403).json({
                       success: false,
                       reason: 'promo_ineligible',
@@ -336,7 +340,7 @@ export default async function handler(req, res) {
 
               const asnVerdict = checkDatacenterOrVpnAsn(req.headers);
               if (!asnVerdict.ok) {
-                  await logSendAttempt(supabase, 'datacenter_vpn_asn');
+                  await logSendAttempt(supabase, authedUserId, 'datacenter_vpn_asn');
                   return res.status(403).json({
                       success: false,
                       reason: 'promo_ineligible',
@@ -346,32 +350,38 @@ export default async function handler(req, res) {
               }
 
               if (hwFp) {
-                  const { data: hwClaim } = await supabase
-                      .from('ca_signup_promo_identity_claims')
-                      .select('user_id')
-                      .eq('identity_kind', 'hw_fp')
-                      .eq('identity_hash', hwFp)
-                      .neq('user_id', authedUserId)
-                      .limit(1)
-                      .maybeSingle();
-                  if (hwClaim?.user_id) {
-                      await logSendAttempt(supabase, 'duplicate_hw_fp');
-                      return res.status(403).json({
-                          success: false,
-                          reason: 'promo_ineligible',
-                          error: NON_LEAKING_OFFRAMP_MESSAGE,
-                          vipOffRamp: true,
-                      });
-                  }
+                  // [2026-12-31] Never hard-block on hw_fp alone: identical consumer
+                  // models in the same timezone (especially iPhones on iOS Safari,
+                  // where Apple standardizes screen/GPU/WebGL values) produce the
+                  // exact same hw_fp hash for unrelated players on different IPs.
+                  // Stamp hw_fp onto app_metadata as a non-blocking telemetry signal
+                  // only; duplicate-account enforcement relies on unique identifiers
+                  // (phone, canonical email, persistent device_id, IP /24, 2-hop ring).
                   try {
                       const { data: authRec } = await supabase.auth.admin.getUserById(authedUserId);
-                      const prevAppMeta = authRec?.user?.app_metadata || {};
+                      let prevAppMeta = authRec?.user?.app_metadata || {};
                       if (prevAppMeta.hw_fp !== hwFp) {
                           await supabase.auth.admin.updateUserById(authedUserId, {
                               app_metadata: { ...prevAppMeta, hw_fp: hwFp },
                           });
+                          prevAppMeta = { ...prevAppMeta, hw_fp: hwFp };
                       }
-                  } catch { /* non-blocking hw_fp stamp */ }
+                      const shadowEval = evaluateCompoundHwFpSubnetShadow({
+                          hwFp,
+                          headers: req.headers || {},
+                          remoteAddress: String(req.socket?.remoteAddress || ''),
+                      });
+                      if (shadowEval.compoundHash) {
+                          await recordShadowEvaluation(supabase, {
+                              userId: authedUserId,
+                              ruleName: shadowEval.ruleName,
+                              compoundHash: shadowEval.compoundHash,
+                              subnetPrefix: shadowEval.subnetPrefix,
+                              hwFp,
+                              prevAppMeta,
+                          });
+                      }
+                  } catch { /* non-blocking hw_fp + shadow subnet24 stamp */ }
               }
           } catch (reviewErr) {
               console.warn('[send-otp] abuse pre-check failed (continuing):', reviewErr?.message || reviewErr);
@@ -380,7 +390,7 @@ export default async function handler(req, res) {
           // ── Guard: zero-cost geo-country mismatch (x-vercel-ip-country) ──
           const geoVerdict = checkGeoCountryMismatch(req.headers, verdict.country);
           if (!geoVerdict.ok) {
-              await logSendAttempt(supabase, 'geo_blocked');
+              await logSendAttempt(supabase, authedUserId, 'geo_blocked');
               return res.status(403).json({
                   success: false,
                   reason: 'promo_ineligible',
@@ -392,7 +402,7 @@ export default async function handler(req, res) {
           // ── Guard: block virtual/app VoIP numbers via cached Twilio Lookup v2 ──
           const voipVerdict = await checkTwilioVoipLineType(supabase, cleanPhone, { creds: twilio });
           if (!voipVerdict.ok) {
-              await logSendAttempt(supabase, 'voip_blocked');
+              await logSendAttempt(supabase, authedUserId, 'voip_blocked');
               return res.status(voipVerdict.status || 400).json({
                   success: false,
                   reason: voipVerdict.reason,
@@ -430,7 +440,7 @@ export default async function handler(req, res) {
               channel,
               creds: twilio,
           });
-          await logSendAttempt(supabase, 'sent', null, verification?.id);
+          await logSendAttempt(supabase, authedUserId, 'sent', null, verification?.id);
           try {
               const detectedLineType = verification?.carrierType
                   || (typeof checkSmsDestination === 'function' ? checkSmsDestination(cleanPhone)?.type : null);
@@ -477,11 +487,11 @@ export default async function handler(req, res) {
               // Two taps that raced past the check above: the first one's code
               // is on its way, so the second is a repeat, not a failed send.
               if (error?.code === 'too_many_requests') {
-                  await logSendAttempt(supabase, 'rate_limited', error.code);
+                  await logSendAttempt(supabase, authedUserId, 'rate_limited', error.code);
                   const liveSend = await recentCodeSend(supabase, { userId: persistedOtp.userId, phoneKey: persistedOtp.phone, label: 'send-otp' });
                   if (liveSend) return sendAlreadySent(res, liveSend, requestedChannel, persistedOtp.phone);
               } else {
-                  await logSendAttempt(supabase, 'failed', error?.code ?? null);
+                  await logSendAttempt(supabase, authedUserId, 'failed', error?.code ?? null);
               }
           }
 

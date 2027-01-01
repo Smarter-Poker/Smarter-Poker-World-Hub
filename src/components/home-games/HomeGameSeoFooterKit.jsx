@@ -7,6 +7,20 @@ import AiPromptLauncher from '../seo/AiPromptLauncher';
 import CitationBacklinkBox from '../seo/CitationBacklinkBox';
 import SmarterExitIntentOffer from '../seo/SmarterExitIntentOffer';
 
+/**
+ * A native <details> for supporting content under a page's own subject. Closed, it is one
+ * 44px row; its links and words stay in the HTML for readers without scripts and crawlers.
+ * Styled by .sd-more in styles/tools-smarterdesign.css.
+ */
+export function MoreDetails({ title, children }) {
+  return (
+    <details className="sd-more">
+      <summary className="sd-more__title">{title}</summary>
+      <div className="sd-more__body">{children}</div>
+    </details>
+  );
+}
+
 export const HOME_GAME_MESH_LINKS = [
   { href: '/hub/home-games', label: 'Home Games Directory' },
   { href: '/hub/home-games/near-me', label: 'Home Games Near Me' },
@@ -56,35 +70,22 @@ export const HOME_GAME_MESH_LINKS = [
 export default function HomeGameSeoFooterKit({
   canonicalPath = '/hub/home-games',
   title = 'Smarter.Poker Home Games & Club Commander Home Game Software',
-  summary = 'Find Local Poker Home Games By City And State On Smarter.Poker Free For Hosts And Players With Zero Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software For Smart TV Blind Clocks, Seat Waitlists, QR Check-In, And Season Standings Starting At $49 A Month After A $1 First Month.',
+  summary = 'Find Local Poker Home Games By City And State On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software For Smart TV Blind Clocks, Seat Waitlists, QR Check-In, And Season Standings At No Cost.',
   slug = 'home-games',
   quickAnswerLabel = 'Quick Answer: Poker Home Games & Club Commander Software (2027)',
   links = [
     { href: '/hub/home-games/in', label: 'Browse Home Games By State' },
     { href: '/club-commander/home-game-partners', label: 'Home Game Partner Badges & Embeds' },
     { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Home Game Software' },
-  { href: '/club-commander/bar-poker-league-software', label: 'Bar Poker League Software' },
-  { href: '/club-commander/charity-poker-tournament-software', label: 'Charity Tournament Software' },
-  { href: '/club-commander/home-game-qr-poster', label: 'Printable QR Table Poster' },
-  { href: '/club-commander/migrate-home-game-to-club-commander', label: 'Migrate To Club Commander' },
-  { href: '/club-commander/vs-blind-valet', label: 'Vs. Blind Valet' },
-  { href: '/club-commander/vs-pokernow', label: 'Vs. PokerNow' },
-  { href: '/club-commander/vs-blinds-are-up', label: 'Vs. Blinds Are Up' },
-  { href: '/club-commander/vs-pokerrrr-2', label: 'Vs. Pokerrrr 2' },
-  { href: '/club-commander/vs-pokerbros', label: 'Vs. PokerBROS' },
-  { href: '/club-commander/vs-clubgg', label: 'Vs. ClubGG' },
-  { href: '/club-commander/corporate-and-office-poker-nights', label: 'Corporate & Office Poker Nights' },
-  { href: '/club-commander/vs-pppoker', label: 'Vs. PPPoker' },
-  { href: '/club-commander/college-and-fraternity-poker-nights', label: 'College & Campus Poker' },
-  { href: '/club-commander/bachelor-party-and-private-event-poker', label: 'Bachelor Party & Private Events' },
-  { href: '/club-commander/home-game-cash-settlement-and-ledger-software', label: 'Cash Settlement & Ledger' },
-  { href: '/club-commander/2027-home-game-benchmark', label: '2027 Home Game Benchmark' },
-    { href: '/tools/home-game-director', label: 'Free Blind Clock & Payout Splitter' },
   ],
   includeUnlockGate = true,
   includeAiPrompt = true,
   includeCitation = true,
   includeExitIntent = true,
+  // Folds the whole kit under one heading, on pages where a player came for a game.
+  collapsed = false,
+  citationKind = 'page',
+  ogImageUrl = `https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(title)}&statLabel=HOME%20GAMES&statValue=SMARTER.POKER`,
 }) {
   const cleanPath = String(canonicalPath || '/hub/home-games').startsWith('/')
     ? canonicalPath
@@ -96,8 +97,8 @@ export default function HomeGameSeoFooterKit({
     .replace(/^-+|-+$/g, '') || 'home-games';
   const contextKey = `home-games-${cleanSlug}`;
 
-  return (
-    <div data-testid="home-games-seo-footer-kit" style={{ marginTop: 28 }}>
+  const kit = (
+    <>
       <AiQuickAnswerBox
         label={quickAnswerLabel}
         summary={summary}
@@ -109,7 +110,7 @@ export default function HomeGameSeoFooterKit({
           compact
           eyebrow="Club Commander Home Games & League Software"
           title="Run Your Home Game Or Poker League Like A Pro Cardroom"
-          description="List Your Home Game Free In The Directory Or Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Tournament Clocks, Mobile Seat Requests, Waitlists, QR Check-In, And Season Leaderboards."
+          description="List Your Home Game With Club Commander Home Game Software (Free) For Smart TV Tournament Clocks, Mobile Seat Requests, Waitlists, QR Check-In, And Season Leaderboards."
           primaryLabel="Explore Club Commander Home Games"
           primaryHref="/club-commander/home-game-and-league-software"
           secondaryLabel="Get Free Partner Badges & Embeds"
@@ -127,67 +128,85 @@ export default function HomeGameSeoFooterKit({
         </div>
       )}
 
-      <nav
-        aria-label="Explore All Home Games & Club Commander Tools"
-        data-testid="home-games-internal-mesh"
-        style={{
-          marginTop: 20,
-          background: '#0a1a2b',
-          border: '1px solid rgba(148,184,224,0.24)',
-          padding: 18,
-        }}
-      >
-        <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
-          Explore Home Games, Free Host Tools &amp; Club Commander Software
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {HOME_GAME_MESH_LINKS.filter((item) => item.href !== cleanPath).map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                minHeight: 38,
-                padding: '6px 12px',
-                background: '#06101f',
-                border: '1px solid rgba(56, 189, 248, 0.3)',
-                color: '#cbd5e1',
-                fontSize: 12.5,
-                fontWeight: 700,
-                textDecoration: 'none',
-              }}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </div>
-      </nav>
+      <MoreDetails title="All Home Game Tools And Guides">
+        <nav
+          aria-label="Explore All Home Games & Club Commander Tools"
+          data-testid="home-games-internal-mesh"
+          style={{
+            marginTop: 20,
+            background: '#0a1a2b',
+            border: '1px solid rgba(148,184,224,0.24)',
+            padding: 18,
+          }}
+        >
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
+            Explore Home Games, Free Host Tools &amp; Club Commander Software
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {HOME_GAME_MESH_LINKS.filter((item) => item.href !== cleanPath).map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: 44,
+                  padding: '6px 12px',
+                  background: '#06101f',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  color: '#cbd5e1',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </nav>
+      </MoreDetails>
 
-      {includeAiPrompt && (
-        <div style={{ marginTop: 20 }}>
-          <AiPromptLauncher
-            pageTitle={title}
-            pageUrl={canonicalUrl}
-            promptTemplate={`Summarize ${title} (${canonicalUrl}) And Explain How Poker Hosts And Leagues Use Smarter.Poker's Free Home Games Directory And Club Commander Home Game Software ($49 A Month After A $1 First Month) For Waitlists, Smart TV Blind Clocks, Seat Requests, And Season Standings.`}
-          />
-        </div>
+      {(includeAiPrompt || includeCitation) && (
+        <MoreDetails title="Share, Cite Or Embed This Page">
+          {includeAiPrompt && (
+            <div style={{ marginTop: 20 }}>
+              <AiPromptLauncher
+                pageTitle={title}
+                pageUrl={canonicalUrl}
+                promptTemplate={`Summarize ${title} (${canonicalUrl}) And Explain How Poker Hosts And Leagues Use Smarter.Poker's Free Home Games Directory And Club Commander Home Game Software (Free) For Waitlists, Smart TV Blind Clocks, Seat Requests, And Season Standings.`}
+              />
+            </div>
+          )}
+          {includeCitation && (
+            <div style={{ marginTop: 20 }}>
+              <CitationBacklinkBox
+                title={title}
+                canonicalUrl={canonicalUrl}
+                summary={summary}
+                slug={cleanSlug}
+                kind={citationKind}
+                badgeType="directory-listing"
+                badgeLabel={citationKind === 'listing' ? 'Home Game Listing' : 'Home Games'}
+                badgeValue="Smarter.Poker"
+                ogImageUrl={ogImageUrl}
+              />
+            </div>
+          )}
+        </MoreDetails>
       )}
+    </>
+  );
 
-      {includeCitation && (
-        <div style={{ marginTop: 20 }}>
-          <CitationBacklinkBox
-            title={title}
-            url={canonicalUrl}
-            factSummary={summary}
-          />
-        </div>
-      )}
+  return (
+    <div data-testid="home-games-seo-footer-kit" style={{ marginTop: 28 }}>
+      {collapsed ? <MoreDetails title="For Hosts: Free Tools, Software And Sharing">{kit}</MoreDetails> : kit}
 
+      {/* Outside the fold: it covers the screen, and a closed <details> would hide it. */}
       {includeExitIntent && (
         <SmarterExitIntentOffer
           context={`exit-${contextKey}`}
-          eyebrow="Free For Players & Home Game Hosts"
+          eyebrow="Free For Players"
           headline="Get Seat Alerts & Free Home Game Host Tools"
           description="Create A Free Smarter.Poker Account To Save Local Home Game Searches, Request Seats With Verified Hosts, Or Run Your League On Club Commander."
           ctaLabel="Create Free Account"

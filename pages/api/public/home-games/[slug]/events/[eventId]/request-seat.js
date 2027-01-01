@@ -44,6 +44,7 @@ import { sendDirectMessageBetweenUsers } from '../../../../../../../src/lib/home
 import { getUserScopedClient, mapRpcError } from '../../../../../../../src/lib/home-games/rpcBridge';
 import { homeGameSeatNotificationId } from '../../../../../../../src/lib/home-games/seatNotificationId.mjs';
 import { reportApiError } from '../../../../../../../src/lib/apiErrorHandler';
+import { playersBlocked } from '../../../../../../../src/lib/home-games/playerBlocks.server.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -144,6 +145,12 @@ export default async function handler(req, res) {
       // because the social_page→group link invariant is enforced by
       // ck_home_group_link_is_home_game, but if it does, fail clean.
       return res.status(404).json({ success: false, error: 'Home Game Not Found' });
+    }
+
+    // 4c. A block between the player and the group's owner or this night's host,
+    // in either direction, refuses the request before anything is written or sent.
+    if (await playersBlocked(supabase, user.id, [group.owner_id, event.host_id])) {
+      return res.status(403).json({ success: false, error: 'This Home Game Is Not Accepting Your Seat Request' });
     }
 
     // 5. Sanitize body

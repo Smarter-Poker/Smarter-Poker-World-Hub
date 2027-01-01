@@ -96,12 +96,12 @@ const VERIFY_LINE = 'Verify Your Email Or Phone To Unlock The $1 First Month';
 /** Plate props for one of the three monthly price answers. */
 export function vipIntroPlateProps(state) {
   if (state === 'intro') {
-    return { amount: '$1', unit: 'First Month', note: 'Then $20/Month. Cancel Anytime.', tag: 'New Member Offer', uniform: true };
+    return { amount: '$1', unit: 'First Month', note: 'Then $20/Month. Cancel Anytime After The First 10 Days Of Activation.', tag: 'New Member Offer', uniform: true };
   }
   if (state === 'verify') {
-    return { amount: '$20', unit: '/Month', note: 'Cancel Anytime.', verify: VERIFY_LINE };
+    return { amount: '$20', unit: '/Month', note: 'Cancel Anytime After The First 10 Days Of Activation.', verify: VERIFY_LINE };
   }
-  return { amount: '$20', unit: '/Month', note: 'Cancel Anytime.' };
+  return { amount: '$20', unit: '/Month', note: 'Cancel Anytime After The First 10 Days Of Activation.' };
 }
 
 /** The monthly price this account will pay, read from the status route. */
@@ -156,7 +156,7 @@ export function VipMonthlyCta({ accountId = null, enabled = true, onNavigate, cl
       className={className}
       data-vip-upgrade="monthly"
       data-vip-intro-state={state}
-      sub={state === 'intro' ? 'Then $20/Month. Cancel Anytime.' : 'Cancel Anytime.'}
+      sub={state === 'intro' ? 'Then $20/Month. Cancel Anytime After The First 10 Days Of Activation.' : 'Cancel Anytime After The First 10 Days Of Activation.'}
     >
       {copy.cta}
     </VipCta>

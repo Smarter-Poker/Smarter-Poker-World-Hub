@@ -64,6 +64,8 @@ from scraper_data_truth import (
 
 import os as _bh_os, sys as _bh_sys
 _bh_sys.path.insert(0, _bh_os.path.dirname(_bh_os.path.abspath(__file__)))
+import pnm_club_calendars
+import pnm_website_check
 # Browser self-heal — launchd runs this daemon directly, so shell-level healing
 # in the launchers never fires. See scripts/browser_heal.py for the 2026-07-26
 # incident where a missing chromium revision kept this daemon down for days.
@@ -202,6 +204,8 @@ def _admitted_schedule_venue_type(venue: dict) -> bool:
         return lions_host(venue)
     if venue.get("id") in OHIO_ROOMS:
         return ohio_room(venue)
+    if pnm_club_calendars.club_for(venue):
+        return True
     if vtype == "charity" and _venue_has_pokeratlas_room_url(venue):
         return True
     return vtype not in SKIP_TYPES
@@ -1222,7 +1226,7 @@ def make_rec(venue_name:str, venue_id, batch_id:str, day:str, event_date,
         "level_duration_minutes": int(level_duration_minutes) if level_duration_minutes else None,
         "number_of_levels": int(n_levels) if n_levels else None,
         "rebuy_addon": str(rebuy_addon)[:200] if rebuy_addon else None,
-        "late_registration": str(late_reg)[:200] if late_reg else None,
+        "late_registration": clean_late_registration(late_reg),
         "max_entries": int(max_entries) if max_entries else None,
         "min_players_to_run": int(min_players) if min_players else None,
         "bounty_amount": int(bounty) if bounty else None,
@@ -1425,25 +1429,8 @@ def sb_upsert(table: str, records: list) -> int:
 
 def sb_patch_venue(vid: int, patch: dict) -> bool:
     """PATCH poker_venues. Returns True only when the write was accepted."""
-    global WRITE_FAILURES
-    try:
-        req = urllib.request.Request(
-            f"{SUPABASE_URL}/rest/v1/poker_venues?id=eq.{vid}",
-            data=json.dumps(patch).encode(), method="PATCH", headers=SB_HDRS
-        )
-        with urllib.request.urlopen(req, timeout=20) as r:
-            if r.status in (200, 201, 204): return True
-            WRITE_FAILURES += 1
-            log(f"  [VENUE PATCH ERR] venue {vid} HTTP {r.status}")
-            return False
-    except urllib.error.HTTPError as e:
-        WRITE_FAILURES += 1
-        log(f"  [VENUE PATCH ERR] venue {vid} HTTP {e.code}: {e.read().decode('utf-8','ignore')[:200]}")
-        return False
-    except Exception as e:
-        WRITE_FAILURES += 1
-        log(f"  [VENUE PATCH ERR] venue {vid}: {str(e)[:120]}")
-        return False
+    return sb_patch_rows("poker_venues", f"?id=eq.{vid}", patch)
+
 
 def sb_patch_rows(table: str, filter_params: str, patch: dict) -> bool:
     """PATCH arbitrary rows, retrying transient database/transport failures.
@@ -1896,16 +1883,24 @@ def generic_event_date_is_current_or_future(event_date: str, tz_name: str | None
     return parsed >= local_today(tz_name)
 
 
-def pdf_source_has_historical_archive_year(source_url: str) -> bool:
-    """Identify an explicit past-year directory in a PDF source path."""
+WRITTEN_YEAR_RE = re.compile(r"\b20\d{2}\b|\b\d{1,2}/\d{1,2}/\d{2}\b")
+
+
+def pdf_source_has_historical_archive_year(source_url: str, today=None) -> bool:
+    """Identify an upload directory of an earlier year, such as /2019/01/.
+
+    A file uploaded within the last 120 days is not an archive: on January 1 a
+    December upload is the new year's schedule, not last year's.
+    """
     try:
         path = urllib.parse.urlsplit(str(source_url or "")).path
     except ValueError:
         return False
-    current_year = datetime.now(timezone.utc).year
+    today = today or datetime.now(timezone.utc).date()
+    recent = today - timedelta(days=120)
     return any(
-        int(year) < current_year
-        for year in re.findall(r"/(20\d{2})(?=/|$)", path)
+        int(year) < today.year and (int(year), int(month or 12)) < (recent.year, recent.month)
+        for year, month in re.findall(r"/(20\d{2})(?:/(0[1-9]|1[0-2]))?(?=/|$)", path)
     )
 
 
@@ -1953,13 +1948,14 @@ def extract_html(html:str, venue_name:str, vid, batch_id:str, source_url:str, sr
             # event into a Daily schedule. Recurrence must be source evidence.
             return
         if (
-            not ed
+            not (ed and WRITTEN_YEAR_RE.search(txt))
             and str(src_type or "").lower().startswith("pdf")
             and pdf_source_has_historical_archive_year(source_url)
         ):
-            # An old upload directory cannot authorize a current recurrence.
-            # A current/future exact date in the PDF remains authoritative even
-            # when a venue replaces a file at a stable historical URL.
+            # An old upload directory cannot authorize a current recurrence, nor
+            # lend this year to a date that does not state one: on 2027-01-01 a
+            # 2019 flyer's "Feb 21" became an event of February 2027. A date with
+            # its own year stays authoritative even at a stable historical URL.
             return
         stack = None
         sm = re.search(r"(?:stack|chips)[:\s]*([0-9,]+)",txt,re.I)
@@ -2877,6 +2873,7 @@ def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
                 if not rec:
                     continue
                 rec["flags"] = list(rec.get("flags") or []) + ["pa_calendar"]
+                rec["best_scrape_url"] = urllib.parse.urljoin("https://www.pokeratlas.com", href)
                 if buyin == 0:
                     rec["flags"].append("pa_verified_freeroll")
                 if info["is_series"]:
@@ -3200,6 +3197,21 @@ PA_HOUR_CLOCK = r"(1[0-2]|[1-9]):([0-5]\d)(am|pm)"
 PA_HOUR_SPAN = re.compile(PA_HOUR_CLOCK + r" - " + PA_HOUR_CLOCK)
 
 
+CLOSED_ROOM_HOURS = "Listed as temporarily closed (call before you go)"
+
+
+def pokeratlas_marks_room_closed(html: str) -> bool:
+    """True when PokerAtlas marks this one room closed, in both places it does.
+
+    Katy Poker stayed listed as open for seven weeks after a raid, and WinStar
+    read "24/7" while its room was shut, because this notice was on the page the
+    collector reads every day and nothing looked at it (2026-12-31).
+    """
+    return (html.count('<div class="venue-header temporarily-closed">') == 1
+            and len(re.findall(r'<dt class="hours">Hours:</dt>\s*<dd>\s*<a href="#" id="venue-open-hours-\d+">'
+                               r'\s*Temporarily Closed\b', html)) == 1)
+
+
 def pokeratlas_room_hours(html: str) -> dict:
     """Read only the linked, room-local seven-day definition list. Fail closed on drift."""
     headers = re.findall(r'<dl class="tables-hours-age">(.{1,2500}?)</dl>', html, re.S)
@@ -3209,6 +3221,9 @@ def pokeratlas_room_hours(html: str) -> dict:
                        headers[0])
     if len(links) != 1:
         return {}
+    if pokeratlas_marks_room_closed(html):
+        return {"days": {}, "basis": "venue_local", "room_key": links[0],
+                "closed": True, "hours": CLOSED_ROOM_HOURS}
     token = f'<dl class="venue-open-hours-popper-{links[0]} venue-hours">'
     if html.count(token) != 1:
         return {}
@@ -3337,12 +3352,21 @@ def persist_verified_room_hours(results: list, batch_id: str):
         hours = proof.get("hours")
         vid = result.get("vid")
         slug = proof.get("slug")
-        if not hours or not isinstance(vid, int) or vid <= 0 or not re.fullmatch(r"[a-z0-9-]+", slug or ""):
-            continue
         old = result.get("original_room_hours", {"hours": None})
-        if hours == old.get("hours") or len(proof.get("days") or {}) != 7:
+        closed = proof.get("closed") is True
+        # PokerAtlas no longer marks the room closed. Our own notice goes even
+        # when the new hours are incomplete; blank hours are true, "closed" is not.
+        reopened = bool(proof.get("room_key")) and not closed and old.get("hours") == CLOSED_ROOM_HOURS
+        if not (hours or reopened) or not isinstance(vid, int) or vid <= 0 or not re.fullmatch(r"[a-z0-9-]+", slug or ""):
             continue
-        if not missing_room_hours(old) and not same_hours_publisher(vid, old, proof):
+        if hours == old.get("hours") or (not closed and not reopened and len(proof.get("days") or {}) != 7):
+            continue
+        # A closure notice replaces any opening hours, whoever wrote them, but
+        # never a person's own note that already says the room is closed.
+        if closed and re.search(r"clos(?:ed|ure)|call before", str(old.get("hours") or ""), re.I) \
+                and not re.search(r"\d\s*(?:am|pm)", str(old.get("hours") or ""), re.I):
+            continue
+        if not closed and not reopened and not missing_room_hours(old) and not same_hours_publisher(vid, old, proof):
             log(f"  [ROOM HOURS] venue {vid}: differing source; keeping independent listing")
             continue
         patch = {"hours": hours}
@@ -3364,7 +3388,7 @@ def persist_verified_room_hours(results: list, batch_id: str):
                 for key in ("hours", "hours_weekday", "hours_weekend")
             })
             params = (f"?select=id,{','.join(patch)}&id=eq.{vid}&pokeratlas_slug=eq.{slug}&{guards}"
-                      "&venue_type=in.(casino,poker_club,poker_room)&is_active=eq.true"
+                      "&venue_type=in.(casino,poker_club,poker_room,charity)&is_active=eq.true"
                       "&is_suppressed=eq.false&canonical_venue_id=is.null&retired_at=is.null"
                       "&is_claimed=eq.false&commander_enabled=eq.false&is_sandbox=eq.false")
             req = urllib.request.Request(
@@ -3385,6 +3409,44 @@ def persist_verified_room_hours(results: list, batch_id: str):
         except Exception as exc:
             WRITE_FAILURES += 1
             log(f"  [ROOM HOURS ERR] venue {vid}: {type(exc).__name__}")
+
+
+def persist_room_slugs(results: list) -> int:
+    """Correct a saved PokerAtlas name that is not the name of the room's own page.
+
+    Ten rooms kept a name guessed from their title. Hours and closures are only
+    saved when the two agree, so Momo's stayed listed as open while its page,
+    read every night, said Temporarily Closed (2026-12-31). The page has already
+    passed the room identity check here.
+    """
+    global WRITE_FAILURES
+    saved = 0
+    for result in results:
+        vid, pair = result.get("vid"), result.get("room_slug")
+        if not pair or not isinstance(vid, int) or vid <= 0:
+            continue
+        old, slug = pair
+        guard = "is.null" if old is None else "eq." + urllib.parse.quote(str(old), safe="")
+        record = {"venue_id": vid, "confidence": 1,
+                  "reason": "pokeratlas_slug corrected to the room's own PokerAtlas page, which passed the room identity check.",
+                  "source_url": f"https://www.pokeratlas.com/poker-room/{slug}",
+                  "before_record": {"pokeratlas_slug": old}, "after_record": {"pokeratlas_slug": slug}}
+        try:
+            # The name first: a refused or lost correction leaves no history row.
+            for method, path, body in (
+                    ("PATCH", f"poker_venues?select=id&id=eq.{vid}&pokeratlas_slug={guard}", {"pokeratlas_slug": slug}),
+                    ("POST", "venue_directory_enrichment_log?select=venue_id", record)):
+                with urllib.request.urlopen(urllib.request.Request(
+                        f"{SUPABASE_URL}/rest/v1/{path}", data=json.dumps(body).encode(), method=method,
+                        headers={**SB_HDRS, "Prefer": "return=representation"}), timeout=20) as response:
+                    if not json.loads(response.read() or b"[]"):
+                        raise ValueError("no row confirmed")
+            saved += 1
+            log(f"  [ROOM NAME] venue {vid}: {old} -> {slug}")
+        except Exception as exc:
+            WRITE_FAILURES += 1
+            log(f"  [ROOM NAME ERR] venue {vid}: {type(exc).__name__}")
+    return saved
 
 
 def pokeratlas_room_slug(url: str) -> str:
@@ -4122,7 +4184,8 @@ def match_global(venue_name:str, gmap:dict, state:str="",
 # A rotating organizer is not a location. These directory rows identify one
 # physical address apiece. No directory-wide or guessed fallback can prove it.
 ROTATING_IL = {
-    2803: ("windy-city-poker-country-club-hills", "4201 w 167th st country club hills il"),
+    # Moved from Country Club Hills to Lincoln Oaks Golf Course, December 2026.
+    2803: ("windy-city-poker-crete", "395 e richton rd crete il"),
     3479: ("ccg-poker-willowbrook", "7800 kingery hwy willowbrook il"),
     3480: ("chicagoland-poker-schaumburg", "700 national pkwy schaumburg il"),
 }
@@ -4450,9 +4513,9 @@ def windy_event_row(venue,batch_id,html,url,today,session=None):
 
 
 def pa_windy_occurrences(venue,batch_id,session,today):
-    # The organizer's calendar may currently be in Crete. It can supply
+    # The organizer's former-town page can still hold its calendar. It supplies
     # candidate links only. No cross-room redirect is accepted as evidence.
-    for slug in (venue["pokeratlas_slug"],"windy-city-poker-crete"):
+    for slug in (venue["pokeratlas_slug"],"windy-city-poker-country-club-hills"):
         url = f"https://www.pokeratlas.com/poker-room/{slug}/tournaments"
         html = exact_event_page(session,url,page_action=pa_calendar_page_action)
         if not html or not pokeratlas_schedule_response_identity(url,html,session.last_fetch_final_url)[0]:
@@ -5200,6 +5263,44 @@ def petes_dated_events(venue, session, batch_id):
 
 
 
+def club_document(url: str) -> str:
+    """One of the addresses written in pnm_club_calendars, read as published."""
+    class Direct(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+    request = urllib.request.Request(url, headers={"User-Agent":"PokerNearMe/1.0 (+https://smarter.poker)"})
+    with urllib.request.build_opener(Direct).open(request, timeout=15) as reply:
+        body = reply.read(4000001)
+        if reply.status == 200 and reply.url == url and len(body) <= 4000000:
+            return body.decode("utf-8", errors="replace")
+    return ""
+
+
+def club_schedule(venue, batch_id):
+    """Dated rows from the club's own calendar: (rows, url, complete, lists_none)."""
+    club = pnm_club_calendars.club_for(venue)
+    today = local_today(club["zone"])
+    urls = pnm_club_calendars.feed_urls(club, today)
+    bodies = [club_document(url) for url in urls]
+    events, complete, lists_none = pnm_club_calendars.read_club(club, bodies, today)
+    digest = sha256h("\n".join(bodies).encode())
+    records = {}
+    for event in events:
+        title = event["title"]
+        game = game_from(title) if re.search(r"\b(PLO|Omaha|NLHE?|Hold.?em|Stud|Razz|Mixed)\b",title,re.I) else None
+        row = make_rec(venue["name"],venue["id"],batch_id,weekday_label(event["day"]),event["day"].isoformat(),
+                       canonical_start_time(event["clock"]),event["buy_in"],game,fmt_from(title),
+                       event.get("guaranteed"),title,urls[0],"website",digest,
+                       starting_stack=event.get("starting_stack"),
+                       level_duration_minutes=event.get("level_duration_minutes"),
+                       late_reg=event.get("late_reg"),state=venue.get("state") or "",
+                       buyin_labelled=True,quality="scraped_verified")
+        if row:
+            records[dedup_key(row)] = row
+    # A row we refused ourselves is a tournament the club still lists.
+    return list(records.values()), urls[0], complete and len(records) == len(events), lists_none
+
+
 def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                  name_states:dict[str, set[str]] | None=None) -> dict:
     """
@@ -5271,6 +5372,29 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                                   "timestamp":datetime.now(timezone.utc).isoformat()})
         return result
 
+    if pnm_club_calendars.club_for(venue):
+        # The club's own calendar is the authority. Guessing PokerAtlas slugs
+        # for a club that is not there cost eight fetches and logged a failure.
+        try:
+            rows, url, complete, lists_none = club_schedule(venue,batch_id)
+            if rows and anti_hallucination_ok(rows):
+                add(rows,"website",url)
+                if complete:
+                    result["complete_sources"].append("website")
+            elif lists_none:
+                mark_valid_empty("website",url)
+                result["complete_sources"].append("website")
+            else:
+                note_probe_outcome(session,"club_calendar_no_dated_event")
+        except Exception as exc:
+            note_source_error(session,"club_calendar_unavailable")
+            log(f"      [CLUB CALENDAR] venue {vid}: {type(exc).__name__}")
+        result["scrape_status"] = venue.get("scrape_status")
+        result["read_causes"] = venue_read_causes(session,causes_before,probes_before)
+        save_evidence(name,state,{**result,"scrape_batch_id":batch_id,
+                                  "timestamp":datetime.now(timezone.utc).isoformat()})
+        return result
+
     # ── Source 1: PokerAtlas ─────────────────────────────────────────────────
     for pa_url, configured in pokeratlas_candidate_urls(venue):
         try:
@@ -5323,9 +5447,11 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 continue
             room_hours = {}
             slug = pokeratlas_room_slug(final_url)
+            if configured and slug != "unknown" and slug != venue.get("pokeratlas_slug"):
+                result["room_slug"] = (venue.get("pokeratlas_slug"), slug)
             if (configured and slug == venue.get("pokeratlas_slug")
-                    and venue.get("venue_type") in ("casino", "poker_club", "poker_room")
-                    and (missing_room_hours(venue) or (venue.get("hours")
+                    and venue.get("venue_type") in ("casino", "poker_club", "poker_room", "charity")
+                    and (pokeratlas_marks_room_closed(html) or missing_room_hours(venue) or (venue.get("hours")
                          and venue.get("hours_weekday") is None and venue.get("hours_weekend") is None))
                     and not any(venue.get(k) for k in ("is_claimed", "commander_enabled", "is_sandbox"))):
                 room_hours = pokeratlas_room_hours(html)
@@ -5747,6 +5873,7 @@ def flush_chunk(chunk_results: list, batch_id: str) -> dict:
     # Source-confirmed empty schedules are persisted before (and independently
     # of) the row upsert. See persist_confirmed_empty_schedules.
     persist_verified_room_hours(chunk_results, batch_id)
+    persist_room_slugs(chunk_results)
     persist_room_checks(chunk_results, batch_id)
     persist_schedule_windows(chunk_results, batch_id)
     confirmed_empty = persist_confirmed_empty_schedules(chunk_results, batch_id)
@@ -6456,545 +6583,228 @@ class DaemonSessionManager:
                 self._session_dead = True
             return ''
 
-# ── PokerAtlas Detail Page Enrichment Parser ─────────────────────────────────
+# ── Late registration, from each event's own PokerAtlas page ─────────────────
+#
+# Until 2026-12-30 this pass collected nothing: 0 records on the December 29
+# run after 3.5 hours and 244 rooms. The calendar reader saved the ROOM's page
+# as every event's link, so a detail page had to be matched back to a row by
+# name, date and price, and none ever matched. Each calendar entry carries its
+# event's own link (…?topid=<event>-<date>); that link is now saved with the
+# row and is the only identity this pass uses.
+#
+# Starting stacks and blind levels are not read here: PokerAtlas shows them
+# only to its signed-in members.
+PA_DETAIL_BUDGET_S = 3 * 60 * 60
+PA_DETAIL_REFRESH_DAYS = 7
+_PA_DETAIL_LINK_RE = re.compile(
+    r"^https://www\.pokeratlas\.com(?P<path>/poker-tournament/[a-z0-9%._~-]+)"
+    r"\?topid=(?P<event>[1-9]\d*)(?:-(?P<rest>[\d-]+))?$", re.I)
 
-def extract_pa_detail_rich(html: str) -> dict:
+
+def clean_late_registration(value) -> str | None:
+    """'Until 12:10 PM' or 'Until Level 8', or None. Never a loose fragment.
+
+    A wider pattern once stored "ISTRATION" and "is available through the".
     """
-    Extract rich fields from a PokerAtlas tournament DETAIL page.
-    Returns a dict of enrichment fields to patch onto existing records.
-    """
-    enrichment = {}
-
-    # ── Late Registration ────────────────────────────────────────────────
-    late = re.search(r'Late\s*Reg(?:istration)?[:\s]*(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)', html, re.I)
-    if late:
-        enrichment["late_registration"] = f"Until {late.group(1).strip()}"
-    else:
-        late_lvl = re.search(r'Late\s*Reg(?:istration)?[:\s]*((?:Through|End\s+of|Until|Start\s+of)\s+Level\s+\d+)', html, re.I)
-        if late_lvl:
-            enrichment["late_registration"] = late_lvl.group(1).strip()
-
-    # ── Blind Level Structure Table ──────────────────────────────────────
-    # Rows like: <tr><td>Level N</td><td>20</td><td>100</td><td>200</td><td>200</td></tr>
-    table_rows = re.findall(r'<tr[^>]*>(.*?)</tr>', html, re.DOTALL | re.I)
-    level_rows = []
-    for row in table_rows:
-        cells = re.findall(r'<td[^>]*>(.*?)</td>', row, re.DOTALL | re.I)
-        clean = [re.sub(r'<[^>]+>', '', c).strip() for c in cells]
-        if any('Level' in c for c in clean) and len(clean) >= 3:
-            level_rows.append(clean)
-
-    if level_rows:
-        enrichment["number_of_levels"] = len(level_rows)
-        # Level duration is the second column (minutes)
-        durations = []
-        for lr in level_rows:
-            if len(lr) >= 2:
-                try:
-                    d = int(re.sub(r'[^0-9]', '', lr[1]))
-                    if 5 <= d <= 120:
-                        durations.append(d)
-                except:
-                    pass
-        if durations:
-            enrichment["level_duration_minutes"] = max(set(durations), key=durations.count)
-    if "level_duration_minutes" not in enrichment:
-        lvl_txt = re.search(r'(?:(\d{1,2})\s*-?\s*min(?:ute)?s?\s*(?:blind\s*)?levels?|levels?[:\s]+(\d{1,2})\s*min)', html, re.I)
-        if lvl_txt:
-            try:
-                d = int(lvl_txt.group(1) or lvl_txt.group(2))
-                if 5 <= d <= 120:
-                    enrichment["level_duration_minutes"] = d
-            except Exception:
-                pass
-
-    # ── Starting Stack / Chips ───────────────────────────────────────────
-    # Look for patterns like "Starting Chips: 20,000", "25K starting stack", or "20000 chips"
-    stack = re.search(r'(?:starting\s*(?:stack|chips)|initial\s*chips)[:\s]*([0-9,]+(?:\.\d+)?)\s*([kK])?', html, re.I)
-    if not stack:
-        stack = re.search(r'\b(\d{1,3}(?:\.\d+)?)\s*([kK])\s*(?:starting\s*)?chips\b', html, re.I)
-    if stack:
-        try:
-            raw_num = float(stack.group(1).replace(',', ''))
-            val = int(round(raw_num * 1000)) if stack.group(2) else int(round(raw_num))
-            if 1000 <= val <= 500000:
-                enrichment["starting_stack"] = val
-        except Exception:
-            pass
-    # Also check chips container on PA detail pages
-    if "starting_stack" not in enrichment:
-        chips_vals = re.findall(r'class="[^"]*chip[^"]*"[^>]*>\s*([0-9,]+)', html, re.I)
-        if chips_vals:
-            try:
-                v = int(chips_vals[0].replace(',', ''))
-                if 1000 <= v <= 500000:
-                    enrichment["starting_stack"] = v
-            except:
-                pass
-
-    # ── Guaranteed Prize ─────────────────────────────────────────────────
-    gtd_val = extract_guaranteed_amount(html)
-    if gtd_val is not None:
-        enrichment["guaranteed"] = gtd_val
-
-    # ── Bounty Amount ────────────────────────────────────────────────────
-    bounty = re.search(r'(?:bounty|bounties)[:\s]*\$\s*([0-9,]+)', html, re.I)
-    if bounty:
-        try:
-            enrichment["bounty_amount"] = int(bounty.group(1).replace(',', ''))
-        except:
-            pass
-
-    # ── Rebuy / Addon ────────────────────────────────────────────────────
-    rebuy = re.search(r'(?:re-?buy|add-?on)[:\s]*\$?\s*([^\n<]{3,60})', html, re.I)
-    if rebuy:
-        enrichment["rebuy_addon"] = rebuy.group(1).strip()[:200]
-
-    # ── Max Entries / Field Cap ──────────────────────────────────────────
-    maxe = re.search(r'(?:max\s*entr|field\s*cap|max\s*player|cap)[:\s]*(\d+)', html, re.I)
-    if maxe:
-        try:
-            v = int(maxe.group(1))
-            if 10 <= v <= 10000:
-                enrichment["max_entries"] = v
-        except:
-            pass
-
-    # ── Payout Table ─────────────────────────────────────────────────────
-    payout_rows = re.findall(r'(\d+)\w{0,2}\s+\$([0-9,]+)', html)
-    if payout_rows and len(payout_rows) >= 2:
-        payouts = [f"{p[0]}: ${p[1]}" for p in payout_rows[:10]]
-        enrichment["payout_levels"] = "; ".join(payouts)
-
-    # ── Structure Sheet URL (PDF) ────────────────────────────────────────
-    pdf_links = re.findall(r'href="([^"]+\.pdf[^"]*)"', html, re.I)
-    struct_pdfs = [u for u in pdf_links if any(kw in u.lower() for kw in ['structure', 'blind', 'tournament', 'schedule'])]
-    if struct_pdfs:
-        url = struct_pdfs[0]
-        if url.startswith('/'): url = 'https://www.pokeratlas.com' + url
-        enrichment["structure_sheet_url"] = url
-
-    # ── Format inference from title/name ─────────────────────────────────
-    full_text = re.sub(r'<[^>]+>', ' ', html[:5000])
-    fmt = fmt_from(full_text)
-    if fmt:
-        enrichment["format"] = fmt
-
-    return enrichment
+    text = re.sub(r"\s+", " ", html_lib.unescape(html_lib.unescape(str(value or "")))).strip()
+    text = re.sub(r"^(?:late\s*reg(?:istration)?\s*:?\s*)", "", text, flags=re.I)
+    text = re.sub(r"^(?:until|through|thru|closes(?:\s+at)?)\s*:?\s*", "", text, flags=re.I).strip()
+    clock = re.fullmatch(r"(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])\.?\s*m\.?", text, re.I)
+    if clock:
+        return f"Until {int(clock.group(1))}:{clock.group(2) or '00'} {clock.group(3).upper()}M"
+    level = re.fullmatch(r"(?:(end|start)\s+of\s+)?level\s+(\d{1,2})", text, re.I)
+    if level and 1 <= int(level.group(2)) <= 40:
+        edge = f"The {level.group(1).title()} Of " if level.group(1) else ""
+        return f"Until {edge}Level {int(level.group(2))}"
+    return None
 
 
-def _url_identity(url: str) -> tuple[str, str]:
-    """Normalize a URL to host/path for exact source identity comparisons."""
-    try:
-        parsed = urllib.parse.urlsplit(str(url or ""))
-        host = (parsed.hostname or "").lower()
-        if host.startswith("www."):
-            host = host[4:]
-        return host, parsed.path.rstrip("/").lower()
-    except (TypeError, ValueError):
-        return "", ""
-
-
-def select_record_for_pa_detail(detail_html: str, detail_url: str,
-                                records: list[dict]) -> dict | None:
-    """Bind one PokerAtlas detail page to one exact tournament record.
-
-    Venue-wide enrichment is prohibited: a stack or late-registration value on
-    one event page cannot be fanned out to every tournament at that room. The
-    detail URL must retain its PokerAtlas event route, and either an existing
-    record owns that exact URL or date, buy-in, and source-owned event name all
-    identify one unique row.
-    """
-    detail_identity = _url_identity(detail_url)
-    if (detail_identity[0] != "pokeratlas.com"
-            or not detail_identity[1].startswith("/poker-tournament/")):
+def _clock_minutes(value) -> int | None:
+    m = re.fullmatch(r"\s*(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([AP])\.?\s*M\.?\s*", str(value or ""), re.I)
+    if not m:
         return None
+    return (int(m.group(1)) % 12 + (12 if m.group(3).upper() == "P" else 0)) * 60 + int(m.group(2) or 0)
 
-    page = str(detail_html or "")
-    canonical = ""
-    for tag in re.findall(r"<link\b[^>]*>", page, re.I):
-        attrs = {
-            key.lower(): value
-            for key, _quote, value in re.findall(
-                r"([:\w-]+)\s*=\s*(['\"])(.*?)\2", tag, re.I | re.DOTALL,
-            )
-        }
-        if "canonical" in attrs.get("rel", "").lower():
-            canonical = urllib.parse.urljoin(detail_url, attrs.get("href", ""))
-            break
-    if canonical and _url_identity(canonical) != detail_identity:
+
+def pa_detail_event_key(url) -> tuple[str, str] | None:
+    """(path, event id) for a PokerAtlas event link. Every date of one weekly
+    event shares both; two events never do."""
+    m = _PA_DETAIL_LINK_RE.fullmatch(html_lib.unescape(str(url or "")))
+    return (m.group("path").lower(), m.group("event")) if m else None
+
+
+def read_pa_event_page(page: str, url: str) -> dict | None:
+    """What one event page says about itself, or None when it is another page.
+
+    The page must name the requested event in its own breadcrumb and print a
+    start time and a buy-in. ``late_registration`` is None when the page is the
+    right one and simply states no cut-off.
+    """
+    wanted = pa_detail_event_key(url)
+    text = str(page or "")
+    crumb = next((_pa_attr(tag, "href") for tag in re.findall(r"<a\b([^>]*)>", text, re.I)
+                  if re.search(r"\bcurrent\b", _pa_attr(tag, "class"))
+                  and "/poker-tournament/" in _pa_attr(tag, "href")), "")
+    if not wanted or pa_detail_event_key(urllib.parse.urljoin(url, crumb)) != wanted:
         return None
-
-    labels = []
-    for tag_name in ("title", "h1", "h2"):
-        labels.extend(
-            re.sub(r"<[^>]+>", " ", match.group(1))
-            for match in re.finditer(
-                rf"<{tag_name}[^>]*>(.*?)</{tag_name}>",
-                page, re.I | re.DOTALL,
-            )
-        )
-    source_label = re.sub(
-        r"\s+", " ", html_lib.unescape(" ".join(labels)),
-    ).strip()
-    visible = re.sub(r"\s+", " ", html_lib.unescape(
-        re.sub(r"<[^>]+>", " ", page),
-    )).strip()
-    buy_in, _guaranteed = extract_buyin_from_block(visible)
-    event_date = parse_date(source_label + " " + visible[:5000])
-    time_match = TIME_RE.search(source_label + " " + visible[:5000])
-    start_time = normalize_time(time_match.group(1)) if time_match else ""
-
-    def name_matches(record: dict) -> bool:
-        expected = _name_tokens(str(record.get("tournament_name") or ""))
-        observed = _name_tokens(source_label)
-        if not expected or not observed:
-            return False
-        needed = 1 if len(expected) == 1 else max(
-            2, (len(expected) * 3 + 3) // 4,
-        )
-        return len(expected & observed) >= needed
-
-    matches = []
-    for record in records or []:
-        record_urls = {
-            _url_identity(record.get(field) or "")
-            for field in ("source_url", "best_scrape_url")
-            if record.get(field)
-        }
-        exact_url = detail_identity in record_urls
-        content_name = name_matches(record)
-        content_buyin = bool(
-            buy_in is not None and record.get("buy_in") is not None
-            and int(record.get("buy_in")) == int(buy_in)
-        )
-        content_date = bool(
-            event_date and str(record.get("event_date") or "")[:10] == event_date
-        )
-        record_time = normalize_time(str(record.get("start_time") or ""))
-        time_conflict = bool(start_time and record_time and start_time != record_time)
-        if time_conflict:
-            continue
-        if exact_url and (content_name or content_buyin or content_date):
-            matches.append(record)
-        elif content_name and content_buyin and content_date:
-            matches.append(record)
-    return matches[0] if len(matches) == 1 else None
+    start = re.search(r'<div\s+class="time">\s*<span>\s*([^<]{3,12}?)\s*</span>', text, re.I)
+    price = re.search(r'<span\s+class="buy-in">\s*\$\s*([\d,]+)', text, re.I)
+    if not start or not price or _clock_minutes(start.group(1)) is None:
+        return None
+    late = re.search(r'<div\s+class="late-registration">\s*([^<]{1,80}?)\s*</div>', text, re.I)
+    cutoff = clean_late_registration(late.group(1)) if late else None
+    closes = _clock_minutes((cutoff or "").removeprefix("Until "))
+    # A clock cut-off falls after the start and within twelve hours of it.
+    if closes is not None and not 0 < (closes - _clock_minutes(start.group(1))) % 1440 <= 720:
+        return None
+    return {"start_minutes": _clock_minutes(start.group(1)),
+            "buy_in": int(price.group(1).replace(",", "")),
+            "late_registration": cutoff}
 
 
-def enrich_record_from_pa_detail(record: dict, session, dry_run: bool = False) -> dict:
+def plan_late_registration(rows: list, today: date) -> tuple[list, list]:
+    """Split saved events into (rows to fill from a sibling date, pages to read).
+
+    A date that joins an event whose cut-off is already saved takes it without
+    a request. Every event is read again once a week, so a changed cut-off is
+    corrected rather than kept forever.
     """
-    Given a tournament record, attempt to fetch its PokerAtlas detail page
-    and extract rich fields. Returns dict of fields to patch.
+    events: dict = {}
+    for row in rows or []:
+        key = pa_detail_event_key(row.get("best_scrape_url"))
+        if key and row.get("id") and row.get("event_date"):
+            slot = (*key, _clock_minutes(row.get("start_time")), row.get("buy_in"))
+            events.setdefault(slot, []).append(row)
+    fills, reads = [], []
+    for slot, group in events.items():
+        group.sort(key=lambda r: str(r["event_date"]))
+        known = {r.get("late_registration") for r in group if r.get("late_registration")}
+        due = int(slot[1]) % PA_DETAIL_REFRESH_DAYS == today.toordinal() % PA_DETAIL_REFRESH_DAYS
+        if len(known) == 1 and not due:
+            value = next(iter(known))
+            fills.extend((r["id"], value) for r in group if not r.get("late_registration"))
+        else:
+            reads.append(group)
+    reads.sort(key=lambda g: (any(r.get("late_registration") for r in g), str(g[0]["event_date"])))
+    return fills, reads
+
+
+def run_enrichment_pass(dry_run: bool = False, budget_s: float = PA_DETAIL_BUDGET_S,
+                        venue_ids: list | None = None) -> bool:
+    """Save each event's late registration cut-off from its own page.
+
+    Usage: scripts/tournament-schedule-daemon.py --enrich [--venue-ids 1,2]
     """
-    source_url = record.get("best_scrape_url") or record.get("source_url") or ""
-    if "pokeratlas.com" not in source_url:
-        return {}
-
-    # Convert listing URL to detail URL by finding detail links on the listing page
-    listing_url = source_url
-    try:
-        html = session.fetch_page(listing_url, timeout=20000, wait_until="domcontentloaded")
-        if not html:
-            return {}
-
-        # Find detail links on listing page
-        detail_links = re.findall(r'href="(/poker-tournament/[^"]+)"', html)
-        if not detail_links:
-            return {}
-
-        # Deduplicate and limit
-        seen = set()
-        unique_links = []
-        for dl in detail_links:
-            base = dl.split('?')[0]
-            if base not in seen:
-                seen.add(base)
-                unique_links.append(dl)
-
-        # Fetch up to 3 unique detail pages to extract rich fields
-        all_enrichments = {}
-        for dl in unique_links[:3]:
-            detail_url = f"https://www.pokeratlas.com{dl}"
-            try:
-                dhtml = session.fetch_page(detail_url, timeout=15000, wait_until="domcontentloaded")
-                if dhtml:
-                    enrichment = extract_pa_detail_rich(dhtml)
-                    if enrichment:
-                        # Merge (first non-null wins for each field)
-                        for k, v in enrichment.items():
-                            if k not in all_enrichments:
-                                all_enrichments[k] = v
-                        log(f"        [ENRICH] {detail_url[:80]} → {list(enrichment.keys())}")
-            except Exception as e:
-                log(f"        [ENRICH ERR] {str(e)[:60]}")
-            time.sleep(0.5)
-
-        return all_enrichments
-
-    except Exception as e:
-        log(f"      [ENRICH ERR] {str(e)[:60]}")
-        return {}
-
-
-# ── Enrichment Pass Entry Point ──────────────────────────────────────────────
-
-def run_enrichment_pass(dry_run: bool = False) -> bool:
-    """
-    Enrichment pass: queries DB for venues with low completeness scores,
-    fetches PokerAtlas detail pages for rich field extraction, and patches
-    incomplete records.
-
-    Usage: .venv/bin/python3 scripts/tournament-schedule-daemon.py --enrich
-    """
-    log("=" * 70)
-    log("ENRICHMENT PASS — Targeting venues with scrape_completeness_score < 60")
-    log(f"  PID:      {os.getpid()}")
-    log(f"  DB:       {'DRY RUN' if dry_run else 'LIVE'}")
-    log("=" * 70)
-
-    # ── Step 1: Query incomplete venues from DB ──────────────────────────
-    log("\n[1/5] Querying incomplete venues...")
-    base_params = (
-        "?select=venue_name,venue_id,best_scrape_url,source_url,scrape_fail_count,"
-        "scrape_completeness_score,flags,tournament_name,buy_in,game_type,day_of_week,"
-        "event_date,start_time,format,guaranteed,starting_stack,level_duration_minutes,"
-        "number_of_levels,late_registration,rebuy_addon,max_entries,bounty_amount,"
-        "payout_levels,structure_sheet_url,is_recurring,parent_tournament_id,timezone,"
-        "id,min_players_to_run,registration_opens,online_registration_url,series_name,"
-        "series_event_number,is_special_event,human_verified"
-        "&is_active=eq.true"
-        "&scrape_completeness_score=lt.60"
-        "&human_verified=eq.false"
-        "&order=scrape_completeness_score.asc,id.asc"
-    )
-    incomplete = []
-    enrich_offset = 0
-    MAX_ENRICH_COHORT = 2000
-    while len(incomplete) < MAX_ENRICH_COHORT:
-        page = sb_get_checked("venue_daily_tournaments", f"{base_params}&limit=500&offset={enrich_offset}")
+    started = time.time()
+    log("LATE REGISTRATION PASS - each event's own PokerAtlas page")
+    today = local_today()
+    scope = f"&venue_id=in.({','.join(str(int(v)) for v in venue_ids)})" if venue_ids else ""
+    rows, offset = [], 0
+    while True:
+        page = sb_get_checked(
+            "venue_daily_tournaments",
+            "?select=id,event_date,start_time,buy_in,late_registration,best_scrape_url"
+            f"&is_active=eq.true&human_verified=eq.false&scrape_source=eq.pokeratlas&event_date=gte.{today.isoformat()}"
+            f"&best_scrape_url=like.*%2Fpoker-tournament%2F*{scope}&order=id.asc&limit=1000&offset={offset}")
         if page is None:
-            log("  [ENRICH READ ERR] incomplete-record cohort could not be verified")
             return False
-        if not page:
+        rows.extend(page)
+        if len(page) < 1000:
             break
-        incomplete.extend(page)
-        if len(page) < 500:
-            break
-        enrich_offset += 500
-    incomplete = incomplete[:MAX_ENRICH_COHORT]
-    log(f"  Found {len(incomplete)} records with score < 60")
+        offset += 1000
+    fills, reads = plan_late_registration(rows, today)
+    log(f"  {len(rows)} dated events with their own page: {len(fills)} filled from a sibling date, {len(reads)} pages to read")
 
-    if not incomplete:
-        log("  Nothing to enrich — all records above threshold!")
-        return True
+    failures_before = WRITE_FAILURES
+    saved = 0
 
-    # ── Step 2: Group by venue and log NULL fields ───────────────────────
-    log("\n[2/5] Analyzing NULL fields per venue...")
-    RICH_FIELDS = [
-        "tournament_name", "starting_stack", "level_duration_minutes",
-        "rebuy_addon", "late_registration", "guaranteed", "format",
-        "max_entries", "bounty_amount", "structure_sheet_url",
-        "payout_levels", "timezone"
-    ]
-    BASE_FIELDS = ["buy_in", "game_type", "day_of_week", "start_time", "event_date"]
+    def save(row_id, value) -> None:
+        nonlocal saved
+        if dry_run or sb_patch_exact_row("venue_daily_tournaments", row_id, {"late_registration": value}):
+            saved += 1
 
-    venue_groups = {}
-    for rec in incomplete:
-        vname = rec.get("venue_name", "Unknown")
-        venue_groups.setdefault(vname, []).append(rec)
+    for row_id, value in fills:
+        save(row_id, value)
 
-    for vname, recs in sorted(venue_groups.items()):
-        null_fields = set()
-        for rec in recs:
-            for f in RICH_FIELDS + BASE_FIELDS:
-                if rec.get(f) in (None, "", 0):
-                    null_fields.add(f)
-        log(f"  {vname} ({len(recs)} records): missing {sorted(null_fields)}")
-
-    # ── Step 3: Check for permanently ungettable venues ──────────────────
-    log("\n[3/5] Checking for permanently ungettable venues...")
-    perm_flagged = 0
-    for vname, recs in venue_groups.items():
-        fail_counts = [r.get("scrape_fail_count", 0) for r in recs]
-        max_fails = max(fail_counts) if fail_counts else 0
-        if max_fails >= 5:
-            log(f"  ⛔ {vname}: {max_fails} consecutive failures → flagging permanently_ungettable")
-            perm_flagged += 1
-            if not dry_run:
-                for rec in recs:
-                    flags = rec.get("flags") or []
-                    if "permanently_ungettable" not in flags:
-                        flags.append("permanently_ungettable")
-                        sb_patch_exact_row(
-                            "venue_daily_tournaments", rec.get("id"),
-                            {"flags": flags},
-                        )
-    log(f"  Flagged {perm_flagged} venues as permanently_ungettable")
-
-    # Filter out permanently ungettable for enrichment
-    enrichable = {
-        vname: recs for vname, recs in venue_groups.items()
-        if max(r.get("scrape_fail_count", 0) for r in recs) < 5
-    }
-    log(f"  {len(enrichable)} venues eligible for enrichment")
-
-    if not enrichable:
-        log("  No enrichable venues remaining.")
-        return WRITE_FAILURES == 0
-
-    # ── Step 4: Fetch PA detail pages and enrich ─────────────────────────
-    log("\n[4/5] Launching enrichment scraper (PokerAtlas detail pages)...")
-
-    session_mgr = DaemonSessionManager()
-    if not session_mgr.connect():
-        log("  ❌ Failed to start session")
-        return False
-
-    enriched_count = 0
-    total_fields_filled = 0
-    enrichment_failed = False
-
-    for i, (vname, recs) in enumerate(enrichable.items()):
-        log(f"\n[{i+1}/{len(enrichable)}] Enriching: {vname} ({len(recs)} records)")
-
-        # Get the best scrape URL to use for this venue
-        pa_urls = set()
-        for rec in recs:
-            for field in ("best_scrape_url", "source_url"):
-                url = rec.get(field) or ""
-                if "pokeratlas.com" in url:
-                    pa_urls.add(url)
-
-        if not pa_urls:
-            log(f"  ⚠️ No PokerAtlas URL available — skipping")
-            # Increment fail count
-            if not dry_run:
-                for rec in recs:
-                    new_count = (rec.get("scrape_fail_count") or 0) + 1
-                    sb_patch_exact_row(
-                        "venue_daily_tournaments", rec.get("id"),
-                        {"scrape_fail_count": new_count},
-                    )
-            continue
-
-        if not session_mgr.ensure_connected():
-            log("  [SESSION] Browser session unavailable — aborting enrichment pass")
-            enrichment_failed = True
-            break
-
-        # Fetch the listing page and find detail links
-        listing_url = list(pa_urls)[0]
+    read = matched = stated = 0
+    if reads:
+        session = DaemonSessionManager()
+        if not session.connect():
+            log("  browser session unavailable")
+            return False
         try:
-            list_html = session_mgr.fetch_page(listing_url, timeout=20000, wait_until="domcontentloaded")
-            if not list_html:
-                log(f"  Listing page fetch failed: {listing_url[:80]}")
-                enrichment_failed = True
-                if not dry_run:
-                    for rec in recs:
-                        sb_patch_exact_row(
-                            "venue_daily_tournaments", rec.get("id"),
-                            {"scrape_fail_count": (
-                                rec.get("scrape_fail_count") or 0
-                            ) + 1},
-                        )
-                continue
-
-            # Find unique detail links
-            detail_links = re.findall(r'href="(/poker-tournament/[^"]+)"', list_html)
-            seen_bases = set()
-            unique_details = []
-            for dl in detail_links:
-                base = dl.split('?')[0]
-                if base not in seen_bases:
-                    seen_bases.add(base)
-                    unique_details.append(dl)
-
-            log(f"  Found {len(unique_details)} unique detail links")
-
-            # Each detail page may enrich only the single exact tournament it
-            # identifies. Never merge multiple events into a venue-wide patch.
-            for dl in unique_details[:25]:
-                detail_url = f"https://www.pokeratlas.com{dl}"
-                try:
-                    dhtml = session_mgr.fetch_page(detail_url, timeout=15000, wait_until="domcontentloaded")
-                    if dhtml:
-                        final_detail_url = str(
-                            getattr(session_mgr, "last_fetch_final_url", "") or detail_url
-                        )
-                        matched_rec = select_record_for_pa_detail(
-                            dhtml, final_detail_url, recs,
-                        )
-                        if not matched_rec:
-                            log(
-                                "    Detail page identity did not select one exact "
-                                f"record: {final_detail_url[:80]}"
-                            )
-                            continue
-                        fields = extract_pa_detail_rich(dhtml)
-                        if fields:
-                            family_id = matched_rec.get("parent_tournament_id") or matched_rec.get("id")
-                            target_recs = [matched_rec]
-                            if family_id:
-                                for sib in recs:
-                                    if (
-                                        sib.get("id") != matched_rec.get("id")
-                                        and (
-                                            sib.get("id") == family_id
-                                            or sib.get("parent_tournament_id") == family_id
-                                        )
-                                    ):
-                                        target_recs.append(sib)
-                            for target_rec in target_recs:
-                                patch = {
-                                    key: value for key, value in fields.items()
-                                    if target_rec.get(key) in (None, "", 0)
-                                }
-                                if not patch:
-                                    continue
-                                enrichment_field_count = len(patch)
-                                merged = {**target_rec, **patch}
-                                patch["scrape_completeness_score"] = completeness_score(merged)
-                                patch["scrape_fail_count"] = 0
-                                if dry_run:
-                                    log(
-                                        f"    [DRY RUN] Would patch exact record "
-                                        f"{target_rec.get('id')}: {list(patch.keys())}"
-                                    )
-                                    enriched_count += 1
-                                    total_fields_filled += enrichment_field_count
-                                elif sb_patch_exact_row(
-                                    "venue_daily_tournaments",
-                                    target_rec.get("id"), patch,
-                                ):
-                                    enriched_count += 1
-                                    total_fields_filled += enrichment_field_count
-                                log(
-                                    f"    Detail page matched record {target_rec.get('id')} "
-                                    f"with {len(patch)} patch field(s)"
-                                )
-                except Exception as e:
-                    log(f"    [DETAIL ERR] {str(e)[:60]}")
+            for group in reads:
+                if time.time() - started > budget_s:
+                    log(f"  time budget reached with {len(reads) - read} pages left for the next pass")
+                    break
+                if not session.ensure_connected():
+                    log("  browser session unavailable")
+                    break
+                read += 1
+                url = html_lib.unescape(group[0]["best_scrape_url"])
+                facts = read_pa_event_page(
+                    session.fetch_page(url, timeout=20000, wait_until="domcontentloaded"), url)
+                if (not facts or facts["start_minutes"] != _clock_minutes(group[0].get("start_time"))
+                        or facts["buy_in"] != group[0].get("buy_in")):
+                    continue
+                matched += 1
+                stated += facts["late_registration"] is not None
+                for row in group:
+                    if row.get("late_registration") != facts["late_registration"]:
+                        save(row["id"], facts["late_registration"])
                 time.sleep(0.5)
+        finally:
+            session.disconnect()
+    log(f"LATE REGISTRATION PASS COMPLETE - pages read {read}, matched {matched}, "
+        f"cut-off stated {stated}, records saved {saved}")
+    # Reading many pages and recognising none is the 2026-12-29 failure: the
+    # page or the link changed shape. Say so instead of reporting success.
+    if read >= 20 and matched == 0:
+        log("  [LATE REG ERR] no page matched its event; PokerAtlas markup or links have changed")
+        note_late_registration_blind()
+        return False
+    return WRITE_FAILURES == failures_before
 
-        except Exception as e:
-            enrichment_failed = True
-            log(f"  [ENRICHMENT ERR] {str(e)[:80]}")
 
-        time.sleep(VENUE_RATE_S)
+def run_website_check(today: date | None = None) -> dict:
+    """Read today's seventh of the saved room websites; unlink a hazard, follow a move."""
+    rows = _sb_get_all_checked("poker_venues",
+        "?select=id,name,website,state,phone,address&is_active=eq.true&is_suppressed=eq.false&canonical_venue_id=is.null"
+        "&commander_enabled=not.is.true&retired_at=is.null&is_claimed=eq.false&is_sandbox=eq.false&website=not.is.null&order=id.asc")
+    if rows is None:
+        return {}
 
-    try:
-        session_mgr.disconnect()
-    except:
-        pass
+    def save(row, record) -> bool:
+        global WRITE_FAILURES
+        # The history row goes first: no link changes without a record.
+        try:
+            for method, path, body in (
+                    ("POST", "venue_directory_enrichment_log", record),
+                    ("PATCH", f"poker_venues?id=eq.{int(row['id'])}&website=eq."
+                              + urllib.parse.quote(row["website"], safe=""), {"website": record["after_record"]["website"]})):
+                with urllib.request.urlopen(urllib.request.Request(
+                        f"{SUPABASE_URL}/rest/v1/{path}", data=json.dumps(body).encode(), method=method,
+                        headers={**SB_HDRS, "Prefer": "return=minimal"}), timeout=20):
+                    pass
+            return True
+        except Exception as exc:
+            WRITE_FAILURES += 1
+            log(f"  [WEBSITE ERR] {row.get('id')}: {type(exc).__name__}")
+            return False
 
-    log(f"\n{'='*70}")
-    log(f"ENRICHMENT PASS COMPLETE")
-    log(f"  Records enriched:    {enriched_count}")
-    log(f"  Total fields filled: {total_fields_filled}")
-    log(f"  Perm. flagged:       {perm_flagged}")
-    log(f"{'='*70}\n")
-    return WRITE_FAILURES == 0 and not enrichment_failed
+    def names_room(row, page) -> bool:
+        return bravo_room_page_identity(page, row["name"], row.get("state") or "")[0]
+
+    counts = pnm_website_check.check(rows, today or local_today(), save, names_room, log)
+    log(f"WEBSITE CHECK COMPLETE - due {counts['due']}, read {counts['read']}, "
+        f"links removed {counts['removed']}, moved sites followed {counts['moved']}")
+    return counts
+
+
+def note_late_registration_blind() -> None:
+    """Count the blind pass as a failure of the run, so health reports it."""
+    global WRITE_FAILURES
+    WRITE_FAILURES += 1
 
 
 # ── Main ─────────────────────────────────────────────────────────────────────
@@ -7131,7 +6941,7 @@ def main():
     p.add_argument("--batch", type=int, default=0,
                    help="Run single batch N (25 venues) and exit. 0=daemon mode (all venues, loops).")
     p.add_argument("--dry-run", action="store_true", help="No DB writes")
-    p.add_argument("--enrich", action="store_true", help="Run enrichment pass on incomplete records")
+    p.add_argument("--enrich", action="store_true", help="Read late registration from each saved event's own page")
     p.add_argument("--missing", action="store_true",
                    help="Scrape only venues that have NO tournament data yet (single pass, then exit)")
     p.add_argument("--venue-ids", type=str, default="",
@@ -7140,7 +6950,8 @@ def main():
 
     if args.enrich:
         WRITE_FAILURES = 0
-        sys.exit(0 if run_enrichment_pass(args.dry_run) else 1)
+        sys.exit(0 if run_enrichment_pass(
+            args.dry_run, venue_ids=[v for v in args.venue_ids.split(",") if v.strip()]) else 1)
 
     daemon_mode = bool(not args.venue_ids and not args.missing and not args.batch)
 
@@ -7485,15 +7296,18 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
         try: session_mgr.disconnect()
         except Exception: pass
 
-        # Run a bounded post-cycle PokerAtlas detail-page enrichment pass so
-        # starting_stack, level_duration_minutes, late_registration, and
-        # structure_sheet_url populate automatically without manual --enrich runs.
+        # Read each event's own PokerAtlas page for its late registration
+        # cut-off, once the schedule itself is saved.
         if not stopped_by_signal and daemon_mode and not getattr(args, "dry_run", False) and not getattr(args, "venue_id", None):
             try:
                 log("  Starting automatic post-cycle tournament detail enrichment pass...")
                 run_enrichment_pass(dry_run=False)
             except Exception as enrich_err:
                 log(f"  [ENRICH WARN] post-cycle enrichment skipped: {enrich_err}")
+            try:
+                run_website_check()
+            except Exception as website_err:
+                log(f"  [WEBSITE WARN] website check skipped: {website_err}")
 
         if stopped_by_signal:
             write_heartbeat(cycle,cycle_venues,cycle_records,batch_id,

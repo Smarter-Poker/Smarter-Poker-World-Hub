@@ -10,7 +10,7 @@ Smarter.Poker provides a purpose-built poker home game and local league manageme
 
 | Capability | Smarter.Poker | Meetup |
 | :--- | :--- | :--- |
-| Host Organizer Pricing | $0 Per Month For Hosts And Players | Recurring Monthly Organizer Fees |
+| Host Organizer Pricing | $0 For Hosts And Players | Recurring Monthly Organizer Fees |
 | TV Tournament Blind Clock | Built-In Full-Screen Clock With Live QR | Not Included |
 | Starting Chip Breakdown Calculator | Built-In Denomination And Stack Planner | Not Included |
 | Automated Two-Way SMS Seat Waitlist | Real-Time Seat Opening Alerts | Email Reminders Only |

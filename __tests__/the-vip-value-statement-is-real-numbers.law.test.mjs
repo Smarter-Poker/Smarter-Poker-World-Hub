@@ -27,7 +27,7 @@ const draw = (wall, view = {}, now = NOW) => renderToStaticMarkup(createElement(
 
 test('the statement: used, what it would have cost, the charge, the reset', () => {
   const text = draw({ usage: USAGE, prices: PRICES, nextCharge: CHARGE });
-  assert.match(text, /Your First \$20 Charge Is On January 11, 2027\. Cancel Anytime\./);
+  assert.match(text, /Your First \$20 Charge Is On January 11, 2027\. Cancel Anytime After The First 10 Days Of Activation\./);
   assert.match(text, /1,034 Diamonds Your Use This Month Would Have Cost Without VIP/); // 20*10 + 38*15 + (142-10)*2
   assert.match(text, /20 Of 500 Used/);
   assert.match(text, /Allowances Reset December 31 At 6:00 PM Central/);
@@ -44,7 +44,7 @@ test('a price, a meter or a charge that was not read is left out, never zero and
   assert.deepEqual(vipUsageMeters({ ...USAGE, throwables: null }).map((meter) => meter.id), ['rabbitHunts', 'timeBanks']);
   const text = draw({ usage: { ...USAGE, throwables: null }, prices: null, nextCharge: null });
   assert.doesNotMatch(text, /Would Have Cost|Throwables|\$|null|NaN|Invalid/);
-  assert.match(text, /Renews January 11, 2027\. Cancel Anytime\./);
+  assert.match(text, /Renews January 11, 2027\. Cancel Anytime After The First 10 Days Of Activation\./);
 });
 
 const ME = 'me';

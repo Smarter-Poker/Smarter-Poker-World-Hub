@@ -58,11 +58,20 @@ export const PUSH_TYPES = [
     { key: 'home_group_friend_joined', group: 'Home Games', label: 'Friends Joining', desc: 'A friend joins a group you are in' },
     { key: 'home_group_request', group: 'Home Games', label: 'Membership Requests', desc: 'Join requests and approvals' },
 
+    // Host loop (2026-12-30). The database checks these before it writes the row
+    // (smarter_private.hg_notice), so off means never received.
+    { key: 'home_game_review', group: 'Home Games', label: 'Game Reviews', desc: 'One request to review a game you were checked in to' },
+    { key: 'home_host_tips', group: 'Home Games', label: 'Hosting Opportunities', desc: 'Players near you want a game, or you are ready to host one' },
+
     // -- Poker and Clubs ------------------------------------------------------
     { key: 'club_announcement', group: 'Poker and Clubs', label: 'Club Announcements', desc: 'Your club posts news' },
     { key: 'table_invite', group: 'Poker and Clubs', label: 'Table Invites', desc: 'You are invited to a table' },
     { key: 'seat_open', group: 'Poker and Clubs', label: 'Seat Available', desc: 'A seat opens on a waitlist you joined' },
-    { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for begins' },
+    { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for is about to begin' },
+    // Its own switch (2026-12-31): a player can keep the reminders for events
+    // they are in and silence the ones for events they only starred, or the
+    // reverse. Removing the star stops it for that event alone.
+    { key: 'tournament_favorite', group: 'Poker and Clubs', label: 'Favorite Tournament Reminders', desc: 'A tournament you starred as a favorite starts in 3 minutes' },
     // Nightly Trivia invites (registered 2026-12-01): the noon invite and the
     // 30-minute call, sent only to players who have not entered tonight. Its own
     // default-on toggle so muting invites never mutes the start reminders of an
@@ -154,6 +163,9 @@ const EVENT_ALIASES = {
     home_group_hidden: 'home_group_request',
     home_group_stale_warning: 'home_group_request',
     home_badges_earned: 'achievement',
+    home_game_review_prompt: 'home_game_review',
+    home_local_demand: 'home_host_tips',
+    home_host_invite: 'home_host_tips',
     // rewards
     venue_claim_approved: 'venue_claim',
     vip_lapse: 'vip',
@@ -276,6 +288,10 @@ const EVENT_ALIASES = {
     agent_weekly_statement: 'cashier',
     // 48 hour nudge and 5 day flag for unpaid invoices (fn_send_invoice_reminders).
     invoice_reminder: 'cashier',
+    // One payment on one invoice: reported by the billed side, corrected or not received by the issuer.
+    invoice_payment_reported: 'cashier',
+    invoice_payment_corrected: 'cashier',
+    invoice_payment_not_received: 'cashier',
 
     // ── BLINDING OFF (added 2026-08-30 with #1498's last call site) ────────
     //
@@ -357,6 +373,16 @@ const EVENT_ALIASES = {
     tournament_cash: 'tournament_starting',
     tournament_reminder_15m: 'tournament_starting',
     tournament_reminder_2m: 'tournament_starting',
+    // A starred tournament, three minutes before it starts (2026-12-31).
+    // Registered for it: the same promise as the reminders above, so the same
+    // switch and the same standing at night. Only starred: its own switch
+    // (`tournament_favorite`), which is NOT urgent, so a quiet window the
+    // player set and their daily cap hold it. It is deliberately not in
+    // WAITS_OVERNIGHT_TYPES: a player who starred a late event asked for it.
+    tournament_favorite_registered_3m: 'tournament_starting',
+    tournament_favorite_3m: 'tournament_favorite',
+    // A starred event was cancelled or moved: the same switch as the reminder.
+    tournament_favorite_changed: 'tournament_favorite',
     ticket_received: 'bonus',
     diamond_spin_settlement: 'cashier',
     chip_request: 'cashier',
@@ -397,6 +423,49 @@ const EVENT_ALIASES = {
     lead_sms_reply: 'system',
     ticket_cancelled: 'bonus',
     diamond_spin_owner_credit: 'cashier',
+
+    // Types the database map already switched and this copy did not know
+    // (2026-12-31, read from Club Arena 20261231084438). The law now compares
+    // against that whole list, so a type added there fails here until listed.
+    hand_of_the_day: 'achievement',
+    hand_won: 'achievement',
+    streak_reward: 'achievement',
+    announcement_chips_landed: 'bonus',
+    daily_login: 'bonus',
+    relaunch_chips_landed: 'bonus',
+    accounting_correction: 'cashier',
+    cashier_cashout: 'cashier',
+    cashout_requested: 'cashier',
+    commission_claimed: 'cashier',
+    credit_limit_change: 'cashier',
+    financial_incident_resolved: 'cashier',
+    guarantee_bank_recovered: 'cashier',
+    guarantee_bank_short: 'cashier',
+    union_invoice: 'cashier',
+    union_invoice_disputed: 'cashier',
+    agent_upgrade_approved: 'club_announcement',
+    agent_upgrade_declined: 'club_announcement',
+    agent_upgrade_request: 'club_announcement',
+    club_ownership_transferred: 'club_announcement',
+    player_announcement: 'club_announcement',
+    referral_agent_goal_reached: 'club_announcement',
+    bankroll_challenge_completed: 'daily_challenge',
+    home_game_digest: 'home_group_announcement',
+    home_group_ownership_transferred: 'home_group_announcement',
+    home_invite_redeemed: 'home_group_friend_joined',
+    time_bank_active: 'seat_open',
+    your_turn: 'seat_open',
+    your_turn_reminder: 'seat_open',
+    ban_appeal_approved: 'system',
+    ban_appeal_denied: 'system',
+    engine_break_failed: 'system',
+    engine_break_recovered: 'system',
+    estate_digest: 'system',
+    moderation_action: 'system',
+    moderation_auto_hide: 'system',
+    trivia_entry: 'tournament_starting',
+    venue_claim_rejected: 'venue_claim',
+    vip_renewal_chips: 'vip',
 };
 
 // Test pushes are never gated by per-type preferences -- if a user clicks

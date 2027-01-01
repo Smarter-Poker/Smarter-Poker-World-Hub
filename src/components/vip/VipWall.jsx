@@ -134,8 +134,8 @@ function memberLine(view, charge) {
   if (!view.until) return 'Your VIP Benefits Are Active.';
   if (view.recurring && !view.ending) {
     const amount = vipCents(charge?.cents);
-    if (!amount) return `Renews ${longDate(charge?.at || view.until)}. Cancel Anytime.`;
-    return `Your ${charge.first ? 'First' : 'Next'} ${amount} Charge Is On ${longDate(charge.at)}. Cancel Anytime.`;
+    if (!amount) return `Renews ${longDate(charge?.at || view.until)}. Cancel Anytime After The First 10 Days Of Activation.`;
+    return `Your ${charge.first ? 'First' : 'Next'} ${amount} Charge Is On ${longDate(charge.at)}. Cancel Anytime After The First 10 Days Of Activation.`;
   }
   return `Runs Until ${longDate(view.until)}. ${view.ending ? 'It Will Not Renew.' : 'No Automatic Renewal.'}`;
 }
@@ -229,7 +229,7 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
   }
 
   return (
-    <section className={cx(styles.panel, styles.status)} data-vip-wall-state={state} aria-labelledby="vip-wall-status-title"
+    <section className={cx(styles.panel, styles.status)} data-vip-wall-state={state} data-guest-only={state === 'visitor' ? 'offer' : undefined} aria-labelledby="vip-wall-status-title"
       aria-busy={state === 'loading' || undefined}>
       {state !== 'payment_failed' && <a className={styles.showcase} href={manage ? VIP_MANAGE_PATH : '#vip-wall'}
         aria-label={manage ? 'Manage VIP' : 'Explore VIP Benefits'}>
@@ -419,14 +419,14 @@ export default function VipWall({ accountId, answers, offer, offerOpen, busy, bl
 /** The offer block's words for each price answer the store can hold. */
 export function vipWallOffer(kind, plate) {
   const first = plate.amount;
-  const thenMonthly = `Then ${RENEWAL_PRICE} A Month. Cancel Anytime.`;
+  const thenMonthly = `Then ${RENEWAL_PRICE} A Month. Cancel Anytime After The First 10 Days Of Activation.`;
   if (kind === 'intro') {
     return { kind, cta: `Start VIP For ${first}`, plate: { ...plate, note: thenMonthly }, terms: VIP_SIGNUP_PROMO_COPY.renewalDisclosure };
   }
   return {
     kind,
     cta: 'Join VIP',
-    plate: { ...plate, note: 'Cancel Anytime.' },
-    terms: `Your Card Is Charged ${RENEWAL_PRICE} Today And Every ${VIP_TERMS.monthly.unitText}. Every ${RENEWAL_PRICE} Charge Includes ${VIP_SIGNUP_PROMO.renewalChips} Promo Chips And ${VIP_SIGNUP_PROMO.renewalDiamonds} Diamonds. Cancel Anytime.`,
+    plate: { ...plate, note: 'Cancel Anytime After The First 10 Days Of Activation.' },
+    terms: `Your Card Is Charged ${RENEWAL_PRICE} Today And Every ${VIP_TERMS.monthly.unitText}. Every ${RENEWAL_PRICE} Charge Includes ${VIP_SIGNUP_PROMO.renewalChips} Promo Chips And ${VIP_SIGNUP_PROMO.renewalDiamonds} Diamonds. Cancel Anytime After The First 10 Days Of Activation.`,
   };
 }

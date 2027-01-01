@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import dns from 'node:dns';
 import { readFileSync } from 'node:fs';
-import { refreshDueSources } from '../src/lib/home-games/collectorSchedule.mjs';
+import { refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
+import { collectionRules } from '../src/lib/home-games/robotsRules.mjs';
+import { discoveryDown, refreshDueSources } from '../src/lib/home-games/collectorSchedule.mjs';
 import https from 'node:https';
 import { Readable } from 'node:stream';
 import { collectHomeGames, parseHomeGameFeed } from '../src/lib/home-games/collector.mjs';
@@ -10,6 +12,13 @@ import { collectHomeGames, parseHomeGameFeed } from '../src/lib/home-games/colle
 const source = { url: 'https://clubs.example/events', city: 'Amarillo', state: 'TX', timezone: 'America/Chicago', format: 'json' };
 const now = Date.parse('2026-01-10T10:00Z');
 const base = { name: 'Friday Night Home Poker', description: 'Weekly $1/$2 NLHE, looking for players' };
+// A website without a robots file: its answer to every robots request.
+const noRules = (url, next) => {
+  if (!String(url).endsWith('/robots.txt')) return null;
+  const res = Object.assign(Readable.from([Buffer.from('missing')]), { statusCode: 404, complete: true, headers: { 'content-type': 'text/html' } });
+  next(res);
+  return res;
+};
 const parse = rows => parseHomeGameFeed(source, JSON.stringify(rows), now);
 
 test('only allowlisted public facts survive import, even in structured data', () => {
@@ -78,6 +87,8 @@ test('socket resolver rejects special and mixed destinations and pins a single p
   let options;
   t.mock.method(https, 'get', (url, config, next) => {
     options = config;
+    const none = noRules(url, next);
+    if (none) return none;
     const res = Object.assign(Readable.from([Buffer.from(JSON.stringify(base))]),
       { statusCode: 200, complete: true, headers: { 'content-type': 'application/json' } });
     next(res);
@@ -101,6 +112,8 @@ test('socket resolver rejects special and mixed destinations and pins a single p
 test('no redirects, unexpected media, oversized or partial feeds', async t => {
   let override;
   const get = t.mock.method(https, 'get', (url, opts, next) => {
+    const none = noRules(url, next);
+    if (none) return none;
     const res = Object.assign(Readable.from([Buffer.from('[]')]),
       { statusCode: 200, complete: true, headers: { 'content-type': 'application/json' } }, override);
     next(res);
@@ -111,19 +124,28 @@ test('no redirects, unexpected media, oversized or partial feeds', async t => {
     { headers: { 'content-type': 'application/json', 'content-encoding': 'gzip' } }, { headers: { 'content-type': 'image/jpeg' } }]) {
     await assert.rejects(collectHomeGames(source));
   }
-  assert.equal(get.mock.callCount(), 5);
+  assert.equal(get.mock.callCount(), 10);
 });
 
 test('daily Poker Near Me job reserves enabled rows once, advances past errors and only reports counts', async t => {
   const route = readFileSync(new URL('../pages/api/internal/pnm-integrity-refresh.js', import.meta.url), 'utf8');
   assert.match(route, /if \(!validateCronAuth\(req\)\)[\s\S]*await syncVenueIntegrityState[\s\S]*await refreshDueSources\(getSupabase\(\)\)/);
-  assert.match(route, /res.status\(discovery.failed \? 503 : 200\)/);
+  // 2026-12-30: this pinned 503 for any failed source, so one small website
+  // being down marked the whole daily venue refresh failed. A failed source is
+  // shown to staff on the discovery board; the job fails when nothing worked.
+  assert.match(route, /const down = discoveryDown\(discovery\)[^;]*;\s*return res.status\(down \? 503 : 200\)/);
+  assert.match(route, /catch \{\s*return res.status\(503\).json\(\{ ok: false, ...result, error: 'Discovery registry unavailable'/);
+  assert.equal(discoveryDown({ refreshed: 1, failed: 11, skipped: 0 }), false);
+  assert.equal(discoveryDown({ refreshed: 0, failed: 2, skipped: 1 }), true);
+  assert.equal(discoveryDown({ refreshed: 0, failed: 0, skipped: 0 }), false);
   const initial = [{ id: 'disabled', last_run: null }, { id: 'raced', last_run: null },
     { id: 'broken', last_run: null }, { id: 'working', last_run: '2025-01-01T00:00:00Z' }];
   const records = new Map(initial.map(row => [row.id, { ...source, ...row, enabled: true }]));
   records.get('disabled').enabled = false;
   records.get('raced').last_run = '2026-01-01T01:00:00Z';
   const get = t.mock.method(https, 'get', (url, opts, next) => {
+    const none = noRules(url, next);
+    if (none) return none;
     const res = Object.assign(Readable.from([Buffer.from(JSON.stringify(base))]),
       { statusCode: 200, complete: true, headers: { 'content-type': 'application/json' } });
     next(res);
@@ -132,6 +154,12 @@ test('daily Poker Near Me job reserves enabled rows once, advances past errors a
   const imported = [];
   const db = {
     from(table) {
+      // The refresh also reads this batch's stored facts before it ingests.
+      if (table === 'pnm_game_imports') {
+        const query = { then: done => done({ data: [] }) };
+        for (const step of ['select', 'eq', 'in']) query[step] = () => query;
+        return query;
+      }
       assert.equal(table, 'pnm_game_sources');
       const filters = {};
       let patch;
@@ -160,11 +188,12 @@ test('daily Poker Near Me job reserves enabled rows once, advances past errors a
       return { data: args.p_games.length };
     },
   };
-  assert.deepEqual(await refreshDueSources(db), { refreshed: 1, failed: 1, skipped: 2 });
+  assert.deepEqual(await refreshDueSources(db), { refreshed: 1, failed: 1, skipped: 2, paused: 0 });
   assert.ok(records.get('broken').failed && records.get('broken').last_run);
   assert.deepEqual(imported.sort(), ['broken', 'working']);
-  assert.deepEqual(await refreshDueSources(db), { refreshed: 0, failed: 0, skipped: 4 });
-  assert.equal(get.mock.callCount(), 2);
+  assert.deepEqual(await refreshDueSources(db), { refreshed: 0, failed: 0, skipped: 4, paused: 0 });
+  // Two pages and, because both sources share a website, one robots request.
+  assert.equal(get.mock.callCount(), 3);
 });
 
 test('a home game keyword cannot revive a closed game or turn a request into an offer', () => {
@@ -274,4 +303,93 @@ test('PLO table size and clock time are not variants in imported listings', () =
     const row = parse([{ ...base, description: 'Weekly ' + ad }]).games[0];
     assert.equal(row?.game_type, expected, ad);
   }
+});
+
+// A website whose robots answer a test can change between runs.
+function website(t, robots) {
+  const requests = [];
+  const state = { robots };
+  t.mock.method(https, 'get', (url, opts, next) => {
+    requests.push(new URL(url).pathname);
+    const rules = url.endsWith('/robots.txt');
+    if (rules && state.robots.down) return { once(event, done) { queueMicrotask(done); return this; } };
+    const res = Object.assign(Readable.from(rules && !state.robots.body ? [] : [Buffer.from(rules ? state.robots.body : JSON.stringify(base))]),
+      { statusCode: rules ? state.robots.status || 200 : 200, complete: true, headers: { 'content-type': rules ? 'text/plain' : 'application/json' } });
+    next(res);
+    return res;
+  });
+  return { requests, state };
+}
+function sourceTable(rows) {
+  const ingested = [];
+  return { rows, ingested,
+    rpc: async (name, args) => { ingested.push(args.p_source); return { data: args.p_games.length }; },
+    from(table) {
+      const tests = []; let patch, single, max = Infinity;
+      const query = { select: () => query, order: () => query, or: () => query, in: () => query, is: (k, v) => query.eq(k, v),
+        eq: (k, v) => { tests.push(row => (row[k] ?? null) === v); return query; }, limit: n => { max = n; return query; },
+        update: values => { patch = values; return query; }, maybeSingle: () => { single = true; return query; },
+        then: (done, failed) => Promise.resolve().then(() => {
+          const found = table === 'pnm_game_sources' ? rows.filter(row => tests.every(check => check(row))).slice(0, max) : [];
+          if (patch) found.forEach(row => Object.assign(row, patch));
+          return { data: structuredClone(single ? found[0] || null : found), error: null };
+        }).then(done, failed) };
+      return query;
+    } };
+}
+
+test('a website that now disallows the address pauses its source, with the reason, and is not a failed job', async t => {
+  const { requests, state } = website(t, { body: 'User-agent: *\nDisallow: /admin' });
+  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null };
+  const db = sourceTable([row]);
+  assert.deepEqual(await refreshDueSources(db), { refreshed: 1, failed: 0, skipped: 0, paused: 0 });
+  assert.deepEqual(requests.splice(0), ['/robots.txt', '/events']);
+  state.robots = { body: 'User-agent: *\nDisallow: /events' };
+  const counts = await refreshDueSources(db);
+  assert.deepEqual(counts, { refreshed: 0, failed: 0, skipped: 0, paused: 1 });
+  assert.equal(discoveryDown(counts), false);
+  assert.deepEqual(requests.splice(0), ['/robots.txt'], 'the page itself is never read');
+  assert.deepEqual([row.enabled, row.failed], [false, true]);
+  assert.deepEqual(await refreshDueSources(db), { refreshed: 0, failed: 0, skipped: 0, paused: 0 }, 'a paused source is left alone');
+  assert.match(sourceFailure(await collectHomeGames(source).catch(error => error)), /Crawl Rules Do Not Allow This Address/);
+  assert.deepEqual(db.ingested, ['one']);
+});
+
+test('robots rules that cannot be read skip one run only, and a missing or empty file allows', async t => {
+  const { requests, state } = website(t, { down: true });
+  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null };
+  const db = sourceTable([row]);
+  for (const robots of [{ down: true }, { status: 503, body: 'x' }, { status: 403, body: 'x' }]) {
+    state.robots = robots;
+    const error = await refreshSource(db, row).catch(failure => failure);
+    assert.match(sourceFailure(error), /This Run Was Skipped/);
+    assert.equal(row.enabled, true, 'never paused by an unreadable answer');
+    assert.deepEqual(requests.splice(0), ['/robots.txt']);
+  }
+  for (const robots of [{ status: 404, body: 'missing' }, { body: '' }]) {
+    state.robots = robots;
+    assert.equal((await collectHomeGames(source)).games.length, 1);
+  }
+});
+
+test('one run asks each website for its rules once and spaces out its pages as asked', async t => {
+  const { requests, state } = website(t, { body: 'User-agent: *\nCrawl-delay: 0.05' });
+  const run = new Map();
+  const began = Date.now();
+  await Promise.all([collectHomeGames(source, run), collectHomeGames({ ...source, url: 'https://clubs.example/more' }, run)]);
+  assert.ok(Date.now() - began >= 95, 'both pages waited their turn');
+  assert.deepEqual(requests.splice(0).sort(), ['/events', '/more', '/robots.txt']);
+  state.robots = { body: 'User-agent: *\nCrawl-delay: 600' };
+  assert.match(sourceFailure(await collectHomeGames(source, new Map()).catch(error => error)), /Slower Visits/);
+  assert.deepEqual(requests, ['/robots.txt']);
+});
+
+test('the longest rule wins, our own group replaces the general one and a query is part of the address', () => {
+  const allows = (text, path) => collectionRules(text, ['smarterpokerbot']).allows(path);
+  assert.equal(allows('User-agent: *\nDisallow: /\nAllow: /calendar/ical/', '/calendar/ical/x%40y/basic.ics'), true);
+  assert.equal(allows('User-agent: *\nDisallow: /*?ical=1', '/events/list/?ical=1'), false);
+  assert.equal(allows('User-agent: *\nDisallow: /\n\nUser-agent: SmarterPokerBot\nDisallow:', '/events'), true);
+  assert.equal(allows('User-agent: *\nDisallow:\n\nUser-agent: SmarterPokerBot\nDisallow: /', '/events'), false);
+  assert.equal(allows('User-agent: other\nDisallow: /', '/events'), true);
+  assert.equal(allows('User-agent: *\nDisallow: /events\nAllow: /events', '/events'), true);
 });

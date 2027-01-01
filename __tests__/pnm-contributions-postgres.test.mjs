@@ -375,6 +375,58 @@ test('PNM contribution transaction, role, replay, CAS and ownership regression',
         }
       }
     });
+    await t.test('an invitation survives directory refreshes, previews before sign-in, and the daily check leaves nothing behind',async()=>{
+      await db.query(`CREATE TABLE commander_tournaments(venue_id integer,status text,created_at timestamptz DEFAULT now(),scheduled_start timestamptz,ended_at timestamptz);
+        CREATE TABLE commander_games(venue_id integer,status text,created_at timestamptz DEFAULT now(),started_at timestamptz);
+        CREATE TABLE commander_home_games(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),group_id uuid,status text,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
+        CREATE TABLE commander_home_rsvps(game_id uuid,checked_in_at timestamptz);`);
+      await db.query(readFileSync(path.join(root,'supabase/migrations/20261231011500_organizer_invitation_journey.sql'),'utf8'));
+      const rpc=(name,args,role='service_role')=>invoke(role,null,name,args);
+      for(const role of ['anon','authenticated']){
+        await assert.rejects(rpc('organizer_invite_preview',[randomUUID(),'a'.repeat(64)],role),denied('42501'));
+        await assert.rejects(rpc('organizer_invite_canary',[staff,actor],role),denied('42501'));
+        await assert.rejects(rpc('organizer_invite_funnel',['2026-12-31'],role),denied('42501'));
+      }
+      const probe=randomUUID();
+      await db.query("INSERT INTO profiles(id,role,status) VALUES($1,'user','active')",[probe]);
+      await db.query("INSERT INTO auth.users(id,email) VALUES($1,'claims@probe.smarter.poker')",[probe]);
+      await db.query("INSERT INTO poker_venues(id,name,city,state,venue_type,is_active,website,poker_tables) VALUES(60,'Journey Club','Joliet','IL','poker_club',true,'https://journey.test',4),(61,'Second Club','Elgin','IL','poker_club',true,'https://second.test',2)");
+      const issue=(id,hash)=>({action:'issue',id,email:'claims@probe.smarter.poker',kind:'venue',verified:true,evidence:'Published on the venue website',hash,requestId:randomUUID()});
+      const details={confirmed:true,name:'Fixture Owner',phone:'+1 555 010 1000'};
+      const a=await rpc('organizer_invite_staff',[staff,issue('60','a'.repeat(64))]);
+      const seen=await rpc('organizer_invite_preview',[a.id,'a'.repeat(64)]);
+      assert.equal(seen.listing.name,'Journey Club'); assert.equal(seen.email,'claims@probe.smarter.poker');
+      assert.equal(await rpc('organizer_invite_preview',[a.id,'b'.repeat(64)]),null);
+      assert.equal(await rpc('organizer_invite_preview',[a.id,null]),null);
+      // The nightly directory refresh changes tables and stakes. The link still works.
+      await db.query("UPDATE poker_venues SET poker_tables=9,stakes_cash=ARRAY['1/3'] WHERE id=60");
+      assert.equal((await rpc('organizer_invite_redeem',[a.id,probe,'a'.repeat(64),details])).status,'accepted');
+      assert.equal(await rpc('organizer_invite_preview',[a.id,'a'.repeat(64)]),null,'a used proof shows nothing');
+      // A different business at that listing still refuses it.
+      const b=await rpc('organizer_invite_staff',[staff,issue('61','c'.repeat(64))]);
+      await db.query("UPDATE poker_venues SET name='Another Business' WHERE id=61");
+      await assert.rejects(rpc('organizer_invite_redeem',[b.id,probe,'c'.repeat(64),details]),denied('PT409'));
+      const day=(await db.query("SELECT (now() AT TIME ZONE 'America/Chicago')::date::text d")).rows[0].d;
+      let funnel=await rpc('organizer_invite_funnel',[day]);
+      const base={claimed:funnel.claimed,invited:funnel.invited};
+      assert.ok(base.claimed>=1&&base.invited>base.claimed); assert.equal(funnel.scheduled,0); assert.equal(funnel.played,0);
+      await db.query("INSERT INTO commander_tournaments(venue_id,status) VALUES(60,'registration')");
+      funnel=await rpc('organizer_invite_funnel',[day]); assert.equal(funnel.scheduled,1); assert.equal(funnel.played,0);
+      await db.query("UPDATE commander_tournaments SET status='completed',ended_at=now() WHERE venue_id=60");
+      assert.equal((await rpc('organizer_invite_funnel',[day])).playedTotal,1);
+      assert.equal((await rpc('organizer_invite_funnel',['2020-01-01'])).invited,0);
+      // The daily check.
+      const count=async()=>(await db.query(`SELECT (SELECT count(*) FROM organizer_invitations)||'/'||(SELECT count(*) FROM venue_claims)||'/'||(SELECT count(*) FROM venue_managers)||'/'||(SELECT count(*) FROM pnm_contribution_audit)||'/'||(SELECT count(*) FROM poker_venues WHERE is_claimed) n`)).rows[0].n;
+      await assert.rejects(rpc('organizer_invite_canary',[staff,actor]),denied('22023'),'only a probe account may run it');
+      await db.query("INSERT INTO poker_venues(id,name,city,state,venue_type,is_active) VALUES(62,'Unclaimed Club','Aurora','IL','poker_club',true)");
+      const before=await count();
+      assert.deepEqual(await rpc('organizer_invite_canary',[staff,probe]),{ok:true});
+      assert.equal(await count(),before);
+      await db.query('ALTER TABLE commander_venue_photos RENAME TO fixture_unavailable_photos');
+      const broken=await rpc('organizer_invite_canary',[staff,probe]);
+      await db.query('ALTER TABLE fixture_unavailable_photos RENAME TO commander_venue_photos');
+      assert.equal(broken.ok,false); assert.equal(broken.step,'accept'); assert.equal(await count(),before);
+    });
     await t.test('revoke removes only claim-derived grant; independent permission and evidence remain',async()=>{
       await db.query("INSERT INTO venue_managers(venue_id,user_id,role,can_edit_games,can_edit_info,is_active) VALUES(1,$1,'staff',false,true,true)",[actor]);
       const current=(await db.query('SELECT updated_at::text FROM venue_claims WHERE id=$1',[claim.claim.id])).rows[0].updated_at;

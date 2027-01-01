@@ -6,7 +6,6 @@
 // 'Las Vegas' or 'LAS VEGAS').
 
 import { serviceRoleKeyOrNull } from '../../../../../src/lib/server/serviceRoleKey';
-import { handleCommanderLinkClick } from '../../../../../src/lib/commander/openClubCommander';
 import Head from 'next/head';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
@@ -113,8 +112,8 @@ export async function getServerSideProps({ params, req, res, query }) {
   const matching = (pages || []).filter(p => cityTitleToSlug(p.location_city) === citySlug);
   if (matching.length === 0) return { notFound: true };
 
-  // Enrich with group data. is_active / is_private / last_activity_at /
-  // created_at / visibility_override_until drive isGroupPubliclyVisible().
+  // Enrich with group data. is_active / is_private /
+  // inactivity_hidden_sent_at drive isGroupPubliclyVisible().
   const groupIds = matching.map(p => p.linked_entity_id).filter(Boolean);
   let groupMap = {};
   if (groupIds.length > 0) {
@@ -126,7 +125,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       // __NEXT_DATA__ in the HTML, so selecting them published raw home
       // coordinates on a page built specifically to be crawled and cached.
       // Do not re-add them.
-      .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, timezone, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+      .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, timezone, is_active, is_private, inactivity_hidden_sent_at')
       .in('id', ids));
     if (groupResult.error || !groupResult.complete) {
       console.warn(`[home-games/in/${stateCode}/${citySlug}] group fetch failed:`, groupResult.error?.message || 'incomplete response');
@@ -322,7 +321,7 @@ export default function HomeGamesByCity({
   const cityFaqs = [
     {
       question: `How Do I Request A Seat In A ${cityTitle}, ${stateCode} Poker Home Game?`,
-      answer: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Verified Local Host Directly.`,
+      answer: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Host Directly.`,
     },
     {
       question: `Are Home Game Locations In ${cityTitle}, ${stateCode} Private?`,
@@ -446,7 +445,7 @@ export default function HomeGamesByCity({
                   name: `How Do I Request A Seat In A ${cityTitle}, ${stateCode} Poker Home Game?`,
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Verified Local Host Directly.`,
+                    text: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Host Directly.`,
                   },
                 },
                 {
@@ -507,8 +506,7 @@ export default function HomeGamesByCity({
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
-                href={`https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate`}
-                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                href="/hub/commander/home-games/create?from=club_commander"
                 className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#0C55C0] hover:bg-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Host In {cityTitle} →
@@ -587,7 +585,7 @@ export default function HomeGamesByCity({
             canonicalPath={`/hub/home-games/in/${stateSlug}/${citySlug}`}
             title={`Poker Home Games In ${cityTitle}, ${stateCode}`}
             slug={`city-${stateSlug}-${citySlug}`}
-            summary={`Find Active Poker Home Games In ${cityTitle}, ${stateCode} On Smarter.Poker Free For Hosts And Players. Local ${cityTitle} Hosts And Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Leaderboards.`}
+            summary={`Find Active Poker Home Games In ${cityTitle}, ${stateCode} On Smarter.Poker Free For Hosts And Players. Local ${cityTitle} Hosts And Leagues Can Use Club Commander Home Game Software Free For Smart TV Blind Clocks, Seat Waitlists, And Season Leaderboards.`}
           />
         </div>
       </main>

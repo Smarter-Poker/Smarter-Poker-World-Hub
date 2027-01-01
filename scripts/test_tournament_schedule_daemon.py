@@ -469,6 +469,25 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         )
         self.assertEqual(rows, [])
 
+    def test_an_old_flyer_never_borrows_this_year_and_a_december_upload_is_not_old(self):
+        from datetime import date, timedelta
+        archive = DAEMON.pdf_source_has_historical_archive_year
+        root = "https://example.com/wp-content/uploads/"
+        self.assertTrue(archive(root + "2019/01/event.pdf", date(2027, 1, 1)))
+        self.assertTrue(archive(root + "2026/03/event.pdf", date(2027, 1, 1)))
+        self.assertFalse(archive(root + "2026/12/january.pdf", date(2027, 1, 1)))
+        self.assertFalse(archive(root + "2026/01/event.pdf", date(2026, 10, 1)))
+        self.assertTrue(archive("https://example.com/2025/event.pdf", date(2026, 10, 1)))
+        # Whatever day this runs, a date 20 days ahead with no year is refused
+        # from an archive, and the same date with its year is kept.
+        ahead = date.today() + timedelta(days=20)
+        for written, kept in ((ahead.strftime("%b %d"), 0), (ahead.strftime("%b %d, %Y"), 1)):
+            rows = DAEMON.extract_html(
+                f"{written} 11AM $360 BUY-IN NLH Poker Tournament", "Verified Room", 99,
+                "offline-batch", root + "2019/01/event.pdf", "pdf_website", "FL",
+            )
+            self.assertEqual(len(rows), kept, written)
+
     def test_undated_pdf_candidate_cannot_become_daily_template(self):
         rows = DAEMON.extract_html(
             "11AM $360 BUY-IN NLH Tournament", "Verified Room", 99,
@@ -1017,49 +1036,92 @@ class EnrichmentTruthTests(unittest.TestCase):
     def setUp(self):
         DAEMON.WRITE_FAILURES = 0
 
-    def test_detail_page_selects_only_one_exact_event_record(self):
-        page = """
-          <html><head><title>Deep Stack Championship | PokerAtlas</title>
-          <link rel="canonical"
-            href="https://www.pokeratlas.com/poker-tournament/deep-stack-2099">
-          </head><body><h1>Deep Stack Championship</h1>
-          <p>September 20, 2099 at 7:00 PM</p>
-          <p>Buy-In: $300</p><p>Starting Chips: 30,000</p>
-          </body></html>
-        """
-        records = [{
-            "id": "event-a", "tournament_name": "Deep Stack Championship",
-            "event_date": "2099-09-20", "start_time": "7:00 PM",
-            "buy_in": 300,
-        }, {
-            "id": "event-b", "tournament_name": "Morning Turbo",
-            "event_date": "2099-09-21", "start_time": "10:00 AM",
-            "buy_in": 200,
-        }]
+    LINK = ("https://www.pokeratlas.com/poker-tournament/caesars-palace-las-vegas-100-1000am-"
+            "nl-holdem-no-limit-holdem-poker-tournament?topid=100359-2026-12-01")
 
-        matched = DAEMON.select_record_for_pa_detail(
-            page,
-            "https://www.pokeratlas.com/poker-tournament/deep-stack-2099",
-            records,
-        )
-        self.assertEqual(matched["id"], "event-a")
-        self.assertNotEqual(matched["id"], "event-b")
+    def _page(self, link=None, late="Late Reg: 12:10pm", price="$100", start="10:00am"):
+        block = f'<div class="late-registration">\n          {late}\n      </div>' if late else ""
+        return f'''<ul><li class="crumb"><a class="current" href="{link or self.LINK}">Caesars Palace</a></li></ul>
+          <div class="meta"><h1>Caesars Palace 10:00am $100 NL Holdem</h1>
+          <div class="time"> <span>{start}</span> {block} </div>
+          <div class="game"><span class="buy-in"> {price} No Limit Holdem </span></div></div>
+          <aside>Late Reg: 11:59pm Starting Chips: 99,000</aside>'''
 
-    def test_detail_page_with_ambiguous_identity_selects_no_record(self):
-        page = """
-          <title>Friday Tournament | PokerAtlas</title>
-          <h1>Friday Tournament</h1><p>September 20, 2099</p>
-          <p>Buy-In: $300</p>
-        """
-        records = [{
-            "id": suffix, "tournament_name": "Friday Tournament",
-            "event_date": "2099-09-20", "buy_in": 300,
-        } for suffix in ("event-a", "event-b")]
-        self.assertIsNone(DAEMON.select_record_for_pa_detail(
-            page,
-            "https://www.pokeratlas.com/poker-tournament/friday-event",
-            records,
-        ))
+    def _row(self, row_id, day, **extra):
+        return {"id": row_id, "event_date": day, "start_time": "10:00AM", "buy_in": 100,
+                "late_registration": None,
+                "best_scrape_url": self.LINK.replace("2026-12-01", day), **extra}
+
+    def test_an_event_page_is_read_only_when_it_is_that_event(self):
+        facts = DAEMON.read_pa_event_page(self._page(), self.LINK)
+        self.assertEqual(facts, {"start_minutes": 600, "buy_in": 100, "late_registration": "Until 12:10 PM"})
+        other = self.LINK.replace("100359", "100360")
+        self.assertIsNone(DAEMON.read_pa_event_page(self._page(link=other), self.LINK))
+        self.assertIsNone(DAEMON.read_pa_event_page("<h1>Just a page</h1>", self.LINK))
+        self.assertIsNone(DAEMON.read_pa_event_page(self._page(late=None), self.LINK)["late_registration"])
+        self.assertIsNone(DAEMON.read_pa_event_page(self._page(late="Late Reg: 9:00am"), self.LINK),
+                          "a cut-off before the start is not a cut-off")
+        after_midnight = DAEMON.read_pa_event_page(self._page(start="9:00pm", late="Late Reg: 12:15am"), self.LINK)
+        self.assertEqual(after_midnight["late_registration"], "Until 12:15 AM")
+
+    def test_late_registration_is_a_time_or_a_level_never_a_fragment(self):
+        for raw, expected in {
+            "12:10pm": "Until 12:10 PM", "Until 8:45 PM": "Until 8:45 PM", "7 PM": "Until 7:00 PM",
+            "Late Reg: Level 8": "Until Level 8", "End of Level 9": "Until The End Of Level 9",
+        }.items():
+            self.assertEqual(DAEMON.clean_late_registration(raw), expected)
+        for junk in ("ISTRATION", "is available through the", ". 2PM Re-Entry allowed (Up to",
+                     "istration &amp; Re-Entry Until", "1 hour", "7:15PM :15 PM 20", "", None):
+            self.assertIsNone(DAEMON.clean_late_registration(junk), junk)
+
+    def test_each_calendar_row_keeps_its_own_event_link(self):
+        rows = DAEMON.parse_pa_calendar(WYNN_CALENDAR_PAGE, "Wynn Las Vegas", 42, "batch", WYNN_URL,
+                                        "NV", today=CALENDAR_TODAY)
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertTrue(DAEMON.pa_detail_event_key(row["best_scrape_url"]), row["best_scrape_url"])
+            self.assertEqual(row["source_url"], WYNN_URL)
+
+    def test_a_new_date_takes_the_saved_cut_off_and_another_price_never_does(self):
+        # Event 100359 is due for its weekly re-read when ordinal % 7 matches.
+        today = next(d for d in (DAEMON.date(2026, 12, 1) + DAEMON.timedelta(days=n) for n in range(7))
+                     if d.toordinal() % 7 != 100359 % 7)
+        rows = [self._row("a", "2026-12-08", late_registration="Until 12:10 PM"),
+                self._row("b", "2026-12-15"), self._row("c", "2026-12-15", buy_in=200)]
+        fills, reads = DAEMON.plan_late_registration(rows, today)
+        self.assertEqual(fills, [("b", "Until 12:10 PM")])
+        self.assertEqual([[r["id"] for r in g] for g in reads], [["c"]])
+        due = next(d for d in (today + DAEMON.timedelta(days=n) for n in range(7)) if d.toordinal() % 7 == 100359 % 7)
+        fills, reads = DAEMON.plan_late_registration(rows[:2], due)
+        self.assertEqual((fills, len(reads)), ([], 1), "a saved cut-off is checked again every week")
+
+    def _run_pass(self, rows, pages):
+        saved = {}
+        class Session:
+            def connect(self): return True
+            ensure_connected = connect
+            def disconnect(self): pass
+            def fetch_page(self, url, **_kw): return pages(url)
+        with mock.patch.object(DAEMON, "sb_get_checked", return_value=rows), \
+                mock.patch.object(DAEMON, "DaemonSessionManager", Session), \
+                mock.patch.object(DAEMON.time, "sleep"), \
+                mock.patch.object(DAEMON, "sb_patch_exact_row",
+                                  side_effect=lambda _t, i, p: saved.update({i: p["late_registration"]}) or True):
+            return DAEMON.run_enrichment_pass(), saved
+
+    def test_the_pass_saves_the_cut_off_to_every_date_of_that_event(self):
+        ok, saved = self._run_pass([self._row("a", "2026-12-08"), self._row("b", "2026-12-15")],
+                                   lambda url: self._page(link=url))
+        self.assertTrue(ok)
+        self.assertEqual(saved, {"a": "Until 12:10 PM", "b": "Until 12:10 PM"})
+
+    def test_a_pass_that_recognises_no_page_is_a_failure(self):
+        rows = [self._row(str(n), "2026-12-08",
+                          best_scrape_url=self.LINK.replace("100359", str(200000 + n))) for n in range(20)]
+        ok, saved = self._run_pass(rows, lambda _url: "<html>new layout</html>")
+        self.assertFalse(ok)
+        self.assertEqual(saved, {})
+        self.assertEqual(DAEMON.WRITE_FAILURES, 1)
 
     def test_enrichment_patch_requires_exact_returned_identity(self):
         class Response:
@@ -1116,6 +1178,15 @@ class PatchRetryTests(unittest.TestCase):
         self.assertEqual(urlopen.call_count, 2)
         sleep.assert_called_once_with(2)
         self.assertEqual(DAEMON.WRITE_FAILURES, 0)
+
+    def test_a_venue_save_survives_one_slow_database_answer(self):
+        # 2026-12-31: two rooms lost their nightly stamp to one timeout each.
+        accepted = mock.MagicMock()
+        accepted.__enter__.return_value.status = 204
+        with mock.patch.object(DAEMON.urllib.request, "urlopen", side_effect=[TimeoutError("timed out"), accepted]) as send, \
+                mock.patch.object(DAEMON.time, "sleep"), mock.patch.object(DAEMON, "WRITE_FAILURES", 0):
+            self.assertTrue(DAEMON.sb_patch_venue(3082, {"scrape_status": "complete"}))
+            self.assertEqual((send.call_count, DAEMON.WRITE_FAILURES), (2, 0))
 
     def test_deterministic_contract_error_fails_without_retry(self):
         bad_request = urllib.error.HTTPError(
@@ -2549,6 +2620,7 @@ class CollectorRootCauseTests(unittest.TestCase):
             mock.patch.object(DAEMON, "deactivate_past_events", return_value=True),
             mock.patch.object(DAEMON, "deactivate_stale_recurring_projections", side_effect=retire, return_value=True),
             mock.patch.object(DAEMON, "run_enrichment_pass", return_value=None),
+            mock.patch.object(DAEMON, "run_website_check", return_value={}),
             mock.patch.object(DAEMON, "log"),
             mock.patch.object(DAEMON.time, "sleep"),
             mock.patch.object(DAEMON.ShutdownGuard, "install"),
@@ -3081,6 +3153,51 @@ class PokerRoomHoursTests(unittest.TestCase):
                        self.page(["All Day"] * 6), self.page(["Closed"] * 7)]:
             self.assertNotIn("hours", DAEMON.pokeratlas_room_hours(broken))
 
+    def closed_page(self):
+        page = self.page(["4:00pm - 2:00am"] * 7)
+        page = DAEMON.re.sub(r'(<a href="#" id="venue-open-hours-\d+">)[^<]*', r'\1 Temporarily Closed (All Day) ', page)
+        return page  # the saved Lodge page already carries the closed header
+
+    def test_a_closure_notice_is_read_only_when_the_room_page_states_it_twice(self):
+        self.assertTrue(DAEMON.pokeratlas_marks_room_closed(self.closed_page()))
+        self.assertEqual(DAEMON.pokeratlas_room_hours(self.closed_page())["hours"], DAEMON.CLOSED_ROOM_HOURS)
+        for page in (self.page(["4:00pm - 2:00am"] * 7),
+                     self.closed_page().replace("venue-header temporarily-closed", "venue-header")):
+            self.assertFalse(DAEMON.pokeratlas_marks_room_closed(page))
+
+    def _save_hours(self, proof, old):
+        proof = dict(proof, slug="example", source_url="https://www.pokeratlas.com/poker-room/example/tournaments",
+                     html_hash="a" * 64)
+        sent = []
+
+        def answer(request, timeout=0):
+            sent.append(json.loads(request.data))
+            reply = mock.MagicMock()
+            reply.__enter__.return_value.status = 200
+            reply.__enter__.return_value.read.return_value = json.dumps([{"id": 42, **sent[-1]}]).encode()
+            return reply
+        with mock.patch.object(DAEMON.urllib.request, "urlopen", side_effect=answer), \
+                mock.patch.object(DAEMON, "sb_insert_audit_rows", return_value=True), \
+                mock.patch.object(DAEMON, "same_hours_publisher", return_value=False), \
+                mock.patch.object(DAEMON, "log"):
+            DAEMON.persist_verified_room_hours([{"vid": 42, "room_hours": proof, "original_room_hours": old}], "batch")
+        return sent
+
+    def test_a_closure_replaces_anyones_opening_hours_and_a_reopening_undoes_it(self):
+        blank = {"hours_weekday": None, "hours_weekend": None}
+        closed = DAEMON.pokeratlas_room_hours(self.closed_page())
+        label = DAEMON.CLOSED_ROOM_HOURS
+        for hours in ("24/7", "Wed-Fri 2pm-2am, Sat-Tue Closed"):
+            self.assertEqual(self._save_hours(closed, {"hours": hours, **blank}), [{"hours": label}])
+        for note in (label, "Reported closed since November 12, 2026 (call before you go)",
+                     "Temporarily closed while it relocates (call before you go)"):
+            self.assertEqual(self._save_hours(closed, {"hours": note, **blank}), [], note)
+        opened = DAEMON.pokeratlas_room_hours(self.page(["4:00pm - 2:00am"] * 7))
+        self.assertEqual(self._save_hours(opened, {"hours": label, **blank}), [{"hours": "Daily 4pm-2am"}])
+        self.assertEqual(self._save_hours({"days": {}, "room_key": "9"}, {"hours": label, **blank}), [{"hours": None}])
+        self.assertEqual(self._save_hours(opened, {"hours": "Daily 1pm-3am", **blank}), [],
+                         "ordinary hours still belong to whoever wrote them")
+
     def test_only_identity_checked_configured_room_gets_proof_and_existing_data_wins(self):
         venue = {"id":1969, "name":"Lodge Poker Club", "city":"Austin", "state":"TX",
                  "venue_type":"poker_club", "scrape_url":LODGE_URL,
@@ -3094,6 +3211,8 @@ class PokerRoomHoursTests(unittest.TestCase):
                            {"pokeratlas_slug":"other-room"}, {"venue_type":"tour"}]:
                 session = PokerAtlasProbeAccountingTests.Session({LODGE_URL:page})
                 result = DAEMON.scrape_venue(dict(venue, **change), session, "batch", {}, {})
+                self.assertEqual(result.get("room_slug"), ("other-room", venue["pokeratlas_slug"])
+                                 if "pokeratlas_slug" in change else None)
                 if change:
                     self.assertNotIn("room_hours", result)
                 else:
@@ -3101,6 +3220,26 @@ class PokerRoomHoursTests(unittest.TestCase):
                     self.assertEqual(result["room_hours"]["html_hash"], DAEMON.sha256h(page.encode()))
                     self.assertEqual(result["room_hours"]["source_url"], LODGE_URL)
             write.assert_not_called()
+
+    def test_a_stale_room_name_is_corrected_and_a_failure_is_counted(self):
+        # Momo's kept a guessed name, so its closure was read nightly and dropped.
+        row = {"vid": 1981, "room_slug": ("momos-poker-room-taylor", "momos-taylor")}
+        with mock.patch.object(DAEMON, "WRITE_FAILURES", 0), \
+                mock.patch.object(DAEMON.urllib.request, "urlopen") as request:
+            read = request.return_value.__enter__.return_value.read
+            read.return_value = b'[{"id": 1981}]'
+            self.assertEqual(DAEMON.persist_room_slugs([row, {"vid": 5}]), 1)
+            patch, record = (call.args[0] for call in request.call_args_list)
+            self.assertIn("id=eq.1981&pokeratlas_slug=eq.momos-poker-room-taylor", patch.full_url)
+            self.assertEqual(json.loads(patch.data), {"pokeratlas_slug": "momos-taylor"})
+            self.assertEqual(json.loads(record.data)["before_record"], {"pokeratlas_slug": "momos-poker-room-taylor"})
+            DAEMON.persist_room_slugs([{"vid": 7, "room_slug": (None, "x")}])
+            self.assertIn("pokeratlas_slug=is.null", request.call_args_list[2].args[0].full_url)
+            read.return_value = b"[]"
+            request.reset_mock()
+            self.assertEqual(DAEMON.persist_room_slugs([row]), 0)
+            self.assertEqual(request.call_count, 1, "a lost correction writes no history")
+            self.assertEqual(DAEMON.WRITE_FAILURES, 1)
 
     def test_recheck_requires_own_last_write_same_room_and_unchanged_fields(self):
         proof = DAEMON.pokeratlas_room_hours(self.page(["4:00pm - 2:00am"] * 7))
@@ -3203,8 +3342,8 @@ class AlternateTournamentSourceTests(unittest.TestCase):
         self.ccg = dict(id=3479,name="CCG Poker",state="IL",city="Willowbrook",
                         address="7800 Kingery Hwy",pokeratlas_slug="ccg-poker-willowbrook",
                         website="https://www.chicagocharitablegames.com/")
-        self.windy = dict(id=2803,name="Windy City Poker Championship",state="IL",city="Country Club Hills",
-                          address="4201 W. 167th Street",pokeratlas_slug="windy-city-poker-country-club-hills",
+        self.windy = dict(id=2803,name="Windy City Poker Championship",state="IL",city="Crete",
+                          address="395 E Richton Rd",pokeratlas_slug="windy-city-poker-crete",
                           website="https://windycity.poker")
         self.home = ('<a href="https://www.pokeratlas.com/poker-room/chicagoland-poker-schaumburg">PA</a>'
                      '<iframe src="https://calendar.google.com/calendar/b/4/embed?mode=AGENDA&amp;src='
@@ -3473,7 +3612,7 @@ class AlternateTournamentSourceTests(unittest.TestCase):
     def test_windy_city_calendar_uses_explicit_buyin_and_exact_venue(self):
         link = DAEMON.WINDY_CALENDAR+"/g-28-29b3nasdp03rs03osv0kd60cnr_202611291800"
         page = ("Pot Limit Omaha Bounty Windy City Poker Championship Date 11.29.2026 12:00 pm - 6:00 pm "
-                "Location Marcus Cinema, 4201 W 167th St, Country Club Hills, IL 60478 Description "
+                "Location 395 E Richton Rd, Crete, IL 60417, USA Description "
                 "Pot Limit Omaha Buy-in: $115 Re-Buy: $65 Bounty: $25")
         self.today=DAEMON.date(2026,11,20)
         result=self.scrape(self.windy,{DAEMON.WINDY_CALENDAR:f'<a href="{link}">Omaha</a>',link:page})
@@ -3482,7 +3621,7 @@ class AlternateTournamentSourceTests(unittest.TestCase):
         evening=page.replace("12:00 pm","7:00 pm").replace("6:00 pm","10:00 pm")
         self.assertIsNotNone(DAEMON.windy_event_row(self.windy,self.batch,evening,
                                                    link.replace("291800","300100"),self.today))
-        for wrong in [page.replace("4201","4301"),page.replace("Hills","Hill"),page.replace("Buy-in","Addon")]:
+        for wrong in [page.replace("395","4201"),page.replace("Crete","Country Club Hills"),page.replace("Buy-in","Addon")]:
             self.assertIsNone(DAEMON.windy_event_row(self.windy,self.batch,wrong,link,self.today))
 
     def test_pa_rotating_link_rechecks_day_price_time_and_full_street(self):
@@ -3494,13 +3633,13 @@ class AlternateTournamentSourceTests(unittest.TestCase):
                 '<section class="tournament-calendar"><td><h2>Saturday Dec 19, 2026</h2>'
                 f'<a class="tournament-link live" href="{href}"><b>6:00pm</b> $85NL</a></td></section>')
         body = ("Saturday, December 19th 2026 6:00pm Late Reg: 8:40pm $85 No Limit Holdem "
-                "Windy City Poker Championship 4201 W. 167th Street Country Club Hills, IL 60478")
+                "Windy City Poker Championship 395 E. Richton Rd. Crete, IL 60417")
         self.today=DAEMON.date(2026,12,15)
         result=self.scrape(self.windy,{url:page,detail:body})
         self.assertEqual([r["source_url"] for r in result["records"]],[detail])
         for wrong, reason in [
             (body.replace("19th","18th"), "slot_mismatch"),
-            (body.replace("4201","1450"), "address_mismatch"),
+            (body.replace("395 E. Richton Rd. Crete","4201 W. 167th Street Country Club Hills"), "address_mismatch"),
             (body.replace("6:00pm","7:00pm"), "slot_mismatch"),
             (body.replace("$85","$100"), "slot_mismatch"),
             (body.replace("No Limit Holdem","Pot Limit Omaha"), "game_mismatch"),

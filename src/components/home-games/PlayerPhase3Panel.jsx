@@ -2,11 +2,12 @@
  * PlayerPhase3Panel - Dynamically loaded (ssr: false) on public Home Game profiles & lineups.
  * Provides: EN/ES/PT switcher, Dual-Timezone Guard, Waitlist Auto-Offer Countdown & Claim,
  * Potluck Claim Checklist, Safe Check-In Ping, Bankroll & JARVIS Hand Review Handoffs,
- * One-Tap Member Self-Exit, and $0 Rake Social Compliance Badge.
+ * One-Tap Member Self-Exit and Looking For A Game.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gameStart } from '../../lib/home-games/playerSchedule.mjs';
 import { supabase } from '../../lib/supabase';
+import LookingForGame from './LookingForGame';
 import {
   formatDualTimezone,
   getWaitlistOfferState,
@@ -22,7 +23,7 @@ import {
   tPhase5,
 } from '../../lib/home-games/phase5Upgrades.mjs';
 
-export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLabel, roomTimezone, currentUserId, isMember = false }) {
+export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLabel, roomTimezone, currentUserId, isMember = false, seatDestination }) {
   const [locale, setLocale] = useState('en');
   const [potluck, setPotluck] = useState([]);
   const [offers, setOffers] = useState([]);
@@ -30,12 +31,6 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   const [now, setNow] = useState(Date.now);
   const request = useRef(null);
   const [trophies, setTrophies] = useState([]);
-  const [myRequests, setMyRequests] = useState([]);
-  const [reqOpen, setReqOpen] = useState(false);
-  const [reqGameType, setReqGameType] = useState('NLH');
-  const [reqStakes, setReqStakes] = useState('$1/$2');
-  const [reqDay, setReqDay] = useState('Friday');
-  const [reqNotes, setReqNotes] = useState('');
   const [feedback, setFeedback] = useState('');
   const [leaving, setLeaving] = useState(false);
   const [policy, setPolicy] = useState(null);
@@ -66,9 +61,6 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
     const loadAll = () => {
       supabase.rpc('hg_player_trophies', { p_user: currentUserId }).then(({ data, error }) => {
         if (active && !error && data?.ok) setTrophies(data.trophies || []);
-      }, () => {});
-      supabase.rpc('hg_local_game_requests', { p_action: 'list', p_data: {} }).then(({ data, error }) => {
-        if (active && !error && data?.ok) setMyRequests((data.requests || []).filter((r) => r.mine));
       }, () => {});
       if (groupId) {
         supabase.rpc('hg_group_policy', { p_group: groupId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
@@ -217,35 +209,6 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
     }
   };
 
-  const handleCreateLocalRequest = async () => {
-    const parts = String(areaLabel || '').split(',').map((s) => s.trim());
-    const city = parts[0] || 'Local Area';
-    const state = parts[1] || 'US';
-    const { data, error } = await supabase.rpc('hg_local_game_requests', {
-      p_action: 'create',
-      p_data: { city, state, game_type: reqGameType, stakes: reqStakes, preferred_day: reqDay, notes: sanitizePublicHomeGameText(reqNotes) },
-    });
-    if (!error && data?.ok) {
-      setReqNotes('');
-      setReqOpen(false);
-      setFeedback('Posted Local Game Request (Server PII Sanitized)');
-      supabase.rpc('hg_local_game_requests', { p_action: 'list', p_data: {} }).then(({ data: listData, error: listErr }) => {
-        if (!listErr && listData?.ok) setMyRequests((listData.requests || []).filter((r) => r.mine));
-      }, () => {});
-    }
-  };
-
-  const handleCloseLocalRequest = async (requestId) => {
-    const { data, error } = await supabase.rpc('hg_local_game_requests', {
-      p_action: 'close',
-      p_data: { request_id: requestId },
-    });
-    if (!error && data?.ok) {
-      setMyRequests((prev) => prev.filter((r) => r.id !== requestId));
-      setFeedback('Closed Local Game Request');
-    }
-  };
-
   const handleSafetyPing = async () => {
     const msg = `Safe Check-In Ping: Playing A Friendly Poker Home Game In ${areaLabel || 'General Area'} (${groupName || 'Home Game'}). No Exact Address Shared Publicly.`;
     try {
@@ -280,10 +243,7 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
         color: '#e2e8f0',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#7dd3fc' }}>
-          {tHomeGame(locale, 'socialBadge')}
-        </span>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
         <div role="group" aria-label="Language" style={{ display: 'flex', gap: 4 }}>
           {['en', 'es', 'pt'].map((code) => (
             <button
@@ -379,40 +339,9 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
         </div>
       )}
 
-      {currentUserId && (
-        <div style={{ marginBottom: 10 }}>
-          <button
-            type="button"
-            onClick={() => setReqOpen((v) => !v)}
-            style={{ minHeight: 36, padding: '0 12px', borderRadius: 8, background: '#0c1d36', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.35)', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
-          >
-            {reqOpen ? 'Hide Local Game Request' : 'Post Local Game Request'}
-          </button>
-          {reqOpen && (
-            <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              <input type="text" value={reqGameType} onChange={(e) => setReqGameType(e.target.value)} placeholder="Game Type" style={{ width: 90, minHeight: 36, padding: '0 8px', borderRadius: 6, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }} />
-              <input type="text" value={reqStakes} onChange={(e) => setReqStakes(e.target.value)} placeholder="Stakes" style={{ width: 90, minHeight: 36, padding: '0 8px', borderRadius: 6, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }} />
-              <input type="text" value={reqDay} onChange={(e) => setReqDay(e.target.value)} placeholder="Preferred Day" style={{ width: 110, minHeight: 36, padding: '0 8px', borderRadius: 6, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }} />
-              <input type="text" value={reqNotes} onChange={(e) => setReqNotes(e.target.value)} placeholder="General Area Notes Only" style={{ flex: '1 1 160px', minHeight: 36, padding: '0 8px', borderRadius: 6, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }} />
-              <button type="button" onClick={handleCreateLocalRequest} style={{ minHeight: 36, padding: '0 12px', borderRadius: 6, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
-                Post Request
-              </button>
-            </div>
-          )}
-          {myRequests.length > 0 && (
-            <div style={{ marginTop: 6, fontSize: 12, color: '#cbd5e1', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {myRequests.slice(0, 3).map((r) => (
-                <span key={r.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 8px', borderRadius: 6, background: '#0c1d36' }}>
-                  {r.game_type} ({r.stakes}) {r.preferred_day}
-                  <button type="button" onClick={() => handleCloseLocalRequest(r.id)} style={{ background: 'transparent', border: 'none', color: '#fca5a5', cursor: 'pointer', fontWeight: 700 }}>
-                    Close
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      <div style={{ marginBottom: 14 }}>
+        <LookingForGame area={areaLabel} />
+      </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <button
@@ -504,7 +433,7 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
       {!currentUserId && nextGame?.id && (
         <div style={{ marginBottom: 10 }}>
           <a
-            href="/auth/login"
+            href={'/auth/login?redirect=' + encodeURIComponent(seatDestination(nextGame.id))}
             onClick={() => savePendingHomeIntent({ slug: groupId || '', seatEvent: nextGame.id, action: 'claim' })}
             style={{ display: 'inline-flex', alignItems: 'center', minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', fontWeight: 700, fontSize: 12.5, textDecoration: 'none' }}
           >

@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { authedFetch, getAccessToken } from '../../lib/authUtils';
-import { INVOICE_TONES } from '../../lib/invoiceDisplay.mjs';
-import { canShowLaterWeek, isAgentStatementMeta, shiftStatementWeek, statementClosedLabel, statementDocumentLine, statementHeadline,
+import { INVOICE_TONES, clubDataHref } from '../../lib/invoiceDisplay.mjs';
+import { statementDocument } from '../../lib/accountingDocument.mjs';
+import DocumentActions from './DocumentActions';
+import WeekComparison from './WeekComparison';
+import { statementComparison, statementMemberRows, canShowLaterWeek, isAgentStatementMeta, shiftStatementWeek, statementClosedLabel, statementDocumentLine, statementHeadline,
     statementRateLabel, statementRows, statementStatusDisplay, statementTone, statementTotals, statementUnavailableText,
     statementWeekLabel } from '../../lib/statementDisplay.mjs';
 
-export async function fetchAgentStatement({ clubId, agentId, weekStart }) {
+export async function fetchAgentStatement({ clubId, agentId, weekStart, ...part }) {
     const response = await authedFetch('/api/messenger/agent-statement', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
-        body: JSON.stringify({ clubId, agentId, weekStart }),
+        body: JSON.stringify({ clubId, agentId, weekStart, ...part }),
     });
     let data = null;
     try { data = await response.json(); } catch { data = null; }
@@ -17,9 +20,28 @@ export async function fetchAgentStatement({ clubId, agentId, weekStart }) {
     return data;
 }
 
+// Everyone under one sub agent. A big downline is hundreds of rows, so they are
+// read when the branch is opened, not with every statement.
+function BranchMembers({ row, loadMembers, personRow, theme: C }) {
+    const [members, setMembers] = useState(row.members.length ? row.members : null);
+    const [error, setError] = useState('');
+    const load = async () => {
+        if (members || !loadMembers) return;
+        setError('');
+        try { setMembers(statementMemberRows(await loadMembers(row.userId))); }
+        catch (failure) { setError(failure?.message || 'These Players Could Not Be Loaded.'); }
+    };
+    return <details data-statement-members={row.memberCount} style={{ borderBottom: `1px solid ${C.border}` }} onToggle={event => { if (event.currentTarget.open) void load(); }}>
+        <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 12, padding: '8px 0' }}>{`Everyone Under ${row.name} (${row.memberCount})`}</summary>
+        {members ? members.map(member => personRow(member, 10 + member.level * 10))
+            : error ? <p role="alert" style={{ fontSize: 12 }}>{error} <button type="button" onClick={() => void load()}>Retry</button></p>
+            : <p role="status" style={{ fontSize: 12, color: C.textSec }}>Loading Players...</p>}
+    </details>;
+}
+
 // The weekly statement itself, from a reader result. Pure view, so it can be
 // rendered in tests without the network.
-export function AgentStatementView({ statement, theme: C, onEarlier = null, onLater = null, busy = false }) {
+export function AgentStatementView({ statement, theme: C, onEarlier = null, onLater = null, busy = false, loadMembers = null, loadFull = null }) {
     if (!statement) return null;
     const quiet = { color: C.textSec };
     const num = { fontVariantNumeric: 'tabular-nums', textAlign: 'right', whiteSpace: 'nowrap' };
@@ -31,6 +53,14 @@ export function AgentStatementView({ statement, theme: C, onEarlier = null, onLa
     const documentLine = statementDocumentLine(statement);
     const closed = statementClosedLabel(statement);
     const rate = statementRateLabel(statement);
+    const personRow = (row, indent = 0) => <div role="row" key={row.key} data-statement-row style={{ ...grid, padding: '7px 0', paddingLeft: indent, borderBottom: `1px solid ${C.border}` }}>
+        <span role="cell" style={{ minWidth: 0 }}>
+            <span style={{ display: 'block', fontWeight: 600 }}>{row.name}</span>
+            {row.detail && <span style={{ display: 'block', fontSize: 11, ...quiet }}>{row.detail}</span>}
+            {row.numbers && <span style={{ display: 'block', fontSize: 11, ...quiet }}>{row.numbers}</span>}
+        </span>
+        <span role="cell" style={num}>{row.rake}</span><span role="cell" style={num}>{row.rakeback}</span>
+    </div>;
     const nav = { background: 'transparent', border: `1px solid ${C.border}`, color: C.text, borderRadius: 8, padding: '8px 10px',
         fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1, flex: '1 1 0', minWidth: 0 };
     return <article aria-label="Weekly Statement" data-agent-statement={available ? 'available' : statement.status || 'unavailable'}
@@ -49,13 +79,10 @@ export function AgentStatementView({ statement, theme: C, onEarlier = null, onLa
                 <div role="row" style={{ ...grid, paddingBottom: 6, borderBottom: `1px solid ${C.border}`, fontSize: 11, fontWeight: 700, letterSpacing: 0.4, ...quiet }}>
                     <span role="columnheader">Player</span><span role="columnheader" style={num}>Rake</span><span role="columnheader" style={num}>Rakeback</span>
                 </div>
-                {statementRows(statement).map(row => <div role="row" key={row.key} data-statement-row style={{ ...grid, padding: '7px 0', borderBottom: `1px solid ${C.border}` }}>
-                    <span role="cell" style={{ minWidth: 0 }}>
-                        <span style={{ display: 'block', fontWeight: 600 }}>{row.name}</span>
-                        {row.detail && <span style={{ display: 'block', fontSize: 11, ...quiet }}>{row.detail}</span>}
-                    </span>
-                    <span role="cell" style={num}>{row.rake}</span><span role="cell" style={num}>{row.rakeback}</span>
-                </div>)}
+                {statementRows(statement).map(row => <React.Fragment key={row.key}>
+                    {personRow(row)}
+                    {row.memberCount > 1 && <BranchMembers key={`${statement.week?.period_start}:${row.key}`} row={row} loadMembers={loadMembers} personRow={personRow} theme={C} />}
+                </React.Fragment>)}
                 {statementRows(statement).length === 0 && <div style={{ padding: '8px 0', ...quiet }}>No Players Played This Week.</div>}
             </div>
             <dl style={{ margin: '10px 0 0', fontSize: 13 }}>
@@ -64,6 +91,12 @@ export function AgentStatementView({ statement, theme: C, onEarlier = null, onLa
                 </div>)}
             </dl>
             {rate && <div style={{ fontSize: 11, marginTop: 2, ...quiet }}>{rate}</div>}
+            <WeekComparison lines={statementComparison(statement)} theme={C} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 10 }}>
+                {clubDataHref(statement.club?.id, statement.week?.period_start, statement.week?.period_end) && <a data-invoice-action="club-data" style={{ color: C.blue, fontSize: 13 }}
+                    href={clubDataHref(statement.club?.id, statement.week?.period_start, statement.week?.period_end)}>See The Players And Games</a>}
+                {loadFull && <DocumentActions theme={C} load={async () => statementDocument(await loadFull())} />}
+            </div>
             <div data-statement-bottom-line={statement.bottom_line?.direction} style={{ marginTop: 14, padding: 12, borderRadius: 12, background: `${tone}14`, border: `1px solid ${tone}55` }}>
                 <div style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>{statementHeadline(statement)}</div>
                 {documentLine && <div style={{ fontSize: 12, marginTop: 4, ...quiet }}>{documentLine}</div>}
@@ -109,9 +142,10 @@ export default function AgentStatementCard({ meta, content = '', theme: C }) {
             {error && <button type="button" onClick={() => load(weekStart)} style={{ marginTop: 8, background: C.blue, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 12px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Retry</button>}
         </article>;
     }
+    const part = extra => fetchAgentStatement({ clubId: meta.club_id, agentId: meta.agent_user_id, weekStart: statement.week?.period_start || weekStart, ...extra });
     const move = weeks => () => { const next = shiftStatementWeek(statement.week?.period_start, weeks); if (next) setWeekStart(next); };
     return <div>
-        <AgentStatementView statement={statement} theme={C} busy={busy} onEarlier={move(-1)} onLater={canShowLaterWeek(statement) ? move(1) : null} />
+        <AgentStatementView statement={statement} theme={C} busy={busy} loadMembers={async id => (await part({ membersOf: id })).members} loadFull={() => part({ full: true })} onEarlier={move(-1)} onLater={canShowLaterWeek(statement) ? move(1) : null} />
         {error && <p role="alert" style={{ margin: '6px 0 0', fontSize: 12, color: INVOICE_TONES.danger }}>{error}</p>}
     </div>;
 }

@@ -95,6 +95,7 @@ test('first discovery and location pages use the fast server directory', async (
   assert.doesNotMatch(locations, /\/api\/poker\/venues/);
   assert.match(venuePage, /data\.canonical_venue_id/);
   assert.match(venuePage, /permanent: true/);
-  assert.match(page, /\^\\d\+\$\/\.test\(String\(id\)\)/);
+  // One request covers every reviewed room; the page sends no id list at all.
+  assert.match(page, /fetch\('\/api\/poker\/reviews\?stats_only=true'\)/);
   assert.match(reviewsApi, /filter\(v => \/\^\\d\+\$\/\.test\(v\)\)/);
 });

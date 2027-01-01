@@ -179,12 +179,12 @@ test('payment-method matrix: card (ch_), link (ch_), and cashapp (py_) all settl
           assert.equal(name, 'fn_sp_settle_vip_paid_invoice');
           assert.equal(args.p_kind, 'renewal');
           assert.equal(args.p_charge_id, pm.chargeId);
-          return { data: { success: true, status: 'awarded', amount: 20, diamonds: 500 }, error: null };
+          return { data: { success: true, status: 'awarded', amount: 25, diamonds: 500 }, error: null };
         },
       };
       const renewalRes = await applyVipPromoAward(renewalDb, renewalOutcome, renewalInv);
       assert.equal(renewalRes.kind, 'renewal');
-      assert.equal(renewalRes.result.amount, 20);
+      assert.equal(renewalRes.result.amount, 25);
       assert.equal(renewalRes.result.diamonds, 500);
     }
   }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BALANCE_BOARD_POLL_MS, INVOICE_TONES, balanceDirectionDisplay, balanceLastPaymentLine, balanceNetAmount, balanceOpenLabel,
-    balanceOverdueLabel, balanceUpdatedLabel, formatInvoiceAmount, formatInvoiceChips } from '../../lib/invoiceDisplay.mjs';
+    balanceOverdueLabel, balanceUpdatedLabel, balanceWeekLines, invoiceWeekLabel, formatInvoiceAmount, formatInvoiceChips } from '../../lib/invoiceDisplay.mjs';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
 const finite = value => value !== null && value !== undefined && Number.isFinite(Number(value));
@@ -31,9 +31,12 @@ function ClubRow({ club, theme: C, onSelect }) {
         {Number(club.owes_union) > 0 && Number(club.union_owes) > 0 && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>
             Owes {formatInvoiceAmount(club.owes_union)} · Owed {formatInvoiceAmount(club.union_owes)}
         </div>}
-        {overdue && <div style={{ fontSize: 12, fontWeight: 600, color: INVOICE_TONES.warning, marginTop: 3, overflowWrap: 'anywhere' }}>{overdue}</div>}
+        {overdue && <div style={{ fontSize: 12, fontWeight: 600, color: INVOICE_TONES.danger, marginTop: 3, overflowWrap: 'anywhere' }}>{overdue}</div>}
         {paid14 && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>{paid14}</div>}
         {last && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2, overflowWrap: 'anywhere' }}>{last}</div>}
+        <div data-balance-week="" style={{ marginTop: 6, paddingLeft: 8, borderLeft: `2px solid ${C.border}`, fontSize: 12, display: 'grid', gap: 2 }}>
+            {balanceWeekLines(club).map(line => <span key={line.key} style={{ color: line.tone === 'warning' || line.tone === 'danger' ? INVOICE_TONES[line.tone] : C.textSec, overflowWrap: 'anywhere' }}>{line.text}</span>)}
+        </div>
         {selectable && <div style={{ fontSize: 12, color: C.blue, marginTop: 4 }}>View Invoices</div>}
     </>;
     return <li data-balance-club={club.club_id || 'unassigned'} style={{ listStyle: 'none', borderTop: `1px solid ${C.border}` }}>
@@ -106,6 +109,7 @@ export default function BalanceBoard({ unionId, theme: C, active = true, refresh
                 {[balanceOpenLabel(totals.open_count), Number(totals.overdue_count) > 0 && `${totals.overdue_count} Overdue`,
                     Number(totals.paid_last_14_days) > 0 && `${formatInvoiceAmount(totals.paid_last_14_days)} Paid In The Last 14 Days`].filter(Boolean).join(' · ')}
             </div>
+            {invoiceWeekLabel(data?.week?.period_start, data?.week?.period_end) && <h3 style={{ margin: '14px 0 0', fontSize: 14 }}>Week {invoiceWeekLabel(data.week.period_start, data.week.period_end)}</h3>}
             {clubs.length === 0
                 ? <div style={{ marginTop: 14, fontSize: 13, color: C.textSec }}>No Member Clubs Yet.</div>
                 : <ul style={{ padding: 0, margin: '12px 0 0' }}>{clubs.map(club => <ClubRow key={club.club_id || 'unassigned'} club={club} theme={C} onSelect={onSelectClub} />)}</ul>}

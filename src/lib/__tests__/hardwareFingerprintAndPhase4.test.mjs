@@ -54,14 +54,14 @@ describe('Phase 4 Hardware Fingerprint & Pre-Twilio hw_fp Gate', () => {
         assert.equal(normalizeHardwareSignalString({}), '');
     });
 
-    it('wires hw_fp end-to-end from verify-phone.js to send-otp.js pre-Twilio gate', () => {
+    it('stamps hw_fp as telemetry without hard-blocking OTP sends on hardware-model collisions', () => {
         const verifyPhone = fs.readFileSync(path.resolve('pages/hub/verify-phone.js'), 'utf8');
         const sendOtp = fs.readFileSync(path.resolve('pages/api/sms/send-otp.js'), 'utf8');
         assert.match(verifyPhone, /getHardwareFingerprintHash/);
         assert.match(verifyPhone, /hwFp/);
         assert.match(sendOtp, /isValidHardwareFingerprintHash/);
-        assert.match(sendOtp, /identity_kind',\s*'hw_fp'/);
-        assert.match(sendOtp, /duplicate_hw_fp/);
+        assert.doesNotMatch(sendOtp, /identity_kind',\s*'hw_fp'/);
+        assert.doesNotMatch(sendOtp, /duplicate_hw_fp/);
         assert.match(sendOtp, /app_metadata:\s*\{\s*\.\.\.prevAppMeta,\s*hw_fp:\s*hwFp\s*\}/);
     });
 });

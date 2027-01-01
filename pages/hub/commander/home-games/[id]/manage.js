@@ -21,6 +21,7 @@ import { tabChunk, dialogChunk } from '../../../../../src/components/home-games/
 import { supabase } from '../../../../../src/lib/supabase';
 import { useRequireAuth, getAccessToken, getFreshAccessToken, getSafeUser } from '../../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
+import KeepListing from '../../../../../src/components/home-games/KeepListing';
 import {homeGameUrl} from '../../../../../src/lib/home-games/urls';
 import { keepDraft, refusesAccess } from '../../../../../src/lib/home-games/hostConsole.mjs';
 
@@ -88,15 +89,15 @@ function HostSession({router,id,currentUserId,authChecking}) {
   const [unread, setUnread] = useState({});
   const [loading, setLoading] = useState(true);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleDraft, setScheduleDraft] = useState(null);
+  const draftSchedule = draft => { setScheduleDraft(draft); setShowScheduleModal(true); };
   // Downloaded when first opened, then kept mounted so typed text survives a close.
   const scheduleOpened = useRef(false);
   if (showScheduleModal) scheduleOpened.current = true;
   const [activeTab, setActiveTab] = useState('events');
   const [deleteError, setDeleteError] = useState(null);
   const [expandedEventId, setExpandedEventId] = useState(null);
-  // Dan-fix/tournament-buildout: tournament list + modal state. Loaded
-  // separately via rpc_hg_list_tournaments so we don't depend on the
-  // commander events API returning the new format/structure cols.
+  // Tournaments load through rpc_hg_list_tournaments: the events API does not return their format.
   const [tournaments, setTournaments] = useState([]);
   const [tournamentModal, setTournamentModal] = useState({ open: false, mode: 'create', target: null });
   const [eventRsvps, setEventRsvps] = useState([]);
@@ -111,7 +112,6 @@ function HostSession({router,id,currentUserId,authChecking}) {
   const deletingGroupRef = useRef(false);
   const togglingActiveRef = useRef(false);
 
-  // Phase 41 - seat reservation + host modals
   const dirty = settingsDraft && settingsDraft.id === id && settingsDraft?.user === currentUserId;
   useEffect(() => {
     if ((!dirty && !listingDraft) || typeof window === 'undefined') return;
@@ -456,6 +456,7 @@ function HostSession({router,id,currentUserId,authChecking}) {
               <button type="button" className="cmd-btn cmd-btn-secondary" onClick={() => fetchData()}>Try Again</button>
             </div>
           )}
+          {isGroupStaff && <KeepListing key={id} groupId={id} />}
           {activeTab === 'events' && (
             <EventsTab group={group} events={events} tournaments={tournaments} currentUserId={currentUserId}
               isGroupStaff={isGroupStaff} router={router} fetchData={fetchData} requestAction={requestAction}
@@ -470,12 +471,12 @@ function HostSession({router,id,currentUserId,authChecking}) {
               setTournamentModal={setTournamentModal} fetchData={fetchData} />
           )}
           {activeTab==='night' && isGroupStaff && <GameDesk manage key={id+currentUserId} groupId={id} userId={currentUserId} events={events} members={members}
-            initialGame={router.query.lineupEvent} board={pageSlug||group.club_code?homeGameUrl({slug:pageSlug,club_code:group.club_code}):null}/>}
+            initialGame={router.query.lineupEvent} onScheduleDraft={draftSchedule} board={pageSlug||group.club_code?homeGameUrl({slug:pageSlug,club_code:group.club_code}):null}/>}
           {activeTab==='planner' && isGroupStaff && <HomePlanner key={id+currentUserId} groupId={id}/>}
           {activeTab === 'members' && (
             <MembersTab id={id} group={group} pendingMembers={pendingMembers} approvedMembers={approvedMembers}
               currentUserId={currentUserId} isGroupStaff={isGroupStaff} router={router}
-              fetchData={fetchData} requestAction={requestAction} />
+              fetchData={fetchData} requestAction={requestAction} onScheduleDraft={draftSchedule} />
           )}
           {activeTab === 'saves' && <AudienceTab socialPageId={socialPageId} audience={audience} unread={unread.audience} fetchData={fetchData} />}
           {activeTab === 'settings' && (
@@ -516,7 +517,7 @@ function HostSession({router,id,currentUserId,authChecking}) {
 
       {/* Schedule Modal */}
       {scheduleOpened.current && <ScheduleEventModal key={id} events={events}
-        isOpen={showScheduleModal}
+        isOpen={showScheduleModal} initialDraft={scheduleDraft}
         onClose={() => setShowScheduleModal(false)}
         onSubmit={() => fetchData()} onReview={() => fetchData()}
         group={group}

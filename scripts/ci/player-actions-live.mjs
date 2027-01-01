@@ -91,6 +91,38 @@ export function playerActions({ first, second, fetchImpl = fetch }) {
       ok(await first.db.from('blocked_users').delete().eq('blocker_id', first.id).eq('blocked_id', second.id), 'unblock');
       ok(await second.db.from('social_follows').insert({ follower_id: second.id, following_id: first.id }), 'follow after unblock');
     }],
+    // The published route reaches the database's own club claim as the player. Neither test
+    // player is in a club, so the answer is that refusal, and nothing is written or paid.
+    ['World Hub Reaches The Club Check-In Claim', async () => {
+      const answer = await fetchImpl(`${SITE}/api/rewards/daily-login`, {
+        method: 'POST', headers: { Authorization: `Bearer ${second.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'claim', lane: 'arena', item: 'arena-cobalt', date: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date()) }),
+      });
+      const { error } = await answer.json();
+      assert.deepEqual([answer.status, error], [409, 'club_membership_required'], `the claim answered HTTP ${answer.status} ${error}`);
+    }],
+    // Poker Near Me: ask to be reminded about a real tournament two days out, read it back, cancel it.
+    ['Set A Tournament Reminder And Cancel It', async () => {
+      const ask = async (path, options = {}) => {
+        const answer = await fetchImpl(`${SITE}${path}`, { ...options, headers: { Authorization: `Bearer ${first.token}`, 'Content-Type': 'application/json' } });
+        const body = await answer.json().catch(() => ({}));
+        assert.equal(answer.status, 200, `${options.method || 'GET'} answered HTTP ${answer.status} ${body.error || ''}`);
+        return body;
+      };
+      const later = new Date(Date.now() + 2 * 86400000);
+      const date = later.toISOString().slice(0, 10);
+      const day = later.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+      const { tournaments = [] } = await ask(`/api/poker/daily-tournaments?day=${day}&compact=1`);
+      const event = tournaments.find((row) => row.event_date === date && /^[0-9a-f-]{36}$/i.test(row.id) && /^\d{1,2}:\d\d ?[AP]M$/i.test(row.start_time || ''));
+      assert.ok(event, `no dated tournament is listed for ${date}`);
+      const api = '/api/poker/tournament-alerts?reminder';
+      try {
+        const set = await ask(api, { method: 'POST', body: JSON.stringify({ reminder: event.id }) });
+        assert.ok(set.reminding === true && Date.parse(set.sends_at) > Date.now(), 'the reminder has no time to be sent');
+        assert.ok((await ask(api)).reminders.includes(event.id), 'the reminder was not kept');
+      } finally { await ask(`${api}=${event.id}`, { method: 'DELETE' }); }
+      assert.ok(!(await ask(api)).reminders.includes(event.id), 'the reminder is still there');
+    }],
   ];
 }
 

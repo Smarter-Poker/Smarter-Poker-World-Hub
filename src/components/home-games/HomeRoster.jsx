@@ -7,8 +7,8 @@ import styles from './HomeAlertPreferences.module.css';
 
 const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
-function GuestImport({people, onImport}) {
-  const [text,setText]=useState('');
+function GuestImport({people, onImport, pasted}) {
+  const [text,setText]=useState(pasted?.text || '');
   const [result,setResult]=useState(null);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
@@ -20,7 +20,9 @@ function GuestImport({people, onImport}) {
     catch(err) { setError(err.name==='AbortError'?'Selection Cancelled.':err.message); }
     finally { setBusy(false); }
   }
-  return <details>
+  // Names sent from another roster tool open here, ready to preview.
+  useEffect(()=>{ if (pasted) { setResult(null); setText(pasted.text); } },[pasted]);
+  return <details open={pasted ? true : undefined}>
     <summary>Add Guests Or Import Players</summary>
     <fieldset disabled={busy} className={styles.panel}>
       <small>Use The Name Column Or Put Names First. We Only Import Names. We Never Match Accounts Or Send Invitations Automatically.</small>
@@ -121,11 +123,11 @@ function PlayerDetails({person,people,run,groupId}) {
   </article>;
 }
 
-export default function HomeRoster({groupId}) {
-  return <Roster key={groupId} groupId={groupId}/>;
+export default function HomeRoster({groupId,pasted=null}) {
+  return <Roster key={groupId} groupId={groupId} pasted={pasted}/>;
 }
 
-function Roster({groupId}) {
+function Roster({groupId,pasted}) {
   const [list,setList]=useState(null);
   const [search,setSearch]=useState('');
   const [selected,setSelected]=useState('');
@@ -134,6 +136,13 @@ function Roster({groupId}) {
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const active=useRef(false);
+  const panel=useRef(null);
+  // Opening the panel loads the roster through onToggle below.
+  useEffect(()=>{
+    if (!pasted || !panel.current) return;
+    panel.current.open=true;
+    panel.current.scrollIntoView?.({block:'start'});
+  },[pasted]);
   async function run(action,data) {
     if (active.current) return;
     active.current=true; setBusy(true); setNotice(''); setError('');
@@ -150,14 +159,14 @@ function Roster({groupId}) {
   const people=list?.people || [];
   const filtered=people.filter(p=>(!claims || p.claimant) && [p.name,...p.tags].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const person=people.find(p=>p.id===selected);
-  return <details className={styles.roster} onToggle={e=>{
+  return <details ref={panel} className={styles.roster} onToggle={e=>{
     if(e.target===e.currentTarget && e.currentTarget.open && !busy) run('list');
   }}>
     <summary>Player Roster And Imports</summary>
     <fieldset className={styles.panel} disabled={busy}>
       {list && <>
         <NightPlanning groupId={groupId}/>
-        <GuestImport people={people} onImport={names=>run('import',{people:names})}/>
+        <GuestImport people={people} pasted={pasted} onImport={names=>run('import',{people:names})}/>
         <small>{people.length} Players · {people.filter(p=>p.claimant).length} Claim Requests · {list.zone}</small>
         <button type="button" aria-pressed={claims} onClick={()=>{setClaims(!claims);setSelected('');}}>Claim Requests Only<span>{claims?'On':'Off'}</span></button>
         <label>Find By Name Or Tag<input type="search" value={search} onChange={e=>{setSelected('');setSearch(e.target.value);}} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSelected('');setSearch(''); } }}/></label>

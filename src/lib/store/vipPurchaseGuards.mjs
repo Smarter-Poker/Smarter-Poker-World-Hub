@@ -39,6 +39,18 @@ export function parseVipActivationMs(activatedAt) {
   return null;
 }
 
+/**
+ * The activation a saved row proves. The row can be written after the paid
+ * month began (a late webhook), so the earlier of the two is the closest to
+ * the Stripe start date cancel-vip.js enforces. Neither is ever before it.
+ */
+export function earliestVipActivation(row) {
+  const times = [row?.created_at, row?.current_period_start]
+    .map(parseVipActivationMs)
+    .filter((ms) => ms !== null);
+  return times.length ? new Date(Math.min(...times)).toISOString() : null;
+}
+
 export function evaluateVipCancelEligibility({ activatedAt, nowMs = Date.now() } = {}) {
   const activatedMs = parseVipActivationMs(activatedAt);
   if (activatedMs === null) {

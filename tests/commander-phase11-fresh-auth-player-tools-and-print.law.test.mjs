@@ -1065,6 +1065,7 @@ test('P11-16b: message-host.js paginates > 1,400 conversations beyond .limit(100
   }));
 
   const msgHostMod = evalTranspiledModule('pages/api/home-games/message-host.js', {
+    '../../../src/lib/home-games/playerBlocks.server.mjs': { playersBlocked: async () => false },
     '../../../src/lib/server/serviceRoleKey': {
       requireServiceRoleKey: () => 'service-key-stub',
       sendServiceKeyMissing: () => false,

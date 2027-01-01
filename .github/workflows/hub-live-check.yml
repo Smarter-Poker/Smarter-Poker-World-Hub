@@ -22,6 +22,10 @@
 # The third job, player-actions (2026-12-26), does what players save: follow, save
 # an article, decline a request, report, block and unblock, as two isolated test
 # players and only between them, then undoes it. Its own issue: player-actions-live.
+# The fifth job, favorite-reminders (2026-12-31), reads the last two days of Club
+# Arena's favorite tournament reminder report. Read only. Three outcomes: pass,
+# fail (stuck, failed or late reminders) and could-not-tell, which is never a
+# pass. Its own issue: favorite-reminders-live. A job here: no new schedule.
 name: Hub Live Check
 
 on:
@@ -118,6 +122,61 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: npm run smoke:diamond-wallet
 
+  favorite-reminders:
+    name: Check Favorite Tournament Reminders
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.12.0'
+
+      # Read only: the service credential calls one report function. Exit 0 is a
+      # pass, 1 a failure and 3 could-not-tell (function missing, no answer).
+      - name: Read the favorite reminder report
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        timeout-minutes: 4
+        run: node scripts/ci/favorite-reminders-live.mjs "$RUNNER_TEMP/favorite-reminders.json"
+
+      # Runs for a failure AND for could-not-tell; the title says which.
+      - name: Raise or update the favorite reminders alert
+        if: failure() && github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create favorite-reminders-live --color B60205 --description "Favorite tournament reminders are failing or could not be checked" 2>/dev/null || true
+          title=$(jq -r '.title // empty' "$RUNNER_TEMP/favorite-reminders.json" 2>/dev/null || true)
+          reason=$(jq -r '.body // empty' "$RUNNER_TEMP/favorite-reminders.json" 2>/dev/null || true)
+          if [ -z "$title" ]; then
+            title="Favorite Tournament Reminders Could Not Be Checked"
+            reason="Outcome: could not tell. The check stopped before it wrote a result. This is not a pass."
+          fi
+          printf '## Favorite Tournament Reminders Live Check\n\n%s\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          open=$(gh issue list --label favorite-reminders-live --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"
+          else
+            gh issue create --title "$title" --label favorite-reminders-live --body-file "$RUNNER_TEMP/issue-body.md"
+          fi
+
+      # Only a pass closes it. Could-not-tell leaves an open alert open.
+      - name: Close the favorite reminders alert after a passing run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label favorite-reminders-live --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Favorite tournament reminders are being sent again: $RUN_URL"
+          done
+
   player-actions:
     name: Do What Players Save
     runs-on: ubuntu-latest
@@ -206,7 +265,7 @@ jobs:
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts
 
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
 
       # This step alone holds the service credential. It signs in without a
       # password and hands the browser step one session, nothing else.

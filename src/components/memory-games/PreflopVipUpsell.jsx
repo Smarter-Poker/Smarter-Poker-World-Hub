@@ -29,6 +29,11 @@ import {
 } from '../../lib/store/verifiedCheckoutUrl.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../lib/store/checkoutAuthorization';
 import { VIP_MONTHLY_VERSION } from '../../lib/store/vipSignupPromo.mjs';
+import {
+  VIP_CHECKOUT_AUTO_RETRY_DELAY_MS,
+  shouldAutoRetryVipCheckout,
+  waitForCheckoutRetry,
+} from '../../lib/store/vipCheckoutRetry.mjs';
 import { useVipIntroOffer } from '../../lib/store/useVipIntroOffer';
 import { VIP_INTRO_VERIFY_REASON } from '../../lib/store/vipIntroPrompt.mjs';
 import {
@@ -39,6 +44,7 @@ import {
   vipKitStyles as vipKit,
   VipPhoneOfferGate,
 } from '../vip/VipKit';
+import VipVerifyEmailButton from '../vip/VipVerifyEmailButton';
 import { VIP_INTRO_OFFER } from '../../lib/store/vipIntroOffer.mjs';
 import { leaveForCheckout } from '../../lib/store/leaveForCheckout.mjs';
 import { VIP_MEMBERSHIP } from '../../data/diamondStoreData';
@@ -116,30 +122,37 @@ export default function PreflopVipUpsell({
         intent: { plan: 'monthly' },
       };
       checkoutRequestId = getOrCreateCommerceRequestId(commerceIntent);
-      const response = await boundedCommerceFetch(
-        '/api/store/create-checkout-session',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Checkout-Request-ID': checkoutRequestId,
-            'X-VIP-Terms': VIP_MONTHLY_VERSION,
-            Authorization: `Bearer ${authorization.accessToken}`,
+      const requestCheckout = () =>
+        boundedCommerceFetch(
+          '/api/store/create-checkout-session',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Checkout-Request-ID': checkoutRequestId,
+              'X-VIP-Terms': VIP_MONTHLY_VERSION,
+              Authorization: `Bearer ${authorization.accessToken}`,
+            },
+            signal: requestController.signal,
+            body: JSON.stringify({
+              type: 'subscription',
+              // The server owns price resolution; the browser sends only
+              // the plan key accepted by create-checkout-session.
+              items: [{ plan: 'monthly' }],
+              offerConfirmation,
+              cancelUrl: `${window.location.origin}/hub/preflop-charts?vip_canceled=true`,
+            }),
           },
-          signal: requestController.signal,
-          body: JSON.stringify({
-            type: 'subscription',
-            // The server owns price resolution; the browser sends only
-            // the plan key accepted by create-checkout-session.
-            items: [{ plan: 'monthly' }],
-            offerConfirmation,
-            cancelUrl: `${window.location.origin}/hub/preflop-charts?vip_canceled=true`,
-          }),
-        },
-        COMMERCE_REQUEST_TIMEOUT_MS
-      );
+          COMMERCE_REQUEST_TIMEOUT_MS
+        );
 
-      const result = await response.json().catch(() => null);
+      let response = await requestCheckout();
+      let result = await response.json().catch(() => null);
+      if ((!response.ok || !result?.success) && shouldAutoRetryVipCheckout(response.status, result)) {
+        await waitForCheckoutRetry(VIP_CHECKOUT_AUTO_RETRY_DELAY_MS, requestController.signal);
+        response = await requestCheckout();
+        result = await response.json().catch(() => null);
+      }
       if (!response.ok || !result?.success) {
         const checkoutError = new Error(
           result?.error?.message || `Request Failed (${response.status})`
@@ -189,6 +202,7 @@ export default function PreflopVipUpsell({
         return;
       }
       if (!requestController.signal.aborted && [
+        'SUBSCRIPTION_CHECKOUT_EXISTS',
         'VIP_INTRO_CHANGE_PAYMENT',
         'VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE',
       ].includes(error?.code)) {
@@ -240,13 +254,19 @@ export default function PreflopVipUpsell({
                 : 'regular'
           )}
         />
+        {vipIntro.reason === VIP_INTRO_VERIFY_REASON && userId && (
+          <VipVerifyEmailButton
+            accountId={userId}
+            onVerified={() => vipIntro.refresh()}
+          />
+        )}
         <VipCta
           onClick={() => {
             haptic('light');
             handleVipUpgrade();
           }}
           disabled={vipCheckoutPending}
-          sub={vipIntro.display ? 'Includes 500 Diamonds + 25 Chips. Then $20/Month, Cancel Anytime.' : 'Cancel Anytime.'}
+          sub={vipIntro.display ? 'Includes 500 Diamonds + 25 Chips. Then $20/Month, Cancel Anytime After The First 10 Days Of Activation.' : 'Cancel Anytime After The First 10 Days Of Activation.'}
         >
           {vipCheckoutPending
             ? 'Opening Checkout...'

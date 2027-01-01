@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
@@ -27,6 +28,7 @@ import {
     mirrorOAuthAvatar,
 } from '../../../src/lib/auth/mirrorOAuthAvatar.mjs';
 import {
+    generateTableCode,
     normalizePhoneE164,
     normalizeTableCode,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
@@ -34,6 +36,7 @@ import {
 const DEALER_REFERRAL_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 const PARTNER_REFERRAL_CODE_RE = DEALER_REFERRAL_RE;
 const SOURCE_REF_CODE_RE = /^lf_[a-z0-9_-]{4,40}$/i;
+const OUTREACH_TRACKING_TOKEN_RE = /^ao_[a-f0-9]{16,64}$/i;
 
 function extractDealerReferralCode(body, authUser) {
     const candidates = [
@@ -63,7 +66,7 @@ function extractDealerReferralCode(body, authUser) {
     return null;
 }
 
-function extractGrowthConversionParams(body, authUser) {
+function extractGrowthConversionParams(body, authUser, reqCookieHeader = '') {
     const tableCandidates = [
         body?.tableCode,
         body?.table,
@@ -118,14 +121,273 @@ function extractGrowthConversionParams(body, authUser) {
         }
     }
 
-    return { tableCode, sourceRefCode, playerName };
+    let cookieOutreachTok = null;
+    if (typeof reqCookieHeader === 'string' && reqCookieHeader.includes('sp_jaqk_outreach=')) {
+        const m = /(?:^|;\s*)sp_jaqk_outreach=([^;]+)/.exec(reqCookieHeader);
+        if (m?.[1]) {
+            try {
+                cookieOutreachTok = decodeURIComponent(m[1]).trim();
+            } catch {
+                cookieOutreachTok = m[1].trim();
+            }
+        }
+    }
+    const outreachCandidates = [
+        body?.outreachToken,
+        body?.outreach_token,
+        body?.trackingToken,
+        body?.metadata?.outreachToken,
+        body?.metadata?.outreach_token,
+        authUser?.user_metadata?.outreachToken,
+        authUser?.user_metadata?.outreach_token,
+        cookieOutreachTok,
+    ];
+    let outreachToken = null;
+    for (const c of outreachCandidates) {
+        const raw = String(c || '').trim();
+        if (OUTREACH_TRACKING_TOKEN_RE.test(raw)) {
+            outreachToken = raw;
+            break;
+        }
+    }
+
+    const warmupCandidates = [
+        body?.warmupOrigin,
+        body?.warmup_origin,
+        body?.metadata?.warmupOrigin,
+        body?.metadata?.warmup_origin,
+        authUser?.user_metadata?.warmupOrigin,
+        authUser?.user_metadata?.warmup_origin,
+    ];
+    let warmupOrigin = null;
+    for (const c of warmupCandidates) {
+        if (typeof c === 'string' && c.trim()) {
+            const cleaned = c.trim().replace(/[\r\n\t]+/g, ' ').slice(0, 120);
+            if (cleaned) {
+                warmupOrigin = cleaned;
+                break;
+            }
+        } else if (c === true || c === 1) {
+            warmupOrigin = 'club_arena_warmup';
+            break;
+        }
+    }
+
+    return { tableCode, sourceRefCode, playerName, outreachToken, warmupOrigin };
+}
+
+async function applyPhase14OutreachAndWarmupConversion(
+    supabase,
+    { userId, cleanEmail, cleanPhone, outreachToken = null, warmupOrigin = null }
+) {
+    if (!supabase || typeof supabase.from !== 'function' || !userId) {
+        return { extraMatchedLeads: 0 };
+    }
+    const validOutreach =
+        typeof outreachToken === 'string' && OUTREACH_TRACKING_TOKEN_RE.test(outreachToken.trim())
+            ? outreachToken.trim()
+            : null;
+    const cleanWarmup =
+        typeof warmupOrigin === 'string' && warmupOrigin.trim()
+            ? warmupOrigin.trim().slice(0, 120)
+            : null;
+
+    if (!validOutreach && !cleanWarmup && !cleanEmail) {
+        return { extraMatchedLeads: 0 };
+    }
+
+    const nowIso = new Date().toISOString();
+    let extraMatchedLeads = 0;
+
+    try {
+        if (validOutreach) {
+            const { data: qRows } = await supabase
+                .from('growth_auto_outreach_queue')
+                .select('id, captured_lead_id, social_lead_id, outreach_status')
+                .eq('tracking_token', validOutreach)
+                .limit(1);
+            const qRow = Array.isArray(qRows) ? qRows[0] || null : qRows || null;
+            if (qRow?.id) {
+                await Promise.resolve(
+                    supabase
+                        .from('growth_auto_outreach_queue')
+                        .update({
+                            outreach_status: 'converted',
+                            next_touch_after: null,
+                            updated_at: nowIso,
+                        })
+                        .eq('id', qRow.id)
+                        .select('id')
+                ).catch(() => null);
+
+                if (qRow.social_lead_id) {
+                    await Promise.resolve(
+                        supabase
+                            .from('growth_social_leads')
+                            .update({
+                                status: 'converted',
+                                converted_at: nowIso,
+                                updated_at: nowIso,
+                            })
+                            .eq('id', qRow.social_lead_id)
+                            .select('id')
+                    ).catch(() => null);
+                }
+
+                if (qRow.captured_lead_id) {
+                    const { data: capRows } = await supabase
+                        .from('growth_captured_leads')
+                        .select('id, converted_user_id, converted_at, triage_status, tool_config')
+                        .eq('id', qRow.captured_lead_id)
+                        .limit(1);
+                    const capRow = Array.isArray(capRows) ? capRows[0] || null : capRows || null;
+                    if (capRow?.id) {
+                        const prevTc =
+                            capRow.tool_config &&
+                            typeof capRow.tool_config === 'object' &&
+                            !Array.isArray(capRow.tool_config)
+                                ? capRow.tool_config
+                                : {};
+                        const nextTc = {
+                            ...prevTc,
+                            triageStatus: 'converted',
+                            convertedOutreachToken: validOutreach,
+                            ...(cleanWarmup && !prevTc.warmupOrigin
+                                ? { warmupOrigin: cleanWarmup }
+                                : {}),
+                        };
+                        await Promise.resolve(
+                            supabase
+                                .from('growth_captured_leads')
+                                .update({
+                                    converted_user_id: capRow.converted_user_id || userId,
+                                    converted_at: capRow.converted_at || nowIso,
+                                    triage_status: 'converted',
+                                    tool_config: nextTc,
+                                    updated_at: nowIso,
+                                })
+                                .eq('id', capRow.id)
+                                .select('id')
+                        ).catch(() => null);
+                        extraMatchedLeads += 1;
+                    }
+                }
+            }
+        }
+
+        if (cleanWarmup || cleanEmail) {
+            let matchedOnlineOrLeadRows = [];
+            if (cleanEmail) {
+                const { data: emailLeads } = await supabase
+                    .from('growth_captured_leads')
+                    .select('id, vertical, converted_user_id, converted_at, triage_status, tool_config')
+                    .eq('email', cleanEmail)
+                    .limit(10);
+                if (Array.isArray(emailLeads)) {
+                    matchedOnlineOrLeadRows = cleanWarmup
+                        ? emailLeads
+                        : emailLeads.filter((r) => r?.vertical === 'online_players');
+                }
+            }
+
+            let updatedOnlineRow = false;
+            for (const row of matchedOnlineOrLeadRows) {
+                if (!row?.id) continue;
+                if (row.vertical === 'online_players') updatedOnlineRow = true;
+                const prevTc =
+                    row.tool_config && typeof row.tool_config === 'object' && !Array.isArray(row.tool_config)
+                        ? row.tool_config
+                        : {};
+                const resolvedWarmup =
+                    cleanWarmup ||
+                    prevTc.warmupOrigin ||
+                    (row.vertical === 'online_players' ? 'online_players_funnel' : null);
+                const nextTc = {
+                    ...prevTc,
+                    triageStatus: 'converted',
+                    ...(resolvedWarmup ? { warmupOrigin: resolvedWarmup } : {}),
+                };
+                const needsWrite =
+                    row.converted_user_id !== userId ||
+                    row.triage_status !== 'converted' ||
+                    (resolvedWarmup && prevTc.warmupOrigin !== resolvedWarmup);
+                if (needsWrite) {
+                    await Promise.resolve(
+                        supabase
+                            .from('growth_captured_leads')
+                            .update({
+                                converted_user_id: row.converted_user_id || userId,
+                                converted_at: row.converted_at || nowIso,
+                                triage_status: 'converted',
+                                tool_config: nextTc,
+                                updated_at: nowIso,
+                            })
+                            .eq('id', row.id)
+                            .select('id')
+                    ).catch(() => null);
+                    extraMatchedLeads += 1;
+                }
+            }
+
+            if (cleanWarmup && !updatedOnlineRow && (cleanEmail || cleanPhone)) {
+                const contactKey = cleanEmail ? `email:${cleanEmail}` : `phone:${cleanPhone}`;
+                const tokenHash = crypto
+                    .createHash('sha256')
+                    .update(`warmup:${userId}:${contactKey}`, 'utf8')
+                    .digest('hex');
+                await Promise.resolve(
+                    supabase
+                        .from('growth_captured_leads')
+                        .upsert(
+                            {
+                                capture_token_hash: tokenHash,
+                                table_code: generateTableCode('online_players'),
+                                vertical: 'online_players',
+                                role_type: 'online_player',
+                                email: cleanEmail,
+                                phone_e164: cleanPhone,
+                                contact_key: contactKey,
+                                converted_user_id: userId,
+                                converted_at: nowIso,
+                                triage_status: 'converted',
+                                step_completed: 2,
+                                online_opt_in: true,
+                                utm_source: cleanWarmup.slice(0, 80),
+                                tool_config: {
+                                    warmupOrigin: cleanWarmup,
+                                    triageStatus: 'converted',
+                                },
+                                updated_at: nowIso,
+                            },
+                            { onConflict: 'vertical,contact_key' }
+                        )
+                        .select('id')
+                ).catch(() => null);
+                extraMatchedLeads += 1;
+            }
+        }
+    } catch {
+        /* non-fatal best-effort Phase 14 conversion attribution */
+    }
+
+    return { extraMatchedLeads };
 }
 
 async function linkGrowthLeadConversionBestEffort(
     supabase,
-    { userId, email, phone, dealerCode, tableCode = null, sourceRefCode = null, playerName = null }
+    {
+        userId,
+        email,
+        phone,
+        dealerCode,
+        tableCode = null,
+        sourceRefCode = null,
+        playerName = null,
+        outreachToken = null,
+        warmupOrigin = null,
+    }
 ) {
-    if (!supabase || typeof supabase.rpc !== 'function' || !userId) {
+    if (!supabase || !userId) {
         return { matchedLeads: 0, matchedSocial: 0, claimedStandings: 0 };
     }
     const cleanEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
@@ -142,16 +404,37 @@ async function linkGrowthLeadConversionBestEffort(
         typeof playerName === 'string' && playerName.trim()
             ? playerName.trim().replace(/\s+/g, ' ').slice(0, 80)
             : null;
+    const cleanOutreachToken =
+        typeof outreachToken === 'string' && OUTREACH_TRACKING_TOKEN_RE.test(outreachToken.trim())
+            ? outreachToken.trim()
+            : null;
+    const cleanWarmupOrigin =
+        typeof warmupOrigin === 'string' && warmupOrigin.trim()
+            ? warmupOrigin.trim().slice(0, 120)
+            : null;
+
+    const p14Res = await applyPhase14OutreachAndWarmupConversion(supabase, {
+        userId,
+        cleanEmail,
+        cleanPhone,
+        outreachToken: cleanOutreachToken,
+        warmupOrigin: cleanWarmupOrigin,
+    });
 
     if (
-        !cleanEmail &&
-        !cleanPhone &&
-        !cleanPartner &&
-        !cleanTableCode &&
-        !cleanRefCode &&
-        !cleanPlayerName
+        typeof supabase.rpc !== 'function' ||
+        (!cleanEmail &&
+            !cleanPhone &&
+            !cleanPartner &&
+            !cleanTableCode &&
+            !cleanRefCode &&
+            !cleanPlayerName)
     ) {
-        return { matchedLeads: 0, matchedSocial: 0, claimedStandings: 0 };
+        return {
+            matchedLeads: p14Res.extraMatchedLeads,
+            matchedSocial: 0,
+            claimedStandings: 0,
+        };
     }
 
     try {
@@ -176,7 +459,7 @@ async function linkGrowthLeadConversionBestEffort(
 
             if (!isMissingExtRpc) {
                 return {
-                    matchedLeads: Number(extRes?.matched_leads || 0),
+                    matchedLeads: Number(extRes?.matched_leads || 0) + p14Res.extraMatchedLeads,
                     matchedSocial: Number(extRes?.matched_social || 0),
                     claimedStandings: Number(extRes?.claimed_standings || 0),
                 };
@@ -190,13 +473,17 @@ async function linkGrowthLeadConversionBestEffort(
             p_dealer_code: cleanPartner,
         });
         return {
-            matchedLeads: Number(stdRes?.matched_leads || 0),
+            matchedLeads: Number(stdRes?.matched_leads || 0) + p14Res.extraMatchedLeads,
             matchedSocial: Number(stdRes?.matched_social || 0),
             claimedStandings: Number(stdRes?.claimed_standings || 0),
         };
     } catch {
         /* non-fatal best-effort growth conversion attribution */
-        return { matchedLeads: 0, matchedSocial: 0, claimedStandings: 0 };
+        return {
+            matchedLeads: p14Res.extraMatchedLeads,
+            matchedSocial: 0,
+            claimedStandings: 0,
+        };
     }
 }
 
@@ -313,7 +600,7 @@ export default async function handler(req, res) {
       // package decision is made against the address the account holds.
       submittedEmail = typeof authUser.email === 'string' ? authUser.email.trim() : '';
       email = submittedEmail || null;
-      const resolveAndMaybeMirrorAvatar = async (shouldMirror) => {
+      const resolveAndMaybeMirrorAvatar = async (shouldMirror, portrait = null) => {
           const rawUrl = resolveBirthAvatarUrl({
               authUser,
               bodyAvatarUrl: avatar_url,
@@ -327,6 +614,14 @@ export default async function handler(req, res) {
               });
               if (mirrored.mirrored && mirrored.url) {
                   return mirrored.url;
+              }
+              // Facebook has no photo for this player. Their own table portrait
+              // replaces the dead link, so nobody sees a broken picture and
+              // Meta is not asked again on every visit.
+              if (mirrored.reason === 'photo_missing') {
+                  return typeof portrait === 'string' && portrait.startsWith('/avatars/')
+                      ? portrait
+                      : DEFAULT_POKER_AVATAR_PERSISTED;
               }
               // The reason only, never the signed URL: a photo that stays on
               // Meta's expiring link must not fail in silence.
@@ -376,7 +671,9 @@ export default async function handler(req, res) {
                   Number.isFinite(lastActiveMs) &&
                   (Date.now() - lastActiveMs) < 10 * 60 * 1000;
               const needsMirror = isExpiringMetaAvatarUrl(existingProfile.avatar_url);
-              const mirroredAvatarUrl = needsMirror ? await resolveAndMaybeMirrorAvatar(true) : null;
+              const mirroredAvatarUrl = needsMirror
+                  ? await resolveAndMaybeMirrorAvatar(true, existingProfile.arena_avatar_url)
+                  : null;
               const needsAvatarHeal =
                   needsMirror &&
                   mirroredAvatarUrl &&
@@ -385,12 +682,17 @@ export default async function handler(req, res) {
                   && /^\/avatars\/free\/[A-Za-z0-9._-]+\.(?:webp|png|jpg|jpeg)$/i.test(existingProfile.avatar_url.trim())
                   ? existingProfile.avatar_url.trim()
                   : null;
-              const needsArenaAvatarSync = Boolean(
-                  chosenFreeAvatar && (
-                      !existingProfile.arena_avatar_url
-                      || existingProfile.arena_avatar_url === DEFAULT_POKER_AVATAR_PERSISTED
-                  )
-              );
+              /* Ninja is the portrait nobody chose AND one a player may choose. A
+                 saved selection says it was chosen: without that question the
+                 signup portrait came back over it on the next visit (2026-12-31).
+                 Unread is not "never chose". */
+              let needsArenaAvatarSync = Boolean(chosenFreeAvatar && !existingProfile.arena_avatar_url);
+              if (chosenFreeAvatar && existingProfile.arena_avatar_url === DEFAULT_POKER_AVATAR_PERSISTED
+                  && chosenFreeAvatar !== DEFAULT_POKER_AVATAR_PERSISTED) {
+                  const { data: selection, error: selectionError } = await getSupabase()
+                      .from('user_avatars').select('user_id').eq('user_id', user_id).eq('is_active', true).maybeSingle();
+                  needsArenaAvatarSync = !selectionError && !selection;
+              }
               if (existingProfile.birth_year == null && !authUserHydrated) {
                   await ensureFullAuthUser();
               }
@@ -530,12 +832,14 @@ export default async function handler(req, res) {
               const phoneVerifiedNow = existingProfile.phone_verified === true;
 
               const partnerCodeForExisting = extractDealerReferralCode(body, authUser);
-              const convParamsExisting = extractGrowthConversionParams(body, authUser);
+              const convParamsExisting = extractGrowthConversionParams(body, authUser, req.headers?.cookie || '');
               const hasExplicitGrowthLink = Boolean(
                   partnerCodeForExisting
                   || convParamsExisting.tableCode
                   || convParamsExisting.sourceRefCode
                   || convParamsExisting.playerName
+                  || convParamsExisting.outreachToken
+                  || convParamsExisting.warmupOrigin
               );
               const existingResolvedPhone = authUser?.phone || existingProfile?.phone || null;
               let existingConversionRes = null;
@@ -924,7 +1228,7 @@ export default async function handler(req, res) {
                   email: submittedEmail || authUser?.email || null,
                   phone: authUser?.phone || metadata?.phone || metadata?.phone_number || null,
                   dealerCode: extractDealerReferralCode(body, authUser),
-                  ...extractGrowthConversionParams(body, authUser),
+                  ...extractGrowthConversionParams(body, authUser, req.headers?.cookie || ''),
               });
 
               return res.json({
@@ -990,7 +1294,7 @@ export default async function handler(req, res) {
               email: submittedEmail || authUser?.email || null,
               phone: authUser?.phone || metadata?.phone || metadata?.phone_number || null,
               dealerCode: extractDealerReferralCode(body, authUser),
-              ...extractGrowthConversionParams(body, authUser),
+              ...extractGrowthConversionParams(body, authUser, req.headers?.cookie || ''),
           });
 
           return res.json({

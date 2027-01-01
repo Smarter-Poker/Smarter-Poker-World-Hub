@@ -253,7 +253,7 @@ test('Phase 3 Wave C: tournament badges, itinerary webcal, print schedules, map 
   assert.match(gso, /const searchRadius = intent\.miles == null \? radius : Math\.min\(Number\(radius\) \|\| 150,intent\.miles,150\)/);
   for (const matcher of ['matchTours','matchSeries']) {
     assert.ok(gso.includes('const ' + matcher + ' = useCallback((q, limit = 8, miles = radius)'));
-    assert.ok(gso.includes(matcher + '(keyword, Infinity, searchRadius)'));
+    assert.ok(gso.includes(matcher + '(keyword, Infinity, areaMiles)'));
   }
   assert.match(gso, /localTours\(allTours, userLocation, miles, rooms\)/);
   assert.match(gso, /localEvents\(allSeries, userLocation, miles, rooms\)/);

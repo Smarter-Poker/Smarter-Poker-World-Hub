@@ -3,14 +3,14 @@ import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
-import { handleCommanderLinkClick } from '../../src/lib/commander/openClubCommander';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/bar-poker-league-software';
 const PAGE_TITLE = 'Bar Poker League & Pub Poker Management Software';
 const PAGE_DESC =
-  'Run Weekly Bar Poker Leagues, Tavern Tournaments, And Multi-Venue Pub Poker Series In A Browser With Club Commander: Smart TV Blind Clocks, QR Player Check-In, Automated Waitlists, And Season Point Leaderboards From $49 A Month After A $1 First Month.';
+  'Run Weekly Bar Poker Leagues, Tavern Tournaments, And Multi-Venue Pub Poker Series In A Browser With Club Commander: Smart TV Blind Clocks, QR Player Check-In, Automated Waitlists, And Season Point Leaderboards At No Cost.';
 
 const CAPABILITIES = [
   {
@@ -36,13 +36,13 @@ const COMPARISON_ROWS = [
   { feature: 'Mobile Seat Requests & Waitlist', spreadsheets: 'Paper Clipboard / Group Text', commander: 'QR Check-In & Instant Alerts' },
   { feature: 'Season League Standings & Points', spreadsheets: 'Manual Weekly Spreadsheet Edits', commander: 'Automated Roster & League Tracking' },
   { feature: 'Public Local Player Discovery', spreadsheets: 'Word Of Mouth Only', commander: 'Indexed On Smarter.Poker By City & State' },
-  { feature: 'Monthly Software Cost', spreadsheets: 'Hours Of Director Admin Time', commander: '$49 A Month After A $1 First Month (Free For Players)' },
+  { feature: 'Monthly Software Cost', spreadsheets: 'Hours Of Director Admin Time', commander: 'Free For Organizers And Players' },
 ];
 
 const LEAGUE_FAQS = [
   {
     q: 'How Much Does Club Commander Bar Poker League Software Cost?',
-    a: 'Club Commander Home Game & League Software Starts At $49 A Month After A $1 First Month For Organizers, And Is Free For Players. Listing A Single Social Home Game In The Smarter.Poker Home Games Directory Is Separate And Free.',
+    a: 'Club Commander Home Game & League Software Is Free For Organizers And Players, And So Is Your Listing In The Home Games Directory.',
   },
   {
     q: 'Do Bar Poker Leagues Need Special Hardware Or A Dedicated Server?',
@@ -72,8 +72,8 @@ export async function getServerSideProps({ req, res, query }) {
       PAGE_DESC,
       '',
       '## Pricing',
-      '- Club Commander Home Game & League Plan: $49 A Month After A $1 First Month (Charity $199, Club $299; Free For Players).',
-      '- Free Home Games Directory Listing: Separate And Free For Hosts And Players. Zero Rake.',
+      '- Club Commander Home Game & League Software: Free (Rooms Pay Charity $199 Or Club $299 A Month).',
+      '- Home Games Directory Listing: Free For Hosts And Players. Zero Rake.',
       '',
       '## Core Bar & Pub Poker League Capabilities',
       ...CAPABILITIES.map((c) => `- **${c.title}**: ${c.desc}`),
@@ -123,9 +123,9 @@ export default function BarPokerLeagueSoftwarePage() {
       description: PAGE_DESC,
       offers: {
         '@type': 'Offer',
-        price: '49',
+        price: '0',
         priceCurrency: 'USD',
-        description: '$49 A Month After A $1 First Month; Free For Players.',
+        description: 'Free For Organizers And Players.',
       },
     },
     {
@@ -187,6 +187,8 @@ export default function BarPokerLeagueSoftwarePage() {
           <span style={{ color: '#f8fafc' }}>Bar Poker League Software</span>
         </nav>
 
+        <CommanderDemoCallout />
+
         <header style={{ background: '#0a1628', border: '1px solid rgba(56,189,248,0.32)', padding: '24px 22px', marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>
             Club Commander For Bar &amp; Pub Poker Leagues
@@ -197,15 +199,14 @@ export default function BarPokerLeagueSoftwarePage() {
           <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.6, color: '#cbd5e1', maxWidth: 820 }}>
             Replace Paper Sign-In Sheets, Manual Spreadsheets, And Disconnected Blind Timers. Run Your Weekly Bar Poker
             League Or Multi-Venue Pub Series In Any Browser With Synchronized Smart TV Clocks, QR Check-In, Mobile
-            Waitlists, And Season Standings Starting At $49 A Month After A $1 First Month.
+            Waitlists, And Season Standings At No Cost.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link
-              href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-              onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+              href="/hub/commander/home-games/create?from=club_commander"
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#0284c7', color: '#fff', fontWeight: 800, fontSize: 14, textDecoration: 'none' }}
             >
-              Start For $1 First Month
+              Start Free
             </Link>
             <Link
               href="/club-commander/demo"
@@ -306,7 +307,7 @@ export default function BarPokerLeagueSoftwarePage() {
           canonicalPath="/club-commander/bar-poker-league-software"
           title={PAGE_TITLE}
           slug="bar-poker-league-software"
-          summary="Club Commander Bar Poker League Software Runs Weekly Tavern Tournaments, Pub Poker Series, And Recurring Home Leagues In Any Browser With Smart TV Blind Clocks, QR Check-In, Automated Waitlists, And Season Standings Starting At $49 A Month After A $1 First Month."
+          summary="Club Commander Bar Poker League Software Runs Weekly Tavern Tournaments, Pub Poker Series, And Recurring Home Leagues In Any Browser With Smart TV Blind Clocks, QR Check-In, Automated Waitlists, And Season Standings At No Cost."
         />
       </main>
     </div>

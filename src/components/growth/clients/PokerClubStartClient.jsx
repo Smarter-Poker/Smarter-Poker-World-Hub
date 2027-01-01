@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { callbackSavedText, setupCallSavedText, setupCallSlots } from '../../../lib/growth/commanderDemoRequest.mjs';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import GrowthConversionBridge from '../GrowthConversionBridge';
+import CommanderDemoCallout from '../../commander/CommanderDemoCallout';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
   normalizeGrowthLang,
@@ -93,6 +95,20 @@ export default function PokerClubStartClient() {
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoBookedMsg, setDemoBookedMsg] = useState('');
   const [demoError, setDemoError] = useState('');
+
+  // Phase 18: Instant 60-Second Whisper Callback & 10-Min Setup Call Controls
+  const [whisperOpen, setWhisperOpen] = useState(false);
+  const [whisperPhone, setWhisperPhone] = useState('');
+  const [whisperBusy, setWhisperBusy] = useState(false);
+  const [whisperError, setWhisperError] = useState('');
+  const [whisperDone, setWhisperDone] = useState(null);
+
+  const [setupCallOpen, setSetupCallOpen] = useState(false);
+  const [setupCallSlot, setSetupCallSlot] = useState('Tomorrow 10:00 AM CT');
+  const [setupCallContact, setSetupCallContact] = useState('');
+  const [setupCallBusy, setSetupCallBusy] = useState(false);
+  const [setupCallError, setSetupCallError] = useState('');
+  const [setupCallDone, setSetupCallDone] = useState(null);
   const [rebookCode, setRebookCode] = useState('');
   const [recurrenceRule, setRecurrenceRule] = useState('none');
   const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
@@ -102,6 +118,17 @@ export default function PokerClubStartClient() {
   const [cobrandVendorName, setCobrandVendorName] = useState('');
   const [previewBannerLabel, setPreviewBannerLabel] = useState('');
   const [clonedBannerActive, setClonedBannerActive] = useState(false);
+  const [outreachToken, setOutreachToken] = useState('');
+  const [jaqkDemoSource, setJaqkDemoSource] = useState(false);
+  const [jaqkPrefillOrg, setJaqkPrefillOrg] = useState('');
+  const [prefillVenueSlug, setPrefillVenueSlug] = useState('');
+  const [prefillVenueId, setPrefillVenueId] = useState('');
+  const userEditedFieldsRef = useRef({
+    clubName: false,
+    city: false,
+    state: false,
+    tables: false,
+  });
   const hydratedCodeRef = useRef('');
   const clonedKeyRef = useRef('');
 
@@ -109,48 +136,127 @@ export default function PokerClubStartClient() {
   const isPt = lang === 'pt';
   const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
 
-  const fetchVenues = useCallback(async (qStr, cityStr = '', stateStr = '', preferredSlug = '') => {
-    setSearching(true);
-    try {
-      const params = new URLSearchParams();
-      if (qStr) params.set('q', qStr);
-      if (cityStr) params.set('city', cityStr);
-      if (stateStr) params.set('state', stateStr);
-      const res = await fetch(`/api/growth/venue-demand?${params.toString()}`);
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok && Array.isArray(data.venues)) {
-        setVenues(data.venues);
-        if (preferredSlug) {
-          const matched = data.venues.find(
-            (v) => v.slug && String(v.slug).toLowerCase() === preferredSlug.toLowerCase()
-          );
-          if (matched) {
-            setSelectedVenue((prev) => prev || matched);
+  const fetchVenues = useCallback(
+    async (qStr, cityStr = '', stateStr = '', preferredSlug = '', preferredVenueId = '') => {
+      setSearching(true);
+      try {
+        const params = new URLSearchParams();
+        if (qStr) params.set('q', qStr);
+        if (cityStr) params.set('city', cityStr);
+        if (stateStr) params.set('state', stateStr);
+        const res = await fetch(`/api/growth/venue-demand?${params.toString()}`);
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok && Array.isArray(data.venues)) {
+          setVenues(data.venues);
+          if (preferredSlug || preferredVenueId) {
+            const matched = data.venues.find(
+              (v) =>
+                (preferredSlug &&
+                  v.slug &&
+                  String(v.slug).toLowerCase() === preferredSlug.toLowerCase()) ||
+                (preferredVenueId &&
+                  v.id !== undefined &&
+                  v.id !== null &&
+                  String(v.id) === String(preferredVenueId))
+            );
+            if (matched) {
+              setSelectedVenue((prev) => prev || matched);
+            }
           }
         }
+      } catch {
+        /* keep previous venues on transient network error */
+      } finally {
+        setSearching(false);
       }
-    } catch {
-      /* keep previous venues on transient network error */
-    } finally {
-      setSearching(false);
+    },
+    []
+  );
+
+  // Immediate mount hydration from window.location.search for 1-click Club JAQK sample fast-track (#10)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search || '');
+    const qDemo = (params.get('demo') || '').trim().toLowerCase();
+    const qOrg = (params.get('org') || '').trim();
+    const qCity = (params.get('city') || '').trim();
+    const qState = (params.get('state') || '').trim();
+    const qVenue = (params.get('venue') || '').trim();
+    const qVenueId = (params.get('venueId') || params.get('venue_id') || '').trim();
+    const qTablesRaw = params.get('tables');
+    const qTables = qTablesRaw !== null && qTablesRaw !== '' ? Number(qTablesRaw) : NaN;
+    const qOutreach = (params.get('outreach') || '').trim();
+
+    if (qDemo === 'jaqk') {
+      setJaqkDemoSource(true);
+      if (qOrg) setJaqkPrefillOrg(qOrg);
+    }
+    if (/^ao_[0-9a-f]{16,64}$/i.test(qOutreach)) {
+      setOutreachToken(qOutreach);
+    }
+    if (qVenue) {
+      setPrefillVenueSlug(qVenue);
+    }
+    if (/^[a-zA-Z0-9_-]{1,64}$/.test(qVenueId)) {
+      setPrefillVenueId(qVenueId);
+    }
+    if (qOrg && !userEditedFieldsRef.current.clubName) {
+      setCustomClubName((prev) => prev || qOrg);
+      setPreviewBannerLabel((prev) => prev || qOrg);
+    }
+    if (qCity && !userEditedFieldsRef.current.city) {
+      setCity((prev) => prev || qCity);
+    }
+    if (/^[A-Za-z]{2}$/.test(qState) && !userEditedFieldsRef.current.state) {
+      setStateCode((prev) => prev || qState.toUpperCase());
+    }
+    if (Number.isFinite(qTables) && qTables >= 1 && !userEditedFieldsRef.current.tables) {
+      setTableCount((prev) => (prev === 10 ? Math.min(300, Math.round(qTables)) : prev));
     }
   }, []);
 
   useEffect(() => {
     if (!router.isReady) return;
     setLang(normalizeGrowthLang(router.query.lang));
+    const qDemo =
+      typeof router.query.demo === 'string' ? router.query.demo.trim().toLowerCase() : '';
+    const qOutreach =
+      typeof router.query.outreach === 'string' ? router.query.outreach.trim() : '';
+    if (qDemo === 'jaqk') {
+      setJaqkDemoSource(true);
+    }
+    if (/^ao_[0-9a-f]{16,64}$/i.test(qOutreach)) {
+      setOutreachToken((prev) => prev || qOutreach);
+    }
     const explicitVenue =
       typeof router.query.venue === 'string' && router.query.venue.trim()
         ? router.query.venue.trim()
         : '';
+    if (explicitVenue) {
+      setPrefillVenueSlug((prev) => prev || explicitVenue);
+    }
+    const explicitVenueId =
+      typeof router.query.venueId === 'string' && router.query.venueId.trim()
+        ? router.query.venueId.trim()
+        : typeof router.query.venue_id === 'string' && router.query.venue_id.trim()
+          ? router.query.venue_id.trim()
+          : '';
+    if (/^[a-zA-Z0-9_-]{1,64}$/.test(explicitVenueId)) {
+      setPrefillVenueId((prev) => prev || explicitVenueId);
+    }
     const explicitQ =
       typeof router.query.q === 'string' && router.query.q.trim()
         ? router.query.q.trim()
         : '';
     const qOrg = typeof router.query.org === 'string' ? router.query.org.trim() : '';
     const qTitle = typeof router.query.title === 'string' ? router.query.title.trim() : '';
+    if (qDemo === 'jaqk' && qOrg) {
+      setJaqkPrefillOrg((prev) => prev || qOrg);
+    }
     if (qOrg || qTitle) {
-      setCustomClubName((prev) => prev || qOrg || qTitle);
+      if (!userEditedFieldsRef.current.clubName) {
+        setCustomClubName((prev) => prev || qOrg || qTitle);
+      }
       setPreviewBannerLabel(qOrg || qTitle);
     }
     const qPartner = typeof router.query.partner === 'string' ? router.query.partner.trim().toUpperCase() : '';
@@ -159,10 +265,12 @@ export default function PokerClubStartClient() {
     if (qCobrand) setCobrandVendorName((prev) => prev || qCobrand);
     const qTables = Number(router.query.tables);
     const qPlayers = Number(router.query.players);
-    if (Number.isFinite(qTables) && qTables >= 1) {
-      setTableCount(Math.min(300, Math.round(qTables)));
-    } else if (Number.isFinite(qPlayers) && qPlayers >= 9) {
-      setTableCount(Math.min(300, Math.ceil(qPlayers / 9)));
+    if (!userEditedFieldsRef.current.tables) {
+      if (Number.isFinite(qTables) && qTables >= 1) {
+        setTableCount(Math.min(300, Math.round(qTables)));
+      } else if (Number.isFinite(qPlayers) && qPlayers >= 9) {
+        setTableCount(Math.min(300, Math.ceil(qPlayers / 9)));
+      }
     }
     if (typeof router.query.format === 'string' && router.query.format.trim()) {
       setPreferredGame(router.query.format.trim());
@@ -196,17 +304,21 @@ export default function PokerClubStartClient() {
       typeof router.query.state === 'string' && /^[A-Za-z]{2}$/.test(router.query.state.trim())
         ? router.query.state.trim().toUpperCase()
         : '';
-    if (cleanCity) setCity(cleanCity);
-    if (cleanState) setStateCode(cleanState);
-    if (explicitQ) {
+    if (cleanCity && !userEditedFieldsRef.current.city) {
+      setCity((prev) => prev || cleanCity);
+    }
+    if (cleanState && !userEditedFieldsRef.current.state) {
+      setStateCode((prev) => prev || cleanState);
+    }
+    if (explicitQ && !userEditedFieldsRef.current.clubName) {
       setCustomClubName((prev) => prev || explicitQ);
     }
-    const qParam = explicitQ || explicitVenue || cleanCity || cleanState;
+    const qParam = explicitQ || explicitVenue || qOrg || cleanCity || cleanState;
     if (qParam) {
       setSearchQuery(qParam);
-      fetchVenues(qParam, cleanCity, cleanState, explicitVenue);
+      fetchVenues(qParam, cleanCity, cleanState, explicitVenue, explicitVenueId);
     } else {
-      fetchVenues('', cleanCity, cleanState);
+      fetchVenues('', cleanCity, cleanState, '', explicitVenueId);
     }
 
     const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
@@ -258,6 +370,8 @@ export default function PokerClubStartClient() {
     router.isReady,
     router.query.lang,
     router.query.venue,
+    router.query.venueId,
+    router.query.venue_id,
     router.query.q,
     router.query.city,
     router.query.state,
@@ -272,6 +386,8 @@ export default function PokerClubStartClient() {
     router.query.cobrand,
     router.query.clone,
     router.query.ct,
+    router.query.demo,
+    router.query.outreach,
     fetchVenues,
   ]);
 
@@ -300,6 +416,92 @@ export default function PokerClubStartClient() {
     [selectedVenue?.city || city.trim(), selectedVenue?.state || stateCode.trim()]
       .filter(Boolean)
       .join(', ') || 'Local Metro Floor';
+
+  const selfServeProvisionHref = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('tier', 'club');
+    const resolvedVenueId = selectedVenue?.id || prefillVenueId || '';
+    if (String(resolvedVenueId).trim()) {
+      params.set('venue_id', String(resolvedVenueId).trim());
+      params.set('venueId', String(resolvedVenueId).trim());
+    }
+    const resolvedOrg = (
+      customClubName?.trim() ||
+      selectedVenue?.name ||
+      previewBannerLabel ||
+      ''
+    ).trim();
+    if (resolvedOrg) params.set('org', resolvedOrg);
+    const resolvedCity = (city?.trim() || selectedVenue?.city || '').trim();
+    if (resolvedCity) params.set('city', resolvedCity);
+    const resolvedState = (stateCode?.trim() || selectedVenue?.state || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(resolvedState)) params.set('state', resolvedState);
+    const nTables = Number(tableCount);
+    if (Number.isFinite(nTables) && nTables >= 1) {
+      params.set('tables', String(Math.min(300, Math.round(nTables))));
+    }
+    const resolvedVenueSlug = String(selectedVenue?.slug || prefillVenueSlug || '').trim();
+    if (resolvedVenueSlug) params.set('venue', resolvedVenueSlug);
+    if (outreachToken) params.set('outreach', outreachToken);
+    return `/commander/register?${params.toString()}`;
+  }, [
+    selectedVenue,
+    prefillVenueId,
+    prefillVenueSlug,
+    customClubName,
+    previewBannerLabel,
+    city,
+    stateCode,
+    tableCount,
+    outreachToken,
+  ]);
+
+  const buildAttributedFunnelParams = useCallback(() => {
+    const params = new URLSearchParams();
+    const resolvedOrg = (
+      customClubName?.trim() ||
+      selectedVenue?.name ||
+      previewBannerLabel ||
+      ''
+    ).trim();
+    if (resolvedOrg) params.set('org', resolvedOrg);
+    const resolvedCity = (city?.trim() || selectedVenue?.city || '').trim();
+    if (resolvedCity) params.set('city', resolvedCity);
+    const resolvedState = (stateCode?.trim() || selectedVenue?.state || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(resolvedState)) params.set('state', resolvedState);
+    const nTables = Number(tableCount);
+    if (Number.isFinite(nTables) && nTables >= 1) {
+      params.set('tables', String(Math.min(300, Math.round(nTables))));
+    }
+    const resolvedVenueSlug = String(selectedVenue?.slug || prefillVenueSlug || '').trim();
+    if (resolvedVenueSlug) params.set('venue', resolvedVenueSlug);
+    const resolvedVenueId = String(selectedVenue?.id || prefillVenueId || '').trim();
+    if (resolvedVenueId) params.set('venueId', resolvedVenueId);
+    if (outreachToken) params.set('outreach', outreachToken);
+    return params;
+  }, [
+    customClubName,
+    selectedVenue,
+    previewBannerLabel,
+    city,
+    stateCode,
+    tableCount,
+    prefillVenueSlug,
+    prefillVenueId,
+    outreachToken,
+  ]);
+
+  const jaqkDemoHref = useMemo(() => {
+    const qs = buildAttributedFunnelParams().toString();
+    return qs ? `/commander/demo?${qs}` : '/commander/demo';
+  }, [buildAttributedFunnelParams]);
+
+  const roiCalculatorHref = useMemo(() => {
+    const qs = buildAttributedFunnelParams().toString();
+    return qs
+      ? `/club-commander/poker-room-roi-calculator?${qs}`
+      : '/club-commander/poker-room-roi-calculator';
+  }, [buildAttributedFunnelParams]);
 
   const qrSvg = useMemo(() => {
     if (!tableCode) return '';
@@ -362,10 +564,21 @@ export default function PokerClubStartClient() {
       (typeof router.query.creator === 'string' && router.query.creator) ||
       (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
     const activeClubName = selectedVenue?.name || customClubName || 'Listed Poker Club';
-    const utms = resolveGrowthAttributionUtms({
+    const baseUtms = resolveGrowthAttributionUtms({
       query: router.query,
       firstTouch: firstTouchMetadata(),
     });
+    const utms = {
+      ...baseUtms,
+      utm_source:
+        baseUtms.utm_source
+        || (jaqkDemoSource ? 'club_jaqk_demo' : outreachToken ? 'auto_outreach' : undefined),
+      utm_medium:
+        baseUtms.utm_medium
+        || (jaqkDemoSource ? 'in_app_sandbox_bar' : outreachToken ? 'outreach' : undefined),
+      utm_campaign:
+        baseUtms.utm_campaign || (jaqkDemoSource ? 'use_in_my_room' : undefined),
+    };
     return {
       step: 1,
       vertical: 'poker_clubs',
@@ -379,21 +592,25 @@ export default function PokerClubStartClient() {
       creatorReferralCode: creatorReferralCode || undefined,
       cobrandVendorName: cobrandVendorName.trim() || undefined,
       partnerCode: partnerCode || undefined,
+      outreachToken: outreachToken || undefined,
       honeypot,
       website_url: honeypot,
       elapsedMs: Date.now() - mountedAtRef.current,
-      venueSlug: selectedVenue?.slug || undefined,
+      venueSlug: selectedVenue?.slug || prefillVenueSlug || undefined,
       venueName: activeClubName,
       organizationName: activeClubName,
       city: selectedVenue?.city || city || undefined,
       state: selectedVenue?.state || stateCode || undefined,
+      tableCount: Number.isFinite(Number(tableCount)) && Number(tableCount) >= 1 ? Number(tableCount) : undefined,
       language: lang,
       landingPath: router.asPath || '/start/poker-club',
       ...utms,
       toolConfig: {
         venueId: selectedVenue?.id || null,
-        venueSlug: selectedVenue?.slug || null,
+        venueSlug: selectedVenue?.slug || prefillVenueSlug || null,
         localDemandSignals: selectedVenue?.localDemandSignals || totalAreaSignals,
+        ...(outreachToken ? { outreachToken } : {}),
+        ...(jaqkDemoSource ? { demoSource: 'jaqk' } : {}),
       },
     };
   };
@@ -471,7 +688,7 @@ export default function PokerClubStartClient() {
           roleType: 'club_manager',
           displayName,
           organizationName: activeClubName,
-          venueSlug: selectedVenue?.slug || undefined,
+          venueSlug: selectedVenue?.slug || prefillVenueSlug || undefined,
           venueName: activeClubName,
           city,
           state: stateCode,
@@ -479,13 +696,16 @@ export default function PokerClubStartClient() {
           preferredGame,
           dealerReferralCode,
           creatorReferralCode: creatorReferralCode || undefined,
+          outreachToken: outreachToken || undefined,
+          ...(jaqkDemoSource ? { utm_source: 'club_jaqk_demo' } : {}),
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
           toolConfig: {
             venueId: selectedVenue?.id || null,
-            venueSlug: selectedVenue?.slug || null,
-            commanderDemoRequested: true,
+            venueSlug: selectedVenue?.slug || prefillVenueSlug || null,
+            ...(outreachToken ? { outreachToken } : {}),
+            ...(jaqkDemoSource ? { demoSource: 'jaqk' } : {}),
           },
         }),
       });
@@ -597,9 +817,8 @@ export default function PokerClubStartClient() {
           tableCode: tableCode || undefined,
           vertical: 'poker_clubs',
           roleType: 'club_manager',
-          venueName: activeClubDisplayName,
-          organizationName: activeClubDisplayName,
-          venueSlug: selectedVenue?.slug || undefined,
+          roomName: selectedVenue?.name || customClubName.trim() || undefined,
+          source: '/start/poker-club',
           city: selectedVenue?.city || city || undefined,
           state: selectedVenue?.state || stateCode || undefined,
           displayName: displayName || undefined,
@@ -608,20 +827,104 @@ export default function PokerClubStartClient() {
           preferredWindow: winObj.label,
           demoSlot: winObj.key,
           tableCount,
+          outreachToken: outreachToken || undefined,
+          ...(jaqkDemoSource ? { utm_source: 'club_jaqk_demo' } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) {
-        setDemoError(data.error || 'Could Not Schedule Demo Request. Try Saving Step 2 First.');
+      if (!res.ok || data.demoRequested !== true) {
+        setDemoError(data.error || 'Your Request Was Not Saved. Please Try Again.');
         return;
       }
       setDemoBookedMsg(
-        `15-Minute Founder Demo Requested For ${activeClubDisplayName} (${winObj.label}). Confirmation Sent!`
+        `Your Demo Request Is Saved For ${activeClubDisplayName} (${winObj.label}). We Will Contact You To Set The Time.`
       );
     } catch {
-      setDemoError('Network Error Requesting 15-Minute Founder Demo.');
+      setDemoError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
     } finally {
       setDemoLoading(false);
+    }
+  };
+
+  const handleRequestWhisperCallback = async (e) => {
+    e.preventDefault();
+    if (whisperBusy) return;
+    const rawPhone = (whisperPhone || phone).trim();
+    if (!rawPhone) {
+      setWhisperError('Enter A 10-Digit US Or Mobile Number For 60-Second Callback.');
+      return;
+    }
+    setWhisperBusy(true);
+    setWhisperError('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'request_whisper_callback',
+          phone: rawPhone,
+          organizationName: selectedVenue?.name || customClubName.trim() || undefined,
+          source: '/start/poker-club',
+          email: email.trim() || undefined,
+          city: (selectedVenue?.city || city.trim()) || undefined,
+          state: (selectedVenue?.state || stateCode.trim()) || undefined,
+          tables: Number(tableCount) > 0 ? Number(tableCount) : 10,
+          outreachToken: outreachToken || undefined,
+          honeypot,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.ok === false) {
+        setWhisperError(body?.error || 'Could Not Queue Callback. Please Check Phone Number.');
+        return;
+      }
+      setWhisperDone({ bridgeInitiated: Boolean(body.bridgeInitiated), phone: rawPhone });
+    } catch {
+      setWhisperError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
+    } finally {
+      setWhisperBusy(false);
+    }
+  };
+
+  const handleBookTenMinSetupCall = async (e) => {
+    e.preventDefault();
+    if (setupCallBusy) return;
+    const rawContact = (setupCallContact || email || phone).trim();
+    if (!rawContact) {
+      setSetupCallError('Enter Work Email Or Mobile Phone To Confirm Your 10-Min Setup Call.');
+      return;
+    }
+    const isEm = rawContact.includes('@');
+    setSetupCallBusy(true);
+    setSetupCallError('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'book_setup_call',
+          organizationName: selectedVenue?.name || customClubName.trim() || undefined,
+          source: '/start/poker-club',
+          email: isEm ? rawContact : email.trim() || undefined,
+          phone: !isEm ? rawContact : phone.trim() || undefined,
+          preferredSlot: setupCallSlot,
+          city: (selectedVenue?.city || city.trim()) || undefined,
+          state: (selectedVenue?.state || stateCode.trim()) || undefined,
+          tables: Number(tableCount) > 0 ? Number(tableCount) : 10,
+          outreachToken: outreachToken || undefined,
+          honeypot,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.ok === false) {
+        setSetupCallError(body?.error || 'Could Not Book 10-Min Setup Call. Check Contact.');
+        return;
+      }
+      setSetupCallDone({ preferredSlot: body.preferredSlot || setupCallSlot, receiptSent: body.confirmationEmailSent === true });
+    } catch {
+      setSetupCallError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
+    } finally {
+      setSetupCallBusy(false);
     }
   };
 
@@ -726,6 +1029,10 @@ export default function PokerClubStartClient() {
           </div>
         </header>
 
+        <div style={{ marginTop: '18px' }}>
+          <CommanderDemoCallout lang={lang} />
+        </div>
+
         <section style={{ padding: '26px 0 18px' }}>
           {clonedBannerActive ? (
             <div
@@ -746,7 +1053,25 @@ export default function PokerClubStartClient() {
             </div>
           ) : null}
 
-          {previewBannerLabel && !claimUnlocked ? (
+          {jaqkDemoSource && jaqkPrefillOrg ? (
+            <div
+              role="status"
+              data-testid="jaqk-prefill-session-banner"
+              style={{
+                marginBottom: '14px',
+                padding: '14px 18px',
+                borderRadius: '14px',
+                background: 'linear-gradient(135deg, #0c192e 0%, #102445 100%)',
+                border: '1.5px solid #1d4ed8',
+                boxShadow: '0 8px 24px rgba(29, 78, 216, 0.25)',
+                color: '#f8fafc',
+                fontSize: '14.5px',
+                fontWeight: 900,
+              }}
+            >
+              {`Pre-Configured From Your Club JAQK Live Sample Session For ${jaqkPrefillOrg}`}
+            </div>
+          ) : previewBannerLabel && !claimUnlocked ? (
             <div
               role="status"
               data-testid="personalized-live-preview-banner"
@@ -839,7 +1164,7 @@ export default function PokerClubStartClient() {
           }}
         >
           <div style={{ maxWidth: '640px' }}>
-            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
               24/7 Live Production Showcase · Venue #1996
             </div>
             <div style={{ fontSize: '17.5px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
@@ -852,7 +1177,28 @@ export default function PokerClubStartClient() {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             <a
-              href="/commander/demo"
+              href={selfServeProvisionHref}
+              data-testid="poker-club-self-serve-provision-link"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '44px',
+                padding: '0 16px',
+                borderRadius: '10px',
+                background: '#1877F2',
+                border: '1px solid rgba(148, 184, 224, 0.45)',
+                color: '#f8fafc',
+                fontWeight: 900,
+                fontSize: '13.5px',
+                textDecoration: 'none',
+              }}
+            >
+              Provision My Live Club Commander Room Now
+            </a>
+            <a
+              href={jaqkDemoHref}
+              data-testid="poker-club-jaqk-demo-link"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -870,6 +1216,68 @@ export default function PokerClubStartClient() {
               Launch 24/7 Live Club JAQK Sample Floor
             </a>
             <Link
+              href={roiCalculatorHref}
+              data-testid="poker-club-roi-calculator-link"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid rgba(16, 185, 129, 0.45)',
+                background: '#0c192e',
+                color: '#10b981',
+                fontWeight: 800,
+                fontSize: '13px',
+                textDecoration: 'none',
+              }}
+            >
+              Calculate Per-Table Software Savings
+            </Link>
+            <button
+              type="button"
+              data-testid="poker-club-book-10min-call-btn"
+              onClick={() => {
+                setSetupCallOpen((prev) => !prev);
+                setWhisperOpen(false);
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid #38bdf8',
+                background: setupCallOpen ? '#1d4ed8' : '#0c192e',
+                color: '#f8fafc',
+                fontWeight: 800,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              Book 10-Min Setup Call
+            </button>
+            <button
+              type="button"
+              data-testid="poker-club-call-me-60s-btn"
+              onClick={() => {
+                setWhisperOpen((prev) => !prev);
+                setSetupCallOpen(false);
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid #10b981',
+                background: 'rgba(16, 185, 129, 0.16)',
+                color: '#34d399',
+                fontWeight: 900,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              Ask Us To Call You
+            </button>
+            <Link
               href="/club-commander/demo"
               style={{
                 display: 'inline-flex',
@@ -878,9 +1286,9 @@ export default function PokerClubStartClient() {
                 minHeight: '44px',
                 padding: '0 14px',
                 borderRadius: '10px',
-                border: '1px solid rgba(56, 189, 248, 0.45)',
+                border: '1px solid rgba(148, 184, 224, 0.4)',
                 background: '#0c192e',
-                color: '#38bdf8',
+                color: '#f8fafc',
                 fontWeight: 800,
                 fontSize: '13px',
                 textDecoration: 'none',
@@ -890,6 +1298,121 @@ export default function PokerClubStartClient() {
             </Link>
           </div>
         </div>
+
+        {whisperOpen ? (
+          <div
+            data-testid="poker-club-whisper-drawer"
+            style={{
+              background: '#081526',
+              border: '1.5px solid #10b981',
+              borderRadius: '14px',
+              padding: '14px 18px',
+              marginBottom: '16px',
+            }}
+          >
+            {whisperDone ? (
+              <div role="status" style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399' }}>
+                {callbackSavedText(whisperDone)}
+              </div>
+            ) : (
+              <form onSubmit={handleRequestWhisperCallback} style={{ display: 'grid', gap: '8px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 900, color: '#34d399' }}>
+                  Instant 60-Second Setup Specialist Callback (9:00 AM To 8:00 PM CT)
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
+                  <input
+                    type="tel"
+                    required
+                    value={whisperPhone}
+                    onChange={(e) => setWhisperPhone(e.target.value)}
+                    placeholder="Direct Mobile Phone (10-Digit US)"
+                    aria-label="Direct Mobile Phone For 60-Second Callback"
+                    style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.32)', background: '#050d1a', color: '#f8fafc', padding: '0 12px', fontSize: '15px' }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={whisperBusy}
+                    style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
+                  >
+                    {whisperBusy ? 'Sending' : 'Ask Us To Call You'}
+                  </button>
+                </div>
+                {whisperError ? (
+                  <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                    {whisperError}
+                  </div>
+                ) : null}
+              </form>
+            )}
+          </div>
+        ) : null}
+
+        {setupCallOpen ? (
+          <div
+            data-testid="poker-club-setup-call-drawer"
+            style={{
+              background: '#081526',
+              border: '1.5px solid #38bdf8',
+              borderRadius: '14px',
+              padding: '14px 18px',
+              marginBottom: '16px',
+            }}
+          >
+            {setupCallDone ? (
+              <div role="status" style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399' }}>
+                {setupCallSavedText(setupCallDone)}
+              </div>
+            ) : (
+              <form onSubmit={handleBookTenMinSetupCall} style={{ display: 'grid', gap: '8px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {setupCallSlots().map((slot) => (
+                    <button
+                      key={slot}
+                      type="button"
+                      onClick={() => setSetupCallSlot(slot)}
+                      style={{
+                        minHeight: '36px',
+                        padding: '0 12px',
+                        borderRadius: '8px',
+                        border: setupCallSlot === slot ? '1.5px solid #38bdf8' : '1px solid rgba(148,184,224,0.3)',
+                        background: setupCallSlot === slot ? '#1d4ed8' : '#050d1a',
+                        color: '#f8fafc',
+                        fontSize: '12px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {slot}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
+                  <input
+                    type="text"
+                    required
+                    value={setupCallContact}
+                    onChange={(e) => setSetupCallContact(e.target.value)}
+                    placeholder="Work Email Or Mobile Phone"
+                    aria-label="Work Email Or Mobile Phone For Setup Call"
+                    style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.32)', background: '#050d1a', color: '#f8fafc', padding: '0 12px', fontSize: '15px' }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={setupCallBusy}
+                    style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#1d4ed8', color: '#f8fafc', fontWeight: 900, fontSize: '13.5px', cursor: setupCallBusy ? 'wait' : 'pointer' }}
+                  >
+                    {setupCallBusy ? 'Booking Slot...' : 'Confirm 10-Min Setup Call'}
+                  </button>
+                </div>
+                {setupCallError ? (
+                  <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                    {setupCallError}
+                  </div>
+                ) : null}
+              </form>
+            )}
+          </div>
+        ) : null}
 
         {/* REVERSE DEMAND SUMMARY BANNER */}
         <div
@@ -987,6 +1510,7 @@ export default function PokerClubStartClient() {
                 aria-label="Search Poker Room Or City"
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   minHeight: '48px',
                   borderRadius: '12px',
                   border: '1px solid rgba(148, 184, 224, 0.28)',
@@ -1051,12 +1575,12 @@ export default function PokerClubStartClient() {
                         style={{
                           padding: '4px 9px',
                           borderRadius: '999px',
-                          fontSize: '11.5px',
+                          fontSize: '12px',
                           fontWeight: 800,
                           background: v.isClaimed
                             ? 'rgba(16, 185, 129, 0.18)'
-                            : 'rgba(56, 189, 248, 0.16)',
-                          color: v.isClaimed ? '#10b981' : '#38bdf8',
+                            : 'rgba(29, 78, 216, 0.25)',
+                          color: v.isClaimed ? '#10b981' : '#e2e8f0',
                           whiteSpace: 'nowrap',
                         }}
                       >
@@ -1266,35 +1790,112 @@ export default function PokerClubStartClient() {
 
                   <div style={{ display: 'grid', gap: '14px' }}>
                     {!selectedVenue || addingNewClub ? (
-                      <div>
-                        <label
-                          htmlFor="pc-club-name"
-                          style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
-                        >
-                          {tr(
-                            'Poker Club Or Card Room Name',
-                            'Nombre Del Club O Sala De Poker',
-                            'Nome Do Clube Ou Sala De Poker'
-                          )}
-                        </label>
-                        <input
-                          id="pc-club-name"
-                          type="text"
-                          value={customClubName}
-                          onChange={(e) => setCustomClubName(e.target.value)}
-                          placeholder="Texas Card House"
-                          style={{
-                            width: '100%',
-                            minHeight: '48px',
-                            borderRadius: '12px',
-                            border: '1px solid rgba(148, 184, 224, 0.28)',
-                            background: '#060d1a',
-                            color: '#f8fafc',
-                            padding: '0 14px',
-                            fontSize: '16px',
-                            boxSizing: 'border-box',
-                          }}
-                        />
+                      <div style={{ display: 'grid', gap: '12px' }}>
+                        <div>
+                          <label
+                            htmlFor="pc-club-name"
+                            style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
+                          >
+                            {tr(
+                              'Poker Club Or Card Room Name',
+                              'Nombre Del Club O Sala De Poker',
+                              'Nome Do Clube Ou Sala De Poker'
+                            )}
+                          </label>
+                          <input
+                            id="pc-club-name"
+                            type="text"
+                            value={customClubName}
+                            onChange={(e) => {
+                              userEditedFieldsRef.current.clubName = true;
+                              setCustomClubName(e.target.value);
+                            }}
+                            placeholder="Texas Card House"
+                            style={{
+                              width: '100%',
+                              minHeight: '48px',
+                              borderRadius: '12px',
+                              border: '1px solid rgba(148, 184, 224, 0.28)',
+                              background: '#060d1a',
+                              color: '#f8fafc',
+                              padding: '0 14px',
+                              fontSize: '16px',
+                              boxSizing: 'border-box',
+                            }}
+                          />
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '8px' }}>
+                          <input
+                            id="pc-city"
+                            type="text"
+                            value={city}
+                            onChange={(e) => {
+                              userEditedFieldsRef.current.city = true;
+                              setCity(e.target.value);
+                            }}
+                            placeholder={tr('City', 'Ciudad', 'Cidade')}
+                            aria-label="City"
+                            style={{
+                              width: '100%',
+                              minHeight: '46px',
+                              borderRadius: '12px',
+                              border: '1px solid rgba(148, 184, 224, 0.28)',
+                              background: '#060d1a',
+                              color: '#f8fafc',
+                              padding: '0 12px',
+                              fontSize: '15px',
+                              boxSizing: 'border-box',
+                            }}
+                          />
+                          <input
+                            id="pc-state"
+                            type="text"
+                            maxLength={2}
+                            value={stateCode}
+                            onChange={(e) => {
+                              userEditedFieldsRef.current.state = true;
+                              setStateCode(e.target.value.toUpperCase());
+                            }}
+                            placeholder={tr('State', 'Estado', 'UF')}
+                            aria-label="State"
+                            style={{
+                              width: '100%',
+                              minHeight: '46px',
+                              borderRadius: '12px',
+                              border: '1px solid rgba(148, 184, 224, 0.28)',
+                              background: '#060d1a',
+                              color: '#f8fafc',
+                              padding: '0 12px',
+                              fontSize: '15px',
+                              boxSizing: 'border-box',
+                            }}
+                          />
+                          <input
+                            id="pc-tables"
+                            type="number"
+                            min="1"
+                            max="300"
+                            value={tableCount}
+                            onChange={(e) => {
+                              userEditedFieldsRef.current.tables = true;
+                              setTableCount(Number(e.target.value));
+                            }}
+                            placeholder={tr('Tables', 'Mesas', 'Mesas')}
+                            aria-label="Number Of Poker Tables"
+                            style={{
+                              width: '100%',
+                              minHeight: '46px',
+                              borderRadius: '12px',
+                              border: '1px solid rgba(148, 184, 224, 0.28)',
+                              background: '#060d1a',
+                              color: '#f8fafc',
+                              padding: '0 12px',
+                              fontSize: '15px',
+                              boxSizing: 'border-box',
+                            }}
+                          />
+                        </div>
                       </div>
                     ) : null}
 
@@ -1566,7 +2167,7 @@ export default function PokerClubStartClient() {
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
                         Live Personalized Club Commander Floor Sandbox
                       </div>
                       <h3 style={{ margin: '3px 0 0', fontSize: '17px', fontWeight: 900 }}>
@@ -1579,7 +2180,7 @@ export default function PokerClubStartClient() {
                         borderRadius: '999px',
                         background: 'rgba(16, 185, 129, 0.16)',
                         color: '#10b981',
-                        fontSize: '11.5px',
+                        fontSize: '12px',
                         fontWeight: 800,
                       }}
                     >
@@ -1635,7 +2236,7 @@ export default function PokerClubStartClient() {
                                     : '1px solid #10b981',
                                   background: isOccupied ? '#0c192e' : 'rgba(16, 185, 129, 0.16)',
                                   color: isOccupied ? '#cbd5e1' : '#10b981',
-                                  fontSize: '11.5px',
+                                  fontSize: '12px',
                                   fontWeight: 800,
                                   cursor: 'pointer',
                                 }}
@@ -1755,7 +2356,7 @@ export default function PokerClubStartClient() {
                     padding: '16px',
                   }}
                 >
-                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
                     1-Click Concierge Onboarding
                   </div>
                   <h3 style={{ margin: '4px 0 6px', fontSize: '17.5px', fontWeight: 900 }}>
@@ -1796,6 +2397,7 @@ export default function PokerClubStartClient() {
 
                   {demoBookedMsg ? (
                     <div
+                      role="status"
                       style={{
                         marginTop: '10px',
                         padding: '9px 12px',
@@ -1900,7 +2502,10 @@ export default function PokerClubStartClient() {
                     <input
                       type="text"
                       value={customClubName}
-                      onChange={(e) => setCustomClubName(e.target.value)}
+                      onChange={(e) => {
+                        userEditedFieldsRef.current.clubName = true;
+                        setCustomClubName(e.target.value);
+                      }}
                       placeholder="Official Poker Room Name"
                       aria-label="Official Poker Room Name"
                       style={{
@@ -1920,7 +2525,10 @@ export default function PokerClubStartClient() {
                       <input
                         type="text"
                         value={city}
-                        onChange={(e) => setCity(e.target.value)}
+                        onChange={(e) => {
+                          userEditedFieldsRef.current.city = true;
+                          setCity(e.target.value);
+                        }}
                         placeholder="City"
                         aria-label="City"
                         style={{
@@ -1938,7 +2546,10 @@ export default function PokerClubStartClient() {
                       <input
                         type="text"
                         value={stateCode}
-                        onChange={(e) => setStateCode(e.target.value)}
+                        onChange={(e) => {
+                          userEditedFieldsRef.current.state = true;
+                          setStateCode(e.target.value);
+                        }}
                         placeholder="State"
                         aria-label="State"
                         style={{
@@ -1958,7 +2569,10 @@ export default function PokerClubStartClient() {
                         min="1"
                         max="300"
                         value={tableCount}
-                        onChange={(e) => setTableCount(Number(e.target.value))}
+                        onChange={(e) => {
+                          userEditedFieldsRef.current.tables = true;
+                          setTableCount(Number(e.target.value));
+                        }}
                         placeholder="Tables"
                         aria-label="Number Of Poker Tables"
                         style={{

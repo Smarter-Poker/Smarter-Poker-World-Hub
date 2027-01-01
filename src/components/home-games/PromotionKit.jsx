@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { campaignCaption, sizes, verifyCampaign } from '../../lib/home-games/promotion.mjs';
+import { campaignCaption, campaignDiscord, campaignEmail, sizes, verifyCampaign } from '../../lib/home-games/promotion.mjs';
 import styles from './PromotionKit.module.css';
+
+const copies = {
+  copy: { label: 'Caption', text: campaignCaption },
+  email: { label: 'Email Announcement', text: campaignEmail },
+  discord: { label: 'Discord Post', text: campaignDiscord },
+};
 
 function Preview({art}) {
   const [src,setSrc] = useState('');
@@ -79,9 +85,9 @@ export default function PromotionKit({url, groupId}) {
       if (action === 'save') {
         saveFile(art.blob,filename);
         setNotice('Download Requested. Check Your Downloads.');
-      } else if (action === 'copy') {
-        await navigator.clipboard.writeText(campaignCaption(profile));
-        if (!current.signal.aborted) setNotice('Caption Copied');
+      } else if (copies[action]) {
+        await navigator.clipboard.writeText(copies[action].text(profile));
+        if (!current.signal.aborted) setNotice(copies[action].label+' Copied');
       } else if (action === 'share') {
         window.clearTimeout(timeout);
         const files = [new File([art.blob],filename,{type:'image/png'})];
@@ -92,7 +98,7 @@ export default function PromotionKit({url, groupId}) {
       if (pending.current !== current) return;
       if (stage === 'verify') setArt(null);
       if (stage === 'share') setNotice(error?.name === 'AbortError' ? 'Sharing Cancelled' : 'Use Download PNG To Share This Image.');
-      else if (stage === 'copy') setNotice('Select The Caption Below To Copy It.');
+      else if (copies[stage]) setNotice('Select The '+copies[stage].label+' Below To Copy It.');
       else if (stage === 'save') setNotice('Download Unavailable. Try Another Browser.');
       else setNotice('Could Not Prepare This Listing. Check Your Connection And Try Again.');
     } finally {
@@ -129,6 +135,11 @@ export default function PromotionKit({url, groupId}) {
       {art.type!=='Badge' && <>
         <p className={styles.caption}>{campaignCaption(art.profile)}</p>
         <button type="button" disabled={busy} onClick={()=>void run('copy')}>Copy Caption</button>
+        {['email','discord'].map(key=><details key={key}>
+          <summary>{copies[key].label}</summary>
+          <p className={styles.caption}>{copies[key].text(art.profile)}</p>
+          <button type="button" disabled={busy} onClick={()=>void run(key)}>Copy {copies[key].label}</button>
+        </details>)}
       </>}
     </>}
     <p role="status">{busy ? 'Checking Public Listing…' : notice}</p>

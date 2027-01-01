@@ -1,6 +1,7 @@
 /**
  * Club Commander billing through this project's Stripe account.
- * Prices are the owner's (2026-12-07): $49 / $199 / $299 a month, first month $1.
+ * Prices are the owner's: Home Game free (2026-12-31);
+ * Charity $199 and Club $299 a month, first month $1 (2026-12-07).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,6 +11,7 @@ import {
     createCommanderCheckout, readCommanderCheckout, createMemberPlanCheckout, readMemberPlanCheckout,
     commanderEventMetadata, commanderEventSummary, forwardCommanderBillingEvent,
 } from '../src/lib/commanderBilling.mjs';
+import { firstYearCents, PAID_PLANS } from '../src/lib/commanderPlans.mjs';
 import { mintRelayTicket, verifyRelayTicket, RELAY_PURPOSE_BILLING, RELAY_PURPOSE_BILLING_EVENT } from '../src/lib/relayTicket.js';
 import handler from '../pages/api/internal/commander-billing.js';
 
@@ -43,11 +45,13 @@ function fakeStripe() {
     };
 }
 
-test('the owner prices: $49 / $199 / $299 a month and a $1 first month', () => {
-    assert.deepEqual(Object.fromEntries(Object.entries(COMMANDER_PLANS).map(([k, v]) => [k, v.cents])), { home_game: 4900, charity: 19900, club: 29900 });
+test('the owner prices: home games free, $199 / $299 a month and the $1 first month', () => {
+    assert.deepEqual(Object.fromEntries(Object.entries(COMMANDER_PLANS).map(([k, v]) => [k, v.cents])), { home_game: 0, charity: 19900, club: 29900 });
     assert.equal(FIRST_MONTH_CENTS, 100);
     assert.equal(priceLookupKey('club'), 'commander_club_monthly_29900');
-    assert.equal(firstMonthCouponId('home_game'), 'commander-first-month-home-game-4800');
+    assert.equal(firstMonthCouponId('home_game'), null);
+    assert.equal(firstMonthCouponId('club'), 'commander-first-month-club-29800');
+    assert.equal(firstYearCents(COMMANDER_PLANS.home_game), 0);
 });
 
 test('the catalog is created once and found after that', async () => {
@@ -69,12 +73,12 @@ test('the catalog is created once and found after that', async () => {
 
 test('checkout: subscription mode, the $1 coupon, room tagged on session and subscription', async () => {
     const s = fakeStripe();
-    const out = await createCommanderCheckout(s, { venueId: 42, tier: 'home_game', email: 'owner@room.com' });
+    const out = await createCommanderCheckout(s, { venueId: 42, tier: 'charity', email: 'owner@room.com' });
     assert.equal(out.url.startsWith('https://checkout.stripe.com/'), true);
     const p = s.calls.find(([k]) => k === 'session')[1];
     assert.equal(p.mode, 'subscription');
-    assert.deepEqual(p.discounts, [{ coupon: 'commander-first-month-home-game-4800' }]);
-    assert.deepEqual(p.metadata, { app: 'club_commander', venue_id: '42', tier: 'home_game' });
+    assert.deepEqual(p.discounts, [{ coupon: 'commander-first-month-charity-19800' }]);
+    assert.deepEqual(p.metadata, { app: 'club_commander', venue_id: '42', tier: 'charity' });
     assert.deepEqual(p.subscription_data.metadata, p.metadata);
     assert.equal(p.customer_email, 'owner@room.com');
     assert.equal(p.success_url, 'https://commander.smarter.poker/commander/settings?billing=1&session_id={CHECKOUT_SESSION_ID}');
@@ -85,6 +89,15 @@ test('checkout: subscription mode, the $1 coupon, room tagged on session and sub
     assert.equal(q.customer, 'cus_ABC123');
     assert.equal((await createCommanderCheckout(s, { venueId: 42, tier: 'gold' })).error, 'Unknown Plan');
     assert.equal((await createCommanderCheckout(s, { venueId: 'x', tier: 'club' })).error, 'Room Required');
+});
+
+test('a home game can never be charged: no price, no coupon, no checkout', async () => {
+    const s = fakeStripe();
+    assert.deepEqual(await createCommanderCheckout(s, { venueId: 42, tier: 'home_game', email: 'host@example.com' }), { error: 'Home Games Are Free' });
+    assert.deepEqual(s.calls, [], 'Stripe is never asked');
+    assert.deepEqual(Object.keys(PAID_PLANS), ['charity', 'club']);
+    const route = fs.readFileSync(new URL('../pages/api/internal/commander-billing.js', import.meta.url), 'utf8');
+    assert.match(route, /for \(const tier of Object\.keys\(PAID_PLANS\)\)/);
 });
 
 test('reading a finished checkout gives Commander what it stores', async () => {

@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import Stripe from 'stripe';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { noteRefusal } from '../../../src/lib/rateLimitRefusals.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { vipStripePriceMismatch } from '../../../src/lib/store/vipStripePrice.mjs';
@@ -30,8 +31,16 @@ import {
   vipIntroOfferAppliesToPlan,
 } from '../../../src/lib/store/vipIntroOffer.mjs';
 import {
+  checkVipIntroCheckoutAllowance,
+  createStripeCheckoutSessionWithIdempotencyRecovery,
+  formatVipIntroCheckoutLimitMessage,
+  isConcurrentStripeReplayError,
+  vipIntroCheckoutRetryAfterSeconds,
+} from '../../../src/lib/store/vipCheckoutRetry.mjs';
+import {
   consumeVipIntroCheckoutAllowance,
   resolveVipIntroOffer,
+  vipIntroCheckoutBuckets,
 } from '../../../src/lib/store/vipIntroEligibility';
 import {
   BLOCKING_RECURRING_VIP_STATUSES,
@@ -288,7 +297,7 @@ class CheckoutInputError extends Error {
 }
 
 function isConcurrentStripeReplay(error) {
-  return error?.type === 'StripeIdempotencyError' || error?.code === 'idempotency_key_in_use';
+  return isConcurrentStripeReplayError(error);
 }
 
 function isAmbiguousStripeCreateFailure(error) {
@@ -1683,6 +1692,7 @@ export default async function handler(req, res) {
     }
 
     let subscriptionClaim = null;
+    let verifiedZeroOpenVipSessions = false;
     try {
       const authHeader = req.headers.authorization;
       if (!authHeader) {
@@ -2449,6 +2459,7 @@ export default async function handler(req, res) {
         const openSubscriptionSessions = sessionAuthorities
           .filter(({ authority }) => authority === STRIPE_VIP_AUTHORITY.VIP)
           .map(({ entry }) => entry);
+        verifiedZeroOpenVipSessions = openSubscriptionSessions.length === 0;
         const matchingSession = openSubscriptionSessions.find(
           (entry) =>
             entry.metadata?.type === 'subscription' &&
@@ -2650,6 +2661,11 @@ export default async function handler(req, res) {
               .lte('updated_at', staleCutoffIso)
               .select('request_id');
             if (!staleReleaseErr && Array.isArray(releasedStale) && releasedStale.length === 1) {
+              console.warn('[Checkout] Recovered orphaned initializing VIP subscription claim', {
+                userId: user.id,
+                releasedRequestId: releasedStale[0]?.request_id || null,
+                newRequestId: checkoutRequestId,
+              });
               const { data: retryClaim, error: retryClaimError } = await getSupabase().rpc(
                 'claim_vip_subscription_checkout',
                 {
@@ -2720,16 +2736,18 @@ export default async function handler(req, res) {
           });
         }
 
-        /* CARD-TESTING LIMIT. A $1 charge is what stolen-card testers look
-           for, so the number of NEW $1 Checkout Sessions one account (and one
-           network) may open in a day is bounded by the durable limiter.
-           This runs AFTER claim_vip_subscription_checkout succeeds and after
-           matchingSession recovery so 409 claim conflicts and duplicate-session
-           re-reads never burn a player's daily allowance when zero Stripe
-           sessions are opened. On refusal, release the claim immediately so
-           no initializing lease is left behind. */
+        /* CARD-TESTING LIMIT (PRE-STRIPE READ-ONLY CHECK). A $1 charge is what
+           stolen-card testers look for, so the number of NEW $1 Checkout
+           Sessions one account (and one network) may open in a day is bounded
+           by the durable limiter. Checking read-only here refuses capped
+           accounts before calling Stripe and releases the claim immediately;
+           incrementing happens ONLY after Stripe returns a live session so
+           transient Stripe 5xx/timeouts never burn a player's daily limit. */
         if (preparedCheckout.intro && !matchingSession) {
-          const allowance = await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
+          const allowance = await checkVipIntroCheckoutAllowance(
+            getSupabase(),
+            vipIntroCheckoutBuckets(user.id, req)
+          );
           if (allowance !== 'allowed') {
             try {
               const { error: releaseError } = await getSupabase().rpc(
@@ -2763,12 +2781,25 @@ export default async function handler(req, res) {
                 },
               });
             }
-            res.setHeader('Retry-After', String(VIP_INTRO_CHECKOUT_LIMITS.account.windowSeconds));
+            const retryAfterSeconds = vipIntroCheckoutRetryAfterSeconds();
+            noteRefusal(
+              '/api/store/create-checkout-session',
+              'vip-intro-checkout-v3',
+              {},
+              {
+                referer: req.headers?.referer,
+                signedIn: true,
+                account: user.id,
+              }
+            );
+            res.setHeader('Retry-After', String(retryAfterSeconds));
             return res.status(429).json({
               success: false,
+              retryAfterSeconds,
               error: {
                 code: 'VIP_INTRO_CHECKOUT_LIMIT',
-                message: 'Too Many VIP Checkout Attempts Today. Please Try Again Tomorrow.',
+                message: formatVipIntroCheckoutLimitMessage(retryAfterSeconds),
+                retryAfterSeconds,
               },
             });
           }
@@ -3372,10 +3403,27 @@ export default async function handler(req, res) {
             : checkoutRequestId
               ? `commerce:${type}:${user.id}:${checkoutRequestId}`
               : undefined;
-        session = await stripe.checkout.sessions.create(
+        const canRecoverStaleKey =
+          type === 'subscription' ? verifiedZeroOpenVipSessions : Boolean(stripeRequestOptions.idempotencyKey);
+        session = await createStripeCheckoutSessionWithIdempotencyRecovery({
+          createSession: (config, opts) => stripe.checkout.sessions.create(config, opts),
           sessionConfig,
-          stripeRequestOptions.idempotencyKey ? stripeRequestOptions : undefined
-        );
+          idempotencyKey: stripeRequestOptions.idempotencyKey,
+          canRecoverStaleKey,
+          onRecover: ({ reason, expiredSessionId }) => {
+            console.warn(
+              reason === 'expired_replay'
+                ? '[Checkout] Stripe replayed an expired checkout session; creating fresh session'
+                : '[Checkout] Recovering from stale Stripe idempotency parameter mismatch',
+              {
+                checkoutType: type,
+                userId: user.id,
+                requestId: checkoutRequestId,
+                ...(expiredSessionId ? { expiredSessionId } : {}),
+              }
+            );
+          },
+        });
       } catch (sessionError) {
         if (
           type === 'subscription' &&
@@ -3385,6 +3433,15 @@ export default async function handler(req, res) {
           // Stripe may already own an open payable session. Keep the
           // database claim so a Diamond purchase cannot pass the mutex
           // while this same idempotent request is being recovered.
+          console.warn(
+            '[Checkout] Preserving initializing VIP subscription claim after ambiguous Stripe create failure',
+            {
+              userId: user.id,
+              requestId: checkoutRequestId,
+              errorType: sessionError?.type || null,
+              errorCode: sessionError?.code || null,
+            }
+          );
           sessionError.checkoutRetryable = true;
           sessionError.preserveSubscriptionClaim = true;
         }
@@ -3509,6 +3566,16 @@ export default async function handler(req, res) {
           throw completionError || new Error('Subscription checkout claim could not be finalized');
         }
         subscriptionClaim = null;
+        if (preparedCheckout.intro) {
+          try {
+            await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
+          } catch (counterError) {
+            console.warn(
+              '[Checkout] Post-Stripe $1 VIP allowance increment failed:',
+              counterError?.message || counterError
+            );
+          }
+        }
       }
 
       // Persist the session immediately instead of waiting for payment.

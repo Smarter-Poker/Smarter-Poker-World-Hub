@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 1010,
-  "liveVerifiedTableCount": 1010,
+  "tableCount": 1016,
+  "liveVerifiedTableCount": 1016,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -391,6 +391,18 @@
         "weekly_rake_generated"
       ]
     },
+    "anti_cheat_device_sightings": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "device_id",
+        "first_seen",
+        "hits",
+        "ip",
+        "last_seen",
+        "user_agent",
+        "user_id"
+      ]
+    },
     "anti_cheat_events": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -534,6 +546,13 @@
         "opponent_id",
         "result",
         "score",
+        "user_id"
+      ]
+    },
+    "arena_phone_bindings": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "phone_hash",
         "user_id"
       ]
     },
@@ -1946,6 +1965,14 @@
         "identity_kind",
         "operation_id",
         "user_id"
+      ]
+    },
+    "ca_signup_promo_verified_phones": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "phone_hash",
+        "user_id",
+        "verified_at"
       ]
     },
     "ca_supply_snapshots": {
@@ -3933,6 +3960,21 @@
         "vouch_count",
         "website_url",
         "zip_code"
+      ]
+    },
+    "commander_home_local_requests": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "created_at",
+        "game_type",
+        "id",
+        "notes",
+        "preferred_day",
+        "stakes",
+        "state",
+        "status",
+        "user_id"
       ]
     },
     "commander_home_members": {
@@ -6394,17 +6436,25 @@
     "growth_auto_outreach_queue": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "alternate_emails",
         "captured_lead_id",
         "city",
         "click_count",
         "created_at",
+        "custom_mirror_requested_at",
         "dedupe_key",
+        "demo_followup_sent_at",
+        "demo_launched_at",
+        "demo_surfaces_explored",
         "demo_url",
+        "fallback_attempted",
         "first_clicked_at",
+        "human_click_count",
         "id",
         "last_clicked_at",
         "last_error",
         "metadata",
+        "mx_verified_at",
         "next_touch_after",
         "organization_name",
         "outreach_status",
@@ -6412,8 +6462,15 @@
         "prospect_email",
         "prospect_name",
         "prospect_phone",
+        "prospect_timezone",
+        "recipient_domain",
+        "referred_email",
         "replied_at",
+        "reply_intent",
         "resend_message_id",
+        "scanner_prefetch_count",
+        "series_id",
+        "smart_reply_draft",
         "social_lead_id",
         "source_type",
         "source_url",
@@ -6425,7 +6482,14 @@
         "updated_at",
         "venue_id",
         "vertical",
-        "website_url"
+        "website_url",
+        "touch3_sent_at",
+        "concierge_auto_replied_at",
+        "subject_variant",
+        "trial_provisioned_at",
+        "provisioned_venue_id",
+        "clicked_followup_sent_at",
+        "auto_enrolled_drip_at"
       ]
     },
     "growth_captured_leads": {
@@ -6484,7 +6548,10 @@
         "vendor_rfp_matched_at",
         "vendor_rfp_requested",
         "vertical",
-        "whale_score"
+        "whale_score",
+        "dormant_reactivation_sent_at",
+        "trial_provisioned_at",
+        "provisioned_venue_id"
       ]
     },
     "growth_charity_events": {
@@ -6626,6 +6693,17 @@
         "total_entrants",
         "updated_at",
         "vertical"
+      ]
+    },
+    "growth_mx_domain_cache": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "checked_at",
+        "domain",
+        "expires_at",
+        "mx_reason",
+        "mx_valid",
+        "primary_exchange"
       ]
     },
     "growth_social_leads": {
@@ -9803,6 +9881,14 @@
         "surface"
       ]
     },
+    "pnm_tournament_reminders": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "tournament_id",
+        "user_id"
+      ]
+    },
     "pnm_venue_corrections": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -10025,6 +10111,7 @@
         "buy_in_max",
         "buy_in_min",
         "city",
+        "contact_email",
         "created_at",
         "data_quality",
         "end_date",
@@ -10035,11 +10122,13 @@
         "id",
         "is_featured",
         "is_suppressed",
+        "last_outreach_crawled_at",
         "last_scraped",
         "location",
         "logo_url",
         "main_event_buyin",
         "main_event_guaranteed",
+        "outreach_extractor_version",
         "schedule_pdf_url",
         "scrape_batch_id",
         "scrape_confidence",
@@ -10165,6 +10254,7 @@
         "commander_home_table_id",
         "commander_tier",
         "commission_type",
+        "contact_form_url",
         "country",
         "cover_photo_url",
         "data_quality",
@@ -10195,6 +10285,7 @@
         "name",
         "onboarding_step",
         "outreach_email_source",
+        "outreach_extractor_version",
         "phone",
         "poker_atlas_url",
         "poker_tables",
@@ -10233,7 +10324,11 @@
         "venue_type",
         "waitlist_settings",
         "website",
-        "zip"
+        "website_discovery_attempted_at",
+        "website_health_status",
+        "zip",
+        "domain_search_attempted_at",
+        "last_schedule_verified_at"
       ]
     },
     "post_briefs": {
@@ -12715,6 +12810,7 @@
       "source": "live-supabase-gen-types",
       "columns": [
         "alternate_urls",
+        "contact_email",
         "created_at",
         "error_count",
         "established_year",
@@ -12725,10 +12821,12 @@
         "is_active",
         "last_checked_at",
         "last_error",
+        "last_outreach_crawled_at",
         "last_successful_scrape",
         "next_check_at",
         "notes",
         "official_website",
+        "outreach_extractor_version",
         "pokeratlas_url",
         "refresh_interval_days",
         "regions",

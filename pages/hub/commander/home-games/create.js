@@ -34,6 +34,7 @@ import {
   Plus,
 } from 'lucide-react';
 import HomeGameAdImport from '../../../../src/components/home-games/HomeGameAdImport';
+import LocalPlayersWaiting from '../../../../src/components/home-games/LocalPlayersWaiting';
 import dynamic from 'next/dynamic';
 const HomeSetupInvite = dynamic(
   () => import('../../../../src/components/home-games/HomeSetupInvite'),
@@ -57,11 +58,14 @@ const LeafletLocationPicker = dynamic(
   () => import('../../../../src/components/maps/LeafletLocationPicker'),
   { ssr: false }
 );
+import HostAccountFirst from '../../../../src/components/home-games/HostAccountFirst';
+import { hostPrefill } from '../../../../src/lib/home-games/localInterest.mjs';
 import { FIRST_SESSION, nextSetupSession, draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
 import { HOST_TERMS, HOST_TERMS_TITLE, HOST_TERMS_AGREEMENT, acceptHomeGameTerms } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorCode, trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import { pausedMessage } from '../../../../src/lib/home-games/featureSwitches.mjs';
 import { listingFieldsProblem } from '../../../../src/lib/home-games/listingText.mjs';
+import { PaymentWordingWarning } from '../../../../src/components/home-games/PaymentSafetyNotice';
 import { getAccessToken, getAuthUserId } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
@@ -94,6 +98,7 @@ export default function CreateHomeGamePage() {
   // The form starts over only when a signed-in account leaves. Learning who
   // the host is (nobody yet, then an account) keeps what they already typed.
   const [{owner,form},setSession]=useState(FIRST_SESSION);
+  const [checked,setChecked]=useState(false);
   useEffect(()=>{
     let active=true;
     let subscription;
@@ -104,7 +109,7 @@ export default function CreateHomeGamePage() {
     window.addEventListener('pageshow',sync);
     import('../../../../src/lib/supabase').then(({supabase})=>{
       if (!active) return;
-      subscription=supabase.auth.onAuthStateChange((_event,session)=>setOwner(session?.user?.id || null)).data.subscription;
+      subscription=supabase.auth.onAuthStateChange((_event,session)=>{setOwner(session?.user?.id || null);setChecked(true);}).data.subscription;
     }).catch(()=>{if (active) setOwner(null);});
     return ()=>{
       active=false;
@@ -113,6 +118,10 @@ export default function CreateHomeGamePage() {
       window.removeEventListener('pageshow',sync);
     };
   },[]);
+  // A visitor with no account would fill in every step and only then learn the
+  // form cannot be sent, so they get their free account first and come back here.
+  // Signing out part way (form > 0) keeps the form: they already have an account.
+  if (checked && !owner && !form) return <HostAccountFirst/>;
   return <SetupWizard key={form} owner={owner}/>;
 }
 
@@ -273,6 +282,16 @@ function SetupWizard({owner}) {
   });
 
   const blank=useRef(formData);
+  // "Host This Game" on a local interest card opens the wizard filled in with
+  // what players asked for. It becomes the blank form, so it is not a draft
+  // until the host changes something, and a saved draft still wins.
+  useEffect(()=>{
+    const asked=hostPrefill(window.location.search,STAKES_OPTIONS);
+    if (!asked) return;
+    const empty=blank.current;
+    blank.current={...empty,...asked};
+    setFormData(old=>old===empty?blank.current:{...old,...asked});
+  },[]);
   const previousDraft=useRef(null);
   const [saved,setSaved]=useState(null);
   const [ready,setReady]=useState(false);
@@ -781,7 +800,9 @@ function SetupWizard({owner}) {
         const trustCode = trustErrorCode(errBody) || trustErrorCode(serverMsg);
         if (trustCode === 'HOST_TERMS_REQUIRED') { setTermsAgreed(false); setStep(6); }
         else if (trustCode === 'LISTING_TEXT_NOT_ALLOWED') setStep(2);
+        else if (trustCode === 'DUPLICATE_LISTING') setStep(1);
         else if (trustCode === 'HOST_VERIFICATION_REQUIRED') setStep(4);
+        else if (trustCode === 'PUBLIC_LISTING_QUOTA_EXCEEDED') setStep(4);
         if (trustCode === 'FEATURE_PAUSED') throw new Error(pausedMessage('new_groups'));
         throw new Error((trustCode && (trustErrorMessage(errBody) || trustErrorMessage(serverMsg))) || serverMsg || `Request Failed (${res.status})`);
       }
@@ -918,7 +939,7 @@ function SetupWizard({owner}) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="font-semibold text-white">
-                      Your Club Commander Home Games Host Account Is Active
+                      Listing Your Home Game Is Free
                     </h2>
                     {(() => {
                       const from = router?.query?.from;
@@ -940,9 +961,8 @@ function SetupWizard({owner}) {
                     })()}
                   </div>
                   <p className="text-sm text-[#A9BDD1] mt-1">
-                    Signup Complete. Let's Create Your First Home Game - These {WIZARD_STEPS.length} Steps Cover
-                    Your Group Details, Location, And Schedule. The Same Flow No Matter Where You
-                    Started.
+                    No Plan And No Card. These {WIZARD_STEPS.length} Steps Cover
+                    Your Group Details, Location, And Schedule.
                   </p>
                 </div>
               </div>
@@ -1035,6 +1055,8 @@ function SetupWizard({owner}) {
             {storageError ? <p role="alert">{storageError}</p> : draftNotice && <p role="status">{draftNotice}</p>}
           </section>}
 
+          {step <= WIZARD_STEPS.length && !saved && <LocalPlayersWaiting city={formData.city} state={formData.state} />}
+
           {/* Step 1: Basic Info */}
           {step === 1 && !saved && (
             <div className="space-y-6">
@@ -1049,7 +1071,7 @@ function SetupWizard({owner}) {
                 </div>
 
                 {formData.tables_count === 1 && (
-                  <HomeGameAdImport key={submissionTokenRef.current} stakesOptions={STAKES_OPTIONS} onApply={fields => {
+                  <HomeGameAdImport key={submissionTokenRef.current} stakesOptions={STAKES_OPTIONS} values={formData} onApply={fields => {
                     setFormData(previous => ({ ...previous, ...fields }));
                     setTermsAgreed(false);
                   }}/>
@@ -1094,6 +1116,7 @@ function SetupWizard({owner}) {
                   />
                 </div>
                 {listingProblem && <p role="alert" className="text-sm text-[#FECACA]">{listingProblem.problem}</p>}
+                <PaymentWordingWarning texts={[formData.name, formData.description]} />
               </div>
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">

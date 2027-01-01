@@ -6,14 +6,14 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('Phase 82 Law 1: /club-commander/bar-poker-league-software serves Markdown negotiation, $49 SoftwareApplication + FAQPage JSON-LD, and HomeGameSeoFooterKit', () => {
+test('Phase 82 Law 1: /club-commander/bar-poker-league-software serves Markdown negotiation, free SoftwareApplication + FAQPage JSON-LD, and HomeGameSeoFooterKit', () => {
   const src = read('pages/club-commander/bar-poker-league-software.js');
   assert.ok(src.includes('text/markdown'), 'missing Markdown negotiation');
   assert.ok(src.includes("'@type': 'SoftwareApplication'"), 'missing SoftwareApplication JSON-LD');
-  assert.ok(src.includes("price: '49'"), 'missing $49 offer parity');
+  assert.ok(src.includes("price: '0'"), 'missing free offer parity');
   assert.ok(src.includes("'@type': 'FAQPage'"), 'missing FAQPage JSON-LD');
   assert.ok(src.includes('data-testid="bar-league-capabilities"'), 'missing bar-league-capabilities');
-  assert.ok(src.includes('$49 A Month After A $1 First Month'), 'missing accurate Club Commander Home Game pricing');
+  assert.ok(src.includes('Is Free For Organizers And Players'), 'missing accurate Club Commander Home Game pricing');
   assert.ok(src.includes('HomeGameSeoFooterKit'), 'missing HomeGameSeoFooterKit');
 });
 

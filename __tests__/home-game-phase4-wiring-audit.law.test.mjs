@@ -66,6 +66,7 @@ test('multi-action Home Games RPCs have both producer and consumer actions wired
   const uiText = [
     corpus.get('src/components/home-games/GameNightPhase3Tools.jsx') || '',
     corpus.get('src/components/home-games/PlayerPhase3Panel.jsx') || '',
+    corpus.get('src/components/home-games/LookingForGame.jsx') || '',
     corpus.get('src/components/home-games/HostRosterPhase3Tools.jsx') || '',
   ].join('\n');
 
@@ -116,7 +117,7 @@ test('buildSmsWhatsappSeatInvite and buildFillRescueNudge redact addresses and h
   });
   assert.ok(invite.includes('https://smarter.poker/hg/the-midway-club'));
   assert.ok(!invite.includes('123 Main St'));
-  assert.ok(invite.includes('$0 Rake'));
+  assert.doesNotMatch(invite, /rake/i, 'an invitation never makes a claim the host did not');
 
   const none = buildFillRescueNudge({ openSeats: 0 });
   assert.equal(none.needed, false);

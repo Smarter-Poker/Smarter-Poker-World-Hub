@@ -25,9 +25,12 @@ import {
     MAGAZINE_WELCOME_PARA_CHARS,
     isMagazineFallbackImageUrl,
     isVanguardPlateImageUrl,
+    isOutletShareCardUrl,
+    isOutletShareCardVaultRecord,
     isVanguardPlateVaultRecord,
     magazineImageAssetKey,
     stripMagazineDashes,
+    auditCommissionedCover,
 } from './magazineSchema.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE } from './handOfTheMonth.mjs';
 import { magazinePromisedItemCount } from './magazinePromisedCount.mjs';
@@ -110,6 +113,31 @@ export function buildPlatePictureTest(vaultItems = []) {
         if (isVanguardPlateImageUrl(u)) return true;
         const key = magazineImageAssetKey(u);
         return Boolean(key && plateKeys.has(key));
+    };
+}
+
+/**
+ * Returns a test for "this picture is another outlet's share card": a poster
+ * carrying that outlet's name, logo and headline. It may print on no page.
+ */
+export function buildOutletShareCardTest(vaultItems = []) {
+    const cardKeys = new Set();
+    for (const row of Array.isArray(vaultItems) ? vaultItems : []) {
+        if (!isOutletShareCardVaultRecord(row)) continue;
+        // A refused card leaves a plate behind; the plate is ours and has its own rule.
+        if (Number(row.image_width) === 1600 && Number(row.image_height) === 2000) continue;
+        for (const u of [row.vaulted_image_url, row.vaulted_master_url, row.original_image_url]) {
+            if (!u || isMagazineFallbackImageUrl(u) || isVanguardPlateImageUrl(u)) continue;
+            const key = magazineImageAssetKey(u);
+            if (key) cardKeys.add(key);
+        }
+    }
+    return (url) => {
+        const u = str(url).trim();
+        if (!u) return false;
+        if (isOutletShareCardUrl(u)) return true;
+        const key = magazineImageAssetKey(u);
+        return Boolean(key && cardKeys.has(key));
     };
 }
 
@@ -714,11 +742,15 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
     }
 
     // Cover.
+    for (const problem of auditCommissionedCover(manifest)) block(1, problem.code, problem.message);
     if (isMagazineFallbackImageUrl(manifest?.coverImageUrl)) block(1, 'cover_art', 'The cover has no real picture.');
     if (!isFirstPartyImage(manifest?.coverImageUrl)) block(1, 'cover_hotlink', 'The cover picture is loaded from another site.');
 
     // Generated editorial plates: never on the cover or Capture The Moment, a warning anywhere else.
     const isPlatePicture = buildPlatePictureTest(vaultItems);
+    // Another outlet's advertisement (its share card) never prints, on the cover or inside.
+    const isOutletCard = buildOutletShareCardTest(vaultItems);
+    if (isOutletCard(manifest?.coverImageUrl)) block(1, 'outlet_card', "The cover picture is another outlet's share card, with that outlet's name and logo on it.");
     const frontPage = pages.find((p) => p?.kind === 'front_cover');
     const coverPrintedOnPage =
         frontPage?.imageRole !== 'none' &&
@@ -897,6 +929,7 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
         });
         const pics = [pagePic, ...rowPics].filter(Boolean);
         for (const url of pics) {
+            if (isOutletCard(url)) block(pn, 'outlet_card', `Page ${pn} prints another outlet's share card, with that outlet's name and logo on it.`);
             if (!isFirstPartyImage(url)) block(pn, 'hotlink', `Page ${pn} loads a picture from another site.`);
             const key = magazineImageAssetKey(url);
             if (key && seenPictures.has(key) && seenPictures.get(key) !== pn) {

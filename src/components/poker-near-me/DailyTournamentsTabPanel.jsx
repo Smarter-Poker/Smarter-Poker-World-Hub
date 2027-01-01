@@ -7,6 +7,7 @@ import { EVENT_EXCLUSIONS, eventFee, eventStack, selectDailyEvents } from '../..
 import DiscoveryNextSteps from './DiscoveryNextSteps';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import NextStartingEventBanner from './NextStartingEventBanner';
+import { TournamentReminderButton } from './TournamentValueBadges';
 import TournamentFormatSelect from './TournamentFormatSelect';
 import { matchesTournamentFormat, registrationLabel, computeEntriesToCover, describeLateRegWindow } from '../../lib/poker-near-me/tournamentValue.mjs';
 
@@ -47,6 +48,7 @@ export default function DailyTournamentsTabPanel({
     fetchDailyTournaments,
     pendingDay,
     unavailable,
+    areaPrompt = null,
 }) {
     const dtGameType = filters.hubDailyGameType || 'all';
     const dtMinBuyin = filters.hubDailyMinBuyin || '';
@@ -209,7 +211,7 @@ export default function DailyTournamentsTabPanel({
             </>}
 
             {/* Result count */}
-            {!pendingDay && !unavailable && <div className="results-bar" role="status" style={{ marginBlock: 8 }}>
+            {!pendingDay && !unavailable && !areaPrompt && <div className="results-bar" role="status" style={{ marginBlock: 8 }}>
                 <span className="results-count"><span style={{ color: '#ffffff', fontWeight: 800 }}>{filtered.length}</span> {filtered.length !== 1 ? 'tournaments' : 'tournament'}</span>
                 {!pendingDay && filtered.length > shown.length && (
                     <span className="results-showing">Showing {shown.length} Of {filtered.length}</span>
@@ -234,7 +236,7 @@ export default function DailyTournamentsTabPanel({
                     <p>Schedule Unavailable For {filters.selectedDay}</p>
                     <button type="button" className="daily-filter-chip" onClick={() => fetchDailyTournaments(filters.selectedDay)}>Try Again</button>
                 </div>
-            ) : filtered.length === 0 ? (
+            ) : filtered.length === 0 && areaPrompt ? areaPrompt : filtered.length === 0 ? (
                 <div className="empty-state">
                     <p>No Daily Tournaments Match Your Filters For {filters.selectedDay}</p>
                     <button type="button" className="daily-filter-chip" style={{ width: '100%' }} onClick={clearDaily}>Clear Daily Filters</button>
@@ -285,6 +287,7 @@ export default function DailyTournamentsTabPanel({
                             )}
                             <div className="card-footer">
                                 {t.venueType && t.venueType !== 'Unknown' && <span className="venue-type">{t.venueType.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</span>}
+                                <TournamentReminderButton key={t.id} tournament={t} className="action-btn secondary" />
                                 <a href={logHref} className="action-btn secondary" style={{ textDecoration: 'none' }}>
                                     Log Entry
                                 </a>

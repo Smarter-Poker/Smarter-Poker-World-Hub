@@ -13,9 +13,9 @@ export const HELP_TOPICS = Object.freeze([
   { id: 'handoff', title: 'How Do I Hand Hosting To Someone Else' },
 ]);
 
-// The discovery inactivity rule in hg_listing: a group is fresh when it was
-// created or last active within 45 days, or has a visibility override.
-export const DISCOVERY_INACTIVE_DAYS = 45;
+// fn_home_group_stale_sweep asks after this many quiet days, and hides the
+// listing only when the question goes unanswered for fourteen more.
+export const DISCOVERY_INACTIVE_DAYS = 60;
 
 const result = (status, finding, fix = null) => ({ status, finding, fix });
 const link = (label, href) => ({ label, href });
@@ -58,7 +58,7 @@ export function diagnose(topic, facts = {}) {
       if (!listing) return result('unknown', owner ? 'The Listing Could Not Be Read. Refresh And Try Again.' : 'Only The Owner Can Check The Poker Near Me Listing.', owner ? link('Open Listing Settings', base + '?tab=settings') : null);
       if (listing.private) return result('action', 'Private Groups Never Appear In Poker Near Me.', link('Open Group Settings', base + '?tab=settings'));
       if (!listing.listed) return result('action', 'Public Discovery Is Paused For This Group.', link('Open Listing Settings', base + '?tab=settings'));
-      if (!listing.fresh) return result('action', 'Hidden After ' + DISCOVERY_INACTIVE_DAYS + ' Days Without Group Activity.', link('Post A Group Update', base + '?tab=settings&action=announce'));
+      if (!listing.fresh) return result('action', 'Hidden After ' + DISCOVERY_INACTIVE_DAYS + ' Quiet Days And An Unanswered Question.', link('List It Again', base));
       return result('ok', 'Listed In Poker Near Me' + (listing.verified ? ' With A Verified Page' : '') + '. Players See It When They Search Your Area.', null);
     }
     case 'seats': {

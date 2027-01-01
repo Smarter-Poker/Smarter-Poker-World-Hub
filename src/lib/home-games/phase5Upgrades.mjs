@@ -42,43 +42,43 @@ export function rankWaitlistCandidates(waitlist = [], vipUserIds = [], mode = 'f
   }));
 }
 
-export function findNoShowCandidates(seated = [], gameStartIso = '', graceMinutes = 20, nowMs = Date.now()) {
+/** True once the grace period has passed. The start must carry its own offset: a bare local time means a different instant on every device. */
+export function noShowGraceEnded(gameStartIso = '', graceMinutes = 20, nowMs = Date.now()) {
+  if (!/(?:Z|[+-]\d{2}:?\d{2})$/.test(String(gameStartIso))) return false;
   const startMs = Date.parse(gameStartIso);
-  if (!Number.isFinite(startMs)) return [];
   const clampedGrace = Math.max(5, Math.min(120, Number(graceMinutes) || 20));
-  const cutoffMs = startMs + clampedGrace * 60 * 1000;
-  if (nowMs < cutoffMs) return [];
-  return (Array.isArray(seated) ? seated : []).filter((p) => p && !p.checked_in && p.status !== 'checked_in');
+  return Number.isFinite(startMs) && nowMs >= startMs + clampedGrace * 60 * 1000;
 }
 
+/** Players still expected after the grace period. Guests arrive with their sponsor and late players already told the host. */
+export function findNoShowCandidates(expected = [], gameStartIso = '', graceMinutes = 20, nowMs = Date.now()) {
+  if (!noShowGraceEnded(gameStartIso, graceMinutes, nowMs)) return [];
+  return (Array.isArray(expected) ? expected : [])
+    .filter((p) => p && !p.guest && !p.late && !p.checked_in && p.status !== 'checked_in');
+}
+
+/**
+ * The next move that evens out the tables. The player is named only when the
+ * dealer button seat is known; otherwise the host picks who is due the big blind.
+ */
 export function computeFairMultiTableMove(tables = [], recentMovedIds = []) {
   const valid = (Array.isArray(tables) ? tables : [])
     .filter((t) => t && Array.isArray(t.players))
-    .map((t) => ({ id: t.id, name: t.name || `Table ${t.id}`, buttonSeat: Number(t.buttonSeat) || 1, players: t.players }));
+    .map((t) => ({ name: t.name || `Table ${t.id}`, buttonSeat: Number(t.buttonSeat) || null, capacity: Number(t.capacity) || 9, players: t.players }));
   if (valid.length < 2) return null;
   const sorted = [...valid].sort((a, b) => b.players.length - a.players.length);
   const largest = sorted[0];
   const smallest = sorted[sorted.length - 1];
   if (largest.players.length - smallest.players.length < 2) return null;
+  const move = { player: null, fromTable: largest.name, toTable: smallest.name, fromCount: largest.players.length, toCount: smallest.players.length };
+  if (!largest.buttonSeat) return { ...move, reason: 'Choose The Player Due The Big Blind Next' };
   const recent = new Set(Array.isArray(recentMovedIds) ? recentMovedIds : []);
   const eligible = largest.players.filter((p) => !recent.has(p.user_id || p.id));
   const pool = eligible.length ? eligible : largest.players;
-  if (!pool.length) return null;
   // Pick player closest clockwise to button seat for positional fairness
-  const ordered = [...pool].sort((a, b) => {
-    const da = ((Number(a.seatNumber || 1) - largest.buttonSeat + 9) % 9);
-    const db = ((Number(b.seatNumber || 1) - largest.buttonSeat + 9) % 9);
-    return da - db;
-  });
-  const chosen = ordered[0];
-  return {
-    player: chosen,
-    fromTable: largest.name,
-    toTable: smallest.name,
-    reason: recent.has(chosen.user_id || chosen.id)
-      ? 'Balanced By Relative Button Position'
-      : 'Balanced By Button Position (Fresh Move)',
-  };
+  const distance = (p) => (Number(p.seatNumber || 1) - largest.buttonSeat + largest.capacity) % largest.capacity;
+  const player = [...pool].sort((a, b) => distance(a) - distance(b))[0];
+  return { ...move, player, reason: 'Closest Clockwise To The Button' };
 }
 
 export function createActionIdempotencyKey(action, gameId, userId = '') {
@@ -122,24 +122,30 @@ export function consumePendingHomeIntent(storage = globalThis.sessionStorage, no
   }
 }
 
-export function buildNextWeekCloneDraft(lastGame = {}, checkedInMembers = []) {
-  const baseDate = lastGame?.scheduled_date ? new Date(`${lastGame.scheduled_date}T12:00:00Z`) : new Date();
-  const nextDate = new Date(baseDate.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const yyyy = nextDate.getUTCFullYear();
-  const mm = String(nextDate.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(nextDate.getUTCDate()).padStart(2, '0');
-  const invitees = (Array.isArray(checkedInMembers) ? checkedInMembers : [])
-    .filter((m) => m && !m.no_show)
-    .map((m) => ({ id: m.user_id || m.id, name: m.display_name || m.name || 'Regular' }));
-  return {
-    title: lastGame?.title || 'Weekly Home Game',
-    scheduled_date: `${yyyy}-${mm}-${dd}`,
-    start_time: String(lastGame?.start_time || '19:00').slice(0, 5),
-    game_type: lastGame?.game_type || 'NLH',
-    stakes: lastGame?.stakes || '$1/$2',
-    max_players: Number(lastGame?.max_players) || 9,
-    early_access_invitees: invitees,
+/** The same game one week later, or the first such week still ahead. Only details the game really has are copied. */
+export function buildNextWeekCloneDraft(lastGame = {}, today = '') {
+  const fields = {
+    title: lastGame?.title || '',
+    scheduled_time: lastGame?.start_time ? String(lastGame.start_time).slice(0, 5) : undefined,
+    end_time: lastGame?.end_time ? String(lastGame.end_time).slice(0, 5) : '',
+    game_type: lastGame?.game_type,
+    stakes: lastGame?.stakes ?? '',
+    max_players: lastGame?.max_players,
+    min_players: lastGame?.min_players,
+    buyin_min: lastGame?.buyin_min ?? '',
+    buyin_max: lastGame?.buyin_max ?? '',
+    food_drinks: lastGame?.food_drinks ?? '',
+    allow_guests: Boolean(lastGame?.allow_guests),
+    guest_limit: lastGame?.guest_limit ?? 1,
+    notes: lastGame?.special_rules ?? '',
   };
+  const last = Date.parse(`${lastGame?.scheduled_date}T12:00:00Z`);
+  if (Number.isFinite(last)) {
+    let next = last;
+    do { next += 7 * 24 * 60 * 60 * 1000; } while (new Date(next).toISOString().slice(0, 10) < today);
+    fields.scheduled_date = new Date(next).toISOString().slice(0, 10);
+  }
+  return fields;
 }
 
 function escapeHtml(s) {
@@ -154,8 +160,11 @@ function el(tag, body, attr = '') {
   return `<${tag}${attr ? ` ${attr}` : ''}>${body}</${tag}>`;
 }
 
-export function buildPrintableKitHtml({ groupName = 'Home Game', slug = '', stakes = '', dateLabel = '', rulesSummary = '', waitlistMode = 'fifo' } = {}) {
-  const shortUrl = slug ? `https://smarter.poker/hg/${encodeURIComponent(slug)}` : 'https://smarter.poker/hub/home-games';
+export function buildPrintableKitHtml({ groupName = 'Home Game', slug = '', board = '', stakes = '', dateLabel = '', rulesSummary = '', waitlistMode = 'fifo' } = {}) {
+  // A group without a public page has its share-code page, and a group with
+  // neither has no link. The directory home page cannot check a player in.
+  const link = slug ? `https://smarter.poker/hg/${encodeURIComponent(slug)}`
+    : /^\/home-game\/[a-zA-Z0-9_%-]+$/.test(board) ? `https://smarter.poker${board}` : '';
   const modeLabel = (WAITLIST_MODES.find((m) => m.id === waitlistMode) || WAITLIST_MODES[0]).label;
   const metaParts = [dateLabel, stakes, `Waitlist: ${modeLabel}`].filter(Boolean).map(escapeHtml).join(' | ');
   const rulesBlock = rulesSummary ? el('H2', 'House Rules') + el('P', escapeHtml(rulesSummary)) : '';
@@ -164,10 +173,10 @@ export function buildPrintableKitHtml({ groupName = 'Home Game', slug = '', stak
     [
       el('H1', escapeHtml(groupName)),
       el('DIV', metaParts),
-      el('P', el('STRONG', 'Player Check-In &amp; Waitlist Link:')),
-      el('DIV', escapeHtml(shortUrl)),
+      link ? el('P', el('STRONG', 'Player Seat &amp; Waitlist Link:')) + el('DIV', escapeHtml(link))
+        : el('P', 'Ask The Host For The Game Link.'),
       rulesBlock,
-      el('P', 'Zero-Rake Social Home Game. Exact Address Shared Privately By Host Only.'),
+      el('P', 'Exact Address Shared Privately By Host Only.'),
     ].join('\n'),
   );
   return `<!DOCTYPE HTML>\n${el('HTML', el('HEAD', el('TITLE', `${escapeHtml(groupName)} Game Night Kit`)) + el('BODY', body))}`;

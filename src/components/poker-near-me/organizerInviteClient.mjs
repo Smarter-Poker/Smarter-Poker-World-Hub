@@ -66,6 +66,32 @@ export function organizerProof(id, win, clear = false) {
   }
 }
 
+/** What the private link shows before sign-in, or null. Never blocks signing in. */
+export async function lookAtOrganizerInvite({ id, proof, signal }, fetcher = fetch) {
+  const key = organizerId(id);
+  if (!key || !/^[a-f0-9]{64}$/.test(proof || '')) return null;
+  try {
+    const response = await fetcher('/api/public/venue/organizer-invite', {
+      method: 'POST', cache: 'no-store', redirect: 'error', signal,
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: key, action: 'look', proof }),
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data?.success && data.id === key && KINDS.has(data.kind) && data.listing && typeof data.listing === 'object'
+      && typeof data.email === 'string' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The account must use the invited address, so sign-in and signup start with it. */
+export function rememberInvitedEmail(email, win) {
+  try {
+    win.sessionStorage.setItem('signup_email_prefill', email);
+    win.sessionStorage.setItem('login_email_prefill', email);
+  } catch { /* typed by hand instead */ }
+}
+
 export async function readOrganizerInvite({ id, token, contact, proof, signal }, fetcher = fetch) {
   const key = organizerId(id);
   const details = contact === undefined ? null : organizerDetails(contact);

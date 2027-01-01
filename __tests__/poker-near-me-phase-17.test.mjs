@@ -1,3 +1,4 @@
+import { coarsePoint } from '../src/lib/home-games/savedSearchMatch.mjs';
 import { idBatches } from '../src/lib/inBatches.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -17,7 +18,7 @@ async function homeGamePod(fetchPage) {
     useState(initial) { const slot = cursor++; if (!(slot in slots)) slots[slot] = initial; return [slots[slot], value => { slots[slot] = typeof value === 'function' ? value(slots[slot]) : value; }]; },
     useRef(initial) { const slot = cursor++; if (!(slot in slots)) slots[slot] = { current: initial }; return slots[slot]; },
     useEffect(fn) { const slot = cursor++; if (!(slot in slots)) { slots[slot] = true; cleanups.push(fn()); } },
-    useCallback: fn => fn, cachedFetch: fetchPage,
+    useCallback: fn => fn, cachedFetch: fetchPage, viewerHeaders: () => ({}), coarsePoint,
     adaptHomeGameToVenueShape: row => ({ ...row, venue_type: 'home_game' }),
     setFilters: update => { state.filters = update(state.filters); },
     setPodHomeGames: update => { state.games = typeof update === 'function' ? update(state.games) : update; },
@@ -362,9 +363,9 @@ test('Poker Near Me drawer icons are the right painted holder or deliberate text
   // and no generic fallback: an unmatched row is printed as text.
   for (const name of used) {
     assert.ok(kitIcons.has(name), `${name} is not a PokerNearMeConsoleIcon`);
-    const holder = new RegExp(`\\.sp-command-item-icon--${name} \\{ background-image: url\\('/images/pnm-console/painted-controls-v1/icon-${name}\\.png'\\) !important; \\}`);
+    const holder = new RegExp(`\\.sp-command-item-icon--${name} \\{ background-image: url\\('/images/smarterdesign/icons-v2/${name}\\.webp'\\) !important; \\}`);
     assert.match(menuCss, holder, `${name} has no painted holder`);
-    await readFile(new URL(`public/images/pnm-console/painted-controls-v1/icon-${name}.png`, root));
+    await readFile(new URL(`public/images/smarterdesign/icons-v2/${name}.webp`, root));
   }
   assert.match(fn, /\n  return null;$/);
   assert.match(menu, /`sp-command-item-icon sp-command-item-icon--\$\{pokerNearMeCommandIcon\(item\) \|\| 'text-only'\}`/);
@@ -398,8 +399,8 @@ test('Poker Near Me drawer rows are one glyph, one arrow and clear to assistive 
   // is never announced, turned down while a section is open.
   const arrows = [...menuCss.matchAll(/\.sp-menu-row[^{]*::after\s*\{[^}]*content: '';[^}]*\}/g)].map((m) => m[0]);
   assert.equal(arrows.length, 2);
-  assert.match(arrows[0], /^\.sp-menu-row:is\(a, \[aria-expanded\]\)::after[\s\S]*icon-back\.png[\s\S]*rotate\(180deg\)/);
-  assert.match(arrows[1], /^\.sp-menu-row\[data-command-pinned\]::after[\s\S]*icon-review\.png/);
+  assert.match(arrows[0], /^\.sp-menu-row:is\(a, \[aria-expanded\]\)::after[\s\S]*icons-v2\/back\.webp[\s\S]*rotate\(180deg\)/);
+  assert.match(arrows[1], /^\.sp-menu-row\[data-command-pinned\]::after[\s\S]*icons-v2\/review\.webp/);
   assert.match(menuCss, /\.sp-menu-row\[aria-expanded='true'\]::after \{\s*transform: rotate\(-90deg\);/);
 
   // Row semantics stay in the DOM: disclosure state, switch state, pin state.
@@ -408,7 +409,7 @@ test('Poker Near Me drawer rows are one glyph, one arrow and clear to assistive 
   assert.match(menu, /<span className="sp-command-switch-state" data-state=\{item\.checked \? 'on' : 'off'\} aria-hidden="true">\s*\{item\.checked \? 'On' : 'Off'\}/);
   assert.match(menu, /'data-command-pinned': isPokerNearMeMenu && editFavs \? \(pinned \? 'true' : 'false'\) : undefined,/);
   assert.match(menu, /\$\{pinned \? 'Unpin' : 'Pin'\} \$\{item\.label\}/);
-  assert.match(menuCss, /\.sp-command-utility-button--edit\[aria-pressed='true'\] \{\s*background-image: url\('\/images\/pnm-console\/painted-controls-v1\/icon-review\.png'\) !important;/);
+  assert.match(menuCss, /\.sp-command-utility-button--edit\[aria-pressed='true'\] \{\s*background-image: url\('\/images\/smarterdesign\/icons-v2\/review\.webp'\) !important;/);
 
   // Clearing the search keeps keyboard focus in the field on Poker Near Me.
   assert.match(menu, /setQuery\(''\);\s*if \(isPokerNearMeMenu\) searchInputRef\.current\?\.focus\(\);/);

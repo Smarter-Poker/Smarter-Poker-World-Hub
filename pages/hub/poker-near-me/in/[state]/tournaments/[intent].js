@@ -1,9 +1,10 @@
+import { sparseIntentResponse } from '../../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 /**
  * "Daily Poker Tournaments Under $100 In <State>" and "Poker Tournaments
  * This Weekend In <State>" (src/lib/poker-near-me/intentPages.mjs). 404
  * below the tournament floor; 503 when the schedule could not be read.
  */
-import PokerNearMeIntentPage from '../../../../../../src/components/poker-near-me/PokerNearMeIntentPage';
+import PokerNearMeIntentPage, { SparseIntentPage } from '../../../../../../src/components/poker-near-me/PokerNearMeIntentPage';
 import { resolveStateSlug } from '../../../../../../src/lib/poker-near-me/locationPages';
 import {
   STATE_TOURNAMENT_INTENTS,
@@ -36,7 +37,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   const { complete, rows } = await fetchIntentRows({ origin, dates, state: state.code, budgetOnly: intent === 'under-100' });
   const tournaments = tournamentsForIntent(rows, { state: state.code, intent, dates });
   const qualifies = tournamentPageQualifies(tournaments);
-  if (!qualifies && complete) return { notFound: true };
+  if (!qualifies && complete) return sparseIntentResponse(res, state);
   const publicRows = complete ? tournaments.map(publicTournamentRow) : [];
   const related = await intentRelatedLinks({ origin, state, excludePath: canonicalPath });
 
@@ -80,7 +81,8 @@ export async function getServerSideProps({ params, req, res, query }) {
   };
 }
 
-export default function StateTournamentIntentPage({ state, intent, tournaments, related, unavailable }) {
+export default function StateTournamentIntentPage({ sparse, state, intent, tournaments, related, unavailable }) {
+  if (sparse) return <SparseIntentPage state={state} />;
   const title = tournamentPageTitle(intent, state.name);
   const rooms = roomCount(tournaments);
   const window = intent === 'under-100' ? 'In The Next Seven Days' : 'This Friday To Sunday';

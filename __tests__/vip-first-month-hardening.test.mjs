@@ -216,9 +216,9 @@ test('new one dollar checkouts are counted per account and per network by the du
   assert.equal(supabase.calls.rpc.length, 2);
   assert.deepEqual(supabase.calls.rpc[0], {
     name: 'check_rate_limit_strict',
-    params: { p_key: `store:vip-intro-checkout-v2:user:${USER_ID}`, p_limit: 5, p_window_seconds: 86400 },
+    params: { p_key: `store:vip-intro-checkout-v3:user:${USER_ID}`, p_limit: 5, p_window_seconds: 86400 },
   });
-  assert.match(supabase.calls.rpc[1].params.p_key, /^store:vip-intro-checkout-v2:net:[a-f0-9]{64}$/);
+  assert.match(supabase.calls.rpc[1].params.p_key, /^store:vip-intro-checkout-v3:net:[a-f0-9]{64}$/);
   assert.doesNotMatch(supabase.calls.rpc[1].params.p_key, /203\.0\.113\.9/);
   assert.equal(supabase.calls.rpc[1].params.p_limit, 20);
 
@@ -323,15 +323,17 @@ test('checkout stops on an unknown decision and explains every refusal before ch
   assert.match(checkout, /if \(introDecision\.eligible === true\) \{\s*const introCoupon = await ensureVipIntroCoupon\(\);/);
 });
 
-test('checkout counts a new one dollar session only after claiming and releases the claim on refusal', async () => {
+test('checkout pre-checks allowance after claiming, releases on refusal, and increments only after Stripe opens a session', async () => {
   const checkout = await read('pages/api/store/create-checkout-session.js');
   const claim = checkout.indexOf("'claim_vip_subscription_checkout',");
-  const limiter = checkout.indexOf('await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req)');
-  const stripeCreate = checkout.indexOf('stripe.checkout.sessions.create(', limiter);
-  assert.ok(claim > 0 && limiter > claim, 'intro checkout allowance must run after claim_vip_subscription_checkout so 409 conflicts never burn the daily limit');
-  assert.ok(stripeCreate > limiter, 'intro checkout allowance must run before creating a new Stripe Checkout Session');
+  const preCheck = checkout.indexOf('await checkVipIntroCheckoutAllowance(');
+  const stripeCreate = checkout.indexOf('createStripeCheckoutSessionWithIdempotencyRecovery(', preCheck);
+  const consume = checkout.indexOf('await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req)', stripeCreate);
+  assert.ok(claim > 0 && preCheck > claim, 'read-only allowance pre-check must run after claim_vip_subscription_checkout so 409 conflicts never burn the daily limit');
+  assert.ok(stripeCreate > preCheck, 'read-only allowance pre-check must run before creating a new Stripe Checkout Session');
+  assert.ok(consume > stripeCreate, 'allowance increment must run only after Stripe creates a live Checkout Session so Stripe 5xx/timeouts never burn a slot');
   assert.match(checkout, /if \(preparedCheckout\.intro && !matchingSession\) \{/);
-  const limitBlock = checkout.slice(limiter, stripeCreate);
+  const limitBlock = checkout.slice(preCheck, stripeCreate);
   assert.match(limitBlock, /'release_vip_subscription_checkout'/);
   assert.match(limitBlock, /subscriptionClaim = null;/);
   assert.match(limitBlock, /code: 'VIP_INTRO_CHECKOUT_LIMIT'/);

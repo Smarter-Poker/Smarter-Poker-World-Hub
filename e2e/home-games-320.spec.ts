@@ -106,7 +106,9 @@ test('my poker nights and the lineup', async ({ browser, baseURL }) => {
   await page.getByRole('button', { name: called('Ticket And Check-In') }).click();
   await expect(lineup(page).getByRole('group', { name: /^Table 1 Seats/i })).toBeVisible();
   await noSidewaysScroll(page, 'the lineup map');
-  await buttons(lineup(page), ['Refresh', 'Compact Seat List', 'Check In', 'Running Late', 'Not Coming', 'Manage My Seat'], 'the lineup');
+  await buttons(lineup(page), ['Refresh', 'Compact Seat List', 'Running Late', 'Not Coming', 'Manage My Seat'], 'the lineup');
+  // The game is two days away, so I'm Here is not offered yet.
+  await expect(lineup(page).getByText('Check In Opens Two Hours Before The Game.')).toBeVisible();
   // Every chair is whole and can be tapped, all the way around the table.
   const chairs = lineup(page).getByRole('group', { name: /^Table 1 Seats/i }).getByRole('button');
   await expect(chairs).toHaveCount(room.capacity);
@@ -135,7 +137,14 @@ test('the game desk', async ({ browser, baseURL }) => {
 
   // The host's seat controls with one player's row open: the buttons used all night.
   await lineup(page).getByText('Host Seat Controls', { exact: true }).click();
-  await lineup(page).locator('summary').filter({ hasText: 'Table 1 · Seat 2 · Ana Rivers' }).click();
+  // The page above can still be moving when the tap lands, and a missed tap leaves the
+  // row shut for good (2026-12-30). Tap until it is open, as a person does.
+  const ana = lineup(page).locator('summary').filter({ hasText: 'Table 1 · Seat 2 · Ana Rivers' });
+  const anaIsOpen = () => ana.evaluate((el) => (el.parentElement as HTMLDetailsElement).open);
+  await expect(async () => {
+    if (!(await anaIsOpen())) await ana.click();
+    expect(await anaIsOpen()).toBe(true);
+  }).toPass({ timeout: SETTLE });
   await noSidewaysScroll(page, 'the host seat controls');
   await buttons(lineup(page), ['Check In Player', 'Move Player', 'Release Seat', 'Open Table', 'Save Seat Rules', 'Open TV Mode'], 'the host seat controls');
 
@@ -204,18 +213,18 @@ test('the host can review one pasted game and apply selected settings without sa
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
   await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
   await page.getByPlaceholder('Friday Night Poker Club').fill('Fixture Host');
-  await page.getByRole('button', { name: called('Import My Game') }).click();
-  const input = page.getByLabel('Paste Your Game Invite');
+  await page.getByRole('button', { name: called('Paste Your Ad Or Import A File') }).click();
+  const input = page.getByLabel('Paste Your Ad');
   const review = page.getByRole('button', { name: called('Review Details') });
   await input.fill('PLO 234 W 2nd Ave');
   await review.click();
-  await expect(page.getByText(/Remove Street Addresses/)).toBeVisible();
+  await expect(page.getByText(/Left Out Of Your Listing: Address Wording/)).toBeVisible();
   await input.fill('Every Sunday at 8 PM $2/$4 PLO 8-max. Private marker XYZ314.');
   await review.click();
   const apply = page.getByRole('button', { name: called('Use Selected Settings') });
-  await expect(apply).toBeDisabled();
-  await expect(page.getByRole('checkbox', { name: /Game.*PLO/ })).not.toBeChecked();
-  await page.getByRole('checkbox', { name: /Player Limit.*8/ }).check();
+  // What the ad says starts checked. The host keeps only the player limit.
+  for (const name of [/^Game.*PLO/, /^Blinds/, /^Every Sunday/, /^Start Time/, /^Description/]) await page.getByRole('checkbox', { name }).uncheck();
+  await expect(page.getByRole('checkbox', { name: /Player Limit.*8/ })).toBeChecked();
   await noSidewaysScroll(page, 'review imported game');
   await usable(apply, 'apply imported game');
   await apply.click();
@@ -232,8 +241,8 @@ test('the host can review one pasted game and apply selected settings without sa
 test('host calendar import clears prior selections and proposes only the chosen event', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
   await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
-  await page.getByRole('button', { name: called('Import My Game') }).click();
-  const picker = page.getByLabel('Flyer Or Calendar File');
+  await page.getByRole('button', { name: called('Paste Your Ad Or Import A File') }).click();
+  const picker = page.getByLabel('Flyer, Calendar Or List File');
   await picker.setInputFiles({ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
   await expect(page.getByText(/^Choose A JPG/)).toBeVisible();
   const source = ['BEGIN:VCALENDAR',
@@ -257,6 +266,25 @@ test('host calendar import clears prior selections and proposes only the chosen 
   expect(draft).toHaveLength(1);
   expect(draft[0]).not.toContain('XYZ314');
   expect(JSON.parse(draft[0]!).fields).toMatchObject({ game_type: 'plo', first_date: '2099-01-05', start_time: '19:15', timezone: 'America/Chicago', visibility: 'private' });
+});
+
+test('host list import proposes one game and Undo puts the earlier setup back', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
+  await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
+  await page.getByRole('button', { name: called('Paste Your Ad Or Import A File') }).click();
+  await page.getByLabel('Flyer, Calendar Or List File').setInputFiles({ name: 'games.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('Game,Stakes,Max Players\nPLO,$2/$4,8\n') });
+  await page.getByLabel('Choose One Game From The List').selectOption('0');
+  await page.getByRole('checkbox', { name: /Game.*PLO/ }).check();
+  await noSidewaysScroll(page, 'review list');
+  await page.getByRole('button', { name: called('Use Selected Settings') }).click();
+  const saved = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('home-game-setup:')).map(k => JSON.parse(localStorage.getItem(k)!).fields.game_type));
+  await expect.poll(saved).toEqual(['plo']);
+  const undo = page.getByRole('button', { name: called('Undo Import') });
+  await usable(undo, 'undo import');
+  await undo.click();
+  await expect(page.getByText(/^Import Undone/)).toBeVisible();
+  await expect.poll(saved).toEqual(['nlhe']);
 });
 
 test('the create page, every step', async ({ browser, baseURL }) => {
@@ -292,6 +320,18 @@ test('a game name typed before the page finishes loading is kept', async ({ brow
   await expect(name).toHaveValue('Typed On A Slow Phone');
   await page.getByRole('button', { name: called('Continue') }).click();
   await expect(page.getByText('Step 2 Of 6 · Describe', { exact: true })).toBeVisible();
+});
+
+test('a visitor with no account is asked for a free one before the form, and comes back to it', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, null, '/hub/commander/home-games/create?city=Austin');
+  const back = encodeURIComponent('/hub/commander/home-games/create?city=Austin');
+  for (const [name, path] of [['Create Free Account', 'signup'], ['Sign In', 'login']]) {
+    const link = page.locator('main').getByRole('link', { name, exact: true });
+    await usable(link, name);
+    await expect(link).toHaveAttribute('href', `/auth/${path}?redirect=${back}`);
+  }
+  await expect(page.getByPlaceholder('Friday Night Poker Club')).toHaveCount(0);
+  await noSidewaysScroll(page, 'the free account step');
 });
 
 test('signing in keeps what the host typed, and signing out clears it', async ({ browser, baseURL }) => {
@@ -999,6 +1039,28 @@ test('saved searches: a new match is announced on the screen and Mark Seen reach
   await banner.getByRole('button', { name: called('Mark Seen') }).click();
   await expect(banner).toHaveCount(0);
   expect(room.savedSearches.get(ANA.id)![0].seen).toEqual([GROUP_ID + ':2030-01-04:19:00:00:true']);
+});
+
+test('the directory is about the games: promotion is folded, every fold opens, and nothing sticks out', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, null, '/hub/home-games');
+  await page.route('**/api/public/home-games/discover?**', (route) => route.fulfill({ json: { success: true, count: 1, pagination: { has_more: false, next_offset: null },
+    groups: [{ id: GROUP_ID, slug: PUBLIC_SLUG, name: 'Fixture Home Game', city: 'Austin', state: 'TX', default_game_type: 'nlhe', default_stakes: '$1/$2',
+      typical_buyin_min: 100, typical_buyin_max: 400, frequency: 'weekly', typical_day: 'friday', typical_time: '19:00:00', member_count: 14, games_hosted: 0, amenities: [] }] } }));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: called('Fixture Home Game') })).toBeVisible();
+  await expect(page.getByText(/Hosted$/)).toHaveCount(0);
+  // It was about fourteen phone screens; the games now end the page.
+  const screens = await page.evaluate(() => document.documentElement.scrollHeight / window.innerHeight);
+  expect(screens, 'phone screens with one game listed').toBeLessThanOrEqual(6.5);
+  await page.setViewportSize({ width: WIDTH, height: 640 });
+  const folds = page.locator('.hgd-below > .sd-more > summary, .hgd-below [data-testid=home-games-seo-footer-kit] > .sd-more > summary');
+  await expect(folds).toHaveCount(4);
+  for (let n = 0; n < 4; n += 1) await usable(folds.nth(n), `folded panel ${n + 1}`);
+  await noSidewaysScroll(page, 'the directory');
+  for (let n = 0; n < 4; n += 1) await folds.nth(n).click();
+  await expect(page.getByRole('heading', { name: called('How Do I Host A Home Poker Game?') })).toBeVisible();
+  await noSidewaysScroll(page, 'the directory with every panel open');
 });
 
 test('nearby home games: navigation and location labels stay inside the chrome', async ({ browser, baseURL }) => {

@@ -4,7 +4,6 @@
  * (on public profiles, TV Companion, and printable table tents).
  */
 import { useState } from 'react';
-import { supabase } from '../../lib/supabase';
 import { HOUSE_RULE_OPTIONS, PAYOUT_PRESETS, normalizeHouseRules, formatHouseRulesLines } from '../../lib/home-games/powerPack.mjs';
 
 export function HouseRulesSummary({ houseRules, title = 'House Rules And Payouts' }) {
@@ -20,36 +19,34 @@ export function HouseRulesSummary({ houseRules, title = 'House Rules And Payouts
   );
 }
 
-export default function HouseRulesEditor({ groupId, currentSettings, value, onChange, onSaved, disabled = false }) {
+/** `onSave(rules)` answers true only after the server confirmed the saved rules. */
+export default function HouseRulesEditor({ value, onSave, disabled = false }) {
   const [saving, setSaving] = useState(false);
-  const [note, setNote] = useState('');
-  const [localRules, setLocalRules] = useState(() => normalizeHouseRules(value));
-  const rules = onChange ? normalizeHouseRules(value) : localRules;
+  const [note, setNote] = useState({ text: '', failed: false });
+  // Only the host's own edits. The rest always shows the saved rules.
+  const [edits, setEdits] = useState({});
+  const saved = normalizeHouseRules(value);
+  const rules = normalizeHouseRules({ ...saved, ...edits });
+  const changed = JSON.stringify(rules) !== JSON.stringify(saved);
 
-  const update = async (patch) => {
-    const next = normalizeHouseRules({ ...rules, ...patch });
-    if (onChange) { onChange(next); return; }
-    setLocalRules(next);
-    if (!groupId) return;
+  const update = (patch) => {
+    setNote({ text: '', failed: false });
+    setEdits((old) => ({ ...old, ...patch }));
+  };
+  const save = async () => {
+    if (saving || !changed) return;
     setSaving(true);
-    setNote('');
-    try {
-      const nextSettings = { ...(currentSettings || {}), house_rules: next };
-      const { error } = await supabase.from('commander_home_groups').update({ settings: nextSettings }).eq('id', groupId);
-      if (error) throw error;
-      setNote('House Rules Saved.');
-      onSaved?.(nextSettings);
-    } catch {
-      setNote('Could Not Save House Rules. Refresh And Try Again.');
-    } finally {
-      setSaving(false);
-    }
+    const done = await Promise.resolve(onSave(rules)).catch(() => false);
+    setSaving(false);
+    if (done) setEdits({});
+    setNote(done ? { text: 'House Rules Saved.', failed: false }
+      : { text: 'House Rules Not Saved. Review The Latest Settings, Then Save Again. Your Choices Are Still Here.', failed: true });
   };
 
   return (
     <fieldset disabled={disabled || saving} className="space-y-3 p-3 rounded-lg border border-[#456582] bg-[#08172b]">
       <legend className="text-sm font-bold text-white px-1">House Rules, Payouts And Roll Call</legend>
-      {note && <p role="status" className="text-xs text-[#86DAFF]">{note}</p>}
+      {note.text && <p role={note.failed ? 'alert' : 'status'} className="text-sm text-[#86DAFF]">{note.text}</p>}
       <div className="grid gap-2 sm:grid-cols-2">
         {HOUSE_RULE_OPTIONS.map((opt) => (
           <label key={opt.key} className="flex items-center gap-2 min-h-[44px] text-sm text-[#e1f1ff] cursor-pointer">
@@ -98,6 +95,9 @@ export default function HouseRulesEditor({ groupId, currentSettings, value, onCh
           </select>
         </label>
       </div>
+      <button type="button" className="cmd-btn cmd-btn-primary min-h-[44px] px-4" disabled={!changed || saving} onClick={save}>
+        {saving ? 'Saving…' : 'Save House Rules'}
+      </button>
     </fieldset>
   );
 }

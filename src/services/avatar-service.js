@@ -151,8 +151,9 @@ export async function getUserAvatar(userId) {
             };
         }
     } catch (error) {
+        // Null means "never chose one". A failed read is not that answer.
         console.warn('Error fetching user avatar:', error);
-        return null;
+        throw error;
     }
 }
 
@@ -180,8 +181,10 @@ export async function setPresetAvatar(userId, avatarId, opts = {}) {
         
         let error = null;
 
-        // The RPC unconditionally updates `avatar_url`. So if scope is arena-only, we bypass it.
-        if (scope === 'social' || scope === 'both') {
+        // user_avatars holds the ONE portrait worn at the table. A social-only
+        // choice never touches it, or the gallery calls it equipped at the table.
+        // The RPC unconditionally updates `avatar_url`, so arena-only bypasses it.
+        if (scope === 'both') {
             const { error: rpcError } = await supabase.rpc('set_active_avatar', {
                 p_user_id: userId,
                 p_avatar_type: 'preset',
@@ -238,6 +241,38 @@ export async function generateCustomAvatar(userId, prompt, _isVip = false, photo
     }
 }
 
+/**
+ * A phone photo is often 4 to 12 MB and the avatar route accepts 3 MB, so the
+ * photo is drawn at most 1536 px on its long edge before it is sent. JPEG, not
+ * WebP: Safari cannot encode WebP.
+ */
+async function avatarPhotoData(file) {
+    const unreadable = new Error('Could not read the photo. Choose another file.');
+    const url = URL.createObjectURL(file);
+    try {
+        const picture = await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(unreadable);
+            img.src = url;
+        });
+        const scale = Math.min(1, 1536 / Math.max(picture.naturalWidth, picture.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));
+        const pen = canvas.getContext('2d');
+        if (!pen) throw unreadable;
+        pen.fillStyle = '#ffffff';
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+        const data = canvas.toDataURL('image/jpeg', 0.88);
+        if (!data.startsWith('data:image/jpeg;base64,')) throw unreadable;
+        return data;
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
 async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId = null) {
     const { claimAvatarImageModelSlot, noteAvatarImageModelRateLimited } = await loadImageModelBudget();
     const slot = claimAvatarImageModelSlot(userId);
@@ -251,16 +286,7 @@ async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId 
             throw new Error('Authentication required. Please sign in and try again.');
         }
 
-        // Convert photo to base64 with proper error handling
-        const reader = new FileReader();
-        const photoBase64 = await new Promise((resolve, reject) => {
-            reader.onload = (e) => resolve(e.target.result);
-            reader.onerror = (e) => reject(new Error('Failed to read photo file'));
-            reader.onabort = () => reject(new Error('Photo read was aborted'));
-            reader.readAsDataURL(photoFile);
-        });
-
-
+        const photoBase64 = await avatarPhotoData(photoFile);
 
         // Call API for image-to-image generation with a 90 second timeout
         const controller = new AbortController();

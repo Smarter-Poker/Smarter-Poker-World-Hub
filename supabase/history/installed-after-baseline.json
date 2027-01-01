@@ -3727,6 +3727,222 @@
       "sha256": "28e184b4a3d72fb8b4f8770b0c22cbe01a83e9299b62be1008851298292f20a9",
       "installedVersion": "20261230194721",
       "installedName": "organizer_business_contacts"
+    },
+    {
+      "path": "supabase/migrations/20261230200500_pnm_event_only_hours.sql",
+      "sha256": "3a431759a33c7fa8173cfaabfd3ea52ce15ef6696d6b2471ecb2cb0c47c3f786",
+      "installedVersion": "20261230200534",
+      "installedName": "pnm_event_only_hours"
+    },
+    {
+      "path": "supabase/migrations/20261230201500_pnm_reviewed_rooms.sql",
+      "sha256": "4473a49c68d5c8c95680babe3712827695ba27d3c5b1d4b3182778d2df6c2650",
+      "installedVersion": "20261230201504",
+      "installedName": "pnm_reviewed_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261230220500_pnm_directory_sweep_rooms.sql",
+      "sha256": "6e94aa3ae4cc181afe951cdec671b916572f8afc333baace5c5cc294ff51b7fc",
+      "installedVersion": "20261230214434",
+      "installedName": "pnm_directory_sweep_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261230220600_pnm_revo_brand_logo.sql",
+      "sha256": "0611ec444546792c9d09b048764c9b7884efc7cfdcd67e5282b950b2eb238bf6",
+      "installedVersion": "20261230214538",
+      "installedName": "pnm_revo_brand_logo"
+    },
+    {
+      "path": "supabase/migrations/20261230220700_pnm_new_room_schedule_sources.sql",
+      "sha256": "58abd97ac7624c505a26e795e251ba8396dcdffd2a366a3509e8fd21dc459cd2",
+      "installedVersion": "20261230220439",
+      "installedName": "pnm_new_room_schedule_sources"
+    },
+    {
+      "path": "supabase/migrations/20261230220800_poker_growth_autonomous_scale_phase13.sql",
+      "sha256": "4fbe0b08b937b6ca0c0f6c0bd183972e2a209010156b549772a116a19f6978c0",
+      "installedVersion": "20261230220800",
+      "installedName": "poker_growth_autonomous_scale_phase13"
+    },
+    {
+      "path": "supabase/migrations/20261230224500_pnm_review_queue_corrections.sql",
+      "sha256": "68196c1eb190e854bbd200ef57829c2e395e4e0360b192d1f883560a75a30d39",
+      "installedVersion": "20261230222623",
+      "installedName": "pnm_review_queue_corrections"
+    },
+    {
+      "path": "supabase/migrations/20261230224600_pnm_diamond_social_club.sql",
+      "sha256": "b92ecfa4f8968e92c6e3d225830d528a4b28d0a1676bdba18f75d422659e0c79",
+      "installedVersion": "20261230222905",
+      "installedName": "pnm_diamond_social_club"
+    },
+    {
+      "path": "supabase/migrations/20261230224700_pnm_river_cities_logo.sql",
+      "sha256": "e53b602402cef6eba8a846925b3d27da50fb72343689ff3af7e59118d0d7cecd",
+      "installedVersion": "20261230223000",
+      "installedName": "pnm_river_cities_logo"
+    },
+    {
+      "path": "supabase/migrations/20261231001632_poker_growth_autonomous_yield_phase14.sql",
+      "sha256": "9faf744057f232018eae299468219b6679bcd6c0a31935695e01a8e3fa1fcee8",
+      "installedVersion": "20261231001632",
+      "installedName": "poker_growth_autonomous_yield_phase14"
+    },
+    {
+      "path": "supabase/migrations/20261231002500_pnm_closures_hours_and_lake_erie.sql",
+      "sha256": "52773d48cf80c2043276b4ee6f59bca655e3c79ee09909a6e4ae2ffcded1b4ea",
+      "installedVersion": "20261231002014",
+      "installedName": "pnm_closures_hours_and_lake_erie"
+    },
+    {
+      "path": "supabase/migrations/20261231013000_pnm_room_websites_and_hours.sql",
+      "sha256": "eacf79efc1e3931aae434fb4733578a8db82481df1911644ef02e62f080d0703",
+      "installedVersion": "20261231012832",
+      "installedName": "pnm_room_websites_and_hours"
+    },
+    {
+      "path": "supabase/migrations/20261231011500_organizer_invitation_journey.sql",
+      "sha256": "d46a2765f0c2a27ab5c2c7fbd91d2313ded59e9e449a08db71da25a9f78f560d",
+      "installedVersion": "20261231034618",
+      "installedName": "organizer_invitation_journey"
+    },
+    {
+      "path": "supabase/migrations/20261231034822_poker_growth_handsfree_autonomy_phase15.sql",
+      "sha256": "29e17fba0243c435a014cb55be3ae9f71a7556d9eb1ce1845662e3883ca94cfe",
+      "installedVersion": "20261231034822",
+      "installedName": "poker_growth_handsfree_autonomy_phase15"
+    },
+    {
+      "path": "supabase/migrations/20261231010000_home_game_host_loop.sql",
+      "sha256": "7470bdb7d2237ec794723d91d41c9975a7d736d8150e632ab300229c547fe64c",
+      "installedVersion": "20261231040742",
+      "installedName": "home_game_host_loop"
+    },
+    {
+      "path": "supabase/migrations/20261231043000_home_game_no_show_needs_a_roll.sql",
+      "sha256": "249e541f2cbb6ef3c2c2b9e15c572117e23c4980033843e32294973b1534b561",
+      "installedVersion": "20261231044110",
+      "installedName": "home_game_no_show_needs_a_roll"
+    },
+    {
+      "path": "supabase/migrations/20261231054000_poker_growth_closing_yield_phase16.sql",
+      "sha256": "ee713060dbaafda4612fd0003ef969224eff0715cd79e0c409b633bc81271cdc",
+      "installedVersion": "20261231054000",
+      "installedName": "poker_growth_closing_yield_phase16"
+    },
+    {
+      "path": "supabase/migrations/20261231061000_home_game_listing_limits.sql",
+      "sha256": "ba35cda70d67b4dd120b0a39538748be416a635c66f47874ea442773f0d23fa2",
+      "installedVersion": "20261231101640",
+      "installedName": "home_game_listing_limits"
+    },
+    {
+      "path": "supabase/migrations/20261231061100_home_game_host_figures.sql",
+      "sha256": "bab3bdec05dec280f2c4da1215aebae6866d790e502ef047495d01ddce30059f",
+      "installedVersion": "20261231101807",
+      "installedName": "home_game_host_figures"
+    },
+    {
+      "path": "supabase/migrations/20261231193028_invoice_payment_corrections_and_reports_schema.sql",
+      "sha256": "4c1040c346a3fbac38c386b9c6313c3e4af2783f4ab0ad26fb8996efb3c47d22",
+      "installedVersion": "20261231194019",
+      "installedName": "invoice_payment_corrections_and_reports_schema"
+    },
+    {
+      "path": "supabase/migrations/20261231194028_an_invoice_payment_can_be_undone_reported_and_checked.sql",
+      "sha256": "4fd9948bd6bf54dad630581d2ca523ce1dcc894ab63532195063fa46f974301e",
+      "installedVersion": "20261231194423",
+      "installedName": "an_invoice_payment_can_be_undone_reported_and_checked"
+    },
+    {
+      "path": "supabase/migrations/20261231195900_payment_reports_are_read_only_to_the_server_role.sql",
+      "sha256": "4f8925ce9cb6caa89f992e419c5282640baf0414defffade52da44fa5524d2df",
+      "installedVersion": "20261231200408",
+      "installedName": "payment_reports_are_read_only_to_the_server_role"
+    },
+    {
+      "path": "supabase/migrations/20261231170133_only_the_issuer_marks_an_invoice_paid_and_every_number_is_sh.sql",
+      "sha256": "3a818231b5f9150f9de995f49525000d4e06ab3f3f44d915887ae19e0f2d998d",
+      "installedVersion": "20261231171303",
+      "installedName": "only_the_issuer_marks_an_invoice_paid_and_every_number_is_sh"
+    },
+    {
+      "path": "supabase/migrations/20261231061200_home_game_subscription_default_prices.sql",
+      "sha256": "e7e67227810a0ccd06925ba136ae8551049d6659244dff58df8f33b89b187d2a",
+      "installedVersion": "20261231101810",
+      "installedName": "home_game_subscription_default_prices"
+    },
+    {
+      "path": "supabase/migrations/20261231061300_home_game_invites_members_who_showed_a_sign.sql",
+      "sha256": "210aeff7ee73947256b0bf0c22db088aef78a8aa3393abf35b112a184d1f9dd1",
+      "installedVersion": "20261231101811",
+      "installedName": "home_game_invites_members_who_showed_a_sign"
+    },
+    {
+      "path": "supabase/migrations/20261231101700_pnm_tournament_reminders.sql",
+      "sha256": "98f752d423df244920211744b0c162971028792f887c9df080ae25de12248697",
+      "installedVersion": "20261231101643",
+      "installedName": "pnm_tournament_reminders"
+    },
+    {
+      "path": "supabase/migrations/20261231102500_pnm_verified_directory.sql",
+      "sha256": "3449f40dae701dc7ea56c202865596c06aca54fb605ad2f8a2e825166e58213f",
+      "installedVersion": "20261231102012",
+      "installedName": "pnm_verified_directory"
+    },
+    {
+      "path": "supabase/migrations/20261231103000_pnm_reminder_says_the_price_once.sql",
+      "sha256": "79802e7ece219df1cee89be751dd5609b9ad6d9c433d3a874e882d4fc32cafbd",
+      "installedVersion": "20261231102123",
+      "installedName": "pnm_reminder_says_the_price_once"
+    },
+    {
+      "path": "supabase/migrations/20261231104500_pnm_reminder_table_exact_access.sql",
+      "sha256": "9e57f828d1de82f228db3f7f456de2a664550bfe4e7be7a9da3b6f9a860d6591",
+      "installedVersion": "20261231102502",
+      "installedName": "pnm_reminder_table_exact_access"
+    },
+    {
+      "path": "supabase/migrations/20261231160547_product_review_invites_storage.sql",
+      "sha256": "3fae942990b5ab20fcaeb4455284884173c207a472d09eac1bcd82c6edd7db13",
+      "installedVersion": "20261231160547",
+      "installedName": "product_review_invites_storage"
+    },
+    {
+      "path": "supabase/migrations/20261231160549_product_reviews_are_asked_for_and_waiting_ones_are_announced.sql",
+      "sha256": "d886f66ffd2d1da161ca66417309e487066880ef1a76b1f2ac66a954864b4171",
+      "installedVersion": "20261231160549",
+      "installedName": "product_reviews_are_asked_for_and_waiting_ones_are_announced"
+    },
+    {
+      "path": "supabase/migrations/20261231160550_product_reviews_waiting_trigger.sql",
+      "sha256": "47085cd5dbb8ce2f17d6c85fc96bd08f6ffaa4e870d0473bb7690122923585db",
+      "installedVersion": "20261231160550",
+      "installedName": "product_reviews_waiting_trigger"
+    },
+    {
+      "path": "supabase/migrations/20261231161405_signup_scorecard_says_who_invited_and_leaves_out_bonus_farms.sql",
+      "sha256": "f7e52bf93f466117d5a00f2744594d4f4144cfd029f9b718f162af7e66d63a74",
+      "installedVersion": "20261231161405",
+      "installedName": "signup_scorecard_says_who_invited_and_leaves_out_bonus_farms"
+    },
+    {
+      "path": "supabase/migrations/20261231174400_a_vip_renewal_receipt_says_25_chips.sql",
+      "sha256": "3e9798b56da78e35407e5745532e4d5867e629539d4154aa1494d81bb0b1e008",
+      "installedVersion": "20261231180417",
+      "installedName": "a_vip_renewal_receipt_says_25_chips"
+    },
+    {
+      "path": "supabase/migrations/20261231174500_a_vip_renewal_pays_25_promo_chips.sql",
+      "sha256": "cca1d35ed19dea50f383c58fd4e52b3c1dc7dd51580570984300a46f210e269a",
+      "installedVersion": "20261231180540",
+      "installedName": "a_vip_renewal_pays_25_promo_chips"
+    },
+    {
+      "path": "supabase/migrations/20261231235605_a_venue_page_counts_its_views.sql",
+      "sha256": "6e88dbe8411f1e80d38d142ea07ff5a906a973639d39c1e9da0022c651bbc260",
+      "installedVersion": "20270101001453",
+      "installedName": "a_venue_page_counts_its_views"
     }
   ]
 }

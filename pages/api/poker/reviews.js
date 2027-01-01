@@ -244,16 +244,19 @@ try {
         const sort = safeQ(req.query.sort) || 'newest';
 
         // --- Bulk stats endpoint for venue cards ---
-        if (stats_only === 'true' && venue_ids) {
+        if (stats_only === 'true' && (venue_ids || !venue_id)) {
           // This endpoint aggregates the integer poker_venues foreign key.
           // Discovery also contains synthetic social-page ids (`sp-*`), so
           // reject them at the API boundary even if a caller forgets to filter.
+          // With no ids it answers for every reviewed room in one response.
           const ids = venue_ids
-            .split(',')
-            .map(v => v.trim())
-            .filter(v => /^\d+$/.test(v))
-            .slice(0, 50);
-          if (ids.length === 0) {
+            ? venue_ids
+              .split(',')
+              .map(v => v.trim())
+              .filter(v => /^\d+$/.test(v))
+              .slice(0, 50)
+            : null;
+          if (ids && ids.length === 0) {
             res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
             return res.status(200).json({ success: true, stats: {} });
           }
@@ -269,10 +272,12 @@ try {
           let allRatings = [];
           let rErr = null;
           for (let page = 0; page < MAX_PAGES; page++) {
-            const { data: ratingPage, error: pageErr } = await getSupabase()
+            let ratingQuery = getSupabase()
               .from('venue_reviews')
-              .select('venue_id, rating')
-              .in('venue_id', ids)
+              .select('venue_id, rating');
+            // in-list: bounded to 50 ids above
+            if (ids) ratingQuery = ratingQuery.in('venue_id', ids);
+            const { data: ratingPage, error: pageErr } = await ratingQuery
               // Moderation: AI-flagged reviews must not count toward public ratings
               .or('is_flagged.is.null,is_flagged.eq.false')
               .order('id', { ascending: true })
@@ -289,7 +294,7 @@ try {
           }
 
           const stats = {};
-          for (const id of ids) stats[id] = { avg_rating: 0, total_reviews: 0 };
+          for (const id of ids || []) stats[id] = { avg_rating: 0, total_reviews: 0 };
           if (allRatings) {
             const buckets = {};
             for (const r of allRatings) {

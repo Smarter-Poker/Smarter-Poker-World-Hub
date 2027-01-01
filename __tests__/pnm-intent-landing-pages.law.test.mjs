@@ -126,3 +126,18 @@ test('intent page JSON-LD lists the page rooms or events and nothing else', () =
   const page = schema['@graph'].find((n) => n['@type'] === 'CollectionPage');
   assert.equal(page.url, 'https://smarter.poker/hub/poker-near-me/in/fl/tampa/this-weekend');
 });
+
+test('thin schedules stay non-indexable 404s without loading a second router', async () => {
+  const { sparseIntentResponse } = await import('../src/lib/poker-near-me/intentPagesServer.mjs');
+  const headers = {};
+  const res = { setHeader: (name, value) => { headers[name] = value; } };
+  const state = { name: 'Illinois', code: 'IL', slug: 'il' };
+  assert.deepEqual(sparseIntentResponse(res, state), { props: { state, sparse: true } });
+  assert.equal(res.statusCode, 404);
+  assert.match(headers['X-Robots-Tag'], /noindex/);
+  assert.match(headers['Cache-Control'], /no-store/);
+  for (const file of PAGE_FILES) {
+    assert.match(read(file), /return sparseIntentResponse\(res, state\)/);
+    assert.match(read(file), /if \(sparse\) return <SparseIntentPage state=\{state\}/);
+  }
+});

@@ -5,19 +5,20 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 
 const KINGS = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 
-// Only verified active memberships reach these service-role queries. A game
-// can have multiple tables and one player can occupy more than one seat.
+// Only verified active memberships reach these service-role queries. A game can
+// have multiple tables. The player count is the club lobby's own "Playing Now"
+// function, so the Hub and the lobby cannot disagree: until 2026-12-30 this
+// counted cash seats only and read 52 while the lobby read 161.
 async function clubActivity(db, id) {
   const unions = await db.from('union_clubs').select('union_id').eq('club_id', id);
   if (unions.error || !unions.data) return {};
   const scope = ['club_id.eq.' + id, ...unions.data.map(row => 'union_id.eq.' + row.union_id)].join(',');
-  const [cash, event] = await Promise.all([
+  const [cash, playing, event] = await Promise.all([
     db.from('cash_games')
-      .select('id,tables!tables_cluster_id_fkey(lifecycle,table_seats!table_seats_table_id_fkey(user_id))')
+      .select('id,tables!tables_cluster_id_fkey(lifecycle)')
       .eq('enabled', true).eq('state', 'live').or(scope)
-      .not('tables.is_deleted', 'is', true)
-      .is('tables.table_seats.left_at', null)
-      .not('tables.table_seats.leave_pending', 'is', true),
+      .not('tables.is_deleted', 'is', true),
+    db.rpc('get_club_players_playing', { p_club_key: id }),
     db.from('tournaments').select('id,start_time').or(scope)
       .in('status', ['REGISTERING', 'ANNOUNCED']).eq('tournament_type', 'MTT')
       .or('is_private.is.null,is_private.eq.false').or('is_vip_only.is.null,is_vip_only.eq.false')
@@ -25,11 +26,9 @@ async function clubActivity(db, id) {
   ]);
   const result = {};
   if (!cash.error && cash.data) {
-    const games = cash.data.map(game => game.tables.filter(table => table.lifecycle !== 'closed')).filter(tables => tables.length);
-    result.cashGames = games.length;
-    result.players = new Set(games.flatMap(tables => tables.flatMap(table =>
-      table.table_seats.map(seat => seat.user_id))).filter(Boolean)).size;
+    result.cashGames = cash.data.filter(game => game.tables.some(table => table.lifecycle !== 'closed')).length;
   }
+  if (!playing.error && Number.isSafeInteger(playing.data)) result.players = playing.data;
   const next = event.data?.[0];
   if (!event.error && next) result.nextEvent = { id: next.id, startsAt: next.start_time };
   return result;
@@ -73,6 +72,13 @@ export default async function handler(req, res) {
     if (data.club && !data.seat && !data.entered) {
       const first = await Promise.resolve(db.rpc('hub_first_game', { p_user_id: session.user.id })).catch(() => null);
       if (first?.data) data.firstGame = first.data;
+    }
+    // With nothing else to show there, a player who has really used something is asked
+    // to review it. The Hub asks only when it can show the box, so a day the player
+    // never saw is not counted as one of the three.
+    if (req.query?.review === '1' && data.club && !data.seat && !data.entered && !data.firstGame && !(Number(data.requests?.toMe) > 0)) {
+      const invite = await Promise.resolve(db.rpc('fn_product_review_invite', { p_user: session.user.id })).catch(() => null);
+      if (typeof invite?.data === 'string') data.reviewInvite = invite.data;
     }
     data.live = Object.fromEntries(await activity);
     return res.status(200).json(data);

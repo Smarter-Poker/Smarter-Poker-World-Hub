@@ -208,7 +208,8 @@ test('the words follow the product record and the copy rules', () => {
   assert.match(PRODUCT_FACTS['poker-dealer-toke-tracker'].answer, /Free With Diamonds Or VIP/);
   assert.match(free['poker-dealer-toke-tracker'], /Free With An Account/);
   assert.match(PRODUCT_FACTS['home-poker-games'].answer, /Listing, Hosting And Joining Are Free\. Smarter\.Poker Takes No Rake And Handles No Money\./);
-  assert.match(free['home-poker-games'], /Listing, Hosting And Joining Are Free\. Smarter\.Poker Takes No Rake And Handles No Money\./);
+  // The film says nothing about cost: it once said hosting was free, and a price in a film cannot be edited.
+  assert.doesNotMatch(PRODUCT_VIDEOS.find((item) => item.slug === 'home-poker-games').transcript.join(' '), /Free|\$\d/);
 });
 
 test('the equity the film states is what the calculator answers', () => {

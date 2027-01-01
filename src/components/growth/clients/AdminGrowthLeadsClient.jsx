@@ -23,11 +23,16 @@ import {
   resolveFreshAccessToken,
 } from '../../../lib/admin/adminClientFetch';
 import { ALLOWED_VERTICALS, VERTICAL_CONFIG } from '../../../lib/growth/pokerLeadEngine.mjs';
+import AdminDemoRequestsPanel from './AdminDemoRequestsPanel';
+import AdminEmailApprovalsPanel from './AdminEmailApprovalsPanel';
 
 const VALID_VIEW_TABS = new Set([
+  'emails',
   'outreach',
+  'auto_outreach',
   'approval_queue',
   'captured',
+  'demos',
   'demand',
   'orphaned',
   'attribution',
@@ -98,13 +103,218 @@ const LANGUAGE_OPTIONS = [
 ];
 
 const VIEW_TABS = [
+  { key: 'emails', label: 'Email Approvals' },
+  { key: 'demos', label: 'Demo Requests' },
   { key: 'outreach', label: 'Social Outreach Cards' },
+  { key: 'auto_outreach', label: 'Autonomous Outreach Pipeline' },
   { key: 'approval_queue', label: 'Reddit & LinkedIn Approval Drafts' },
   { key: 'captured', label: 'Captured Funnel & QR Leads' },
   { key: 'demand', label: 'Club Reverse-Demand Alerts' },
   { key: 'orphaned', label: 'Orphaned & High-Demand Rooms' },
   { key: 'attribution', label: 'ROI & Win-Rate Attribution' },
 ];
+
+const AUTO_OUTREACH_STATUS_PILLS = [
+  { key: 'all', label: 'All' },
+  { key: 'queued', label: 'Queued' },
+  { key: 'touch1_sent', label: 'Touch 1 Sent' },
+  { key: 'human_clicked', label: 'Human Clicked' },
+  { key: 'demo_launched', label: 'JAQK Demo Launched' },
+  { key: 'converted', label: 'Trial Provisioned' },
+  { key: 'replied', label: 'Replied' },
+  { key: 'bounced', label: 'Bounced' },
+  { key: 'unsubscribed', label: 'Unsubscribed' },
+];
+
+const AUTO_OUTREACH_SOURCE_LABELS = {
+  poker_venue_website: 'Poker Venue Website',
+  poker_series_website: 'Poker Series Website',
+  propublica_nonprofit: 'ProPublica 501(c)(3)',
+  creator_channel: 'Creator Channel',
+  meetup_event_website: 'Meetup Event Website',
+  social_intent_post: 'Social Intent Post',
+  inbound_referral: 'Inbound Referral',
+  facebook_page_rescue: 'Facebook Page Rescue',
+  player_demand_trigger: 'Player Demand Trigger',
+};
+
+function formatReplyIntentLabel(rawIntent) {
+  const clean = String(rawIntent || '').trim();
+  if (!clean) return '';
+  return clean
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function formatAutoOutreachSourceBadge(rawSource) {
+  const key = String(rawSource || 'poker_venue_website').trim().toLowerCase();
+  const pretty = AUTO_OUTREACH_SOURCE_LABELS[key];
+  return pretty ? `${pretty} (${key})` : key;
+}
+
+function isHighIntentClickedAutoOutreachRow(r) {
+  if (!r || typeof r !== 'object') return false;
+  const status = String(r.outreach_status || '').trim().toLowerCase();
+  return (
+    status === 'clicked' ||
+    (Number(r.human_click_count || r.click_count || 0) > 0 &&
+      !r.trial_provisioned_at &&
+      status !== 'converted' &&
+      status !== 'unsubscribed')
+  );
+}
+
+function buildAutoOutreachCustomRoiUrl(r) {
+  const params = new URLSearchParams();
+  const org = String(r?.organization_name || r?.name || r?.prospect_name || '')
+    .trim()
+    .slice(0, 100);
+  const city = String(r?.city || r?.metadata?.city || '')
+    .trim()
+    .slice(0, 80);
+  const state = String(r?.state || r?.metadata?.state || '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 2);
+  let resolvedTables = Number(
+    r?.table_count ??
+      r?.poker_tables ??
+      r?.pokerTables ??
+      r?.tables ??
+      r?.metadata?.pokerTables ??
+      r?.metadata?.tableCount ??
+      r?.metadata?.tables ??
+      NaN
+  );
+  if (!Number.isFinite(resolvedTables) || resolvedTables < 1) {
+    const candidateUrl = String(r?.demo_url || r?.prebuilt_asset_url || '');
+    const m = candidateUrl.match(/[?&]tables=(\d{1,3})\b/i);
+    if (m) resolvedTables = Number(m[1]);
+  }
+  const tables =
+    Number.isFinite(resolvedTables) && resolvedTables >= 1
+      ? Math.max(1, Math.min(120, Math.round(resolvedTables)))
+      : 14;
+  const outreach = String(
+    r?.tracking_token || r?.outreach_token || r?.outreachToken || ''
+  ).trim();
+  const venueId = String(r?.venue_id || r?.venueId || '').trim();
+
+  if (org) params.set('org', org);
+  if (city) params.set('city', city);
+  if (/^[A-Z]{2}$/.test(state)) params.set('state', state);
+  params.set('tables', String(tables));
+  if (venueId) params.set('venueId', venueId);
+  if (outreach) params.set('outreach', outreach);
+  return `https://smarter.poker/club-commander/poker-room-roi-calculator?${params.toString()}`;
+}
+
+function buildAutoOutreachJaqkDemoUrl(r) {
+  const params = new URLSearchParams();
+  const org = String(r?.organization_name || r?.name || r?.prospect_name || '')
+    .trim()
+    .slice(0, 100);
+  const city = String(r?.city || r?.metadata?.city || '')
+    .trim()
+    .slice(0, 80);
+  const state = String(r?.state || r?.metadata?.state || '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 2);
+  const rawTables = Number(
+    r?.table_count ??
+      r?.poker_tables ??
+      r?.pokerTables ??
+      r?.tables ??
+      r?.metadata?.pokerTables ??
+      r?.metadata?.tableCount ??
+      r?.metadata?.tables ??
+      14
+  );
+  const tables =
+    Number.isFinite(rawTables) && rawTables >= 1
+      ? Math.max(1, Math.min(120, Math.round(rawTables)))
+      : 14;
+  const outreach = String(
+    r?.tracking_token || r?.outreach_token || r?.outreachToken || ''
+  ).trim();
+  const venueId = String(r?.venue_id || r?.venueId || '').trim();
+
+  if (org) params.set('org', org);
+  if (city) params.set('city', city);
+  if (/^[A-Z]{2}$/.test(state)) params.set('state', state);
+  params.set('tables', String(tables));
+  if (venueId) params.set('venueId', venueId);
+  if (outreach) params.set('outreach', outreach);
+  return `https://smarter.poker/commander/demo?${params.toString()}`;
+}
+
+function hasAutoOutreachContactPacketChannel(r) {
+  if (!r || typeof r !== 'object') return false;
+  const meta = r.metadata && typeof r.metadata === 'object' ? r.metadata : {};
+  const pkt = r.contactPacket ?? meta.contactPacket;
+  if (pkt && (typeof pkt === 'string' ? pkt.trim().length > 0 : typeof pkt === 'object')) {
+    return true;
+  }
+  const contactForm = String(
+    r.contact_form_url ||
+      r.contactFormUrl ||
+      meta.contact_form_url ||
+      meta.contactFormUrl ||
+      ''
+  ).trim();
+  if (contactForm) return true;
+  const sl = r.social_links ?? r.socialLinks ?? meta.social_links ?? meta.socialLinks;
+  if (Array.isArray(sl) && sl.length > 0) return true;
+  if (sl && typeof sl === 'object' && Object.values(sl).some((v) => Boolean(v))) return true;
+  if (typeof sl === 'string' && sl.trim()) return true;
+  if (!String(r.prospect_email || '').trim()) return true;
+  return false;
+}
+
+function buildAutoOutreachContactFormPacket(r) {
+  const org = String(r?.organization_name || r?.name || r?.prospect_name || 'Your Poker Room')
+    .trim()
+    .slice(0, 100);
+  const city = String(r?.city || r?.metadata?.city || '')
+    .trim()
+    .slice(0, 80);
+  const state = String(r?.state || r?.metadata?.state || '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 2);
+  const jaqkUrl = buildAutoOutreachJaqkDemoUrl(r);
+  const roiUrl = buildAutoOutreachCustomRoiUrl(r);
+  const meta = r?.metadata && typeof r.metadata === 'object' ? r.metadata : {};
+  const pkt = r?.contactPacket ?? meta.contactPacket;
+
+  if (
+    typeof pkt === 'string' &&
+    pkt.trim() &&
+    pkt.includes('/commander/demo') &&
+    pkt.includes('/club-commander/poker-room-roi-calculator')
+  ) {
+    return pkt.trim();
+  }
+
+  const subjectLine =
+    (pkt && typeof pkt === 'object' && String(pkt.subject || '').trim()) ||
+    `Live 24/7 Club JAQK Floor Preview & Per-Table Fee Savings For ${org}`;
+  const locClause = city ? ` in ${city}${/^[A-Z]{2}$/.test(state) ? `, ${state}` : ''}` : '';
+  const pitchBody =
+    (pkt && typeof pkt === 'object' && String(pkt.pitch || pkt.body || pkt.message || '').trim()) ||
+    String(r?.pitchCopy || '').trim() ||
+    `Hi ${org} Team - We pre-configured a 24/7 interactive Club JAQK live floor sandbox and custom per-table software savings model for ${org}${locClause}. Benchmark flat-rate cloud waitlists, tournament clocks, and lobby TV displays with zero login required:`;
+
+  const lines = [`Subject: ${subjectLine}`, '', pitchBody];
+  if (!pitchBody.includes('/commander/demo')) {
+    lines.push('', `24/7 Club JAQK Live Floor: ${jaqkUrl}`);
+  }
+  if (!pitchBody.includes('/club-commander/poker-room-roi-calculator')) {
+    lines.push(`Custom Room ROI Calculator: ${roiUrl}`);
+  }
+  return lines.join('\n');
+}
 
 const DRY_RUN_KEYWORDS = ['CLOCK', 'CHARITY', 'BAR', 'CLUB', 'PLAY', 'CREATOR', 'PARTNER', 'CAMPUS'];
 
@@ -414,7 +624,28 @@ const CANONICAL_CRON_JOBS = [
     label: 'live-reminders',
     title: 'Live Reminders Dispatch',
   },
+  {
+    key: 'growth-watchdog',
+    camelKey: 'growthWatchdog',
+    shortKey: 'watchdog',
+    label: 'growth-watchdog',
+    title: 'Growth Deliverability Watchdog',
+  },
 ];
+
+export function formatDeliverabilityCircuitPill(rawCircuit) {
+  const s = String(rawCircuit?.state || 'healthy').trim().toLowerCase();
+  if (s === 'half_open' || s === 'half-open' || s === 'probe') {
+    return { label: 'Half-Open Probe', tone: 'probe', border: '#38bdf8', color: '#38bdf8' };
+  }
+  if (s === 'elevated' || s === 'throttled') {
+    return { label: 'Throttled', tone: 'throttled', border: '#38bdf8', color: '#7dd3fc' };
+  }
+  if (s === 'tripped' || s === 'cooldown' || s === 'paused' || s === '24h_cooldown') {
+    return { label: '24h Cooldown', tone: 'cooldown', border: '#ef4444', color: '#fca5a5' };
+  }
+  return { label: 'Healthy', tone: 'healthy', border: 'rgba(16, 185, 129, 0.5)', color: '#34d399' };
+}
 
 function formatRelativeCronRunTime(rawIso) {
   if (!rawIso) return '';
@@ -560,6 +791,464 @@ function normalizeCronHealthPills(rawCronHealth, isLoading) {
       counterSummary: counterBadges.slice(0, 3).join(' · '),
     };
   });
+}
+
+export { normalizeCronHealthPills };
+
+const FREEMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'yahoo.com',
+  'outlook.com',
+  'hotmail.com',
+  'icloud.com',
+  'aol.com',
+  'proton.me',
+  'protonmail.com',
+  'live.com',
+  'msn.com',
+  'me.com',
+]);
+
+export function normalizeDomEvidenceCard(row) {
+  const safeRow = row && typeof row === 'object' ? row : {};
+  const meta =
+    safeRow.metadata && typeof safeRow.metadata === 'object' ? safeRow.metadata : {};
+  const ev =
+    meta.domEvidence && typeof meta.domEvidence === 'object'
+      ? meta.domEvidence
+      : safeRow.domEvidence && typeof safeRow.domEvidence === 'object'
+        ? safeRow.domEvidence
+        : meta.dom_evidence && typeof meta.dom_evidence === 'object'
+          ? meta.dom_evidence
+          : null;
+
+  const rawTierStr = String(
+    ev?.tier ??
+      ev?.confidenceTier ??
+      ev?.evidenceTier ??
+      meta.confidenceTier ??
+      meta.evidenceTier ??
+      safeRow.confidence_tier ??
+      ''
+  )
+    .trim()
+    .toUpperCase();
+
+  let tierLabel = '';
+  let tone = 'cobalt';
+  let badgeStyle = {
+    background: 'rgba(29, 78, 216, 0.24)',
+    border: '1px solid #3b82f6',
+    color: '#93c5fd',
+  };
+
+  if (
+    rawTierStr === 'A+' ||
+    rawTierStr === 'TIER A+' ||
+    rawTierStr === 'TIER_A_PLUS' ||
+    rawTierStr === 'A_PLUS' ||
+    rawTierStr === 'EXACT_DOMAIN' ||
+    ( !rawTierStr && ev?.exactDomainMatch === true )
+  ) {
+    tierLabel = 'Tier A+';
+    tone = 'emerald';
+    badgeStyle = {
+      background: 'rgba(16, 185, 129, 0.18)',
+      border: '1px solid #10b981',
+      color: '#34d399',
+    };
+  } else if (
+    rawTierStr === 'C' ||
+    rawTierStr === 'TIER C' ||
+    rawTierStr === 'TIER_C'
+  ) {
+    tierLabel = 'Tier C';
+    tone = 'amber';
+    badgeStyle = {
+      background: 'rgba(245, 158, 11, 0.18)',
+      border: '1px solid #f59e0b',
+      color: '#fcd34d',
+    };
+  } else if (
+    rawTierStr === 'B' ||
+    rawTierStr === 'TIER B' ||
+    rawTierStr === 'TIER_B' ||
+    Boolean(ev)
+  ) {
+    tierLabel = 'Tier B';
+    tone = 'cobalt';
+    badgeStyle = {
+      background: 'rgba(29, 78, 216, 0.24)',
+      border: '1px solid #3b82f6',
+      color: '#93c5fd',
+    };
+  }
+
+  const sourceUrl = safeExternalUrl(
+    ev?.sourceUrl ||
+      ev?.source_url ||
+      meta.evidenceSourceUrl ||
+      safeRow.source_url ||
+      safeRow.website_url ||
+      ''
+  );
+  const rawSnippet = String(
+    ev?.snippet ?? ev?.quote ?? ev?.contextSnippet ?? meta.evidenceSnippet ?? ''
+  )
+    .replace(/\s+/g, ' ')
+    .trim();
+  const snippet = rawSnippet.slice(0, 160);
+
+  const rawCrunch =
+    meta.peakCrunchSignal ?? safeRow.peakCrunchSignal ?? ev?.peakCrunchSignal ?? null;
+  let peakCrunchLabel = '';
+  if (typeof rawCrunch === 'string' && rawCrunch.trim()) {
+    peakCrunchLabel = rawCrunch.trim().slice(0, 96);
+  } else if (rawCrunch && typeof rawCrunch === 'object') {
+    peakCrunchLabel = String(
+      rawCrunch.label ||
+        rawCrunch.summary ||
+        (rawCrunch.peakDay
+          ? `Peak Crunch: ${rawCrunch.peakDay}${
+              rawCrunch.peakTables ? ` (${rawCrunch.peakTables} Tables)` : ''
+            }`
+          : '')
+    )
+      .trim()
+      .slice(0, 96);
+  }
+
+  const rawHygiene =
+    meta.directoryHygiene ?? safeRow.directoryHygiene ?? ev?.directoryHygiene ?? null;
+  let directoryHygieneLabel = '';
+  if (typeof rawHygiene === 'string' && rawHygiene.trim()) {
+    directoryHygieneLabel = rawHygiene.trim().slice(0, 96);
+  } else if (rawHygiene && typeof rawHygiene === 'object') {
+    directoryHygieneLabel = String(
+      rawHygiene.label ||
+        rawHygiene.summary ||
+        rawHygiene.status ||
+        (Array.isArray(rawHygiene.missingFields) && rawHygiene.missingFields.length > 0
+          ? `Directory Hygiene: ${rawHygiene.missingFields.slice(0, 3).join(', ')}`
+          : '')
+    )
+      .trim()
+      .slice(0, 96);
+  }
+
+  const statusLower = String(safeRow.outreach_status || '').trim().toLowerCase();
+  const isApproved = Boolean(
+    safeRow.approved_at ||
+      safeRow.approvedAt ||
+      safeRow.is_approved === true ||
+      safeRow.approval_status === 'approved' ||
+      meta.approved === true ||
+      meta.approvedAt ||
+      meta.approved_at ||
+      ['touch1_sent', 'touch2_sent', 'sent', 'clicked', 'converted', 'replied'].includes(
+        statusLower
+      )
+  );
+
+  const hasEvidence = Boolean(
+    tierLabel || snippet || peakCrunchLabel || directoryHygieneLabel || ev
+  );
+
+  return {
+    hasEvidence,
+    tierLabel: tierLabel || (hasEvidence ? 'Tier B' : ''),
+    tone,
+    badgeStyle,
+    sourceUrl,
+    snippet,
+    peakCrunchLabel,
+    directoryHygieneLabel,
+    isApproved,
+    isTierAPlus: tierLabel === 'Tier A+',
+  };
+}
+
+export function normalizeTopSeparatedKpis(
+  rawPayload = {},
+  fallbackInboundCount = 0,
+  fallbackScrapedCount = 0
+) {
+  const p = rawPayload && typeof rawPayload === 'object' ? rawPayload : {};
+  const an = p.analytics && typeof p.analytics === 'object' ? p.analytics : {};
+  const pipe =
+    p.autoOutreachPipeline && typeof p.autoOutreachPipeline === 'object'
+      ? p.autoOutreachPipeline
+      : {};
+  const mrr =
+    (p.mrrAttribution && typeof p.mrrAttribution === 'object' && p.mrrAttribution) ||
+    (an.mrrAttribution && typeof an.mrrAttribution === 'object' && an.mrrAttribution) ||
+    (pipe.mrrAttribution && typeof pipe.mrrAttribution === 'object' && pipe.mrrAttribution) ||
+    {};
+
+  const inboundHumanCount = Math.max(
+    0,
+    Math.round(
+      Number(
+        p.inboundHumanCount ??
+          an.inboundHumanCount ??
+          an.totalFunnelCaptures ??
+          fallbackInboundCount
+      ) || 0
+    )
+  );
+  const scrapedContactCount = Math.max(
+    0,
+    Math.round(
+      Number(
+        p.scrapedContactCount ??
+          an.scrapedContactCount ??
+          pipe.stats?.scrapedContactCount ??
+          fallbackScrapedCount
+      ) || 0
+    )
+  );
+  const attributedMrrCents = Math.max(
+    0,
+    Math.round(
+      Number(mrr.attributedMrrCents ?? mrr.attributed_mrr_cents ?? 0) || 0
+    )
+  );
+  const activeTrialsCount = Math.max(
+    0,
+    Math.round(
+      Number(
+        mrr.activeTrialsCount ??
+          mrr.attributedActiveTrials ??
+          mrr.trialCount ??
+          pipe.cohortFunnel?.trialProvisionedCount ??
+          0
+      ) || 0
+    )
+  );
+  const paidRoomsCount = Math.max(
+    0,
+    Math.round(
+      Number(
+        mrr.paidRoomsCount ?? mrr.paidSubscriptionsCount ?? mrr.activePaidCount ?? 0
+      ) || 0
+    )
+  );
+  const mrrDollars = attributedMrrCents / 100;
+  const attributedMrrFormatted = `$${mrrDollars.toLocaleString('en-US', {
+    minimumFractionDigits: attributedMrrCents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}/Mo`;
+
+  return {
+    inboundHumanCount,
+    scrapedContactCount,
+    attributedMrrCents,
+    attributedMrrFormatted,
+    activeTrialsCount,
+    paidRoomsCount,
+  };
+}
+
+export function normalizeOperatorRollups(rawRollups, outreachItems = []) {
+  const buildKit = (operatorName, locations, totalTables) => {
+    const locSummary = locations
+      .map((l) => {
+        const name = l.name || l.organizationName || 'Room';
+        const city = [l.city, l.state].filter(Boolean).join(', ');
+        return city ? `${name} (${city})` : name;
+      })
+      .join('; ');
+    return [
+      `Multi-Hall Operator Switch Kit For ${operatorName} (1 Operator -> ${locations.length} Locations)`,
+      `Locations Covered: ${locSummary}${totalTables > 0 ? ` - ${totalTables} Total Tables` : ''}.`,
+      'Standardize Every Hall On Club Commander With Synced 4K Smart TV Blind Clocks, 2-Way SMS Waitlist Paging, And Central Operator Oversight ($1 First-Month Parallel Floor Trial, Then Published Flat Tiers: Charity $199/Mo Or Club $299/Mo Per Hall).',
+      'Live 24/7 Multi-Floor Demo: https://smarter.poker/club-commander/demo',
+    ].join('\n');
+  };
+
+  if (Array.isArray(rawRollups) && rawRollups.length > 0) {
+    return rawRollups
+      .map((item, idx) => {
+        if (!item || typeof item !== 'object') return null;
+        const locations = Array.isArray(item.locations)
+          ? item.locations
+          : Array.isArray(item.venues)
+            ? item.venues
+            : [];
+        const locationCount = Math.max(
+          locations.length,
+          Math.round(Number(item.locationCount ?? item.venueCount ?? locations.length) || 0)
+        );
+        if (locationCount < 1) return null;
+        const operatorName = String(
+          item.operatorName || item.operator || item.brandName || item.domain || `Operator Group #${idx + 1}`
+        ).trim();
+        const totalTables = Math.max(
+          0,
+          Math.round(
+            Number(
+              item.totalTables ??
+                locations.reduce((acc, l) => acc + (Number(l?.pokerTables ?? l?.tables) || 0), 0)
+            ) || 0
+          )
+        );
+        const switchKitCopy =
+          String(item.switchKitCopy || item.multiHallPitch || '').trim() ||
+          buildKit(operatorName, locations, totalTables);
+        return {
+          key: String(item.operatorKey || item.domain || `op-rollup-${idx}`),
+          operatorName,
+          domain: String(item.domain || '').trim(),
+          locationCount,
+          totalTables,
+          locations,
+          switchKitCopy,
+        };
+      })
+      .filter(Boolean);
+  }
+
+  const byDomain = new Map();
+  for (const row of Array.isArray(outreachItems) ? outreachItems : []) {
+    const email = String(row?.prospect_email || '').trim().toLowerCase();
+    const atIdx = email.indexOf('@');
+    const domain = atIdx > 0 ? email.slice(atIdx + 1) : '';
+    if (!domain || FREEMAIL_DOMAINS.has(domain)) continue;
+    if (!byDomain.has(domain)) byDomain.set(domain, []);
+    byDomain.get(domain).push(row);
+  }
+
+  const derived = [];
+  for (const [domain, rows] of byDomain.entries()) {
+    if (rows.length < 2) continue;
+    const locations = rows.map((r) => ({
+      id: r.id,
+      name: r.organization_name || r.prospect_name || domain,
+      city: r.city || r.metadata?.city || '',
+      state: r.state || r.metadata?.state || '',
+      pokerTables: Number(r.table_count ?? r.poker_tables ?? r.metadata?.pokerTables ?? 0) || 0,
+    }));
+    const totalTables = locations.reduce((acc, l) => acc + l.pokerTables, 0);
+    const baseOrg = String(locations[0]?.name || domain).split(/\s+-\s+|\s+\(/)[0].trim();
+    derived.push({
+      key: `domain-${domain}`,
+      operatorName: baseOrg || domain,
+      domain,
+      locationCount: locations.length,
+      totalTables,
+      locations,
+      switchKitCopy: buildKit(baseOrg || domain, locations, totalTables),
+    });
+  }
+  return derived;
+}
+
+export function normalizeNonEmailVenuePlaybooks(rawPlaybooks, multiChannelItems = []) {
+  const toPlaybookEntry = (raw, idx, forcedChannel = '') => {
+    if (!raw || typeof raw !== 'object') return null;
+    const venueName = String(
+      raw.venueName || raw.organization_name || raw.name || `Poker Venue #${idx + 1}`
+    ).trim();
+    const city = String(raw.city || '').trim();
+    const state = String(raw.state || '').trim().toUpperCase();
+    const loc = [city, state].filter(Boolean).join(', ');
+    const tables = Number(raw.pokerTables ?? raw.poker_tables ?? raw.tables ?? 0) || 0;
+    const phone = String(raw.phone || '').trim();
+    const telDigits = phone.replace(/[^+\d]/g, '');
+    const facebookUrl = safeExternalUrl(raw.facebookUrl || raw.facebook_url || '');
+    const contactFormUrl = safeExternalUrl(
+      raw.contactFormUrl || raw.contact_form_url || raw.website || ''
+    );
+
+    const rawChan = String(
+      forcedChannel || raw.channel || raw.playbookType || raw.channelType || ''
+    )
+      .trim()
+      .toLowerCase();
+
+    let channelLabel = 'Phone-Only';
+    if (rawChan.includes('facebook') || rawChan === 'fb' || (!phone && facebookUrl && !contactFormUrl)) {
+      channelLabel = 'Facebook-Only';
+    } else if (
+      rawChan.includes('form') ||
+      rawChan.includes('contact') ||
+      (!phone && !facebookUrl && contactFormUrl)
+    ) {
+      channelLabel = 'Contact-Form';
+    }
+
+    const previewSlug = String(raw.slug || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-');
+    const previewUrl = previewSlug
+      ? `https://smarter.poker/preview/${encodeURIComponent(previewSlug)}`
+      : `https://smarter.poker/club-commander/demo?org=${encodeURIComponent(venueName)}`;
+
+    const defaultScript =
+      channelLabel === 'Phone-Only'
+        ? `Brush Desk Call Script (${venueName}): "Hi Floor Manager, calling from Smarter.Poker. Local players in ${
+            loc || 'your market'
+          } are searching your live waitlist and tournament schedule. We built a zero-login floor preview for ${venueName} at ${previewUrl} ($1 first-month parallel floor trial, then $299/Mo flat). Who handles your waitlist TVs?"`
+        : channelLabel === 'Facebook-Only'
+          ? `Facebook Page DM (${venueName}): "Hi ${venueName} Team - local players in ${
+              loc || 'your area'
+            } asked for live mobile waitlists and 4K blind clocks for your room on Smarter.Poker. Preview your pre-built live floor mirror here with zero login: ${previewUrl}"`
+          : `Website Contact-Form Message (${venueName}): "Hi ${venueName} Management - we configured a live 24/7 floor preview and per-table fee savings model for ${venueName}${
+              tables > 0 ? ` (${tables} tables)` : ''
+            }. Inspect live 2-way SMS waitlists and 4K TV tournament clocks here: ${previewUrl}"`;
+
+    return {
+      id: String(raw.id || `${channelLabel.toLowerCase()}-${idx}`),
+      venueName,
+      location: loc || 'United States',
+      pokerTables: tables,
+      channelLabel,
+      phone,
+      telHref: telDigits ? `tel:${telDigits}` : '',
+      facebookUrl,
+      contactFormUrl,
+      previewUrl,
+      script: String(raw.script || raw.pitchScript || raw.pitch || defaultScript).trim(),
+    };
+  };
+
+  if (Array.isArray(rawPlaybooks) && rawPlaybooks.length > 0) {
+    return rawPlaybooks.map((item, idx) => toPlaybookEntry(item, idx)).filter(Boolean);
+  }
+
+  if (rawPlaybooks && typeof rawPlaybooks === 'object') {
+    const out = [];
+    const buckets = [
+      [rawPlaybooks.phoneOnly || rawPlaybooks.phone_only, 'Phone-Only'],
+      [rawPlaybooks.facebookOnly || rawPlaybooks.facebook_only, 'Facebook-Only'],
+      [rawPlaybooks.contactForm || rawPlaybooks.contact_form, 'Contact-Form'],
+    ];
+    for (const [list, label] of buckets) {
+      if (Array.isArray(list)) {
+        list.forEach((item, idx) => {
+          const entry = toPlaybookEntry(item, idx, label);
+          if (entry) out.push(entry);
+        });
+      }
+    }
+    if (out.length > 0) return out;
+  }
+
+  return (Array.isArray(multiChannelItems) ? multiChannelItems : [])
+    .slice(0, 24)
+    .map((room, idx) => {
+      const hasContactForm = Boolean(safeExternalUrl(room?.contactFormUrl));
+      const hasFb = Boolean(safeExternalUrl(room?.facebookUrl));
+      const hasPhone = Boolean(String(room?.phone || '').trim());
+      const chan = hasContactForm
+        ? 'Contact-Form'
+        : hasFb && !hasPhone
+          ? 'Facebook-Only'
+          : 'Phone-Only';
+      return toPlaybookEntry(room, idx, chan);
+    })
+    .filter(Boolean);
 }
 
 function appendManualOutreachUtms(rawDraft, lead) {
@@ -882,6 +1571,8 @@ export default function AdminGrowthLeadsConsole() {
   const [loading, setLoading] = useState(true);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [exportingCapturedCsv, setExportingCapturedCsv] = useState(false);
+  const [exportingCrmFormat, setExportingCrmFormat] = useState('');
+  const [multiChannelModeFilter, setMultiChannelModeFilter] = useState('all');
   const [coalescingKey, setCoalescingKey] = useState('');
   const [error, setError] = useState(null);
   const [mfaRequired, setMfaRequired] = useState(false);
@@ -889,6 +1580,7 @@ export default function AdminGrowthLeadsConsole() {
 
   const [leads, setLeads] = useState([]);
   const [capturedLeads, setCapturedLeads] = useState([]);
+  const [demoReport, setDemoReport] = useState(null);
   const [duplicateGroups, setDuplicateGroups] = useState([]);
   const [venueDemand, setVenueDemand] = useState([]);
   const [orphanedVenues, setOrphanedVenues] = useState([]);
@@ -902,6 +1594,19 @@ export default function AdminGrowthLeadsConsole() {
   const [b2bOpportunities, setB2bOpportunities] = useState(null);
   const [unifiedB2BPipeline, setUnifiedB2BPipeline] = useState(null);
   const [autonomousPipeline, setAutonomousPipeline] = useState(null);
+  const [autoOutreachPipeline, setAutoOutreachPipeline] = useState(null);
+  const [inboundHumanCountRaw, setInboundHumanCountRaw] = useState(null);
+  const [scrapedContactCountRaw, setScrapedContactCountRaw] = useState(null);
+  const [mrrAttributionRaw, setMrrAttributionRaw] = useState(null);
+  const [operatorRollupsRaw, setOperatorRollupsRaw] = useState([]);
+  const [nonEmailVenuePlaybooksRaw, setNonEmailVenuePlaybooksRaw] = useState(null);
+  const [showOperatorRollupsDrawer, setShowOperatorRollupsDrawer] = useState(true);
+  const [showNonEmailPlaybooksDrawer, setShowNonEmailPlaybooksDrawer] = useState(true);
+  const [playbookChannelFilter, setPlaybookChannelFilter] = useState('all');
+  const [autoOutreachStatusFilter, setAutoOutreachStatusFilter] = useState('all');
+  const [autoOutreachBusyIds, setAutoOutreachBusyIds] = useState({});
+  const [autoPipelineRunBusy, setAutoPipelineRunBusy] = useState('');
+  const [autoPipelineRunResult, setAutoPipelineRunResult] = useState(null);
   const [attributionMatrix, setAttributionMatrix] = useState(null);
   const [cohortAttribution, setCohortAttribution] = useState(null);
   const [publishingListingIds, setPublishingListingIds] = useState({});
@@ -1094,6 +1799,7 @@ export default function AdminGrowthLeadsConsole() {
 
       setLeads(Array.isArray(json.leads) ? json.leads : []);
       setCapturedLeads(Array.isArray(json.capturedLeads) ? json.capturedLeads : []);
+      setDemoReport(json.demoRequests || { status: 'unavailable' });
       setDuplicateGroups(Array.isArray(json.duplicateGroups) ? json.duplicateGroups : []);
       setVenueDemand(Array.isArray(json.venueDemand) ? json.venueDemand : []);
       setOrphanedVenues(Array.isArray(json.orphanedVenues) ? json.orphanedVenues : []);
@@ -1120,6 +1826,34 @@ export default function AdminGrowthLeadsConsole() {
       );
       setCohortAttribution(json.cohortAttribution ?? json.cohort_attribution ?? null);
       setAutonomousPipeline(json.autonomousPipeline ?? null);
+      setAutoOutreachPipeline(json.autoOutreachPipeline ?? json.autoOutreach ?? null);
+      setInboundHumanCountRaw(
+        json.inboundHumanCount ?? json.analytics?.inboundHumanCount ?? null
+      );
+      setScrapedContactCountRaw(
+        json.scrapedContactCount ??
+          json.analytics?.scrapedContactCount ??
+          json.autoOutreachPipeline?.stats?.scrapedContactCount ??
+          null
+      );
+      setMrrAttributionRaw(
+        json.mrrAttribution ??
+          json.analytics?.mrrAttribution ??
+          json.autoOutreachPipeline?.mrrAttribution ??
+          null
+      );
+      setOperatorRollupsRaw(
+        Array.isArray(json.operatorRollups)
+          ? json.operatorRollups
+          : Array.isArray(json.autoOutreachPipeline?.operatorRollups)
+            ? json.autoOutreachPipeline.operatorRollups
+            : []
+      );
+      setNonEmailVenuePlaybooksRaw(
+        json.nonEmailVenuePlaybooks ??
+          json.autoOutreachPipeline?.nonEmailVenuePlaybooks ??
+          null
+      );
       setRoiLeaderboard(Array.isArray(json.roiLeaderboard) ? json.roiLeaderboard : []);
       setReelKeywordVelocity(Array.isArray(json.reelKeywordVelocity) ? json.reelKeywordVelocity : []);
       setSocialBioLinks(Array.isArray(json.socialBioLinks) ? json.socialBioLinks : []);
@@ -1235,6 +1969,111 @@ export default function AdminGrowthLeadsConsole() {
       setFeedback({
         type: 'error',
         text: err?.message || 'Network Error Exporting Hashed Lookalike Seed CSV.',
+      });
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
+  const resolveActiveCrmExportSegment = () => {
+    if (multiChannelModeFilter === 'phone_only_dialer') return 'phone_only_dialer';
+    if (multiChannelModeFilter === 'trapped_fb_form') return 'trapped_fb_form';
+    if (['poker_clubs', 'charities', 'home_games', 'online_players'].includes(vertical)) {
+      return vertical;
+    }
+    if (activeView === 'auto_outreach') return 'auto_outreach';
+    return 'all';
+  };
+
+  const handleExportSegmentedCrm = async (format = 'csv') => {
+    const cleanFmt = format === 'json' ? 'json' : 'csv';
+    const seg = resolveActiveCrmExportSegment();
+    setExportingCrmFormat(cleanFmt);
+    setFeedback(null);
+    try {
+      const exportUrl = `/api/admin/growth-leads?export=${cleanFmt}&segment=${encodeURIComponent(seg)}`;
+      const { response: res, redirected } = await requestGrowthAdminApi(exportUrl, {
+        method: 'GET',
+      });
+      if (redirected || !res) return;
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Export CRM ${cleanFmt.toUpperCase()} (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      const textBody = await res.text();
+      if (typeof window !== 'undefined' && typeof Blob !== 'undefined') {
+        const mime =
+          cleanFmt === 'json' ? 'application/json;charset=utf-8;' : 'text/csv;charset=utf-8;';
+        const blob = new Blob([textBody], { type: mime });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.setAttribute('download', `smarter-poker-growth-crm-${seg}.${cleanFmt}`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(blobUrl);
+      }
+      setFeedback({
+        type: 'ok',
+        text: `Downloaded Growth CRM ${cleanFmt.toUpperCase()} (${seg}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || `Network Error Exporting Growth CRM ${cleanFmt.toUpperCase()}.`,
+      });
+    } finally {
+      setExportingCrmFormat('');
+    }
+  };
+
+  const handleExportMetaLookalikeSeed = async () => {
+    setExportingCsv(true);
+    setFeedback(null);
+    try {
+      const seedVert = ['poker_clubs', 'charities', 'home_games', 'online_players'].includes(
+        vertical
+      )
+        ? vertical
+        : 'all';
+      const exportUrl = `/api/admin/meta-lookalike-seed?vertical=${encodeURIComponent(seedVert)}`;
+      const { response: res, redirected } = await requestGrowthAdminApi(exportUrl, {
+        method: 'GET',
+      });
+      if (redirected || !res) return;
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Export Meta Lookalike Seed (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      const csvText = await res.text();
+      if (typeof window !== 'undefined' && typeof Blob !== 'undefined') {
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.setAttribute('download', `smarter-poker-meta-lookalike-seed-${seedVert}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(blobUrl);
+      }
+      setFeedback({
+        type: 'ok',
+        text: `Downloaded Meta & Google Custom Audience Seed (${seedVert}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Exporting Meta Lookalike Seed.',
       });
     } finally {
       setExportingCsv(false);
@@ -1803,6 +2642,165 @@ export default function AdminGrowthLeadsConsole() {
     }
   };
 
+  const handleRunAutonomousPipeline = async (isDryRun) => {
+    if (autoPipelineRunBusy) return;
+    const busyMode = isDryRun ? 'dry_run' : 'live';
+    setAutoPipelineRunBusy(busyMode);
+    setAutoPipelineRunResult(null);
+    setFeedback(null);
+    const currentDeepLink =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
+        : '/admin/growth-leads';
+    try {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'trigger_autonomous_pipeline',
+          dryRun: Boolean(isDryRun),
+        }),
+      });
+      if (redirected || !res) return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setMfaRequired(true);
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required To Run Live Auto-Outreach.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text:
+            json?.error ||
+            `Autonomous Outreach Run Failed (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      setMfaRequired(false);
+      const crawled = Number(
+        json?.scrape?.venuesCrawledCount ??
+          json?.scrape?.crawledCount ??
+          json?.scrape?.queuedCount ??
+          0
+      );
+      const queued = Number(json?.scrape?.queuedCount ?? json?.scrape?.enqueuedCount ?? 0);
+      const touch1 = Number(json?.outreach?.touch1SentCount ?? 0);
+      const touch2 = Number(json?.outreach?.touch2SentCount ?? 0);
+      const summaryLine = isDryRun
+        ? `Scraper Dry-Run Completed (${crawled} Crawled · ${queued} Candidate Prospects · ${touch1} Touch 1 Ready · ${touch2} Touch 2 Ready).`
+        : `Scraper & Auto-Outreach Completed (${crawled} Crawled · ${queued} Queued · ${touch1} Touch 1 Sent · ${touch2} Touch 2 Sent).`;
+      setAutoPipelineRunResult({
+        dryRun: Boolean(isDryRun),
+        summary: summaryLine,
+      });
+      setFeedback({
+        type: 'ok',
+        text: summaryLine,
+      });
+      if (!isDryRun) {
+        await loadDashboard();
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Running Autonomous Outreach Pipeline.',
+      });
+    } finally {
+      setAutoPipelineRunBusy('');
+    }
+  };
+
+  const handleUpdateAutoOutreachItem = async (row, subAction) => {
+    if (!row?.id || autoOutreachBusyIds[row.id]) return;
+    const queueId = row.id;
+    setAutoOutreachBusyIds((prev) => ({ ...prev, [queueId]: true }));
+    setFeedback(null);
+    const currentDeepLink =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
+        : '/admin/growth-leads';
+    try {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'manage_auto_outreach',
+          queueId,
+          subAction,
+        }),
+      });
+      if (redirected || !res) return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setMfaRequired(true);
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required For Autonomous Queue Controls.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Update Outreach Prospect (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      setMfaRequired(false);
+      if (json.item) {
+        setAutoOutreachPipeline((prev) => {
+          if (!prev || typeof prev !== 'object') return prev;
+          const prevItems = Array.isArray(prev.items) ? prev.items : [];
+          if (subAction === 'queue_referral' && json.item.id && json.item.id !== queueId) {
+            const exists = prevItems.some((it) => it.id === json.item.id);
+            const nextItems = exists
+              ? prevItems.map((it) => (it.id === json.item.id ? { ...it, ...json.item } : it))
+              : [json.item, ...prevItems];
+            return { ...prev, items: nextItems };
+          }
+          const nextItems = prevItems.map((it) =>
+            it.id === queueId ? { ...it, ...json.item } : it
+          );
+          return { ...prev, items: nextItems };
+        });
+      }
+      const orgLabel = row.organization_name || row.prospect_email || 'Prospect';
+      const actionVerb =
+        subAction === 'pause'
+          ? 'Paused'
+          : subAction === 'requeue'
+            ? 'Re-Queued For Touch 1'
+            : subAction === 'rotate_alternate'
+              ? `Rotated To Alternate Inbox (${json.item?.prospect_email || 'Queued'})`
+              : subAction === 'queue_referral'
+                ? `Queued Referred Manager (${json.queuedReferralEmail || row.referred_email || 'Queued'})`
+                : 'Suppressed & Unsubscribed';
+      setFeedback({
+        type: 'ok',
+        text: `${orgLabel}: ${actionVerb}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Updating Autonomous Outreach Prospect.',
+      });
+    } finally {
+      setAutoOutreachBusyIds((prev) => {
+        const next = { ...prev };
+        delete next[queueId];
+        return next;
+      });
+    }
+  };
+
   const getOrInitFollowupDraft = useCallback((row) => {
     const existing = followupDraftsByLead[row.id];
     if (existing) return existing;
@@ -1826,6 +2824,58 @@ export default function AdminGrowthLeadsConsole() {
         ...prev,
         [leadId]: { ...base, ...patch },
       };
+    });
+  };
+
+  const handleUseSmartReplyDraft = async (draftText, { capturedRow = null, queueRow = null } = {}) => {
+    const cleanDraft = String(draftText || '').trim();
+    if (!cleanDraft) return;
+    await copyTextSafe(cleanDraft);
+
+    let targetLead = capturedRow;
+    if (!targetLead && queueRow) {
+      const qCapId = String(queueRow.captured_lead_id || '').trim();
+      const qEmail = String(queueRow.prospect_email || '').trim().toLowerCase();
+      targetLead =
+        capturedLeads.find(
+          (c) =>
+            (qCapId && String(c.id) === qCapId) ||
+            (qEmail && String(c.email || '').trim().toLowerCase() === qEmail)
+        ) || null;
+    }
+
+    if (targetLead?.id) {
+      const hasEmail = Boolean(String(targetLead.email || '').trim());
+      const orgName =
+        targetLead.organization_name ||
+        targetLead.display_name ||
+        queueRow?.organization_name ||
+        'Poker Room';
+      updateFollowupDraft(
+        targetLead.id,
+        {
+          channel: hasEmail ? 'email' : 'sms',
+          subject: `Re: Smarter.Poker Live Floor & Waitlist For ${orgName}`,
+          message: cleanDraft,
+        },
+        targetLead
+      );
+      setOpenFollowupLeadId(targetLead.id);
+      setHighlightedLeadId(targetLead.id);
+      if (activeView !== 'captured') {
+        explicitTabRef.current = true;
+        setActiveView('captured');
+      }
+      setFeedback({
+        type: 'ok',
+        text: 'Smart Reply Draft Pre-Filled In Outbound Reply Composer & Copied To Clipboard.',
+      });
+      return;
+    }
+
+    setFeedback({
+      type: 'ok',
+      text: 'Copied Smart Reply Draft To Clipboard.',
     });
   };
 
@@ -1996,6 +3046,9 @@ export default function AdminGrowthLeadsConsole() {
         });
         return;
       }
+      setDemoReport((prev) => (prev?.recent
+        ? { ...prev, recent: prev.recent.map((r) => (r.leadId === leadRow.id ? { ...r, triage: triageKey } : r)) }
+        : prev));
       setCapturedLeads((prev) =>
         prev.map((item) =>
           item.id === leadRow.id
@@ -2717,6 +3770,375 @@ export default function AdminGrowthLeadsConsole() {
     }));
   }, [cohortAttribution, verticalRows]);
 
+  const resolvedAutoOutreach = useMemo(() => {
+    const pipe =
+      autoOutreachPipeline && typeof autoOutreachPipeline === 'object'
+        ? autoOutreachPipeline
+        : {};
+    const legacy =
+      autonomousPipeline && typeof autonomousPipeline === 'object' ? autonomousPipeline : {};
+    const st = pipe.stats && typeof pipe.stats === 'object' ? pipe.stats : {};
+    const rawItems = Array.isArray(pipe.items)
+      ? pipe.items
+      : Array.isArray(legacy.recentItems)
+        ? legacy.recentItems
+        : [];
+
+    const venuesCrawledCount = Number(st.venuesCrawledCount ?? legacy.venuesCrawledCount ?? 0) || 0;
+    const seriesCrawledCount = Number(st.seriesCrawledCount ?? 0) || 0;
+    const venuesEmailsBackfilledCount =
+      Number(st.venuesEmailsBackfilledCount ?? legacy.venuesWithEmailCount ?? 0) || 0;
+    const totalUnclaimedVenuesWithWebsite = Number(st.totalUnclaimedVenuesWithWebsite ?? 0) || 0;
+    const totalUnclaimedVenuesMissingWebsite =
+      Number(st.totalUnclaimedVenuesMissingWebsite ?? 0) || 0;
+    const queuedCount = Number(st.queuedCount ?? legacy.queuedCount ?? 0) || 0;
+    const touch1SentCount = Number(st.touch1SentCount ?? legacy.touch1SentCount ?? 0) || 0;
+    const touch2SentCount = Number(st.touch2SentCount ?? legacy.touch2SentCount ?? 0) || 0;
+    const humanClickedRowsCount =
+      Number(st.humanClickedRowsCount ?? legacy.clickedCount ?? 0) || 0;
+    const totalHumanClicks =
+      Number(st.totalHumanClicks ?? humanClickedRowsCount) || 0;
+    const totalScannerPrefetches = Number(st.totalScannerPrefetches ?? 0) || 0;
+    const demoLaunchedCount = Number(st.demoLaunchedCount ?? 0) || 0;
+    const demoFollowupCount = Number(st.demoFollowupCount ?? 0) || 0;
+    const customMirrorRequestedCount = Number(st.customMirrorRequestedCount ?? 0) || 0;
+    const repliedCount = Number(st.repliedCount ?? legacy.repliedCount ?? 0) || 0;
+    const bouncedCount = Number(st.bouncedCount ?? 0) || 0;
+    const unsubscribedCount = Number(st.unsubscribedCount ?? 0) || 0;
+    const fallbackRotatedCount = Number(st.fallbackRotatedCount ?? 0) || 0;
+    const rawMulti =
+      pipe.multiChannelRooms && typeof pipe.multiChannelRooms === 'object'
+        ? pipe.multiChannelRooms
+        : {};
+    const multiChannelItems = Array.isArray(rawMulti.items) ? rawMulti.items : [];
+    const multiChannelTotalCount =
+      Number(rawMulti.totalCount ?? multiChannelItems.length) || multiChannelItems.length;
+
+    const rawFunnel =
+      pipe.cohortFunnel && typeof pipe.cohortFunnel === 'object' ? pipe.cohortFunnel : {};
+    const cohortFunnel = {
+      totalScrapedQueued:
+        Number(rawFunnel.totalScrapedQueued ?? rawItems.length) || 0,
+      mxVerifiedCount: Number(rawFunnel.mxVerifiedCount ?? 0) || 0,
+      sentCount: Number(rawFunnel.sentCount ?? touch1SentCount) || 0,
+      humanClickedCount:
+        Number(rawFunnel.humanClickedCount ?? humanClickedRowsCount) || 0,
+      demoLaunchedCount:
+        Number(rawFunnel.demoLaunchedCount ?? demoLaunchedCount) || 0,
+      customMirrorCount:
+        Number(rawFunnel.customMirrorCount ?? customMirrorRequestedCount) || 0,
+      trialProvisionedCount:
+        Number(rawFunnel.trialProvisionedCount ?? st.trialProvisionedCount ?? 0) || 0,
+      repliedCount: Number(rawFunnel.repliedCount ?? repliedCount) || 0,
+      touch3SentCount:
+        Number(rawFunnel.touch3SentCount ?? st.touch3SentCount ?? 0) || 0,
+      conciergeAutoRepliedCount:
+        Number(rawFunnel.conciergeAutoRepliedCount ?? st.conciergeAutoRepliedCount ?? 0) || 0,
+    };
+
+    const rawBandit = Array.isArray(pipe.subjectBanditStats) ? pipe.subjectBanditStats : [];
+    const banditByVariant = new Map();
+    for (const entry of rawBandit) {
+      if (!entry || typeof entry !== 'object') continue;
+      const vKey = String(entry.variant || '').trim().toLowerCase();
+      if (vKey) banditByVariant.set(vKey, entry);
+    }
+    const subjectBanditStats = ['a', 'b', 'c'].map((vKey) => {
+      const b = banditByVariant.get(vKey) || {};
+      const sent = Number(b.sent ?? 0) || 0;
+      const humanClicks = Number(b.humanClicks ?? 0) || 0;
+      const demoLaunches = Number(b.demoLaunches ?? 0) || 0;
+      const conversions = Number(b.conversions ?? 0) || 0;
+      const rawPct = b.conversionRatePct;
+      const conversionRatePct =
+        rawPct !== undefined && rawPct !== null && Number.isFinite(Number(rawPct))
+          ? Number(Number(rawPct).toFixed(1))
+          : sent > 0
+            ? Number(((conversions / sent) * 100).toFixed(1))
+            : 0;
+      return {
+        variant: vKey,
+        sent,
+        humanClicks,
+        demoLaunches,
+        conversions,
+        conversionRatePct,
+      };
+    });
+
+    const rawCircuit =
+      pipe.deliverabilityCircuit && typeof pipe.deliverabilityCircuit === 'object'
+        ? pipe.deliverabilityCircuit
+        : {};
+    const sent7d = Number(rawCircuit.sent7d ?? 0) || 0;
+    const bounced7d = Number(rawCircuit.bounced7d ?? 0) || 0;
+    const bounceRatePct =
+      rawCircuit.bounceRatePct !== undefined &&
+      rawCircuit.bounceRatePct !== null &&
+      Number.isFinite(Number(rawCircuit.bounceRatePct))
+        ? Number(Number(rawCircuit.bounceRatePct).toFixed(2))
+        : sent7d > 0
+          ? Number(((bounced7d / sent7d) * 100).toFixed(2))
+          : 0;
+    const deliverabilityCircuit = {
+      state: String(rawCircuit.state || 'healthy').trim().toLowerCase() || 'healthy',
+      sent7d,
+      bounced7d,
+      bounceRatePct,
+    };
+
+    return {
+      stats: {
+        venuesCrawledCount,
+        seriesCrawledCount,
+        venuesEmailsBackfilledCount,
+        totalUnclaimedVenuesWithWebsite,
+        totalUnclaimedVenuesMissingWebsite,
+        queuedCount,
+        touch1SentCount,
+        touch2SentCount,
+        humanClickedRowsCount,
+        totalHumanClicks,
+        totalScannerPrefetches,
+        demoLaunchedCount,
+        demoFollowupCount,
+        customMirrorRequestedCount,
+        repliedCount,
+        bouncedCount,
+        unsubscribedCount,
+        fallbackRotatedCount,
+      },
+      items: rawItems,
+      multiChannelRooms: {
+        totalCount: multiChannelTotalCount,
+        items: multiChannelItems,
+      },
+      cohortFunnel,
+      subjectBanditStats,
+      deliverabilityCircuit,
+    };
+  }, [autoOutreachPipeline, autonomousPipeline]);
+
+  const separatedTopKpis = useMemo(
+    () =>
+      normalizeTopSeparatedKpis(
+        {
+          inboundHumanCount: inboundHumanCountRaw,
+          scrapedContactCount: scrapedContactCountRaw,
+          mrrAttribution: mrrAttributionRaw,
+          analytics,
+          autoOutreachPipeline,
+        },
+        capturedLeads.length || analytics.totalFunnelCaptures,
+        resolvedAutoOutreach.items.length
+      ),
+    [
+      inboundHumanCountRaw,
+      scrapedContactCountRaw,
+      mrrAttributionRaw,
+      analytics,
+      autoOutreachPipeline,
+      capturedLeads.length,
+      resolvedAutoOutreach.items.length,
+    ]
+  );
+
+  const normalizedOperatorRollups = useMemo(
+    () => normalizeOperatorRollups(operatorRollupsRaw, resolvedAutoOutreach.items),
+    [operatorRollupsRaw, resolvedAutoOutreach.items]
+  );
+
+  const normalizedNonEmailPlaybooks = useMemo(
+    () =>
+      normalizeNonEmailVenuePlaybooks(
+        nonEmailVenuePlaybooksRaw,
+        resolvedAutoOutreach.multiChannelRooms.items
+      ),
+    [nonEmailVenuePlaybooksRaw, resolvedAutoOutreach.multiChannelRooms.items]
+  );
+
+  const filteredNonEmailPlaybooks = useMemo(() => {
+    if (playbookChannelFilter === 'all') return normalizedNonEmailPlaybooks;
+    return normalizedNonEmailPlaybooks.filter((p) => p.channelLabel === playbookChannelFilter);
+  }, [normalizedNonEmailPlaybooks, playbookChannelFilter]);
+
+  const autoOutreachByLeadLookup = useMemo(() => {
+    const byCapId = new Map();
+    const byEmail = new Map();
+    for (const qItem of resolvedAutoOutreach.items) {
+      if (!qItem || typeof qItem !== 'object') continue;
+      if (qItem.captured_lead_id && !byCapId.has(String(qItem.captured_lead_id))) {
+        byCapId.set(String(qItem.captured_lead_id), qItem);
+      }
+      const em = String(qItem.prospect_email || '').trim().toLowerCase();
+      if (em && !byEmail.has(em)) {
+        byEmail.set(em, qItem);
+      }
+    }
+    return { byCapId, byEmail };
+  }, [resolvedAutoOutreach.items]);
+
+  const phoneOnlyRoomsList = useMemo(() => {
+    const explicit = Array.isArray(autoOutreachPipeline?.phoneOnlyRooms?.items)
+      ? autoOutreachPipeline.phoneOnlyRooms.items
+      : null;
+    if (explicit) return explicit;
+    return resolvedAutoOutreach.multiChannelRooms.items.filter((room) =>
+      Boolean(String(room?.phone || '').trim())
+    );
+  }, [autoOutreachPipeline, resolvedAutoOutreach.multiChannelRooms.items]);
+
+  const trappedFbFormVenuesList = useMemo(() => {
+    const explicit = Array.isArray(autoOutreachPipeline?.trappedFbFormVenues?.items)
+      ? autoOutreachPipeline.trappedFbFormVenues.items
+      : null;
+    if (explicit) return explicit;
+    return resolvedAutoOutreach.multiChannelRooms.items.filter((room) =>
+      Boolean(
+        String(room?.contactFormUrl || '').trim() ||
+          String(room?.facebookUrl || '').trim() ||
+          String(room?.instagramUrl || '').trim()
+      )
+    );
+  }, [autoOutreachPipeline, resolvedAutoOutreach.multiChannelRooms.items]);
+
+  const filteredMultiChannelRooms = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list =
+      multiChannelModeFilter === 'phone_only_dialer'
+        ? phoneOnlyRoomsList
+        : multiChannelModeFilter === 'trapped_fb_form'
+          ? trappedFbFormVenuesList
+          : resolvedAutoOutreach.multiChannelRooms.items;
+    if (!q) return list;
+    return list.filter((room) => {
+      const hay = [
+        room.name,
+        room.city,
+        room.state,
+        room.venueType,
+        room.phone,
+        room.website,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [
+    multiChannelModeFilter,
+    phoneOnlyRoomsList,
+    trappedFbFormVenuesList,
+    resolvedAutoOutreach.multiChannelRooms.items,
+    searchQuery,
+  ]);
+
+  const highIntentClickedRows = useMemo(() => {
+    return resolvedAutoOutreach.items.filter((r) => {
+      if (!r || typeof r !== 'object') return false;
+      if (vertical && r.vertical && r.vertical !== vertical) return false;
+      return isHighIntentClickedAutoOutreachRow(r);
+    });
+  }, [resolvedAutoOutreach.items, vertical]);
+  const highIntentClickedCount = highIntentClickedRows.length;
+
+  const contactPacketReadyRows = useMemo(() => {
+    return resolvedAutoOutreach.items.filter((r) => {
+      if (!r || typeof r !== 'object') return false;
+      if (vertical && r.vertical && r.vertical !== vertical) return false;
+      return hasAutoOutreachContactPacketChannel(r);
+    });
+  }, [resolvedAutoOutreach.items, vertical]);
+  const contactPacketReadyCount =
+    contactPacketReadyRows.length + resolvedAutoOutreach.multiChannelRooms.items.length;
+
+  const filteredAutoOutreachItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return resolvedAutoOutreach.items.filter((row) => {
+      if (!row || typeof row !== 'object') return false;
+      if (vertical && row.vertical && row.vertical !== vertical) return false;
+      const status = String(row.outreach_status || 'queued').toLowerCase();
+      const touchCount = Number(row.touch_count || 0);
+      const humanClicks =
+        row.human_click_count !== undefined && row.human_click_count !== null
+          ? Number(row.human_click_count) || 0
+          : Number(row.click_count || 0);
+      const surfaces = Array.isArray(row.demo_surfaces_explored)
+        ? row.demo_surfaces_explored
+        : [];
+      const demoLaunched = Boolean(row.demo_launched_at) || surfaces.length > 0;
+
+      if (
+        autoOutreachStatusFilter === 'high_intent_clicked' &&
+        !isHighIntentClickedAutoOutreachRow(row)
+      ) {
+        return false;
+      }
+      if (
+        autoOutreachStatusFilter === 'contact_packet_ready' &&
+        !hasAutoOutreachContactPacketChannel(row)
+      ) {
+        return false;
+      }
+      if (autoOutreachStatusFilter === 'queued' && status !== 'queued') return false;
+      if (
+        autoOutreachStatusFilter === 'touch1_sent' &&
+        !(
+          touchCount >= 1 ||
+          Boolean(row.touch1_sent_at) ||
+          status === 'touch1_sent' ||
+          status === 'touch2_sent'
+        )
+      ) {
+        return false;
+      }
+      if (
+        autoOutreachStatusFilter === 'human_clicked' &&
+        !(humanClicks > 0 || status === 'clicked')
+      ) {
+        return false;
+      }
+      if (autoOutreachStatusFilter === 'demo_launched' && !demoLaunched) return false;
+      if (
+        autoOutreachStatusFilter === 'converted' &&
+        !(
+          Boolean(row.trial_provisioned_at) ||
+          Boolean(row.provisioned_venue_id) ||
+          status === 'converted'
+        )
+      ) {
+        return false;
+      }
+      if (
+        autoOutreachStatusFilter === 'replied' &&
+        !(Boolean(row.replied_at) || status === 'replied')
+      ) {
+        return false;
+      }
+      if (autoOutreachStatusFilter === 'bounced' && status !== 'bounced') return false;
+      if (autoOutreachStatusFilter === 'unsubscribed' && status !== 'unsubscribed') return false;
+
+      if (q) {
+        const hay = [
+          row.organization_name,
+          row.prospect_name,
+          row.prospect_email,
+          row.city,
+          row.state,
+          row.vertical,
+          row.source_type,
+          row.recipient_domain,
+          row.website_url,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [autoOutreachStatusFilter, resolvedAutoOutreach.items, searchQuery, vertical]);
+
   return (
     <div style={S.page}>
 
@@ -2765,10 +4187,40 @@ export default function AdminGrowthLeadsConsole() {
 
             <button
               type="button"
+              onClick={() => void handleExportSegmentedCrm('csv')}
+              disabled={Boolean(exportingCrmFormat)}
+              data-testid="export-crm-csv-btn"
+              style={S.btnPrimary}
+            >
+              {exportingCrmFormat === 'csv' ? 'Exporting CSV...' : 'Export CSV'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleExportSegmentedCrm('json')}
+              disabled={Boolean(exportingCrmFormat)}
+              data-testid="export-crm-json-btn"
+              style={S.btnSecondary}
+            >
+              {exportingCrmFormat === 'json' ? 'Exporting JSON...' : 'Export JSON'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportMetaLookalikeSeed}
+              disabled={exportingCsv}
+              data-testid="export-meta-lookalike-seed-btn"
+              style={S.btnEmerald}
+            >
+              {exportingCsv ? 'Exporting Seed...' : 'Export Lookalike Seed'}
+            </button>
+
+            <button
+              type="button"
               onClick={handleExportCapturedCsv}
               disabled={exportingCapturedCsv}
               data-testid="export-captured-csv-btn"
-              style={S.btnPrimary}
+              style={S.btnSecondary}
             >
               {exportingCapturedCsv ? 'Exporting Captured CSV...' : 'Export Captured Leads CSV'}
             </button>
@@ -2778,7 +4230,7 @@ export default function AdminGrowthLeadsConsole() {
               onClick={handleExportLookalikeCsv}
               disabled={exportingCsv}
               data-testid="export-lookalike-csv-btn"
-              style={S.btnEmerald}
+              style={S.btnSecondary}
             >
               {exportingCsv ? 'Exporting Hashed CSV...' : 'Export SHA-256 Lookalike CSV'}
             </button>
@@ -3951,22 +5403,34 @@ export default function AdminGrowthLeadsConsole() {
           </section>
         ) : null}
 
-        {/* Top Analytics Scorecard Bar */}
+        {/* Top Analytics Scorecard Bar - Separated Inbound Funnel vs Scraped Contacts vs Attributed MRR */}
         <section aria-label="Growth Analytics Scorecard" style={S.scorecardGrid}>
-          <div style={S.scoreCard}>
-            <div style={S.scoreLabel}>Total Social Leads</div>
-            <div style={S.scoreValue}>{analytics.totalSocialLeads}</div>
-            <div style={S.scoreHint}>Verbatim-Verified Intent Posts</div>
+          <div data-testid="kpi-inbound-funnel-leads" style={S.scoreCard}>
+            <div style={S.scoreLabel}>Inbound Funnel Leads</div>
+            <div style={{ ...S.scoreValue, color: '#34d399' }}>
+              {separatedTopKpis.inboundHumanCount}
+            </div>
+            <div style={S.scoreHint}>
+              {`Human Start & Tool Captures · ${analytics.qrViralCaptures} QR Scans`}
+            </div>
           </div>
-          <div style={S.scoreCard}>
-            <div style={S.scoreLabel}>Total Funnel Captures</div>
-            <div style={{ ...S.scoreValue, color: '#34d399' }}>{analytics.totalFunnelCaptures}</div>
-            <div style={S.scoreHint}>Interactive Tool &amp; Start Captures</div>
+          <div data-testid="kpi-scraped-venue-contacts" style={S.scoreCard}>
+            <div style={S.scoreLabel}>Scraped Venue Contacts</div>
+            <div style={{ ...S.scoreValue, color: '#38bdf8' }}>
+              {separatedTopKpis.scrapedContactCount}
+            </div>
+            <div style={S.scoreHint}>
+              {`DOM-Verified Venue Inboxes · ${analytics.totalSocialLeads} Social Posts`}
+            </div>
           </div>
-          <div style={S.scoreCard}>
-            <div style={S.scoreLabel}>QR Viral Captures</div>
-            <div style={{ ...S.scoreValue, color: '#38bdf8' }}>{analytics.qrViralCaptures}</div>
-            <div style={S.scoreHint}>B2B2C Table-Tent Scan Multiplier</div>
+          <div data-testid="kpi-attributed-mrr" style={S.scoreCard}>
+            <div style={S.scoreLabel}>Attributed Active Trials &amp; Paid MRR</div>
+            <div style={{ ...S.scoreValue, color: '#10b981' }}>
+              {separatedTopKpis.attributedMrrFormatted}
+            </div>
+            <div style={S.scoreHint}>
+              {`${separatedTopKpis.activeTrialsCount} Active Trials · ${separatedTopKpis.paidRoomsCount} Paid Subscriptions`}
+            </div>
           </div>
           <div style={S.scoreCard}>
             <div style={S.scoreLabel}>Claim Alerts Ready</div>
@@ -4147,6 +5611,1399 @@ export default function AdminGrowthLeadsConsole() {
             );
           })}
         </nav>
+
+        {/* VIEW 1B: Phase 13 Autonomous Outreach Pipeline Tab & Controls */}
+        {activeView === 'auto_outreach' ? (
+          <section
+            aria-label="Autonomous Outreach Pipeline"
+            data-testid="auto-outreach-pipeline-view"
+            style={{ display: 'grid', gap: 16 }}
+          >
+            {/* Top 6-Card Live Machine Scorecard */}
+            <div
+              data-testid="auto-outreach-scorecard"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                gap: 12,
+              }}
+            >
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Venues &amp; Series Crawled</div>
+                <div style={{ ...S.scoreValue, color: '#38bdf8' }}>
+                  {resolvedAutoOutreach.stats.venuesCrawledCount +
+                    resolvedAutoOutreach.stats.seriesCrawledCount}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.venuesCrawledCount} Venues · ${resolvedAutoOutreach.stats.seriesCrawledCount} Series · ${resolvedAutoOutreach.stats.venuesEmailsBackfilledCount} Backfilled`}
+                </div>
+              </div>
+
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Missing Websites Remaining</div>
+                <div style={S.scoreValue}>
+                  {resolvedAutoOutreach.stats.totalUnclaimedVenuesMissingWebsite}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.totalUnclaimedVenuesWithWebsite} Unclaimed Venues With Website`}
+                </div>
+              </div>
+
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Auto-Contacted Prospects</div>
+                <div style={{ ...S.scoreValue, color: '#34d399' }}>
+                  {resolvedAutoOutreach.stats.touch1SentCount}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.queuedCount} Queued · ${resolvedAutoOutreach.stats.touch2SentCount} Touch 2 Sent`}
+                </div>
+              </div>
+
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Verified Human Clicks</div>
+                <div style={{ ...S.scoreValue, color: '#10b981' }}>
+                  {resolvedAutoOutreach.stats.totalHumanClicks}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.humanClickedRowsCount} Prospects · ${resolvedAutoOutreach.stats.totalScannerPrefetches} Mail-Firewall Pre-Fetches Filtered`}
+                </div>
+              </div>
+
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Club JAQK Demo Sessions</div>
+                <div style={{ ...S.scoreValue, color: '#00d4ff' }}>
+                  {resolvedAutoOutreach.stats.demoLaunchedCount}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.demoFollowupCount} Post-Demo Follow-Ups · ${resolvedAutoOutreach.stats.customMirrorRequestedCount} Custom Mirrors`}
+                </div>
+              </div>
+
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Replies &amp; Fallback Rotations</div>
+                <div style={{ ...S.scoreValue, color: '#34d399' }}>
+                  {resolvedAutoOutreach.stats.repliedCount}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.fallbackRotatedCount} Fallback Rotations · ${resolvedAutoOutreach.stats.bouncedCount} Bounced`}
+                </div>
+              </div>
+            </div>
+
+            {/* Phase 15 Closed-Loop Cohort Funnel, Subject Bandit & Deliverability Circuit */}
+            <div
+              data-testid="auto-outreach-cohort-funnel"
+              style={{ ...S.panel, display: 'grid', gap: 16 }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <h2 style={{ ...S.h2, margin: 0 }}>
+                    Closed-Loop Autonomous Cohort Funnel, Subject Bandit &amp; Deliverability Circuit
+                  </h2>
+                  <div style={{ fontSize: 12.5, color: '#94a3b8', marginTop: 3 }}>
+                    End-To-End Scrape -&gt; MX Verification -&gt; Human Click -&gt; JAQK Sample -&gt; Self-Serve Trial Provisioning Telemetry
+                  </div>
+                </div>
+
+                {(() => {
+                  const circuitPill = formatDeliverabilityCircuitPill(
+                    resolvedAutoOutreach.deliverabilityCircuit
+                  );
+                  return (
+                    <div
+                      data-testid="auto-outreach-deliverability-circuit"
+                      style={{
+                        display: 'inline-flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '8px 12px',
+                        background: '#06101e',
+                        border: `1px solid ${circuitPill.border}`,
+                      }}
+                    >
+                      <span
+                        data-testid="deliverability-circuit-status-pill"
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 900,
+                          color: circuitPill.color,
+                        }}
+                      >
+                        {`Deliverability Circuit: ${circuitPill.label}`}
+                      </span>
+                      <span style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 700 }}>
+                        {`7d Sent: ${resolvedAutoOutreach.deliverabilityCircuit.sent7d} · 7d Bounced: ${resolvedAutoOutreach.deliverabilityCircuit.bounced7d} (${resolvedAutoOutreach.deliverabilityCircuit.bounceRatePct}%)`}
+                      </span>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+                  gap: 8,
+                }}
+              >
+                {[
+                  ['Scraped & Queued', resolvedAutoOutreach.cohortFunnel.totalScrapedQueued, '#f8fafc'],
+                  ['MX Verified', resolvedAutoOutreach.cohortFunnel.mxVerifiedCount, '#38bdf8'],
+                  ['Outreach Sent', resolvedAutoOutreach.cohortFunnel.sentCount, '#38bdf8'],
+                  ['Human Clicked', resolvedAutoOutreach.cohortFunnel.humanClickedCount, '#10b981'],
+                  ['Demo Launched', resolvedAutoOutreach.cohortFunnel.demoLaunchedCount, '#0ea5e9'],
+                  ['Custom Mirror', resolvedAutoOutreach.cohortFunnel.customMirrorCount, '#38bdf8'],
+                  ['Trial Provisioned', resolvedAutoOutreach.cohortFunnel.trialProvisionedCount, '#34d399'],
+                  ['Direct Replied', resolvedAutoOutreach.cohortFunnel.repliedCount, '#34d399'],
+                  ['Touch 3 Sent', resolvedAutoOutreach.cohortFunnel.touch3SentCount, '#cbd5e1'],
+                  ['Concierge Auto-Replied', resolvedAutoOutreach.cohortFunnel.conciergeAutoRepliedCount, '#10b981'],
+                ].map(([stageLabel, stageValue, stageColor]) => (
+                  <div
+                    key={stageLabel}
+                    style={{
+                      background: '#06101e',
+                      border: '1px solid #1e3a5f',
+                      padding: '10px 12px',
+                    }}
+                  >
+                    <div style={{ fontSize: 11, fontWeight: 800, color: '#94a3b8' }}>
+                      {stageLabel}
+                    </div>
+                    <div style={{ fontSize: 20, fontWeight: 900, color: stageColor, marginTop: 4 }}>
+                      {stageValue}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div
+                data-testid="auto-outreach-subject-bandit"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+                  gap: 10,
+                }}
+              >
+                {resolvedAutoOutreach.subjectBanditStats.map((b) => (
+                  <div
+                    key={`subject-bandit-${b.variant}`}
+                    data-testid={`subject-bandit-variant-${b.variant}`}
+                    style={{
+                      background: '#060d1a',
+                      border: '1px solid rgba(56, 189, 248, 0.32)',
+                      padding: '12px 14px',
+                      display: 'grid',
+                      gap: 6,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                      }}
+                    >
+                      <strong style={{ fontSize: 13, color: '#38bdf8' }}>
+                        {`Subject Bandit Variant ${String(b.variant || '').toUpperCase()}`}
+                      </strong>
+                      <span style={S.channelReadyPill}>
+                        {`${b.conversionRatePct}% Conv`}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 700 }}>
+                      {`Sent: ${b.sent} · Clicks: ${b.humanClicks} · Demos: ${b.demoLaunches} · Conversions: ${b.conversions}`}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Action Toolbar + Status Filter Pills */}
+            <div
+              data-testid="auto-outreach-toolbar"
+              style={{
+                ...S.panel,
+                display: 'grid',
+                gap: 12,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <h2 style={{ ...S.h2, margin: 0 }}>
+                    Autonomous Multi-Source Scraper &amp; Outreach Queue Controls
+                  </h2>
+                  <div style={{ fontSize: 12.5, color: '#94a3b8', marginTop: 3 }}>
+                    MX-Verified Deliverability, Mail-Firewall Pre-Fetch Filtering, Club JAQK Surface Attribution &amp; Automatic Bounce Fallback
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button type="button" onClick={() => setActiveView('emails')} data-testid="open-email-approvals-btn" style={S.btnEmerald}>
+                    Read And Approve Emails
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowOperatorRollupsDrawer((v) => !v)}
+                    data-testid="toggle-operator-rollups-btn"
+                    style={S.btnSecondary}
+                  >
+                    {`Multi-Venue Operator Rollups (${normalizedOperatorRollups.length})`}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowNonEmailPlaybooksDrawer((v) => !v)}
+                    data-testid="toggle-non-email-playbooks-btn"
+                    style={S.btnSecondary}
+                  >
+                    {`Non-Email Venue Playbooks (${normalizedNonEmailPlaybooks.length})`}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={Boolean(autoPipelineRunBusy)}
+                    onClick={() => void handleRunAutonomousPipeline(true)}
+                    data-testid="run-scraper-dry-run-btn"
+                    style={S.btnSecondary}
+                  >
+                    {autoPipelineRunBusy === 'dry_run'
+                      ? 'Running Dry-Run...'
+                      : 'Run Scraper Dry-Run'}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={Boolean(autoPipelineRunBusy)}
+                    onClick={() => void handleRunAutonomousPipeline(false)}
+                    data-testid="run-scraper-auto-outreach-now-btn"
+                    style={S.btnEmerald}
+                  >
+                    {autoPipelineRunBusy === 'live'
+                      ? 'Running Scraper & Outreach...'
+                      : 'Run Scraper & Auto-Outreach Now'}
+                  </button>
+                </div>
+              </div>
+
+              {autoPipelineRunResult ? (
+                <div
+                  role="status"
+                  style={{
+                    background: '#06101e',
+                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    padding: '9px 12px',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    color: '#d1fae5',
+                  }}
+                >
+                  {autoPipelineRunResult.summary}
+                </div>
+              ) : null}
+
+              <div
+                role="group"
+                aria-label="Autonomous Outreach Status Filter"
+                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}
+              >
+                <button
+                  type="button"
+                  data-testid="auto-outreach-high-intent-clicked-filter"
+                  aria-pressed={autoOutreachStatusFilter === 'high_intent_clicked'}
+                  onClick={() =>
+                    setAutoOutreachStatusFilter((prev) =>
+                      prev === 'high_intent_clicked' ? 'all' : 'high_intent_clicked'
+                    )
+                  }
+                  style={
+                    autoOutreachStatusFilter === 'high_intent_clicked'
+                      ? {
+                          background: '#10b981',
+                          color: '#060d1a',
+                          border: '1.5px solid #34d399',
+                          borderRadius: 0,
+                          padding: '6px 14px',
+                          fontSize: 13,
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }
+                      : {
+                          background: 'rgba(16, 185, 129, 0.16)',
+                          color: '#34d399',
+                          border: '1px solid #10b981',
+                          borderRadius: 0,
+                          padding: '6px 14px',
+                          fontSize: 13,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }
+                  }
+                >
+                  {`High-Intent Clicked (${highIntentClickedCount})`}
+                </button>
+                <button
+                  type="button"
+                  data-testid="auto-outreach-contact-packet-filter"
+                  aria-pressed={autoOutreachStatusFilter === 'contact_packet_ready'}
+                  onClick={() =>
+                    setAutoOutreachStatusFilter((prev) =>
+                      prev === 'contact_packet_ready' ? 'all' : 'contact_packet_ready'
+                    )
+                  }
+                  style={
+                    autoOutreachStatusFilter === 'contact_packet_ready'
+                      ? {
+                          background: '#38bdf8',
+                          color: '#060d1a',
+                          border: '1.5px solid #7dd3fc',
+                          borderRadius: 0,
+                          padding: '6px 14px',
+                          fontSize: 13,
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }
+                      : {
+                          background: 'rgba(56, 189, 248, 0.16)',
+                          color: '#38bdf8',
+                          border: '1px solid #38bdf8',
+                          borderRadius: 0,
+                          padding: '6px 14px',
+                          fontSize: 13,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }
+                  }
+                >
+                  {`Contact-Form & Social Ready (${contactPacketReadyCount})`}
+                </button>
+                {AUTO_OUTREACH_STATUS_PILLS.map((pill) => {
+                  const active = autoOutreachStatusFilter === pill.key;
+                  return (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => setAutoOutreachStatusFilter(pill.key)}
+                      style={active ? S.pillActive : S.pill}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* MULTI-VENUE OPERATOR ROLLUPS DRAWER (1 OPERATOR -> N LOCATIONS) */}
+            {showOperatorRollupsDrawer ? (
+              <section
+                aria-label="Multi-Venue Operator Rollups"
+                data-testid="multi-venue-operator-rollups"
+                style={{ ...S.panel, display: 'grid', gap: 12 }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div>
+                    <h2 style={{ ...S.h2, margin: 0 }}>
+                      Multi-Venue Operator Rollups (1 Operator -&gt; N Locations)
+                    </h2>
+                    <div style={{ fontSize: 12.5, color: '#94a3b8', marginTop: 3 }}>
+                      Consolidated Multi-Hall Switch Kits For Regional Card Club Chains &amp; Multi-Location Charity Operators
+                    </div>
+                  </div>
+                  <span style={S.channelReadyPill}>
+                    {`${normalizedOperatorRollups.length} Multi-Venue Groups`}
+                  </span>
+                </div>
+
+                {normalizedOperatorRollups.length === 0 ? (
+                  <div style={S.emptyBox}>
+                    No Multi-Venue Operator Rollups Detected In Current Outreach Filter.
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 12 }}>
+                    {normalizedOperatorRollups.map((rollup, idx) => {
+                      const copyKey = `op-switch-kit-${rollup.key}`;
+                      return (
+                        <article
+                          key={rollup.key}
+                          data-testid={`operator-rollup-card-${idx}`}
+                          style={{
+                            background: '#06101e',
+                            border: '1px solid rgba(16, 185, 129, 0.42)',
+                            padding: 14,
+                            display: 'grid',
+                            gap: 10,
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <strong style={{ fontSize: 14.5, color: '#f8fafc' }}>
+                              {rollup.operatorName}
+                            </strong>
+                            <span style={S.channelReadyPill}>
+                              {`1 Operator -> ${rollup.locationCount} Locations`}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
+                            {rollup.locations
+                              .slice(0, 5)
+                              .map((loc) => {
+                                const nm = loc.name || loc.organizationName || 'Location';
+                                const cs = [loc.city, loc.state].filter(Boolean).join(', ');
+                                return cs ? `${nm} (${cs})` : nm;
+                              })
+                              .join(' · ')}
+                            {rollup.totalTables > 0 ? ` · ${rollup.totalTables} Total Tables` : ''}
+                          </div>
+                          <button
+                            type="button"
+                            data-testid={`copy-multi-hall-kit-btn-${idx}`}
+                            onClick={() =>
+                              void handleCopy(
+                                copyKey,
+                                rollup.switchKitCopy,
+                                `${rollup.operatorName} Multi-Hall Switch Kit`
+                              )
+                            }
+                            style={S.btnEmerald}
+                          >
+                            {copiedKey === copyKey
+                              ? 'Copied Multi-Hall Switch Kit'
+                              : 'Copy Multi-Hall Switch Kit'}
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            ) : null}
+
+            {/* NON-EMAIL VENUE OUTREACH PLAYBOOKS DRAWER (PHONE-ONLY / FACEBOOK-ONLY / CONTACT-FORM) */}
+            {showNonEmailPlaybooksDrawer ? (
+              <section
+                aria-label="Non-Email Venue Outreach Playbooks"
+                data-testid="non-email-venue-playbooks"
+                style={{ ...S.panel, display: 'grid', gap: 12 }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div>
+                    <h2 style={{ ...S.h2, margin: 0 }}>
+                      Non-Email Venue Outreach Playbooks
+                    </h2>
+                    <div style={{ fontSize: 12.5, color: '#94a3b8', marginTop: 3 }}>
+                      10-Second Click-To-Dial, Facebook Messenger, And Website Contact-Form Scripts For Unclaimed Rooms Without Public Email
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {['all', 'Phone-Only', 'Facebook-Only', 'Contact-Form'].map((ch) => (
+                      <button
+                        key={ch}
+                        type="button"
+                        data-testid={`playbook-filter-${ch.toLowerCase()}`}
+                        onClick={() => setPlaybookChannelFilter(ch)}
+                        style={playbookChannelFilter === ch ? S.pillActive : S.pill}
+                      >
+                        {ch === 'all' ? 'All Channels' : ch}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {filteredNonEmailPlaybooks.length === 0 ? (
+                  <div style={S.emptyBox}>
+                    No Non-Email Venue Outreach Playbooks Match Current Channel Filter.
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 12 }}>
+                    {filteredNonEmailPlaybooks.slice(0, 12).map((pb) => {
+                      const pbCopyKey = `non-email-pb-${pb.id}`;
+                      return (
+                        <article
+                          key={pb.id}
+                          data-testid={`non-email-playbook-card-${pb.id}`}
+                          style={{
+                            background: '#06101e',
+                            border: '1px solid rgba(56, 189, 248, 0.36)',
+                            padding: 14,
+                            display: 'grid',
+                            gap: 8,
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <strong style={{ fontSize: 14, color: '#f8fafc' }}>
+                              {pb.venueName}
+                            </strong>
+                            <span style={S.platformBadge}>{pb.channelLabel}</span>
+                          </div>
+                          <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                            {pb.location}
+                            {pb.pokerTables > 0 ? ` · ${pb.pokerTables} Tables` : ''}
+                          </div>
+                          <div
+                            style={{
+                              background: '#040b16',
+                              border: '1px solid rgba(148, 184, 224, 0.2)',
+                              padding: '8px 10px',
+                              fontSize: 12,
+                              color: '#cbd5e1',
+                              lineHeight: 1.45,
+                            }}
+                          >
+                            {pb.script}
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopy(
+                                  pbCopyKey,
+                                  pb.script,
+                                  `${pb.venueName} ${pb.channelLabel} Script`
+                                )
+                              }
+                              style={{ ...S.btnEmerald, padding: '6px 12px', fontSize: 12 }}
+                            >
+                              {copiedKey === pbCopyKey ? 'Copied Script' : 'Copy Playbook Script'}
+                            </button>
+                            {pb.telHref ? (
+                              <a
+                                href={pb.telHref}
+                                style={{ ...S.btnActionPrimary, padding: '6px 12px', fontSize: 12, textDecoration: 'none' }}
+                              >
+                                {`Dial ${pb.phone}`}
+                              </a>
+                            ) : null}
+                            {pb.facebookUrl ? (
+                              <a
+                                href={pb.facebookUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ ...S.btnSecondary, padding: '6px 12px', fontSize: 12, textDecoration: 'none' }}
+                              >
+                                Open Facebook Page
+                              </a>
+                            ) : null}
+                            {pb.contactFormUrl ? (
+                              <a
+                                href={pb.contactFormUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ ...S.btnSecondary, padding: '6px 12px', fontSize: 12, textDecoration: 'none' }}
+                              >
+                                Open Contact Form
+                              </a>
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            ) : null}
+
+            {/* Prospect Queue Cards */}
+            {loading && filteredAutoOutreachItems.length === 0 ? (
+              <div style={S.emptyBox}>Loading Autonomous Outreach Prospects...</div>
+            ) : filteredAutoOutreachItems.length === 0 ? (
+              <div style={S.emptyBox}>
+                No Autonomous Outreach Prospects Match Current Filters. Run Scraper Dry-Run Or Clear Active Status Filters.
+              </div>
+            ) : (
+              <div data-testid="auto-outreach-prospect-list" style={S.cardStack}>
+                {filteredAutoOutreachItems.map((row) => {
+                  const isBusy = Boolean(autoOutreachBusyIds[row.id]);
+                  const locStr = [row.city, row.state].filter(Boolean).join(', ');
+                  const siteHref = safeExternalUrl(row.website_url || row.source_url);
+                  const altEmails = Array.isArray(row.alternate_emails)
+                    ? row.alternate_emails.filter((e) => typeof e === 'string' && e.trim())
+                    : [];
+                  const humanClicks =
+                    row.human_click_count !== undefined && row.human_click_count !== null
+                      ? Math.max(0, Number(row.human_click_count) || 0)
+                      : Math.max(0, Number(row.click_count) || 0);
+                  const scannerPrefetches = Math.max(
+                    0,
+                    Number(row.scanner_prefetch_count) || 0
+                  );
+                  const surfacesExplored = Array.isArray(row.demo_surfaces_explored)
+                    ? row.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
+                    : [];
+                  const hasDemoLaunched =
+                    Boolean(row.demo_launched_at) || surfacesExplored.length > 0;
+                  const statusUpper = String(row.outreach_status || 'queued').toUpperCase();
+                  const touchCount = Math.max(0, Number(row.touch_count) || 0);
+                  const isHighIntentClicked = isHighIntentClickedAutoOutreachRow(row);
+                  const clickedFollowupSentAt =
+                    row.clicked_followup_sent_at ||
+                    row.metadata?.clickedFollowupSentAt ||
+                    row.metadata?.clicked_followup_sent_at ||
+                    null;
+                  const customRoiUrl = buildAutoOutreachCustomRoiUrl(row);
+                  const customRoiCopyKey = `ao-roi-link-${row.id}`;
+                  const modeledRoiSavingsDollars = Number(
+                    row.metadata?.modeledAnnualSavingsDollars ??
+                      row.modeled_annual_savings_dollars ??
+                      row.modeledAnnualSavingsDollars ??
+                      0
+                  );
+                  const ownerProposalRequestedAt =
+                    row.metadata?.ownerProposalRequestedAt ||
+                    row.owner_proposal_requested_at ||
+                    row.ownerProposalRequestedAt ||
+                    null;
+                  const showContactPacketButton = hasAutoOutreachContactPacketChannel(row);
+                  const rowContactPacketKey = `ao-contact-pkt-${row.id}`;
+                  const domEvidenceInfo = normalizeDomEvidenceCard(row);
+
+                  return (
+                    <article
+                      key={`ao-card-${row.id}`}
+                      data-testid={`auto-outreach-card-${row.id}`}
+                      style={S.leadCard}
+                    >
+                      <div style={S.leadCardTop}>
+                        <div style={S.badgeWrap}>
+                          <span style={S.verticalBadge}>
+                            {formatVerticalLabel(row.vertical || 'poker_clubs')}
+                          </span>
+                          <span style={S.platformBadge}>
+                            {formatAutoOutreachSourceBadge(row.source_type)}
+                          </span>
+                          <span style={S.statusBadge}>
+                            {`Status: ${statusUpper} · Touch ${touchCount}`}
+                          </span>
+                          {Number.isFinite(modeledRoiSavingsDollars) &&
+                          modeledRoiSavingsDollars > 0 ? (
+                            <span
+                              data-testid="auto-outreach-modeled-roi-badge"
+                              style={{
+                                display: 'inline-block',
+                                background: 'rgba(16, 185, 129, 0.18)',
+                                color: '#34d399',
+                                border: '1px solid #10b981',
+                                borderRadius: 0,
+                                padding: '3px 10px',
+                                fontSize: 12,
+                                fontWeight: 800,
+                              }}
+                            >
+                              {`Modeled ROI: $${Math.round(modeledRoiSavingsDollars).toLocaleString()}/Yr`}
+                            </span>
+                          ) : null}
+                          {ownerProposalRequestedAt ? (
+                            <span
+                              data-testid="auto-outreach-owner-proposal-badge"
+                              style={{
+                                display: 'inline-block',
+                                background: 'rgba(56, 189, 248, 0.18)',
+                                color: '#38bdf8',
+                                border: '1px solid #38bdf8',
+                                borderRadius: 0,
+                                padding: '3px 10px',
+                                fontSize: 12,
+                                fontWeight: 800,
+                              }}
+                            >
+                              Owner Proposal Sent
+                            </span>
+                          ) : null}
+                          {row.mx_verified_at ? (
+                            <span style={S.channelReadyPill}>MX Verified</span>
+                          ) : null}
+                          <span style={S.tierBadge}>
+                            {`Alternate Inboxes: ${altEmails.length}`}
+                          </span>
+                          {row.fallback_attempted ? (
+                            <span style={S.annivBadge}>Fallback Rotated</span>
+                          ) : null}
+                          {row.reply_intent ? (
+                            <span
+                              data-testid={`auto-outreach-reply-intent-${row.id}`}
+                              style={S.channelReadyPill}
+                            >
+                              {`Reply Intent: ${formatReplyIntentLabel(row.reply_intent)}`}
+                            </span>
+                          ) : null}
+                          {row.custom_mirror_requested_at ? (
+                            <span style={S.alertReadyPill}>Custom Mirror Requested</span>
+                          ) : null}
+                          {row.trial_provisioned_at || row.outreach_status === 'converted' ? (
+                            <span style={S.channelReadyPill}>Self-Serve Trial Provisioned</span>
+                          ) : null}
+                          {row.touch3_sent_at ? (
+                            <span style={S.langPill}>Touch 3 Sent</span>
+                          ) : null}
+                          {row.concierge_auto_replied_at ? (
+                            <span style={S.channelReadyPill}>Concierge Auto-Replied</span>
+                          ) : null}
+                          {row.subject_variant ? (
+                            <span style={S.tierBadge}>
+                              {`Subject Variant ${String(row.subject_variant).toUpperCase()}`}
+                            </span>
+                          ) : null}
+                          {row.demo_followup_sent_at ? (
+                            <span style={S.langPill}>Post-Demo Follow-Up Sent</span>
+                          ) : null}
+                          {isHighIntentClicked ? (
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                background: 'rgba(16, 185, 129, 0.2)',
+                                color: '#34d399',
+                                border: '1px solid #10b981',
+                                borderRadius: 0,
+                                padding: '3px 10px',
+                                fontSize: 12,
+                                fontWeight: 800,
+                              }}
+                            >
+                              Clicked - Needs Closing
+                            </span>
+                          ) : null}
+                          {clickedFollowupSentAt ? (
+                            <span
+                              data-testid={`auto-outreach-clicked-followup-${row.id}`}
+                              style={{
+                                display: 'inline-block',
+                                background: '#1d4ed8',
+                                color: '#f8fafc',
+                                border: '1px solid rgba(148, 184, 224, 0.45)',
+                                borderRadius: 0,
+                                padding: '3px 10px',
+                                fontSize: 12,
+                                fontWeight: 800,
+                              }}
+                            >
+                              Clicked Follow-Up Sent
+                            </span>
+                          ) : null}
+                          {row.prospect_timezone ? (
+                            <span style={S.tierBadge}>{`TZ: ${row.prospect_timezone}`}</span>
+                          ) : null}
+                        </div>
+
+                        <div style={S.metaRight}>
+                          <strong style={{ color: '#f8fafc', fontSize: 15 }}>
+                            {row.organization_name || row.prospect_name || 'Poker Organizer'}
+                          </strong>
+                          {locStr ? <span style={S.geoBadge}>{locStr}</span> : null}
+                          {siteHref ? (
+                            <a
+                              href={siteHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={S.navLink}
+                            >
+                              Open Source Website
+                            </a>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                          gap: 10,
+                          marginBottom: 12,
+                          background: '#06101e',
+                          border: '1px solid #1e3a5f',
+                          padding: '10px 12px',
+                        }}
+                      >
+                        <div>
+                          <div style={S.quoteLabel}>Primary Prospect Inbox</div>
+                          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#38bdf8' }}>
+                            {row.prospect_email || '-'}
+                          </div>
+                          {altEmails.length > 0 ? (
+                            <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 2 }}>
+                              {`Next Fallback: ${altEmails[0]}`}
+                            </div>
+                          ) : null}
+                        </div>
+
+                        <div>
+                          <div style={S.quoteLabel}>Human Clicks Vs. Scanner Pre-Fetches</div>
+                          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>
+                            <span style={{ color: '#10b981' }}>
+                              {`${humanClicks} Human Click${humanClicks === 1 ? '' : 's'}`}
+                            </span>
+                            {' · '}
+                            <span style={{ color: '#94a3b8' }}>
+                              {`${scannerPrefetches} Scanner Pre-Fetch${
+                                scannerPrefetches === 1 ? '' : 'es'
+                              }`}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div style={S.quoteLabel}>Club JAQK Sample Session</div>
+                          {hasDemoLaunched ? (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 3 }}>
+                              <span style={S.channelReadyPill}>JAQK Demo Active</span>
+                              {(surfacesExplored.length > 0 ? surfacesExplored : ['floor']).map(
+                                (surf) => (
+                                  <span key={`${row.id}-surf-${surf}`} style={S.langPill}>
+                                    {surf}
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          ) : (
+                            <div style={{ fontSize: 12.5, color: '#94a3b8' }}>
+                              Awaiting 1-Click Floor Launch
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* INLINE DOM EVIDENCE CARD & 10-SECOND APPROVAL */}
+                      <div
+                        data-testid={`dom-evidence-card-${row.id}`}
+                        style={{
+                          background: '#050d1a',
+                          border: '1px solid rgba(56, 189, 248, 0.34)',
+                          padding: '10px 12px',
+                          marginBottom: 12,
+                          display: 'grid',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                            {domEvidenceInfo.tierLabel ? (
+                              <span
+                                data-testid={`dom-evidence-tier-${row.id}`}
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '3px 10px',
+                                  fontSize: 12,
+                                  fontWeight: 900,
+                                  ...domEvidenceInfo.badgeStyle,
+                                }}
+                              >
+                                {domEvidenceInfo.tierLabel}
+                              </span>
+                            ) : null}
+
+                            {domEvidenceInfo.peakCrunchLabel ? (
+                              <span
+                                data-testid={`peak-crunch-badge-${row.id}`}
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '3px 10px',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  background: 'rgba(56, 189, 248, 0.16)',
+                                  border: '1px solid #38bdf8',
+                                  color: '#7dd3fc',
+                                }}
+                              >
+                                {domEvidenceInfo.peakCrunchLabel}
+                              </span>
+                            ) : null}
+
+                            {domEvidenceInfo.directoryHygieneLabel ? (
+                              <span
+                                data-testid={`directory-hygiene-badge-${row.id}`}
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '3px 10px',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  background: 'rgba(245, 158, 11, 0.16)',
+                                  border: '1px solid #f59e0b',
+                                  color: '#fcd34d',
+                                }}
+                              >
+                                {domEvidenceInfo.directoryHygieneLabel}
+                              </span>
+                            ) : null}
+
+                            {domEvidenceInfo.sourceUrl ? (
+                              <a
+                                href={domEvidenceInfo.sourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                data-testid={`dom-evidence-source-url-${row.id}`}
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  color: '#38bdf8',
+                                  textDecoration: 'underline',
+                                }}
+                              >
+                                Verified DOM Source URL
+                              </a>
+                            ) : null}
+                          </div>
+
+                          <div>
+                            {!domEvidenceInfo.isApproved ? (
+                              <button type="button" onClick={() => setActiveView('emails')} style={{ ...S.btnEmerald, padding: '6px 14px', fontSize: 12.5 }}>
+                                Read The Email
+                              </button>
+                            ) : (
+                              <span
+                                data-testid={`approved-outreach-lead-pill-${row.id}`}
+                                style={S.channelReadyPill}
+                              >
+                                Approved For Dispatch
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {domEvidenceInfo.snippet ? (
+                          <blockquote
+                            data-testid={`dom-evidence-snippet-${row.id}`}
+                            style={{
+                              margin: 0,
+                              padding: '6px 10px',
+                              borderLeft: '3px solid #38bdf8',
+                              background: '#081526',
+                              fontSize: 12,
+                              color: '#e2e8f0',
+                              fontStyle: 'italic',
+                            }}
+                          >
+                            {`"${domEvidenceInfo.snippet}"`}
+                          </blockquote>
+                        ) : null}
+                      </div>
+
+                      {row.referred_email ? (
+                        <div
+                          data-testid={`auto-outreach-referred-row-${row.id}`}
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            background: 'rgba(16, 185, 129, 0.1)',
+                            border: '1px solid rgba(16, 185, 129, 0.45)',
+                            padding: '9px 12px',
+                            marginBottom: 10,
+                          }}
+                        >
+                          <div style={{ fontSize: 12.5, color: '#e2e8f0' }}>
+                            <strong style={{ color: '#34d399' }}>Referred Decision-Maker:</strong>{' '}
+                            <span>{row.referred_email}</span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleUpdateAutoOutreachItem(row, 'queue_referral')}
+                            data-testid={`queue-referred-manager-btn-${row.id}`}
+                            style={S.btnEmerald}
+                          >
+                            Queue Referred Manager
+                          </button>
+                        </div>
+                      ) : null}
+
+                      {row.smart_reply_draft ? (
+                        <div
+                          data-testid={`auto-outreach-smart-reply-${row.id}`}
+                          style={{
+                            background: '#060d1a',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            padding: '10px 12px',
+                            marginBottom: 10,
+                            display: 'grid',
+                            gap: 8,
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 8,
+                            }}
+                          >
+                            <span style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                              Smart Reply Draft Ready
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleUseSmartReplyDraft(row.smart_reply_draft, {
+                                  queueRow: row,
+                                })
+                              }
+                              data-testid={`use-smart-reply-draft-btn-${row.id}`}
+                              style={S.btnActionPrimary}
+                            >
+                              Use Smart Reply Draft
+                            </button>
+                          </div>
+                          <div style={{ fontSize: 12.5, color: '#e2e8f0', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>
+                            {row.smart_reply_draft}
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {row.last_error ? (
+                        <div
+                          style={{
+                            fontSize: 12,
+                            color: '#fca5a5',
+                            marginBottom: 10,
+                            fontWeight: 700,
+                          }}
+                        >
+                          {`Last Delivery Note: ${row.last_error}`}
+                        </div>
+                      ) : null}
+
+                      <div style={S.actionRow}>
+                        <button
+                          type="button"
+                          data-testid="auto-outreach-copy-roi-link-btn"
+                          onClick={() =>
+                            void handleCopy(
+                              customRoiCopyKey,
+                              customRoiUrl,
+                              `${row.organization_name || row.prospect_name || 'Prospect'} Custom ROI Link`
+                            )
+                          }
+                          style={{
+                            ...S.btnEmerald,
+                            padding: '7px 12px',
+                            fontSize: 12,
+                          }}
+                        >
+                          {copiedKey === customRoiCopyKey
+                            ? 'Copied Custom ROI Link'
+                            : 'Copy Custom ROI Link'}
+                        </button>
+
+                        {showContactPacketButton ? (
+                          <button
+                            type="button"
+                            data-testid="auto-outreach-copy-contact-packet-btn"
+                            onClick={() =>
+                              void handleCopy(
+                                rowContactPacketKey,
+                                buildAutoOutreachContactFormPacket(row),
+                                `${row.organization_name || row.prospect_name || 'Prospect'} Contact-Form Packet`
+                              )
+                            }
+                            style={{
+                              ...S.btnActionPrimary,
+                              padding: '7px 12px',
+                              fontSize: 12,
+                            }}
+                          >
+                            {copiedKey === rowContactPacketKey
+                              ? 'Copied Contact-Form Packet'
+                              : 'Copy Contact-Form Packet'}
+                          </button>
+                        ) : null}
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleUpdateAutoOutreachItem(row, 'pause')}
+                          style={S.btnAction}
+                        >
+                          Pause
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleUpdateAutoOutreachItem(row, 'requeue')}
+                          style={S.btnActionPrimary}
+                        >
+                          Re-Queue
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isBusy || altEmails.length === 0}
+                          onClick={() => void handleUpdateAutoOutreachItem(row, 'rotate_alternate')}
+                          style={{
+                            ...S.btnStatusMessaged,
+                            opacity: altEmails.length === 0 ? 0.5 : 1,
+                            cursor: isBusy
+                              ? 'wait'
+                              : altEmails.length === 0
+                                ? 'not-allowed'
+                                : 'pointer',
+                          }}
+                        >
+                          Try Alternate Inbox
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleUpdateAutoOutreachItem(row, 'suppress')}
+                          style={S.btnSuppress}
+                        >
+                          Suppress
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Phase 14 #7: Multi-Channel Ready Poker Rooms (Phone, Social & Contact Form) */}
+            <section
+              aria-label="Multi-Channel Ready Poker Rooms"
+              data-testid="auto-outreach-multichannel-rooms"
+              style={{ ...S.panel, display: 'grid', gap: 14 }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <h2 style={{ ...S.h2, margin: 0 }}>
+                    Multi-Channel Ready Poker Rooms (Phone, Social &amp; Contact Form)
+                  </h2>
+                  <div style={{ fontSize: 12.5, color: '#94a3b8', marginTop: 3 }}>
+                    Unclaimed Active Poker Rooms Without A Public Email Address, Prioritized Poker Clubs -&gt; Charity Rooms -&gt; Casinos With Pre-Filled Club JAQK Live Floor Pitches
+                  </div>
+                </div>
+                <span
+                  data-testid="multichannel-rooms-total-count"
+                  style={S.channelReadyPill}
+                >
+                  {`${resolvedAutoOutreach.multiChannelRooms.totalCount} Multi-Channel Rooms Ready`}
+                </span>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Multi-Channel Dialer And Rescue Filter Pills"
+                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
+              >
+                <button
+                  type="button"
+                  data-testid="filter-multichannel-all"
+                  onClick={() => setMultiChannelModeFilter('all')}
+                  style={multiChannelModeFilter === 'all' ? S.pillActive : S.pill}
+                >
+                  {`All Multi-Channel (${resolvedAutoOutreach.multiChannelRooms.totalCount})`}
+                </button>
+                <button
+                  type="button"
+                  data-testid="filter-phone-only-dialer"
+                  onClick={() =>
+                    setMultiChannelModeFilter((prev) =>
+                      prev === 'phone_only_dialer' ? 'all' : 'phone_only_dialer'
+                    )
+                  }
+                  style={multiChannelModeFilter === 'phone_only_dialer' ? S.pillActive : S.pill}
+                >
+                  {`Phone-Only Dialer Queue (${phoneOnlyRoomsList.length})`}
+                </button>
+                <button
+                  type="button"
+                  data-testid="filter-fb-contact-rescue"
+                  onClick={() =>
+                    setMultiChannelModeFilter((prev) =>
+                      prev === 'trapped_fb_form' ? 'all' : 'trapped_fb_form'
+                    )
+                  }
+                  style={multiChannelModeFilter === 'trapped_fb_form' ? S.pillActive : S.pill}
+                >
+                  {`FB / Contact-Form Rescue (${trappedFbFormVenuesList.length})`}
+                </button>
+              </div>
+
+              {filteredMultiChannelRooms.length === 0 ? (
+                <div style={S.emptyBox}>
+                  No Multi-Channel Phone, Social, Or Contact-Form Poker Rooms Match Current Search Filters.
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+                    gap: 12,
+                  }}
+                >
+                  {filteredMultiChannelRooms.map((room) => {
+                    const roomKey = `mc-room-${room.id}`;
+                    const locLabel = [room.city, room.state].filter(Boolean).join(', ');
+                    const cleanContactForm = safeExternalUrl(room.contactFormUrl);
+                    const cleanFb = safeExternalUrl(room.facebookUrl);
+                    const cleanIg = safeExternalUrl(room.instagramUrl);
+                    const cleanWeb = safeExternalUrl(room.website);
+                    const telClean = String(room.phone || '').replace(/[^+\d]/g, '');
+
+                    return (
+                      <article
+                        key={roomKey}
+                        data-testid={`multichannel-room-card-${room.id}`}
+                        style={{
+                          background: '#06101e',
+                          border: '1px solid #1e3a5f',
+                          padding: 14,
+                          display: 'grid',
+                          gap: 10,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'flex-start',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontSize: 14.5, fontWeight: 800, color: '#f8fafc' }}>
+                              {room.name}
+                            </div>
+                            <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
+                              {locLabel || 'United States'}
+                              {room.pokerTables ? ` · ${room.pokerTables} Tables` : ''}
+                            </div>
+                          </div>
+                          <span style={S.verticalBadge}>
+                            {String(room.venueType || 'poker_club')
+                              .replace(/[_-]+/g, ' ')
+                              .replace(/\b\w/g, (ch) => ch.toUpperCase())}
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          <button
+                            type="button"
+                            data-testid="auto-outreach-copy-contact-packet-btn"
+                            onClick={() =>
+                              void handleCopy(
+                                `${roomKey}-packet`,
+                                buildAutoOutreachContactFormPacket(room),
+                                `${room.name} Contact-Form Packet`
+                              )
+                            }
+                            style={{
+                              ...S.btnEmerald,
+                              padding: '7px 12px',
+                              fontSize: 12,
+                            }}
+                          >
+                            {copiedKey === `${roomKey}-packet`
+                              ? 'Copied Contact-Form Packet'
+                              : 'Copy Contact-Form Packet'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(roomKey, room.pitchCopy, `${room.name} Demo Pitch`)
+                            }
+                            data-testid={`copy-multichannel-pitch-${room.id}`}
+                            style={S.btnActionPrimary}
+                          >
+                            {copiedKey === roomKey ? 'Copied Demo Pitch!' : 'Copy Demo Pitch'}
+                          </button>
+
+                          {cleanContactForm ? (
+                            <a
+                              href={cleanContactForm}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={S.btnActionLink}
+                            >
+                              Open Contact Form
+                            </a>
+                          ) : cleanWeb ? (
+                            <a
+                              href={cleanWeb}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={S.btnActionLink}
+                            >
+                              Open Website
+                            </a>
+                          ) : null}
+
+                          {cleanFb ? (
+                            <a
+                              href={cleanFb}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={S.btnActionLink}
+                            >
+                              Facebook
+                            </a>
+                          ) : null}
+
+                          {cleanIg ? (
+                            <a
+                              href={cleanIg}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={S.btnActionLink}
+                            >
+                              Instagram
+                            </a>
+                          ) : null}
+
+                          {telClean ? (
+                            <>
+                              <a
+                                href={`tel:${telClean}`}
+                                data-testid={`dialer-tel-link-${room.id}`}
+                                style={S.btnActionLink}
+                              >
+                                {`Call Room (${room.phone})`}
+                              </a>
+                              <a
+                                href={`sms:${telClean}?body=${encodeURIComponent(room.pitchCopy || '')}`}
+                                data-testid={`dialer-sms-link-${room.id}`}
+                                style={S.btnActionLink}
+                              >
+                                Send SMS Pitch
+                              </a>
+                            </>
+                          ) : null}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </section>
+        ) : null}
 
         {/* VIEW 1: Social Outreach Cards */}
         {activeView === 'outreach' ? (
@@ -4691,6 +7548,18 @@ export default function AdminGrowthLeadsConsole() {
           </section>
         ) : null}
 
+        {activeView === 'emails' ? <AdminEmailApprovalsPanel request={requestGrowthAdminApi} /> : null}
+
+        {activeView === 'demos' ? (
+          <AdminDemoRequestsPanel
+            report={demoReport}
+            loading={loading}
+            busyIds={triageBusyIds}
+            highlightId={highlightedLeadId}
+            onTriage={handleTriageCapturedLead}
+          />
+        ) : null}
+
         {/* VIEW 2: Captured Funnel & QR Leads */}
         {activeView === 'captured' ? (
           <section aria-label="Captured Funnel And QR Leads" style={S.panel}>
@@ -4749,9 +7618,7 @@ export default function AdminGrowthLeadsConsole() {
                       const hotReturnAt = row.last_reengaged_at || row.tool_config?.lastReengagedAt || null;
                       const demoRequested = Boolean(
                         row.demo_requested_at ||
-                          row.demo_requested ||
-                          row.tool_config?.commanderDemoRequested ||
-                          row.tool_config?.demoSlot
+                          row.demo_requested
                       );
                       const activeTriage = String(
                         row.triage_status || row.triageStatus || 'new'
@@ -4782,6 +7649,35 @@ export default function AdminGrowthLeadsConsole() {
                       const isComposerOpen = openFollowupLeadId === row.id;
                       const activeDraft = getOrInitFollowupDraft(row);
                       const isSendingFollowup = followupSendingId === row.id;
+                      const linkedQueueRow =
+                        autoOutreachByLeadLookup.byCapId.get(String(row.id)) ||
+                        (rawEmail
+                          ? autoOutreachByLeadLookup.byEmail.get(rawEmail.toLowerCase())
+                          : null) ||
+                        null;
+                      const rowReplyIntent =
+                        row.reply_intent ||
+                        row.tool_config?.lastReplyIntent ||
+                        row.tool_config?.replyIntent ||
+                        linkedQueueRow?.reply_intent ||
+                        '';
+                      const rowReferredEmail =
+                        row.referred_email ||
+                        row.tool_config?.referredManagerEmail ||
+                        row.tool_config?.referredEmail ||
+                        linkedQueueRow?.referred_email ||
+                        '';
+                      const rowSmartReplyDraft =
+                        row.smart_reply_draft ||
+                        row.tool_config?.smartReplyDraft ||
+                        linkedQueueRow?.smart_reply_draft ||
+                        '';
+                      const rowWarmupOrigin =
+                        row.tool_config?.warmupOrigin || '';
+                      const rowCustomMirrorRequested = Boolean(
+                        row.tool_config?.customMirrorRequestedAt ||
+                          linkedQueueRow?.custom_mirror_requested_at
+                      );
 
                       return (
                         <React.Fragment key={row.id}>
@@ -4842,7 +7738,21 @@ export default function AdminGrowthLeadsConsole() {
                                   <span style={S.tierBadge}>Standard Session</span>
                                 )}
                                 {demoRequested ? (
-                                  <span style={S.annivBadge}>15m Demo Requested</span>
+                                  <span style={S.annivBadge}>Demo Requested</span>
+                                ) : null}
+                                {rowCustomMirrorRequested ? (
+                                  <span style={S.alertReadyPill}>Custom Mirror Requested</span>
+                                ) : null}
+                                {rowReplyIntent ? (
+                                  <span
+                                    data-testid={`captured-reply-intent-${row.id}`}
+                                    style={S.channelReadyPill}
+                                  >
+                                    {`Intent: ${formatReplyIntentLabel(rowReplyIntent)}`}
+                                  </span>
+                                ) : null}
+                                {rowWarmupOrigin ? (
+                                  <span style={S.langPill}>{`Warmup: ${rowWarmupOrigin}`}</span>
                                 ) : null}
                                 {conversationTimeline.length > 0 ? (
                                   <span style={S.langPill}>
@@ -4932,7 +7842,43 @@ export default function AdminGrowthLeadsConsole() {
                                   >
                                     {copiedKey === followUpCopyKey ? 'Copied' : 'Copy Follow-Up'}
                                   </button>
+                                  {rowSmartReplyDraft ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleUseSmartReplyDraft(rowSmartReplyDraft, {
+                                          capturedRow: row,
+                                          queueRow: linkedQueueRow,
+                                        })
+                                      }
+                                      data-testid={`captured-use-smart-reply-${row.id}`}
+                                      style={{ ...S.btnEmerald, padding: '4px 8px', fontSize: 11 }}
+                                    >
+                                      Use Smart Reply Draft
+                                    </button>
+                                  ) : null}
+                                  {rowReferredEmail && linkedQueueRow ? (
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(autoOutreachBusyIds[linkedQueueRow.id])}
+                                      onClick={() =>
+                                        void handleUpdateAutoOutreachItem(
+                                          { ...linkedQueueRow, referred_email: rowReferredEmail },
+                                          'queue_referral'
+                                        )
+                                      }
+                                      data-testid={`captured-queue-referral-${row.id}`}
+                                      style={{ ...S.btnActionPrimary, padding: '4px 8px', fontSize: 11 }}
+                                    >
+                                      Queue Referred Manager
+                                    </button>
+                                  ) : null}
                                 </div>
+                                {rowReferredEmail ? (
+                                  <div style={{ fontSize: 11, color: '#34d399', fontWeight: 700 }}>
+                                    {`Referred Manager: ${rowReferredEmail}`}
+                                  </div>
+                                ) : null}
 
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                                   {TRIAGE_PILLS.map((pill) => {
@@ -4958,7 +7904,7 @@ export default function AdminGrowthLeadsConsole() {
                             </td>
                           </tr>
 
-                          {(conversationTimeline.length > 0 || isComposerOpen) ? (
+                          {(conversationTimeline.length > 0 || isComposerOpen || Boolean(rowSmartReplyDraft)) ? (
                             <tr>
                               <td
                                 colSpan={7}
@@ -5042,6 +7988,76 @@ export default function AdminGrowthLeadsConsole() {
                                       </div>
                                     )}
                                   </div>
+
+                                  {rowSmartReplyDraft ? (
+                                    <div
+                                      data-testid={`timeline-smart-reply-box-${row.id}`}
+                                      style={{
+                                        background: '#081526',
+                                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                                        padding: '10px 12px',
+                                        display: 'grid',
+                                        gap: 6,
+                                      }}
+                                    >
+                                      <div
+                                        style={{
+                                          display: 'flex',
+                                          flexWrap: 'wrap',
+                                          alignItems: 'center',
+                                          justifyContent: 'space-between',
+                                          gap: 8,
+                                        }}
+                                      >
+                                        <span
+                                          style={{
+                                            fontSize: 11.5,
+                                            fontWeight: 800,
+                                            color: '#38bdf8',
+                                            textTransform: 'uppercase',
+                                          }}
+                                        >
+                                          {`Smart Reply Draft${
+                                            rowReplyIntent
+                                              ? ` (${formatReplyIntentLabel(rowReplyIntent)})`
+                                              : ''
+                                          }`}
+                                        </span>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              void handleUseSmartReplyDraft(rowSmartReplyDraft, {
+                                                capturedRow: row,
+                                                queueRow: linkedQueueRow,
+                                              })
+                                            }
+                                            style={{ ...S.btnActionPrimary, padding: '4px 10px', fontSize: 11.5 }}
+                                          >
+                                            Use Smart Reply Draft
+                                          </button>
+                                          {rowReferredEmail && linkedQueueRow ? (
+                                            <button
+                                              type="button"
+                                              disabled={Boolean(autoOutreachBusyIds[linkedQueueRow.id])}
+                                              onClick={() =>
+                                                void handleUpdateAutoOutreachItem(
+                                                  { ...linkedQueueRow, referred_email: rowReferredEmail },
+                                                  'queue_referral'
+                                                )
+                                              }
+                                              style={{ ...S.btnEmerald, padding: '4px 10px', fontSize: 11.5 }}
+                                            >
+                                              Queue Referred Manager
+                                            </button>
+                                          ) : null}
+                                        </div>
+                                      </div>
+                                      <div style={{ fontSize: 12.5, color: '#e2e8f0', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>
+                                        {rowSmartReplyDraft}
+                                      </div>
+                                    </div>
+                                  ) : null}
 
                                   {/* INLINE SEND DIRECT FOLLOW-UP (SMS / EMAIL) COMPOSER */}
                                   {isComposerOpen ? (

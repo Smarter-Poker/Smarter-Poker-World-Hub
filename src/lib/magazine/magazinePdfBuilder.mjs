@@ -31,6 +31,7 @@ import {
     normalizeIssueManifest,
     stripMagazineDashes,
     MAGAZINE_FREE_TOOL_COUNT,
+    isCommissionedCoverUrl,
 } from './magazineSchema.mjs';
 import { padPagesToSignature } from './magazineImposition.mjs';
 import { MAGAZINE_ITEM_QR_IN, isMagazineFeatureLinkKind, magazineFeatureItemQrUrl } from './magazineFeatureLinks.mjs';
@@ -176,6 +177,12 @@ export function isAllowedSpotlightScreenshotUrl(rawUrl) {
     }
 }
 
+/** A commissioned cover committed under public/images/magazine/covers, on the magazine's own site only. */
+export function isAllowedCommissionedCoverUrl(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    return clean.startsWith(`${MAGAZINE_SITE_URL}/`) && isCommissionedCoverUrl(clean);
+}
+
 /** The print (JPEG) URL of a Feature Spotlight page's screenshot, or ''. */
 export function pdfSpotlightScreenshotUrl(page) {
     if (!page || String(page.kind || '') !== 'feature_spotlight') return '';
@@ -221,7 +228,7 @@ async function fetchAllowlistedJpeg(rawUrl, fetchImpl = fetch) {
     const buf = Buffer.from(dataUri.slice(dataUri.indexOf(',') + 1), 'base64');
     const size = jpegPixelSize(buf);
     if (!size) return null;
-    return { dataUri, ...size };
+    return { dataUri, sourceUrl: String(rawUrl), ...size };
 }
 
 /**
@@ -492,7 +499,8 @@ function drawPhotoCover(doc, img, x, y, w, h) {
 }
 
 async function fetchAllowlistedJpegDataUri(rawUrl, fetchImpl = fetch) {
-    const allowed = isAllowedMagazineAssetImageUrl(rawUrl) || isAllowedSpotlightScreenshotUrl(rawUrl);
+    const allowed =
+        isAllowedMagazineAssetImageUrl(rawUrl) || isAllowedSpotlightScreenshotUrl(rawUrl) || isAllowedCommissionedCoverUrl(rawUrl);
     if (!allowed || typeof fetchImpl !== 'function') {
         return null;
     }
@@ -665,6 +673,11 @@ function drawInteriorChrome(doc, page, issueMeta, darkPage = false) {
 function renderFrontCoverPdfPage(doc, page, issueMeta, coverPhoto) {
     setFill(doc, RGB.obsidian);
     doc.rect(0, 0, PAGE_W, PAGE_H, 'F');
+
+    // A commissioned cover is the whole page, with its own logo and lines: nothing is drawn over it.
+    if (coverPhoto && !coverPhoto.houseArt && isCommissionedCoverUrl(coverPhoto.sourceUrl)) {
+        if (drawPhotoCover(doc, coverPhoto, 0, 0, PAGE_W, PAGE_H) === 'photo') return;
+    }
 
     if (coverPhoto) {
         try {

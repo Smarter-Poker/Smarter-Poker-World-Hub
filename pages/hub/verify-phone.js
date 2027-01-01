@@ -46,7 +46,7 @@ import { useRouter } from 'next/router';
 import VerificationConsole from '../../src/components/gates/VerificationConsole';
 import VerifyWelcomeChoice from '../../src/components/gates/VerifyWelcomeChoice';
 import { useFirstSignInOpening } from '../../src/world/components/FirstSignInOpening';
-import { CHIPS_LOBBY_PATH, TAKE_A_SEAT_PATH, WELCOME_PAGE_PATH, chipsLanding } from '../../src/lib/firstStops.mjs';
+import { TAKE_A_SEAT_PATH, WELCOME_PAGE_PATH, chipsLanding } from '../../src/lib/firstStops.mjs';
 import { useVipIntroPrompt } from '../../src/lib/store/useVipIntroOffer';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../src/lib/store/vipIntroPrompt.mjs';
 import { capture, FunnelEvents } from '../../src/lib/analytics';
@@ -61,8 +61,15 @@ import { codeNotDeliveredMessage } from '../../src/lib/sms/codeDelivery.mjs';
 import {
     cleanPromoTokenShape,
     clearPendingPromoSignupToken,
+    getOrCreateClubArenaDeviceId,
     rememberPromoSignupToken,
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
+import {
+    ACCOUNT_RECOVERY_HINT_STORAGE_KEY,
+    buildSwitchToExistingAccountLoginHref,
+    describeExistingAccountSignInCallout,
+    formatRecoveryPhoneForCard,
+} from '../../src/lib/auth/activeSignupSessionGuard.mjs';
 
 const RESEND_COOLDOWN_S = OTP_RESEND_SECONDS;
 const DISMISS_KEY = 'phone_prompt_dismissed_at';
@@ -318,6 +325,9 @@ export default function VerifyPhonePage() {
     const [emailCodeInfo, setEmailCodeInfo] = useState('');
     const [emailCodeCooldown, setEmailCodeCooldown] = useState(0);
     const [emailMasked, setEmailMasked] = useState('');
+    // A Facebook signup can have no email at all: ask for one, never for a code to it.
+    const [noEmailOnFile, setNoEmailOnFile] = useState(false);
+    const askForEmail = noEmailOnFile && !emailMasked;
     const [emailBounceReason, setEmailBounceReason] = useState('');
     const [editingEmailTypo, setEditingEmailTypo] = useState(false);
     const [correctedEmail, setCorrectedEmail] = useState('');
@@ -474,6 +484,7 @@ export default function VerifyPhonePage() {
             .then((info) => {
                 if (cancelled || !info?.ok) return;
                 if (info.emailVerified === true) setProfileEmailVerified(true);
+                else if (info.emailMasked === '') { setNoEmailOnFile(true); setProfileEmailVerified(false); }
                 if (info.suggestedPhone) {
                     if (phoneRef.current) return;
                     const split = splitStoredPhone(info.suggestedPhone);
@@ -560,6 +571,8 @@ export default function VerifyPhonePage() {
 
     const [adOfferStatusChecked, setAdOfferStatusChecked] = useState(false);
     const [dupDeniedModal, setDupDeniedModal] = useState(null);
+    const [existingAccountRecovery, setExistingAccountRecovery] = useState(null);
+    const [switchingAccount, setSwitchingAccount] = useState(false);
 
     useEffect(() => {
         if (!alreadyVerified || !pendingAdOffer?.offerType || typeof authedFetch !== 'function') {
@@ -574,6 +587,7 @@ export default function VerifyPhonePage() {
                 if (info?.ok) {
                     setProfileEmailVerified(info.emailVerified === true);
                     if (info.emailMasked) setEmailMasked(info.emailMasked);
+                    else if (info.emailVerified !== true) setNoEmailOnFile(true);
                     if (info.offer?.emailBounceReason) setEmailBounceReason(info.offer.emailBounceReason);
                     if (info.offer?.cooldownRemainingSec > 0) setEmailCodeCooldown(info.offer.cooldownRemainingSec);
                     if (
@@ -756,6 +770,9 @@ export default function VerifyPhonePage() {
             // authedFetch attaches the bearer token; verify-otp only pays the
             // 500 phone Diamonds on the authenticated path.
             const verifyPhone = sentPhone || normalizedPhone;
+            const deviceId = typeof getOrCreateClubArenaDeviceId === 'function'
+                ? getOrCreateClubArenaDeviceId()
+                : null;
             const res = await authedFetch('/api/sms/verify-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -763,10 +780,25 @@ export default function VerifyPhonePage() {
                     phone: verifyPhone,
                     countryCode: countryCodeRef.current || '+1',
                     code,
+                    ...(deviceId ? { deviceId } : {}),
                 }),
             });
             if (res.status === 401) throw new Error('Your Session Expired. Please Sign In Again.');
             const data = await res.json().catch(() => ({}));
+            if (data.code === 'PHONE_BOUND_TO_EXISTING_ACCOUNT') {
+                deliveryWatch.current += 1;
+                clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
+                setCode('');
+                setSentPhone('');
+                setStage('phone');
+                setCooldown(0);
+                setError('');
+                setExistingAccountRecovery({
+                    phone: verifyPhone,
+                    existingAccount: data.existingAccount || {},
+                });
+                return;
+            }
             if (data.reason === 'phone_taken') {
                 deliveryWatch.current += 1;
                 clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
@@ -785,6 +817,7 @@ export default function VerifyPhonePage() {
             setResult(data);
             if (data.emailMasked) setEmailMasked(data.emailMasked);
             if (data.emailCodeSent) setEmailCodeCooldown(60);
+            if (data.adOffer?.needsEmailAddress === true) setNoEmailOnFile(true);
             if (
                 data.adOffer?.status === 'declined'
                 && ['duplicate_device', 'duplicate_identity'].includes(String(data.adOffer.reason || '').toLowerCase())
@@ -847,6 +880,36 @@ export default function VerifyPhonePage() {
             setBusy(false);
         }
     }, [busy, code, sentPhone, normalizedPhone, user?.id, isWelcome, nextPath, choice]);
+
+    const handleSwitchToExistingAccount = useCallback(async () => {
+        if (switchingAccount) return;
+        setSwitchingAccount(true);
+        const existingAcct = existingAccountRecovery?.existingAccount || {};
+        try {
+            if (typeof sessionStorage !== 'undefined' && typeof ACCOUNT_RECOVERY_HINT_STORAGE_KEY === 'string') {
+                sessionStorage.setItem(
+                    ACCOUNT_RECOVERY_HINT_STORAGE_KEY,
+                    JSON.stringify({
+                        handle: existingAcct.handle || null,
+                        maskedEmail: existingAcct.maskedEmail || null,
+                        providers: Array.isArray(existingAcct.providers) ? existingAcct.providers : [],
+                    })
+                );
+            }
+        } catch { /* sessionStorage optional */ }
+        try {
+            clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
+            await supabase.auth.signOut({ scope: 'local' });
+        } catch { /* sign-out best effort */ }
+        const loginHref = typeof buildSwitchToExistingAccountLoginHref === 'function'
+            ? buildSwitchToExistingAccountLoginHref({ existingAccount: existingAcct, nextPath })
+            : '/auth/login';
+        if (typeof window !== 'undefined') {
+            window.location.assign(loginHref);
+        } else {
+            router.replace(loginHref);
+        }
+    }, [switchingAccount, existingAccountRecovery, nextPath, router, user?.id]);
 
     const skip = useCallback(() => {
         if (busy) return;
@@ -928,7 +991,7 @@ export default function VerifyPhonePage() {
         else if (nextPath && nextPath.startsWith(WELCOME_PAGE_PATH)) window.location.replace(nextPath);
         else if (emailOfferUnlocked?.playUrl) window.location.replace(chipsLanding(emailOfferUnlocked.playUrl));
         else if (result?.adOffer?.success && (result.adOffer.status === 'auto_issued' || result.adOffer.status === 'already_issued')) {
-            window.location.replace(chipsLanding(result.adOffer.playUrl || CHIPS_LOBBY_PATH));
+            window.location.replace(chipsLanding(result.adOffer.playUrl || TAKE_A_SEAT_PATH));
         }
         else if (wheelPath) window.location.replace(wheelPath);
         else if (nextPath && nextPath.startsWith('/hub/club-arena/invite/')) window.location.replace(nextPath);
@@ -1108,6 +1171,119 @@ export default function VerifyPhonePage() {
                 canonical="/hub/verify-phone"
                 noindex
             />
+            {existingAccountRecovery && (() => {
+                const existingAcct = existingAccountRecovery.existingAccount || {};
+                const formattedPhone = typeof formatRecoveryPhoneForCard === 'function'
+                    ? formatRecoveryPhoneForCard(existingAccountRecovery.phone)
+                    : (existingAccountRecovery.phone || 'Your Phone Number');
+                const handlePart = existingAcct.handle ? ` (${existingAcct.handle})` : '';
+                const providerCallout = typeof describeExistingAccountSignInCallout === 'function'
+                    ? describeExistingAccountSignInCallout(existingAcct)
+                    : 'Sign In To Your Existing Smarter.Poker Account';
+                return (
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="verify-phone-account-recovery-title"
+                        data-testid="verify-phone-account-recovery-card"
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 9999,
+                            background: 'rgba(2, 6, 23, 0.86)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: 16,
+                            boxSizing: 'border-box',
+                            fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
+                        }}
+                    >
+                        <div
+                            style={{
+                                width: 'min(460px, 100%)',
+                                background: '#0f172a',
+                                border: '1.5px solid #38bdf8',
+                                borderRadius: 14,
+                                padding: 24,
+                                color: '#f8fafc',
+                                boxShadow: '0 24px 60px rgba(0,0,0,0.72)',
+                                textAlign: 'left',
+                            }}
+                        >
+                            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#7dd3fc', marginBottom: 8 }}>
+                                Existing Account Found
+                            </div>
+                            <h2 id="verify-phone-account-recovery-title" style={{ margin: '0 0 12px', fontSize: 20, fontWeight: 800, color: '#ffffff', lineHeight: 1.3 }}>
+                                Phone Already Verified On Your Existing Account
+                            </h2>
+                            <p style={{ margin: '0 0 14px', fontSize: 14, lineHeight: 1.55, color: '#e2e8f0' }}>
+                                {`This phone number (${formattedPhone}) is already verified on your existing account${handlePart} - along with any chips or Diamonds on it.`}
+                            </p>
+                            <div
+                                data-testid="verify-phone-account-recovery-hint"
+                                style={{
+                                    margin: '0 0 18px',
+                                    padding: '12px 14px',
+                                    borderRadius: 10,
+                                    background: 'rgba(14, 116, 144, 0.22)',
+                                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                                    color: '#dff4ff',
+                                    fontSize: 13.5,
+                                    fontWeight: 700,
+                                    lineHeight: 1.45,
+                                }}
+                            >
+                                {providerCallout}
+                            </div>
+                            <button
+                                type="button"
+                                data-testid="verify-phone-switch-existing-account"
+                                disabled={switchingAccount}
+                                onClick={handleSwitchToExistingAccount}
+                                style={{
+                                    width: '100%',
+                                    minHeight: 46,
+                                    padding: '12px 16px',
+                                    borderRadius: 10,
+                                    border: 0,
+                                    background: '#38bdf8',
+                                    color: '#06121f',
+                                    fontWeight: 800,
+                                    fontSize: 15,
+                                    cursor: switchingAccount ? 'wait' : 'pointer',
+                                }}
+                            >
+                                {switchingAccount ? 'Switching Accounts...' : 'Switch To My Existing Account'}
+                            </button>
+                            <button
+                                type="button"
+                                data-testid="verify-phone-use-different-number"
+                                disabled={switchingAccount}
+                                onClick={() => {
+                                    setExistingAccountRecovery(null);
+                                    setStage('phone');
+                                }}
+                                style={{
+                                    width: '100%',
+                                    marginTop: 10,
+                                    minHeight: 40,
+                                    padding: '9px 14px',
+                                    borderRadius: 10,
+                                    border: '1px solid #334155',
+                                    background: 'transparent',
+                                    color: '#cbd5e1',
+                                    fontWeight: 600,
+                                    fontSize: 13,
+                                    cursor: switchingAccount ? 'not-allowed' : 'pointer',
+                                }}
+                            >
+                                Use A Different Phone Number
+                            </button>
+                        </div>
+                    </div>
+                );
+            })()}
             {dupDeniedModal && (
                 <div
                     role="dialog"
@@ -1216,7 +1392,9 @@ export default function VerifyPhonePage() {
                                     : ' · 1 Quick Step: Verify Your Phone Below To Auto-Drop Your 25 Free Chips Immediately')
                                 : (pendingAdOffer.offerType === 'ticket35'
                                     ? ' · Verify Your Phone Below & Enter Your 6-Digit Email Code To Auto-Drop Your 35 Free Ticket'
-                                    : ' · Verify Your Phone Below & Enter Your 6-Digit Email Code To Auto-Drop Your 25 Free Chips')}
+                                    : (askForEmail
+                                        ? ' · Verify Your Phone Below, Then Your Email, To Get Your 25 Free Chips'
+                                        : ' · Verify Your Phone Below & Enter Your 6-Digit Email Code To Auto-Drop Your 25 Free Chips'))}
                         </span>
                     </div>
                 </div>
@@ -1315,19 +1493,23 @@ export default function VerifyPhonePage() {
                             Step 2 Of 2 · Instant Email Unlock
                         </div>
                         <h1 style={{ margin: '0 0 10px', fontSize: 22, fontWeight: 800, color: '#ffffff', lineHeight: 1.25 }}>
-                            {activeAdOfferType === 'ticket35'
+                            {askForEmail
+                                ? `Verify Your Email To Get Your ${activeAdOfferType === 'ticket35' ? '35 Free Ticket' : '25 Free Chips'}`
+                                : activeAdOfferType === 'ticket35'
                                 ? 'Enter Your 6-Digit Email Code For Your 35 Free Ticket'
                                 : 'Enter Your 6-Digit Email Code For Your 25 Free Chips'}
                         </h1>
                         <p style={{ margin: '0 0 16px', fontSize: 14, color: '#cbd5e1', lineHeight: 1.5 }}>
-                            {`Your phone is verified${welcomeDiamonds > 0 ? ` (+${welcomeDiamonds} Diamonds)` : ''}. Enter the 6-digit code we emailed to ${emailMasked || 'your email'} (or tap the link inside that email) so your reward drops into KINGS CLUB immediately.`}
+                            {askForEmail
+                                ? 'Your Phone Is Verified. Facebook Did Not Share An Email, So Enter Yours Below And We Will Send A 6-Digit Code.'
+                                : `Your phone is verified${welcomeDiamonds > 0 ? ` (+${welcomeDiamonds} Diamonds)` : ''}. Enter the 6-digit code we emailed to ${emailMasked || 'your email'} (or tap the link inside that email) so your reward drops into KINGS CLUB immediately.`}
                         </p>
                         {emailBounceReason && (
                             <div style={{ margin: '0 0 12px', padding: '10px 12px', borderRadius: 8, background: 'rgba(190, 18, 60, 0.2)', border: '1px solid #fb7185', color: '#fecdd3', fontSize: 13 }}>
                                 Our Last Email Bounced. Tap Fix Email Typo Below To Update Your Email And Send A Fresh Code.
                             </div>
                         )}
-                        <form onSubmit={submitEmailCode} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {!askForEmail && <form onSubmit={submitEmailCode} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                             <input
                                 type="text"
                                 inputMode="numeric"
@@ -1375,8 +1557,9 @@ export default function VerifyPhonePage() {
                                         ? 'Verify Email & Unlock 35 Free Ticket'
                                         : 'Verify Email & Unlock 25 Free Chips'}
                             </button>
-                        </form>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
+                        </form>}
+                        {askForEmail && emailCodeError && <div role="alert" style={{ color: '#fda4af', fontSize: 13, fontWeight: 600 }}>{emailCodeError}</div>}
+                        {!askForEmail && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
                             <button
                                 type="button"
                                 disabled={emailCodeBusy || emailCodeCooldown > 0}
@@ -1410,15 +1593,16 @@ export default function VerifyPhonePage() {
                             >
                                 {editingEmailTypo ? 'Cancel Email Edit' : 'Wrong Email? Fix Typo'}
                             </button>
-                        </div>
-                        {editingEmailTypo && (
+                        </div>}
+                        {(editingEmailTypo || askForEmail) && (
                             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                                 <input
                                     type="email"
                                     value={correctedEmail}
                                     onChange={(e) => setCorrectedEmail(e.target.value)}
-                                    placeholder="Enter Your Correct Email Address"
-                                    aria-label="Correct Email Address"
+                                    placeholder={askForEmail ? 'Enter Your Email Address' : 'Enter Your Correct Email Address'}
+                                    autoComplete="email"
+                                    aria-label={askForEmail ? 'Email Address' : 'Correct Email Address'}
                                     style={{
                                         width: '100%',
                                         padding: '10px 12px',

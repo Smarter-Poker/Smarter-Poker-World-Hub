@@ -162,6 +162,25 @@ function requestNetworkAddress(req) {
   return null;
 }
 
+export function vipIntroCheckoutBuckets(userId, req) {
+  /* One scope and one set of limits: the $1 first month is the only
+     discounted first month there is. v3 (2026-12-30) follows the fix for
+     StripeIdempotencyError parameter-mismatch loops (expires_at drift inside
+     Stripe's 24h idempotency window), so affected accounts start clean. */
+  const scope = 'vip-intro-checkout-v3';
+  const limits = VIP_INTRO_CHECKOUT_LIMITS;
+  const buckets = [{ key: `store:${scope}:user:${userId}`, ...limits.account }];
+  const address = requestNetworkAddress(req);
+  if (address) {
+    const hash = createHash('sha256').update(`${scope}:${address}`).digest('hex');
+    buckets.push({
+      key: `store:${scope}:net:${hash}`,
+      ...limits.network,
+    });
+  }
+  return buckets;
+}
+
 /**
  * Count one NEW $1 Checkout Session against this account and this network,
  * through the durable limiter (`check_rate_limit_strict`).
@@ -178,21 +197,7 @@ export async function consumeVipIntroCheckoutAllowance(
   req
 ) {
   if (!supabase || typeof userId !== 'string' || !userId) return 'unavailable';
-  /* One scope and one set of limits: the $1 first month is the only
-     discounted first month there is. v2 (2026-12-30) counts only post-claim
-     new Stripe Checkout Session creations (v1 counted pre-claim 409 conflicts
-     and burned accounts' daily allowance when zero Stripe sessions opened). */
-  const scope = 'vip-intro-checkout-v2';
-  const limits = VIP_INTRO_CHECKOUT_LIMITS;
-  const buckets = [{ key: `store:${scope}:user:${userId}`, ...limits.account }];
-  const address = requestNetworkAddress(req);
-  if (address) {
-    const hash = createHash('sha256').update(`${scope}:${address}`).digest('hex');
-    buckets.push({
-      key: `store:${scope}:net:${hash}`,
-      ...limits.network,
-    });
-  }
+  const buckets = vipIntroCheckoutBuckets(userId, req);
   let limited = false;
   for (const bucket of buckets) {
     let result;

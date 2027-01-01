@@ -24,6 +24,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
+import { PASSES_NOT_SOLD } from '../../../src/content/product/passes.mjs';
 import { requireEmailVerifiedFor } from '../../../src/lib/emailVerifiedGate';
 
 let _supabase = null;
@@ -92,6 +93,10 @@ export default async function handler(req, res) {
                 code: 'INVALID_REQUEST',
                 error: 'This Purchase Request Is Not Valid',
             });
+        }
+
+        if (PASSES_NOT_SOLD.includes(featureKey)) {
+            return res.status(400).json({ success: false, code: 'UNKNOWN_PASS', error: 'This Pass Is Not For Sale' });
         }
 
         // The same proof every other Diamond purchase in the store asks for.

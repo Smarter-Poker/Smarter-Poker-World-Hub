@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { InvoiceCalculation, InvoiceStatusPill, MarkPaidControl } from './AccountingInvoiceCard';
-import { INVOICE_TONES, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
-    invoiceHeadline, invoiceStatusDisplay, invoiceViewerHeadline, invoiceSubline, weeklyInvoiceCalculation, isAwaitingConfirmation, rowsForClub, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
+import { INVOICE_TONES, balanceUpdatedLabel, canMarkInvoicePaid, clubDataHref, invoiceComparison, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
+    invoiceHeadline, invoiceStatusDisplay, invoiceViewerHeadline, invoiceSubline, weeklyInvoiceCalculation, isAwaitingConfirmation, rowsForClub, rowsForWorkspace, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
 import InvoiceReceiptDetails from './InvoiceReceiptDetails';
+import PaymentReport from './PaymentReport';
+import WeekComparison from './WeekComparison';
+import DocumentActions from './DocumentActions';
+import { invoiceDocument } from '../../lib/accountingDocument.mjs';
 import PartialInvoicePayment from './PartialInvoicePayment';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
@@ -20,7 +24,9 @@ function InvoiceRow({ row, theme: C, busy, onMarkPaid, onChanged, settled = fals
         </div>
         <div style={{ fontSize: 12, color: C.textSec, marginTop: 3, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{[row.title, invoiceSubline(row)].filter(Boolean).join(' · ')}</div>
         {calculation && <InvoiceCalculation lines={calculation} theme={C} />}
+        <WeekComparison lines={invoiceComparison(row)} theme={C} />
         {partial && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>Paid {formatInvoiceAmount(row.paid)} Of {formatInvoiceAmount(row.owed)}</div>}
+        {!settled && <PaymentReport key={row.id} row={row} request={receivablesRequest} onChanged={busy ? null : onChanged} />}
         <InvoiceReceiptDetails row={row} request={receivablesRequest} onChanged={busy ? null : onChanged} />
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8 }}>
             {invoiceStatusDisplay(row).label !== viewerHeadline && <InvoiceStatusPill row={row} />}
@@ -29,7 +35,11 @@ function InvoiceRow({ row, theme: C, busy, onMarkPaid, onChanged, settled = fals
                 <PartialInvoicePayment row={row} theme={C} disabled={busy} onChanged={onChanged} />
             </div> : !settled && isAwaitingConfirmation(row) ? <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: INVOICE_TONES.warning, textAlign: 'right' }}>{invoiceAwaitingLabel(row)}</span> : null}
         </div>
-        {invoiceQuestionHref(row.id) && <a href={invoiceQuestionHref(row.id)} style={{ display: 'inline-block', marginTop: 8, color: C.blue }}>Ask About This Invoice</a>}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 8, fontSize: 13 }}>
+            {invoiceQuestionHref(row.id) && <a href={invoiceQuestionHref(row.id)} style={{ color: C.blue }}>Ask About This Invoice</a>}
+            {clubDataHref(row.club_id, row.period_start, row.period_end) && <a data-invoice-action="club-data" href={clubDataHref(row.club_id, row.period_start, row.period_end)} style={{ color: C.blue }}>Players And Games</a>}
+            <DocumentActions theme={C} load={() => invoiceDocument(row)} />
+        </div>
     </li>;
 }
 
@@ -56,11 +66,12 @@ function Section({ title, total, rows, theme: C, busy, onMarkPaid, onChanged, bu
 // club's invoices show; onLoaded and onChanged let the folder keep the board
 // and Paid History in step with every load and every Mark As Paid.
 export default function OutstandingInvoices({ clubId, clubName = '', userId = null, theme: C, clubFilter = null, onClearFilter = null,
-    onLoaded = null, onChanged = null, refreshSignal = 0 }) {
+    onLoaded = null, onChanged = null, onRefresh = null, refreshSignal = 0 }) {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [refreshed, setRefreshed] = useState('');
     const [busy, setBusy] = useState(false);
     const generation = useRef(0);
     const pending = useRef(new Map());
@@ -71,15 +82,23 @@ export default function OutstandingInvoices({ clubId, clubName = '', userId = nu
         try {
             const { ok, data: result } = await receivablesRequest({ action: 'outstanding', clubId });
             if (!ok || !result?.success) throw new Error('Unavailable');
-            if (ticket === generation.current) { setData(result); if (onLoaded) onLoaded(result); }
+            if (ticket === generation.current) { setData(result); if (onLoaded) onLoaded(result); return true; }
         } catch {
             if (ticket === generation.current) setError('Invoices Could Not Be Loaded.');
         } finally {
             if (ticket === generation.current) setLoading(false);
         }
+        return false;
+    };
+    // Refresh always answers: Refreshing, then the time it finished or the
+    // error. It also reloads the inbox, which owns the red count on this tab.
+    const refresh = async () => {
+        setNotice(''); setRefreshed('');
+        if (onRefresh) onRefresh();
+        if (await load()) setRefreshed(balanceUpdatedLabel(new Date().toISOString()) || 'Updated');
     };
     useEffect(() => {
-        setData(null); setNotice(''); pending.current = new Map();
+        setData(null); setNotice(''); setRefreshed(''); pending.current = new Map();
         void load();
         return () => { generation.current++; };
     }, [clubId, userId]);
@@ -102,18 +121,20 @@ export default function OutstandingInvoices({ clubId, clubName = '', userId = nu
     };
     const name = data?.club?.name || clubName || 'This Club';
     const filterId = clubFilter?.id || null;
-    const owed = rowsForClub(Array.isArray(data?.owed_to_club) ? data.owed_to_club : [], filterId);
-    const owes = rowsForClub(Array.isArray(data?.club_owes) ? data.club_owes : [], filterId);
-    const paid = rowsForClub(Array.isArray(data?.recently_paid) ? data.recently_paid : [], filterId);
+    const isUnion = data?.club?.is_union === true;
+    const owed = rowsForWorkspace(rowsForClub(Array.isArray(data?.owed_to_club) ? data.owed_to_club : [], filterId), isUnion);
+    const owes = rowsForWorkspace(rowsForClub(Array.isArray(data?.club_owes) ? data.club_owes : [], filterId), isUnion);
+    const paid = rowsForWorkspace(rowsForClub(Array.isArray(data?.recently_paid) ? data.recently_paid : [], filterId), isUnion);
     const payees = [...new Set(owed.map(row => row.payee_name).filter(Boolean))];
     const owedName = data?.club?.is_union && payees.length === 1 ? payees[0] : name;
     const link = { background: 'transparent', border: 'none', color: C.blue, cursor: 'pointer', fontSize: 13, padding: 4 };
     return <section aria-label="Outstanding Invoices" data-outstanding-invoices="" style={{ padding: '12px 12px 16px', borderBottom: `1px solid ${C.border}`, color: C.text, maxWidth: '100%', boxSizing: 'border-box', overflowWrap: 'anywhere' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Outstanding Invoices</h2>
-            <button type="button" style={link} disabled={loading || busy} onClick={() => { setNotice(''); void load(); }}>Refresh</button>
+            <button type="button" style={link} disabled={loading || busy} onClick={() => void refresh()}>{loading && data ? 'Refreshing...' : 'Refresh'}</button>
         </div>
-        <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: C.textSec }}>Mark An Invoice Paid When The Payment Arrives Outside The App. This Records The Payment Only; No Chips Move.</p>
+        {refreshed && !error && <p role="status" data-invoices-refreshed="" style={{ margin: '2px 0 0', fontSize: 12, color: C.textSec, textAlign: 'right' }}>{refreshed}</p>}
+        <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: C.textSec }}>Only The Account That Issued An Invoice Can Mark It Paid. Marking It Paid Records The Payment Only; No Chips Move.</p>
         {filterId && <div data-outstanding-filter={filterId} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10, padding: '6px 10px', border: `1px solid ${C.border}`, borderRadius: 16, background: C.card, fontSize: 13 }}>
             <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Showing {clubFilter?.name || 'One Club'} Only</span>
             {onClearFilter && <button type="button" style={{ ...link, marginLeft: 'auto' }} onClick={onClearFilter}>Show All Clubs</button>}

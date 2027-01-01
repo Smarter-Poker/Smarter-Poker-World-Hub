@@ -48,6 +48,10 @@ export default async function handler(req, res) {
     let q = getSupabase()
       .from('poker_venues')
       .select('id, name, venue_type, city, state, address, phone, poker_tables, logo_url, source, data_quality')
+      // Published rows only, and never a Home Game group's Club Commander row: the group's own page decides who sees it.
+      .eq('is_active', true)
+      .eq('is_suppressed', false)
+      .is('home_group_id', null)
       .order('name', { ascending: true })
       .limit(parsedLimit);
 

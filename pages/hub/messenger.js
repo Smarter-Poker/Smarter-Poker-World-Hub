@@ -6,6 +6,7 @@
  */
 
 import Head from 'next/head';
+import { useAvatar } from '../../src/contexts/AvatarContext';
 import { invoiceQuestionHref } from '../../src/lib/invoiceDisplay.mjs';
 import { toggleMessageReaction } from '../../src/lib/messengerReactions.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -623,7 +624,9 @@ function MessengerPage() {
         return ids;
     };
     const deletionFlightsRef = useRef(new Set());
-    const [isVip, setIsVip] = useState(false); // VIP status for Jarvis daily limits
+    // Jarvis's daily limit applies only once the server has said "not VIP".
+    const { isVip, vipResolved } = useAvatar();
+    const jarvisLimited = vipResolved && !isVip;
     const { startCall: startAppCall } = useCall();
 
     // Hamburger Menu State
@@ -773,7 +776,23 @@ function MessengerPage() {
         window.addEventListener('resize', check);
         window.visualViewport?.addEventListener('resize', check);
         window.visualViewport?.addEventListener('scroll', check);
+        // iOS scrolls the whole page to clear the keyboard and can leave it there
+        // when the keyboard closes. This page is exactly one screen tall on a
+        // phone, so any scroll left over is that, and taps land beside the buttons.
+        let settling = null;
+        const settle = () => {
+            clearTimeout(settling);
+            settling = setTimeout(() => {
+                const typing = document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]');
+                if (!typing && window.innerWidth < 768 && window.scrollY > 0) window.scrollTo(0, 0);
+            }, 300);
+        };
+        document.addEventListener('focusout', settle);
+        document.addEventListener('visibilitychange', settle);
         return () => {
+            clearTimeout(settling);
+            document.removeEventListener('focusout', settle);
+            document.removeEventListener('visibilitychange', settle);
             window.removeEventListener('resize', check);
             window.visualViewport?.removeEventListener('resize', check);
             window.visualViewport?.removeEventListener('scroll', check);
@@ -971,7 +990,6 @@ function MessengerPage() {
                         is_vip: prof.is_vip
                     });
                     authIdentityRef.current = authUser.id;
-                    setIsVip(!!prof.is_vip);
 
                     // Process friends
                     const friendsResp = friendsResult.status === 'fulfilled' ? friendsResult.value : {};
@@ -1284,7 +1302,6 @@ function MessengerPage() {
                 forwardOperationRef.current = null;
                 sendLockRef.current = null;
                 setFriends([]);
-                setIsVip(false);
             }
             if (!authUser) {
                 setUser(null);
@@ -1305,7 +1322,6 @@ function MessengerPage() {
                         .select('id, username, avatar_url, is_vip').eq('id', nextId).maybeSingle();
                     if (cancelled || sequence !== profileSequence || authIdentityRef.current !== nextId) return;
                     setUser(previous => previous?.id === nextId ? { ...previous, ...(profile || {}) } : previous);
-                    setIsVip(!!profile?.is_vip);
                 } catch (error) {
                     if (!cancelled && sequence === profileSequence) console.warn('[Messenger] Profile refresh failed:', error?.message || error);
                 }
@@ -2402,10 +2418,10 @@ function MessengerPage() {
             const usageKey = `jarvis_daily_usage_${today}`;
             const currentUsage = parseInt(localStorage.getItem(usageKey) || '0', 10);
 
-            if (!isVip && currentUsage >= JARVIS_DAILY_LIMIT) {
+            if (jarvisLimited && currentUsage >= JARVIS_DAILY_LIMIT) {
                 const limitMsg = {
                     id: `jarvis-limit-${Date.now()}`,
-                    content: `⚡ You've used all ${JARVIS_DAILY_LIMIT} free Jarvis messages today. Upgrade to **VIP** for unlimited Jarvis AI access, advanced analytics, and more!\n\n👑 [Upgrade to VIP →](/hub/diamond-store)`,
+                    content: `⚡ You've used all ${JARVIS_DAILY_LIMIT} free Jarvis messages today. Upgrade to **VIP** for unlimited Jarvis AI access, advanced analytics, and more!\n\n👑 [Upgrade to VIP →](/hub/vip-membership/monthly)`,
                     created_at: new Date().toISOString(),
                     sender_id: 'jarvis',
                     profiles: { id: 'jarvis', username: 'jarvis', full_name: 'Jarvis', avatar_url: null },
@@ -2416,7 +2432,7 @@ function MessengerPage() {
             }
 
             // Increment daily usage for non-VIP
-            if (!isVip) {
+            if (jarvisLimited) {
                 localStorage.setItem(usageKey, String(currentUsage + 1));
             }
             const userMsg = {
@@ -3582,7 +3598,6 @@ function MessengerPage() {
                 jsonLd={MESSENGER_SCHEMA}
             />
             <Head>
-                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
                 <style dangerouslySetInnerHTML={{ __html: `
                     /* MOBILE-FIRST MESSENGER */
                     .messenger-page { 
@@ -3604,6 +3619,13 @@ function MessengerPage() {
                     
                     /* Mobile-specific messenger styles */
                     @media (max-width: 768px) {
+                        /* iOS zooms the page when a text box under 16px is focused. This
+                           page used to stop that with its own viewport, but changing the
+                           viewport while the installed app runs makes iOS measure the
+                           screen short: a gap opened under the bottom menu. */
+                        input, textarea, select, [contenteditable="true"] {
+                            font-size: 16px !important;
+                        }
                         .messenger-page {
                             height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 0px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
                             height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
@@ -3890,7 +3912,8 @@ function MessengerPage() {
                         </Link>
                     )}
 
-                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C} />}
+                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C}
+                        onInboxChanged={() => { loadConversationsRef.current?.(user.id, { invalidate: true }); refreshUnread?.(); }} />}
                     {/* Conversations List - Only show actual conversations with messages */}
                     <div hidden={['statements', 'notice-board'].includes(workspaceSelection.folder)}>
                         {depositInbox.filtered ? (

@@ -47,6 +47,7 @@ export default function VenuesTabPanel({
     onMapVenueClick,
     hasSearched,
     manual, requestGpsLocation,
+    areaPrompt = null,
 }) {
     // Defensive guard — venues may be null/undefined during initial load or after a crash
     const safeVenues = Array.isArray(venues) ? venues : [];
@@ -115,6 +116,8 @@ export default function VenuesTabPanel({
             </div>
         );
     }
+
+    if (areaPrompt && safeVenues.length === 0 && !venueLoading && !loading) return areaPrompt;
 
     if (safeVenues.length === 0 && !venueLoading && !loading) {
         return (

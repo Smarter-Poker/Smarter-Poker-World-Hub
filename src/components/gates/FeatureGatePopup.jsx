@@ -20,7 +20,7 @@ import useServerFeatureAccess, { GATE_STATUS } from '../../hooks/useServerFeatur
 import toast from '../../stores/toastStore';
 import { VipCta, VipDialog, VipGhost, VipIntroPrice, VipMonthlyCta, VipWallRows, vipKitStyles as kit } from '../vip/VipKit';
 import { vipWallGateRowIds } from '../../data/vipWall';
-import { PASS_HOURS, passLength, passLengthName } from '../../content/product/passes.mjs';
+import { PASSES_NOT_SOLD, PASS_HOURS, passLength, passLengthName } from '../../content/product/passes.mjs';
 import { eventBus, EventType } from '../../engine/EventBus';
 import {
     checkFeatureAccess,
@@ -182,7 +182,9 @@ const PRICE_UNAVAILABLE = 'Passes Are Not Available Right Now. Please Try Again.
 // FEATURE GATE POPUP COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════
 export default function FeatureGatePopup({ userId, featureKey, featureName, diamonds: initialDiamonds, passes: initialPasses = null, onClose, onAccessGranted, unverified = false, checking = false, onRetry }) {
-    const config = FEATURE_CONFIG[featureKey] || { label: featureName || 'Premium Feature' };
+    // The key still opens VIP card backs; the pass it was named after is not sold.
+    const notSold = PASSES_NOT_SOLD.includes(featureKey);
+    const config = (!notSold && FEATURE_CONFIG[featureKey]) || { label: featureName || 'Premium Feature' };
 
     const { isVip } = useVIP();
 
@@ -330,7 +332,7 @@ export default function FeatureGatePopup({ userId, featureKey, featureName, diam
     if (isVip) return null;
 
     // Some features open with VIP or the All-Access pass and have no pass of their own.
-    const noOwnPass = passes ? passes.feature === null : !FEATURE_CONFIG[featureKey];
+    const noOwnPass = notSold || (passes ? passes.feature === null : !FEATURE_CONFIG[featureKey]);
     const busy = isUnlocking || Boolean(unlockingAll) || Boolean(success);
 
     /* The server could not confirm access. This is neither a paywall nor a

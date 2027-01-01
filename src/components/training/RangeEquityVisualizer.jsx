@@ -15,7 +15,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
-import React, { useState, useMemo, useCallback, memo } from 'react';
+import React, { useState, useMemo, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { classifyMadeHand, classifyDraws, evaluateHand } from '../../engines/HandStrengthEngine';
 import { analyzeBoard } from '../../engines/BoardTextureEngine';

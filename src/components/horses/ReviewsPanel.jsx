@@ -9,9 +9,9 @@ import panelStyles from './legacyPanels.module.css';
 const styles = { ...pageStyles, ...panelStyles };
 
 const PAGE = 100;
-/** One Reviews tab: card room reviews, and reviews of our own products. */
+/** One Reviews tab: card room reviews, and reviews of our own products. It opens on ours: those wait for a decision, and the owner's notice links here. */
 export default function ReviewsPanel(props) {
-  const [kind, setKind] = useState('venue');
+  const [kind, setKind] = useState('product');
   return (
     <>
       <div className={styles.filterBar} role="group" aria-label="Which Reviews">

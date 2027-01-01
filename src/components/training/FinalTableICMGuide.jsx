@@ -4,7 +4,7 @@
  * Deep guide on ICM strategy at final tables. Covers pay jumps,
  * stack sizes, bubble factor, and optimal play adjustments.
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 
 const STACKS = [
   { seat: 1, name: 'Hero', chips: 50, position: 'CO' },

@@ -2557,6 +2557,30 @@
           "end_date": "2026-11-11",
           "buyin": 400,
           "total_guarantee": 1000000
+        },
+        {
+          "name": "PokerAtlas Tour DFW 2027 - Texas Card House Dallas",
+          "venue": "Texas Card House Dallas",
+          "location": "Dallas, TX",
+          "dates": "Jan 26 - Feb 8",
+          "start_date": "2027-01-26",
+          "end_date": "2027-02-08",
+          "venue_id": 1830,
+          "series_id": 5001451,
+          "events_count": 50,
+          "source_url": "https://www.pokeratlas.com/poker-tournament-series/pokeratlas-tour-dfw-2027-texas-card-house-dallas-2027"
+        },
+        {
+          "name": "PokerAtlas Tour DFW 2027 - TCH Social Las Colinas",
+          "venue": "TCH Social Las Colinas",
+          "location": "Irving, TX",
+          "dates": "Jan 27 - Feb 1",
+          "start_date": "2027-01-27",
+          "end_date": "2027-02-01",
+          "venue_id": 1921,
+          "series_id": 5001457,
+          "events_count": 4,
+          "source_url": "https://www.pokeratlas.com/poker-tournament-series/pokeratlas-tour-dfw-2027-tch-social-las-colinas-irving-2027"
         }
       ],
       "series_2026": []

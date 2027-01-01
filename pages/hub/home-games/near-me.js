@@ -1,6 +1,8 @@
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
 import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
-import { discoverPages } from '../../../src/lib/home-games/savedSearchMatch.mjs';
+import { discoverPages, coarsePoint } from '../../../src/lib/home-games/savedSearchMatch.mjs';
+import { readReturnedRequest } from '../../../src/lib/home-games/localInterest.mjs';
+import LookingForGame from '../../../src/components/home-games/LookingForGame';
 // ═══════════════════════════════════════════════════════════════════════
 //  HOME GAMES NEAR ME
 // ═══════════════════════════════════════════════════════════════════════
@@ -35,7 +37,6 @@ import Head from 'next/head';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
 import Link from 'next/link';
-import { handleCommanderLinkClick } from '../../../src/lib/commander/openClubCommander';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PokerNearMeConsole, {
   PokerNearMePanelShell,
@@ -167,7 +168,7 @@ export async function getServerSideProps({ res }) {
     const groupIds = pageResult.rows.map((p) => p.linked_entity_id).filter(Boolean);
     const groupResult = await fetchHomeGameGroupsInChunks(groupIds, (ids) => supabase
       .from('commander_home_groups')
-      .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+      .select('id, is_active, is_private, inactivity_hidden_sent_at')
       .in('id', ids));
     if (groupResult.error || !groupResult.complete) return failEmpty();
     const groupMap = Object.fromEntries(groupResult.rows.map((g) => [String(g.id), g]));
@@ -197,6 +198,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
   const [status, setStatus]   = useState('idle');   // idle | locating | searching | ready | error | denied
   const [error, setError]     = useState(null);
   const [coords, setCoords]   = useState(null);     // { lat, lng }
+  const [areaLabel, setAreaLabel] = useState('');   // 'Austin, TX' when a saved area named its city
   const [groups, setGroups]   = useState([]);
   const { user } = useAvatar();
   const night = useNightDirectory(groups, user?.id);
@@ -237,9 +239,11 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
     setError(null);
     try {
       const params = new URLSearchParams();
-      if (lat != null && lng != null) {
-        params.set('lat', String(lat));
-        params.set('lng', String(lng));
+      // Every caller's point is rounded here, so none can send a precise fix.
+      const point = coarsePoint({ lat, lng });
+      if (point) {
+        params.set('lat', String(point.lat));
+        params.set('lng', String(point.lng));
         params.set('radius_miles', String(radiusMiles || 50));
       }
       if (state) params.set('state', state);
@@ -283,6 +287,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
   const origin = useOriginPicker(coords, ({lat,lng,radius:chosen}) => {
     setRadius(chosen);
     setCoords({lat,lng});
+    setAreaLabel('');
     setMode('nearby');
     search({lat,lng,radiusMiles:chosen});
   }, radius);
@@ -296,9 +301,16 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
     setStatus('locating');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        setCoords({ lat, lng });
+        // Round before any state, discovery or storage, as /hub/home-games does.
+        const point = coarsePoint({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        if (!point) {
+          setStatus('denied');
+          setError('Could Not Get Your Location.');
+          return;
+        }
+        const { lat, lng } = point;
+        setCoords(point);
+        setAreaLabel('');
         setMode('nearby');
         try {
           localStorage.setItem('sp-user-gps', JSON.stringify({ lat, lng, time: Date.now() }));
@@ -336,7 +348,15 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       const storedArea = manualOnly() && manualArea();
       const initialRadius = storedArea?.radius || homeGameRadius(new URLSearchParams(window.location.search).get('radius'), savedDiscovery());
       setRadius(initialRadius);
-      const saved = storedArea ? JSON.stringify(storedArea) : !manualOnly() && typeof localStorage !== 'undefined' ? localStorage.getItem('sp-user-gps') : null;
+      // Back from sign in with a game request: run the city search it was for.
+      const returned = readReturnedRequest(window.location.search);
+      if (returned?.state) {
+        setMode('manual');
+        setManualState(returned.state);
+        setManualCity(returned.city);
+        search({ state: returned.state, city: returned.city || undefined });
+      }
+      const saved = returned?.state ? null : storedArea ? JSON.stringify(storedArea) : !manualOnly() && typeof localStorage !== 'undefined' ? localStorage.getItem('sp-user-gps') : null;
       if (saved) {
         const parsed = JSON.parse(saved);
         if (
@@ -348,9 +368,12 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
           && (Date.now() - parsed.time) >= 0
           && (storedArea || (Date.now() - parsed.time) < 86400000)
         ) {
-          setCoords({ lat: parsed.lat, lng: parsed.lng });
+          // Another page may have stored a precise fix under this key.
+          const point = coarsePoint(parsed);
+          setCoords(point);
+          setAreaLabel(typeof parsed.label === 'string' ? parsed.label : '');
           setMode('nearby');
-          search({ lat: parsed.lat, lng: parsed.lng, radiusMiles: initialRadius });
+          search({ ...point, radiusMiles: initialRadius });
         }
       }
     } catch { /* ignore */ }
@@ -401,6 +424,9 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
   const isNearbyMode = mode === 'nearby' && !!coords;
 
   const isLoading = status === 'locating' || status === 'searching';
+  const requestCard = isNearbyMode
+    ? <LookingForGame area={areaLabel} />
+    : <LookingForGame city={lastSearchRef.current?.city} state={lastSearchRef.current?.state} />;
 
   return (
     <div className={homeGameStyles.page}>
@@ -410,7 +436,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
           home-games BreadcrumbList nominates as the "Home Games" node. */}
       <SEOHead
         title="Home Games Near Me"
-        description="Find Local Poker Home Games Near You On Smarter.Poker: Public Cash Games And Tournaments By State And City With Host Schedules. Free To Browse And Host."
+        description="Find Local Poker Home Games Near You On Smarter.Poker: Public Cash Games And Tournaments By State And City With Host Schedules. Free To Browse."
         canonical="/hub/home-games/near-me"
         ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20Me&statLabel=NEAR%20ME&statValue=HOME%20GAMES"
         jsonLd={NEAR_ME_SCHEMA}
@@ -441,8 +467,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             <span>Home Games</span>
           </Link>
           <Link
-            href="https://commander.smarter.poker/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-            onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+            href="/hub/commander/home-games/create?from=poker_near_me"
             className={`${homeGameStyles.paintedAction} ${homeGameStyles.paintedActionPrimary} ${homeGameStyles.topbarAction}`}
           >
             Host A Game
@@ -651,13 +676,13 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                 {isNearbyMode ? 'Try Expanding Your Radius, Or Start A Game Yourself.' : 'Try A Different State Or City.'}
               </p>
               <Link
-                href="https://commander.smarter.poker/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                href="/hub/commander/home-games/create?from=poker_near_me"
                 className={`${homeGameStyles.paintedAction} ${homeGameStyles.paintedActionPrimary} ${homeGameStyles.emptyAction}`}
               >
                 Host A Home Game
               </Link>
             </div>
+            {requestCard}
           </PokerNearMePanelShell>
         )}
 
@@ -673,6 +698,20 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             </p>
 
             {night.controls}
+            {night.matches.length === 0 && !night.loading && !night.failed && (
+              <PokerNearMePanelShell bodyClassName={homeGameStyles.panelBody}>
+                <div className={homeGameStyles.centeredState}>
+                  <h2 className="pnc-label">No Games Match Your Filters</h2>
+                  <p className="pnc-copy pnc-copy--center">
+                    {groups.length} {groups.length === 1 ? 'Game Is' : 'Games Are'} Hidden By Your Game Night Filters.
+                  </p>
+                  <button type="button" onClick={night.reset} className={`${homeGameStyles.paintedAction} ${homeGameStyles.paintedActionPrimary} ${homeGameStyles.recoveryAction}`}>
+                    Clear Game Night Filters
+                  </button>
+                </div>
+                {requestCard}
+              </PokerNearMePanelShell>
+            )}
             <div className="grid sm:grid-cols-2 gap-4">
               {night.matches.map(game => {
                 const g = game.row;
@@ -827,7 +866,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             canonicalPath="/hub/home-games/near-me"
             title="Poker Home Games Near Me"
             slug="near-me"
-            summary="Discover Active Poker Home Games Near You On Smarter.Poker Free For Hosts And Players With Zero Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
+            summary="Discover Active Poker Home Games Near You On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring Leagues Can Use Club Commander Home Game Software Free For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
           />
         </div>
       </main>

@@ -80,7 +80,9 @@ export function homeGamePushActions(row) {
             choices = [['view','View Game'],['calendar','Add To Calendar']]; break;
         case 'changed': case 'location':
             return direct('details','View Details',base+'#lineup');
-        case 'friend': case 'started':
+        case 'started':
+            choices = [['here','I’m Here'],['view','View Lineup']]; break;
+        case 'friend':
             return direct('view','View Lineup',base+'#lineup');
         case 'table': case 'home_game_table':
             choices = [['seat','Join Table']]; break;

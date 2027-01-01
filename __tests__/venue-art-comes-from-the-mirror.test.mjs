@@ -70,7 +70,7 @@ test('every venue art reader prefers the mirror', () => {
     assert.doesNotMatch(UTILS.slice(UTILS.indexOf('function getVenueLogoUrl'), UTILS.indexOf('function getVenueLogoFallback')), /profile_photo_url|avatar_url|cover_photo_url/);
 
     const MAP = read('src/components/poker-near-me/mapPresentation.js');
-    assert.match(MAP, /safeImageUrl\(venue\?\.logo_url\)/, 'markers and popups build raw HTML, so they need it most');
+    assert.match(MAP, /roomLogo\(venue\?\.logo_url, width\)/, 'markers and popups build raw HTML, so they need it most');
 
     const SEARCH = read('src/components/poker-near-me/GlobalSearchOverlay.jsx');
     assert.match(SEARCH, /safeImageUrl\(item\.logo_url\)/);
@@ -84,5 +84,5 @@ test('every venue art reader prefers the mirror', () => {
     );
 
     const VENUE = read('pages/hub/venues/[id].js');
-    assert.match(VENUE, /src=\{getVenueLogoUrl\(venue\)\}/, 'and so must the detail hero');
+    assert.match(VENUE, /src=\{roomLogo\(getVenueLogoUrl\(venue\), 256\)\}/, 'and so must the detail hero');
 });

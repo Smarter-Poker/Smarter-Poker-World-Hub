@@ -15,6 +15,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { deliverCommittedMessagePushes } from '../../../src/lib/push/message-delivery';
+import { playersBlocked } from '../../../src/lib/home-games/playerBlocks.server.mjs';
 import { randomUUID } from 'node:crypto';
 
 let _supabase = null;
@@ -205,6 +206,13 @@ export default async function handler(req, res) {
             if (memberRow?.status === 'banned') {
                 return res.status(403).json({ success: false, error: 'You Cannot Message The Host Of This Group.' });
             }
+        }
+
+        // The conversation and message are written with the service key, so the
+        // block Messenger applies has to be asked for here. A lookup that fails
+        // throws: nothing is sent.
+        if (await playersBlocked(getSupabase(), userId, [host_id])) {
+            return res.status(403).json({ success: false, error: 'You Cannot Message The Host Of This Group.' });
         }
 
         // Sanitize the user-supplied message here. 2000 char cap mirrors the

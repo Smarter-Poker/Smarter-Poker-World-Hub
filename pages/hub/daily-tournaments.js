@@ -29,7 +29,7 @@ import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import PokerIdentityMark from '../../src/components/poker-near-me/PokerIdentityMark';
 import NextStartingEventBanner from '../../src/components/poker-near-me/NextStartingEventBanner';
 import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
-import TournamentValueBadges from '../../src/components/poker-near-me/TournamentValueBadges';
+import TournamentValueBadges, { TournamentReminderButton } from '../../src/components/poker-near-me/TournamentValueBadges';
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import TopPicksTonightCard from '../../src/components/poker-near-me/TopPicksTonightCard';
@@ -1563,6 +1563,81 @@ export default function DailyTournaments() {
                 </div>
 
                 {/* Main Layout */}
+                <section
+                    data-testid="tournaments-online-warmup-capture-bar"
+                    aria-label="Online Tournament Warmup Tables"
+                    style={{
+                        maxWidth: '1360px',
+                        width: '100%',
+                        margin: '12px auto 4px',
+                        padding: '0 16px',
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <div
+                        style={{
+                            background: 'linear-gradient(135deg, #09182c 0%, #0d2748 100%)',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            borderRadius: '12px',
+                            padding: '14px 18px',
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '12px',
+                        }}
+                    >
+                        <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#f8fafc' }}>
+                                {"Waiting On Tonight's Cardroom Clock? Play Online Warmup Tables Right Now"}
+                            </div>
+                            <div style={{ fontSize: '12.5px', color: '#bae6fd', marginTop: '2px' }}>
+                                Warm Up At Live Online Tables In Club Arena Or Unlock Local Daily Tournament &amp; Freeroll Alerts.
+                            </div>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                            <a
+                                href="/hub/club-arena/?warmup=1&utm_source=hub_daily_tournaments&utm_medium=warmup_bar&utm_campaign=online_player_warmup"
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    minHeight: '44px',
+                                    padding: '0 16px',
+                                    borderRadius: '9px',
+                                    background: '#1d4ed8',
+                                    border: '1px solid #38bdf8',
+                                    color: '#ffffff',
+                                    fontSize: '13px',
+                                    fontWeight: 800,
+                                    textDecoration: 'none',
+                                }}
+                            >
+                                Play Online Warmup Tables Now
+                            </a>
+                            <Link
+                                href="/start/play-online?utm_source=hub_daily_tournaments&utm_medium=warmup_bar&utm_campaign=daily_tournament_alerts"
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    minHeight: '44px',
+                                    padding: '0 14px',
+                                    borderRadius: '9px',
+                                    background: 'rgba(15, 23, 42, 0.85)',
+                                    border: '1px solid rgba(56, 189, 248, 0.42)',
+                                    color: '#7dd3fc',
+                                    fontSize: '13px',
+                                    fontWeight: 700,
+                                    textDecoration: 'none',
+                                }}
+                            >
+                                Daily Tournament &amp; Game Alerts
+                            </Link>
+                        </div>
+                    </div>
+                </section>
+
                 <div className="dt-layout">
                     
 
@@ -2860,6 +2935,7 @@ export default function DailyTournaments() {
                         padding-top: 12px;
                     }
                     .card-link {
+                        font-family: inherit;
                         flex: 1;
                         display: block;
                         text-align: center;
@@ -2999,6 +3075,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
 
             {/* ── FOOTER: Action buttons always at bottom ── */}
             <div className="card-actions">
+                <TournamentReminderButton key={t.id} tournament={t} className="card-link" />
                 {detailUrl && (
                     <Link href={detailUrl} legacyBehavior>
                         <a className="card-link venue-link">{isHomeGame ? 'View Home Game' : 'View Venue Page'}</a>

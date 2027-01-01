@@ -136,6 +136,16 @@ function publishedWindow(t) {
     return valid(mins) ? {mins, estimate:false} : null;
   }
   const rule = text.replace(/^(?:late )?reg(?:istration)?[: ]+/, '').trim();
+  // A published clock time ("Until 4:10 PM") is on the room's own clock. At or
+  // before the start it is the next day; more than 12 hours on is not a cut-off.
+  const start = parseTimeToMinutes(t.start_time);
+  const close = rule.match(/^(?:until |til |till |closes at |ends at )?(\d{1,2}:\d{2}\s*[ap]\.?m\.?)$/);
+  if (close) {
+    const at = parseTimeToMinutes(close[1]);
+    if (start == null || at == null) return null;
+    const mins = (at - start + 1440) % 1440;
+    return mins > 0 && mins <= 720 ? {mins, estimate:false} : null;
+  }
   const duration = rule.match(/^(?:(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h))?\s*(?:(\d+)\s*(?:minutes?|mins?|m))?$/);
   if (duration && rule) {
     const mins = Number(duration[1] || 0) * 60 + Number(duration[2] || 0);
@@ -200,6 +210,25 @@ export function describeLateRegWindow(t, timeZone, now = new Date(), { allowUnda
       minutesRemaining:remaining, estimated:registration.estimate, closesAt:new Date(start + registration.mins * MINUTE).toISOString()};
   }
   return inactive(date === today ? 'started' : 'scheduled');
+}
+
+/**
+ * When a reminder for one dated tournament is sent: 30 minutes before a
+ * published clock cut-off, otherwise 60 minutes before the start. The database
+ * sender applies the same rule (smarter_private.pnm_tournament_reminder_due).
+ * Null when the event has no exact date, time or room clock, or it is too late.
+ */
+export function tournamentReminderPlan(t, timeZone, now = new Date()) {
+  const zone = t?.timezone || t?.venue_timezone || timeZone;
+  const minutes = parseTimeToMinutes(t?.start_time);
+  const date = Date.parse(String(t?.event_date || '').slice(0, 10) + 'T00:00:00Z');
+  if (!zone || minutes == null || !(date > 0)) return null;
+  const start = tournamentStartInstant(zone, date + minutes * MINUTE);
+  if (!Number.isFinite(start)) return null;
+  const clock = /\d:\d{2}\s*[ap]\.?m/i.test(String(t.late_registration || '')) ? publishedWindow(t) : null;
+  const closes = clock ? start + clock.mins * MINUTE : null;
+  const due = closes ? closes - 30 * MINUTE : start - 60 * MINUTE;
+  return due > now.getTime() ? { due, start, closes } : null;
 }
 
 /**

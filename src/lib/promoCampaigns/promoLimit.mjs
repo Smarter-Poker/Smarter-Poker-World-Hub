@@ -26,6 +26,10 @@ import { ensureSmsStopFooter, inSendHours, promoRefusal } from './sendRules.mjs'
  *        the one a day: chips arrived, or something they have is about to end.
  *        A text is the exception: it is recorded, because two a month is every text
  * owner  the owner's own announcement: as news, and it takes the player's day
+ * timed  the owner set the minute (2026-12-31): the player's choices, but not the
+ *        hour, because they joined 20 minutes ago. Never held for the one a day,
+ *        and takes the player's day, so nothing else follows it that day. Only a
+ *        real choice stops it, never the switch's default (sendRules.mjs).
  * free   none of these: a receipt for what the player just did, or something
  *        they asked for by name. No code or password ever comes through here.
  */
@@ -49,6 +53,10 @@ export const MESSAGE_RULES = Object.freeze([
     [/^push:academy_reminder$/, 'free'],
     [/^kings-club-invite-25(?:-rem72)?:/, 'promo', 'club_invite'],
     [/^step2-recovery:/, 'promo', 'finish_signup'],
+    // The $1 VIP offer 20 minutes after joining KINGS CLUB (vipSignupNudge.mjs).
+    [/^vip-signup-20m:/, 'timed', 'vip_signup_20m'],
+    // What a Facebook signup must verify before the free 25 chips (verifyForChips.mjs).
+    [/^verify-for-chips:/, 'timed', 'verify_for_chips'],
     [/^join-club:/, 'promo', 'join_club'],
     [/^page-setup:/, 'promo', 'page_setup'],
     [/^referral-verification:/, 'free'],
@@ -97,11 +105,11 @@ export function createPromoLimit(sb, { sendEmail, sendSms, notify, now = () => n
         if (rule.kind === 'free') return send(player);
 
         const at = now();
-        if (!inSendHours(null, at)) return hold(NIGHT);
+        if (rule.kind !== 'timed' && !inSendHours(null, at)) return hold(NIGHT);
         let refusal;
         try {
             if (!player) throw new Error('the message names no player');
-            refusal = await promoRefusal(sb, { channel, userId: player, email, phone, now: at });
+            refusal = await promoRefusal(sb, { channel, userId: player, email, phone, now: at, onlyRealChoices: rule.kind === 'timed' });
         } catch (e) {
             // Nobody is messaged on a guess, not even with an announcement.
             fail(`${rule.stage} ${channel}: ${String(e?.message || e).slice(0, 160)}`);
@@ -146,6 +154,6 @@ export function createPromoLimit(sb, { sendEmail, sendSms, notify, now = () => n
         sendSms: (body, { messageKey, userId, ...to } = {}) => through(messageKey, 'sms', { userId, phone: to.to }, () => sendSms(isPromo(messageKey) ? ensureSmsStopFooter(body) : body, to)),
         notify: (client, { messageKey, ...args }) => through(messageKey || `push:${args.type}`, 'push', { userId: args.userId }, () => notify(client, args)),
         /** For a sender that writes its own bell row: `send` runs only when allowed and answers { ok }. */
-        push: (messageKey, userId, send) => through(messageKey, 'push', { userId }, send),
+        push: (messageKey, userId, send, { email } = {}) => through(messageKey, 'push', { userId, email }, send),
     };
 }

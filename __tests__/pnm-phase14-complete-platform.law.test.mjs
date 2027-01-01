@@ -7,12 +7,14 @@ import { buildSeriesIcs, buildGoogleCalendarUrl, buildSingleEventIcs } from '../
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('Phase 14 Law 1: tournament-schedule-daemon invokes live run_enrichment_pass(dry_run=False), paginates enrichment up to 2000, uses ordered pagination, and checks up to 25 details per venue', () => {
+test('Phase 14 Law 1: tournament-schedule-daemon invokes live run_enrichment_pass(dry_run=False), reads every saved event page in order, and uses ordered pagination', () => {
   const src = read('scripts/tournament-schedule-daemon.py');
   assert.match(src, /run_enrichment_pass\(dry_run=False\)/, 'post-cycle enrichment must run LIVE (dry_run=False), never passing session_mgr as dry_run');
   assert.doesNotMatch(src, /run_enrichment_pass\(session_mgr\)/, 'must not pass truthy session_mgr into dry_run parameter');
-  assert.match(src, /MAX_ENRICH_COHORT\s*=\s*2000\b/, 'enrichment Step 1 must paginate up to 2000 rows');
-  assert.match(src, /unique_details\[:25\]/, 'enrichment Step 4 must inspect up to 25 detail links per venue');
+  // The first version matched a page to a row by name and saved nothing for a month.
+  assert.match(src, /rec\["best_scrape_url"\] = urllib\.parse\.urljoin\("https:\/\/www\.pokeratlas\.com", href\)/, 'each calendar row keeps its own event link');
+  assert.match(src, /&order=id\.asc&limit=1000&offset=\{offset\}/, 'the late registration pass reads every page of saved events in order');
+  assert.match(src, /if read >= 20 and matched == 0:/, 'a pass that recognises nothing is reported as a failure');
   assert.match(src, /is_active=eq\.true&order=id\.asc&limit=1000&offset=/, 'load_missing_venues must use deterministic order=id.asc pagination');
 });
 

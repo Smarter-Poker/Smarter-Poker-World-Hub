@@ -7,9 +7,9 @@ const radians = degrees => degrees * Math.PI / 180;
 
 export function portalDeck(width, height) {
     const d = PORTAL_PERSPECTIVE;
-    const card = Math.max(1, Math.min(320, width * 0.48, (height - 16) / 1.5));
-    const inner = card / 2 + 4;
-    const limit = width / 2 - 6;
+    const card = Math.max(1, Math.min(320, width * 0.55, (height - 8) / 1.5));
+    const inner = card / 2 + 3;
+    const limit = width / 2 - 3;
     // Where a neighbour of this half width and turn sits when its near edge
     // touches the centre card, and where its far edge then lands on screen.
     const place = (half, angle) => {
@@ -21,7 +21,7 @@ export function portalDeck(width, height) {
     let scale = 0.8;
     let angle = radians(35);
     const fits = () => place(card * scale / 2, angle).outer <= limit;
-    while (!fits() && angle < radians(60)) angle += radians(1);
+    while (!fits() && angle < radians(56)) angle += radians(1);
     while (!fits() && scale > 0.3) scale -= 0.02;
     return { card, scale, angle, x: place(card * scale / 2, angle).x };
 }

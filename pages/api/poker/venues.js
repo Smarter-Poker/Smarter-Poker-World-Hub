@@ -43,12 +43,13 @@ import { isVenueWithinPokerMapBounds, parsePokerMapBounds } from '../../../src/l
 import { applyVenueIntegrity } from '../../../src/lib/poker-near-me/venueIntegrityServer';
 import { fetchVenueDirectoryResilient, loadListedContactReference } from '../../../src/lib/poker-near-me/venueDirectoryServer';
 import { applyListedRoomFilter, applyPublicVenueFilter, isPublicVenueRecord, NON_ROOM_VENUE_TYPES } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { findRetiredRoom } from '../../../src/lib/poker-near-me/retiredRoom.mjs';
 import { PUBLIC_VENUE_SELECT, projectPublicVenueRow } from '../../../src/lib/poker-near-me/publicVenueFields.mjs';
 import { withholdBorrowedContacts } from '../../../src/lib/poker-near-me/sharedContactGuard.mjs';
 import { clubTournamentCountFilter } from '../../../src/lib/poker-near-me/clubTournamentCounts.mjs';
 import { venueCacheControl } from '../../../src/lib/poker-near-me/venueApiCache.mjs';
 import { listedRoomTotal, matchesScheduleDay, uniqueScheduleEntries } from '../../../src/lib/poker-near-me/venueListing.mjs';
-import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { fetchLiveSummariesForVenues } from '../../../src/lib/social/clubLiveSnapshot.mjs';
 import { resolvePokerSearchQuery } from '../../../src/lib/poker-near-me/searchIntelligence.mjs';
@@ -106,10 +107,7 @@ let _venueByIdMap = null;
 //  /api/poker/daily-tournaments.js).
 //
 //  APPLIES THE PHASE 18 AUTO-HIDE FILTER
-//    Public + is_active + NOT stale (45 days):
-//      last_activity_at      >= NOW() - 45 days     OR
-//      created_at            >= NOW() - 45 days     OR   (new-group grace)
-//      visibility_override_until > NOW()                  (host override)
+//    Public + is_active + not hidden for inactivity (isGroupPubliclyVisible)
 //
 //  Home groups are returned under a TOP-LEVEL `home_groups` key on the
 //  response envelope, separate from `data`. Two reasons:
@@ -125,8 +123,6 @@ let _venueByIdMap = null;
 //  iterate both arrays and distinguish by type.
 // ══════════════════════════════════════════════════════════════════════
 
-const HOME_GROUP_INACTIVITY_DAYS = 45;
-
 async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, effectiveType }) {
     // When the caller specifically filters to a non-home-game venue type
     // (e.g. ?type=casino), we skip the home-group fetch entirely.
@@ -135,11 +131,6 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
     }
 
     const sb = getSupabase();
-
-    const inactivityCutoffIso = new Date(
-        Date.now() - HOME_GROUP_INACTIVITY_DAYS * 24 * 60 * 60 * 1000
-    ).toISOString();
-    const nowIso = new Date().toISOString();
 
     let q = sb
         .from('commander_home_groups')
@@ -161,23 +152,15 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             typical_day,
             typical_time, timezone,
             member_count,
-            games_hosted,
             profile_photo_url,
             cover_photo_url,
             created_at,
             last_activity_at,
-            visibility_override_until,
             settings
         `)
         .eq('is_active', true)
-        .eq('is_private', false);
-
-    // Phase 18 — 45-day auto-hide filter (OR clause)
-    q = q.or(
-        `last_activity_at.gte.${inactivityCutoffIso},` +
-        `created_at.gte.${inactivityCutoffIso},` +
-        `visibility_override_until.gt.${nowIso}`
-    );
+        .eq('is_private', false)
+        .is('inactivity_hidden_sent_at', null);
 
     // Filter: state
     if (state) {
@@ -349,7 +332,6 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             typical_day: g.typical_day,
             typical_time: g.typical_time,
             member_count: g.member_count,
-            games_hosted: g.games_hosted,
             follower_count: g.follower_count ?? 0,
             slug: g.slug,
             social_page_id: g.social_page_id,
@@ -745,8 +727,8 @@ export default async function handler(req, res) {
                       id, name, description, tagline, city, state, latitude, longitude,
                       profile_photo_url, cover_photo_url, default_game_type, default_stakes,
                       typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time,
-                      member_count, games_hosted, is_active, is_private, settings, timezone,
-                      created_at, last_activity_at, visibility_override_until
+                      member_count, is_active, is_private, settings, timezone,
+                      created_at, inactivity_hidden_sent_at
                   `).eq('id', id).eq('is_active', true).eq('is_private', false).maybeSingle();
                   if (homeGroupError) {
                       res.setHeader('Cache-Control', 'no-store');
@@ -808,7 +790,6 @@ export default async function handler(req, res) {
                           typical_day: homeGroup.typical_day,
                           typical_time: homeGroup.typical_time,
                           member_count: homeGroup.member_count,
-                          games_hosted: homeGroup.games_hosted,
                           follower_count: page?.follower_count || 0,
                           slug: page?.slug || null,
                           social_page_slug: page?.slug || null,
@@ -897,6 +878,22 @@ export default async function handler(req, res) {
                               .limit(1);
                           if (!dbSlugErr && Array.isArray(dbSlugRows) && dbSlugRows.length > 0) {
                               slugMatch = dbSlugRows[0];
+                          } else if (!dbSlugErr) {
+                              // This address may belong to a retired room. Say so, or
+                              // open the room it was folded into. Never guess: the
+                              // passes below sent the closed Legends Poker Room in
+                              // Houston to Legends Casino in Washington (2026-12-30).
+                              const retired = await findRetiredRoom(sb, cleanSlugTokens);
+                              if (retired?.keptAs) {
+                                  const { data: kept } = await applyPublicVenueFilter(
+                                      sb.from('poker_venues').select(SINGLE_SLUG_SELECT)
+                                  ).eq('id', retired.keptAs).limit(1);
+                                  slugMatch = kept?.[0] || null;
+                              }
+                              if (retired && !slugMatch) {
+                                  res.setHeader('Cache-Control', 'private, no-store');
+                                  return res.status(410).json({ success: false, error: { code: 'GONE', message: 'This room is no longer listed' } });
+                              }
                           }
                       }
                   } catch (slugDbErr) {
@@ -1766,6 +1763,8 @@ export default async function handler(req, res) {
               if (scheduleLastScrapedAt) venue.schedule_last_scraped_at = scheduleLastScrapedAt;
               venue.schedule_freshness = describeVenueScheduleFreshness(venue, freshnessRows);
               delete venue.schedule_last_scraped_at;
+              venue.usual_tournaments = venue.schedule_read_error ? []
+                  : await readUsualWeeklyTournaments(getSupabase(), { ...venue, id: numericVenueId }, freshnessRows.length).catch(() => []);
 
               // === VENUE NEWS from Supabase ===
               try {

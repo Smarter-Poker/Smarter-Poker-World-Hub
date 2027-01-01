@@ -1,7 +1,21 @@
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sourceInput, isId, refreshSource } from '../../../src/lib/home-games/importServer.mjs';
+import {
+  expiredListings,
+  isId,
+  refreshSource,
+  renewListing,
+  sourceFailure,
+  sourceInput,
+} from '../../../src/lib/home-games/importServer.mjs';
+import { allAcknowledged, findDuplicates } from '../../../src/lib/home-games/importDuplicates.mjs';
+import {
+  discoveryCoverage,
+  searchHistory,
+  sourceHealth,
+} from '../../../src/lib/home-games/discoveryCoverage.mjs';
+import { closeSuggestion, openSuggestions } from '../../../src/lib/home-games/gameSuggestion.mjs';
 
 import { searchMetro, searchStatus } from '../../../src/lib/home-games/metroSearchServer.mjs';
 
@@ -27,12 +41,18 @@ async function handler(req, res) {
       const page = Number(req.query.page || 0);
       if (!Number.isSafeInteger(page) || page < 0 || page > 10000) return fail(400, 'Invalid Page');
       const start = page * 30;
-      const [sources, listings, requests, metrics] = await Promise.all([
+      if (req.query.view === 'coverage') {
+        return res.status(200).json({ success: true, coverage: await discoveryCoverage(db) });
+      }
+      const [sources, listings, requests, metrics, expired, suggestions] = await Promise.all([
         read(
           db
             .from('pnm_game_sources')
             .select('*')
-            .order('created_at', { ascending: false })
+            .order('enabled', { ascending: false })
+            .order('failed', { ascending: false })
+            .order('last_run', { ascending: true, nullsFirst: true })
+            .order('id')
             .range(start, start + 29)
         ),
         read(
@@ -54,15 +74,36 @@ async function handler(req, res) {
             .range(start, start + 29)
         ),
         read(db.rpc('pnm_game_metrics')),
+        expiredListings(db, start),
+        // Support tickets are another system. Its outage must not hide feeds.
+        openSuggestions(db, start).catch(() => null),
       ]);
-      return res.status(200).json({ success: true, sources, listings, requests, metrics });
+      const review = listings.filter((row) => row.status === 'review');
+      const matches = await findDuplicates(db, review).catch(() => null);
+      return res.status(200).json({
+        success: true,
+        sources: sources
+          .map((row) => ({ ...row, health: sourceHealth(row) }))
+          .sort((a, b) => a.health.rank - b.health.rank),
+        listings: listings.map((row) =>
+          row.status === 'review' ? { ...row, duplicates: matches?.get(row.id) || null } : row
+        ),
+        requests,
+        metrics,
+        expired,
+        suggestions,
+      });
     }
     if (req.method !== 'POST') return fail(405, 'Method Not Allowed');
     const actor = req.adminSecondFactor?.userId;
     if (!isId(actor)) return fail(403, 'Admin Required');
     const { action, id, group } = req.body || {};
     if (action === 'searchStatus') {
-      return res.status(200).json({ success: true, ...(await searchStatus(db)) });
+      return res.status(200).json({
+        success: true,
+        ...(await searchStatus(db)),
+        history: await searchHistory(db).catch(() => null),
+      });
     }
     if (action === 'searchMetro') {
       const search = await searchMetro(db, actor, req.body);
@@ -88,12 +129,30 @@ async function handler(req, res) {
       await one(
         db
           .from('pnm_game_sources')
-          .update({ enabled: action === 'enable' })
+          .update(action === 'enable' ? { enabled: true } : { enabled: false, failed: false })
           .eq('id', id)
           .select('id')
           .maybeSingle()
       );
+    } else if (action === 'renew') {
+      if (!(await renewListing(db, id)))
+        return fail(409, 'Only An Expired Listing That Has Not Been Suppressed, Claimed Or Finished Can Be Renewed.');
+    } else if (action === 'closeSuggestion') {
+      if (!(await closeSuggestion(db, id))) return fail(409, 'This Suggestion Is Already Closed.');
     } else if (['publish', 'remove'].includes(action)) {
+      if (action === 'publish') {
+        const listing = await read(
+          db.from('pnm_game_imports').select('id,city,state,game_type,stakes').eq('id', id).maybeSingle()
+        );
+        if (!listing) return fail(404, 'Listing Unavailable');
+        const duplicates = (await findDuplicates(db, [listing])).get(id);
+        if (!allAcknowledged(duplicates, req.body.acknowledged))
+          return res.status(409).json({
+            success: false,
+            error: 'This May Already Be A Hosted Game. Check Each Match, Then Publish Again.',
+            duplicates,
+          });
+      }
       let update = db
         .from('pnm_game_imports')
         .update({
@@ -120,9 +179,10 @@ async function handler(req, res) {
     return res.status(200).json({ success: true });
   } catch (error) {
     console.warn('[game-discovery]', error?.code || 'Unavailable');
+    const reason = sourceFailure(error);
     return fail(
       409,
-      'Operation Unconfirmed. Refresh And Check Source, Ownership Or Current Status.'
+      reason || 'Operation Unconfirmed. Refresh And Check Source, Ownership Or Current Status.'
     );
   }
 }

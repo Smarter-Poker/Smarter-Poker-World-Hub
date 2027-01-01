@@ -34,7 +34,7 @@ function database(tables) {
     gte(key, v) { if (key === 'scheduled_date') this.filters.push((r) => r[key] >= v); return this; }
     or(v) { asked.push([this.table, 'or', v]); return this; }
     ilike(key, v) { asked.push([this.table, key, v]); return this; }
-    lte() { return this; } not() { return this; } order() { return this; }
+    lte() { return this; } not() { return this; } is() { return this; } order() { return this; }
     range(start, end) { this.start = start; this.end = end; return this; }
     maybeSingle() { this.one = true; return this; }
     then(resolve, reject) {
@@ -47,7 +47,7 @@ function database(tables) {
   return { asked, from: (table) => new Query(table), rpc: async () => ({ data: {}, error: null }) };
 }
 const group = (over = {}) => ({ id: 'g1', name: 'Friday Game', is_active: true, is_private: false, timezone: CHICAGO, state: 'IL', city: 'Joliet',
-  default_game_type: 'nlh', default_stakes: '1/2', created_at: new Date().toISOString(), last_activity_at: new Date().toISOString(), member_count: 4, ...over });
+  default_game_type: 'nlh', default_stakes: '1/2', created_at: new Date().toISOString(), last_activity_at: new Date().toISOString(), member_count: 4, inactivity_hidden_sent_at: null, ...over });
 const pages = [{ id: 'p1', linked_entity_type: 'home_group', linked_entity_id: 'g1', page_type: 'home_game', slug: 'friday-game', name: 'Friday Game',
   is_public: true, location_city: 'Joliet', location_state: 'IL' }];
 // A room-clock date and time some hours from now.
@@ -159,9 +159,9 @@ test('a group exports its own next game, and nothing is invented when there is n
   assert.equal((await ask([])).code, 404);
   assert.equal((await ask([game('over', null, room(-3)), game('off', null, { ...next, status: 'cancelled' })])).code, 404);
   assert.equal((await ask([game('next', null, next)], { is_private: true })).code, 404);
-  const inactive = { created_at: '2000-01-01', last_activity_at: '2001-01-01' };
-  assert.equal((await ask([game('next', null, next)], inactive)).code, 404);
-  assert.equal((await ask([game('next', null, next)], { ...inactive, visibility_override_until: '2099-01-01' })).code, 200);
+  const quiet = { created_at: '2000-01-01', last_activity_at: '2001-01-01' };
+  assert.equal((await ask([game('next', null, next)], quiet)).code, 200, 'quiet is not hidden');
+  assert.equal((await ask([game('next', null, next)], { ...quiet, inactivity_hidden_sent_at: '2026-12-01' })).code, 404);
   assert.equal((await ask({ error: new Error('down') })).code, 500, 'a failed read is not "no game"');
 });
 

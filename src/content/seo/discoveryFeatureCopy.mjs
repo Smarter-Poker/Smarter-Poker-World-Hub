@@ -58,7 +58,7 @@ export const HOME_GAMES_FAQS = [
   {
     question: 'How Do I Host A Home Poker Game?',
     answer:
-      'Create A Free Listing, Publish The Stakes, Schedule And House Rules, Then Review Seat Requests. Hosts Get A Roster, A Waitlist, A Tournament Clock And Blind Structures. Hosting In The Home Games Directory Is Free.',
+      'Create A Listing, Publish The Stakes, Schedule And House Rules, Then Review Seat Requests. Hosts Get A Roster, A Waitlist, A Tournament Clock And Blind Structures. Listing And Hosting A Game Are Free.',
   },
   {
     question: 'How Do I Find Safe Home Poker Games Near Me?',
@@ -68,7 +68,7 @@ export const HOME_GAMES_FAQS = [
   {
     question: 'Is There Any Fee To List Or Join A Home Game?',
     answer:
-      'No. Listing, Hosting And Joining Are Free. Smarter.Poker Takes No Rake And Handles No Money. No Buy-In Necessary.',
+      'Listing, Hosting And Joining Are Free. Smarter.Poker Takes No Rake And Handles No Money. No Buy-In Necessary.',
   },
   {
     question: 'Can Hosts Manage Waitlists And Blind Clocks On Smarter.Poker?',
@@ -76,9 +76,9 @@ export const HOME_GAMES_FAQS = [
       'Yes. Hosts Get A Roster, Seat Requests, A Waitlist, A Tournament Clock And Blind Structures. Players Get App Notifications.',
   },
   {
-    question: 'When Does A Host Need Club Commander Instead Of A Free Listing?',
+    question: 'What Does The Home Game Plan Include?',
     answer:
-      'A Free Home Games Listing Covers Discovery, Seat Requests And A Clock. Club Commander Is The Paid Room Software For Recurring Clubs That Need Waitlists, TV Displays And Text Alerts Across More Tables.',
+      'A Home Games Listing, Seat Requests, A Waitlist And A Clock For Up To Five Tables, Free. The Charity And Club Plans Add TV Displays And More Tables.',
   },
 ];
 
@@ -96,12 +96,12 @@ export const CLUB_COMMANDER_FAQS = [
   {
     question: 'How Much Does Club Commander Cost?',
     answer:
-      'Club Commander Is A Monthly Plan: Home Game $49, Charity $199, Club $299. The First Month Of Any Plan Is $1. Players Use It Free.',
+      'Club Commander Is Free For Home Games. Rooms Pay Monthly: Charity $199, Club $299. The First Month Is $1. Players Use It Free.',
   },
   {
     question: 'Can I Use Club Commander For A Home Game Or Private Club?',
     answer:
-      'Yes. The Home Game Plan Covers Up To Five Tables For $49 A Month, With The First Month At $1. If You Only Need A Listing, Seat Requests And A Clock, Hosting In The Home Games Directory Is Free.',
+      'Yes. Home Games Of Up To Five Tables Are Free, Listing In The Home Games Directory Included.',
   },
   {
     question: 'Do I Need Special Hardware To Display Waitlists On A TV?',

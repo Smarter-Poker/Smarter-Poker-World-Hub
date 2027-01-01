@@ -24,7 +24,9 @@ test('Phase 33: embeds preserve high_hand_ticker/high_hands, live clock badges, 
 test('Phase 33: home-games page exposes Cash vs Tournament format filter with URL sync', () => {
   const homeGamesPage = read('pages/hub/home-games.js');
   assert.match(homeGamesPage, /id="home-games-format"/);
-  assert.match(homeGamesPage, /'format'/);
+  // 2026-12-30: the address is written and read by one codec, so every filter survives a reload and sign-in.
+  assert.match(homeGamesPage, /const nextQuery = directoryQuery\(\{ filters, /);
+  assert.match(read('src/lib/home-games/searchFilters.mjs'), /put\('format', filters\.format, 'all'\)/);
   // 2026-12-22: the format filter is the shared directory filter, so a saved
   // search alert matches exactly what this list shows.
   assert.match(homeGamesPage, /directoryFilter\(night\.matches\.map\(game => game\.row\),\s*\{ filters, search: searchQuery \}, userLocation\)/);

@@ -130,6 +130,48 @@ export function addPokerMapLayers(layer, markers) {
   validMarkers.forEach((marker) => layer.addLayer(marker));
 }
 
+// A finger pans only the full screen map, so on touch the small one is a preview.
+export function isTouchMap() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+}
+
+/**
+ * On a touch screen a small map inside a page must not swallow the finger that is
+ * scrolling the page, so it only pans once it fills the screen. The frame publishes
+ * both facts as attributes; this follows them for every Poker Near Me map.
+ */
+export function followMapFrame(map, container) {
+  const frame = container?.closest?.('[data-map-tap-opens="true"]');
+  if (!frame || !map?.dragging || typeof window === 'undefined') return () => {};
+  if (!isTouchMap()) return () => {};
+  const follow = () => {
+    if (frame.getAttribute('data-map-fullscreen') === 'true') map.dragging.enable();
+    else map.dragging.disable();
+  };
+  follow();
+  const observer = new window.MutationObserver(follow);
+  observer.observe(frame, { attributes: true, attributeFilter: ['data-map-fullscreen'] });
+  return () => observer.disconnect();
+}
+
+/**
+ * A map that has just filled the screen shows every room it has, not the small
+ * map's crop. If a room's card is open that room is centred with its area, and a camera
+ * the player already moved is left alone.
+ */
+export function settleFullScreenMap(map, points, { moved = false } = {}) {
+  if (!map) return 'none';
+  map.invalidateSize({ pan: false });
+  const card = map._popup;
+  if (card && map.hasLayer(card)) {
+    map.setView(card.getLatLng(), Math.max(map.getZoom(), 11), { animate: false });
+    return 'card';
+  }
+  if (moved || !points?.length) return 'kept';
+  map.fitBounds(points, { padding: [44, 44], maxZoom: 12, animate: false });
+  return 'rooms';
+}
+
 export function createPokerMapSession({
   L,
   container,
@@ -192,6 +234,7 @@ export function createPokerMapSession({
       }))
     : null;
   publishTiles();
+  const unfollowFrame = followMapFrame(map, container);
   tiles.addTo(map);
   referenceTiles?.addTo(map);
   const brandCredit = attribution
@@ -218,6 +261,7 @@ export function createPokerMapSession({
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      unfollowFrame();
       for (const entry of tileObservers) for (const [event, handler] of Object.entries(entry.handlers)) entry.layer.off(event, handler);
       // Leaflet has no public API for cancelling its 250ms zoom-transition
       // fallback. A map can therefore unmount between fitBounds() starting and

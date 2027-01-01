@@ -14,10 +14,14 @@
  */
 
 import ImportedHomeGames from '../../home-games/ImportedHomeGames';
+import LookingForGame from '../../home-games/LookingForGame';
+import { coarsePoint } from '../../../lib/home-games/savedSearchMatch.mjs';
+import { readReturnedRequest } from '../../../lib/home-games/localInterest.mjs';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import VenueCard from '../VenueCard';
 import { listingFields, useNightDirectory, NightBadges } from '../../home-games/NightDirectory';
+import { viewerHeaders } from '../../../lib/home-games/viewerHeaders.mjs';
 import { cachedFetch } from './PnmApiCache';
 import { homeGameUrl } from '../../../lib/home-games/urls';
 import { daysBetweenIsoDates, isoDateInTimeZone, viewerTodayIso } from '../../../lib/poker-near-me/pnmToday.mjs';
@@ -143,7 +147,6 @@ function adaptHomeGameToVenueShape(g) {
     host_avatar_url: host?.avatar_url || null,
     host_id: host?.id || null,
     member_count: g.member_count || 0,
-    games_hosted: g.games_hosted || 0,
     ...listingFields(g),
     has_tournaments: nextGameTournaments.length > 0,
     daily_tournaments: nextGameTournaments,
@@ -175,6 +178,9 @@ export default function PodHomeGames({
   // amenity and style choices added (see serverListingIds in NightDirectory).
   const [discoverQuery, setDiscoverQuery] = useState(null);
   useEffect(() => () => { requestRef.current = null; }, []);
+  // Back from sign in with a game request: the search is gone, the card is not.
+  const [returned] = useState(() => typeof window !== 'undefined' && !!readReturnedRequest(window.location.search));
+  const noMatches = hgHasSearched && !discovering && !discoverError;
 
   // Only the canonical home-game feed populates this list. We no longer
   // pull from `venues.filter(v => v.venue_type === 'home_game')` — that
@@ -189,7 +195,7 @@ export default function PodHomeGames({
     const params = new URLSearchParams(request.params);
     params.set('offset', String(offset));
     try {
-      const data = await cachedFetch(`/api/public/home-games/discover?${params.toString()}`, 0);
+      const data = await cachedFetch(`/api/public/home-games/discover?${params.toString()}`, 0, viewerHeaders());
       if (requestRef.current !== request) return;
       if (!Array.isArray(data?.groups) || data.success === false) throw new Error('Invalid discover response');
       const pagination = data.pagination;
@@ -262,8 +268,9 @@ export default function PodHomeGames({
     // and it must not be silently intersected with the user's own location.
     const hasExplicitScope = (hgState && hgState !== 'all') || !!(hgSearch && hgSearch.trim());
     if ((!hasExplicitScope || manual) && userLocation?.lat != null && userLocation?.lng != null) {
-      params.set('lat', String(userLocation.lat));
-      params.set('lng', String(userLocation.lng));
+      // Home Games never needs a player's exact position.
+      const near = coarsePoint(userLocation);
+      if (near) { params.set('lat', String(near.lat)); params.set('lng', String(near.lng)); }
       // Sparse listings use the widest PNM radius until the player chooses one.
       const parsedRadius = parseInt(manual ? filters.radius || 50 : filters.hgRadius, 10);
       params.set('radius_miles', String(!parsedRadius || isNaN(parsedRadius) ? 150 : Math.min(parsedRadius, 150)));
@@ -402,7 +409,7 @@ export default function PodHomeGames({
 
           {matches.length === 0 && !discovering && !discoverError && !loading && !failed ? (
             <LobbyPodState kind="empty" title="No Home Games Found">
-              <p>Try Different Filters Or Load More Games.</p>
+              <p>{displayGames.length > 0 ? 'Your Filters Hide Every Loaded Game.' : 'Try Another Search Or Ask For A Game Below.'}</p>
             </LobbyPodState>
           ) : null}
         </>
@@ -411,6 +418,10 @@ export default function PodHomeGames({
           <p>Search For Home Games Near You Or Filter By State. Use The Search Controls Above To Get Started.</p>
         </LobbyPodState>
       )}
+
+      {returned || (noMatches && matches.length === 0 && !loading && !failed) ? (
+        <LobbyPodPanel as="div"><LookingForGame state={hgState} /></LobbyPodPanel>
+      ) : null}
 
       <section className="pnm-lobby-pod__create-region" aria-label="List Your Home Game">
         <LobbyPodAction

@@ -4,8 +4,6 @@
  * 100% free ($0), zero rake, zero escrow, zero real-money movement.
  */
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
 /**
  * 1. Dual-Timezone Guard: formats room time + optional viewer local-time badge
  * whenever the viewer's device timezone differs from the room's authoritative clock.
@@ -111,7 +109,7 @@ export function computeTableBalanceMoves(tableCounts = []) {
 }
 
 /**
- * 4. 60-Second Text-Thread / CSV Roster Importer & Mid-Season Points Importer.
+ * 4. 60-Second Text-Thread / CSV Roster Importer.
  */
 export function parseRosterImport(rawText = '') {
   const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -133,22 +131,6 @@ export function parseRosterImport(rawText = '') {
     if (entries.length >= 100) break;
   }
   return entries;
-}
-
-export function parseSeasonImport(rawText = '') {
-  const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const rows = [];
-  for (const line of lines) {
-    if (/^(name|player)\b/i.test(line) && line.includes(',')) continue;
-    const parts = line.split(/[,\t|]/).map((p) => p.trim());
-    const name = (parts[0] || '').slice(0, 60);
-    const points = Number.parseInt(parts[1], 10);
-    const games = Number.parseInt(parts[2] || '1', 10);
-    if (!name || !Number.isFinite(points)) continue;
-    rows.push({ name, points: Math.max(0, points), games: Math.max(1, Number.isFinite(games) ? games : 1) });
-    if (rows.length >= 100) break;
-  }
-  return rows.sort((a, b) => b.points - a.points);
 }
 
 /**
@@ -197,42 +179,6 @@ export function sanitizePublicHomeGameText(text = '') {
 }
 
 /**
- * 8. Conversational JARVIS Natural-Language Host Command Parser.
- * Always produces a reviewable draft — never auto-submits or auto-sends.
- */
-export function parseJarvisHostCommand(prompt = '') {
-  const text = String(prompt || '').trim();
-  const lower = text.toLowerCase();
-  const day = DAY_NAMES.find((d) => lower.includes(d.toLowerCase())) || 'Friday';
-  const stakesMatch = text.match(/\$?\d+\s*\/\s*\$?\d+(?:\s*\/\s*\$?\d+)?/);
-  const seatsMatch = text.match(/(\d{1,2})\s*(?:seats?|players?|max)/i);
-  const timeMatch = text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
-  const earlyMatch = lower.includes('regular') || lower.includes('early') || lower.includes('vip');
-  let gameType = 'NLH';
-  if (/\bplo5\b|5[- ]card/i.test(lower)) gameType = 'PLO5';
-  else if (/\bplo\b|omaha/i.test(lower)) gameType = 'PLO';
-  else if (/tourney|tournament|freezeout|bounty/i.test(lower)) gameType = 'Tournament';
-  else if (/mixed|horse|dealer'?s choice/i.test(lower)) gameType = 'Mixed';
-
-  let startTime = '19:00';
-  if (timeMatch) {
-    let h = Number(timeMatch[1]) % 12;
-    if (timeMatch[3].toLowerCase() === 'pm') h += 12;
-    startTime = `${String(h).padStart(2, '0')}:${timeMatch[2] || '00'}`;
-  }
-
-  return {
-    day,
-    startTime,
-    gameType,
-    stakes: stakesMatch ? stakesMatch[0].replace(/\s+/g, '') : 'Friendly',
-    maxPlayers: seatsMatch ? Math.max(2, Math.min(36, Number(seatsMatch[1]))) : 9,
-    earlyAccessForVipRegulars: earlyMatch,
-    requiresHostConfirmation: true,
-  };
-}
-
-/**
  * 9. 9:16 Vertical Night Recap Story Card SVG (1080x1920, #SMARTERDESIGN, zero street address).
  */
 function escXml(s) {
@@ -263,10 +209,10 @@ export function buildNightRecapStorySvg({
     '  <rect x="120" y="560" width="840" height="420" rx="28" fill="#091a33" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="3"/>',
     '  <text x="540" y="660" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="30" font-weight="800" fill="#7dd3fc">NIGHT HIGHLIGHT</text>',
     `  <text x="540" y="775" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="56" font-weight="900" fill="#ffffff">${safeWinner}</text>`,
-    `  <text x="540" y="885" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="34" font-weight="700" fill="#cbd5e1">${Math.max(0, Number(playersCount) || 0)} Players Checked In · $0 Rake Social Game</text>`,
+    `  <text x="540" y="885" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="34" font-weight="700" fill="#cbd5e1">${Math.max(0, Number(playersCount) || 0)} Players Checked In</text>`,
     '  <text x="540" y="1560" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="32" font-weight="800" fill="#38bdf8">NEXT GAME</text>',
     `  <text x="540" y="1635" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="42" font-weight="800" fill="#ffffff">${safeNext}</text>`,
-    '  <text x="540" y="1770" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="28" font-weight="600" fill="#94a3b8">Find &amp; Host Free Home Games at smarter.poker/hub/home-games</text>',
+    '  <text x="540" y="1770" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="28" font-weight="600" fill="#94a3b8">Find &amp; Host Home Games at smarter.poker/hub/home-games</text>',
     '</svg>',
   ].join('\n');
 }
@@ -277,7 +223,6 @@ export function buildNightRecapStorySvg({
 export function buildTonightsSheetText({ groupName = 'Home Game', dateLabel = '', seats = [], waitlist = [], potluck = [], rules = [] }) {
   const lines = [
     `=== ${groupName} — Tonight's Sheet (${dateLabel || 'Game Night'}) ===`,
-    'Social Friendly Home Game · $0 Rake · No Platform Fees',
     '',
     'CONFIRMED SEATS:',
     ...(seats.length ? seats.map((s, i) => `  ${s.tableNumber ? 'Table ' + s.tableNumber + ' ' : ''}Seat ${s.seatNumber || i + 1}: ${s.name || 'Open'}${s.vouchedBy ? ` (Vouched By ${s.vouchedBy})` : ''}`) : ['  (None Assigned Yet)']),
@@ -305,7 +250,6 @@ export const HG_LOCALES = {
     potluckTitle: 'Food, Drinks & Supplies',
     safetyPing: 'Share Safe Check-In Ping',
     leaveGroup: 'Leave Group & Clear My Roster Data',
-    socialBadge: '100% Free Social Home Game · $0 Rake · No Online Wagering',
   },
   es: {
     stillComing: 'Sigo Confirmado',
@@ -314,7 +258,6 @@ export const HG_LOCALES = {
     potluckTitle: 'Comida, Bebidas Y Suministros',
     safetyPing: 'Compartir Aviso De Seguridad',
     leaveGroup: 'Salir Del Grupo Y Borrar Mis Datos',
-    socialBadge: 'Partida Social 100% Gratis · $0 Rake · Sin Apuestas En Línea',
   },
   pt: {
     stillComing: 'Confirmado',
@@ -323,7 +266,6 @@ export const HG_LOCALES = {
     potluckTitle: 'Comida, Bebidas E Suprimentos',
     safetyPing: 'Enviar Aviso De Segurança',
     leaveGroup: 'Sair Do Grupo E Limpar Meus Dados',
-    socialBadge: 'Jogo Social 100% Grátis · $0 Rake · Sem Apostas Online',
   },
 };
 
@@ -376,7 +318,7 @@ export function buildSmsWhatsappSeatInvite({ board, gameId, groupName = 'Home Ga
   const target = route && gameId && route.startsWith('/hub/home-games/') ? route + '?seatEvent=' + encodeURIComponent(gameId) : route;
   const url = target ? 'https://smarter.poker' + target : cleanSlug ? `https://smarter.poker/hg/${cleanSlug}` : 'https://smarter.poker/hub/home-games';
   const when = dateLabel ? ` (${String(dateLabel).slice(0, 40)})` : '';
-  return `${safeName}${when} - ${sanitizePublicHomeGameText(stakes)} In ${safeArea}. Contact The Host For The Address ($0 Rake): ${url}`;
+  return `${safeName}${when} - ${sanitizePublicHomeGameText(stakes)} In ${safeArea}. Contact The Host For The Address: ${url}`;
 }
 
 /**

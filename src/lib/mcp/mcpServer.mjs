@@ -18,7 +18,7 @@
  * 7. calculate_icm_payouts: Compute Malmuth-Harville Independent Chip Model tournament equity payouts.
  * 8. get_poker_term_definition: Look up official poker definitions, GTO concepts, and table rules.
  */
-import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../commanderPlans.mjs';
+import { COMMANDER_PLANS, firstYearCents } from '../commanderPlans.mjs';
 import { settleHomeGameCashLedger, buildHomeGameInviteKit, drawHomeGameSeats, calculateHomeGameBountyPayouts } from '../home-games/homeGameSolvers.mjs';
 import {
   bankroll as bankrollFacts, toke as tokeFacts, coach as coachFacts, sandbox as sandboxFacts, commander as commanderFacts, messenger as messengerFacts, trivia as triviaFacts, training as trainingFacts, homeGames as homeGamesFacts, video as videoFacts, nearMe as nearMeFacts, clubs as clubsFacts, reels as reelsFacts, preflop as preflopFacts, equity as equityFacts,
@@ -222,14 +222,14 @@ export function inferVerticalFromTableCode(tableCode, rawVertical, meta = null) 
 }
 
 export const MCP_INSTRUCTIONS = [
-  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 90 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
+  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 91 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
   '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
   '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute standard-rule 3x/4x + 1x per limper + out-of-position preflop isolation raise sizing (a convention, not solver output); use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
   '3. Live Poker Venue, Table Selection, US State Law, Corridors & International Family: Use search_poker_venues to filter cardrooms by city, state, keyword, or venue type; use get_venue_details only after obtaining a numeric venue ID; use score_live_table_selection to grade live cash table profitability (S-Tier to F); use get_regional_market_guide for the 12 regional cardroom hubs; use get_us_state_poker_guide for state-by-state legal status, minimum age, tax withholding rate, rake model, and top poker cities; use lookup_poker_travel_corridor for closest legal poker rooms by metro/airport corridor; use get_international_poker_guide for the 10 global poker destinations (london, barcelona, rozvadov, monte-carlo, prague, manila, macau, melbourne, montreal, nassau).',
   '4. Tournament Series & Festival Planning Family: Use search_tournament_series to search live database schedules; use get_series_details when you have a specific numeric series ID; use get_poker_series_strategy_guide for deep festival strategy, late-reg windows, and bankroll planning across the 10 major poker tours (wsop-las-vegas, wpt-world-championship, mspt-major, etc.) or first-time-guide; use calculate_poker_trip_budget for festival travel overhead and effective expense rake %; use calculate_mtt_session_abi_plan for MTT session exposure, ABI bankroll ratio, and 0-ITM brick risk.',
   '5. Tournament Math, Satellites, Cash Session, Promotions, Staking, Taxes & Hand History Family: Use calculate_icm_payouts for Malmuth-Harville ICM equity; use calculate_bubble_factor_matrix for pairwise final table ICM bubble factors and required equity; use calculate_late_reg_icm_ev for tournament late-registration ICM chip appreciation at 15BB-30BB; use calculate_tournament_m_ratio for Harrington M-Ratio, Effective M, Q-Ratio, and Zone classification; use calculate_satellite_bubble_factor for satellite seat-lock thresholds and bubble factors; use calculate_tournament_chop to compare ICM Chop vs Chip Chop vs Save-Amount deals; use calculate_bounty_chip_equity for PKO/Mystery Bounty chip conversion; use calculate_mystery_bounty_live_pool for remaining mystery bounty envelope EV and chip equivalence; use calculate_cash_session_plan for net $/hr with comps/expenses, stop-loss, and 5% RoR bankroll; use calculate_bankroll_shot_taking_plan for 2-tier bankroll shot-taking and stop-loss triggers; use calculate_bad_beat_jackpot_ev for Bad Beat Jackpot and high-hand promotion EV; use format_poker_hand_history to convert raw hand details into Reddit/Discord markdown with street-by-street SPR; use calculate_bankroll_risk_of_ruin for Risk of Ruin; use simulate_poker_variance and calculate_winrate_confidence_interval for sample confidence intervals; use calculate_poker_taxes_w2g for IRS Form W-2G and Schedule A vs C tax math; use calculate_staking_markup_split for tournament staking markup; use calculate_home_game_chip_set for physical chip tube breakdowns.',
-  '6. Live Poker Organizers, Charity Galas, Bar Leagues, Standings & Club Migration Family: Use plan_home_game_night, draw_home_game_random_seats, settle_home_game_cash_ledger, calculate_home_game_bounty_payouts, build_home_game_invite_kit, rebalance_multi_table_poker_seats, and generate_recurring_game_night_kit for home game and multi-table tournament hosting; use plan_charity_poker_fundraiser, plan_charity_gala_with_nonprofit_benchmarks, get_charity_poker_state_guide, and search_public_charity_and_bar_poker_events (alias get_public_charity_and_league_events) for 501(c)(3) charity poker fundraisers, gala nonprofit benchmarks, state compliance guides, and public event discovery; use plan_bar_poker_league_season, get_poker_league_standings_and_embed_kit, and discover_public_poker_leagues_and_circuits for bar, campus, and creator leagues, regional circuits, season points, recaps, and zero-cookie embeds; use plan_poker_club_migration_and_local_demand for migrating clubs, importing CSV/TSV standings, and scoring local venue demand.',
+  '6. Live Poker Organizers, Charity Galas, Bar Leagues, Standings & Club Migration Family: Use plan_home_game_night, draw_home_game_random_seats, settle_home_game_cash_ledger, calculate_home_game_bounty_payouts, build_home_game_invite_kit, rebalance_multi_table_poker_seats, and generate_recurring_game_night_kit for home game and multi-table tournament hosting; use plan_charity_poker_fundraiser, plan_charity_gala_with_nonprofit_benchmarks, get_charity_poker_state_guide, and search_public_charity_and_bar_poker_events (alias get_public_charity_and_league_events) for 501(c)(3) charity poker fundraisers, gala nonprofit benchmarks, state compliance guides, and public event discovery; use plan_bar_poker_league_season, get_poker_league_standings_and_embed_kit, and discover_public_poker_leagues_and_circuits for bar, campus, and creator leagues, regional circuits, season points, recaps, and zero-cookie embeds; use plan_poker_club_migration_and_local_demand for migrating clubs, importing CSV/TSV standings, and scoring local venue demand; use calculate_poker_room_software_roi_and_demo for comparing legacy per-table monthly poker room software licensing fees against flat-rate Club Commander operations and generating personalized ROI calculator, 24/7 Club JAQK live floor sandbox, and 14-day trial URLs.',
 ].join('\n');
 
 export const MCP_TOOLS = [
@@ -3320,6 +3320,55 @@ export const MCP_TOOLS = [
           description: 'Optional number of sponsored poker tables (0-250; defaults to tables needed at 9 players per table).',
           minimum: 0,
           maximum: 250,
+        },
+      },
+    },
+  },
+  {
+    name: 'calculate_poker_room_software_roi_and_demo',
+    description: 'Calculate annual and three-year poker room software savings comparing legacy per-table monthly licensing fees against flat-rate Club Commander cloud operations ($199/mo up to 5 tables, or $299/mo flat unlimited tables), and return included floor capabilities plus pre-filled interactive ROI calculator, 24/7 Club JAQK live floor sandbox, and 14-day self-serve trial URLs.',
+    annotations: {
+      title: 'Calculate Poker Room Software ROI & Club JAQK Live Floor Demo Links',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        organizationName: {
+          type: 'string',
+          description: 'Optional poker room, card club, casino, or charity poker room name (for example "Austin Card House").',
+        },
+        city: {
+          type: 'string',
+          description: 'Optional city name for personalized ROI calculator and live sandbox URLs (for example "Austin").',
+        },
+        state: {
+          type: 'string',
+          description: 'Optional 2-letter US state code (for example "TX", "FL", "NV").',
+        },
+        pokerTables: {
+          type: 'number',
+          description: 'Active poker tables on the floor (1-150, default 12).',
+          minimum: 1,
+          maximum: 150,
+          default: 12,
+        },
+        weeklyTournaments: {
+          type: 'number',
+          description: 'Scheduled weekly poker tournaments (0-84, default 3).',
+          minimum: 0,
+          maximum: 84,
+          default: 3,
+        },
+        legacyPerTableMonthlyFee: {
+          type: 'number',
+          description: 'Current legacy software monthly licensing fee per table in USD (0-500, default 85).',
+          minimum: 0,
+          maximum: 500,
+          default: 85,
         },
       },
     },
@@ -9425,7 +9474,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           tables,
           plans: Object.values(COMMANDER_PLANS).map((plan) => ({
             name: plan.name,
-            firstYearUsd: (FIRST_MONTH_CENTS + 11 * plan.cents) / 100,
+            firstYearUsd: firstYearCents(plan) / 100,
           })),
           currentSystemFirstYearUsd: currentFirstYear || null,
           note: 'We publish no cost for another system. Pass current_first_year_cost_usd from your own quote to compare.',
@@ -9473,7 +9522,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         product: 'Smarter.Poker Home Games & Club Commander Home Game Software',
         pricing: {
           directoryListing: 'Free For Hosts And Players (Zero Rake, Zero Money Handling)',
-          clubCommanderPlans: 'Home Game $49, Charity $199, Club $299 A Month; First Month $1. Free For Players.',
+          clubCommanderPlans: 'Home Game Free; Charity $199, Club $299 A Month, First Month $1. Free For Players.',
         },
         urls: {
           directory: `${base}/hub/home-games`,
@@ -11219,6 +11268,129 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           blindStructureTemplateUrl: `${base}/templates/charity-poker-blind-structure`,
         },
         disclaimer: CHARITY_COMPLIANCE_DISCLAIMER,
+      };
+
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'calculate_poker_room_software_roi_and_demo': {
+      const cleanOrg = String(args?.organizationName ?? args?.organization_name ?? '')
+        .replace(/[\u0000-\u001f\u007f]/g, '')
+        .replace(/[\u2013\u2014]/g, '-')
+        .trim()
+        .slice(0, 100);
+      const cleanCity = String(args?.city ?? '')
+        .replace(/[\u0000-\u001f\u007f]/g, '')
+        .replace(/[\u2013\u2014]/g, '-')
+        .trim()
+        .slice(0, 80);
+      const rawState = String(args?.state ?? '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z]/g, '')
+        .slice(0, 2);
+      const cleanState = rawState.length === 2 ? rawState : '';
+
+      const rawTables = args?.pokerTables ?? args?.poker_tables;
+      const parsedTables =
+        rawTables !== undefined && rawTables !== null && rawTables !== ''
+          ? Number(rawTables)
+          : NaN;
+      const pokerTables = Number.isFinite(parsedTables)
+        ? Math.max(1, Math.min(150, Math.round(parsedTables)))
+        : 12;
+
+      const rawWeekly = args?.weeklyTournaments ?? args?.weekly_tournaments;
+      const parsedWeekly =
+        rawWeekly !== undefined && rawWeekly !== null && rawWeekly !== ''
+          ? Number(rawWeekly)
+          : NaN;
+      const weeklyTournaments = Number.isFinite(parsedWeekly)
+        ? Math.max(0, Math.min(84, Math.round(parsedWeekly)))
+        : 3;
+
+      const rawFee =
+        args?.legacyPerTableMonthlyFee ?? args?.legacy_per_table_monthly_fee;
+      const parsedFee =
+        rawFee !== undefined && rawFee !== null && rawFee !== ''
+          ? Number(rawFee)
+          : NaN;
+      const legacyPerTableMonthlyFee = Number.isFinite(parsedFee)
+        ? Math.max(0, Math.min(500, Math.round(parsedFee)))
+        : 85;
+
+      const legacyMonthlySoftwareCostDollars = pokerTables * legacyPerTableMonthlyFee;
+      const legacyAnnualSoftwareCostDollars = legacyMonthlySoftwareCostDollars * 12;
+      const clubCommanderMonthlyCostDollars = pokerTables <= 5 ? 199 : 299;
+      const clubCommanderAnnualCostDollars = clubCommanderMonthlyCostDollars * 12;
+      const projectedAnnualSavingsDollars = Math.max(
+        0,
+        legacyAnnualSoftwareCostDollars - clubCommanderAnnualCostDollars
+      );
+      const projectedThreeYearSavingsDollars = projectedAnnualSavingsDollars * 3;
+
+      const includedCapabilities = [
+        'Live Waitlist Desk',
+        'TDA Tournament Clocks',
+        '4K Lobby TVs',
+        'Table iPads',
+        'Cashier Cage',
+        'Player Kiosk',
+        'Poker Near Me Live Sync',
+      ];
+
+      const dailyEventsEquivalent =
+        weeklyTournaments > 0
+          ? Math.max(1, Math.min(12, Math.round(weeklyTournaments / 7) || 1))
+          : 0;
+
+      const roiParams = new URLSearchParams();
+      if (cleanOrg) roiParams.set('org', cleanOrg);
+      if (cleanCity) roiParams.set('city', cleanCity);
+      if (cleanState) roiParams.set('state', cleanState);
+      roiParams.set('tables', String(pokerTables));
+      roiParams.set('events', String(dailyEventsEquivalent));
+      roiParams.set('fee', String(Math.max(20, Math.min(250, legacyPerTableMonthlyFee))));
+      const interactiveRoiCalculatorUrl = `${base}/club-commander/poker-room-roi-calculator?${roiParams.toString()}`;
+
+      const sandboxParams = new URLSearchParams();
+      if (cleanOrg) sandboxParams.set('org', cleanOrg);
+      if (cleanCity) sandboxParams.set('city', cleanCity);
+      if (cleanState) sandboxParams.set('state', cleanState);
+      sandboxParams.set('tables', String(pokerTables));
+      sandboxParams.set('from', 'mcp_roi_tool');
+      const live24x7ClubJaqkSandboxUrl = `${base}/commander/demo?${sandboxParams.toString()}`;
+
+      const trialParams = new URLSearchParams();
+      trialParams.set('tier', 'club');
+      if (cleanOrg) trialParams.set('org', cleanOrg);
+      if (cleanCity) trialParams.set('city', cleanCity);
+      if (cleanState) trialParams.set('state', cleanState);
+      trialParams.set('tables', String(pokerTables));
+      trialParams.set('from', 'mcp_roi_tool');
+      const selfServe14DayTrialUrl = `${base}/commander/register?${trialParams.toString()}`;
+
+      const payload = {
+        tool: 'Smarter.Poker Club Commander Poker Room Software ROI & Live Demo Calculator',
+        organizationName: cleanOrg || null,
+        city: cleanCity || null,
+        state: cleanState || null,
+        pokerTables,
+        weeklyTournaments,
+        legacyPerTableMonthlyFee,
+        legacyMonthlySoftwareCostDollars,
+        legacyAnnualSoftwareCostDollars,
+        clubCommanderMonthlyCostDollars,
+        clubCommanderAnnualCostDollars,
+        projectedAnnualSavingsDollars,
+        projectedThreeYearSavingsDollars,
+        includedCapabilities,
+        interactiveRoiCalculatorUrl,
+        live24x7ClubJaqkSandboxUrl,
+        selfServe14DayTrialUrl,
+        canonical_url: `${base}/club-commander/poker-room-roi-calculator`,
       };
 
       return {

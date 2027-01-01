@@ -13,7 +13,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
-import React, { useState, useMemo, memo } from 'react';
+import React, { useState, memo } from 'react';
 import { motion } from 'framer-motion';
 
 // ●● Player Archetypes ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●

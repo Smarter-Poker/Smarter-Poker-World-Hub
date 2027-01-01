@@ -1,4 +1,5 @@
 import { validTrip, tripOccurrence } from './travelSearch.mjs';
+import { parsePlace } from './locationUtils.js';
 import { homeListingHidden } from './publicVenueProjection.mjs';
 import { offeredGames, gameMatches } from './venueSchedule.mjs';
 import { jitterCoord as sharedJitterCoord, haversineMiles as sharedHaversineMiles } from './geoPrivacy.js';
@@ -8,7 +9,7 @@ import { jitterCoord as sharedJitterCoord, haversineMiles as sharedHaversineMile
 // answers with exactly what this returns, and the saved search alert sweep
 // (src/lib/home-games/savedSearchAlerts.mjs) calls it in-process with the same
 // query a player's page would send. One code path decides what is listed:
-// active, not private, the 45-day activity rule, an unpaused public page,
+// active, not private, not hidden for inactivity, an unpaused public page,
 // privacy-snapped coordinates, verified hosts, seat counts and the listing
 // filters. The server never calls its own HTTP endpoint for it.
 //
@@ -29,9 +30,10 @@ function escapeIlike(s) {
   // LIKE wildcards are escaped first, then each delimiter becomes `_`, which
   // matches exactly the one character it stands for: "St. Louis" finds St. Louis.
   // Until 2026-12-22 it became a space, so any name with a period found nothing.
+  // PostgREST also reads `*` as `%`, so it is a delimiter here too.
   return String(s || '')
     .replace(/[%_\\]/g, (c) => '\\' + c)
-    .replace(/[(),.]/g, '_');
+    .replace(/[(),.*]/g, '_');
 }
 
 function jitterCoord(val, groupId, salt) {
@@ -123,7 +125,6 @@ export async function discoverHomeGames(db, params = {}) {
       typical_day,
       typical_time,
       member_count,
-      games_hosted,
       cover_photo_url,
       profile_photo_url,
       club_code,
@@ -131,38 +132,14 @@ export async function discoverHomeGames(db, params = {}) {
       created_at,
       updated_at,
       last_activity_at,
-      visibility_override_until,
+      inactivity_hidden_sent_at,
       profiles:owner_id (id, display_name, avatar_url)
     `;
 
-  // ── PHASE 18 — 45-DAY AUTO-HIDE FILTER ────────────────────────────
-  //
-  // Per Dan: groups hidden from Poker Near Me if they haven't posted
-  // or done anything new in 45 days. The `last_activity_at` column on
-  // commander_home_groups is maintained by triggers on 6 source tables
-  // representing human engagement (page posts, page reviews, member
-  // joins, RSVPs, reviews, host edits). Auto-scheduled tournaments do
-  // NOT count as activity (Dan: "Club Commander lets you schedule
-  // tournaments a year in advance — a future scheduled game proves
-  // nothing about whether the group is actually alive").
-  //
-  // A group is visible if ANY ONE of:
-  //   (a) last_activity_at >= 45 days ago                 (recent engagement)
-  //   (b) created_at       >= 45 days ago                 (new-group grace window)
-  //   (c) visibility_override_until > NOW()               (future host-paid override)
-  //
-  // We do NOT flip is_active=false — the host's own Commander dashboard
-  // continues to show their group normally. This filter ONLY hides the
-  // group from public discovery. One new post → last_activity_at bumps
-  // → group instantly reappears, via trigger. Self-healing.
-  const HOME_GROUP_INACTIVITY_DAYS = 45;
-  const inactivityCutoffIso = new Date(Date.now() - HOME_GROUP_INACTIVITY_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  const nowIso              = new Date().toISOString();
-  const visibilityFilter = (
-    `last_activity_at.gte.${inactivityCutoffIso},` +
-    `created_at.gte.${inactivityCutoffIso},` +
-    `visibility_override_until.gt.${nowIso}`
-  );
+  // A quiet group leaves discovery only when fn_home_group_stale_sweep hid it:
+  // sixty days without a game or a word from the host, and a delivered "Is Your
+  // Game Still Running?" unanswered for fourteen more. The rule is
+  // isGroupPubliclyVisible (locationUtils.js) here and hg_listed in the database.
 
   // ── GEO PRE-FILTER (bounding box) ─────────────────────────────────
   //
@@ -219,7 +196,7 @@ export async function discoverHomeGames(db, params = {}) {
       .select(groupSelect)
       .eq('is_active', true)
       .eq('is_private', false)
-      .or(visibilityFilter);
+      .is('inactivity_hidden_sent_at', null);
 
     if (geoBounds) {
       // Plain range predicates (not an OR block): NULL latitude/longitude
@@ -244,8 +221,13 @@ export async function discoverHomeGames(db, params = {}) {
 
     if (frequency) query = query.eq('frequency', frequency);
     if (escapedSearch) {
+      // "Austin, TX" is no single column's text, and a state is stored as its
+      // code, so a named place is also matched by its city and state.
+      const place = parsePlace(search);
+      const byPlace = place && (place.city
+        ? `and(city.ilike.%${escapeIlike(place.city)}%,state.eq.${place.state})` : `state.eq.${place.state}`);
       query = query.or(
-        `name.ilike.%${escapedSearch}%,city.ilike.%${escapedSearch}%,state.ilike.%${escapedSearch}%`
+        `name.ilike.%${escapedSearch}%,city.ilike.%${escapedSearch}%,state.ilike.%${escapedSearch}%${byPlace ? ',' + byPlace : ''}`
       );
     }
     // The id tiebreaker makes offset paging stable when groups share the
@@ -440,7 +422,6 @@ export async function discoverHomeGames(db, params = {}) {
       new_players_welcome: current && listing?.accepting === true && !amenities.some(k => k === 'invite' || k === 'invite_only'),
       requires_approval: g.requires_approval !== false,
       member_count: g.member_count || 0,
-      games_hosted: g.games_hosted || 0,
       follower_count: page?.follower_count || 0,
       post_count: page?.post_count || 0,
       view_count: page?.view_count || 0,

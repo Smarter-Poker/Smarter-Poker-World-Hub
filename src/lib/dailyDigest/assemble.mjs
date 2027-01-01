@@ -130,7 +130,8 @@ export async function loadPromoChips(sb, day, retry = {}) {
 /**
  * Home Games (hg_daily_summary, 2026-12-17): new groups, games run, seats
  * filled, alerts sent and failed, open support reports and open Home Games
- * operational alerts for the Central day. A card only (see homeGames.mjs). A
+ * operational alerts for the Central day, and hosts signed up, listings
+ * published and first games played (`hosts`). A card only (see homeGames.mjs). A
  * failure never stops the digest; the card then says it could not be read.
  */
 export async function loadHomeGames(sb, day, retry = {}) {
@@ -138,6 +139,35 @@ export async function loadHomeGames(sb, day, retry = {}) {
         const { data, error } = await rpcWithRetry(sb, 'hg_daily_summary', { p_day: day }, retry);
         return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
     } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+/** Poker Near Me and Home Games for seven days beside the seven before (poker_near_me_week). */
+export async function loadPokerNearMeWeek(sb, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'poker_near_me_week', {}, retry);
+        return error || !data ? { error: error?.message || 'Report unavailable' } : data;
+    } catch (err) { return { error: String(err?.message || err) }; }
+}
+
+/** Organizer invitations (organizer_invite_funnel): invited, claimed, set up, first game scheduled and played. */
+export async function loadInvitations(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'organizer_invite_funnel', { p_day: day }, retry);
+        if (error || !data) return { error: error?.message || 'Report unavailable' };
+        return { ...data, sending: await loadOutreachSending(sb) };
+    } catch (err) { return { error: String(err?.message || err) }; }
+}
+
+/** Whether organizer email is going out, from the last hourly run. null when it cannot be read. */
+async function loadOutreachSending(sb) {
+    try {
+        const { data, error } = await sb.from('cron_health_log').select('last_run_at, metadata')
+            .eq('cron_name', 'growth-lead-harvester').maybeSingle();
+        const cap = data?.metadata?.outreachDailyCap;
+        return error || !Number.isFinite(cap) ? null
+            : { cap, sent: Number(data.metadata.outreachSentLast24h) || 0, held: data.metadata.claimInvitationsHeld || null,
+                waiting: Number(data.metadata.outreachAwaitingApproval) || 0, replies: data.metadata.replyPath || null };
+    } catch { return null; }
 }
 
 export async function loadDailyResults(sb, day, retry = {}) {
@@ -303,12 +333,43 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
         const failed = [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes].find((r) => r.error);
         if (failed) return { error: failed.error.message };
 
+        // Exclude retired, suppressed, inactive, or Commander-disabled poker_venues
+        // (e.g. retired test account venue 1996, Club JAQK) so closed/retired rooms
+        // do not fire active room-health alarms. Unknown venue IDs not present in
+        // poker_venues stay included fail-safe.
+        const candidateVenueIds = [...new Set([
+            ...(eventsRes.data || []),
+            ...(daysRes.data || []),
+            ...(seatsRes.data || []),
+            ...(gamesRes.data || []),
+            ...(sessionsRes.data || []),
+        ].map((r) => r?.venue_id).filter((id) => id != null))];
+        const retiredOrDisabledVenues = new Set();
+        for (let i = 0; i < candidateVenueIds.length; i += 200) {
+            const venuesRes = await sb.from('poker_venues')
+                .select('id, is_active, is_suppressed, retired_at, commander_enabled')
+                .in('id', candidateVenueIds.slice(i, i + 200))
+                .limit(200);
+            if (venuesRes?.error) return { error: venuesRes.error.message };
+            for (const v of venuesRes?.data || []) {
+                if (
+                    v?.is_active === false ||
+                    v?.is_suppressed === true ||
+                    v?.retired_at != null ||
+                    v?.commander_enabled === false
+                ) {
+                    retiredOrDisabledVenues.add(v.id);
+                }
+            }
+        }
+        const activeRow = (r) => !retiredOrDisabledVenues.has(r?.venue_id);
+
         const idleSince = (t) => {
             const c = t?.settings?.clock_state || {};
             const stamps = [c.levelStartedAt, c.pausedAt, t.actual_start, t.scheduled_start].map((v) => Date.parse(v || '')).filter(Number.isFinite);
             return stamps.length ? Math.max(...stamps) : 0;
         };
-        const unfinished = (eventsRes.data || []).filter((t) => nowMs - idleSince(t) >= 12 * 3600000)
+        const unfinished = (eventsRes.data || []).filter(activeRow).filter((t) => nowMs - idleSince(t) >= 12 * 3600000)
             .map((t) => ({ venue_id: t.venue_id, name: t.name || 'Tournament' }));
         const validDate = (value) => {
             if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -317,7 +378,7 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
         };
         const openDaysOverdue = [];
         const openDaysUnknown = [];
-        for (const d of daysRes.data || []) {
+        for (const d of (daysRes.data || []).filter(activeRow)) {
             const record = d.desk_customization?.tc_config?.last_open_day;
             const openedAt = typeof record?.opened_at === 'string' ? record.opened_at : null;
             const businessDate = typeof record?.business_date === 'string' ? record.business_date : null;
@@ -332,9 +393,12 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
             if (reason) openDaysUnknown.push({ ...detail, reason });
             else if (nowMs - at >= 20 * 3600000) openDaysOverdue.push(detail);
         }
-        const liveVenues = new Set([...(gamesRes.data || []), ...(sessionsRes.data || [])].map((r) => r.venue_id));
+        const liveVenues = new Set([
+            ...(gamesRes.data || []).filter(activeRow),
+            ...(sessionsRes.data || []).filter(activeRow),
+        ].map((r) => r.venue_id));
         const strandedByVenue = {};
-        for (const r of seatsRes.data || []) {
+        for (const r of (seatsRes.data || []).filter(activeRow)) {
             if (liveVenues.has(r.venue_id)) continue;
             strandedByVenue[r.venue_id] = (strandedByVenue[r.venue_id] || 0) + 1;
         }
@@ -369,20 +433,28 @@ export function commanderRoomHealthTitle(h) {
  * ever meant Twilio accepted a text; the carrier's final result lands in
  * sms_delivery_receipts through /api/webhooks/twilio-status. Grouped by
  * Twilio error code so a blocked number or a bad list shows at a glance.
+ *
+ * Synthetic `inbound-stop-*` rows written by `/api/webhooks/twilio-inbound`
+ * and `/api/webhooks/growth-sms-inbound` exist solely to trigger database
+ * phone suppression when a player texts STOP; they are inbound opt-outs,
+ * never outbound texts the carrier failed to deliver.
  */
 export async function loadUndeliveredTexts(sb, day) {
     try {
         const from = `${day}T00:00:00.000Z`;
         const to = new Date(Date.parse(from) + 86400000).toISOString();
-        const { data, error } = await sb.from('sms_delivery_receipts').select('status, error_code')
+        const { data, error } = await sb.from('sms_delivery_receipts').select('sid, status, error_code')
             .in('status', ['undelivered', 'failed']).gte('updated_at', from).lt('updated_at', to).limit(5000);
         if (error) return { day, error: error.message };
+        const outboundFailures = (data || []).filter(
+            (r) => !String(r?.sid || '').startsWith('inbound-stop-')
+        );
         const byCode = {};
-        for (const r of data || []) {
+        for (const r of outboundFailures) {
             const k = r.error_code == null ? 'none' : String(r.error_code);
             byCode[k] = (byCode[k] || 0) + 1;
         }
-        return { day, total: (data || []).length, by_code: byCode };
+        return { day, total: outboundFailures.length, by_code: byCode };
     } catch (err) { return { day, error: String(err?.message || err) }; }
 }
 
@@ -1454,6 +1526,8 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const rakebackInvoices = await loadRakebackInvoices(sb, day, withBudget);
     const trivia = await loadTrivia(sb, day, withBudget);
     const homeGames = await loadHomeGames(sb, day, withBudget);
+    const invitations = await loadInvitations(sb, day, withBudget);
+    const pokerNearMeWeek = await loadPokerNearMeWeek(sb, withBudget);
     const hubStuck = await loadHubStuck(sb, day);
     const searchGrowth = await loadSearchGrowth(sb, day);
     if (digest && playerTotals) digest.player_totals = playerTotals;
@@ -1465,6 +1539,8 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest) digest.daily_results = dailyResults;
     if (digest) digest.trivia = trivia;
     if (digest) digest.home_games = homeGames;
+    if (digest) digest.organizer_invitations = invitations;
+    if (digest) digest.poker_near_me_week = pokerNearMeWeek;
     if (digest) digest.hub_stuck = hubStuck;
     if (digest && searchGrowth) digest.search_growth = searchGrowth;
     // Promo rule violations (Dan 2026-11-14): the database refuses them, so one

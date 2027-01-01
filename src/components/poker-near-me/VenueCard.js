@@ -8,6 +8,7 @@
  * - Enhanced visual hierarchy
  */
 
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 import { formatVenueHours } from '../../lib/poker-near-me/venueHours.mjs';
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
 import { createPortal } from 'react-dom';
@@ -537,7 +538,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                             />
                         ) : logoUrl && !logoError ? (
                             <img
-                                src={logoUrl}
+                                src={roomLogo(logoUrl, 256)}
                                 alt=""
                                 className="vc3-logo-img"
                                 onError={(e) => {
