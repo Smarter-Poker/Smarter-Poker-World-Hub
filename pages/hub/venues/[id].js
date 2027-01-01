@@ -90,6 +90,10 @@ import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readUsualWee
 import { scheduleSource } from '../../../src/lib/poker-near-me/scheduleSources.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy, roomProof } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { useNearBelow } from '../../../src/lib/poker-near-me/useNearBelow';
+import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
+import ReportTables from '../../../src/components/poker-near-me/ReportTables';
+import NearestRooms, { ROOM_IS_SHUT } from '../../../src/components/poker-near-me/NearestRooms';
+import { detectHolidayScheduleWarning } from '../../../src/lib/poker-near-me/scheduleIntelligence.mjs';
 import UsualDay from '../../../src/components/poker-near-me/UsualDay';
 import { USUAL_TABLES_NOTE } from '../../../src/lib/poker-near-me/usualTablesNote.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
@@ -1264,6 +1268,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const [checkinCount, setCheckinCount] = useState(0);
   const [hasCheckedIn, setHasCheckedIn] = useState(false);
   const [checkinMessage, setCheckinMessage] = useState('');
+  const [checkinShare, setCheckinShare] = useState(false);
   const [checkinName, setCheckinName] = useState('');
   const [showCheckinForm, setShowCheckinForm] = useState(false);
   const [checkinSubmitting, setCheckinSubmitting] = useState(false);
@@ -2094,6 +2099,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       const authUser = getAuthUser();
       const uId = (authUser && authUser.id) ? authUser.id : getAnonymousUserId();
       if (newState) {
+        trackPnmAttribution('room_saved', { surface: 'venue-page', venueId });
         await addVenueFavorite(uId, venueId, {
           name: venue?.name,
           address: venue?.address,
@@ -2433,6 +2439,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         setShowReportGame(false);
         setReportError('');
         setReportForm({ game_type: 'NL Holdem', stakes: '', table_count: 1, wait_time: '', notes: '' });
+        trackPnmAttribution('tables_reported', { surface: 'venue-page', venueId: id });
         await fetchLiveGames();
       } else {
         setReportError(json?.error || 'That Game Could Not Be Reported. Please Try Again.');
@@ -2478,6 +2485,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           user_id: userId,
           user_name: displayName,
           message: checkinMessage.trim() || null,
+          share_post: checkinShare,
         }),
       });
 
@@ -2523,6 +2531,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       }
       var json = await res.json();
       if (json.success) {
+        trackPnmAttribution('checkin_done', { surface: 'venue-page', venueId: id });
         setCheckinMessage('');
         setCheckinName('');
         // The public check-in landed; only the location-verified visit (which
@@ -2701,6 +2710,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     }, 300);
   };
   var [clientAuthUser, setClientAuthUser] = useState(null);
+  // Read after the page opens: the server's day is not the room's.
+  const [holidayNotice, setHolidayNotice] = useState(null);
+  useEffect(function () {
+    const today = detectHolidayScheduleWarning(new Date(), resolveVenueTimeZone(venue));
+    setHolidayNotice(today ? 'It Is ' + today.holiday + '. Holiday Hours And Games May Differ, So Call The Room First.' : null);
+  }, [venue]);
   useEffect(function () {
     setClientAuthUser(getAuthUser());
   }, []);
@@ -3422,6 +3437,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </section>
             )}
 
+            {/* A closed room is not a dead end. */}
+            {ROOM_IS_SHUT.test(venue.hours || '') && (
+              <section className="pnm-closed-room" data-testid="closed-room">
+                <strong>This Poker Room Is Closed Right Now</strong>
+                <NearestRooms origin={{ lat: venue.latitude ?? venue.lat, lng: venue.longitude ?? venue.lng }} without={venue.id} title="Closest Open Poker Rooms" />
+              </section>
+            )}
+
             {/* ============================================ */}
             {/* BRAVO LIVE GAMES BANNER (top of page)        */}
             {/* ============================================ */}
@@ -3503,9 +3526,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         {'Players Here Report: ' + liveGames.slice(0, 3).map(function (g) { return g.stakes + ' ' + formatGameType(g.game_type) + ', ' + (g.table_count || 1) + (g.table_count > 1 ? ' Tables' : ' Table') + ' (' + timeAgo(g.created_at) + ')'; }).join(' \u00b7 ')}
                       </p>
                     )}
-                    <button type="button" className="bravo-live-scroll-btn" data-testid="report-tables" style={{ margin: '0 16px 12px' }} onClick={function () { setReportError(''); setShowReportGame(true); openQuietSection('live-games-section'); }}>
-                      At The Room? Report The Tables
-                    </button>
+                    {holidayNotice && <p className="bravo-live-source" data-testid="holiday-hours">{holidayNotice}</p>}
+                    <ReportTables venueId={id} games={bravoLiveTables.games} onReported={fetchLiveGames}
+                      onOther={function () { setReportError(''); setShowReportGame(true); openQuietSection('live-games-section'); }} />
                   </div>
                 )}
                 {live.spread.length > 0 && (
@@ -4642,7 +4665,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
-                    Checked In! Others Can See You&apos;Re Here.
+                    Checked In! Only Your Friends Can See It Is You.
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     <button
@@ -4718,6 +4741,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       onChange={function (e) { setCheckinMessage(e.target.value); }}
                     />
                   </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 14 }}>
+                    <input type="checkbox" checked={checkinShare} onChange={function (e) { setCheckinShare(e.target.checked); }} />
+                    Also Post This To My Feed
+                  </label>
                   <button type="submit" className="form-submit-btn" disabled={checkinSubmitting}>
                     {checkinSubmitting ? 'Checking in...' : 'Check In'}
                   </button>

@@ -5,8 +5,11 @@ import { getVenueLogoUrl } from './pnm-utils';
 import { coarsePoint } from '../../lib/home-games/savedSearchMatch.mjs';
 import { nearbyRoomsFromAnchor } from '../../lib/poker-near-me/nearbyRooms.mjs';
 
-/** The three card rooms closest to a player who found no home game. */
-export default function NearestRooms({ origin }) {
+/** How the nightly collector and our own notes say a room is shut. */
+export const ROOM_IS_SHUT = /temporarily closed|reported closed|not open yet|permanently closed/i;
+
+/** The three card rooms closest to a player, leaving out one (the closed room they came from) and any that is shut. */
+export default function NearestRooms({ origin, without = null, title = 'Closest Poker Rooms' }) {
   const [rooms, setRooms] = useState([]);
   const lat = Number(origin?.lat), lng = Number(origin?.lng);
   const known = origin?.lat != null && origin?.lng != null && Number.isFinite(lat) && Number.isFinite(lng);
@@ -18,15 +21,15 @@ export default function NearestRooms({ origin }) {
       .then((response) => (response.ok ? response.json() : null))
       .then((body) => setRooms(nearbyRoomsFromAnchor({
         anchor: { lat, lng }, maxMiles: 150, limit: 3,
-        venues: (body?.data || []).filter((room) => room.venue_type !== 'home_game'),
+        venues: (body?.data || []).filter((room) => room.venue_type !== 'home_game' && String(room.id) !== String(without) && !ROOM_IS_SHUT.test(room.hours || '')),
       })))
       .catch(() => { /* the rest of the page stands without it */ });
     return () => controller.abort();
-  }, [known, lat, lng]);
+  }, [known, lat, lng, without]);
   if (!rooms.length) return null;
   return (
-    <section className="pnm-nearest-rooms" aria-label="Closest Poker Rooms">
-      <h3>Closest Poker Rooms</h3>
+    <section className="pnm-nearest-rooms" aria-label={title}>
+      <h3>{title}</h3>
       {rooms.map((room) => (
         <Link key={room.id} href={`/hub/venues/${encodeURIComponent(room.slug || room.id)}`}>
           <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={44} />

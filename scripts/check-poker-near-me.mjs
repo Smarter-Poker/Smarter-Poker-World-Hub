@@ -1,0 +1,47 @@
+/**
+ * Everything a Poker Near Me change can fail in CI that this machine can find in two minutes.
+ * On 2027-01-01 five pushes each lost twenty minutes to a rule that one command would have
+ * found: an unimported name, Title Case, a guide review, a page budget, an unpinned function.
+ *
+ *   npm run check:pnm
+ */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+
+const tests = fs.readdirSync('__tests__').filter((file) => file.endsWith('.test.mjs') && !/postgres|^_/.test(file));
+const text = Object.fromEntries(tests.map((file) => [file, fs.readFileSync(`__tests__/${file}`, 'utf8')]));
+const ours = /poker-near-me|hub\/venues|daily-tournaments|live-tables|critical-pager|supabase\/migrations|guestOffers|businessHubGuide|package\.json|search-telemetry|venue_checkins/;
+const files = tests.filter((file) => /pnm|near-me/.test(file) || ours.test(text[file])).map((file) => `__tests__/${file}`);
+const gate = fs.readFileSync('.github/workflows/build-safety-gate.yml', 'utf8');
+// These need CI's own secrets or event, and say so; they are not skipped in CI.
+const remote = /message-rpc-readiness|sensitive-paths-reviewed|react-hooks-rules/;
+const checks = [...new Set(gate.match(/node scripts\/ci\/check-[a-z0-9-]+\.mjs/g) || [])].filter((line) => !remote.test(line)).map((line) => line.split(' '));
+const shards = Array.from({ length: 4 }, (_, n) => files.filter((_file, index) => index % 4 === n));
+const jobs = [
+  ['npx', 'tsc', '--noEmit', '-p', '.'], ...checks,
+  ...shards.map((list) => ['node', '--experimental-vm-modules', '--test', ...list]),
+];
+
+const failed = [];
+const run = (job) => new Promise((done) => {
+  const child = spawn(job[0], job.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  child.stdout.on('data', (chunk) => { output += chunk; });
+  child.stderr.on('data', (chunk) => { output += chunk; });
+  const timer = setTimeout(() => { output += '\nSTOPPED AFTER FIVE MINUTES. This is not a pass.'; child.kill(); }, 300000);
+  child.on('close', (code) => {
+    clearTimeout(timer);
+    if (code !== 0) failed.push({ name: job.slice(0, 5).join(' ').slice(0, 110), output });
+    done();
+  });
+});
+const queue = [...jobs];
+await Promise.all(Array.from({ length: Math.max(2, Math.min(6, os.cpus().length - 2)) }, async () => { while (queue.length) await run(queue.shift()); }));
+for (const { name, output } of failed) {
+  const lines = output.split('\n');
+  const named = [...new Set(lines.filter((line) => /^\s*✖ (?!failing tests)|^not ok|AssertionError/.test(line)))];
+  console.log(`\nFAIL ${name}\n${(named.length ? named : lines.filter(Boolean).slice(-12)).slice(0, 15).join('\n')}`);
+}
+console.log(failed.length ? `\n${failed.length} of ${jobs.length} checks failed.` : `All ${jobs.length} checks passed (${files.length} test files).`);
+process.exit(failed.length ? 1 : 0);

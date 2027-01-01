@@ -1523,3 +1523,12 @@ body.world-poker-near-me .tournament-card > .card-actions > :is(.card-more[open]
 .pnm-usual-day__bars i[data-now] {background:#a5d9ff}
 .pnm-usual-day__hours {display:flex;justify-content:space-between;margin-top:4px;font-size:13px;color:#adc5da}
 .prd-none {margin:0;font-size:14px;color:#adc5da}
+
+/* Two taps to say how many tables are going. */
+.pnm-report-tables {padding:0 16px 12px}
+.pnm-report-tables > div {display:flex;flex-wrap:wrap;gap:8px}
+.pnm-report-tables strong {flex:1 0 100%;font-size:15px;color:#eef7ff}
+.pnm-report-tables > div button {min-height:44px;min-width:52px;padding:8px 14px;border:1px solid #6d8bab;border-radius:10px;background:linear-gradient(180deg,#17304b,#071321);color:#fff;font:700 14px/1.2 var(--font-premium-body)}
+.pnm-report-tables p {margin:8px 0 0;font-size:14px;color:#c9e5ff}
+.pnm-closed-room {margin:0 0 16px;padding:14px 16px;border:1px solid #6d8bab;border-radius:14px;background:linear-gradient(164deg,#1d3a5c,#0a1a2c)}
+.pnm-closed-room > strong {display:block;font-size:16px;color:#fff}

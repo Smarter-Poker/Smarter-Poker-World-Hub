@@ -2,6 +2,7 @@
  * TournamentAlerts.jsx — Feature #6: Tournament Alerts Engine
  * Custom notification preferences for tournament matching.
  */
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getRegistration, enablePush as enrollDevice } from '../../lib/push-client';
 import { savedAreas } from '../../lib/poker-near-me/manualOrigin.mjs';
@@ -91,6 +92,7 @@ async function syncPrefsToServer(prefs, authToken, account, action) {
     });
     const json = await response.json();
     if (!response.ok || !json.synced || !json.prefs) throw new Error(json.error || 'Could Not Save Alerts. Please Retry.');
+    if (!action && prefs.enabled) trackPnmAttribution('alert_saved', { surface: 'alerts' });
     return json.prefs;
 }
 

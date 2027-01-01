@@ -1,3 +1,4 @@
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 import React, { useEffect, useState } from 'react';
 import { computeTournamentValueBadges, tournamentReminderPlan } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { getAuthUserId, getFreshAccessToken } from '../../lib/authUtils';
@@ -157,6 +158,7 @@ export function TournamentReminderButton({ tournament, timeZone, className, styl
       if (saved.account !== account || !saved.ids) saved = { account, ids: new Set(), load: null };
       if (answer.reminding) saved.ids.add(id); else saved.ids.delete(id);
       if (answer.reminding) {
+        trackPnmAttribution('reminder_set', { surface: 'tournament' });
         setNote(`Set For ${new Date(answer.sends_at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`
           + (answer.push === false ? '. Shows In Your Notifications; Turn On Push To Get It On This Device.' : ''));
       }
