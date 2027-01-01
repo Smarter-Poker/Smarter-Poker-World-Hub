@@ -23,6 +23,11 @@ function getServiceClient() {
 
 const ALLOWED_EVENTS = new Set([
   'venue_view',
+  'page_view',
+  // Sent by the room page since they were built and refused here until 2026-12-31.
+  'player_demand_optin',
+  'jaqk_demo_click',
+  'self_serve_trial_click',
   'search_executed',
   'zero_results',
   'filter_applied',
@@ -105,6 +110,18 @@ export default async function handler(req, res) {
     if (!callerKey || !await durableRateLimitAllows(sb, { key: `pnm-venue-view:${callerKey}`, max: 60, windowSeconds: 3600 })) return res.status(200).json({ views: null });
     const { data, error } = await sb.rpc('pnm_count_venue_view', { p_venue: parsedVenueId });
     return res.status(200).json({ views: !error && Number.isInteger(data) ? data : null });
+  }
+
+  // One number per day, page or button, and kind of device (pnm_usage_daily). These were
+  // written to a log that is gone within days, so nobody could say what players use.
+  const robotVisitor = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit/i.test(String(req.headers?.['user-agent'] || 'bot'));
+  const usageDb = !robotVisitor && isProductionRuntime(process.env) ? getServiceClient() : null;
+  const usageCaller = usageDb ? durableCallerKey(req) : null;
+  if (usageCaller && await durableRateLimitAllows(usageDb, { key: `pnm-usage:${usageCaller}`, max: 240, windowSeconds: 3600 })) {
+    const { error } = await usageDb.rpc('pnm_count_usage', {
+      p_event: eventType, p_surface: surface, p_device: body.device === 'phone' ? 'phone' : 'computer', p_empty: resultCount === 0,
+    });
+    if (error) console.warn('[search-telemetry] pnm_count_usage non-fatal:', error.message);
   }
 
   // Structured first-party log (picked up by Vercel runtime logs without external telemetry SDKs)

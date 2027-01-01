@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { mountEarnFeed } from './helpers/earn-feed-page.mjs';
 import { openTaskHelpTicket, TICKET_WORDS_MAX } from '../src/lib/offerwall/helpTicket.mjs';
+import { PROOF_LINE } from '../src/lib/offerwall/proofLine.mjs';
+import { additionMessage, tellOwnerOfAddition } from '../src/lib/offerwall/ticketAddition.mjs';
 import { openOfferProblemTicket } from '../src/lib/offerwall/offerProblemTicket.mjs';
 import { OFFER_PROBLEMS, SAY_IT_IN_WORDS, SAY_WHAT_WENT_WRONG, problemMissing, reportedFrom } from '../src/lib/offerwall/offerProblems.mjs';
 
@@ -43,7 +45,7 @@ function world({ tickets = [], activity = [] } = {}) {
     return q;
   } } };
 }
-const report = (w, extra) => openOfferProblemTicket(w.db, { userId: USER, provider: 'offerwallgg', offerId: 'offerwallgg:605', ...extra });
+const report = (w, extra, tellOwner = async () => true) => openOfferProblemTicket(w.db, { userId: USER, provider: 'offerwallgg', offerId: 'offerwallgg:605', ...extra }, { tellOwner });
 
 test('a report with nothing in it never becomes a ticket', async () => {
   const w = world();
@@ -80,6 +82,41 @@ test('a second report is added to the open ticket, once, and a full ticket says 
   assert.equal((await report(w, { reason: 'wrong_reward' })).body.added, false);
   const plain = await openTaskHelpTicket(w.db, { userId: USER, provider: 'offerwallgg', offerId: '605' });
   assert.equal('added' in plain.body, false);
+});
+
+// Why it broke: the database messages the owner when a ticket is written and at no
+// other time, so what a player added later was saved where nobody was told to look.
+test('what is added to an open ticket reaches the owner once, and a failure never costs the player the answer', async () => {
+  const w = world();
+  const told = [];
+  const tell = async (_db, what) => { told.push(what); return true; };
+  await report(w, { reason: 'wont_open' }, tell);
+  assert.equal(told.length, 0, 'a new ticket is messaged by the database');
+  await report(w, { reason: 'not_paid', note: 'Level 5 done' }, tell);
+  await report(w, { reason: 'not_paid', note: 'Level 5 done' }, tell);
+  assert.equal(told.length, 1, 'the same words again are not a second message');
+  assert.match(told[0].words, /Level 5 done/);
+  assert.match(w.tickets[0].description, /Level 5 done/, 'saved before anyone is told');
+  w.tickets[0].description = 'x'.repeat(TICKET_WORDS_MAX);
+  await report(w, { reason: 'wrong_reward' }, tell);
+  assert.equal(told.length, 1, 'words that could not be saved are not announced');
+
+  const calls = [];
+  const ticket = { id: '9edbc5c2-b840-4474-9f66-a8cf2e2b0c03', subject: 'Micro Task Help: Blast it! [offerwallgg:605]' };
+  const db = {
+    from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { username: 'Dustin1488' } }) }; return q; },
+    rpc: async (name, args) => { calls.push([name, args]); return { data: name === 'fn_send_message_once' ? { success: true, message_id: 'm' } : { success: true, conversation_id: 'c' } }; },
+  };
+  const addition = { ticket, reference: 'HELP-9EDBC5C2', userId: USER, words: `Level 5 done ${'y'.repeat(4000)}`, picture: PROOF_LINE };
+  assert.equal(await tellOwnerOfAddition(db, addition), true);
+  await tellOwnerOfAddition(db, addition);
+  const sent = calls.filter(([name]) => name === 'fn_send_message_once').map(([, args]) => args);
+  assert.equal(sent[0].p_request_id, sent[1].p_request_id, 'a retry is the same message to the database');
+  assert.ok(sent[0].p_content.length <= 1900);
+  for (const line of ['Reference: HELP-9EDBC5C2', 'Reporter: @Dustin1488', 'Level 5 done']) assert.ok(sent[0].p_content.includes(line), line);
+  assert.match(additionMessage({ reference: 'HELP-1', subject: 's', words: '', picture: true }), /A Picture Was Added\.$/);
+  assert.equal(await tellOwnerOfAddition({ from: db.from, rpc: async () => ({ error: { message: 'down' } }) }, addition), false);
+  assert.equal(await tellOwnerOfAddition({ from: () => { throw new Error('down'); } }, addition), false);
 });
 
 test('only a not-paid report joins an open missing-credit ticket', async () => {

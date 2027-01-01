@@ -52,7 +52,7 @@ export function scheduleDateStatus(start, end, timezone, now = new Date()) {
   const clock = scheduleClock(now, timezone);
   if (!clock) return { label: 'Schedule Published', color: '#94a3b8' };
   if (clock.iso < start) return { label: 'Upcoming', color: '#60a5fa' };
-  if (clock.iso <= (end || start)) return { label: 'Scheduled Today', color: '#4ade80' };
+  if (clock.iso <= (end || start)) return { label: 'Scheduled Today', color: '#7dd3fc' };
   return { label: 'Past Schedule', color: '#94a3b8' };
 }
 

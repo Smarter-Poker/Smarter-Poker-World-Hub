@@ -60,6 +60,7 @@ import LocationEnableModal from '../../src/components/ui/LocationEnableModal';
 
 const VenueMap = dynamic(() => import('../../src/components/poker-near-me/VenueMap'), { ssr: false });
 import { MapErrorBoundary } from '../../src/components/poker-near-me/VenueMap';
+import NearestRooms from '../../src/components/poker-near-me/NearestRooms';
 import HostHomeGameButton from '../../src/components/poker-near-me/HostHomeGameButton';
 import { HOME_GAME_CREATE } from '../../src/lib/home-games/signupIntent.mjs';
 import {
@@ -827,7 +828,7 @@ export default function HomeGamesPage() {
                     </nav>
                     <header className="pnm-map-directory-header">
                         <div>
-                        <p role="status" aria-live="polite">{loading ? 'Searching' : shownVenues.length + ' Home Game Groups'} · General Location Only. Contact The Host Directly For The Address.</p></div>
+                        <p role="status" aria-live="polite">{loading ? 'Searching' : shownVenues.length + (shownVenues.length === 1 ? ' Home Game Group' : ' Home Game Groups')} · General Location Only. Contact The Host Directly For The Address.</p></div>
                             <form className="hgd-search-well" role="search" onSubmit={handleSearch}>
                                 <PokerNearMeConsoleIcon name="search" />
                                 <input
@@ -1002,7 +1003,7 @@ export default function HomeGamesPage() {
                                 onClear={clearMatches}
                                 onSave={userId ? showSearchAlerts : null}
                             />
-                            <ImportedHomeGames defaultState={filters.selectedState} />
+                            <ImportedHomeGames defaultState={filters.selectedState} startOpen />
                             <HomeGameMatchmakerCard
                                 defaultState={filters.selectedState !== 'all' ? filters.selectedState : ''}
                                 defaultGameType={filters.gameType}
@@ -1129,6 +1130,8 @@ export default function HomeGamesPage() {
                                             <PokerNearMeConsoleIcon name="home" />
                                             <h2>{night.loading?'Checking Game Matches':night.failed?'Some Matches Are Unavailable':'No Home Games Found'}</h2>
                                             <p>{hasFilters?'Try Fewer Filters In The Same Area.':'Try Another Area Or Browse Nearby Venues.'}</p>
+                                            <HostHomeGameButton />
+                                            <NearestRooms origin={userLocation} />
                                             {hasFilters && <button type="button" className="hgd-painted-button hgd-painted-button--secondary" onClick={clearMatches}>
                                                 <span>Clear Search And Filters</span>
                                             </button>}
@@ -1139,9 +1142,8 @@ export default function HomeGamesPage() {
                                                 <span>Saved Searches And Alerts</span>
                                             </button>}
                                             <Link className="hgd-painted-button hgd-painted-button--secondary" href="/hub/poker-near-me/lobby">
-                                                <span>Browse Poker Near Me</span>
+                                                <span>All Of Poker Near Me</span>
                                             </Link>
-                                            <HostHomeGameButton />
                                             {!night.loading && !night.failed && <LookingForGame area={filters.tripCity ? '' : gpsLocationLabel || ''} city={filters.tripCity || ''} state={filters.selectedState} />}
                                         </PokerNearMePanelShell>
                                     ) : (

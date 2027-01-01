@@ -1,5 +1,6 @@
 /** Builds everything the daily digest email needs for one Central day. */
 import { loadHubStuck } from './hubStuck.mjs';
+import { publicGameFigures } from '../home-games/foundGames.mjs';
 import { loadSearchGrowth } from './searchGrowth.mjs';
 import {
     applyAlertRecurrenceEscalation,
@@ -145,8 +146,13 @@ export async function loadHomeGames(sb, day, retry = {}) {
 export async function loadPokerNearMeWeek(sb, retry = {}) {
     try {
         const { data, error } = await rpcWithRetry(sb, 'poker_near_me_week', {}, retry);
-        return error || !data ? { error: error?.message || 'Report unavailable' } : data;
+        return error || !data ? { error: error?.message || 'Report unavailable' } : { ...data, publicGames: await loadPublicGames(sb) };
     } catch (err) { return { error: String(err?.message || err) }; }
+}
+
+/** Public poker nights listed, reachable and about to end. null when they cannot be read. */
+async function loadPublicGames(sb) {
+    try { return await publicGameFigures(sb); } catch { return null; }
 }
 
 /** Organizer invitations (organizer_invite_funnel): invited, claimed, set up, first game scheduled and played. */

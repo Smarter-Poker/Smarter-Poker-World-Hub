@@ -102,7 +102,7 @@ test('every icon faces straight forward', async () => {
   }
   // The tabs along the top read the same objects from one sheet, by position. The house
   // has one chimney and the folded map one pin, so those are left to the eye.
-  const sheet = fileURLToPath(new URL('public/images/pnm-redesign/controls-v2.webp', root));
+  const sheet = fileURLToPath(new URL('public/images/pnm-redesign/controls-v3.webp', root));
   const cell = (await sharp(sheet).metadata()).width / 4;
   for (let index = 0; index < 16; index += 1) {
     if (index === 3) continue;

@@ -65,7 +65,7 @@ const VERTICAL_APPLICATIONS = [
     name: 'Smarter.Poker Live Poker Near Me Directory',
     category: 'SportsApplication',
     url: `${SITE}/features/poker-near-me`,
-    get description() { return `Directory Of ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Daily Tournaments, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.`; },
+    get description() { return `Directory Of ${currentRoomLabel()} Live Poker Rooms, 1,800+ Weekly Daily Tournaments, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.`; },
   },
   {
     id: 'bankroll-tax-tracker',
@@ -185,7 +185,7 @@ export function buildKnowledgeGraph() {
         url: SITE,
         logo: `${SITE}/images/logo.png`,
         description:
-          `Smarter.Poker Is The Premier Poker Training, Live Venue Discovery And Club Management Platform Offering 100+ GTO Training Games, 52 Free Poker Calculators, ${MCP_TOOLS_COUNT} Zero-Auth MCP Tools, 44 Streamer Bot Commands, ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments And Free Cloud Tools.`,
+          `Smarter.Poker Is The Premier Poker Training, Live Venue Discovery And Club Management Platform Offering 100+ GTO Training Games, 52 Free Poker Calculators, ${MCP_TOOLS_COUNT} Zero-Auth MCP Tools, 44 Streamer Bot Commands, ${currentRoomLabel()} Live Poker Rooms, 1,800+ Weekly Tournaments And Free Cloud Tools.`,
         foundingDate: '2025-10',
         publishingPrinciples: `${SITE}/editorial-standards`,
         verificationFactCheckingPolicy: `${SITE}/verification-methodology`,

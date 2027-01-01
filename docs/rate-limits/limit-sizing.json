@@ -988,6 +988,9 @@
     "pages/api/notifications/mark-seen.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/notifications/notice-visit.js": {
+      "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) opening the VIP page from a notice; one call per page open; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/notifications/prompt-status.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -1235,6 +1238,9 @@
       "{ key: `review-moderation-model:day:${user_id}`, max: REVIEW_MODERATION_DAILY_MAX, windowSeconds: 86400, }": "Sized for one signed-in member (counted by account in the database) reaching a database-counted allowance by hand; typed cap { max: REVIEW_MODERATION_DAILY_MAX, windowSeconds: 86400, }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
       "{ key: `venue-review-vote:${review_id}:${authUser.id}`, max: 1, windowSeconds: 86400, }": "Sized for one signed-in member (counted by account in the database) reaching a database-counted allowance by hand; typed cap { max: 1, windowSeconds: 86400, }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/poker/room-confirmation.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) opening room pages by hand or answering once after a check-in; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; one read per room page"
+    },
     "pages/api/poker/scraper-health.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: dashboard every 30 s (worst 2 a minute)"
     },
@@ -1248,10 +1254,14 @@
     "pages/api/poker/search-telemetry.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; route's timed caller, settled in the timed-callers law: one record per submitted search (Enter); the 10 ms timer is a focus delay, not a typing debounce (worst 12 a minute)",
       "{ key: `pnm-search-gap:${callerKey}`, max: 20, windowSeconds: 600 }": "Sized for one caller (counted by hashed address in the database) reaching a database-counted allowance; typed cap { max: 20, windowSeconds: 600 }; route's timed caller, settled in the timed-callers law: one record per submitted search (Enter); the 10 ms timer is a focus delay, not a typing debounce (worst 12 a minute)",
+      "{ key: `pnm-usage:${usageCaller}`, max: 240, windowSeconds: 3600 }": "Sized for one caller (counted by hashed address in the database) opening Poker Near Me pages and pressing its buttons by hand: four a minute for an hour; over it the page still works and only the count is skipped",
       "{ key: `pnm-venue-view:${callerKey}`, max: 60, windowSeconds: 3600 }": "Sized for one caller (counted by hashed address in the database) opening room pages by hand: one count per room per browser tab, so 60 different rooms an hour; over it the page still opens and only the count is skipped"
     },
     "pages/api/poker/series.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: series page every 5 min (1); a shared road trip reads all of its series in one ?ids= batch request (1) (worst 2 a minute)"
+    },
+    "pages/api/poker/tournament-going.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading or saving or sending by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; one batched read of up to 60 tournaments serves every card on a page"
     },
     "pages/api/poker/tour-schedule.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

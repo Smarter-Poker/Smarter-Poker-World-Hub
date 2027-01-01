@@ -909,6 +909,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                                                 </div>
                                             );
                                         })}
+                                        {venue.live_data.games.length > 3 && <div className="vc3-more-games">+{venue.live_data.games.length - 3} More {venue.live_data.games.length === 4 ? 'Game' : 'Games'}</div>}
                                     </div>
                                 ) : (
                                     <div className="vc3-live-info-wrapper">
@@ -1258,8 +1259,8 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                     </button>
                 ) : (
                     venue.has_tournaments ? (
-                        <button type="button" className="vc3-pill-schedule pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + (venue.venue_type === 'home_game' ? '#upcoming-tournaments' : '?tab=tournaments')); }} title="Tournament Schedule">
-                            Tournament Schedule
+                        <button type="button" className="vc3-pill-schedule pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + (venue.venue_type === 'home_game' ? '#upcoming-tournaments' : '?tab=tournaments')); }} title="Tournament Schedule" aria-label="Tournament Schedule">
+                            Schedule
                         </button>
                     ) : null
                 )}

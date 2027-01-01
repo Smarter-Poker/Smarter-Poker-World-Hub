@@ -196,10 +196,10 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
             Room Manager Tools
           </div>
           <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontWeight: 700, color: '#ffffff' }}>
-            Manage {venue.name || 'This Poker Room'}?
+            Is This Your Room?
           </h3>
           <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.5, color: '#cbd5e1' }}>
-            Claim Your Free Room Listing To Publish Official Hours, Daily Tournament Schedules,
+            Claim {venue.name || 'This Poker Room'} Free To Publish Official Hours, Daily Tournament Schedules,
             Promotions, And Live Cash Game Feeds, Plus Embed A Live Room Widget On Your Website.
           </p>
           {views > 0 && <p data-testid="venue-views" style={{ margin: '8px 0 0', fontSize: '15px', fontWeight: 700, color: '#f8fafc' }}>
@@ -224,6 +224,9 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
           >
             Claim Free Listing
           </button>
+          <details className="pnm-about venue-more">
+            <summary>More For Room Managers</summary>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
           <button
             type="button"
             onClick={() => setShowEmbedPreview((prev) => !prev)}
@@ -291,9 +294,9 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
               alignItems: 'center',
               padding: '10px 16px',
               borderRadius: '8px',
-              border: '1px solid #10b981',
-              background: 'rgba(16, 185, 129, 0.18)',
-              color: '#34d399',
+              border: '1px solid #7dd3fc',
+              background: 'rgba(56, 189, 248, 0.18)',
+              color: '#7dd3fc',
               fontSize: '13px',
               fontWeight: 800,
               textDecoration: 'none',
@@ -328,9 +331,9 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
               alignItems: 'center',
               padding: '10px 16px',
               borderRadius: '8px',
-              border: '1px solid rgba(52, 211, 153, 0.45)',
-              background: 'rgba(16, 185, 129, 0.14)',
-              color: '#34d399',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: 'rgba(56, 189, 248, 0.14)',
+              color: '#7dd3fc',
               fontSize: '13px',
               fontWeight: 700,
               textDecoration: 'none',
@@ -356,6 +359,8 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
           >
             Explore Club Commander
           </Link>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -379,7 +384,7 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
           }}
         >
           <div>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981' }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: '#7dd3fc' }}>
               Player Waitlist &amp; Tournament Alert Bar
             </div>
             <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginTop: '2px' }}>
@@ -392,9 +397,9 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
               style={{
                 padding: '6px 12px',
                 borderRadius: '8px',
-                border: '1px solid #10b981',
-                background: 'rgba(16, 185, 129, 0.16)',
-                color: '#34d399',
+                border: '1px solid #7dd3fc',
+                background: 'rgba(56, 189, 248, 0.16)',
+                color: '#7dd3fc',
                 fontSize: '12.5px',
                 fontWeight: 800,
               }}
@@ -442,9 +447,9 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
                 minHeight: '44px',
                 padding: '0 16px',
                 borderRadius: '8px',
-                border: '1px solid #10b981',
-                background: '#10b981',
-                color: '#060d1a',
+                border: '1px solid #7dd3fc',
+                background: '#0369a1',
+                color: '#ffffff',
                 fontSize: '13px',
                 fontWeight: 900,
                 cursor: playerDemandBusy ? 'wait' : 'pointer',

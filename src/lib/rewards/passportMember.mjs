@@ -17,6 +17,25 @@ export function chicagoRewardDate(at = new Date()) {
   }).format(at);
 }
 
+const DISMISSED = "sp:daily-reward:dismissed:";
+
+/** Closed once is closed until tomorrow, on every page and after a restart. */
+export function dismissReward(userId, date = chicagoRewardDate()) {
+  try {
+    window.localStorage.setItem(DISMISSED + userId, date);
+  } catch {
+    /* Private browsing keeps it for this page only. */
+  }
+}
+
+export function rewardDismissed(userId, date = chicagoRewardDate()) {
+  try {
+    return window.localStorage.getItem(DISMISSED + userId) === date;
+  } catch {
+    return false;
+  }
+}
+
 export function passportAction(method, body = {}) {
   if (method === "GET") return "status";
   if (method !== "POST") return null;

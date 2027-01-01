@@ -1130,7 +1130,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                                     }}
                                 />
                             )
-                            : isVipOfferMessage(message) ? <VipOfferCard key="dock-vip-offer" />
+                            : isVipOfferMessage(message) ? <VipOfferCard key="dock-vip-offer" message={message} />
                             : rewardCard ? <ArenaRewardMessage key="dock-reward" card={rewardCard} messageId={message.id} />
                             : <Fragment key="dock-text-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<span>{body}</span></Fragment>}
                         {receivedCriticalAlert(message, own) && (

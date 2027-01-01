@@ -29,6 +29,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import {
   decodeScrapedTournamentText,
+  plainTournamentName,
   fetchAllRows,
   isRecurringScheduleRow,
   isServableDailyTournamentRow,
@@ -597,7 +598,7 @@ async function handler(req, res) {
         if (dtRows) {
           for (const t of dtRows) {
             if (!isServableDailyTournamentRow(t)) continue;
-            const tName = decodeScrapedTournamentText(t.tournament_name) || '';
+            const tName = plainTournamentName(t.tournament_name) || '';
             const dailyVenueName = decodeScrapedTournamentText(t.venue_name) || '';
             if (!tName || !dailyVenueName
               || tName.startsWith('@') || tName.startsWith('{') || tName.startsWith('[')) continue;

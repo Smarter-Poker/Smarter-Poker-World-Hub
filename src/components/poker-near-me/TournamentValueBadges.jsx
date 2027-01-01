@@ -4,9 +4,9 @@ import { getAuthUserId, getFreshAccessToken } from '../../lib/authUtils';
 
 const TONE_STYLES = {
   emerald: {
-    border: '1px solid rgba(16, 185, 129, 0.5)',
-    background: 'rgba(16, 185, 129, 0.16)',
-    color: '#6ee7b7',
+    border: '1px solid rgba(56, 189, 248, 0.5)',
+    background: 'rgba(56, 189, 248, 0.16)',
+    color: '#7dd3fc',
   },
   sky: {
     border: '1px solid rgba(56, 189, 248, 0.5)',
@@ -98,6 +98,20 @@ function loadReminders(account) {
     .catch(() => { entry.load = null; })
     .finally(announce);
   saved = entry;
+}
+
+/** Saying you are going asks for the reminder too. Quiet when none could be sent. */
+export async function remindMeToo(account, tournament, timeZone) {
+  const id = String(tournament?.id || '');
+  if (!account || !UUID.test(id) || !tournamentReminderPlan(tournament, timeZone, new Date())) return null;
+  try {
+    const answer = await reminderRequest(REMINDER_API, { method: 'POST', body: JSON.stringify({ reminder: id }) });
+    if (!answer.reminding) return null;
+    if (saved.account !== account || !saved.ids) saved = { account, ids: new Set(), load: null };
+    saved.ids.add(id);
+    announce();
+    return new Date(answer.sends_at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  } catch { return null; }
 }
 
 /** "Remind Me" for one dated tournament. Hidden when no reminder could be sent. */

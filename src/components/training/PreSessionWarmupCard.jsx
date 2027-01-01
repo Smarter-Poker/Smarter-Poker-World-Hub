@@ -85,7 +85,7 @@ export default function PreSessionWarmupCard({
           style={{
             fontSize: 12,
             fontWeight: 700,
-            color: '#6ee7b7',
+            color: '#7dd3fc',
             textDecoration: 'none',
           }}
         >
@@ -123,7 +123,7 @@ export default function PreSessionWarmupCard({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                 <strong style={{ fontSize: 12, color: '#f8fafc' }}>{displayLabel}</strong>
                 {isHighlighted && (
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#6ee7b7', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#7dd3fc', textTransform: 'uppercase' }}>
                     Best Fit
                   </span>
                 )}

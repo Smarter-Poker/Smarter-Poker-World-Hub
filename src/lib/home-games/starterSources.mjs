@@ -46,3 +46,15 @@ export const STARTER_SOURCES = Object.freeze([
 
 /** The venue of a calendar that belongs to one place and never writes it down. */
 export const venueOf = url => STARTER_SOURCES.find(source => source.url === url)?.venue || null;
+
+/**
+ * Organizer addresses a person opened the proof page and read, by website. Used only
+ * when the website's own pages give the reader none (a league that prints its address
+ * on Facebook alone, or a role name the reader does not know). A directory's word is
+ * not proof: Kirby's and Clancy's have only that, and All In Poker League prints none.
+ */
+export const STARTER_CONTACTS = Object.freeze({
+  'mortongroveil.org': { email: 'seniorservices@mortongroveil.org', proof: 'https://mortongroveil.org/family-and-senior-services/', checked: '2027-01-01' },
+  'blapoker.com': { email: 'brainerdlakesareapokerleague@yahoo.com', proof: 'https://www.facebook.com/BrainerdLakesAreaPokerLeague', checked: '2027-01-01' },
+  'loboabq.com': { email: 'sales@loboabq.com', proof: 'https://loboabq.com/contact/', checked: '2027-01-01' },
+});

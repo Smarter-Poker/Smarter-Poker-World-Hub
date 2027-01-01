@@ -98,8 +98,8 @@ export default function RakeCostCalculator() {
                 minHeight: '44px',
                 padding: '0 12px',
                 borderRadius: '8px',
-                border: handsPerHour === hph ? '1px solid #34d399' : '1px solid rgba(148, 163, 184, 0.3)',
-                background: handsPerHour === hph ? '#065f46' : 'rgba(30, 41, 59, 0.8)',
+                border: handsPerHour === hph ? '1px solid #7dd3fc' : '1px solid rgba(148, 163, 184, 0.3)',
+                background: handsPerHour === hph ? '#063a5f' : 'rgba(30, 41, 59, 0.8)',
                 color: '#ffffff',
                 fontSize: '12px',
                 fontWeight: 700,
@@ -118,8 +118,8 @@ export default function RakeCostCalculator() {
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#ffffff', margin: '4px 0' }}>${potRake.hourlyCost.toFixed(2)}/Hr</div>
           <div style={{ fontSize: '12px', color: '#cbd5e1' }}>{potRake.summary} · ${potRake.costPer100Hands}/100 Hands</div>
         </div>
-        <div style={{ padding: '12px 14px', borderRadius: '10px', background: 'rgba(30, 41, 59, 0.72)', border: '1px solid rgba(52, 211, 153, 0.25)' }}>
-          <div style={{ fontSize: '12px', fontWeight: 700, color: '#6ee7b7' }}>Time-Charge Club Model</div>
+        <div style={{ padding: '12px 14px', borderRadius: '10px', background: 'rgba(30, 41, 59, 0.72)', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#7dd3fc' }}>Time-Charge Club Model</div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#ffffff', margin: '4px 0' }}>${timeCharge.hourlyCost.toFixed(2)}/Hr</div>
           <div style={{ fontSize: '12px', color: '#cbd5e1' }}>{timeCharge.summary} · ${timeCharge.costPer100Hands}/100 Hands</div>
         </div>

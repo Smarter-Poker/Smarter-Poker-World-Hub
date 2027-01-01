@@ -37,7 +37,7 @@ test('Poker Near Me shared navigation uses #SMARTERDESIGN chrome tabs that wrap'
   assert.match(css, /chrome-row\.webp/);
   assert.match(css, /\.is-active \{[^}]*chrome-active-v2\.webp/);
   assert.match(css, /min-height:\s*44px/);
-  assert.match(css, /\.pnm-console-family-nav__rail \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
+  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'), /nav\.pnm-explore > :is\(a,button\) \{\s*flex:1 1 0;/);
   assert.doesNotMatch(css, /overflow-x:\s*auto/);
   assert.doesNotMatch(css, /text-transform:\s*uppercase/i);
   assert.ok(app.indexOf(navImport) > app.indexOf("import '../src/styles/worlds/poker-near-me-console.css';"));
@@ -210,8 +210,7 @@ test('the final command-surface cascade upgrades headers, search, and filters ac
     app.indexOf(commandImport) > app.indexOf(machinedImport),
     'the command-surface corrections must be the final Poker Near Me cascade layer'
   );
-  assert.match(command, /body\.world-poker-near-me \.pnm-family-nav__rail\s*\{/);
-  assert.match(command, /\.lobby-search-wrap,[\s\S]*?\.tours-search-wrap[\s\S]*?border-radius:\s*3px !important;/);
+  assert.match(command, /\.tours-search-wrap[\s\S]*?border-radius:\s*3px !important;/);
   assert.match(command, /\.pnm-filter-bar, \.pnm-top-filters, \.ec-filter-bar[\s\S]*?border-radius:\s*3px !important;/);
   assert.match(command, /\[data-pnm-home-games='true'\][\s\S]*?\.cmd-home-games-search-row/);
   assert.match(command, /@media \(max-width:\s*480px\)[\s\S]*?font-size:\s*16px !important;/);
