@@ -64,8 +64,8 @@ export default function VenueWarmupAndSessionCard({ venue }) {
             marginBottom: '12px',
             padding: '10px 12px',
             borderRadius: '10px',
-            background: 'rgba(36, 87, 128, 0.35)',
-            border: '1px solid rgba(120, 194, 255, 0.45)',
+            background: 'rgba(6, 58, 95, 0.35)',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
@@ -73,7 +73,7 @@ export default function VenueWarmupAndSessionCard({ venue }) {
             gap: '8px',
           }}
         >
-          <span style={{ fontSize: '13px', fontWeight: 600, color: '#e4f3ff' }}>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: '#bae6fd' }}>
             Wrapping Up At {venue.name}? Log Your Session In 1 Tap.
           </span>
           <Link
@@ -85,7 +85,7 @@ export default function VenueWarmupAndSessionCard({ venue }) {
               alignItems: 'center',
               padding: '0 14px',
               borderRadius: '8px',
-              background: '#2e6ea3',
+              background: '#044878',
               color: '#ffffff',
               fontSize: '13px',
               fontWeight: 700,
@@ -117,8 +117,8 @@ export default function VenueWarmupAndSessionCard({ venue }) {
               alignItems: 'center',
               padding: '0 14px',
               borderRadius: '8px',
-              border: '1px solid #78c2ff',
-              background: '#2e6ea3',
+              border: '1px solid #7dd3fc',
+              background: '#044878',
               color: '#ffffff',
               fontSize: '13px',
               fontWeight: 700,

@@ -287,9 +287,9 @@ const PodVenueSearchEngine = ({
             style={{
               padding: '6px 12px',
               borderRadius: 999,
-              border: pCommanderOnly ? '1px solid #57b3ff' : '1px solid #334155',
-              background: pCommanderOnly ? 'rgba(87, 179, 255, 0.2)' : '#0F172A',
-              color: pCommanderOnly ? '#78c2ff' : '#E2E8F0',
+              border: pCommanderOnly ? '1px solid #7dd3fc' : '1px solid #334155',
+              background: pCommanderOnly ? 'rgba(56, 189, 248, 0.2)' : '#0F172A',
+              color: pCommanderOnly ? '#7dd3fc' : '#E2E8F0',
               fontSize: 12,
               fontWeight: 700,
               cursor: 'pointer',

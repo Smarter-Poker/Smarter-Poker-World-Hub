@@ -90,9 +90,9 @@ const STATUS_BADGE_ACTIVE = {
   alignItems: 'center',
   padding: '3px 9px',
   borderRadius: '999px',
-  border: '1px solid rgba(98, 182, 252, 0.45)',
-  background: 'rgba(98, 182, 252, 0.14)',
-  color: '#62b6fc',
+  border: '1px solid rgba(56, 189, 248, 0.45)',
+  background: 'rgba(56, 189, 248, 0.14)',
+  color: '#7dd3fc',
   fontSize: '12px',
   fontWeight: 800,
 };
@@ -226,7 +226,7 @@ export default function VenueActiveLeagues({ venueId, enabled = true, initialLea
               }}
             >
               {league.prizeText && (
-                <span data-testid="venue-league-prize" style={{ color: '#62b6fc', fontWeight: 800 }}>
+                <span data-testid="venue-league-prize" style={{ color: '#7dd3fc', fontWeight: 800 }}>
                   {league.prizeText}
                   {league.prizeDetailText ? ` / ${league.prizeDetailText}` : ''}
                 </span>

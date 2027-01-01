@@ -111,8 +111,8 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
                 minHeight: '44px',
                 padding: '0 12px',
                 borderRadius: '8px',
-                border: travelBudget === tr ? '1px solid #78c2ff' : '1px solid rgba(148, 163, 184, 0.3)',
-                background: travelBudget === tr ? '#245780' : 'rgba(30, 41, 59, 0.85)',
+                border: travelBudget === tr ? '1px solid #7dd3fc' : '1px solid rgba(148, 163, 184, 0.3)',
+                background: travelBudget === tr ? '#063a5f' : 'rgba(30, 41, 59, 0.85)',
                 color: '#ffffff',
                 fontSize: '12px',
                 fontWeight: 700,
@@ -159,7 +159,7 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
           <div style={{ fontSize: '12px', color: '#94a3b8' }}>
             {stats.totalGtd > 0 ? (stats.mode === 'events' ? 'Largest Selected Guarantee' : 'Published Guarantee') : stats.stopsCount > 0 ? 'Published Tour Stops' : 'Guarantee'}
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: '#78c2ff' }}>
+          <div style={{ fontSize: '20px', fontWeight: 800, color: '#7dd3fc' }}>
             {stats.totalGtd > 0
               ? `${money(stats.totalGtd)}`
               : stats.stopsCount > 0

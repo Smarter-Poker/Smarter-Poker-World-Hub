@@ -19,7 +19,7 @@ const TOUR_COLORS = {
     'WPT': { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626' },
     'WSOPC': { bg: 'linear-gradient(135deg, #f2f8ff, #c3d2e0)', text: '#000', border: '#ffffff' },
     'MSPT': { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6' },
-    'RGPS': { bg: 'linear-gradient(135deg, #398acc, #2e6ea3)', text: '#fff', border: '#46aafb' },
+    'RGPS': { bg: 'linear-gradient(135deg, #055a96, #044878)', text: '#fff', border: '#7dd3fc' },
     'PGT': { bg: 'linear-gradient(135deg, #2f7fe0, #2184b6)', text: '#fff', border: '#4f9cff' },
     'default': { bg: 'linear-gradient(135deg, #374151, #1f2937)', text: '#fff', border: '#4b5563' }
 };

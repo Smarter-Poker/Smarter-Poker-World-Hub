@@ -991,7 +991,7 @@ function formatDateRange(startDate, endDate) {
 function PlayerRatingDisplay({ avgRating, totalReviews, trustScore }) {
   const displayRating = totalReviews > 0 ? avgRating : (trustScore || 0);
   const displayLabel = totalReviews > 0 ? 'Player Rating' : 'Trust Score';
-  const ratingColor = displayRating >= 4 ? '#57b3ff' : displayRating >= 3 ? '#38bdf8' : displayRating >= 2 ? '#cbd5e1' : '#ef4444';
+  const ratingColor = displayRating >= 4 ? '#7dd3fc' : displayRating >= 3 ? '#38bdf8' : displayRating >= 2 ? '#cbd5e1' : '#ef4444';
   const stars = [1, 2, 3, 4, 5];
   return (
     <div className="player-rating-display">
@@ -2654,7 +2654,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   var getWaitTimeColor = function (waitTime) {
     if (waitTime === null || waitTime === undefined) return '#94a3b8';
-    if (waitTime <= 10) return '#57b3ff';
+    if (waitTime <= 10) return '#7dd3fc';
     if (waitTime <= 30) return '#00D4FF';
     return '#ef4444';
   };
@@ -2663,7 +2663,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     var styles = {
       update: { bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.25)', color: '#60a5fa' },
       announcement: { bg: 'rgba(0, 212, 255, 0.12)', border: 'rgba(0, 212, 255, 0.25)', color: '#00D4FF' },
-      promotion: { bg: 'rgba(87, 179, 255, 0.12)', border: 'rgba(87, 179, 255, 0.25)', color: '#8dccff' },
+      promotion: { bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.25)', color: '#7dd3fc' },
       result: { bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.25)', color: '#86daff' },
     };
     return styles[type] || styles.update;
@@ -3031,13 +3031,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           fontWeight: 700,
                           border: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
                             ? '1px solid rgba(248, 113, 113, 0.45)'
-                            : '1px solid rgba(87, 179, 255, 0.45)',
+                            : '1px solid rgba(56, 189, 248, 0.45)',
                           background: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
                             ? 'rgba(127, 29, 29, 0.25)'
-                            : 'rgba(32, 77, 114, 0.35)',
+                            : 'rgba(20, 57, 83, 0.35)',
                           color: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
                             ? '#fca5a5'
-                            : '#b8dfff',
+                            : '#bae6fd',
                         }}
                       >
                         {openStatus.label}
@@ -3177,7 +3177,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   className={'action-btn stake-alert-btn' + (stakeAlertEnabled ? ' active' : '')}
                   onClick={handleStakeAlert}
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={stakeAlertEnabled ? '#a1d5ff' : '#38bdf8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={stakeAlertEnabled ? '#7dd3fc' : '#38bdf8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
@@ -3890,7 +3890,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: '700' }}>
                             {Number(t.buy_in) > 0 ? formatMoney(t.buy_in) : 'TBD'}
                           </td>
-                          <td style={{ padding: '10px 14px', color: t.guaranteed ? '#8dccff' : '#94a3b8', fontWeight: t.guaranteed ? '700' : 'normal' }}>
+                          <td style={{ padding: '10px 14px', color: t.guaranteed ? '#7dd3fc' : '#94a3b8', fontWeight: t.guaranteed ? '700' : 'normal' }}>
                             {t.guaranteed ? `${formatMoney(t.guaranteed)} GTD` : '--'}
                           </td>
                           <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
@@ -4065,7 +4065,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       {playbook.highestGtd > 0 && (
                         <div>
                           <div style={{ fontSize: '12px', color: '#94a3b8' }}>Top Weekly GTD</div>
-                          <div style={{ fontSize: '15px', fontWeight: 800, color: '#78c2ff' }}>${playbook.highestGtd.toLocaleString()}</div>
+                          <div style={{ fontSize: '15px', fontWeight: 800, color: '#7dd3fc' }}>${playbook.highestGtd.toLocaleString()}</div>
                         </div>
                       )}
                       {playbook.bestValueDay && (
@@ -4352,7 +4352,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
                 <div className="waitlist-board">
                   {waitlistData.map(function (wl, colIdx) {
-                    var tabColors = ['#ffffff', '#5fa3da', '#2196F3', '#13a4ec', '#2782b0', '#F44336', '#00BCD4'];
+                    var tabColors = ['#ffffff', '#7dd3fc', '#2196F3', '#13a4ec', '#2782b0', '#F44336', '#00BCD4'];
                     var tabColor = tabColors[colIdx % tabColors.length];
                     var gameLabel = (wl.stakes || '') + ' ' + formatGameType(wl.game_type);
 
@@ -4605,7 +4605,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </button>
                 ) : (
                   <span className="checked-in-badge">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#57b3ff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                     Checked In
@@ -4626,7 +4626,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         <div key={p.user_id || i} style={{
                           width: 30, height: 30, borderRadius: '50%',
                           background: p.avatar_url ? 'transparent' : 'rgba(0,212,255,0.2)',
-                          border: whosHere.friends.some(function(f) { return f.user_id === p.user_id; }) ? '2px solid #57b3ff' : '2px solid rgba(255,255,255,0.2)',
+                          border: whosHere.friends.some(function(f) { return f.user_id === p.user_id; }) ? '2px solid #7dd3fc' : '2px solid rgba(255,255,255,0.2)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           marginLeft: i > 0 ? -8 : 0, overflow: 'hidden', fontSize: 12, fontWeight: 700,
                           color: '#00D4FF', zIndex: 4 - i, position: 'relative'
@@ -4652,7 +4652,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <div style={{ flex: 1, fontSize: 13, color: '#c8d6e5' }}>
                     <strong style={{ color: '#00D4FF' }}>{whosHere.total}</strong> {whosHere.total === 1 ? 'person' : 'people'} Here Now
                     {whosHere.friends.length > 0 && (
-                      <span style={{ color: '#57b3ff', fontWeight: 600 }}>
+                      <span style={{ color: '#7dd3fc', fontWeight: 600 }}>
                         {' '}· {whosHere.friends.length} {whosHere.friends.length === 1 ? 'friend' : 'friends'}
                       </span>
                     )}
@@ -4664,7 +4664,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               {checkinConfirm && (
                 <div className="checkin-confirm-banner" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#57b3ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                     Checked In! Others Can See You&apos;Re Here.
@@ -4696,8 +4696,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <Link
                       href={`/hub/bankroll-manager?view=log-session&category=cash${venue?.id ? `&venue_id=${encodeURIComponent(String(venue.id))}` : ''}&venue_name=${encodeURIComponent(venue?.name || '')}`}
                       style={{
-                        background: 'rgba(70,170,251,0.18)', border: '1px solid rgba(70,170,251,0.4)',
-                        borderRadius: 0, padding: '6px 10px', color: '#a7d8ff',
+                        background: 'rgba(56,189,248,0.18)', border: '1px solid rgba(56,189,248,0.4)',
+                        borderRadius: 0, padding: '6px 10px', color: '#7dd3fc',
                         fontSize: 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap'
                       }}
                     >
@@ -4850,7 +4850,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {venueActivity.days.length > 0 && venueActivity.days.some(function(d) { return d.count > 0; }) && (
               <section style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)', padding: 16, marginBottom: 16 }}>
                 <h3 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#57b3ff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
                   7-Day Check-In Activity
                 </h3>
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 80 }}>
@@ -4861,7 +4861,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', fontWeight: 600 }}>{d.count || ''}</span>
                         <div style={{
                           width: '100%', minHeight: 4, height: Math.max(4, pct * 0.7) + 'px',
-                          borderRadius: 3, background: d.count > 0 ? 'linear-gradient(180deg, #57b3ff, #3d94db)' : 'rgba(255,255,255,0.05)',
+                          borderRadius: 3, background: d.count > 0 ? 'linear-gradient(180deg, #0369a1, #0369a1)' : 'rgba(255,255,255,0.05)',
                           transition: 'height 0.3s ease'
                         }} />
                         <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{d.dayName}</span>
@@ -5006,9 +5006,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         padding: '5px 11px',
                         minHeight: 44,
                         borderRadius: 999,
-                        border: active ? '1px solid #57b3ff' : '1px solid #334155',
-                        background: active ? 'rgba(87, 179, 255, 0.18)' : '#1E293B',
-                        color: active ? '#78c2ff' : '#CBD5E1',
+                        border: active ? '1px solid #7dd3fc' : '1px solid #334155',
+                        background: active ? 'rgba(56, 189, 248, 0.18)' : '#1E293B',
+                        color: active ? '#7dd3fc' : '#CBD5E1',
                         fontSize: 12,
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -6091,7 +6091,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-style: italic;
         }
         .info-value.has-yes {
-          color: #57b3ff;
+          color: #7dd3fc;
         }
         .info-link {
           color: #00D4FF;
@@ -6211,9 +6211,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           border: 1px solid rgba(56, 189, 248, 0.2);
         }
         .detail-chip.guaranteed {
-          background: rgba(87, 179, 255, 0.12);
-          color: #8dccff;
-          border: 1px solid rgba(87, 179, 255, 0.2);
+          background: rgba(56, 189, 248, 0.12);
+          color: #7dd3fc;
+          border: 1px solid rgba(56, 189, 248, 0.2);
         }
         .schedule-notes {
           margin: 6px 0 0;
@@ -6544,7 +6544,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           align-items: center;
           gap: 8px;
           padding: 10px 24px;
-          background: linear-gradient(135deg, #5fa3da, #4783b4);
+          background: linear-gradient(135deg, #0369a1, #0369a1);
           color: #fff;
           font-size: 14px;
           font-weight: 700;
@@ -6555,7 +6555,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .waitlist-join-btn:hover {
           transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(95, 163, 218, 0.3);
+          box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
         }
         .waitlist-powered-by {
           margin-top: 8px;
@@ -6580,9 +6580,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           font-weight: 700;
           letter-spacing: 0.3px;
-          background: rgba(87, 179, 255, 0.12);
-          border: 1px solid rgba(87, 179, 255, 0.25);
-          color: #8dccff;
+          background: rgba(56, 189, 248, 0.12);
+          border: 1px solid rgba(56, 189, 248, 0.25);
+          color: #7dd3fc;
           vertical-align: middle;
         }
         .live-games-grid {
@@ -6664,13 +6664,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           vertical-align: middle;
         }
         .checkin-btn {
-          background: rgba(87, 179, 255, 0.1) !important;
-          border-color: rgba(87, 179, 255, 0.3) !important;
-          color: #8dccff !important;
+          background: rgba(56, 189, 248, 0.1) !important;
+          border-color: rgba(56, 189, 248, 0.3) !important;
+          color: #7dd3fc !important;
         }
         .checkin-btn:hover {
-          background: rgba(87, 179, 255, 0.2) !important;
-          border-color: #57b3ff !important;
+          background: rgba(56, 189, 248, 0.2) !important;
+          border-color: #7dd3fc !important;
         }
         .checked-in-badge {
           display: inline-flex;
@@ -6680,9 +6680,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           border-radius: 0;
           font-size: 13px;
           font-weight: 600;
-          background: rgba(87, 179, 255, 0.1);
-          border: 1px solid rgba(87, 179, 255, 0.25);
-          color: #57b3ff;
+          background: rgba(56, 189, 248, 0.1);
+          border: 1px solid rgba(56, 189, 248, 0.25);
+          color: #7dd3fc;
           margin-top: 2px;
           flex-shrink: 0;
         }
@@ -6691,10 +6691,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           align-items: center;
           gap: 8px;
           padding: 12px 16px;
-          background: rgba(87, 179, 255, 0.08);
-          border: 1px solid rgba(87, 179, 255, 0.2);
+          background: rgba(56, 189, 248, 0.08);
+          border: 1px solid rgba(56, 189, 248, 0.2);
           border-radius: 0;
-          color: #8dccff;
+          color: #7dd3fc;
           font-size: 14px;
           font-weight: 500;
           margin-bottom: 16px;
@@ -7032,8 +7032,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           border-radius: 0;
         }
         .claim-verified-card {
-          background: rgba(87, 179, 255, 0.06);
-          border: 1px solid rgba(87, 179, 255, 0.2);
+          background: rgba(56, 189, 248, 0.06);
+          border: 1px solid rgba(56, 189, 248, 0.2);
         }
         .claim-pending-card {
           background: rgba(0, 212, 255, 0.06);
@@ -7050,7 +7050,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           justify-content: center;
         }
         .claim-verified-icon {
-          background: rgba(87, 179, 255, 0.1);
+          background: rgba(56, 189, 248, 0.1);
         }
         .claim-pending-icon {
           background: rgba(0, 212, 255, 0.1);
@@ -7064,7 +7064,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .claim-verified-title {
           font-size: 16px;
           font-weight: 700;
-          color: #57b3ff;
+          color: #7dd3fc;
         }
         .claim-pending-title {
           font-size: 16px;
@@ -7192,9 +7192,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           font-weight: 700;
           letter-spacing: 0.3px;
-          background: rgba(141, 204, 255, 0.15);
-          border: 1px solid rgba(141, 204, 255, 0.3);
-          color: #8dccff;
+          background: rgba(56, 189, 248, 0.15);
+          border: 1px solid rgba(56, 189, 248, 0.3);
+          color: #7dd3fc;
         }
         .promo-time {
           font-size: 12px;
@@ -7375,10 +7375,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 0 24px;
         }
         .bravo-live-banner > * {
-          background: linear-gradient(135deg, rgba(87, 179, 255, 0.08) 0%, rgba(0, 212, 255, 0.06) 100%);
-          border: 1px solid rgba(87, 179, 255, 0.25);
+          background: linear-gradient(135deg, rgba(56, 189, 248, 0.08) 0%, rgba(0, 212, 255, 0.06) 100%);
+          border: 1px solid rgba(56, 189, 248, 0.25);
           border-radius: 0;
-          box-shadow: 0 0 24px rgba(87, 179, 255, 0.08), 0 4px 16px rgba(0, 0, 0, 0.3);
+          box-shadow: 0 0 24px rgba(56, 189, 248, 0.08), 0 4px 16px rgba(0, 0, 0, 0.3);
         }
         .bravo-live-banner {
           background: none !important;
@@ -7387,8 +7387,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .bravo-live-header {
           padding: 16px 20px 12px;
-          background: linear-gradient(135deg, rgba(87, 179, 255, 0.10) 0%, rgba(0, 212, 255, 0.06) 100%);
-          border: 1px solid rgba(87, 179, 255, 0.28);
+          background: linear-gradient(135deg, rgba(56, 189, 248, 0.10) 0%, rgba(0, 212, 255, 0.06) 100%);
+          border: 1px solid rgba(56, 189, 248, 0.28);
           border-radius: 0 16px 0 0;
           display: flex;
           align-items: center;
@@ -7405,20 +7405,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           width: 10px;
           height: 10px;
           border-radius: 50%;
-          background: #8dccff;
-          box-shadow: 0 0 12px #8dccff, 0 0 24px rgba(87, 179, 255, 0.4);
+          background: #0369a1;
+          box-shadow: 0 0 12px #7dd3fc, 0 0 24px rgba(56, 189, 248, 0.4);
           animation: bravoPulse 1.5s ease-in-out infinite;
           flex-shrink: 0;
         }
         @keyframes bravoPulse {
-          0% { opacity: 1; transform: scale(1); box-shadow: 0 0 12px #8dccff, 0 0 24px rgba(87, 179, 255, 0.4); }
-          50% { opacity: 0.6; transform: scale(1.2); box-shadow: 0 0 20px #8dccff, 0 0 40px rgba(87, 179, 255, 0.6); }
-          100% { opacity: 1; transform: scale(1); box-shadow: 0 0 12px #8dccff, 0 0 24px rgba(87, 179, 255, 0.4); }
+          0% { opacity: 1; transform: scale(1); box-shadow: 0 0 12px #7dd3fc, 0 0 24px rgba(56, 189, 248, 0.4); }
+          50% { opacity: 0.6; transform: scale(1.2); box-shadow: 0 0 20px #7dd3fc, 0 0 40px rgba(56, 189, 248, 0.6); }
+          100% { opacity: 1; transform: scale(1); box-shadow: 0 0 12px #7dd3fc, 0 0 24px rgba(56, 189, 248, 0.4); }
         }
         .bravo-live-title {
           font-size: 18px;
           font-weight: 800;
-          color: #8dccff;
+          color: #7dd3fc;
           margin: 0;
           letter-spacing: 0.3px;
         }
@@ -7426,8 +7426,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size: 13px;
           font-weight: 700;
           color: #fff;
-          background: rgba(87, 179, 255, 0.2);
-          border: 1px solid rgba(87, 179, 255, 0.35);
+          background: rgba(56, 189, 248, 0.2);
+          border: 1px solid rgba(56, 189, 248, 0.35);
           padding: 4px 12px;
           border-radius: 0;
           letter-spacing: 0.3px;
@@ -7443,19 +7443,19 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           gap: 8px;
           padding: 12px 16px;
           background: rgba(15, 23, 42, 0.4);
-          border-left: 1px solid rgba(87, 179, 255, 0.18);
-          border-right: 1px solid rgba(87, 179, 255, 0.18);
+          border-left: 1px solid rgba(56, 189, 248, 0.18);
+          border-right: 1px solid rgba(56, 189, 248, 0.18);
         }
         .bravo-live-game-card {
           padding: 10px 14px;
-          background: rgba(87, 179, 255, 0.06);
-          border: 1px solid rgba(87, 179, 255, 0.15);
+          background: rgba(56, 189, 248, 0.06);
+          border: 1px solid rgba(56, 189, 248, 0.15);
           border-radius: 0;
           transition: all 0.2s;
         }
         .bravo-live-game-card:hover {
-          background: rgba(87, 179, 255, 0.12);
-          border-color: rgba(87, 179, 255, 0.3);
+          background: rgba(56, 189, 248, 0.12);
+          border-color: rgba(56, 189, 248, 0.3);
           transform: translateY(-1px);
           box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
         }
@@ -7479,7 +7479,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           gap: 4px;
           font-size: 12px;
           font-weight: 600;
-          color: #8dccff;
+          color: #7dd3fc;
         }
         .bravo-game-waiting {
           display: inline-flex;
@@ -7492,7 +7492,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .bravo-live-footer {
           padding: 10px 16px;
           background: rgba(15, 23, 42, 0.3);
-          border: 1px solid rgba(87, 179, 255, 0.18);
+          border: 1px solid rgba(56, 189, 248, 0.18);
           border-top: none;
           border-radius: 0 0 16px 16px;
           display: flex;
@@ -7543,7 +7543,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           width: 8px;
           height: 8px;
           border-radius: 50%;
-          background: rgba(87, 179, 255, 0.5);
+          background: rgba(56, 189, 248, 0.5);
           animation: bravoPulse 1.2s ease-in-out infinite;
         }
 

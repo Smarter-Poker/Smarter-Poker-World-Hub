@@ -215,8 +215,8 @@ export default function HomeMarketBar({ currentLocation, currentCity, currentSta
           color: #e2e8f0;
         }
         .pnm-hm-chip-home {
-          border-color: rgba(70, 170, 251, 0.45);
-          color: #a7d8ff;
+          border-color: rgba(56, 189, 248, 0.45);
+          color: #7dd3fc;
         }
         .pnm-hm-chip-active {
           background: rgba(2, 132, 199, 0.28);

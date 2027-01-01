@@ -7,7 +7,7 @@
  * plates are button-primary.png / button-secondary.png at their own 348:114
  * ratio; icon holders are the painted pictograms. Everything else is live DOM
  * text printed on the black glass between the rails, in the console's inks:
- * silver #e4e7ec, white #f4f7fb, blue #45adff, green #e7f4ff, red #ff5b6e,
+ * silver #e4e7ec, white #f4f7fb, blue #45adff, green #bae6fd, red #ff5b6e,
  * gold #86daff, muted #9aa5b3. No fill, rounded box or cast shadow is drawn to
  * imitate chrome: a row is separated from the next by an engraved rule only.
  *
@@ -304,7 +304,7 @@
 
 .pnm-console-card.pnm-console-card [data-tone='silver'] { color: #e4e7ec; }
 .pnm-console-card.pnm-console-card [data-tone='blue'] { color: #45adff; text-shadow: 0 0 6px rgb(49 168 255 / 40%); }
-.pnm-console-card.pnm-console-card [data-tone='green'] { color: #e7f4ff; text-shadow: 0 0 6px rgb(53 217 90 / 60%); }
+.pnm-console-card.pnm-console-card [data-tone='green'] { color: #bae6fd; text-shadow: 0 0 6px rgb(56 189 248 / 60%); }
 .pnm-console-card.pnm-console-card [data-tone='red'] { color: #ff5b6e; text-shadow: 0 0 6px rgb(240 40 73 / 45%); }
 .pnm-console-card.pnm-console-card [data-tone='gold'] { color: #86daff; text-shadow: 0 0 6px rgb(19 164 236 / 35%); }
 .pnm-console-card.pnm-console-card [data-tone='muted'] { color: #9aa5b3; }
@@ -373,7 +373,7 @@
   overflow-wrap: anywhere;
 }
 
-.pnm-console-card__provenance[data-mode='live'] { color: #e7f4ff; }
+.pnm-console-card__provenance[data-mode='live'] { color: #bae6fd; }
 .pnm-console-card__provenance[data-mode='mixed'] { color: #45adff; }
 .pnm-console-card__provenance:is([data-mode='estimated'], [data-mode='catalog'], [data-mode='unavailable']) { color: #9aa5b3; }
 
@@ -722,7 +722,7 @@
 }
 
 .pnm-console-card .vc3-next-event-today .vc3-next-event-label {
-  color: #e7f4ff;
+  color: #bae6fd;
 }
 
 .pnm-console-card__status-line {
@@ -755,7 +755,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #e7f4ff;
+  color: #bae6fd;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -782,8 +782,8 @@
 }
 
 .pnm-console-card.pnm-console-card .vc3-checkin-count {
-  color: #e7f4ff;
-  text-shadow: 0 0 6px rgb(53 217 90 / 60%);
+  color: #bae6fd;
+  text-shadow: 0 0 6px rgb(56 189 248 / 60%);
 }
 
 .pnm-console-card :is(.vc3-host, .vc3-crowd-meter, .vc3-live-info, .vc3-live-info-wrapper, .vc3-columns-grid, .vc3-data-zone, .vc3-trust, .vc3-actions) {
@@ -898,7 +898,7 @@
   color: #45adff;
 }
 
-.pnm-console-card .vc3-trust[data-tone='green'] .vc3-trust-fill { background: #7dc4ff; }
+.pnm-console-card .vc3-trust[data-tone='green'] .vc3-trust-fill { background: #0369a1; }
 .pnm-console-card .vc3-trust[data-tone='red'] .vc3-trust-fill { background: #f02849; }
 
 .pnm-console-card .vc3-data-zone {
@@ -977,7 +977,7 @@
 }
 
 .pnm-console-card .vc3-game-tables {
-  color: #e7f4ff;
+  color: #bae6fd;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.07em;
@@ -1066,7 +1066,7 @@
 }
 
 .pnm-console-card .vc3-tourney-buyin {
-  color: #e7f4ff;
+  color: #bae6fd;
   font-size: 13px;
   font-weight: 700;
 }
@@ -1201,7 +1201,7 @@
 }
 
 .pnm-checkin-dialog .pnm-checkin-dialog__done {
-  color: #e7f4ff;
+  color: #bae6fd;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-align: center;
@@ -1384,11 +1384,11 @@
 
 .pnm-reviews__verified-count,
 .pnm-reviews__verified {
-  color: #e7f4ff;
+  color: #bae6fd;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  text-shadow: 0 0 6px rgb(53 217 90 / 55%);
+  text-shadow: 0 0 6px rgb(56 189 248 / 55%);
 }
 
 /* A lit word on the glass (the console's secondary control). The global
@@ -1825,8 +1825,8 @@ body.world-poker-near-me .pnm-venue-compare__search input,
 }
 
 .pnm-venue-compare__provenance[data-mode='live'] {
-  color: #e7f4ff;
-  text-shadow: 0 0 6px rgb(53 217 90 / 55%);
+  color: #bae6fd;
+  text-shadow: 0 0 6px rgb(56 189 248 / 55%);
 }
 
 .pnm-venue-compare__provenance[data-mode='mixed'] {
@@ -1927,15 +1927,15 @@ body.world-poker-near-me .pnm-venue-compare__search input,
 }
 
 .pnm-commander-badge--live {
-  background: rgb(16 185 129 / 18%);
-  border: 1px solid rgb(16 185 129 / 45%);
-  color: #e7f4ff;
+  background: rgb(56 189 248 / 18%);
+  border: 1px solid rgb(56 189 248 / 45%);
+  color: #bae6fd;
 }
 
 .pnm-commander-badge--offerings {
-  background: rgb(94 234 212 / 12%);
-  border: 1px solid rgb(94 234 212 / 45%);
-  color: #e6f4ff;
+  background: rgb(56 189 248 / 12%);
+  border: 1px solid rgb(56 189 248 / 45%);
+  color: #bae6fd;
 }
 
 .pnm-commander-badge--privacy {

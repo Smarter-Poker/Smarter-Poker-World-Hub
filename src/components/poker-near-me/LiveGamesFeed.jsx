@@ -196,7 +196,7 @@ function CashGameLine({ facts }) {
         <div style={{ padding: '9px 0', borderBottom: '1px solid #93c3ff22', overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}>
             <div style={{ display:'flex', flexWrap:'wrap', justifyContent:'space-between', alignItems:'baseline', gap:'3px 8px' }}>
                 <strong style={{color:'#edf7ff',fontSize:15}}>{label}</strong>
-                <span style={{fontSize:13,fontWeight:700,color:status === 'running' ? '#b0dbff' : '#a5d9ff'}}>{activity}</span>
+                <span style={{fontSize:13,fontWeight:700,color:status === 'running' ? '#7dd3fc' : '#a5d9ff'}}>{activity}</span>
             </div>
             {buyin && <div style={{ color:'#dcefff',fontSize:14 }}>Buy-In · {buyin}</div>}
             {schedule && <div style={{ color:'#afc6d9',fontSize:13 }}>Usual Schedule · {schedule}</div>}
@@ -859,13 +859,13 @@ function LiveGamesFeed({
         };
         const trustScore = v.trust_score || 0;
         const trustPct = Math.round((trustScore / 5) * 100);
-        const trustColor = trustScore >= 4.5 ? '#57b3ff' : trustScore >= 4.0 ? '#3b82f6' : trustScore >= 3.0 ? '#94a3b8' : '#ef4444';
+        const trustColor = trustScore >= 4.5 ? '#7dd3fc' : trustScore >= 4.0 ? '#3b82f6' : trustScore >= 3.0 ? '#94a3b8' : '#ef4444';
         const trustLabel = trustScore >= 4.5 ? 'Excellent' : trustScore >= 4.0 ? 'Good' : trustScore >= 3.0 ? 'Moderate' : 'Low';
         // Venue type border — full color frames per mockup
         const vType = (v.venue_type || '').toLowerCase();
         let venueAccentColor = 'rgba(255,255,255,0.28)';
         if (vType === 'casino') venueAccentColor = '#ffffff';
-        else if (vType === 'poker_club' || vType === 'card_room') venueAccentColor = '#8dccff';
+        else if (vType === 'poker_club' || vType === 'card_room') venueAccentColor = '#7dd3fc';
         else if (vType === 'charity') venueAccentColor = '#3b82f6';
         else if (vType === 'home_game') venueAccentColor = '#94a3b8';
         else if (['poker_tour', 'tour', 'tour_stop', 'series'].includes(vType)) venueAccentColor = '#ef4444';
@@ -975,7 +975,7 @@ function LiveGamesFeed({
                                 </button>
                             )}
                             {effectiveLocation && v.latitude && dist < 99999 && (
-                                <span style={{ fontSize: 12, color: '#52aaf1', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 3 }}>
+                                <span style={{ fontSize: 12, color: '#7dd3fc', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 3 }}>
                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11" /></svg>
                                     {formatDistance(dist, distanceUnit)}
                                 </span>
@@ -1002,8 +1002,8 @@ function LiveGamesFeed({
                                 {v.totalTables} Tables Observed + Estimated
                             </span>
                         ) : v._isLive ? (
-                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(87,179,255,0.15)', color: '#8dccff', border: '1px solid rgba(87,179,255,0.35)', boxShadow: '0 0 12px rgba(87,179,255,0.2)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#8dccff', boxShadow: '0 0 8px #8dccff', animation: 'lgf-pulse 1.5s ease-in-out infinite' }} />
+                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(56,189,248,0.15)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.35)', boxShadow: '0 0 12px rgba(56,189,248,0.2)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#0369a1', boxShadow: '0 0 8px #0369a1', animation: 'lgf-pulse 1.5s ease-in-out infinite' }} />
                                 {v.totalTables} {v.totalTables !== 1 ? 'Tables' : 'Table'} Running
                             </span>
                         ) : (
@@ -1240,7 +1240,7 @@ function LiveGamesFeed({
                                 >
                                     <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
                                     {s.totalTables > 0 && (
-                                        <span style={{ flexShrink: 0, fontSize: 12, color: '#52aaf1', fontWeight: 700 }}>{s.totalTables}</span>
+                                        <span style={{ flexShrink: 0, fontSize: 12, color: '#7dd3fc', fontWeight: 700 }}>{s.totalTables}</span>
                                     )}
                                 </button>
                             ))}
@@ -1399,7 +1399,7 @@ function LiveGamesFeed({
                                     ) : (
                                         <><span style={{ color: '#ef4444', fontWeight: 800 }}>{mergedVenues.length}</span> {mergedVenues.length === 1 ? 'Poker Venue' : 'Poker Venues'}</>
                                     )}
-                                    {filterGameType !== 'all' && <span style={{ color: '#52aaf1' }}> · {filterGameType.toUpperCase()}</span>}
+                                    {filterGameType !== 'all' && <span style={{ color: '#7dd3fc' }}> · {filterGameType.toUpperCase()}</span>}
                                     {filterStakes !== 'any' && <span style={{ color: '#ffffff' }}> · {filterStakes}</span>}
                                 </span>
                                 <button
@@ -1416,7 +1416,7 @@ function LiveGamesFeed({
                             {/* Color Coded Map Legend for Venues */}
                             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16, padding: '0 4px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ffffff', boxShadow: '0 0 6px rgba(255,255,255,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Casino</span></div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#8dccff', boxShadow: '0 0 6px rgba(141,204,255,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Poker Club</span></div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#0369a1', boxShadow: '0 0 6px rgba(56,189,248,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Poker Club</span></div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#3b82f6', boxShadow: '0 0 6px rgba(59,130,246,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Charity</span></div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#94a3b8', boxShadow: '0 0 6px rgba(148,163,184,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Home Game</span></div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 6px rgba(239,68,68,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Poker Tour</span></div>
@@ -1452,7 +1452,7 @@ function LiveGamesFeed({
                                         Reset Filters
                                     </button>
                                     {user && (
-                                        <button onClick={() => { setReportVenue(null); setReportModalOpen(true); }} style={{ padding: '8px 16px', borderRadius: 8, background: 'rgba(87,179,255,0.1)', border: '1px solid rgba(87,179,255,0.3)', color: '#57b3ff', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6 }}>
+                                        <button onClick={() => { setReportVenue(null); setReportModalOpen(true); }} style={{ padding: '8px 16px', borderRadius: 8, background: 'rgba(56,189,248,0.1)', border: '1px solid rgba(56,189,248,0.3)', color: '#38bdf8', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6 }}>
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
                                             Report A Game
                                         </button>
@@ -1509,9 +1509,9 @@ function LiveGamesFeed({
             {reportSuccess && (
                 <div style={{
                     position: 'fixed', bottom: 'calc(var(--sp-bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 84px)', left: '50%', transform: 'translateX(-50%)',
-                    background: 'linear-gradient(135deg, #57b3ff, #3d94db)', color: '#fff',
+                    background: 'linear-gradient(135deg, #0369a1, #0369a1)', color: '#fff',
                     padding: '12px 24px', borderRadius: 12, fontSize: 14, fontWeight: 700,
-                    boxShadow: '0 8px 32px rgba(87,179,255,0.4)', zIndex: 9999,
+                    boxShadow: '0 8px 32px rgba(56,189,248,0.4)', zIndex: 9999,
                     animation: 'lgf-fadeInUp 0.3s ease-out',
                     display: 'flex', alignItems: 'center', gap: 8,
                 }}>

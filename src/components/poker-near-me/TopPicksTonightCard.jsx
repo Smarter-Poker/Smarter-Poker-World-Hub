@@ -313,7 +313,7 @@ export default function TopPicksTonightCard({ tournaments = [], viewerNow, cente
                     display: 'inline-flex',
                     alignItems: 'center',
                     padding: '0 8px',
-                    color: '#a7d8ff',
+                    color: '#7dd3fc',
                     fontWeight: 600,
                     textDecoration: 'none',
                   }}

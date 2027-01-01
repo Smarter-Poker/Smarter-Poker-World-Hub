@@ -78,7 +78,7 @@ const TOUR_COLORS = {
     'WPT':     { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626', fill: '#dc2626' },
     'WSOPC':   { bg: 'linear-gradient(135deg, #38bdf8, #14638b)', text: '#000', border: '#38bdf8', fill: '#38bdf8' },
     'MSPT':    { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6', fill: '#3b82f6' },
-    'RGPS':    { bg: 'linear-gradient(135deg, #398acc, #2e6ea3)', text: '#fff', border: '#46aafb', fill: '#46aafb' },
+    'RGPS':    { bg: 'linear-gradient(135deg, #055a96, #044878)', text: '#fff', border: '#7dd3fc', fill: '#7dd3fc' },
     'PGT':     { bg: 'linear-gradient(135deg, #2f7fe0, #2184b6)', text: '#fff', border: '#4f9cff', fill: '#4f9cff' },
     'DSE':     { bg: 'linear-gradient(135deg, #0891b2, #0e7490)', text: '#fff', border: '#06b6d4', fill: '#06b6d4' },
     'MPT':     { bg: 'linear-gradient(135deg, #4338ca, #312e81)', text: '#fff', border: '#818cf8', fill: '#818cf8' },
@@ -110,7 +110,7 @@ const SERIES_TYPE_INFO = {
     major:      { label: 'Major', color: '#38bdf8' },
     circuit:    { label: 'Circuit', color: '#3b82f6' },
     high_roller:{ label: 'High Roller', color: '#4f9cff' },
-    regional:   { label: 'Regional', color: '#46aafb' },
+    regional:   { label: 'Regional', color: '#7dd3fc' },
     grassroots: { label: 'Grassroots', color: '#38bdf8' },
     charity:    { label: 'Charity', color: '#5aa9ff' },
 };
@@ -239,7 +239,7 @@ function deriveSeriesCategory(seriesName, city) {
  * falls through to a label that reads as if it were still to come.
  */
 const SERIES_STATUS_INK = {
-    live: { color: '#57b3ff', fontWeight: 700 },
+    live: { color: '#7dd3fc', fontWeight: 700 },
     upcoming: { color: '#60a5fa', fontWeight: 700 },
     completed: { color: '#9aa8b5', fontWeight: 600 },
     undated: { color: '#9aa8b5', fontWeight: 600 },
@@ -1987,8 +1987,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         width: 7px;
                         height: 7px;
                         border-radius: 50%;
-                        background: #8dccff;
-                        box-shadow: 0 0 10px rgba(141, 204, 255, 0.65);
+                        background: #0369a1;
+                        box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
                     }
                     .pnm-source-state--syncing .pnm-source-state__signal {
                         background: #60a5fa;
@@ -2020,7 +2020,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         opacity: 0.62;
                     }
                     .tours-stops-count {
-                        color: #83c7ff;
+                        color: #7dd3fc;
                         font-weight: 600;
                         font-size: 13px;
                     }
@@ -2320,8 +2320,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         text-shadow: 0 0 6px rgba(49,168,255,0.5), 0 1px 2px rgba(0,0,0,0.85);
                     }
                     .tour-region-tag--count {
-                        color: #e7f4ff;
-                        text-shadow: 0 0 6px rgba(125,196,255,0.55), 0 1px 2px rgba(0,0,0,0.8);
+                        color: #bae6fd;
+                        text-shadow: 0 0 6px rgba(56,189,248,0.55), 0 1px 2px rgba(0,0,0,0.8);
                     }
                     .tour-region-tag--money {
                         color: #e4e7ec;
@@ -2364,7 +2364,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     }
                     .tour-series-dates {
                         font-size: 12px;
-                        color: #83c7ff;
+                        color: #7dd3fc;
                         font-weight: 600;
                         white-space: nowrap;
                     }

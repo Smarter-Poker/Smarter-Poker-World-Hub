@@ -513,7 +513,7 @@
 
 .seasonal-cal .sc-ev-gtd {
   margin-top: 4px;
-  color: #d8edff;
+  color: #bae6fd;
   font-size: 13px;
   font-weight: 700;
 }
@@ -550,7 +550,7 @@
   background-color: #8fd4ff;
 }
 
-.road-trip-planner .rtp-dot.origin { background-color: #a7d7ff; }
+.road-trip-planner .rtp-dot.origin { background-color: #0369a1; }
 .road-trip-planner .rtp-dot.destination { background-color: #ff6677; }
 
 .road-trip-planner .rtp-options {
@@ -603,8 +603,8 @@
 }
 
 .road-trip-planner .rtp-share-status.ok {
-  color: #d8edff;
-  background-color: rgb(4 44 17 / 58%);
+  color: #bae6fd;
+  background-color: rgb(4 27 44 / 58%);
 }
 
 .road-trip-planner .rtp-estimate-note,
@@ -958,7 +958,7 @@
   width: 7px;
   height: 7px;
   flex: 0 0 7px;
-  background-color: #a7d7ff;
+  background-color: #0369a1;
 }
 
 .social-layer .sl-friend-msg {
@@ -1042,14 +1042,14 @@
   gap: 8px;
   overflow: hidden;
   color: #dff7e4;
-  background-color: rgb(3 42 17 / 64%);
+  background-color: rgb(3 26 42 / 64%);
 }
 
 .tournament-alerts .ta-matches-pulse {
   position: absolute;
   inset: 0 auto 0 0;
   width: 5px;
-  background-color: #a7d7ff;
+  background-color: #0369a1;
   animation: pnm-tool-pulse 2s ease-in-out infinite;
 }
 
@@ -1139,7 +1139,7 @@
 }
 
 .tournament-alerts .ta-match-buyin {
-  color: #d8edff;
+  color: #bae6fd;
   font-size: 12px;
   font-weight: 800;
 }
@@ -1190,7 +1190,7 @@
   flex-wrap: wrap;
 }
 
-.near-me-feed .nmf-chip--live_game.active { color: #d8edff; }
+.near-me-feed .nmf-chip--live_game.active { color: #bae6fd; }
 .near-me-feed .nmf-chip--tournament.active { color: #83cff5; }
 .near-me-feed .nmf-chip--promotion.active { color: #b9e4f9; }
 
@@ -1212,7 +1212,7 @@
   cursor: pointer;
 }
 
-.near-me-feed .nmf-item--live_game { background-color: rgb(3 38 15 / 56%); }
+.near-me-feed .nmf-item--live_game { background-color: rgb(3 23 38 / 56%); }
 .near-me-feed .nmf-item--checkin { background-color: rgb(4 23 46 / 68%); }
 .near-me-feed .nmf-item--tournament { background-color: rgb(10 28 58 / 66%); }
 .near-me-feed .nmf-item--promotion { background-color: rgb(8 32 54 / 64%); }
@@ -1261,7 +1261,7 @@
 
 .near-me-feed .nmf-item-distance {
   margin-inline-start: 6px;
-  color: #d8edff;
+  color: #bae6fd;
   font-size: 12px;
   font-weight: 700;
 }
@@ -1274,7 +1274,7 @@
   font-weight: 800;
 }
 
-.near-me-feed .nmf-item--live_game .nmf-item-type { color: #d8edff; }
+.near-me-feed .nmf-item--live_game .nmf-item-type { color: #bae6fd; }
 .near-me-feed .nmf-item--tournament .nmf-item-type { color: #83cff5; }
 .near-me-feed .nmf-item--promotion .nmf-item-type { color: #b9e4f9; }
 
@@ -1393,8 +1393,8 @@
   padding: 10px 12px;
   align-items: center;
   gap: 7px;
-  color: #d8edff;
-  background-color: rgb(3 42 17 / 56%);
+  color: #bae6fd;
+  background-color: rgb(3 26 42 / 56%);
   font-size: 13px;
 }
 
@@ -1532,7 +1532,7 @@
 }
 
 .peak-activity-heatmap .pah-best-time {
-  color: #d8edff;
+  color: #bae6fd;
   text-align: right;
 }
 
