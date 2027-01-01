@@ -92,7 +92,8 @@ export function invoiceChecks({ admin, outsider, fetchImpl = fetch }) {
     }],
     ['Nobody Outside A Union Can Open Its Money, On The Published Site', async () => {
       const [union] = await unions();
-      const agentId = outsider.id;
+      // Anybody may ask for their own history and gets their own rows, so ask for another's.
+      const agentId = union.owner_id;
       for (const body of [{ action: 'week_book', scopeId: union.id }, { action: 'running_week', scopeId: union.id }, { action: 'history', scopeId: union.id },
         { action: 'history', scopeId: union.id, agentId }, { action: 'outstanding', clubId: union.union_clubs[0].club_id }, { action: 'balance_board', unionId: union.id }]) {
         for (const [who, token, want] of [['an outsider', outsider.token, 403], ['a signed-out caller', null, 401]]) {
