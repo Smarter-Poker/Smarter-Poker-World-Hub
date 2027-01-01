@@ -6,7 +6,7 @@
  * own doors, which Club Arena proves on production's bodies in messengerChipsInEveryClub.pg.test.ts.
  * This presses the real buttons over a stand-in database.
  */
-import test, { afterEach, beforeEach, after } from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -20,7 +20,6 @@ const React = require('react');
 const TestRenderer = require('react-test-renderer');
 const ts = require('typescript');
 const { act } = TestRenderer;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const DOCK = '../src/components/messenger/dock/';
 const source = name => readFileSync(new URL(DOCK + name, import.meta.url), 'utf8');
@@ -51,21 +50,30 @@ const storage = () => {
     const map = new Map();
     return { getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k) };
 };
-const before = { window: globalThis.window, document: globalThis.document, locks: Object.getOwnPropertyDescriptor(navigator, 'locks') };
 let world, view;
-beforeEach(() => {
+const setUp = () => {
     world = { clubs: [kings], sends: [], recent: [], peer: { player_wallet: 40, agent_wallet: null, promo_wallet: null },
         bank: 500, writes: [], reply: null, access: true };
     globalThis.window = { localStorage: storage(), sessionStorage: storage(), location: { pathname: '/hub/messenger' },
         addEventListener() {}, removeEventListener() {}, setInterval, clearInterval };
     globalThis.document = { body: {} };
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: async (_k, _o, fn) => fn() } });
     view = null;
-});
-after(() => {
-    globalThis.window = before.window;
-    globalThis.document = before.document;
-    if (before.locks) Object.defineProperty(navigator, 'locks', before.locks); else delete navigator.locks;
+};
+/** One test, one browser: what it puts on the process it takes off again. */
+const test = (name, run) => nodeTest(name, async () => {
+    const names = ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT'];
+    const held = names.map(key => Object.getOwnPropertyDescriptor(globalThis, key));
+    const locks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    setUp();
+    try {
+        await run();
+    } finally {
+        close();
+        names.forEach((key, i) => (held[i] ? Object.defineProperty(globalThis, key, held[i]) : delete globalThis[key]));
+        if (locks) Object.defineProperty(navigator, 'locks', locks); else delete navigator.locks;
+    }
 });
 
 const answers = {
@@ -94,7 +102,6 @@ const db = {
 // The retry key is a real digest, made off this thread, so time has to pass.
 const settle = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise(done => setTimeout(done, 4)); });
 const close = () => { if (view) act(() => view.unmount()); view = null; };
-afterEach(close);
 const open = async (props = {}) => {
     close();
     const conversation = { id: 'chat', pokerAlias: 'Ace', otherUser: { id: PEER }, ...props.conversation };
