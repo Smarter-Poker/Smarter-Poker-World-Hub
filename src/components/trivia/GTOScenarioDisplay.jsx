@@ -53,7 +53,7 @@ const ACTION_INKS = {
 };
 
 const INK_COLORS = {
-    green: { color: '#4ade80', glow: 'rgb(74 222 128 / 30%)' },
+    green: { color: '#5b9dff', glow: 'rgb(91 157 255 / 30%)' },
     blue: { color: '#86daff', glow: 'rgb(134 218 255 / 30%)' },
     silver: { color: '#bdd0e2', glow: 'rgb(189 208 226 / 30%)' },
     red: { color: '#ff5b6e', glow: 'rgb(255 91 110 / 30%)' },

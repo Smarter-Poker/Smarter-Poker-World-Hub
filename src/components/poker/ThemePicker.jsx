@@ -336,7 +336,7 @@ export default function ThemePicker({ currentThemeId, onThemeChange, currentCard
                         onClick={() => onToggleFourColor?.()}
                         style={{
                           width: 44, height: 24, borderRadius: 12, border: 'none', cursor: 'pointer',
-                          background: fourColorDeck ? '#22c55e' : '#3A3B3C',
+                          background: fourColorDeck ? '#38bdf8' : '#3A3B3C',
                           position: 'relative', transition: 'background 0.2s',
                         }}
                       >
@@ -390,7 +390,7 @@ export default function ThemePicker({ currentThemeId, onThemeChange, currentCard
                         }}
                         style={{
                           width: 44, height: 24, borderRadius: 12, border: 'none', cursor: 'pointer',
-                          background: autoMuck ? '#22c55e' : '#3A3B3C',
+                          background: autoMuck ? '#38bdf8' : '#3A3B3C',
                           position: 'relative', transition: 'background 0.2s',
                         }}
                       >

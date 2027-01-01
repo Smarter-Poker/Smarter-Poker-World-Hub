@@ -152,7 +152,7 @@
 }
 
 .status { margin: 0; color: #ffc0c0; font-size: 14px; }
-.good { color: #9ef0bd; }
+.good { color: #5b9dff; }
 .bad { color: #ffc0c0; }
 
 .choiceList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -180,7 +180,7 @@
 }
 
 .choice input { width: 18px; height: 18px; margin: 0; accent-color: #3aa7f2; }
-.choice[data-correct] { border-color: rgba(120, 230, 160, 0.9); }
+.choice[data-correct] { border-color: rgba(134, 215, 254, 0.9); }
 .choice[data-wrong] { border-color: rgba(255, 150, 150, 0.9); }
 
 .question {

@@ -144,7 +144,7 @@ export default function CardroomBenchmark2027Page() {
         <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 26, marginBottom: 24 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
             Smarter.Poker Live Venue Intelligence Study
           </div>
           <h1 style={{ fontSize: 'clamp(26px, 4vw, 36px)', color: '#f8fafc', margin: '0 0 10px' }}>
@@ -171,14 +171,14 @@ export default function CardroomBenchmark2027Page() {
             <thead>
               <tr style={{ background: '#06101f', textAlign: 'left' }}>
                 <th style={{ padding: '12px 14px', fontSize: 13, color: '#94a3b8', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Operational Benchmark</th>
-                <th style={{ padding: '12px 14px', fontSize: 13, color: '#34d399', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Cloud Browser (Club Commander)</th>
+                <th style={{ padding: '12px 14px', fontSize: 13, color: '#5cc8fb', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Cloud Browser (Club Commander)</th>
               </tr>
             </thead>
             <tbody>
               {BENCHMARKS.map((row) => (
                 <tr key={row.metric} style={{ borderBottom: '1px solid rgba(148,184,224,0.16)' }}>
                   <td style={{ padding: '12px 14px', fontWeight: 800, color: '#f8fafc', fontSize: 14 }}>{row.metric}</td>
-                  <td style={{ padding: '12px 14px', color: '#34d399', fontWeight: 700, fontSize: 14 }}>{row.cloud}</td>
+                  <td style={{ padding: '12px 14px', color: '#5cc8fb', fontWeight: 700, fontSize: 14 }}>{row.cloud}</td>
                 </tr>
               ))}
             </tbody>

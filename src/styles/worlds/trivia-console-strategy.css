@@ -277,13 +277,13 @@
 .strategy-trivia .option.correct {
     border-image: none;
     border: 2px solid var(--tc-ink-green);
-    background: rgb(34 197 94 / 20%);
+    background: rgb(59 130 246 / 20%);
     color: var(--tc-ink-white);
 }
 
 .strategy-trivia .option.correct .option-letter {
     color: var(--tc-ink-green);
-    text-shadow: 0 0 1cqw rgb(53 217 90 / 55%);
+    text-shadow: 0 0 1cqw rgb(69 173 255 / 55%);
 }
 
 .strategy-trivia .option.incorrect {

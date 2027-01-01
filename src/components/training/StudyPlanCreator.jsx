@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const STUDY_PLANS = [
-  { level: 'Beginner (NL2-NL10)', icon: '◇', color: '#22c55e',
+  { level: 'Beginner (NL2-NL10)', icon: '◇', color: '#38bdf8',
     weeklyHours: '5-8 hours',
     focus: ['Preflop ranges - memorize open/3-bet/defend charts', 'Position awareness - track win rate by position', 'Basic pot odds - call/fold decisions', 'C-bet fundamentals - when and how much to bet'],
     ratio: '60% play : 40% study',
@@ -39,7 +39,7 @@ export default function StudyPlanCreator() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Study Plan Creator
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Structured Study Plans By Skill Level.</p>
@@ -79,8 +79,8 @@ export default function StudyPlanCreator() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>Play:Study Ratio</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{plan.ratio}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Milestone</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>Milestone</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{plan.milestone}</div>
           </div>
         </div>

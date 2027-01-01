@@ -164,9 +164,9 @@ export default function SmarterShareableResultCard({
           onClick={handleSaveStreak}
           data-testid="share-result-signup-btn"
           style={{
-            background: 'rgba(16, 185, 129, 0.16)',
-            border: '1px solid rgba(52, 211, 153, 0.5)',
-            color: '#6ee7b7',
+            background: 'rgba(56, 189, 248, 0.16)',
+            border: '1px solid rgba(92, 200, 251, 0.5)',
+            color: '#a5dcfb',
             fontWeight: 800,
             fontSize: 13,
             padding: '8px 13px',

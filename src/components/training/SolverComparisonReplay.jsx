@@ -74,7 +74,7 @@ const EVBar = memo(({ action, ev, frequency, bestEV, isPlayerAction, isOptimal }
     const maxAbsEV = Math.max(Math.abs(bestEV), 2);
     const barWidth = Math.min(100, (Math.abs(ev) / maxAbsEV) * 80);
     const isPositive = ev >= 0;
-    const color = isOptimal ? '#22c55e' : isPlayerAction ? '#86daff' : '#64748b';
+    const color = isOptimal ? '#f4f8ff' : isPlayerAction ? '#86daff' : '#64748b';
 
     const actionLabels = {
         fold: 'Fold', check: 'Check', call: 'Call',
@@ -89,7 +89,7 @@ const EVBar = memo(({ action, ev, frequency, bestEV, isPlayerAction, isOptimal }
         }}>
             <div style={{
                 width: 70, fontSize: 12, fontWeight: isPlayerAction || isOptimal ? 700 : 500,
-                color: isPlayerAction ? '#86daff' : isOptimal ? '#22c55e' : '#94a3b8',
+                color: isPlayerAction ? '#86daff' : isOptimal ? '#f4f8ff' : '#94a3b8',
                 textAlign: 'right',
             }}>
                 {actionLabels[action] || action}
@@ -122,7 +122,7 @@ const EVBar = memo(({ action, ev, frequency, bestEV, isPlayerAction, isOptimal }
             <div style={{
                 width: 55, fontSize: 12, fontWeight: 700, textAlign: 'right',
                 fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
-                color: ev >= 0 ? '#22c55e' : '#ef4444',
+                color: ev >= 0 ? '#f4f8ff' : '#ef4444',
             }}>
                 {ev >= 0 ? '+' : ''}{ev.toFixed(2)} BB
             </div>
@@ -136,9 +136,9 @@ const EVBar = memo(({ action, ev, frequency, bestEV, isPlayerAction, isOptimal }
             )}
             {isOptimal && (
                 <div style={{
-                    fontSize: 12, fontWeight: 700, color: '#22c55e',
-                    background: 'rgba(34,197,94,0.1)', padding: '1px 4px',
-                    borderRadius: 3, border: '1px solid rgba(34,197,94,0.2)',
+                    fontSize: 12, fontWeight: 700, color: '#f4f8ff',
+                    background: 'rgba(244,248,255,0.1)', padding: '1px 4px',
+                    borderRadius: 3, border: '1px solid rgba(244,248,255,0.2)',
                 }}>LOCAL PICK</div>
             )}
         </div>
@@ -149,7 +149,7 @@ const EVBar = memo(({ action, ev, frequency, bestEV, isPlayerAction, isOptimal }
 
 const StreetColors = {
     preflop: { bg: 'rgba(96, 165, 250,0.12)', color: '#86daff', border: 'rgba(96, 165, 250,0.25)' },
-    flop: { bg: 'rgba(74,222,128,0.12)', color: '#4ade80', border: 'rgba(74,222,128,0.25)' },
+    flop: { bg: 'rgba(244,248,255,0.12)', color: '#f4f8ff', border: 'rgba(244,248,255,0.25)' },
     turn: { bg: 'rgba(134, 218, 255,0.12)', color: '#86daff', border: 'rgba(134, 218, 255,0.25)' },
     river: { bg: 'rgba(248,113,113,0.12)', color: '#f87171', border: 'rgba(248,113,113,0.25)' },
 };
@@ -277,7 +277,7 @@ const DecisionNode = memo(({ hand, streetIndex, totalStreets }) => {
                 </div>
                 <div style={{
                     fontSize: 12, fontWeight: 700,
-                    color: isCorrect ? '#22c55e' : '#ef4444',
+                    color: isCorrect ? '#f4f8ff' : '#ef4444',
                     fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                 }}>
                     {hand?.evLoss > 0 ? `-${hand.evLoss.toFixed(2)} BB` : '✓ 0.00 BB'}
@@ -321,8 +321,8 @@ const DecisionNode = memo(({ hand, streetIndex, totalStreets }) => {
             }}>
                 {/* Your action */}
                 <div style={{
-                    background: isCorrect ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)',
-                    border: `1px solid ${isCorrect ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'}`,
+                    background: isCorrect ? 'rgba(244,248,255,0.06)' : 'rgba(239,68,68,0.06)',
+                    border: `1px solid ${isCorrect ? 'rgba(244,248,255,0.15)' : 'rgba(239,68,68,0.15)'}`,
                     borderRadius: 8, padding: 10,
                 }}>
                     <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>
@@ -330,21 +330,21 @@ const DecisionNode = memo(({ hand, streetIndex, totalStreets }) => {
                     </div>
                     <div style={{
                         fontSize: 16, fontWeight: 700,
-                        color: isCorrect ? '#22c55e' : '#86daff',
+                        color: isCorrect ? '#f4f8ff' : '#86daff',
                     }}>
                         {handData.action || '-'}
                     </div>
                 </div>
                 {/* Verified answer when supplied; otherwise local reference */}
                 <div style={{
-                    background: 'rgba(34,197,94,0.06)',
-                    border: '1px solid rgba(34,197,94,0.15)',
+                    background: 'rgba(244,248,255,0.06)',
+                    border: '1px solid rgba(244,248,255,0.15)',
                     borderRadius: 8, padding: 10,
                 }}>
                     <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>
                         Verified Answer / Local Estimate
                     </div>
-                    <div style={{ fontSize: 16, fontWeight: 700, color: '#22c55e' }}>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: '#f4f8ff' }}>
                         {handData.correctAction || evAnalysis?.bestAction || '-'}
                     </div>
                     {evAnalysis?.bestAction && (
@@ -644,9 +644,9 @@ export default function SolverComparisonReplay({ handHistory = [] }) {
                                             width: 18, height: 18, borderRadius: 3,
                                             border: i === currentHandIndex ? '2px solid #00d4ff' : '1px solid rgba(100,116,139,0.15)',
                                             background: i === currentHandIndex ? 'rgba(0,212,255,0.15)'
-                                                : isMistake ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.08)',
+                                                : isMistake ? 'rgba(239,68,68,0.12)' : 'rgba(244,248,255,0.08)',
                                             color: i === currentHandIndex ? '#00d4ff'
-                                                : isMistake ? '#f87171' : '#22c55e',
+                                                : isMistake ? '#f87171' : '#f4f8ff',
                                             fontSize: 12, fontWeight: 700, cursor: 'pointer',
                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                         }}

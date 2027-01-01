@@ -131,7 +131,7 @@ function PositionAwarenessQuiz() {
             let color = 'rgba(255,255,255,0.8)';
 
             if (selected !== null) {
-              if (isCorrect) { bg = 'rgba(16,185,129,0.1)'; border = '1px solid rgba(16,185,129,0.3)'; color = '#10b981'; }
+              if (isCorrect) { bg = 'rgba(56,189,248,0.1)'; border = '1px solid rgba(56,189,248,0.3)'; color = '#38bdf8'; }
               else if (isSelected) { bg = 'rgba(239,68,68,0.1)'; border = '1px solid rgba(239,68,68,0.3)'; color = '#ef4444'; }
             }
 

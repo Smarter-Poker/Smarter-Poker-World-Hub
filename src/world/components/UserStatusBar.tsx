@@ -209,7 +209,7 @@ function StreakDisplay({ streak, multiplier }: { streak: number; multiplier: num
                         style={{
                             fontFamily: 'Rajdhani, monospace',
                             fontSize: 10,
-                            color: '#00ff88',
+                            color: '#74dfff',
                         }}
                     >
                         {multiplier}x Bonus

@@ -32,7 +32,7 @@ const SESSION_HANDS = [
 ];
 
 function getResultConfig(result) {
-  if (result === 'correct') return { color: '#22c55e', bg: 'rgba(34,197,94,0.1)', label: '✓ Correct' };
+  if (result === 'correct') return { color: '#f4f8ff', bg: 'rgba(244,248,255,0.1)', label: '✓ Correct' };
   if (result === 'inaccuracy') return { color: '#86daff', bg: 'rgba(56, 189, 248,0.1)', label: '~ Inaccuracy' };
   return { color: '#ef4444', bg: 'rgba(239,68,68,0.1)', label: '✕ Mistake'};
 }
@@ -64,11 +64,11 @@ function EVTimeline({ hands }) {
         const h = hands[i];
         return (
           <circle key={i} cx={toX(p.x)} cy={toY(p.y)} r={3}
-            fill={h.result === 'correct' ? '#22c55e' : h.result === 'inaccuracy' ? '#38bdf8' : '#ef4444'}
+            fill={h.result === 'correct' ? '#f4f8ff' : h.result === 'inaccuracy' ? '#38bdf8' : '#ef4444'}
             stroke="rgba(0,0,0,0.3)" strokeWidth="1" />
         );
       })}
-      <text x={W - PAD} y={toY(cumEV) - 6} fill={cumEV >= 0 ? '#22c55e' : '#ef4444'} fontSize='12px' fontWeight="700" textAnchor="end">
+      <text x={W - PAD} y={toY(cumEV) - 6} fill={cumEV >= 0 ? '#f4f8ff' : '#ef4444'} fontSize='12px' fontWeight="700" textAnchor="end">
         {cumEV >= 0 ? '+' : ''}{cumEV.toFixed(1)}bb
       </text>
     </svg>
@@ -100,7 +100,7 @@ export default function SessionReplayTimeline() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginBottom: 16 }}>
           {[
             { label: 'Hands', value: SESSION_HANDS.length, color: '#f1f5f9' },
-            { label: 'Accuracy', value: `${accuracy}%`, color: '#22c55e' },
+            { label: 'Accuracy', value: `${accuracy}%`, color: '#f4f8ff' },
             { label: 'Mistakes', value: mistakes, color: '#ef4444' },
             { label: 'Inaccuracies', value: inaccuracies, color: '#86daff' },
             { label: 'EV Loss', value: `${totalEVLoss.toFixed(1)}bb`, color: '#ef4444' },
@@ -163,7 +163,7 @@ export default function SessionReplayTimeline() {
                     </span>
                   )}
                   {h.evLoss === 0 && (
-                    <span style={{ color: '#22c55e', fontSize: 12, width: 50, textAlign: 'right' }}>✓</span>
+                    <span style={{ color: '#f4f8ff', fontSize: 12, width: 50, textAlign: 'right' }}>✓</span>
                   )}
                 </div>
 

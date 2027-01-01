@@ -528,7 +528,7 @@ export function buildAutoPayoutConfirmationEmail({
 <div style="max-width:520px;margin:0 auto;background:#121a26;border:1px solid #223047;border-radius:12px;padding:28px;">
 <h1 style="margin:0 0 12px;font-size:22px;color:#ffffff;">25 Free Chips Added To KINGS CLUB</h1>
 <p style="margin:0 0 14px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, both your phone and email are verified and your <strong>${escapeHtml(chipsLabel)}</strong> are ready in your KINGS CLUB wallet.</p>
-<p style="margin:0 0 20px;"><a href="${playUrl}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">Open KINGS CLUB Tables</a></p>
+<p style="margin:0 0 20px;"><a href="${playUrl}" style="display:inline-block;background:#38bdf8;color:#082f49;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">Open KINGS CLUB Tables</a></p>
 <p style="margin:0;font-size:12px;color:#8fa3bf;">Good luck at the tables - Dan (KingFish) &amp; Smarter.Poker</p>
 </div></body></html>`;
     return { subject, text, html };
@@ -1257,7 +1257,7 @@ export async function runKingsClubAdOfferSweep(
             ? 'Your 35 Free KINGS CLUB Ticket Is Sitting In Your Cashier'
             : 'Your 25 Free KINGS CLUB Chips Are Ready At The Tables',
           text: `Hey ${alias},\n\nYour ${isTicket ? '35 Free Tournament Ticket is' : `${chipsLabel} are`} already live in KINGS CLUB waiting for your first hand!\n\nJump in now: ${url}\n\nSee you at the tables,\nDan (KingFish) & Smarter.Poker` + foot.text,
-          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Ready For Your First Hand In KINGS CLUB?</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${isTicket ? '35 Free Tournament Ticket is' : `${escapeHtml(chipsLabel)} are`}</strong> already waiting for you in KINGS CLUB.</p><p style="margin:0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open KINGS CLUB Now</a></p></div>` + foot.html,
+          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Ready For Your First Hand In KINGS CLUB?</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${isTicket ? '35 Free Tournament Ticket is' : `${escapeHtml(chipsLabel)} are`}</strong> already waiting for you in KINGS CLUB.</p><p style="margin:0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#38bdf8;color:#082f49;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open KINGS CLUB Now</a></p></div>` + foot.html,
           idempotencyKey: `kc-offer-first-hand-nudge:${row.user_id}`,
         }).catch(() => ({ ok: false }));
         if (eRes?.held) out.held += 1;
@@ -1319,7 +1319,7 @@ export async function runKingsClubAdOfferSweep(
           to: prof.email,
           subject: 'Your 25 Free KINGS CLUB Chips Are Still Waiting For Your First Hand',
           text: `Hey ${alias},\n\nYour ${chipsLabel} are still sitting in your KINGS CLUB wallet - jump in and play your first hand tonight:\n${url}\n\nSee you at the tables,\nDan (KingFish) & Smarter.Poker` + foot.text,
-          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 25 Free Chips Are Still Waiting</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${escapeHtml(chipsLabel)}</strong> are still ready in KINGS CLUB. Sit down at any table and play your first hand tonight.</p><p style="margin:0;"><a href="${url}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Play KINGS CLUB Now</a></p></div>` + foot.html,
+          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 25 Free Chips Are Still Waiting</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${escapeHtml(chipsLabel)}</strong> are still ready in KINGS CLUB. Sit down at any table and play your first hand tonight.</p><p style="margin:0;"><a href="${url}" style="display:inline-block;background:#38bdf8;color:#082f49;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Play KINGS CLUB Now</a></p></div>` + foot.html,
           idempotencyKey: `kc-chips25-dormant-7d:${row.user_id}`,
         }).catch(() => ({ ok: false }));
         if (eRes?.held) out.held += 1;

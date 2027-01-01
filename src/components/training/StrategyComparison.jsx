@@ -120,7 +120,7 @@ function getDiffColor(diff) {
   if (diff > 30) return 'rgba(239,68,68,0.6)';
   if (diff > 15) return 'rgba(56, 189, 248,0.5)';
   if (diff > 5) return 'rgba(56, 189, 248,0.25)';
-  return 'rgba(34,197,94,0.15)';
+  return 'rgba(244,248,255,0.15)';
 }
 
 // ●●● MINI GRID COMPONENT ●●●
@@ -158,7 +158,7 @@ function StrategyGrid({ grid, label, mode, otherGrid, showLabels }) {
             >
               {showLabels && (
                 <span style={{
-                  color: isPair ? '#86daff' : isSuited ? '#34d399' : '#94a3b8',
+                  color: isPair ? '#86daff' : isSuited ? '#f4f8ff' : '#94a3b8',
                   fontSize: 7, fontWeight: 700, lineHeight: 1,
                 }}>
                   {cell.hand}
@@ -242,8 +242,8 @@ function DiffSummary({ leftGrid, rightGrid }) {
         {topDiffs.map((d, i) => (
           <div key={i} style={{
             padding: '4px 8px', borderRadius: 4,
-            background: d.diff > 30 ? 'rgba(239,68,68,0.15)' : d.diff > 15 ? 'rgba(56, 189, 248,0.15)' : 'rgba(34,197,94,0.1)',
-            color: d.diff > 30 ? '#ef4444' : d.diff > 15 ? '#86daff' : '#22c55e',
+            background: d.diff > 30 ? 'rgba(239,68,68,0.15)' : d.diff > 15 ? 'rgba(56, 189, 248,0.15)' : 'rgba(244,248,255,0.1)',
+            color: d.diff > 30 ? '#ef4444' : d.diff > 15 ? '#86daff' : '#f4f8ff',
             fontSize: 12, fontWeight: 700,
           }}>
             {d.hand}: {d.diff}%
@@ -254,7 +254,7 @@ function DiffSummary({ leftGrid, rightGrid }) {
       {/* Legend */}
       <div style={{ display: 'flex', gap: 12, marginTop: 10 }}>
         {[
-          { color: 'rgba(34,197,94,0.4)', label: '< 5%' },
+          { color: 'rgba(244,248,255,0.4)', label: '< 5%' },
           { color: 'rgba(56, 189, 248,0.4)', label: '5-15%' },
           { color: 'rgba(56, 189, 248,0.7)', label: '15-30%' },
           { color: 'rgba(239,68,68,0.7)', label: '30%+' },

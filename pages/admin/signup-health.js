@@ -370,7 +370,7 @@ function aggregateKingsClubFunnel(funnelRows) {
 }
 
 function statusBadge(status) {
-    const colors = { ok: '#166534', warn: '#713f12', degraded: '#991b1b', failed: '#991b1b', partial: '#78350f', skipped: '#475569' };
+    const colors = { ok: '#1d4ed8', warn: '#713f12', degraded: '#991b1b', failed: '#991b1b', partial: '#78350f', skipped: '#475569' };
     return (
         <span style={{
             background: colors[status] || '#6b7280',
@@ -836,8 +836,8 @@ export default function SignupHealthDashboard(props) {
                             role={diagCopyStatus.ok ? 'status' : 'alert'}
                             style={{
                                 ...S.attrBadge,
-                                borderColor: diagCopyStatus.ok ? '#65e8aa' : '#991b1b',
-                                color: diagCopyStatus.ok ? '#65e8aa' : '#fca5a5',
+                                borderColor: diagCopyStatus.ok ? '#86d7fe' : '#991b1b',
+                                color: diagCopyStatus.ok ? '#86d7fe' : '#fca5a5',
                             }}
                         >
                             {diagCopyStatus.text}
@@ -1037,7 +1037,7 @@ export default function SignupHealthDashboard(props) {
             <section id="signup-errors" className={consoleStyles.panel} style={{ ...S.section, scrollMarginTop: 76 }}>
                 <h2 style={S.h2}>Recent Signup_Errors (Last 50)</h2>
                 {errors.length === 0 ? (
-                    <p style={{ ...S.p, color: '#65e8aa' }}>No Trigger Errors Logged. Signups Are Flowing Cleanly Through All 3 Triggers.</p>
+                    <p style={{ ...S.p, color: '#86d7fe' }}>No Trigger Errors Logged. Signups Are Flowing Cleanly Through All 3 Triggers.</p>
                 ) : (
                     <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Recent Signup Errors">
                     <table style={S.table}>
@@ -1102,8 +1102,8 @@ function OAuthReadinessCard({ readiness }) {
                 <span
                     style={{
                         ...S.attrBadge,
-                        borderColor: readiness.googleOneTapConfigured ? '#65e8aa' : '#38bdf8',
-                        color: readiness.googleOneTapConfigured ? '#65e8aa' : '#86daff',
+                        borderColor: readiness.googleOneTapConfigured ? '#86d7fe' : '#38bdf8',
+                        color: readiness.googleOneTapConfigured ? '#f4f8ff' : '#86daff',
                     }}
                 >
                     {oneTapLabel}
@@ -1121,14 +1121,14 @@ function OAuthReadinessCard({ readiness }) {
                     className={consoleStyles.metric}
                     style={{
                         ...S.attrCard,
-                        borderLeft: `3px solid ${readiness.googleOneTapConfigured ? '#65e8aa' : '#86daff'}`,
+                        borderLeft: `3px solid ${readiness.googleOneTapConfigured ? '#f4f8ff' : '#86daff'}`,
                     }}
                 >
                     <div style={S.attrLabel}>Google One Tap</div>
                     <div style={S.readinessStatusValue}>{oneTapLabel}</div>
                     <div style={S.attrMeta}>NEXT_PUBLIC_GOOGLE_CLIENT_ID</div>
                 </div>
-                <div className={consoleStyles.metric} style={{ ...S.attrCard, borderLeft: '3px solid #65e8aa' }}>
+                <div className={consoleStyles.metric} style={{ ...S.attrCard, borderLeft: '3px solid #86d7fe' }}>
                     <div style={S.attrLabel}>Magic Link Readiness</div>
                     <div style={S.readinessStatusValue}>{magicLinkLabel}</div>
                     <div style={S.attrMeta}>Passwordless Email OTP</div>
@@ -1161,7 +1161,7 @@ function AttributionScorecard({ attribution, seoFunnel, googleOneTapConfigured }
     const channelCards = [
         { key: 'organic_google', label: 'Google Organic', accent: '#38bdf8' },
         { key: 'organic_bing', label: 'Bing Organic', accent: '#86daff' },
-        { key: 'organic_ai', label: 'AI Search (ChatGPT/Perplexity/Claude/Gemini)', accent: '#65e8aa' },
+        { key: 'organic_ai', label: 'AI Search (ChatGPT/Perplexity/Claude/Gemini)', accent: '#f4f8ff' },
         { key: 'referral', label: 'Referral', accent: '#00D4FF' },
         { key: 'paid_or_utm', label: 'UTM / Campaign', accent: '#bdd0e2' },
         { key: 'direct', label: 'Direct', accent: '#aabcc4' },
@@ -1179,7 +1179,7 @@ function AttributionScorecard({ attribution, seoFunnel, googleOneTapConfigured }
         .sort();
     const experimentCards = [
         { key: 'control-gto', label: 'Control GTO (control-gto)', accent: '#38bdf8' },
-        { key: 'welcome-vip-500', label: 'Welcome VIP + 500 (welcome-vip-500)', accent: '#65e8aa' },
+        { key: 'welcome-vip-500', label: 'Welcome VIP + 500 (welcome-vip-500)', accent: '#86d7fe' },
         ...extraVariantKeys.map((key) => ({ key, label: `Variant (${key})`, accent: '#00D4FF' })),
     ];
     const totalExperimentSignups = experimentCards.reduce(
@@ -1351,8 +1351,8 @@ function AttributionScorecard({ attribution, seoFunnel, googleOneTapConfigured }
                             data-winner={abStats.winner}
                             style={{
                                 ...S.attrBadge,
-                                borderColor: abStats.significant ? '#65e8aa' : '#2b4663',
-                                color: abStats.significant ? '#65e8aa' : '#86daff',
+                                borderColor: abStats.significant ? '#86d7fe' : '#2b4663',
+                                color: abStats.significant ? '#f4f8ff' : '#86daff',
                             }}
                         >
                             {abStats.confidenceLabel}
@@ -1395,7 +1395,7 @@ function AttributionScorecard({ attribution, seoFunnel, googleOneTapConfigured }
                                 className={consoleStyles.metric}
                                 style={{
                                     ...S.attrCard,
-                                    borderLeft: '3px solid #65e8aa',
+                                    borderLeft: '3px solid #86d7fe',
                                 }}
                             >
                                 <div style={S.attrLabel}>{item.label}</div>
@@ -1523,9 +1523,9 @@ function LiveOrganicFunnelScorecard({ seoFunnel }) {
         { key: 'seo_calc_milestone_click', label: 'Calculator Milestone Clicks', stage: 'Engaged', accent: '#00D4FF' },
         { key: 'seo_quick_signup_magic_link_sent', label: 'Magic Link Emails Sent', stage: 'Auth Intent', accent: '#0ea5e9' },
         { key: 'seo_concept_bridge_click', label: 'Concept Bridge Clicks', stage: 'Engaged', accent: '#00D4FF' },
-        { key: 'seo_calculator_share_click', label: 'Calculator Spot Shares', stage: 'Viral Shares', accent: '#65e8aa' },
-        { key: 'seo_mini_gto_drill_share', label: 'GTO Drill Shares', stage: 'Viral Shares', accent: '#65e8aa' },
-        { key: 'seo_member_referral_link_copied', label: 'Member Referral Copies', stage: 'Viral Shares', accent: '#65e8aa' },
+        { key: 'seo_calculator_share_click', label: 'Calculator Spot Shares', stage: 'Viral Shares', accent: '#f4f8ff' },
+        { key: 'seo_mini_gto_drill_share', label: 'GTO Drill Shares', stage: 'Viral Shares', accent: '#f4f8ff' },
+        { key: 'seo_member_referral_link_copied', label: 'Member Referral Copies', stage: 'Viral Shares', accent: '#f4f8ff' },
         { key: 'seo_venue_follow_signup_click', label: 'Venue Follow Signups', stage: 'Engaged', accent: '#00D4FF' },
         { key: 'seo_video_bridge_click', label: 'Video Bridge Clicks', stage: 'Engaged', accent: '#00D4FF' },
     ] : [];
@@ -1567,7 +1567,7 @@ function LiveOrganicFunnelScorecard({ seoFunnel }) {
             key: 'spotsSynced',
             label: 'Cloud Spots Synced',
             count: Number(stages.spotsSynced || 0),
-            accent: '#65e8aa',
+            accent: '#f4f8ff',
             stepRate: rates.activatedToSyncedPct,
             stepContext: 'From Account Activated',
         },
@@ -1695,7 +1695,7 @@ function LiveOrganicFunnelScorecard({ seoFunnel }) {
                         </div>
                         <div
                             className={consoleStyles.metric}
-                            style={{ ...S.attrCard, borderLeft: '3px solid #65e8aa' }}
+                            style={{ ...S.attrCard, borderLeft: '3px solid #86d7fe' }}
                             data-funnel-metric="viralShares"
                         >
                             <div style={S.attrLabel}>Viral Shares</div>
@@ -1787,8 +1787,8 @@ function DataSourcesStrip({ dataSources, slowLoading, slowCached }) {
                         key={item.key}
                         style={{
                             ...S.sourcePill,
-                            borderColor: item.ok ? '#166534' : '#2b4663',
-                            color: item.ok ? '#65e8aa' : '#94a3b8',
+                            borderColor: item.ok ? '#1d4ed8' : '#2b4663',
+                            color: item.ok ? '#86d7fe' : '#94a3b8',
                         }}
                     >
                         {item.label}: {item.ok ? 'Connected' : 'Not Configured'}
@@ -1839,10 +1839,10 @@ function SignupTrendCard({ trend }) {
                 </div>
                 {deltas && (
                     <div style={S.badgeGroup}>
-                        <span style={{ ...S.attrBadge, borderColor: deltas.dayDeltaPct >= 0 ? '#166534' : '#991b1b', color: deltas.dayDeltaPct >= 0 ? '#65e8aa' : '#fca5a5' }}>
+                        <span style={{ ...S.attrBadge, borderColor: deltas.dayDeltaPct >= 0 ? '#075985' : '#991b1b', color: deltas.dayDeltaPct >= 0 ? '#86d7fe' : '#fca5a5' }}>
                             24h Vs Prior 24h: {deltas.last24h} Vs {deltas.prior24h} ({formatDeltaLabel(deltas.dayDeltaPct)})
                         </span>
-                        <span style={{ ...S.attrBadge, borderColor: deltas.weekDeltaPct >= 0 ? '#166534' : '#991b1b', color: deltas.weekDeltaPct >= 0 ? '#65e8aa' : '#fca5a5' }}>
+                        <span style={{ ...S.attrBadge, borderColor: deltas.weekDeltaPct >= 0 ? '#075985' : '#991b1b', color: deltas.weekDeltaPct >= 0 ? '#86d7fe' : '#fca5a5' }}>
                             7d Vs Prior 7d: {deltas.last7d} Vs {deltas.prior7d} ({formatDeltaLabel(deltas.weekDeltaPct)})
                         </span>
                     </div>
@@ -2141,15 +2141,15 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                                         </td>
                                         <td style={S.td}><code>{row.authProvider || 'email'}</code></td>
                                         <td style={S.td}>
-                                            <div style={{ fontSize: 12, color: row.emailVerified ? '#65e8aa' : '#aabcc4' }}>
+                                            <div style={{ fontSize: 12, color: row.emailVerified ? '#86d7fe' : '#aabcc4' }}>
                                                 Email: {row.emailVerified ? 'Verified' : (row.emailStatus === 'unproven' ? 'Pending Link' : 'Unconfirmed')}
                                             </div>
-                                            <div style={{ fontSize: 12, color: row.phoneVerified ? '#65e8aa' : '#aabcc4' }}>
+                                            <div style={{ fontSize: 12, color: row.phoneVerified ? '#86d7fe' : '#aabcc4' }}>
                                                 Phone: {row.phoneVerified ? 'Verified' : 'Unverified'}
                                             </div>
                                         </td>
                                         <td style={S.td}>
-                                            <span style={{ display: 'inline-block', padding: '2px 8px', background: hands > 0 ? '#166534' : (row.profileCompleted ? '#1d4ed8' : '#1e3a5f'), color: '#fff', fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
+                                            <span style={{ display: 'inline-block', padding: '2px 8px', background: hands > 0 ? '#075985' : (row.profileCompleted ? '#1d4ed8' : '#1e3a5f'), color: '#fff', fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
                                                 {hands > 0 ? `${hands} Hands` : (row.profileCompleted ? 'Profile Done' : 'New Signup')}
                                             </span>
                                         </td>
@@ -2598,8 +2598,8 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
         }
     };
 
-    const riskBg = (level) => (level === 'high' ? '#991b1b' : level === 'medium' ? '#713f12' : '#166534');
-    const statusBg = (st) => (st === 'issued' ? '#166534' : st === 'duplicate' || st === 'declined' ? '#991b1b' : '#1d4ed8');
+    const riskBg = (level) => (level === 'high' ? '#991b1b' : level === 'medium' ? '#713f12' : '#075985');
+    const statusBg = (st) => (st === 'issued' ? '#075985' : st === 'duplicate' || st === 'declined' ? '#991b1b' : '#1d4ed8');
     const filterOptions = [
         { key: 'all', label: `All (${rows.length})` },
         { key: 'pending', label: `Pending (${pendingCount})` },
@@ -2682,7 +2682,7 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                 >
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                            <span style={{ ...S.attrBadge, borderColor: '#10b981', color: '#6ee7b7' }}>
+                            <span style={{ ...S.attrBadge, borderColor: '#38bdf8', color: '#a5dcfb' }}>
                                 Today Auto-Paid: {adOfferHealth.todayPaid} / {adOfferHealth.dailyCap}
                             </span>
                             <span style={S.attrBadge}>
@@ -2877,8 +2877,8 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                     style={{
                         padding: '10px 14px',
                         marginBottom: 14,
-                        border: `1px solid ${feedback.type === 'error' ? '#991b1b' : '#166534'}`,
-                        background: feedback.type === 'error' ? 'rgba(153,27,27,0.22)' : 'rgba(22,101,52,0.22)',
+                        border: `1px solid ${feedback.type === 'error' ? '#991b1b' : '#075985'}`,
+                        background: feedback.type === 'error' ? 'rgba(153,27,27,0.22)' : 'rgba(7,89,133,0.22)',
                         color: '#f2f7ff',
                         fontSize: 13,
                         display: 'flex',
@@ -2948,13 +2948,13 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                                         </td>
                                         <td style={S.td}><code>{row.auth_method || 'unknown'}</code></td>
                                         <td style={S.td}>
-                                            <div style={{ fontSize: 12, color: row.club_joined ? '#65e8aa' : '#bdd0e2' }}>
+                                            <div style={{ fontSize: 12, color: row.club_joined ? '#f4f8ff' : '#bdd0e2' }}>
                                                 Club: {row.club_joined ? 'Joined' : 'Pending'}
                                             </div>
-                                            <div style={{ fontSize: 12, color: row.phone_verified ? '#65e8aa' : '#aabcc4' }}>
+                                            <div style={{ fontSize: 12, color: row.phone_verified ? '#86d7fe' : '#aabcc4' }}>
                                                 Phone: {row.phone_verified ? 'Verified' : 'Unverified'}
                                             </div>
-                                            <div style={{ fontSize: 12, color: row.email_verified ? '#65e8aa' : '#aabcc4' }}>
+                                            <div style={{ fontSize: 12, color: row.email_verified ? '#86d7fe' : '#aabcc4' }}>
                                                 Email: {row.email_verified ? 'Verified' : 'Unverified'}
                                             </div>
                                             {row.email_bounce_reason && (
@@ -2962,7 +2962,7 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                                                     Bounced: {row.email_bounce_reason}
                                                 </div>
                                             )}
-                                            <div style={{ fontSize: 12, color: row.first_hand_played ? '#65e8aa' : '#aabcc4' }}>
+                                            <div style={{ fontSize: 12, color: row.first_hand_played ? '#86d7fe' : '#aabcc4' }}>
                                                 First Hand: {row.first_hand_played ? 'Played' : 'Pending'}
                                             </div>
                                         </td>
@@ -2983,7 +2983,7 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                                                 {row.auto_payout_status === 'auto_issued' ? 'Auto-Issued' : (row.ticket_status || 'pending')}
                                             </span>
                                             {row.offer_type && (
-                                                <div style={{ fontSize: 12, fontWeight: 700, color: row.offer_type === 'chips25' ? '#65e8aa' : '#86daff', marginTop: 4 }}>
+                                                <div style={{ fontSize: 12, fontWeight: 700, color: row.offer_type === 'chips25' ? '#f4f8ff' : '#86daff', marginTop: 4 }}>
                                                     {row.offer_type === 'chips25' ? '25 Free Chips' : '35 Free Ticket'}
                                                 </div>
                                             )}
@@ -3014,7 +3014,7 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                                                         type="button"
                                                         disabled={busyId !== null}
                                                         onClick={() => runAction(row.id, 'approve_and_payout')}
-                                                        style={{ ...S.actionBtnPrimary, background: '#059669', borderColor: '#10b981', opacity: busyId !== null ? 0.6 : 1 }}
+                                                        style={{ ...S.actionBtnPrimary, background: '#0284c7', borderColor: '#38bdf8', opacity: busyId !== null ? 0.6 : 1 }}
                                                     >
                                                         {busyId === `${row.id}:approve_and_payout` ? 'Paying...' : `Auto-Pay ${row.offer_type === 'chips25' ? '25 Chips' : '35 Ticket'}`}
                                                     </button>
@@ -3025,7 +3025,7 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                                                             type="button"
                                                             disabled={busyId !== null}
                                                             onClick={() => runAction(row.id, 'approve_and_payout', { offerType: 'chips25' })}
-                                                            style={{ ...S.actionBtnPrimary, background: '#059669', borderColor: '#10b981', opacity: busyId !== null ? 0.6 : 1 }}
+                                                            style={{ ...S.actionBtnPrimary, background: '#0284c7', borderColor: '#38bdf8', opacity: busyId !== null ? 0.6 : 1 }}
                                                         >
                                                             {busyId === `${row.id}:approve_and_payout:chips25` ? 'Paying...' : 'Pay 25 Chips'}
                                                         </button>
@@ -3289,8 +3289,8 @@ function PersonalInviteLinkBuilderCard() {
                         role={copyStatus.ok ? 'status' : 'alert'}
                         style={{
                             ...S.attrBadge,
-                            borderColor: copyStatus.ok ? '#65e8aa' : '#991b1b',
-                            color: copyStatus.ok ? '#65e8aa' : '#fca5a5',
+                            borderColor: copyStatus.ok ? '#86d7fe' : '#991b1b',
+                            color: copyStatus.ok ? '#86d7fe' : '#fca5a5',
                         }}
                     >
                         {copyStatus.text}
@@ -3410,9 +3410,9 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
         { key: 'view_step1', label: 'Signup Viewed', count: Number(totals.view_step1 || 0), accent: '#0ea5e9' },
         { key: 'oauth_tap', label: 'Social / Email Tap', count: Number(totals.oauth_tap || 0), accent: '#00D4FF' },
         { key: 'step2_reached', label: 'Step 2 Reached', count: Number(totals.step2_reached || 0), accent: '#86daff' },
-        { key: 'signup_completed', label: 'Accounts Finished', count: Number(totals.signup_completed || 0), accent: '#65e8aa' },
-        { key: 'club_joined', label: 'Kings Club Joined', count: Number(totals.club_joined || 0), accent: '#65e8aa' },
-        { key: 'first_hand', label: 'First Hand Played', count: Number(totals.first_hand || 0), accent: '#a7f3d0' },
+        { key: 'signup_completed', label: 'Accounts Finished', count: Number(totals.signup_completed || 0), accent: '#f4f8ff' },
+        { key: 'club_joined', label: 'Kings Club Joined', count: Number(totals.club_joined || 0), accent: '#f4f8ff' },
+        { key: 'first_hand', label: 'First Hand Played', count: Number(totals.first_hand || 0), accent: '#8fa6be' },
     ];
 
     const [lookalikeBusy, setLookalikeBusy] = useState(false);
@@ -3510,8 +3510,8 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
                     style={{
                         marginBottom: 14,
                         padding: '10px 12px',
-                        border: `1px solid ${health.ok ? '#166534' : '#991b1b'}`,
-                        background: health.ok ? 'rgba(22,101,52,0.16)' : 'rgba(153,27,27,0.2)',
+                        border: `1px solid ${health.ok ? '#075985' : '#991b1b'}`,
+                        background: health.ok ? 'rgba(7,89,133,0.16)' : 'rgba(153,27,27,0.2)',
                         display: 'grid',
                         gap: 6,
                     }}
@@ -3725,7 +3725,7 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
                             <div>Total Leads: <strong>{metaLeadPipeline.total}</strong> · Matched Signups: <strong>{metaLeadPipeline.matchedSignups}</strong> ({metaLeadPipeline.matchRatePct ?? 0}%)</div>
                             <div>Welcome Emails Sent: <strong>{metaLeadPipeline.welcomeSent}</strong> ({metaLeadPipeline.welcomeRatePct ?? 0}%) · Prefill Sealed: <strong>{metaLeadPipeline.withPrefill}</strong></div>
                             <div>24h / 71h Follow-Ups Covered: <strong>{metaLeadPipeline.followup24hScheduled}</strong> / <strong>{metaLeadPipeline.followup72hScheduled}</strong> ({metaLeadPipeline.followupScheduleRatePct ?? 0}%{Number(metaLeadPipeline.watcherFollowup24hSent || 0) > 0 ? `, ${metaLeadPipeline.watcherFollowup24hSent} Via Watcher` : ''})</div>
-                            <div>Unmatched &gt;24h: <strong style={{ color: Number(metaLeadPipeline.unmatchedMissing24hFollowup ?? metaLeadPipeline.unmatchedOver24h) > 0 ? '#fca5a5' : '#65e8aa' }}>{metaLeadPipeline.unmatchedOver24h}</strong>{metaLeadPipeline.unmatchedMissing24hFollowup !== undefined ? ` (${metaLeadPipeline.unmatchedMissing24hFollowup} Missing 24h)` : ''} · Bounced: <strong>{Number(metaLeadPipeline.bounced || 0)}</strong> · Replied: <strong>{Number(metaLeadPipeline.replied || 0)}</strong></div>
+                            <div>Unmatched &gt;24h: <strong style={{ color: Number(metaLeadPipeline.unmatchedMissing24hFollowup ?? metaLeadPipeline.unmatchedOver24h) > 0 ? '#fca5a5' : '#86d7fe' }}>{metaLeadPipeline.unmatchedOver24h}</strong>{metaLeadPipeline.unmatchedMissing24hFollowup !== undefined ? ` (${metaLeadPipeline.unmatchedMissing24hFollowup} Missing 24h)` : ''} · Bounced: <strong>{Number(metaLeadPipeline.bounced || 0)}</strong> · Replied: <strong>{Number(metaLeadPipeline.replied || 0)}</strong></div>
                             {Array.isArray(metaLeadPipeline.byOffer) && metaLeadPipeline.byOffer.length > 0 && (
                                 <div style={{ fontSize: 12, color: '#94a3b8' }}>
                                     Offers: {metaLeadPipeline.byOffer.map((o) => `${o.offerType} (${o.count})`).join(' · ')}
@@ -3741,7 +3741,7 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
                     <h3 style={{ ...S.attrSubhead, marginTop: 0 }}>Client-Side Auth &amp; OAuth Errors (7d)</h3>
                     {clientAuthErrors && Number(clientAuthErrors.total7d || 0) > 0 ? (
                         <div style={{ display: 'grid', gap: 6, fontSize: 13, color: '#dbeafe' }}>
-                            <div>Last 24h: <strong style={{ color: clientAuthErrors.total24h >= 5 ? '#fca5a5' : '#65e8aa' }}>{clientAuthErrors.total24h}</strong> · Last 7d: <strong>{clientAuthErrors.total7d}</strong></div>
+                            <div>Last 24h: <strong style={{ color: clientAuthErrors.total24h >= 5 ? '#fca5a5' : '#86d7fe' }}>{clientAuthErrors.total24h}</strong> · Last 7d: <strong>{clientAuthErrors.total7d}</strong></div>
                             {Array.isArray(clientAuthErrors.byFlow) && clientAuthErrors.byFlow.length > 0 && (
                                 <div style={{ fontSize: 12, color: '#cbd5e1' }}>
                                     Top Flows: {clientAuthErrors.byFlow.slice(0, 5).map((f) => `${f.flow} (${f.count})`).join(' · ')}
@@ -3754,7 +3754,7 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
                             )}
                         </div>
                     ) : (
-                        <p style={{ ...S.p, color: '#65e8aa', margin: 0 }}>Zero Client-Side Auth Errors Logged In Last 7 Days.</p>
+                        <p style={{ ...S.p, color: '#86d7fe', margin: 0 }}>Zero Client-Side Auth Errors Logged In Last 7 Days.</p>
                     )}
                 </div>
             </div>
@@ -3764,7 +3764,7 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
                     <h3 style={{ ...S.attrSubhead, marginTop: 0 }}>SMS OTP Delivery &amp; Carrier Health (7d)</h3>
                     {smsOtpDelivery && Number(smsOtpDelivery.logsTotal || 0) > 0 ? (
                         <div style={{ display: 'grid', gap: 6, fontSize: 13, color: '#dbeafe' }}>
-                            <div>Codes Sent: <strong>{smsOtpDelivery.sent}</strong> · Rate-Limited: <strong>{smsOtpDelivery.rateLimited}</strong> · Provider Errors: <strong style={{ color: smsOtpDelivery.providerErrors > 0 ? '#fca5a5' : '#65e8aa' }}>{smsOtpDelivery.providerErrors}</strong></div>
+                            <div>Codes Sent: <strong>{smsOtpDelivery.sent}</strong> · Rate-Limited: <strong>{smsOtpDelivery.rateLimited}</strong> · Provider Errors: <strong style={{ color: smsOtpDelivery.providerErrors > 0 ? '#fca5a5' : '#86d7fe' }}>{smsOtpDelivery.providerErrors}</strong></div>
                             <div>Carrier Receipts: <strong>{smsOtpDelivery.delivered}</strong> Delivered / <strong>{smsOtpDelivery.failed}</strong> Failed ({smsOtpDelivery.deliveryPct ?? '-'}%)</div>
                             {Array.isArray(smsOtpDelivery.topErrorCodes) && smsOtpDelivery.topErrorCodes.length > 0 && (
                                 <div style={{ fontSize: 12, color: '#94a3b8' }}>

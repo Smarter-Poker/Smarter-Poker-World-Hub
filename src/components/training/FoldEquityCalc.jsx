@@ -84,13 +84,13 @@ function FoldEquityCalc() {
         {/* EV Result */}
         <div style={{
           textAlign: 'center', padding: 16, borderRadius: 10, marginBottom: 16,
-          background: calc.profitable ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)',
-          border: `1px solid ${calc.profitable ? 'rgba(16,185,129,0.25)' : 'rgba(239,68,68,0.25)'}`,
+          background: calc.profitable ? 'rgba(56,189,248,0.08)' : 'rgba(239,68,68,0.08)',
+          border: `1px solid ${calc.profitable ? 'rgba(56,189,248,0.25)' : 'rgba(239,68,68,0.25)'}`,
         }}>
-          <div style={{ fontSize: 32, fontWeight: 900, color: calc.profitable ? '#10b981' : '#ef4444' }}>
+          <div style={{ fontSize: 32, fontWeight: 900, color: calc.profitable ? '#38bdf8' : '#ef4444' }}>
             {calc.totalEV > 0 ? '+' : ''}{calc.totalEV} BB
           </div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: calc.profitable ? '#10b981' : '#ef4444' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: calc.profitable ? '#38bdf8' : '#ef4444' }}>
             {calc.profitable ? 'Profitable Bluff' : 'Unprofitable Bluff'}
           </div>
         </div>
@@ -101,7 +101,7 @@ function FoldEquityCalc() {
             { label: 'Bet Size', value: `${calc.bet} bb`, color: '#86daff' },
             { label: 'BE Fold% (Pure)', value: `${calc.breakEvenPurePct}%`, color: '#ef4444' },
             { label: 'BE Fold% (w/ Eq)', value: `${calc.breakEvenAdjPct}%`, color: '#86daff' },
-            { label: 'Fold Equity', value: `+${calc.foldEquityBB} bb`, color: '#10b981' },
+            { label: 'Fold Equity', value: `+${calc.foldEquityBB} bb`, color: '#38bdf8' },
             { label: 'Equity Contrib', value: `+${calc.equityContrib} bb`, color: '#3b82f6' },
           ].map(s => (
             <div key={s.label} style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>

@@ -52,7 +52,7 @@ const C = {
     textSec: '#9ca3af',
     border: '#2a2a2a',
     blue: '#3b82f6',
-    green: '#22c55e',
+    green: '#38bdf8',
     red: '#ef4444',
     purple: '#8b5cf6',
     cyan: '#06b6d4',

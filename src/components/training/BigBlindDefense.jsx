@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const DEFENSE_SCENARIOS = [
-  { opener: 'BTN 2.5x', defense: '~55-60%', color: '#22c55e',
+  { opener: 'BTN 2.5x', defense: '~55-60%', color: '#38bdf8',
     call: 'K7o+, Q9o+, J9o+, T9o, all suited, all pairs, A2o+',
     threebet: 'AA-QQ, AKs, AKo, A5s-A2s (bluffs)',
     reason: 'BTN opens very wide. You get 3.5:1 odds. Defend extremely wide.' },
@@ -59,8 +59,8 @@ export default function BigBlindDefense() {
           </span>
         </div>
 
-        <div style={{ background: 'rgba(34,197,94,0.06)', borderLeft: '3px solid #22c55e', borderRadius: 8, padding: 10, marginBottom: 8 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>CALL</div>
+        <div style={{ background: 'rgba(56,189,248,0.06)', borderLeft: '3px solid #38bdf8', borderRadius: 8, padding: 10, marginBottom: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>CALL</div>
           <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{scenario.call}</div>
         </div>
 

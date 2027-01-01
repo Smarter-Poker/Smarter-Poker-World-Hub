@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const MATH_TOPICS = [
-  { title: 'Pot Odds', icon: '■', color: '#22c55e',
+  { title: 'Pot Odds', icon: '■', color: '#38bdf8',
     formula: 'Pot Odds = Call Amount / (Pot + Call Amount)',
     example: 'Pot is $100, villain bets $50. You must call $50 into $150. Pot odds = 50/200 = 25%. You need 25%+ equity to call.',
     shortcut: 'Quick math: Divide your call by the total pot after calling. If your equity beats that number, call.',
@@ -39,7 +39,7 @@ export default function PokerMathEssentials() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Poker Math Essentials
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>The Core Mathematics Every Poker Player Must Master.</p>

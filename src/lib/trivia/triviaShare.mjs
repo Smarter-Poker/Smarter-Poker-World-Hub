@@ -59,11 +59,11 @@ export function buildTriviaShareCard(card) {
         subtitle: player,
         metrics: [
             { label: 'SCORE', value: view.scoreLine, accent: '#38BDF8' },
-            ...(view.grade ? [{ label: 'GRADE', value: view.grade.letter, accent: '#34D399' }] : []),
+            ...(view.grade ? [{ label: 'GRADE', value: view.grade.letter, accent: '#5B9DFF' }] : []),
             ...(view.diamonds ? [{ label: 'DIAMONDS WON', value: String(view.diamonds), accent: '#F2F7FF' }] : []),
         ],
         domain: 'Smarter.Poker/Hub/Trivia',
         accentColor: '#38BDF8',
-        pillColor: '#34D399',
+        pillColor: '#5B9DFF',
     };
 }

@@ -2090,7 +2090,7 @@ function NewsHub() {
                                                                             <span style={{ color: SOURCE_COLORS[article.source_name] || '#00d4ff' }}>{article.source_name || 'Source'}</span>
                                                                             <span>•</span>
                                                                             <span>{hasMounted ? timeAgo(article.published_at) : ''}</span>
-                                                                            {article.category && <span className="category-pill" style={{ background: `rgba(${article.category === 'tournament' ? '251,191,36' : article.category === 'strategy' ? '124,58,237' : article.category === 'industry' ? '34,197,94' : '59,130,246'}, 0.2)`, color: article.category === 'tournament' ? '#86daff' : article.category === 'strategy' ? '#a78bfa' : article.category === 'industry' ? '#22c55e' : '#3b82f6' }}>{topicLabel(article.category)}</span>}
+                                                                            {article.category && <span className="category-pill" style={{ background: `rgba(${article.category === 'tournament' ? '251,191,36' : article.category === 'strategy' ? '124,58,237' : article.category === 'industry' ? '56,189,248' : '59,130,246'}, 0.2)`, color: article.category === 'tournament' ? '#86daff' : article.category === 'strategy' ? '#a78bfa' : article.category === 'industry' ? '#38bdf8' : '#3b82f6' }}>{topicLabel(article.category)}</span>}
                                                                             {(article.views || 0) > 0 && <><span>•</span><span><Eye size={10} /> {formatViews(article.views)}</span></>}
                                                                         </div>
                                                                     </div>
@@ -2321,7 +2321,7 @@ function NewsHub() {
                                                 </div>
                                                 {(event.buy_in || event.guarantee) && (
                                                     <div className="event-meta" style={{ textAlign: 'right' }}>
-                                                        {event.buy_in && <div className="buy-in" style={{ color: '#22c55e', fontWeight: 'bold' }}>{event.buy_in}</div>}
+                                                        {event.buy_in && <div className="buy-in" style={{ color: '#38bdf8', fontWeight: 'bold' }}>{event.buy_in}</div>}
                                                         {event.guarantee && <div className="guarantee" style={{ color: '#86daff', fontSize: '12px' }}>{event.guarantee}</div>}
                                                     </div>
                                                 )}
@@ -2490,7 +2490,7 @@ function NewsHub() {
                                                     onClick={() => openArticle(a)}
                                                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openArticle(a); } }}
                                                 >
-                                                    <CheckCircle size={10} style={{ color: '#22c55e', flexShrink: 0 }} />
+                                                    <CheckCircle size={10} style={{ color: '#38bdf8', flexShrink: 0 }} />
                                                     <span>{a.title?.slice(0, 50)}{a.title?.length > 50 ? '...' : ''}</span>
                                                 </li>
                                             ))}
@@ -3932,9 +3932,9 @@ function NewsHub() {
                         justify-content: center;
                         gap: 8px;
                         padding: 12px;
-                        background: rgba(34, 197, 94, 0.1);
+                        background: rgba(56, 189, 248, 0.1);
                         border-radius: 8px;
-                        color: #22c55e;
+                        color: #38bdf8;
                         font-weight: 600;
                     }
 

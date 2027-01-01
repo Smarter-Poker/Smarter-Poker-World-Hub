@@ -315,12 +315,12 @@ const CBET_SPOTS = [
 
 const CBET_CHOICES = [
   { id: 'small', label: 'Small Bet (33%)', sub: 'Range bet / thin value', color: '#00D4FF' },
-  { id: 'large', label: 'Large Bet (70%)', sub: 'Protect value / semi-bluff', color: '#4ADE80' },
+  { id: 'large', label: 'Large Bet (70%)', sub: 'Protect value / semi-bluff', color: '#F4F8FF' },
   { id: 'check', label: 'Check', sub: 'Control the pot or check to others', color: '#38BDF8' },
 ];
 const FACING_BET_CHOICES = [
   { id: 'call', label: 'Call', sub: 'Match the bet', color: '#00D4FF' },
-  { id: 'raise', label: 'Raise', sub: 'Increase the bet', color: '#4ADE80' },
+  { id: 'raise', label: 'Raise', sub: 'Increase the bet', color: '#F4F8FF' },
   { id: 'fold', label: 'Disciplined Fold', sub: 'Give up against a bet', color: '#F87171' },
 ];
 
@@ -329,7 +329,7 @@ const EXPLOIT_SPOTS = [
   {
     id: 'exp-1',
     archetype: 'Calling Station',
-    accent: '#4ADE80',
+    accent: '#F4F8FF',
     tell: 'VPIP 52% · PFR 6% · Calls down three streets with any pair or Ace-high.',
     situation:
       'You hold J♥ T♥ on K♥ 9♥ 4♣ 2♦ 7♠. Passive Pete called the flop and turn and now checks. Your flush draw missed, leaving king-high.',
@@ -346,7 +346,7 @@ const EXPLOIT_SPOTS = [
   {
     id: 'exp-2',
     archetype: 'Calling Station',
-    accent: '#4ADE80',
+    accent: '#F4F8FF',
     tell: 'Calls almost every flop and turn bet; hates folding top or second pair.',
     situation:
       'You hold A-Q on Q♠ 8♥ 3♣ 6♦ 2♠ against a Calling Station who just check-called flop and turn.',
@@ -1042,12 +1042,12 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               fontSize: 'var(--academy-detail, 1rem)',
               fontWeight: 700,
               background: completionFired
-                ? 'rgba(74, 222, 128, 0.14)'
+                ? 'rgba(244, 248, 255, 0.14)'
                 : 'var(--sp-surface-2, #0f172a)',
               border: `1px solid ${
-                completionFired ? 'rgba(74, 222, 128, 0.45)' : 'var(--sp-border, #1e293b)'
+                completionFired ? 'rgba(244, 248, 255, 0.45)' : 'var(--sp-border, #1e293b)'
               }`,
-              color: completionFired ? '#4ADE80' : '#cbd5e1',
+              color: completionFired ? '#F4F8FF' : '#cbd5e1',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
@@ -1193,8 +1193,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
                   if (texSubmitted) {
                     if (isCorrect) {
-                      borderColor = '#4ADE80';
-                      bg = 'rgba(74, 222, 128, 0.16)';
+                      borderColor = '#F4F8FF';
+                      bg = 'rgba(244, 248, 255, 0.16)';
                     } else if (selected && !isCorrect) {
                       borderColor = '#F87171';
                       bg = 'rgba(248, 113, 113, 0.16)';
@@ -1213,7 +1213,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                         textAlign: 'center',
                         borderColor,
                         background: bg,
-                        color: texSubmitted && isCorrect ? '#4ADE80' : opt.color,
+                        color: texSubmitted && isCorrect ? '#F4F8FF' : opt.color,
                       }}
                     >
                       {opt.label}
@@ -1237,8 +1237,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
                   if (texSubmitted) {
                     if (isCorrect) {
-                      borderColor = '#4ADE80';
-                      bg = 'rgba(74, 222, 128, 0.16)';
+                      borderColor = '#F4F8FF';
+                      bg = 'rgba(244, 248, 255, 0.16)';
                     } else if (selected && !isCorrect) {
                       borderColor = '#F87171';
                       bg = 'rgba(248, 113, 113, 0.16)';
@@ -1278,18 +1278,18 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   borderRadius: 8,
                   background:
                     texChoice === texSpot.correctTexture && advChoice === texSpot.correctAdvantage
-                      ? 'rgba(74, 222, 128, 0.1)'
+                      ? 'rgba(244, 248, 255, 0.1)'
                       : 'rgba(59, 130, 246, 0.1)',
                   border: `1px solid ${
                     texChoice === texSpot.correctTexture && advChoice === texSpot.correctAdvantage
-                      ? 'rgba(74, 222, 128, 0.45)'
+                      ? 'rgba(244, 248, 255, 0.45)'
                       : 'rgba(59, 130, 246, 0.45)'
                   }`,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   {texChoice === texSpot.correctTexture && advChoice === texSpot.correctAdvantage ? (
-                    <CheckCircle2 size={18} color="#4ADE80" />
+                    <CheckCircle2 size={18} color="#F4F8FF" />
                   ) : (
                     <AlertTriangle size={18} color="#60A5FA" />
                   )}
@@ -1353,8 +1353,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
                 if (cbetChoice !== null) {
                   if (isCorrect) {
-                    borderColor = '#4ADE80';
-                    bg = 'rgba(74, 222, 128, 0.16)';
+                    borderColor = '#F4F8FF';
+                    bg = 'rgba(244, 248, 255, 0.16)';
                   } else if (isPicked && !isCorrect) {
                     borderColor = '#F87171';
                     bg = 'rgba(248, 113, 113, 0.16)';
@@ -1372,7 +1372,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   >
                     <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: opt.color }}>{opt.label}</span>
-                      {cbetChoice !== null && isCorrect && <CheckCircle2 size={16} color="#4ADE80" />}
+                      {cbetChoice !== null && isCorrect && <CheckCircle2 size={16} color="#F4F8FF" />}
                       {cbetChoice !== null && isPicked && !isCorrect && <XCircle size={16} color="#F87171" />}
                     </div>
                     <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94a3b8' }}>{opt.sub}</span>
@@ -1389,18 +1389,18 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   borderRadius: 8,
                   background:
                     cbetChoice === cbetSpot.correct
-                      ? 'rgba(74, 222, 128, 0.1)'
+                      ? 'rgba(244, 248, 255, 0.1)'
                       : 'rgba(248, 113, 113, 0.1)',
                   border: `1px solid ${
                     cbetChoice === cbetSpot.correct
-                      ? 'rgba(74, 222, 128, 0.45)'
+                      ? 'rgba(244, 248, 255, 0.45)'
                       : 'rgba(248, 113, 113, 0.45)'
                   }`,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   {cbetChoice === cbetSpot.correct ? (
-                    <CheckCircle2 size={18} color="#4ADE80" />
+                    <CheckCircle2 size={18} color="#F4F8FF" />
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}
@@ -1489,8 +1489,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
                 if (expChoice !== null) {
                   if (isCorrect) {
-                    borderColor = '#4ADE80';
-                    bg = 'rgba(74, 222, 128, 0.16)';
+                    borderColor = '#F4F8FF';
+                    bg = 'rgba(244, 248, 255, 0.16)';
                   } else if (isPicked && !isCorrect) {
                     borderColor = '#F87171';
                     bg = 'rgba(248, 113, 113, 0.16)';
@@ -1514,7 +1514,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                     }}
                   >
                     <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.45, color: '#f1f5f9' }}>{opt.label}</span>
-                    {expChoice !== null && isCorrect && <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} />}
+                    {expChoice !== null && isCorrect && <CheckCircle2 size={18} color="#F4F8FF" style={{ flexShrink: 0 }} />}
                     {expChoice !== null && isPicked && !isCorrect && (
                       <XCircle size={18} color="#F87171" style={{ flexShrink: 0 }} />
                     )}
@@ -1531,18 +1531,18 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   borderRadius: 8,
                   background:
                     expChoice === expSpot.correct
-                      ? 'rgba(74, 222, 128, 0.1)'
+                      ? 'rgba(244, 248, 255, 0.1)'
                       : 'rgba(248, 113, 113, 0.1)',
                   border: `1px solid ${
                     expChoice === expSpot.correct
-                      ? 'rgba(74, 222, 128, 0.45)'
+                      ? 'rgba(244, 248, 255, 0.45)'
                       : 'rgba(248, 113, 113, 0.45)'
                   }`,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   {expChoice === expSpot.correct ? (
-                    <CheckCircle2 size={18} color="#4ADE80" />
+                    <CheckCircle2 size={18} color="#F4F8FF" />
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}
@@ -1662,8 +1662,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
                 if (mwChoice !== null) {
                   if (isCorrect) {
-                    borderColor = '#4ADE80';
-                    bg = 'rgba(74, 222, 128, 0.16)';
+                    borderColor = '#F4F8FF';
+                    bg = 'rgba(244, 248, 255, 0.16)';
                   } else if (isPicked && !isCorrect) {
                     borderColor = '#F87171';
                     bg = 'rgba(248, 113, 113, 0.16)';
@@ -1688,7 +1688,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                     }}
                   >
                     <span style={{ fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.45, color: '#F1F5F9' }}>{opt.label}</span>
-                    {mwChoice !== null && isCorrect && <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} />}
+                    {mwChoice !== null && isCorrect && <CheckCircle2 size={18} color="#F4F8FF" style={{ flexShrink: 0 }} />}
                     {mwChoice !== null && isPicked && !isCorrect && (
                       <XCircle size={18} color="#F87171" style={{ flexShrink: 0 }} />
                     )}
@@ -1705,18 +1705,18 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   borderRadius: 8,
                   background:
                     mwChoice === mwSpot.correct
-                      ? 'rgba(74, 222, 128, 0.1)'
+                      ? 'rgba(244, 248, 255, 0.1)'
                       : 'rgba(248, 113, 113, 0.1)',
                   border: `1px solid ${
                     mwChoice === mwSpot.correct
-                      ? 'rgba(74, 222, 128, 0.45)'
+                      ? 'rgba(244, 248, 255, 0.45)'
                       : 'rgba(248, 113, 113, 0.45)'
                   }`,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   {mwChoice === mwSpot.correct ? (
-                    <CheckCircle2 size={18} color="#4ADE80" />
+                    <CheckCircle2 size={18} color="#F4F8FF" />
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}

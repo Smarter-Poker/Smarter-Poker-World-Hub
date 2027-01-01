@@ -163,7 +163,7 @@ export default function GhostPostCard({ user }) {
                     }}>
                         <div style={{
                             width: 8, height: 8, borderRadius: '50%',
-                            background: isFailed ? '#FA383E' : isComplete ? '#42B72A' : SOCIAL_COLORS.blue,
+                            background: isFailed ? '#FA383E' : isComplete ? '#1D9BF0' : SOCIAL_COLORS.blue,
                             animation: isComplete || isFailed ? 'none' : 'uploadPulse 1s ease-in-out infinite',
                         }} />
                         {isComplete ? 'Posted!' : isFailed ? 'Failed' : queueInfo ? `Uploading Video ${queueInfo.position} of ${queueInfo.total}…` : 'Uploading Video…'}
@@ -264,8 +264,8 @@ export default function GhostPostCard({ user }) {
                             background: isFailed
                                 ? '#FA383E'
                                 : isComplete
-                                    ? '#42B72A'
-                                    : 'linear-gradient(90deg, #1877F2, #42B72A, #1877F2)',
+                                    ? '#1D9BF0'
+                                    : 'linear-gradient(90deg, #1877F2, #1D9BF0, #1877F2)',
                             backgroundSize: '200% 100%',
                             animation: isComplete || isFailed ? 'none' : 'progressShimmer 2s linear infinite',
                             width: `${Math.min(progress, 100)}%`,

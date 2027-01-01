@@ -13,7 +13,7 @@ const SCENARIOS = [
     line: 'Bet → Bet → Bet',
     sizing: ['33%', '50%', '66%'],
     verdict: 'Must Barrel',
-    color: '#10b981',
+    color: '#38bdf8',
     reason: 'You have nut advantage on AK7. Top pair strong kicker plays well over 3 streets. Villain\'s range is capped after calling twice - mostly Kx, medium pairs.',
     keys: ['Board favors your range heavily', 'Villain capped after 2 calls', 'Size up on river for max value'],
   },

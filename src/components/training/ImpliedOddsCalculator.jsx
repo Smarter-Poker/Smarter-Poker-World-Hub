@@ -43,13 +43,13 @@ function ImpliedOddsCalculator() {
   try {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#10b981' }}>Implied Odds Calculator</h3>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#f4f8ff' }}>Implied Odds Calculator</h3>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
           {['flop', 'turn'].map(s => (
             <button key={s} onClick={() => setStreet(s)} style={{
               flex: 1, padding: '6px', borderRadius: 6, border: 'none', cursor: 'pointer',
-              background: street === s ? '#10b981' : 'rgba(255,255,255,0.06)',
+              background: street === s ? '#f4f8ff' : 'rgba(255,255,255,0.06)',
               color: street === s ? '#000' : 'rgba(255,255,255,0.5)',
               fontSize: 12, fontWeight: 700, textTransform: 'capitalize',
             }}>{s} ({s === 'flop' ? '2 cards to come' : '1 card to come'})</button>
@@ -58,7 +58,7 @@ function ImpliedOddsCalculator() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 16 }}>
           {[
-            { label: 'Pot', value: pot, set: setPot, min: 2, max: 100, step: 1, color: '#10b981', display: `${pot} bb` },
+            { label: 'Pot', value: pot, set: setPot, min: 2, max: 100, step: 1, color: '#f4f8ff', display: `${pot} bb` },
             { label: 'Bet Size', value: bet, set: setBet, min: 1, max: 100, step: 1, color: '#ef4444', display: `${bet} bb` },
             { label: 'Outs', value: outs, set: setOuts, min: 1, max: 20, step: 1, color: '#3b82f6', display: `${outs}` },
             { label: 'Eff Stack', value: stack, set: setStack, min: 20, max: 300, step: 5, color: '#86daff', display: `${stack} bb` },
@@ -81,34 +81,34 @@ function ImpliedOddsCalculator() {
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Price To Call</div>
             <div style={{ fontSize: 22, fontWeight: 900, color: '#ef4444' }}>{calc.directPct}%</div>
           </div>
-          <div style={{ padding: 10, background: profitableWithoutImplied ? 'rgba(16,185,129,0.08)' : 'rgba(56, 189, 248, 0.08)', borderRadius: 8, textAlign: 'center' }}>
+          <div style={{ padding: 10, background: profitableWithoutImplied ? 'rgba(244,248,255,0.08)' : 'rgba(56, 189, 248, 0.08)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Direct Odds</div>
-            <div style={{ fontSize: 16, fontWeight: 900, color: profitableWithoutImplied ? '#10b981' : '#86daff' }}>
+            <div style={{ fontSize: 16, fontWeight: 900, color: profitableWithoutImplied ? '#f4f8ff' : '#86daff' }}>
               {profitableWithoutImplied ? 'Profitable!' : 'Need Implied'}
             </div>
           </div>
         </div>
 
         {/* Implied odds needed */}
-        <div style={{ padding: 14, borderRadius: 10, marginBottom: 16, textAlign: 'center', background: calc.canRealize ? 'rgba(16,185,129,0.06)' : 'rgba(239,68,68,0.06)', border: `1px solid ${calc.canRealize ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}` }}>
+        <div style={{ padding: 14, borderRadius: 10, marginBottom: 16, textAlign: 'center', background: calc.canRealize ? 'rgba(244,248,255,0.06)' : 'rgba(239,68,68,0.06)', border: `1px solid ${calc.canRealize ? 'rgba(244,248,255,0.2)' : 'rgba(239,68,68,0.2)'}` }}>
           {profitableWithoutImplied ? (
             <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#10b981' }}>Direct Call Is Profitable!</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: '#f4f8ff' }}>Direct Call Is Profitable!</div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Implied Odds Are A Bonus - You Have The Direct Odds To Call.</div>
             </div>
           ) : (
             <div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Need To Win On Later Streets:</div>
-              <div style={{ fontSize: 28, fontWeight: 900, color: calc.canRealize ? '#10b981' : '#ef4444' }}>{calc.impliedNeeded} BB</div>
-              <div style={{ fontSize: 12, color: calc.canRealize ? '#10b981' : '#ef4444', marginTop: 4, fontWeight: 600 }}>
+              <div style={{ fontSize: 28, fontWeight: 900, color: calc.canRealize ? '#f4f8ff' : '#ef4444' }}>{calc.impliedNeeded} BB</div>
+              <div style={{ fontSize: 12, color: calc.canRealize ? '#f4f8ff' : '#ef4444', marginTop: 4, fontWeight: 600 }}>
                 {calc.canRealize ? `Achievable - ${Math.round(calc.impliedNeeded / (stack - calc.callAmount) * 100)}% of remaining stack` : 'NOT achievable - would need more than effective stack!'}
               </div>
             </div>
           )}
         </div>
 
-        <div style={{ padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, border: '1px solid rgba(16,185,129,0.12)' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 4 }}>Implied Odds Tips</div>
+        <div style={{ padding: 10, background: 'rgba(244,248,255,0.06)', borderRadius: 8, border: '1px solid rgba(244,248,255,0.12)' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff', marginBottom: 4 }}>Implied Odds Tips</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>
             {outs >= 12 ? 'Monster draw - call even without great implied odds. You have enough direct equity.' :
              outs >= 8 ? 'Strong draw - need moderate implied odds. Call if you can win ~2x your call on later streets.' :

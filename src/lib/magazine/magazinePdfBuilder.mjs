@@ -55,8 +55,8 @@ const RGB = Object.freeze({
     navyDark: [11, 21, 32], // #0b1520
     navyCard: [16, 33, 49], // #102131
     navyBorder: [27, 44, 61], // #1b2c3d
-    teal: [79, 193, 179], // #4fc1b3
-    tealInk: [13, 148, 136], // #0d9488
+    teal: [98, 182, 228], // #4fc1b3
+    tealInk: [2, 132, 199], // #0d9488
     blue: [96, 165, 250], // #60a5fa
     blueInk: [37, 99, 235], // #2563eb
     slateInk: [15, 23, 42], // #0f172a

@@ -37,7 +37,7 @@ function StatCard({ title, value, change, suffix, isRisk, isLoading, onClick, tu
   const getRiskColor = (risk) => {
     if (risk === 'HIGH') return '#ef4444';
     if (risk === 'MEDIUM') return '#61d0e8';
-    return '#22c55e';
+    return '#f4f8ff';
   };
 
   return (
@@ -65,7 +65,7 @@ function StatCard({ title, value, change, suffix, isRisk, isLoading, onClick, tu
             <span
               style={{
                 ...styles.statChange,
-                color: change >= 0 ? '#22c55e' : '#ef4444',
+                color: change >= 0 ? '#f4f8ff' : '#ef4444',
               }}
             >
               {formatCurrencyWithSign(change, displayEUR)}
@@ -243,8 +243,8 @@ export default function DashboardSection({
           <section
             aria-label={`Active Trip: ${activeTrip.name}`}
             style={{
-              background: 'linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(59,130,246,0.08) 100%)',
-              border: '2px solid rgba(16,185,129,0.3)',
+              background: 'linear-gradient(135deg, rgba(56,189,248,0.12) 0%, rgba(59,130,246,0.08) 100%)',
+              border: '2px solid rgba(56,189,248,0.3)',
               borderRadius: 12,
               padding: '14px 16px',
               marginBottom: 12,
@@ -275,8 +275,8 @@ export default function DashboardSection({
                 width: 10,
                 height: 10,
                 borderRadius: '50%',
-                background: '#10b981',
-                boxShadow: '0 0 8px rgba(16,185,129,0.6)',
+                background: '#38bdf8',
+                boxShadow: '0 0 8px rgba(56,189,248,0.6)',
                 flexShrink: 0,
                 animation: 'metalGlow 2s infinite',
               }} />
@@ -293,7 +293,7 @@ export default function DashboardSection({
                 <div style={{
                   fontSize: 16,
                   fontWeight: 700,
-                  color: (activeTrip.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
+                  color: (activeTrip.totalNet || 0) >= 0 ? '#38bdf8' : '#ef4444',
                 }}>
                   {formatCurrencyWithSign(activeTrip.totalNet || 0, preferences.currencyEUR)}
                 </div>
@@ -378,7 +378,7 @@ export default function DashboardSection({
                 <div style={{
                   fontSize: 16,
                   fontWeight: 700,
-                  color: (activeSeries.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
+                  color: (activeSeries.totalNet || 0) >= 0 ? '#38bdf8' : '#ef4444',
                 }}>
                   {formatCurrencyWithSign(activeSeries.totalNet || 0, preferences.currencyEUR)}
                 </div>

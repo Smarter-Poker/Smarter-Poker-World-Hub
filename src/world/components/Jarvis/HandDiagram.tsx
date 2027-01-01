@@ -10,7 +10,7 @@ const SUITS: Record<string, { symbol: string; color: string }> = {
     's': { symbol: '♠', color: '#1a1a1a' },    // Spades
     'h': { symbol: '♥', color: '#dc143c' },    // Hearts
     'd': { symbol: '♦', color: '#1e90ff' },    // Diamonds
-    'c': { symbol: '♣', color: '#228b22' }     // Clubs
+    'c': { symbol: '♣', color: '#037bb7' }     // Clubs
 };
 
 interface CardProps {
@@ -189,9 +189,9 @@ export function HandDiagram({
                     display: 'flex',
                     gap: '4px',
                     padding: '12px 16px',
-                    background: 'linear-gradient(135deg, #0a5f2c, #0d7a38)',
+                    background: 'linear-gradient(135deg, #005286, #016ba5)',
                     borderRadius: '8px',
-                    border: '2px solid #1a8044'
+                    border: '2px solid #0172ad'
                 }}>
                     {board.length > 0 ? (
                         board.map((card, idx) => (
@@ -232,8 +232,8 @@ export function HandDiagram({
                     <span style={{
                         fontSize: '10px',
                         padding: '2px 8px',
-                        background: 'rgba(100, 255, 100, 0.2)',
-                        color: '#4CAF50',
+                        background: 'rgba(171, 227, 254, 0.2)',
+                        color: '#38A6EE',
                         borderRadius: '4px',
                         fontWeight: 600
                     }}>

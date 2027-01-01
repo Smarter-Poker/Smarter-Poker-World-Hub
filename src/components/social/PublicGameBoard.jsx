@@ -442,7 +442,7 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                 actionMsg.includes('Could not') ||
                 actionMsg.includes('must')
                   ? 'rgba(240,40,73,0.2)'
-                  : 'rgba(34,197,94,0.2)',
+                  : 'rgba(56,189,248,0.2)',
               fontSize: 13,
               fontWeight: 600,
             }}
@@ -549,7 +549,7 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                     padding: '12px 16px',
                     background:
                       game.status === 'running'
-                        ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
+                        ? 'linear-gradient(135deg, #0369a1 0%, #075985 100%)'
                         : 'linear-gradient(135deg, #1877F2 0%, #1565c0 100%)',
                     color: '#fff',
                   }}
@@ -595,12 +595,12 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                           textTransform: 'uppercase',
                         }}
                       >
-                        {game.status === 'running' ? '🟢 RUNNING' : '🔵 INTEREST LIST'}
+                        {game.status === 'running' ? '● RUNNING' : '🔵 INTEREST LIST'}
                       </div>
                       <div style={{ fontSize: 11, marginTop: 4, opacity: 0.8 }}>
                         {occupiedCount}/{game.max_seats} Seated
                         {openSeats > 0 && (
-                          <span style={{ color: '#86efac', marginLeft: 4 }}>
+                          <span style={{ color: '#bae6fd', marginLeft: 4 }}>
                             ({openSeats} Open)
                           </span>
                         )}
@@ -642,8 +642,8 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                         background:
                           myReservation.status === 'waitlist'
                             ? 'rgba(34,211,238,0.16)'
-                            : 'rgba(34,197,94,0.15)',
-                        border: `1px solid ${myReservation.status === 'waitlist' ? 'rgba(34,211,238,0.4)' : 'rgba(34,197,94,0.3)'}`,
+                            : 'rgba(244,248,255,0.15)',
+                        border: `1px solid ${myReservation.status === 'waitlist' ? 'rgba(34,211,238,0.4)' : 'rgba(244,248,255,0.3)'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -652,7 +652,7 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                       <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>
                         {myReservation.status === 'waitlist'
                           ? `📋 You're #${myReservation.waitlist_position} on the waitlist`
-                          : `✅ You have Seat ${myReservation.seat_number}`}
+                          : `✓ You have Seat ${myReservation.seat_number}`}
                       </span>
                       <button
                         onClick={() => handleLeave(game.id)}
@@ -759,7 +759,7 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                         <div
                           style={{
                             fontSize: 11,
-                            color: game.status === 'running' ? '#93c5fd' : '#86efac',
+                            color: game.status === 'running' ? '#93c5fd' : '#bae6fd',
                             marginTop: 6,
                             fontWeight: 600,
                           }}
@@ -870,7 +870,7 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                                 ? '#ef4444'
                                 : isLow
                                   ? '#f97316'
-                                  : '#22c55e';
+                                  : '#38bdf8';
                             if (isExpired) timerText = 'EXPIRED';
                           } else {
                             const elapsed = (session.elapsed_seconds || 0) + timerTick;
@@ -884,11 +884,11 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
 
                       // Badge border color (SmarterPoker dark)
                       const badgeBorder = isMe
-                        ? 'rgba(74,222,128,0.6)'
+                        ? 'rgba(125,211,252,0.6)'
                         : isOccupied
                           ? 'rgba(24,119,242,0.5)'
                           : canClick
-                            ? 'rgba(34,197,94,0.3)'
+                            ? 'rgba(56,189,248,0.3)'
                             : 'rgba(62,64,66,0.6)';
 
                       return (
@@ -925,15 +925,15 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                               alignItems: 'center',
                               justifyContent: 'center',
                               background: isMe
-                                ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
+                                ? 'linear-gradient(135deg, #0369a1 0%, #075985 100%)'
                                 : isOccupied
                                   ? avatarUrl
                                     ? 'transparent'
                                     : 'linear-gradient(135deg, #1877F2 0%, #1565c0 100%)'
                                   : canClick
-                                    ? 'rgba(34,197,94,0.15)'
+                                    ? 'rgba(56,189,248,0.15)'
                                     : 'rgba(255,255,255,0.06)',
-                              border: `2px solid ${isMe ? '#4ade80' : isOccupied ? '#1877F2' : canClick ? 'rgba(34,197,94,0.4)' : 'rgba(62,64,66,0.5)'}`,
+                              border: `2px solid ${isMe ? '#7dd3fc' : isOccupied ? '#1877F2' : canClick ? 'rgba(56,189,248,0.4)' : 'rgba(62,64,66,0.5)'}`,
                               overflow: 'hidden',
                             }}
                           >
@@ -960,7 +960,7 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                                 style={{
                                   fontSize: canClick ? 22 : 18,
                                   fontWeight: 600,
-                                  color: canClick ? 'rgba(34,197,94,0.7)' : '#B0B3B8',
+                                  color: canClick ? 'rgba(56,189,248,0.7)' : '#B0B3B8',
                                 }}
                               >
                                 {canClick ? '+' : seat.number}
@@ -980,11 +980,11 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                                 fontWeight: 600,
                                 lineHeight: 1.2,
                                 color: isMe
-                                  ? '#4ade80'
+                                  ? '#7dd3fc'
                                   : isOccupied
                                     ? '#E4E6EB'
                                     : canClick
-                                      ? 'rgba(34,197,94,0.5)'
+                                      ? 'rgba(56,189,248,0.5)'
                                       : '#B0B3B8',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',

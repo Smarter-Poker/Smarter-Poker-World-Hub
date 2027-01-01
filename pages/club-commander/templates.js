@@ -154,7 +154,7 @@ export default function ClubCommanderTemplatesPage() {
         <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
             Free Printable Poker Room Operations Kit
           </div>
           <h1 style={{ fontSize: 30, fontWeight: 900, color: '#f8fafc', margin: '0 0 10px' }}>
@@ -247,7 +247,7 @@ export default function ClubCommanderTemplatesPage() {
                   minHeight: 44,
                   padding: '8px 16px',
                   background: '#06101f',
-                  color: copiedId === tpl.id ? '#34d399' : '#38bdf8',
+                  color: copiedId === tpl.id ? '#f4f8ff' : '#38bdf8',
                   border: '1px solid rgba(56, 189, 248, 0.45)',
                   borderRadius: 0,
                   fontWeight: 800,

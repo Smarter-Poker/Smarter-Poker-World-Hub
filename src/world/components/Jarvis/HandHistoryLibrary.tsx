@@ -236,10 +236,10 @@ What did I do right? What could I improve?`;
                         onClick={() => setShowForm(!showForm)}
                         style={{
                             padding: '4px 10px',
-                            background: 'rgba(100, 255, 100, 0.2)',
-                            border: '1px solid rgba(100, 255, 100, 0.3)',
+                            background: 'rgba(171, 227, 254, 0.2)',
+                            border: '1px solid rgba(171, 227, 254, 0.3)',
                             borderRadius: '6px',
-                            color: '#4CAF50',
+                            color: '#38A6EE',
                             fontSize: '10px',
                             cursor: 'pointer'
                         }}
@@ -449,7 +449,7 @@ What did I do right? What could I improve?`;
                             <div>
                                 <span style={{
                                     fontSize: '12px', fontWeight: 600,
-                                    color: hand.result === 'won' ? '#4CAF50' : hand.result === 'lost' ? '#f44336' : '#86daff'
+                                    color: hand.result === 'won' ? '#38A6EE' : hand.result === 'lost' ? '#f44336' : '#86daff'
                                 }}>
                                     {hand.hand}
                                 </span>
@@ -532,7 +532,7 @@ What did I do right? What could I improve?`;
                     display: 'flex', justifyContent: 'space-between'
                 }}>
                     <span>Total: {hands.length} Hands</span>
-                    <span style={{ color: '#4CAF50' }}>Won: {hands.filter(h => h.result === 'won').length}</span>
+                    <span style={{ color: '#38A6EE' }}>Won: {hands.filter(h => h.result === 'won').length}</span>
                     <span style={{ color: '#f44336' }}>Lost: {hands.filter(h => h.result === 'lost').length}</span>
                 </div>
             )}

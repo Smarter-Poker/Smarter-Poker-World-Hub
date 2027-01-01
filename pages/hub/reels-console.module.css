@@ -44,7 +44,7 @@
 }
 .actionFace { display: block; width: 96%; margin-inline: auto; overflow: hidden; }
 .actionFace > span { display: inline-block; max-width: 100%; font-size: calc(3.6cqw * var(--console-fit, 1)); white-space: nowrap; }
-.action[aria-pressed='true'] { color: #c8ffd2 !important; }
+.action[aria-pressed='true'] { color: #74dfff !important; }
 .action:disabled { opacity: .5; cursor: default; }
 .action:focus-visible, .link:focus-visible, .field:focus-visible { outline: 2px solid #45adff !important; outline-offset: 2px !important; }
 .action:active { color: #f4f7fb !important; }
@@ -53,7 +53,7 @@
 .avatar { width: 11cqw; height: 11cqw; object-fit: cover; flex-shrink: 0; }
 .copy { margin: 0; color: #e4e7ec; font: 400 3.7cqw/1.5 Inter, sans-serif; overflow-wrap: anywhere; }
 .muted { color: #9aa5b3; }
-.status { color: #c8ffd2; font: 600 3.7cqw/1.5 'Roboto Condensed', sans-serif; text-align: center; margin: 1cqw 0; }
+.status { color: #74dfff; font: 600 3.7cqw/1.5 'Roboto Condensed', sans-serif; text-align: center; margin: 1cqw 0; }
 .error { color: #ff5b6e; }
 .field,
 .dialog .field.field {

@@ -77,9 +77,9 @@ function CheckRaiseTrainer() {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h3 style={{ margin: 0, fontSize: 18, color: '#14b8a6' }}>Check-Raise Trainer</h3>
+          <h3 style={{ margin: 0, fontSize: 18, color: '#0ea5e9' }}>Check-Raise Trainer</h3>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'rgba(255,255,255,0.7)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={quizMode} onChange={e => { setQuizMode(e.target.checked); setUserGuess(null); }} style={{ accentColor: '#14b8a6' }} />
+            <input type="checkbox" checked={quizMode} onChange={e => { setQuizMode(e.target.checked); setUserGuess(null); }} style={{ accentColor: '#0ea5e9' }} />
             Quiz Mode
           </label>
         </div>
@@ -90,20 +90,20 @@ function CheckRaiseTrainer() {
             <button key={s.id} onClick={() => { setSelectedId(s.id); setShowDetails(false); setUserGuess(null); }}
               style={{
                 padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                background: selectedId === s.id ? '#14b8a6' : 'rgba(255,255,255,0.06)',
+                background: selectedId === s.id ? '#0ea5e9' : 'rgba(255,255,255,0.06)',
                 color: selectedId === s.id ? '#000' : 'rgba(255,255,255,0.7)', border: 'none',
               }}>{spot.id === s.id ? '▸ ' : ''}{s.street}: {s.board.slice(0, 8)}...</button>
           ))}
         </div>
 
         {/* Board + Spot Info */}
-        <div style={{ padding: 16, background: 'rgba(20,184,166,0.06)', borderRadius: 10, border: '1px solid rgba(20,184,166,0.15)', marginBottom: 16 }}>
+        <div style={{ padding: 16, background: 'rgba(14,165,233,0.06)', borderRadius: 10, border: '1px solid rgba(14,165,233,0.15)', marginBottom: 16 }}>
           <div style={{ fontSize: 30, fontWeight: 900, color: '#fff', letterSpacing: 4, marginBottom: 8, textAlign: 'center' }}>{spot.board}</div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 20, fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>
             <span>{spot.street}</span>
             <span>{spot.position}</span>
             <span>Villain Bets {spot.villainBet}</span>
-            <span>Sizing: <span style={{ color: '#14b8a6', fontWeight: 700 }}>{spot.optimalSize}</span></span>
+            <span>Sizing: <span style={{ color: '#0ea5e9', fontWeight: 700 }}>{spot.optimalSize}</span></span>
           </div>
         </div>
 
@@ -117,7 +117,7 @@ function CheckRaiseTrainer() {
               {['Rarely', 'Sometimes', 'Often', 'Frequently'].map(g => (
                 <button key={g} onClick={() => handleGuess(g)} style={{
                   padding: '10px 20px', borderRadius: 8, border: 'none', fontSize: 13, fontWeight: 700,
-                  cursor: 'pointer', background: 'rgba(20,184,166,0.1)', color: '#14b8a6',
+                  cursor: 'pointer', background: 'rgba(14,165,233,0.1)', color: '#0ea5e9',
                 }}>{g}</button>
               ))}
             </div>
@@ -127,10 +127,10 @@ function CheckRaiseTrainer() {
         {quizMode && userGuess && (
           <div style={{
             padding: 12, borderRadius: 8, marginBottom: 16, textAlign: 'center',
-            background: userGuess === freqBucket(spot.xrFreq) ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-            border: `1px solid ${userGuess === freqBucket(spot.xrFreq) ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+            background: userGuess === freqBucket(spot.xrFreq) ? 'rgba(56,189,248,0.1)' : 'rgba(239,68,68,0.1)',
+            border: `1px solid ${userGuess === freqBucket(spot.xrFreq) ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)'}`,
           }}>
-            <span style={{ fontSize: 16, fontWeight: 800, color: userGuess === freqBucket(spot.xrFreq) ? '#10b981' : '#ef4444' }}>
+            <span style={{ fontSize: 16, fontWeight: 800, color: userGuess === freqBucket(spot.xrFreq) ? '#38bdf8' : '#ef4444' }}>
               {userGuess === freqBucket(spot.xrFreq) ? '✓ Correct!': `✕ Wrong - Answer: ${freqBucket(spot.xrFreq)}`}
             </span>
             <span style={{ marginLeft: 12, fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>X/R Frequency: {spot.xrFreq}%</span>
@@ -143,10 +143,10 @@ function CheckRaiseTrainer() {
             <div style={{ marginBottom: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                 <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Check-Raise Frequency</span>
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#14b8a6' }}>{spot.xrFreq}% ({freqBucket(spot.xrFreq)})</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#0ea5e9' }}>{spot.xrFreq}% ({freqBucket(spot.xrFreq)})</span>
               </div>
               <div style={{ height: 10, background: 'rgba(255,255,255,0.08)', borderRadius: 5, overflow: 'hidden', position: 'relative' }}>
-                <div style={{ height: '100%', width: `${Math.min(spot.xrFreq * 3, 100)}%`, background: 'linear-gradient(90deg, #14b8a6, #2dd4bf)', borderRadius: 5 }} />
+                <div style={{ height: '100%', width: `${Math.min(spot.xrFreq * 3, 100)}%`, background: 'linear-gradient(90deg, #0ea5e9, #38bdf8)', borderRadius: 5 }} />
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'rgba(255,255,255,0.3)', marginTop: 2 }}>
                 <span>0%</span><span>10%</span><span>20%</span><span>30%+</span>
@@ -156,7 +156,7 @@ function CheckRaiseTrainer() {
             {/* Range Breakdown */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
               {[
-                { label: 'Value Range', range: spot.valueRange, color: '#10b981' },
+                { label: 'Value Range', range: spot.valueRange, color: '#38bdf8' },
                 { label: 'Bluff Range', range: spot.bluffRange, color: '#86daff' },
                 { label: 'Check-Call Range', range: spot.checkCallRange, color: '#3b82f6' },
               ].map(r => (
@@ -168,13 +168,13 @@ function CheckRaiseTrainer() {
             </div>
 
             {/* Strategy + Tips */}
-            <div style={{ padding: 12, background: 'rgba(20,184,166,0.06)', borderRadius: 8, border: '1px solid rgba(20,184,166,0.12)' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#14b8a6', marginBottom: 6 }}>Strategy - EV: {spot.evGain}</div>
+            <div style={{ padding: 12, background: 'rgba(14,165,233,0.06)', borderRadius: 8, border: '1px solid rgba(14,165,233,0.12)' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#0ea5e9', marginBottom: 6 }}>Strategy - EV: {spot.evGain}</div>
               <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6, marginBottom: 8 }}>{spot.strategy}</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {spot.tips.map((tip, i) => (
                   <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', paddingLeft: 12, position: 'relative' }}>
-                    <span style={{ position: 'absolute', left: 0, color: '#14b8a6' }}>•</span>
+                    <span style={{ position: 'absolute', left: 0, color: '#0ea5e9' }}>•</span>
                     {tip}
                   </div>
                 ))}

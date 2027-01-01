@@ -8,7 +8,7 @@ import { supabase } from '../../lib/supabase';
 const STAT_ITEMS = [
     { key: 'peak_viewers', label: 'Peak Viewers', icon: null, color: '#0066FF' },
     { key: 'duration_seconds', label: 'Duration', icon: null, color: '#8B5CF6', format: 'duration' },
-    { key: 'comment_count', label: 'Comments', icon: null, color: '#10B981' },
+    { key: 'comment_count', label: 'Comments', icon: null, color: '#38BDF8' },
     { key: 'reaction_count', label: 'Total Reactions', icon: null, color: '#FA383E' },
     { key: 'total_gifts_received', label: 'Diamonds Received', icon: null, color: '#86daff' },
 ];

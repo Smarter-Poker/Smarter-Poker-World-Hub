@@ -1806,7 +1806,7 @@ export default function BigScreenTvSpectatorPage({
               >
                 {activeCode}
               </span>
-              <span style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
                 {isBreakRunning
                   ? activeBreak?.label || 'Color-Up Break Active'
                   : gameMode === 'cash'
@@ -1841,7 +1841,7 @@ export default function BigScreenTvSpectatorPage({
                   lineHeight: 1,
                   fontWeight: 900,
                   fontVariantNumeric: 'tabular-nums',
-                  color: isBreakRunning ? '#38bdf8' : clockPaused ? '#f8fafc' : '#10b981',
+                  color: isBreakRunning ? '#38bdf8' : clockPaused ? '#f8fafc' : '#bdd0e2',
                 }}
               >
                 {formatClock(
@@ -1918,7 +1918,7 @@ export default function BigScreenTvSpectatorPage({
             >
               {`LIVE · ${activeCode}`}
             </span>
-            <span style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
               {isBreakRunning
                 ? 'Color-Up Break'
                 : gameMode === 'cash'
@@ -1948,7 +1948,7 @@ export default function BigScreenTvSpectatorPage({
                   lineHeight: 1,
                   fontWeight: 900,
                   fontVariantNumeric: 'tabular-nums',
-                  color: isBreakRunning ? '#38bdf8' : clockPaused ? '#f8fafc' : '#10b981',
+                  color: isBreakRunning ? '#38bdf8' : clockPaused ? '#f8fafc' : '#bdd0e2',
                 }}
               >
                 {formatClock(
@@ -2020,7 +2020,7 @@ export default function BigScreenTvSpectatorPage({
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.14), transparent 52%), radial-gradient(circle at 15% 95%, rgba(16, 185, 129, 0.12), transparent 45%), #060d1a',
+            'radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.14), transparent 52%), radial-gradient(circle at 15% 95%, rgba(56, 189, 248, 0.12), transparent 45%), #060d1a',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 24px 24px',
@@ -2051,9 +2051,9 @@ export default function BigScreenTvSpectatorPage({
               style={{
                 padding: '6px 14px',
                 borderRadius: '10px',
-                background: 'rgba(16, 185, 129, 0.18)',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
-                color: '#34d399',
+                background: 'rgba(56, 189, 248, 0.18)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                color: '#5cc8fb',
                 fontWeight: 900,
                 fontSize: '14px',
                 letterSpacing: '1px',
@@ -2097,9 +2097,9 @@ export default function BigScreenTvSpectatorPage({
                 style={{
                   padding: '6px 12px',
                   borderRadius: '999px',
-                  background: 'rgba(16, 185, 129, 0.18)',
-                  border: '1px solid rgba(16, 185, 129, 0.45)',
-                  color: '#34d399',
+                  background: 'rgba(56, 189, 248, 0.18)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#5cc8fb',
                   fontSize: '12.5px',
                   fontWeight: 900,
                 }}
@@ -2128,9 +2128,9 @@ export default function BigScreenTvSpectatorPage({
                 style={{
                   padding: '6px 12px',
                   borderRadius: '999px',
-                  background: 'rgba(16, 185, 129, 0.18)',
-                  border: '1px solid rgba(16, 185, 129, 0.45)',
-                  color: '#10b981',
+                  background: 'rgba(56, 189, 248, 0.18)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#38bdf8',
                   fontSize: '13px',
                   fontWeight: 900,
                 }}
@@ -2147,10 +2147,10 @@ export default function BigScreenTvSpectatorPage({
                 padding: '0 14px',
                 borderRadius: '10px',
                 border: wakeLockActive
-                  ? '1.5px solid #10b981'
+                  ? '1.5px solid #38bdf8'
                   : '1px solid rgba(148, 184, 224, 0.28)',
-                background: wakeLockActive ? 'rgba(16, 185, 129, 0.18)' : '#081121',
-                color: wakeLockActive ? '#10b981' : '#cbd5e1',
+                background: wakeLockActive ? 'rgba(56, 189, 248, 0.18)' : '#081121',
+                color: wakeLockActive ? '#38bdf8' : '#cbd5e1',
                 fontWeight: 800,
                 fontSize: '13px',
                 cursor: wakeLockSupported ? 'pointer' : 'default',
@@ -2171,9 +2171,9 @@ export default function BigScreenTvSpectatorPage({
                 minHeight: '44px',
                 padding: '0 14px',
                 borderRadius: '10px',
-                border: '1px solid rgba(16, 185, 129, 0.5)',
-                background: showPostEventRecap ? '#10b981' : 'rgba(16, 185, 129, 0.14)',
-                color: showPostEventRecap ? '#060d1a' : '#34d399',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
+                background: showPostEventRecap ? '#38bdf8' : 'rgba(56, 189, 248, 0.14)',
+                color: showPostEventRecap ? '#060d1a' : '#5cc8fb',
                 fontWeight: 800,
                 fontSize: '13px',
                 cursor: 'pointer',
@@ -2229,9 +2229,9 @@ export default function BigScreenTvSpectatorPage({
                 minHeight: '44px',
                 padding: '0 16px',
                 borderRadius: '10px',
-                border: soundEnabled ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.2)',
-                background: soundEnabled ? 'rgba(16, 185, 129, 0.2)' : '#111827',
-                color: soundEnabled ? '#34d399' : '#cbd5e1',
+                border: soundEnabled ? '2px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.2)',
+                background: soundEnabled ? 'rgba(56, 189, 248, 0.2)' : '#111827',
+                color: soundEnabled ? '#5cc8fb' : '#cbd5e1',
                 fontWeight: 800,
                 fontSize: '13.5px',
                 cursor: 'pointer',
@@ -2306,7 +2306,7 @@ export default function BigScreenTvSpectatorPage({
             className="tv-no-print"
             style={{
               background: '#081121',
-              border: '2px solid #10b981',
+              border: '2px solid #38bdf8',
               borderRadius: '18px',
               padding: '22px',
               display: 'grid',
@@ -2315,7 +2315,7 @@ export default function BigScreenTvSpectatorPage({
           >
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                   Host Gala Closeout &amp; Sponsor Retention Kit
                 </div>
                 <h2 style={{ margin: '4px 0 0', fontSize: '21px', fontWeight: 900, color: '#f8fafc' }}>
@@ -2349,8 +2349,8 @@ export default function BigScreenTvSpectatorPage({
                 gap: '12px',
               }}
             >
-              <div style={{ background: '#0c192e', border: '1px solid rgba(16, 185, 129, 0.4)', borderRadius: '12px', padding: '14px' }}>
-                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ background: '#0c192e', border: '1px solid rgba(56, 189, 248, 0.4)', borderRadius: '12px', padding: '14px' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                   Tables / Players Checked In
                 </div>
                 <div data-testid="recap-stat-players-tables" style={{ fontSize: '24px', fontWeight: 900, marginTop: '4px', color: '#f8fafc' }}>
@@ -2371,16 +2371,16 @@ export default function BigScreenTvSpectatorPage({
                 <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
                   Sponsors Showcased
                 </div>
-                <div data-testid="recap-stat-sponsors" style={{ fontSize: '24px', fontWeight: 900, marginTop: '4px', color: '#34d399' }}>
+                <div data-testid="recap-stat-sponsors" style={{ fontSize: '24px', fontWeight: 900, marginTop: '4px', color: '#5cc8fb' }}>
                   {`${recapStats.sponsorsShowcased} Sponsors`}
                 </div>
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '14px' }}>
-              <div style={{ background: '#060d1a', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '12px', padding: '14px', display: 'grid', gap: '10px' }}>
+              <div style={{ background: '#060d1a', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '12px', padding: '14px', display: 'grid', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <strong style={{ fontSize: '13.5px', color: '#34d399' }}>Player Re-Invite Message</strong>
+                  <strong style={{ fontSize: '13.5px', color: '#5cc8fb' }}>Player Re-Invite Message</strong>
                   <button
                     type="button"
                     data-testid="tv-copy-player-reinvite-btn"
@@ -2390,7 +2390,7 @@ export default function BigScreenTvSpectatorPage({
                       padding: '0 14px',
                       borderRadius: '8px',
                       border: 'none',
-                      background: '#10b981',
+                      background: '#38bdf8',
                       color: '#060d1a',
                       fontWeight: 900,
                       fontSize: '12.5px',
@@ -2461,7 +2461,7 @@ export default function BigScreenTvSpectatorPage({
               }}
             >
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
                   Verified Post-Event Sponsor Impact &amp; Floor Telemetry
                 </div>
                 <h2 style={{ margin: '4px 0 2px', fontSize: '22px', fontWeight: 900 }}>
@@ -2485,7 +2485,7 @@ export default function BigScreenTvSpectatorPage({
                   padding: '0 20px',
                   borderRadius: '12px',
                   border: 'none',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '14px',
@@ -2511,7 +2511,7 @@ export default function BigScreenTvSpectatorPage({
               </div>
 
               <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.28)', borderRadius: '12px', padding: '14px' }}>
-                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
                   Confirmed Seats Checked In
                 </div>
                 <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>
@@ -2574,7 +2574,7 @@ export default function BigScreenTvSpectatorPage({
               </div>
 
               <div style={{ background: '#060d1a', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
-                <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#10b981', marginBottom: '8px' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#38bdf8', marginBottom: '8px' }}>
                   Featured Table &amp; Event Sponsors
                 </div>
                 {sponsorBanners.length === 0 ? (
@@ -2610,7 +2610,7 @@ export default function BigScreenTvSpectatorPage({
             className="tv-no-print"
             style={{
               background: '#0c192e',
-              border: '2px solid #10b981',
+              border: '2px solid #38bdf8',
               borderRadius: '18px',
               padding: '16px 22px',
               display: 'flex',
@@ -2621,7 +2621,7 @@ export default function BigScreenTvSpectatorPage({
             }}
           >
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
                 Official Tournament Floor Break In Progress
               </div>
               <div style={{ fontSize: '24px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
@@ -2651,7 +2651,7 @@ export default function BigScreenTvSpectatorPage({
                   padding: '0 16px',
                   borderRadius: '10px',
                   border: 'none',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '13.5px',
@@ -2785,7 +2785,7 @@ export default function BigScreenTvSpectatorPage({
                         padding: '0 14px',
                         borderRadius: '10px',
                         border: 'none',
-                        background: '#10b981',
+                        background: '#38bdf8',
                         color: '#060d1a',
                         fontWeight: 900,
                         fontSize: '13px',
@@ -2810,7 +2810,7 @@ export default function BigScreenTvSpectatorPage({
                         padding: '0 14px',
                         borderRadius: '10px',
                         border: 'none',
-                        background: '#10b981',
+                        background: '#38bdf8',
                         color: '#060d1a',
                         fontWeight: 900,
                         fontSize: '13px',
@@ -2897,7 +2897,7 @@ export default function BigScreenTvSpectatorPage({
                       minHeight: '40px',
                       width: '185px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
                       background: '#060d1a',
                       color: '#f8fafc',
                       padding: '0 12px',
@@ -2922,9 +2922,9 @@ export default function BigScreenTvSpectatorPage({
                       minHeight: '40px',
                       padding: '0 14px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       background: '#0c192e',
-                      color: '#10b981',
+                      color: '#38bdf8',
                       fontWeight: 900,
                       fontSize: '12.5px',
                       cursor: 'pointer',
@@ -3008,7 +3008,7 @@ export default function BigScreenTvSpectatorPage({
                       padding: '0 14px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: '#10b981',
+                      background: '#38bdf8',
                       color: '#060d1a',
                       fontWeight: 900,
                       fontSize: '12.5px',
@@ -3028,9 +3028,9 @@ export default function BigScreenTvSpectatorPage({
                         minHeight: '40px',
                         padding: '0 14px',
                         borderRadius: '10px',
-                        border: '1px solid rgba(16, 185, 129, 0.5)',
+                        border: '1px solid rgba(56, 189, 248, 0.5)',
                         background: '#081121',
-                        color: '#10b981',
+                        color: '#38bdf8',
                         textDecoration: 'none',
                         fontWeight: 900,
                         fontSize: '12.5px',
@@ -3064,7 +3064,7 @@ export default function BigScreenTvSpectatorPage({
                       width: '100%',
                       minHeight: '40px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       background: '#060d1a',
                       color: '#f8fafc',
                       padding: '0 12px',
@@ -3123,7 +3123,7 @@ export default function BigScreenTvSpectatorPage({
                 >
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                     <div>
-                      <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                         Table Sponsor Spotlight Rotation (10-Sec Smart TV Ribbon)
                       </div>
                       <div style={{ fontSize: '13px', fontWeight: 700, color: '#cbd5e1' }}>
@@ -3150,9 +3150,9 @@ export default function BigScreenTvSpectatorPage({
                         minHeight: '38px',
                         padding: '0 14px',
                         borderRadius: '9px',
-                        border: '1px solid rgba(16, 185, 129, 0.5)',
+                        border: '1px solid rgba(56, 189, 248, 0.5)',
                         background: '#0c192e',
-                        color: '#34d399',
+                        color: '#5cc8fb',
                         fontWeight: 800,
                         fontSize: '12.5px',
                         cursor: 'pointer',
@@ -3228,7 +3228,7 @@ export default function BigScreenTvSpectatorPage({
                         padding: '0 14px',
                         borderRadius: '9px',
                         border: 'none',
-                        background: !sponsorDraftName.trim() || sponsorBanners.length >= MAX_TV_SPONSORS ? '#1e293b' : '#10b981',
+                        background: !sponsorDraftName.trim() || sponsorBanners.length >= MAX_TV_SPONSORS ? '#1e293b' : '#38bdf8',
                         color: !sponsorDraftName.trim() || sponsorBanners.length >= MAX_TV_SPONSORS ? '#64748b' : '#060d1a',
                         fontWeight: 900,
                         fontSize: '13px',
@@ -3352,7 +3352,7 @@ export default function BigScreenTvSpectatorPage({
                       : 'Broadcast Online Rescue Table To Players'}
                   </button>
                   {rescueBroadcastNotice ? (
-                    <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#10b981' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
                       {rescueBroadcastNotice}
                     </span>
                   ) : null}
@@ -3381,7 +3381,7 @@ export default function BigScreenTvSpectatorPage({
                       width: '100%',
                       minHeight: '44px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(16, 185, 129, 0.42)',
+                      border: '1px solid rgba(56, 189, 248, 0.42)',
                       background: '#060d1a',
                       color: '#f8fafc',
                       padding: '0 12px',
@@ -3399,7 +3399,7 @@ export default function BigScreenTvSpectatorPage({
                       padding: '0 16px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: '#10b981',
+                      background: '#38bdf8',
                       color: '#060d1a',
                       fontWeight: 900,
                       fontSize: '13px',
@@ -3411,7 +3411,7 @@ export default function BigScreenTvSpectatorPage({
                       : 'Publish Year-Round Online Warmup Club'}
                   </button>
                   {onlineWarmupNotice ? (
-                    <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#5cc8fb' }}>
                       {onlineWarmupNotice}
                     </span>
                   ) : null}
@@ -3420,7 +3420,7 @@ export default function BigScreenTvSpectatorPage({
             ) : null}
 
             {directorStatus ? (
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#10b981' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#38bdf8' }}>
                 {directorStatus}
               </div>
             ) : null}
@@ -3522,7 +3522,7 @@ export default function BigScreenTvSpectatorPage({
                   gap: '10px',
                 }}
               >
-                <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                   {`Pending Guest Sponsor & Prize Applications (${pendingSponsorPledges.length})`}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '10px' }}>
@@ -3543,7 +3543,7 @@ export default function BigScreenTvSpectatorPage({
                         key={pId}
                         style={{
                           background: '#060d1a',
-                          border: '1px solid rgba(16, 185, 129, 0.42)',
+                          border: '1px solid rgba(56, 189, 248, 0.42)',
                           borderRadius: '12px',
                           padding: '12px 14px',
                           display: 'flex',
@@ -3569,7 +3569,7 @@ export default function BigScreenTvSpectatorPage({
                               padding: '0 14px',
                               borderRadius: '9px',
                               border: 'none',
-                              background: '#10b981',
+                              background: '#38bdf8',
                               color: '#060d1a',
                               fontWeight: 900,
                               fontSize: '12.5px',
@@ -3614,7 +3614,7 @@ export default function BigScreenTvSpectatorPage({
             className="tv-no-print"
             style={{
               background: '#081121',
-              border: '1.5px solid rgba(16, 185, 129, 0.45)',
+              border: '1.5px solid rgba(56, 189, 248, 0.45)',
               borderRadius: '16px',
               padding: '14px 22px',
               display: 'grid',
@@ -3641,7 +3641,7 @@ export default function BigScreenTvSpectatorPage({
                   {`$${tvCharityProgress.estimatedRaised.toLocaleString()} Raised Of $${tvCharityProgress.effectiveGoal.toLocaleString()} Goal (${tvCharityProgress.pct}%)`}
                 </span>
               </div>
-              <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#10b981' }}>
+              <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#38bdf8' }}>
                 {`${tvCharityProgress.activeDonors} Donors · ${sponsorBanners.length} Sponsored Tables`}
               </span>
             </div>
@@ -3666,7 +3666,7 @@ export default function BigScreenTvSpectatorPage({
                   width: `${Math.max(tvCharityProgress.pct > 0 ? 4 : 0, tvCharityProgress.pct)}%`,
                   height: '100%',
                   borderRadius: '999px',
-                  background: 'linear-gradient(90deg, #1d4ed8 0%, #10b981 100%)',
+                  background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 100%)',
                   transition: 'width 0.35s ease',
                 }}
               />
@@ -3680,7 +3680,7 @@ export default function BigScreenTvSpectatorPage({
           data-testid="tv-sponsor-spotlight-ribbon"
           className="tv-no-print"
           style={{
-            background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.15) 0%, rgba(56, 189, 248, 0.15) 100%)',
+            background: 'linear-gradient(90deg, rgba(56, 189, 248, 0.15) 0%, rgba(56, 189, 248, 0.15) 100%)',
             border: '1px solid rgba(56, 189, 248, 0.38)',
             borderRadius: '16px',
             padding: '12px 22px',
@@ -3699,14 +3699,14 @@ export default function BigScreenTvSpectatorPage({
                 background: '#050811',
                 border:
                   activeSponsor?.tier === 'Presenting Sponsor'
-                    ? '1.5px solid #10b981'
+                    ? '1.5px solid #bdd0e2'
                     : activeSponsor?.tier === 'Final Table Sponsor'
                       ? '1.5px solid #38bdf8'
-                      : '1px solid rgba(52, 211, 153, 0.5)',
+                      : '1px solid rgba(244, 248, 255, 0.5)',
                 color:
                   activeSponsor?.tier === 'Final Table Sponsor'
                     ? '#38bdf8'
-                    : '#34d399',
+                    : '#f4f8ff',
                 fontSize: '12px',
                 fontWeight: 900,
                 textTransform: 'uppercase',
@@ -3742,7 +3742,7 @@ export default function BigScreenTvSpectatorPage({
             className="tv-no-print"
             style={{
               background: '#0c192e',
-              border: '2px solid #10b981',
+              border: '2px solid #38bdf8',
               borderRadius: '18px',
               padding: '16px 22px',
               display: 'flex',
@@ -3753,7 +3753,7 @@ export default function BigScreenTvSpectatorPage({
             }}
           >
             <div style={{ minWidth: 0, flex: '1 1 280px' }}>
-              <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
                 Live Host Rainout Rescue Broadcast
               </div>
               <div style={{ fontSize: 'clamp(18px, 2vw, 26px)', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
@@ -3778,7 +3778,7 @@ export default function BigScreenTvSpectatorPage({
                     background: '#ffffff',
                     padding: '6px',
                     borderRadius: '12px',
-                    border: '2px solid #10b981',
+                    border: '2px solid #38bdf8',
                     lineHeight: 0,
                   }}
                   dangerouslySetInnerHTML={{ __html: rescueQrSvg }}
@@ -3793,7 +3793,7 @@ export default function BigScreenTvSpectatorPage({
                   minHeight: '46px',
                   padding: '0 18px',
                   borderRadius: '12px',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   textDecoration: 'none',
                   fontWeight: 900,
@@ -3810,8 +3810,8 @@ export default function BigScreenTvSpectatorPage({
         {podiumWinners.length > 0 && (
           <section
             style={{
-              background: 'rgba(16, 185, 129, 0.16)',
-              border: '2px solid #10b981',
+              background: 'rgba(56, 189, 248, 0.16)',
+              border: '2px solid #38bdf8',
               borderRadius: '18px',
               padding: '16px 24px',
               display: 'flex',
@@ -3821,7 +3821,7 @@ export default function BigScreenTvSpectatorPage({
               gap: '24px',
             }}
           >
-            <span style={{ fontSize: '15px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '15px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
               Official Tournament Podium:
             </span>
             {podiumWinners.map((w, idx) => (
@@ -3837,7 +3837,7 @@ export default function BigScreenTvSpectatorPage({
                 minHeight: '40px',
                 padding: '0 16px',
                 borderRadius: '10px',
-                background: '#10b981',
+                background: '#38bdf8',
                 color: '#060d1a',
                 textDecoration: 'none',
                 fontWeight: 900,
@@ -3878,7 +3878,7 @@ export default function BigScreenTvSpectatorPage({
               style={{
                 fontSize: 'clamp(16px, 1.8vw, 24px)',
                 fontWeight: 900,
-                color: '#34d399',
+                color: '#5cc8fb',
                 textTransform: 'uppercase',
                 letterSpacing: '2px',
               }}
@@ -3894,7 +3894,7 @@ export default function BigScreenTvSpectatorPage({
                 lineHeight: 1.02,
                 fontWeight: 900,
                 fontVariantNumeric: 'tabular-nums',
-                color: clockPaused ? '#f8fafc' : '#34d399',
+                color: clockPaused ? '#f8fafc' : '#5cc8fb',
                 margin: '10px 0',
               }}
             >
@@ -3932,7 +3932,7 @@ export default function BigScreenTvSpectatorPage({
           <aside
             style={{
               background: '#0b1222',
-              border: '1px solid rgba(16, 185, 129, 0.38)',
+              border: '1px solid rgba(56, 189, 248, 0.38)',
               borderRadius: '24px',
               padding: '20px',
               display: 'flex',
@@ -3944,7 +3944,7 @@ export default function BigScreenTvSpectatorPage({
             }}
           >
             <div>
-              <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 Scan For Pocket Clock & Seat
               </div>
               {qrSvg && (
@@ -4012,7 +4012,7 @@ export default function BigScreenTvSpectatorPage({
                       <span style={{ fontWeight: 800, color: '#f8fafc' }}>
                         {s.displayName || 'Player'}
                       </span>
-                      <span style={{ fontWeight: 900, color: '#34d399' }}>
+                      <span style={{ fontWeight: 900, color: '#5cc8fb' }}>
                         {`T${s.tableNumber || 1} - S${s.seatNumber || 1}`}
                       </span>
                     </div>
@@ -4071,7 +4071,7 @@ export default function BigScreenTvSpectatorPage({
                     minHeight: '38px',
                     padding: '0 8px',
                     borderRadius: '8px',
-                    background: '#10b981',
+                    background: '#38bdf8',
                     color: '#060d1a',
                     textDecoration: 'none',
                     fontWeight: 900,
@@ -4138,7 +4138,7 @@ export default function BigScreenTvSpectatorPage({
             <div style={{ fontSize: '12px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
               Average Stack (BBs)
             </div>
-            <div style={{ fontSize: '26px', fontWeight: 900, color: '#34d399', marginTop: '4px' }}>
+            <div style={{ fontSize: '26px', fontWeight: 900, color: '#5cc8fb', marginTop: '4px' }}>
               {gameMode === 'cash' ? 'Deep Cash' : `${avgStackBbs} BB`}
             </div>
           </div>
@@ -4180,7 +4180,7 @@ export default function BigScreenTvSpectatorPage({
                 : `${bountiesCount} KOs`}
             </div>
             {bountyLeaders.length > 0 ? (
-              <div style={{ fontSize: '12px', color: '#10b981', fontWeight: 800, marginTop: '3px' }}>
+              <div style={{ fontSize: '12px', color: '#38bdf8', fontWeight: 800, marginTop: '3px' }}>
                 {`Leader: ${bountyLeaders[0].name} (${bountyLeaders[0].count})`}
               </div>
             ) : null}

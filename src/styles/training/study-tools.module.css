@@ -130,7 +130,7 @@
 
 .ice { color: var(--sd-ice, #86daff) !important; }
 .white { color: var(--sd-text, #f2f7ff) !important; }
-.up { color: #5ee08a !important; }
+.up { color: #5b9dff !important; }
 .down { color: #ff7a86 !important; }
 
 /* ── Metrics strip ──────────────────────────────────────────────────── */
@@ -163,7 +163,7 @@
 }
 
 .page .metricValue[data-tone='ice'] { color: var(--sd-ice, #86daff) !important; }
-.page .metricValue[data-tone='up'] { color: #5ee08a !important; }
+.page .metricValue[data-tone='up'] { color: #5b9dff !important; }
 .page .metricValue[data-tone='down'] { color: #ff7a86 !important; }
 
 .page .metricLabel {
@@ -252,7 +252,7 @@
 }
 
 .tagGain {
-  color: #7ee8a2 !important;
+  color: #f4f8ff !important;
 }
 
 /* ── Fields ─────────────────────────────────────────────────────────── */
@@ -689,7 +689,7 @@
   box-shadow: 0 0 0 2px #0b1724, 0 0 0 3px #c9e2f5;
   color: #fff;
 }
-.dayBadge[data-state='done'] { color: #7ee8a2; }
+.dayBadge[data-state='done'] { color: #f4f8ff; }
 
 .dayText { display: grid; gap: 2px; min-width: 0; }
 .chevron { color: var(--sd-silver, #bdd0e2); font-size: 0.8rem; }
@@ -703,7 +703,7 @@
 .page .savedRow[data-done='true'] { opacity: 0.72; }
 
 .doneNote {
-  color: #7ee8a2;
+  color: #f4f8ff;
   font: 650 0.78rem / 1.2 var(--font-inter, Inter), sans-serif;
 }
 
@@ -1026,7 +1026,7 @@
   color: #ff9aa3;
   background: #2a0d14;
 }
-.riskBadge[data-risk='low'] { color: #7ee8a2; }
+.riskBadge[data-risk='low'] { color: #f4f8ff; }
 .riskBadge[data-risk='none'] { color: var(--sd-silver, #bdd0e2); }
 
 .bars {
@@ -1055,7 +1055,7 @@
   min-block-size: 3px;
   background: linear-gradient(180deg, #7fe7ff, #1d8fe0);
 }
-.barFill[data-band='good'] { background: linear-gradient(180deg, #8ff0b4, #2fae66); }
+.barFill[data-band='good'] { background: linear-gradient(180deg, #a5e1ff, #049fe0); }
 .barFill[data-band='low'] { background: linear-gradient(180deg, #ff9aa3, #c8394a); }
 
 .tipRow {

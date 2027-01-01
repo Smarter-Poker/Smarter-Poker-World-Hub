@@ -443,7 +443,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                             style={{
                                 height: '100%',
                                 background: assets.isReady
-                                    ? 'linear-gradient(90deg, #22c55e, #16a34a)'
+                                    ? 'linear-gradient(90deg, #f4f8ff, #cfd2d8)'
                                     : 'linear-gradient(90deg, #00d4ff, #0099cc)',
                                 borderRadius: '2px'
                             }}
@@ -655,10 +655,10 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                             fontWeight: 900,
                             color: '#fff',
                             background: isCorrect
-                                ? 'linear-gradient(135deg, #22c55e, #16a34a)'
+                                ? 'linear-gradient(135deg, #0369a1, #075985)'
                                 : 'linear-gradient(135deg, #ef4444, #dc2626)',
                             boxShadow: isCorrect
-                                ? '0 0 30px rgba(34, 197, 94, 0.5)'
+                                ? '0 0 30px rgba(244, 248, 255, 0.5)'
                                 : '0 0 30px rgba(239, 68, 68, 0.5)',
                             zIndex: 100,
                             textAlign: 'center'
@@ -836,7 +836,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                                     : action === 'CALL'
                                         ? 'linear-gradient(135deg, #2563eb, #1d4ed8)'
                                         : action === 'RAISE'
-                                            ? 'linear-gradient(135deg, #22c55e, #16a34a)'
+                                            ? 'linear-gradient(135deg, #0369a1, #075985)'
                                             : 'linear-gradient(135deg, #ef4444, #dc2626)'
                             }}
                         >
@@ -907,7 +907,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                                         <div style={{ marginBottom: '12px' }}>
                                             <div style={{ color: '#888', fontSize: '12px' }}>YOUR ACTION</div>
                                             <div style={{
-                                                color: isCorrect ? '#22c55e' : '#ef4444',
+                                                color: isCorrect ? '#f4f8ff' : '#ef4444',
                                                 fontSize: '18px',
                                                 fontWeight: 700
                                             }}>

@@ -168,8 +168,8 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
           <h1 style={{ fontSize: 'clamp(26px, 4vw, 35px)', fontWeight: 900, color: '#f8fafc', margin: '0 0 12px' }}>
             {guide.heading}
           </h1>
-          <div style={{ background: '#06101f', border: '1px solid rgba(52, 211, 153, 0.45)', borderRadius: 0, padding: 16, marginBottom: 18 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 900, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+          <div style={{ background: '#06101f', border: '1px solid rgba(92, 200, 251, 0.45)', borderRadius: 0, padding: 16, marginBottom: 18 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
               Quick Answer (2027 Summary)
             </div>
             <p style={{ fontSize: 15, lineHeight: 1.65, color: '#f8fafc', margin: 0 }}>
@@ -212,7 +212,7 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
                   <h3 style={{ fontSize: 19, fontWeight: 900, color: '#f8fafc', margin: 0 }}>
                     #{opt.rank} {opt.name}
                   </h3>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: opt.rank === 1 ? '#04101d' : '#34d399', background: opt.rank === 1 ? '#00d4ff' : '#06101f', border: '1px solid rgba(52, 211, 153, 0.45)', padding: '4px 10px' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: opt.rank === 1 ? '#04101d' : '#5cc8fb', background: opt.rank === 1 ? '#00d4ff' : '#06101f', border: '1px solid rgba(92, 200, 251, 0.45)', padding: '4px 10px' }}>
                     {opt.bestFor}
                   </span>
                 </div>
@@ -220,8 +220,8 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
                   {opt.verdict}
                 </p>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-                  <div style={{ background: '#06101f', border: '1px solid rgba(52, 211, 153, 0.3)', padding: 12 }}>
-                    <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', marginBottom: 6 }}>Strengths</div>
+                  <div style={{ background: '#06101f', border: '1px solid rgba(92, 200, 251, 0.3)', padding: 12 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', marginBottom: 6 }}>Strengths</div>
                     <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, color: '#e2e8f0', lineHeight: 1.55 }}>
                       {opt.pros.map((p) => <li key={p}>{p}</li>)}
                     </ul>
@@ -255,7 +255,7 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
                 {guide.matrixRows.map((row, idx) => (
                   <tr key={row[0]} style={{ borderBottom: '1px solid rgba(148,184,224,0.16)', background: idx === 0 ? 'rgba(0,212,255,0.06)' : 'transparent' }}>
                     {row.map((cell, cIdx) => (
-                      <td key={`${row[0]}-${cIdx}`} style={{ padding: 12, fontWeight: cIdx === 0 || idx === 0 ? 800 : 400, color: idx === 0 && cIdx > 0 ? '#34d399' : '#e2e8f0' }}>
+                      <td key={`${row[0]}-${cIdx}`} style={{ padding: 12, fontWeight: cIdx === 0 || idx === 0 ? 800 : 400, color: idx === 0 && cIdx > 0 ? '#5cc8fb' : '#e2e8f0' }}>
                         {cell}
                       </td>
                     ))}

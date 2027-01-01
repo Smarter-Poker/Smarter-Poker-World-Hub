@@ -331,13 +331,13 @@ export default function TrainingAchievements() {
                     borderRadius: 6,
                     background:
                       unlockedAcademyBadgeCount > 0
-                        ? 'rgba(74, 222, 128, 0.14)'
+                        ? 'rgba(125, 211, 252, 0.14)'
                         : '#06101F',
                     border:
                       unlockedAcademyBadgeCount > 0
-                        ? '1px solid rgba(74, 222, 128, 0.4)'
+                        ? '1px solid rgba(125, 211, 252, 0.4)'
                         : '1px solid rgba(56, 189, 248, 0.28)',
-                    color: unlockedAcademyBadgeCount > 0 ? '#86EFAC' : '#BAE6FD',
+                    color: unlockedAcademyBadgeCount > 0 ? '#F4F8FF' : '#BAE6FD',
                     fontSize: 12,
                     fontWeight: 800,
                   }}
@@ -381,10 +381,10 @@ export default function TrainingAchievements() {
                     padding: 12,
                     borderRadius: 8,
                     background: badge.unlocked
-                      ? 'rgba(74, 222, 128, 0.12)'
+                      ? 'rgba(125, 211, 252, 0.12)'
                       : '#06101F',
                     border: badge.unlocked
-                      ? '1px solid rgba(74, 222, 128, 0.44)'
+                      ? '1px solid rgba(125, 211, 252, 0.44)'
                       : '1px solid rgba(148, 163, 184, 0.2)',
                     textDecoration: 'none',
                     display: 'grid',
@@ -403,7 +403,7 @@ export default function TrainingAchievements() {
                       style={{
                         fontSize: 12,
                         fontWeight: 800,
-                        color: badge.unlocked ? '#4ADE80' : '#38BDF8',
+                        color: badge.unlocked ? '#7DD3FC' : '#38BDF8',
                       }}
                     >
                       {badge.subtitle}
@@ -413,9 +413,9 @@ export default function TrainingAchievements() {
                         padding: '2px 7px',
                         borderRadius: 4,
                         background: badge.unlocked
-                          ? 'rgba(74, 222, 128, 0.2)'
+                          ? 'rgba(125, 211, 252, 0.2)'
                           : 'rgba(148, 163, 184, 0.14)',
-                        color: badge.unlocked ? '#86EFAC' : '#94A3B8',
+                        color: badge.unlocked ? '#F4F8FF' : '#94A3B8',
                         fontSize: 12,
                         fontWeight: 800,
                         display: 'inline-flex',

@@ -302,9 +302,9 @@ function SessionScoreTarget({ gtowScore, targetScore = 70 }) {
         padding: '8px 14px',
         marginBottom: 12,
         background: achieved
-          ? 'linear-gradient(135deg, rgba(34,197,94,0.15), rgba(16,163,74,0.1))'
+          ? 'linear-gradient(135deg, rgba(244,248,255,0.15), rgba(3,146,209,0.1))'
           : 'linear-gradient(135deg, rgba(86, 216, 255,0.15), rgba(59,130,246,0.1))',
-        border: `1px solid ${achieved ? 'rgba(34,197,94,0.3)' : 'rgba(86, 216, 255,0.3)'}`,
+        border: `1px solid ${achieved ? 'rgba(244,248,255,0.3)' : 'rgba(86, 216, 255,0.3)'}`,
         borderRadius: 10,
       }}
     >
@@ -312,7 +312,7 @@ function SessionScoreTarget({ gtowScore, targetScore = 70 }) {
         <span style={{ fontSize: 18 }}>{achieved ? '✓' : '◎'}</span>
         <div>
           <div
-            style={{ fontSize: 12, fontWeight: 'bold', color: achieved ? '#22c55e' : '#86daff' }}
+            style={{ fontSize: 12, fontWeight: 'bold', color: achieved ? '#f4f8ff' : '#86daff' }}
           >
             {achieved ? 'Session Score Target Met' : 'Session Score Target'}
           </div>
@@ -326,11 +326,11 @@ function SessionScoreTarget({ gtowScore, targetScore = 70 }) {
           gap: 4,
           padding: '4px 10px',
           borderRadius: 8,
-          background: achieved ? 'rgba(34,197,94,0.2)' : 'rgba(255,255,255,0.05)',
-          border: `1px solid ${achieved ? 'rgba(34,197,94,0.3)' : 'rgba(255,255,255,0.1)'}`,
+          background: achieved ? 'rgba(244,248,255,0.2)' : 'rgba(255,255,255,0.05)',
+          border: `1px solid ${achieved ? 'rgba(244,248,255,0.3)' : 'rgba(255,255,255,0.1)'}`,
         }}
       >
-        <span style={{ fontSize: 12, fontWeight: 'bold', color: achieved ? '#22c55e' : '#94a3b8' }}>
+        <span style={{ fontSize: 12, fontWeight: 'bold', color: achieved ? '#f4f8ff' : '#94a3b8' }}>
           {achieved ? 'Goal met' : 'Goal'}
         </span>
       </div>
@@ -1714,9 +1714,9 @@ function GodModeArenaInner({
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    background: 'rgba(16, 185, 129, 0.22)',
-                    border: '1px solid #34d399',
-                    color: '#6ee7b7',
+                    background: 'rgba(56, 189, 248, 0.22)',
+                    border: '1px solid #f4f8ff',
+                    color: '#f4f8ff',
                   }}
                 >
                   {pt ? 'Retomar sessão' : 'Resume Session'}
@@ -1848,7 +1848,7 @@ function GodModeArenaInner({
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#83deff', letterSpacing: 1 }}>
                     {pt ? 'Resumo do treino' : '3-BULLET SESSION MASTERY SUMMARY'}
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#6ee7b7' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>
                     {practicedPreset.variant?.toUpperCase() || 'NLH'} · {practicedPreset.format?.toUpperCase() || 'CASH'}
                   </span>
                 </div>
@@ -2190,7 +2190,7 @@ function GodModeArenaInner({
               this bar and the rail can never tell different stories. */}
           {movesGraded > 0 && (() => {
             const segments = [
-              { key: 'best', label: 'Best', color: '#22c55e', count: classificationCounts.best || 0 },
+              { key: 'best', label: 'Best', color: '#f4f8ff', count: classificationCounts.best || 0 },
               { key: 'correct', label: 'Correct', color: '#00d4ff', count: classificationCounts.correct || 0 },
               { key: 'inaccuracy', label: 'Inaccuracy', color: '#86daff', count: classificationCounts.inaccuracy || 0 },
               { key: 'wrong', label: 'Wrong', color: '#fca5a5', count: classificationCounts.wrong || 0 },
@@ -2377,8 +2377,8 @@ function GodModeArenaInner({
                   if (!eg) return null;
                   const gradeColors = {
                     S: '#56d8ff',
-                    A: '#22c55e',
-                    B: '#4ade80',
+                    A: '#f4f8ff',
+                    B: '#5b9dff',
                     C: '#06b6d4',
                     D: '#56d8ff',
                     F: '#ef4444',
@@ -2437,7 +2437,7 @@ function GodModeArenaInner({
                             style={{
                               fontSize: 12,
                               fontWeight: 700,
-                              color: '#4ade80',
+                              color: '#5b9dff',
                               textTransform: 'uppercase',
                               letterSpacing: 1,
                               marginBottom: 4,
@@ -2631,7 +2631,7 @@ function GodModeArenaInner({
                       label: 'Accuracy',
                       value: Math.round(gtowAccuracy),
                       color:
-                        gtowAccuracy >= 80 ? '#22c55e' : gtowAccuracy >= 60 ? '#56d8ff' : '#ef4444',
+                        gtowAccuracy >= 80 ? '#f4f8ff' : gtowAccuracy >= 60 ? '#56d8ff' : '#ef4444',
                       suffix: '%',
                     },
                     {
@@ -2647,7 +2647,7 @@ function GodModeArenaInner({
                             ? '#ef4444'
                             : measuredEVTotal > 2
                               ? '#56d8ff'
-                              : '#22c55e',
+                              : '#f4f8ff',
                       suffix: measuredEVReviewHistory.length > 0 ? ' BB' : '',
                       prefix: measuredEVReviewHistory.length > 0 ? '-' : '',
                     },
@@ -2709,7 +2709,7 @@ function GodModeArenaInner({
                           const data = positionAccuracy[pos];
                           const accColor =
                             data.accuracy >= 80
-                              ? '#22c55e'
+                              ? '#f4f8ff'
                               : data.accuracy >= 60
                                 ? '#56d8ff'
                                 : '#ef4444';
@@ -2779,13 +2779,13 @@ function GodModeArenaInner({
                           const data = streetAccuracy[st];
                           const streetColors = {
                             preflop: '#38bdf8',
-                            flop: '#4ade80',
+                            flop: '#5b9dff',
                             turn: '#86daff',
                             river: '#f87171',
                           };
                           const accColor =
                             data.accuracy >= 80
-                              ? '#22c55e'
+                              ? '#f4f8ff'
                               : data.accuracy >= 60
                                 ? '#56d8ff'
                                 : '#ef4444';
@@ -2963,7 +2963,7 @@ function GodModeArenaInner({
                   } else if (measuredEVPerDecision !== null && measuredEVPerDecision > 0.1) {
                     tips.push({
                       priority: 3,
-                      text: `Your ${measuredEVPerDecision.toFixed(2)}bb/decision measured EV loss is moderate. Refine marginal spots to push into the green zone.`,
+                      text: `Your ${measuredEVPerDecision.toFixed(2)}bb/decision measured EV loss is moderate. Refine marginal spots to push into the top zone.`,
                       color: '#86daff',
                     });
                   }
@@ -3026,7 +3026,7 @@ function GodModeArenaInner({
                     <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
                       {handTypePerformance.slice(0, 6).map((ht) => {
                         const accColor =
-                          ht.accuracy >= 80 ? '#22c55e' : ht.accuracy >= 60 ? '#86daff' : '#ef4444';
+                          ht.accuracy >= 80 ? '#f4f8ff' : ht.accuracy >= 60 ? '#86daff' : '#ef4444';
                         const isWorst = handTypePerformance[0] === ht && ht.accuracy < 60;
                         return (
                           <div
@@ -3158,7 +3158,7 @@ function GodModeArenaInner({
                               style={{
                                 fontSize: 12,
                                 fontWeight: 700,
-                                color: '#22c55e',
+                                color: '#f4f8ff',
                                 textTransform: 'uppercase',
                                 letterSpacing: 0.5,
                                 marginBottom: 4,
@@ -3383,7 +3383,7 @@ function GodModeArenaInner({
                 };
                 const streetColors = {
                   preflop: '#38bdf8',
-                  flop: '#4ade80',
+                  flop: '#5b9dff',
                   turn: '#86daff',
                   river: '#f87171',
                 };
@@ -3484,7 +3484,7 @@ function GodModeArenaInner({
                               {frequencyLabels ? 'Played' : '✕'} {leak.action || '?'}
                             </span>
                             <span style={{ color: '#475569' }}> → </span>
-                            <span style={{ color: '#22c55e', fontWeight: 700 }}>
+                            <span style={{ color: '#f4f8ff', fontWeight: 700 }}>
                               {frequencyLabels ? 'Scoring key' : '✓'} {leak.correctAction || '?'}
                             </span>
                           </span>
@@ -3559,7 +3559,7 @@ function GodModeArenaInner({
                           borderRadius: 3,
                           background:
                             mixedStrategyScore >= 50
-                              ? 'linear-gradient(90deg, #22c55e, #4ade80)'
+                              ? 'linear-gradient(90deg, #f4f8ff, #5b9dff)'
                               : mixedStrategyScore >= 30
                                 ? 'linear-gradient(90deg, #56d8ff, #2298ff)'
                                 : 'linear-gradient(90deg, #ef4444, #dc2626)',
@@ -3573,7 +3573,7 @@ function GodModeArenaInner({
                         minWidth: 40,
                         color:
                           mixedStrategyScore >= 50
-                            ? '#22c55e'
+                            ? '#f4f8ff'
                             : mixedStrategyScore >= 30
                               ? '#56d8ff'
                               : '#ef4444',
@@ -3686,7 +3686,7 @@ function GodModeArenaInner({
                   const maxEV = Math.max(0.01, ...Object.values(streetEV || {}));
                   const streetColors = {
                     preflop: '#2298ff',
-                    flop: '#22c55e',
+                    flop: '#f4f8ff',
                     turn: '#56d8ff',
                     river: '#ef4444',
                   };
@@ -3763,7 +3763,7 @@ function GodModeArenaInner({
                                   ? '#64748b'
                                   : streetEV[s] > 0
                                     ? '#ef4444'
-                                    : '#22c55e',
+                                    : '#f4f8ff',
                               textAlign: 'right',
                             }}
                           >
@@ -4011,12 +4011,12 @@ function GodModeArenaInner({
                   padding: '16px 24px',
                   fontSize: 15,
                   fontWeight: 800,
-                  background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+                  background: 'linear-gradient(135deg, #0369a1, #075985)',
                   border: 'none',
                   borderRadius: 0,
                   color: '#fff',
                   cursor: 'pointer',
-                  boxShadow: '0 4px 20px rgba(34, 197, 94, 0.3)',
+                  boxShadow: '0 4px 20px rgba(244, 248, 255, 0.3)',
                   letterSpacing: 0.5,
                   display: 'flex',
                   alignItems: 'center',
@@ -4192,7 +4192,7 @@ function GodModeArenaInner({
               <div
                 style={{
                   fontSize: 12,
-                  color: masteryStatus.passed ? '#22c55e' : '#fca5a5',
+                  color: masteryStatus.passed ? '#f4f8ff' : '#fca5a5',
                   fontWeight: 600,
                   marginTop: 4,
                 }}
@@ -4578,7 +4578,7 @@ function GodModeArenaInner({
                           style={{
                             fontSize: 18,
                             fontWeight: 800,
-                            color: '#22c55e',
+                            color: '#f4f8ff',
                             fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", fontVariantNumeric: "tabular-nums",
                           }}
                         >
@@ -4593,7 +4593,7 @@ function GodModeArenaInner({
                           fontSize: 12,
                           color:
                             crossSessionAnalytics.milestones.trending === 'up'
-                              ? '#22c55e'
+                              ? '#f4f8ff'
                               : crossSessionAnalytics.milestones.trending === 'down'
                                 ? '#ef4444'
                                 : '#9ec6da',
@@ -4655,7 +4655,7 @@ function GodModeArenaInner({
                       </div>
                       <div className="sp-arena-lobby__option-grid sp-arena-lobby__option-grid--three">
                         {[
-                          { key: 'beginner', label: 'Beginner', color: '#22c55e' },
+                          { key: 'beginner', label: 'Beginner', color: '#f4f8ff' },
                           { key: 'standard', label: 'Standard', color: '#00d4ff' },
                           { key: 'expert', label: 'Expert', color: '#ef4444' },
                         ].map((d) => (
@@ -4702,7 +4702,7 @@ function GodModeArenaInner({
                       </div>
                       <div className="sp-arena-lobby__option-grid sp-arena-lobby__option-grid--four">
                         {[
-                          { key: 'relaxed', label: 'Relaxed', desc: 'No timer', color: '#22c55e' },
+                          { key: 'relaxed', label: 'Relaxed', desc: 'No timer', color: '#f4f8ff' },
                           { key: 'standard', label: 'Standard', desc: '25s', color: '#86daff' },
                           { key: 'quick', label: 'Quick', desc: '15s', color: '#86daff' },
                           { key: 'blitz', label: 'Blitz', desc: '7s', color: '#ef4444' },
@@ -4887,14 +4887,14 @@ function GodModeArenaInner({
                       borderRadius: 6,
                       background: effectiveRitualMode === 'warmup'
                         ? 'rgba(0, 212, 255, 0.14)'
-                        : 'rgba(34, 197, 94, 0.14)',
-                      border: `1px solid ${effectiveRitualMode === 'warmup' ? '#00D4FF' : '#22C55E'}`,
+                        : 'rgba(244, 248, 255, 0.14)',
+                      border: `1px solid ${effectiveRitualMode === 'warmup' ? '#00D4FF' : '#F4F8FF'}`,
                       fontSize: 12,
                       fontWeight: 800,
                       color: '#E4E6EB',
                     }}
                   >
-                    <span style={{ color: effectiveRitualMode === 'warmup' ? '#00D4FF' : '#22C55E' }}>
+                    <span style={{ color: effectiveRitualMode === 'warmup' ? '#00D4FF' : '#F4F8FF' }}>
                       {effectiveRitualMode === 'warmup'
                         ? '2-Minute A-Game Calibration'
                         : 'Post-Session Cooldown Review'}
@@ -4967,8 +4967,8 @@ function GodModeArenaInner({
                       padding: '8px 14px',
                       borderRadius: 8,
                       background: 'rgba(15, 23, 42, 0.96)',
-                      border: `1px solid ${adaptiveToast.direction === 'up' ? '#34d399' : '#38bdf8'}`,
-                      color: adaptiveToast.direction === 'up' ? '#6ee7b7' : '#38bdf8',
+                      border: `1px solid ${adaptiveToast.direction === 'up' ? '#f4f8ff' : '#38bdf8'}`,
+                      color: adaptiveToast.direction === 'up' ? '#f4f8ff' : '#38bdf8',
                       fontSize: 12,
                       fontWeight: 800,
                       boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)',
@@ -5565,7 +5565,7 @@ const styles = {
     padding: '14px 32px',
     fontSize: 16,
     fontWeight: 'bold',
-    background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+    background: 'linear-gradient(135deg, #0369a1, #075985)',
     border: 'none',
     borderRadius: 10,
     color: '#fff',

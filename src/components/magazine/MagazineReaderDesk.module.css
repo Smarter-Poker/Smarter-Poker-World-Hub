@@ -1,6 +1,6 @@
 /* The reader desk under the magazine flipbook (#SmarterDesign). The steel rim
    comes from .sd-panel, .sd-metric and .sd-button; colours are the shared
-   #SmarterDesign inks by name: ink navy, ice, silver, cobalt, house green.
+   #SmarterDesign inks by name: ink navy, ice, silver, cobalt, success ink.
    No warm accent hues of any kind. */
 .desk {
   display: grid;
@@ -195,7 +195,7 @@
 }
 .ok {
   margin: 0;
-  color: var(--sd-house-green, #4dc660);
+  color: var(--sd-house-green, #5b9dff);
   font-weight: 700;
 }
 .bad {

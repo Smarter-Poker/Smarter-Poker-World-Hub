@@ -242,7 +242,7 @@ export default function DevicesModal({
                 </div>
 
                 {shown && shown.message && (
-                    <div style={{ padding: '8px 12px', marginBottom: 16, background: shown.type === 'success' ? 'rgba(49, 162, 76, 0.15)' : 'rgba(255, 71, 87, 0.15)', border: `1px solid ${shown.type === 'success' ? 'rgba(49, 162, 76, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`, borderRadius: 8, color: shown.type === 'success' ? '#31A24C' : '#ff4757', fontSize: 13 }}>
+                    <div style={{ padding: '8px 12px', marginBottom: 16, background: shown.type === 'success' ? 'rgba(29, 155, 240, 0.15)' : 'rgba(255, 71, 87, 0.15)', border: `1px solid ${shown.type === 'success' ? 'rgba(29, 155, 240, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`, borderRadius: 8, color: shown.type === 'success' ? '#1D9BF0' : '#ff4757', fontSize: 13 }}>
                         {shown.message}
                     </div>
                 )}

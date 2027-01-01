@@ -4,10 +4,10 @@ function Toast({ message, onDismiss, isExiting }) {
     if (!message) return null;
     const isError = message.includes('Error');
     const isUndo = message.includes('Undo');
-    const bgColor = isError ? '#FEF2F2' : isUndo ? '#FFFBEB' : '#F0FDF4';
-    const borderColor = isError ? 'rgba(220,38,38,0.4)' : isUndo ? 'rgba(217,119,6,0.4)' : 'rgba(22,163,74,0.4)';
-    const textColor = isError ? '#DC2626' : isUndo ? '#B45309' : '#16A34A';
-    const icon = isError ? '⚠️' : isUndo ? '↩️' : '✅';
+    const bgColor = isError ? '#FEF2F2' : isUndo ? '#FFFBEB' : '#F0F9FF';
+    const borderColor = isError ? 'rgba(220,38,38,0.4)' : isUndo ? 'rgba(217,119,6,0.4)' : 'rgba(2,132,199,0.4)';
+    const textColor = isError ? '#DC2626' : isUndo ? '#B45309' : '#0284C7';
+    const icon = isError ? '⚠️' : isUndo ? '↩️' : '✓';
     return (
         <div style={{
             position: 'fixed', bottom: 24, right: 24, zIndex: 10001,

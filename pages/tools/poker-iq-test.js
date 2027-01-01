@@ -248,7 +248,7 @@ export default function PokerIqTestPage() {
 
     if (answeredCount > 0 && iqScore >= 180) {
       tierLabel = '180-200 Solver Master';
-      tierColor = '#34d399';
+      tierColor = '#f4f8ff';
     } else if (answeredCount > 0 && iqScore >= 150) {
       tierLabel = '150-175 Club Crusher';
       tierColor = '#25c8ff';

@@ -565,9 +565,9 @@ const styles = {
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    border: '1px solid #10b981',
-    color: '#10b981',
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
@@ -602,7 +602,7 @@ const styles = {
     textDecoration: 'none',
   },
   crossBtnEmerald: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#38bdf8',
     color: '#0a0f18',
     fontWeight: 700,
     fontSize: '13px',
@@ -645,7 +645,7 @@ const styles = {
   },
   asOfText: {
     fontSize: '12.5px',
-    color: '#10b981',
+    color: '#38bdf8',
     fontWeight: 700,
   },
   sectionSub: {
@@ -686,7 +686,7 @@ const styles = {
   },
   tdBenchmark: {
     padding: '12px',
-    color: '#10b981',
+    color: '#38bdf8',
     fontWeight: 700,
     minWidth: '180px',
     overflowWrap: 'anywhere',
@@ -740,7 +740,7 @@ const styles = {
     cursor: 'pointer',
   },
   copyBtnCopied: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#38bdf8',
     border: 'none',
     color: '#0a0f18',
     fontSize: '12px',
@@ -771,7 +771,7 @@ const styles = {
   snippetTitle: {
     fontSize: '13.5px',
     fontWeight: 700,
-    color: '#10b981',
+    color: '#38bdf8',
   },
   codeBlock: {
     backgroundColor: '#111a2a',

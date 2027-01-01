@@ -168,7 +168,7 @@ What patterns do you see? How can I better manage my emotional state?`);
     };
 
     const getIntensityColor = (intensity: number) => {
-        if (intensity <= 2) return '#4CAF50';
+        if (intensity <= 2) return '#38A6EE';
         if (intensity <= 3) return '#86daff';
         return '#f44336';
     };

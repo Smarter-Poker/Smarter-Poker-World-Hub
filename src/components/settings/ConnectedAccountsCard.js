@@ -162,9 +162,9 @@ export default function ConnectedAccountsCard() {
             padding: '10px 12px',
             borderRadius: 8,
             marginBottom: 12,
-            background: 'rgba(49, 162, 76, 0.14)',
-            border: '1px solid rgba(49, 162, 76, 0.45)',
-            color: '#75eda7',
+            background: 'rgba(29, 155, 240, 0.14)',
+            border: '1px solid rgba(29, 155, 240, 0.45)',
+            color: '#95dcfe',
             fontSize: 13,
           }}
         >
@@ -198,9 +198,9 @@ export default function ConnectedAccountsCard() {
                       style={{
                         fontSize: 11,
                         fontWeight: 700,
-                        color: '#75eda7',
-                        background: 'rgba(49, 162, 76, 0.18)',
-                        border: '1px solid rgba(49, 162, 76, 0.45)',
+                        color: '#95dcfe',
+                        background: 'rgba(29, 155, 240, 0.18)',
+                        border: '1px solid rgba(29, 155, 240, 0.45)',
                         borderRadius: 999,
                         padding: '2px 8px',
                       }}

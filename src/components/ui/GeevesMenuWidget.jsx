@@ -295,8 +295,8 @@ export default function GeevesMenuWidget({ onNavigate }) {
                     width: 8,
                     height: 8,
                     borderRadius: '50%',
-                    background: '#10b981',
-                    boxShadow: '0 0 6px #10b981',
+                    background: '#38bdf8',
+                    boxShadow: '0 0 6px #38bdf8',
                 }} />
                 <span style={{
                     fontSize: 12,

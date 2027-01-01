@@ -25,7 +25,7 @@ const RANK_VAL = {
 };
 
 const BUCKETS = [
-    { id: 'monsters', label: 'Monsters / Sets+', weight: 1.0, color: '#4DE0A5' },
+    { id: 'monsters', label: 'Monsters / Sets+', weight: 1.0, color: '#F4F8FF' },
     { id: 'two_pair', label: 'Two Pair / Overpair', weight: 0.78, color: '#56D8FF' },
     { id: 'top_pair', label: 'Top Pair', weight: 0.56, color: '#2F9BFF' },
     { id: 'draws', label: 'Draws / Backdoors', weight: 0.34, color: '#86DAFF' },

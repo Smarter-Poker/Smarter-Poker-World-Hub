@@ -62,7 +62,7 @@ export default function RuleViolationsPopup({
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
           <div aria-hidden="true" style={{
             width: 42, height: 42, borderRadius: '50%',
-            background: ruleViolations.some(v => v.severity === 'high') ? 'rgba(239,68,68,0.2)' : ruleViolations.some(v => v.severity === 'info') ? 'rgba(34,197,94,0.2)' : 'rgba(86, 200, 221,0.2)',
+            background: ruleViolations.some(v => v.severity === 'high') ? 'rgba(239,68,68,0.2)' : ruleViolations.some(v => v.severity === 'info') ? 'rgba(244,248,255,0.2)' : 'rgba(86, 200, 221,0.2)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: 20,
           }}>
@@ -82,17 +82,17 @@ export default function RuleViolationsPopup({
         <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
           {ruleViolations.map((v, i) => (
             <div key={i} style={{
-              background: v.severity === 'high' ? 'rgba(239,68,68,0.08)' : v.severity === 'info' ? 'rgba(34,197,94,0.08)' : 'rgba(86, 200, 221,0.08)',
-              border: `2px solid ${v.severity === 'high' ? 'rgba(239,68,68,0.25)' : v.severity === 'info' ? 'rgba(34,197,94,0.25)' : 'rgba(86, 200, 221,0.25)'}`,
+              background: v.severity === 'high' ? 'rgba(239,68,68,0.08)' : v.severity === 'info' ? 'rgba(244,248,255,0.08)' : 'rgba(86, 200, 221,0.08)',
+              border: `2px solid ${v.severity === 'high' ? 'rgba(239,68,68,0.25)' : v.severity === 'info' ? 'rgba(244,248,255,0.25)' : 'rgba(86, 200, 221,0.25)'}`,
               borderRadius: 10,
               padding: '12px 14px',
             }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: v.severity === 'high' ? '#f87171' : v.severity === 'info' ? '#4ade80' : '#94e7ff', marginBottom: 4 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: v.severity === 'high' ? '#f87171' : v.severity === 'info' ? '#f4f8ff' : '#94e7ff', marginBottom: 4 }}>
                 {v.rule}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'rgba(255,255,255,0.6)' }}>
                 <span>Limit: {amount(v.limitCents, v.limit, displayEUR)}</span>
-                <span style={{ fontWeight: 600, color: v.severity === 'high' ? '#ef4444' : v.severity === 'info' ? '#22c55e' : '#56c8dd' }}>
+                <span style={{ fontWeight: 600, color: v.severity === 'high' ? '#ef4444' : v.severity === 'info' ? '#f4f8ff' : '#56c8dd' }}>
                   Actual: {amount(v.actualCents, v.actual, displayEUR, v.signedActual)}
                 </span>
               </div>

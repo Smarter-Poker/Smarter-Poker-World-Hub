@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const PLO_BASICS = [
-  { title: 'Hand Selection', icon: '◇', color: '#22c55e',
+  { title: 'Hand Selection', icon: '◇', color: '#38bdf8',
     detail: 'In PLO, you get 4 hole cards but must use exactly 2. Strong hands have coordination: double-suited, connected, with big pairs.',
     examples: 'AAKKds, JT98ds, AKQJss are premium. Random hands like K♠7♥3♦2♣ are trash despite having a King.',
     tip: 'Think in terms of "planarity" - how many ways can your 4 cards work together? More connections = better hand.' },
@@ -34,7 +34,7 @@ export default function PLOBasicsGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         PLO Fundamentals
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Essential Pot Limit Omaha Concepts For Hold'em Players.</p>

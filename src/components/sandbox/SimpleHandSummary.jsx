@@ -414,7 +414,7 @@ export default function SimpleHandSummary({
             padding: `${S.sm}px ${S.md}px`,
             borderRadius: R.sm,
             background: 'rgba(6, 17, 30, 0.92)',
-            border: `1px solid ${isGoodDirectCall ? 'rgba(77, 224, 165, 0.48)' : 'rgba(255, 107, 122, 0.48)'}`,
+            border: `1px solid ${isGoodDirectCall ? 'rgba(110, 207, 254, 0.48)' : 'rgba(255, 107, 122, 0.48)'}`,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
@@ -442,7 +442,7 @@ export default function SimpleHandSummary({
                     width: `${heroEquityWidth}%`,
                     height: '100%',
                     borderRadius: R.pill,
-                    background: 'linear-gradient(90deg, #16a34a, #4DE0A5)',
+                    background: 'linear-gradient(90deg, #0284c7, #6ECFFE)',
                     transition: 'width 0.2s ease',
                   }}
                 />
@@ -474,7 +474,7 @@ export default function SimpleHandSummary({
                 padding: '6px 10px',
                 borderRadius: R.sm,
                 background: isGoodDirectCall ? T.successSoft : T.dangerSoft,
-                border: `1px solid ${isGoodDirectCall ? 'rgba(77, 224, 165, 0.45)' : 'rgba(255, 107, 122, 0.45)'}`,
+                border: `1px solid ${isGoodDirectCall ? 'rgba(110, 207, 254, 0.45)' : 'rgba(255, 107, 122, 0.45)'}`,
                 color: isGoodDirectCall ? T.success : T.danger,
                 fontSize: F.caption,
                 fontWeight: 800,

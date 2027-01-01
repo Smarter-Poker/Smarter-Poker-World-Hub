@@ -371,7 +371,7 @@ export default function TournamentRegisterPage() {
               <div className="flex items-center justify-between">
                 <span className={`px-3 py-1 rounded-full text-sm font-medium ${
                   ['registering', 'registration'].includes(tournament.status) ? 'bg-[#22D3EE]/10 text-[#22D3EE]' :
-                  ['running', 'final_table'].includes(tournament.status) ? 'bg-[#10B981]/10 text-[#10B981]' :
+                  ['running', 'final_table'].includes(tournament.status) ? 'bg-[#F4F8FF]/10 text-[#F4F8FF]' :
                   ['paused', 'cancelled'].includes(tournament.status) ? 'bg-[#EF4444]/15 text-[#EF4444]' :
                   tournament.status === 'completed' ? 'bg-[#445E77]/20 text-[#9FB3C8]' :
                   'bg-[#22D3EE]/10 text-[#22D3EE]'
@@ -385,7 +385,7 @@ export default function TournamentRegisterPage() {
                       {t('trn_reg_alternates_badge')}
                     </span>
                   ) : (
-                    <span className="flex items-center gap-1 text-[#10B981] text-sm font-medium">
+                    <span className="flex items-center gap-1 text-[#F4F8FF] text-sm font-medium">
                       <CheckCircle className="w-4 h-4" />
                       {t('trn_reg_registered_badge')}
                     </span>
@@ -448,19 +448,19 @@ export default function TournamentRegisterPage() {
                       </p>
                     </div>
                   ) : (
-                    <div className="p-4 bg-[#10B981]/10 rounded-lg text-center">
-                      <CheckCircle className="w-8 h-8 text-[#10B981] mx-auto mb-2" />
-                      <p className="font-semibold text-[#10B981]">You're Registered!</p>
+                    <div className="p-4 bg-[#38BDF8]/10 rounded-lg text-center">
+                      <CheckCircle className="w-8 h-8 text-[#38BDF8] mx-auto mb-2" />
+                      <p className="font-semibold text-[#38BDF8]">You're Registered!</p>
                       {successMessage && (
-                        <p className="text-sm text-[#10B981]/80 mt-1">{successMessage}</p>
+                        <p className="text-sm text-[#38BDF8]/80 mt-1">{successMessage}</p>
                       )}
                       {myEntry?.table_number != null && (
-                        <p className="text-sm text-[#10B981]/80 mt-1">
+                        <p className="text-sm text-[#38BDF8]/80 mt-1">
                           Table {myEntry.table_number}
                           {myEntry.seat_number != null ? `, Seat ${myEntry.seat_number}` : ''}
                         </p>
                       )}
-                      <p className="text-sm text-[#10B981]/80 mt-1">
+                      <p className="text-sm text-[#38BDF8]/80 mt-1">
                         Entry #{myEntry?.entry_number || '?'}
                       </p>
                       {resolvedVenueId && (

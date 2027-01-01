@@ -127,7 +127,7 @@ function HeadsUpTrainer() {
         {/* Frequency Bars */}
         <div style={{ marginBottom: 16 }}>
           {scenario.rangeSize && <StatRow label="Range Size" value={scenario.rangeSize} color="#86daff" />}
-          {scenario.raise !== undefined && <StatRow label="Raise" value={scenario.raise} color="#10b981" />}
+          {scenario.raise !== undefined && <StatRow label="Raise" value={scenario.raise} color="#38bdf8" />}
           {scenario.call !== undefined && <StatRow label="Call" value={scenario.call} color="#3b82f6" />}
           {scenario.limp !== undefined && <StatRow label="Limp" value={scenario.limp} color="#86daff" />}
           {scenario.fold !== undefined && <StatRow label="Fold" value={scenario.fold} color="#ef4444" />}
@@ -155,8 +155,8 @@ function HeadsUpTrainer() {
         {showRanges && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {scenario.raiseSample && (
-              <div style={{ padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, border: '1px solid rgba(16,185,129,0.12)' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 4 }}>Raise Range</div>
+              <div style={{ padding: 10, background: 'rgba(56,189,248,0.06)', borderRadius: 8, border: '1px solid rgba(56,189,248,0.12)' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>Raise Range</div>
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', wordBreak: 'break-all' }}>{scenario.raiseSample}</div>
               </div>
             )}

@@ -12,7 +12,7 @@ const MW_RULES = [
   { rule: 'Top Pair Isn\'t Always Good', icon: '▲', color: '#86daff',
     detail: 'In HU pots, top pair is strong. In 4-way pots, top pair weak kicker is often second-best.',
     example: '4-way on K♠9♦4♣: Your K8 is borderline. Check-call at best, often check-fold to big action.' },
-  { rule: 'Set Mine More Aggressively', icon: '◆', color: '#22c55e',
+  { rule: 'Set Mine More Aggressively', icon: '◆', color: '#38bdf8',
     detail: 'Small pairs go up in value multi-way because you get better implied odds when you flop a set.',
     example: 'Call with 22-66 in multi-way pots. You need ~15:1 implied odds, and multi-way delivers that.' },
   { rule: 'Draws Need Better Odds', icon: '■', color: '#3b82f6',

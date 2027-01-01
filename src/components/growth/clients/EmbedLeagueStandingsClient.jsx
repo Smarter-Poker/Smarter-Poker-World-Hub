@@ -333,7 +333,7 @@ export default function EmbedLeagueStandingsClient({
               padding: '0 12px',
               borderRadius: '8px',
               border: 'none',
-              background: rollupMode === 'circuit' ? '#10b981' : 'transparent',
+              background: rollupMode === 'circuit' ? '#38bdf8' : 'transparent',
               color: rollupMode === 'circuit' ? '#060d1a' : '#38bdf8',
               fontWeight: 900,
               fontSize: '12.5px',
@@ -355,12 +355,12 @@ export default function EmbedLeagueStandingsClient({
         <div
           style={{
             background: '#081121',
-            border: '1px solid rgba(16, 185, 129, 0.38)',
+            border: '1px solid rgba(56, 189, 248, 0.38)',
             borderRadius: '12px',
             padding: '12px',
           }}
         >
-          <div style={{ fontSize: '11px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
             Points Leader
           </div>
           <div style={{ fontSize: '17px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
@@ -467,7 +467,7 @@ export default function EmbedLeagueStandingsClient({
                           background: isSelectedRow
                             ? 'rgba(29, 78, 216, 0.28)'
                             : row.rank === 1
-                              ? 'rgba(16, 185, 129, 0.1)'
+                              ? 'rgba(56, 189, 248, 0.1)'
                               : 'transparent',
                           cursor: 'pointer',
                         }}
@@ -476,7 +476,7 @@ export default function EmbedLeagueStandingsClient({
                           style={{
                             padding: '9px 12px',
                             fontWeight: 900,
-                            color: row.rank <= 3 ? '#10b981' : '#cbd5e1',
+                            color: row.rank <= 3 ? '#38bdf8' : '#cbd5e1',
                           }}
                         >
                           {`#${row.rank}`}
@@ -494,9 +494,9 @@ export default function EmbedLeagueStandingsClient({
                                   borderRadius: '999px',
                                   fontSize: '10px',
                                   fontWeight: 900,
-                                  background: 'rgba(16, 185, 129, 0.2)',
-                                  border: '1px solid #10b981',
-                                  color: '#10b981',
+                                  background: 'rgba(56, 189, 248, 0.2)',
+                                  border: '1px solid #38bdf8',
+                                  color: '#38bdf8',
                                 }}
                               >
                                 Verified Claimed Profile
@@ -513,9 +513,9 @@ export default function EmbedLeagueStandingsClient({
                               fontSize: '11px',
                               fontWeight: 800,
                               background: isQualified
-                                ? 'rgba(16, 185, 129, 0.18)'
+                                ? 'rgba(244, 248, 255, 0.18)'
                                 : 'rgba(56, 189, 248, 0.14)',
-                              color: isQualified ? '#10b981' : '#38bdf8',
+                              color: isQualified ? '#f4f8ff' : '#38bdf8',
                               whiteSpace: 'nowrap',
                             }}
                           >
@@ -526,7 +526,7 @@ export default function EmbedLeagueStandingsClient({
                           {row.seasonPoints.toLocaleString()}
                         </td>
                         <td style={{ padding: '9px 12px', color: '#f8fafc' }}>{row.wins}</td>
-                        <td style={{ padding: '9px 12px', color: '#10b981', fontWeight: 700 }}>
+                        <td style={{ padding: '9px 12px', color: '#38bdf8', fontWeight: 700 }}>
                           {row.bounties}
                         </td>
                       </tr>
@@ -537,10 +537,10 @@ export default function EmbedLeagueStandingsClient({
                             colSpan={6}
                             style={{
                               padding: '6px 12px',
-                              background: 'rgba(16, 185, 129, 0.16)',
-                              borderTop: '1.5px dashed #10b981',
-                              borderBottom: '1.5px dashed #10b981',
-                              color: '#10b981',
+                              background: 'rgba(56, 189, 248, 0.16)',
+                              borderTop: '1.5px dashed #38bdf8',
+                              borderBottom: '1.5px dashed #38bdf8',
+                              color: '#38bdf8',
                               fontWeight: 900,
                               fontSize: '11.5px',
                               textAlign: 'center',
@@ -597,9 +597,9 @@ export default function EmbedLeagueStandingsClient({
                     style={{
                       padding: '3px 9px',
                       borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.2)',
-                      border: '1px solid #10b981',
-                      color: '#10b981',
+                      background: 'rgba(56, 189, 248, 0.2)',
+                      border: '1px solid #38bdf8',
+                      color: '#38bdf8',
                       fontSize: '11px',
                       fontWeight: 900,
                     }}
@@ -652,15 +652,15 @@ export default function EmbedLeagueStandingsClient({
                 {selectedPlayer.gamesPlayed}
               </div>
             </div>
-            <div style={{ background: '#060d1a', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '10px', padding: '10px' }}>
-              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>Wins / Podiums</div>
+            <div style={{ background: '#060d1a', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '10px', padding: '10px' }}>
+              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>Wins / Podiums</div>
               <div style={{ fontSize: '17px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
                 {`${selectedPlayer.wins}W / ${selectedPlayer.podiums}P`}
               </div>
             </div>
-            <div style={{ background: '#060d1a', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '10px', padding: '10px' }}>
-              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>KO Bounties</div>
-              <div style={{ fontSize: '17px', fontWeight: 900, color: '#10b981', marginTop: '2px' }}>
+            <div style={{ background: '#060d1a', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '10px', padding: '10px' }}>
+              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>KO Bounties</div>
+              <div style={{ fontSize: '17px', fontWeight: 900, color: '#38bdf8', marginTop: '2px' }}>
                 {selectedPlayer.bounties}
               </div>
             </div>
@@ -668,7 +668,7 @@ export default function EmbedLeagueStandingsClient({
               <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
                 {`Cutline (Top ${safeCutline})`}
               </div>
-              <div style={{ fontSize: '13px', fontWeight: 900, color: selectedPlayer.rank <= safeCutline ? '#10b981' : '#38bdf8', marginTop: '4px' }}>
+              <div style={{ fontSize: '13px', fontWeight: 900, color: selectedPlayer.rank <= safeCutline ? '#f4f8ff' : '#38bdf8', marginTop: '4px' }}>
                 {selectedPlayer.rank <= safeCutline
                   ? `Playoff Lock (+${Math.max(0, selectedPlayer.seasonPoints - cutlinePoints)} Pts)`
                   : `+${Math.max(1, cutlinePoints - selectedPlayer.seasonPoints)} Pts To Cutline`}
@@ -834,9 +834,9 @@ export default function EmbedLeagueStandingsClient({
               minHeight: '38px',
               padding: '0 12px',
               borderRadius: '8px',
-              border: '1px solid rgba(16, 185, 129, 0.35)',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
               background: '#081121',
-              color: '#10b981',
+              color: '#38bdf8',
               textDecoration: 'none',
               fontWeight: 800,
               fontSize: '12.5px',
@@ -871,7 +871,7 @@ export default function EmbedLeagueStandingsClient({
           href={poweredByHref}
           target="_blank"
           rel="noopener"
-          style={{ color: '#10b981', fontWeight: 800, textDecoration: 'none' }}
+          style={{ color: '#38bdf8', fontWeight: 800, textDecoration: 'none' }}
         >
           Powered By Smarter.Poker - Run Your Own No-Cost Poker League
         </a>

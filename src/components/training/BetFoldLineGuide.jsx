@@ -15,7 +15,7 @@ const BET_FOLD_SPOTS = [
     reason: 'QQ on J-T-6-5. Good hand but straight and flush draws are everywhere. Bet for value + protection, fold to a shove.',
     betVs: 'Calls from draws, Jx, medium pairs', foldVs: 'All-in from straights, sets, two pair' },
   { hand: 'Medium Pair, River', board: 'A♠ 8♦ 5♣ 2♥ 3♠', street: 'River', sizing: '40%',
-    action: 'BET / FOLD to raise', color: '#22c55e',
+    action: 'BET / FOLD to raise', color: '#38bdf8',
     reason: 'TT on A-8-5-2-3. Villain checks, you bet thin for value vs 88-55, Ax will call but that\'s fine. Fold to raise = always Ax+.',
     betVs: 'Calls from 88, 77, 66, 55', foldVs: 'Raises from Ax, sets, two pair' },
   { hand: 'Flush on Paired Board', board: 'K♣ 9♣ 4♦ 7♣ 9♠', street: 'River', sizing: '75%',
@@ -55,8 +55,8 @@ export default function BetFoldLineGuide() {
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{spot.reason}</p>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.08)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>BET Vs</div>
+          <div style={{ background: 'rgba(56,189,248,0.08)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>BET Vs</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.betVs}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.08)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

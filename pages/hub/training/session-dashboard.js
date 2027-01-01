@@ -1170,7 +1170,7 @@ export default function SessionDashboard() {
               {/* Charts */}
               <div className={sc.cardGrid} style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
                 <section className={`sd-panel ${sc.panel}`} aria-label="Accuracy Trend">
-                  <LineChart data={accuracyChartData} width={400} height={180} color="#22c55e" label="Accuracy Trend" />
+                  <LineChart data={accuracyChartData} width={400} height={180} color="#38bdf8" label="Accuracy Trend" />
                 </section>
                 <section className={`sd-panel ${sc.panel}`} aria-label="Measured EV Loss Per Session">
                   <LineChart data={evLossChartData} width={400} height={180} color="#ef4444" label="Measured EV Loss Per Session" />
@@ -1345,7 +1345,7 @@ export default function SessionDashboard() {
                         >
                           <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>{cat.label}</span>
                           <strong style={{ fontSize: 16, color: '#f8fafc' }}>{cat.trainingIndex}</strong>
-                          <span style={{ fontSize: 12, color: cat.trend === 'Improving' ? '#6ee7b7' : (cat.trend === 'Needs Focus' ? '#f87171' : '#38bdf8') }}>
+                          <span style={{ fontSize: 12, color: cat.trend === 'Improving' ? '#a5dcfb' : (cat.trend === 'Needs Focus' ? '#f87171' : '#38bdf8') }}>
                             {cat.accuracyPct !== null ? `${cat.accuracyPct}% · ${cat.trend}` : cat.trend}
                           </span>
                         </div>
@@ -1578,8 +1578,8 @@ export default function SessionDashboard() {
                         marginBottom: 10,
                         padding: '8px 12px',
                         borderRadius: 8,
-                        border: '1px solid rgba(75, 232, 154, 0.45)',
-                        background: 'rgba(16, 185, 129, 0.14)',
+                        border: '1px solid rgba(124, 212, 254, 0.45)',
+                        background: 'rgba(56, 189, 248, 0.14)',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
@@ -1830,8 +1830,8 @@ export default function SessionDashboard() {
                         marginTop: 10,
                         padding: '10px 12px',
                         borderRadius: 8,
-                        border: adminHealthCheck.healthy ? '1px solid rgba(75, 232, 154, 0.45)' : '1px solid rgba(255, 102, 116, 0.45)',
-                        background: adminHealthCheck.healthy ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                        border: adminHealthCheck.healthy ? '1px solid rgba(124, 212, 254, 0.45)' : '1px solid rgba(255, 102, 116, 0.45)',
+                        background: adminHealthCheck.healthy ? 'rgba(56, 189, 248, 0.12)' : 'rgba(239, 68, 68, 0.12)',
                         fontSize: 13,
                       }}
                     >
@@ -1858,9 +1858,9 @@ export default function SessionDashboard() {
                                 fontSize: 12,
                                 padding: '2px 8px',
                                 borderRadius: 6,
-                                border: worker.isIdleOver24h ? '1px solid rgba(248, 113, 113, 0.45)' : '1px solid rgba(110, 231, 183, 0.45)',
+                                border: worker.isIdleOver24h ? '1px solid rgba(248, 113, 113, 0.45)' : '1px solid rgba(165, 220, 251, 0.45)',
                                 background: 'rgba(15, 23, 42, 0.7)',
-                                color: worker.isIdleOver24h ? '#fca5a5' : '#6ee7b7',
+                                color: worker.isIdleOver24h ? '#fca5a5' : '#a5dcfb',
                               }}
                             >
                               {`${worker.machineId}: ${worker.workerState || 'Unknown'} (${worker.rowsDone ?? 0}/${worker.rowsPlanned ?? 0}, ${worker.invalidRows ?? 0} Invalid${worker.isIdleOver24h ? ', Idle Over 24h' : ''})`}

@@ -69,15 +69,15 @@ function BluffToValueRatio() {
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 2 }}>Value Combos</div>
-            <input type="range" min={5} max={50} value={valueCombos} onChange={e => setValueCombos(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#10b981' }} />
-            <div style={{ fontSize: 16, fontWeight: 800, color: '#10b981' }}>{valueCombos}</div>
+            <input type="range" min={5} max={50} value={valueCombos} onChange={e => setValueCombos(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#38bdf8' }} />
+            <div style={{ fontSize: 16, fontWeight: 800, color: '#38bdf8' }}>{valueCombos}</div>
           </div>
         </div>
 
         {/* Visual Ratio */}
         <div style={{ textAlign: 'center', padding: 16, background: 'rgba(244,63,94,0.06)', borderRadius: 10, border: '1px solid rgba(244,63,94,0.15)', marginBottom: 16 }}>
           <div style={{ display: 'flex', height: 40, borderRadius: 8, overflow: 'hidden', marginBottom: 12 }}>
-            <div style={{ width: `${calc.valuePct}%`, background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>
+            <div style={{ width: `${calc.valuePct}%`, background: '#0369a1', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>
               Value {calc.valuePct}%
             </div>
             <div style={{ width: `${calc.bluffPct}%`, background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>
@@ -85,7 +85,7 @@ function BluffToValueRatio() {
             </div>
           </div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>
-            For Every <span style={{ fontWeight: 800, color: '#10b981' }}>1</span> Value Bet, include{' '}
+            For Every <span style={{ fontWeight: 800, color: '#38bdf8' }}>1</span> Value Bet, include{' '}
             <span style={{ fontWeight: 800, color: '#ef4444' }}>{calc.bluffRatio}</span> Bluffs
           </div>
         </div>
@@ -93,7 +93,7 @@ function BluffToValueRatio() {
         {/* Stats Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 8, marginBottom: 16 }}>
           {[
-            { label: 'Value Combos', value: valueCombos, color: '#10b981' },
+            { label: 'Value Combos', value: valueCombos, color: '#38bdf8' },
             { label: 'Bluff Combos', value: calc.bluffCombos, color: '#ef4444' },
             { label: 'Total Bets', value: calc.totalBets, color: '#f43f5e' },
             { label: 'Bluff Ratio', value: `${calc.bluffRatio}:1`, color: '#86daff' },

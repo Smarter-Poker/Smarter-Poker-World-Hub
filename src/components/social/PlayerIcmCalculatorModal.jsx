@@ -218,7 +218,7 @@ export default function PlayerIcmCalculatorModal({ open, onClose, tournament = n
         <div style={{ borderRadius: 10, border: '1px solid #334155', background: '#0B1324', padding: 12, overflowX: 'auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8', marginBottom: 8 }}>
             <span>Total Pool: <strong style={{ color: '#F8FAFC' }}>${breakdown.total_prize_pool.toLocaleString()}</strong></span>
-            <span>Distributable: <strong style={{ color: '#34D399' }}>${breakdown.distributable_pool.toLocaleString()}</strong></span>
+            <span>Distributable: <strong style={{ color: '#5CC8FB' }}>${breakdown.distributable_pool.toLocaleString()}</strong></span>
             <span>Total Chips: <strong style={{ color: '#22D3EE' }}>{breakdown.total_chips.toLocaleString()}</strong></span>
           </div>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
@@ -226,7 +226,7 @@ export default function PlayerIcmCalculatorModal({ open, onClose, tournament = n
               <tr style={{ borderBottom: '1px solid #334155', color: '#94A3B8', textAlign: 'left' }}>
                 <th style={{ padding: '6px 4px' }}>Player</th>
                 <th style={{ padding: '6px 4px', textAlign: 'right' }}>Stack %</th>
-                <th style={{ padding: '6px 4px', textAlign: 'right', color: '#34D399' }}>ICM Deal</th>
+                <th style={{ padding: '6px 4px', textAlign: 'right', color: '#5CC8FB' }}>ICM Deal</th>
                 <th style={{ padding: '6px 4px', textAlign: 'right', color: '#22D3EE' }}>Chip Chop</th>
                 <th style={{ padding: '6px 4px', textAlign: 'right' }}>Even Chop</th>
               </tr>
@@ -236,7 +236,7 @@ export default function PlayerIcmCalculatorModal({ open, onClose, tournament = n
                 <tr key={i} style={{ borderBottom: '1px solid rgba(51,65,85,0.5)', color: '#F8FAFC' }}>
                   <td style={{ padding: '7px 4px', fontWeight: 700 }}>{r.name}</td>
                   <td style={{ padding: '7px 4px', textAlign: 'right', fontFamily: 'monospace' }}>{r.chip_pct.toFixed(1)}%</td>
-                  <td style={{ padding: '7px 4px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 800, color: '#34D399' }}>
+                  <td style={{ padding: '7px 4px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 800, color: '#5CC8FB' }}>
                     ${r.icm_payout.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                   <td style={{ padding: '7px 4px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#22D3EE' }}>

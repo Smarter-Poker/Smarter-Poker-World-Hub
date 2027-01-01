@@ -16,7 +16,7 @@ const COMBO_LESSONS = [
     onBoard: 'Each board card removes combos. AK with A on board = 4×3 = 12 combos (not 16).',
     why: 'Unpaired hands are 2.7x more common than pairs. This matters for range construction.',
     exercise: 'Board: A♠K♥7♦. How many combos of AK? Answer: 3×3 = 9 (one A and one K are out).' },
-  { topic: 'Set Combos on Board', icon: '◆', color: '#22c55e',
+  { topic: 'Set Combos on Board', icon: '◆', color: '#f4f8ff',
     combos: 'For any board card, there are exactly 3 combos of sets (e.g., board has 7♦ → 7♠7♥, 7♠7♣, 7♥7♣).',
     onBoard: 'Across a 3-card flop, there are 9 possible set combos (3 per card).',
     why: 'Sets are rare! Only 3 combos each. Don\'t overweight them in villain\'s range.',
@@ -74,8 +74,8 @@ export default function HandCombinatorics() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Why It Matters</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{topic.why}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Practice Exercise</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Practice Exercise</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{topic.exercise}</div>
           </div>
         </div>

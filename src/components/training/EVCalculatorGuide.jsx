@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const EV_EXAMPLES = [
-  { scenario: 'Simple Call Decision', icon: '●', color: '#22c55e',
+  { scenario: 'Simple Call Decision', icon: '●', color: '#f4f8ff',
     setup: 'Pot: $100. Villain bets $50. You need to call $50 to win $150.',
     formula: 'EV = (Win% × WinAmount) - (Lose% × LoseAmount)',
     calc: 'You estimate 40% to win. EV = (0.40 × $150) - (0.60 × $50) = $60 - $30 = +$30',
@@ -44,7 +44,7 @@ export default function EVCalculatorGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0284c7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         EV Calculator Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Calculate Expected Value For Any Decision.</p>
@@ -77,8 +77,8 @@ export default function EVCalculatorGuide() {
           <div style={{ fontSize: 12, color: '#64748b' }}>Calculation</div>
           <div style={{ fontSize: 12, color: '#3b82f6' }}>{ex.calc}</div>
         </div>
-        <div style={{ background: 'rgba(34,197,94,0.1)', borderRadius: 8, padding: 10, marginBottom: 8 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#22c55e' }}>{ex.result}</div>
+        <div style={{ background: 'rgba(244,248,255,0.1)', borderRadius: 8, padding: 10, marginBottom: 8 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#f4f8ff' }}>{ex.result}</div>
         </div>
         <div style={{ background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Lesson</div>

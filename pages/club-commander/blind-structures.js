@@ -187,7 +187,7 @@ export default function ClubCommanderBlindStructuresPage() {
         <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 22 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
             Free Cardroom &amp; Home Game Utility
           </div>
           <h1 style={{ fontSize: 'clamp(26px, 4vw, 36px)', color: '#f8fafc', margin: '0 0 10px' }}>
@@ -228,7 +228,7 @@ export default function ClubCommanderBlindStructuresPage() {
               style={{
                 minHeight: 44,
                 padding: '10px 18px',
-                background: '#34d399',
+                background: '#5cc8fb',
                 color: '#04101d',
                 border: 'none',
                 borderRadius: 0,
@@ -280,7 +280,7 @@ export default function ClubCommanderBlindStructuresPage() {
               <tbody>
                 {active.levels.map(([lvl, blinds, ante, dur], idx) => (
                   <tr key={`${lvl}-${idx}`} style={{ borderBottom: '1px solid rgba(148,184,224,0.16)' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: 800, color: lvl === 'Break' ? '#34d399' : '#f8fafc', fontSize: 14 }}>{lvl}</td>
+                    <td style={{ padding: '10px 12px', fontWeight: 800, color: lvl === 'Break' ? '#5cc8fb' : '#f8fafc', fontSize: 14 }}>{lvl}</td>
                     <td style={{ padding: '10px 12px', color: '#cbd5e1', fontSize: 14 }}>{blinds}</td>
                     <td style={{ padding: '10px 12px', color: '#cbd5e1', fontSize: 14 }}>{ante}</td>
                     <td style={{ padding: '10px 12px', color: '#38bdf8', fontWeight: 700, fontSize: 14 }}>{dur}</td>

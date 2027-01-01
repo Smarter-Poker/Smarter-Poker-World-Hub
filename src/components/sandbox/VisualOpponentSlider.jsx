@@ -200,11 +200,11 @@ export default function VisualOpponentSlider({
                   minHeight: 44,
                   padding: '6px 10px',
                   borderRadius: R.sm,
-                  border: active ? '1.5px solid #4DE0A5' : '1px solid rgba(174, 192, 208, 0.3)',
+                  border: active ? '1.5px solid #6ECFFE' : '1px solid rgba(174, 192, 208, 0.3)',
                   background: active
-                    ? 'linear-gradient(180deg, rgba(22, 126, 90, 0.48), rgba(8, 52, 38, 0.86))'
+                    ? 'linear-gradient(180deg, rgba(38, 113, 163, 0.48), rgba(22, 45, 69, 0.86))'
                     : 'rgba(13, 29, 46, 0.84)',
-                  color: active ? '#D5FFF0' : T.text,
+                  color: active ? '#E7F7FF' : T.text,
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'flex-start',
@@ -217,7 +217,7 @@ export default function VisualOpponentSlider({
                 <span style={{ fontSize: F.label, fontWeight: 800, lineHeight: 1.2 }}>
                   {group.label}
                 </span>
-                <span style={{ fontSize: F.caption, fontWeight: 600, color: active ? '#86EFAC' : T.textDim, lineHeight: 1.2 }}>
+                <span style={{ fontSize: F.caption, fontWeight: 600, color: active ? '#BAE6FD' : T.textDim, lineHeight: 1.2 }}>
                   {group.hint}
                 </span>
               </button>

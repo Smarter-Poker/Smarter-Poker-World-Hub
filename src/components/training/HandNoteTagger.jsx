@@ -17,11 +17,11 @@ import { countLabel } from '../../lib/format/countLabel.mjs';
 const TAGS = [
   { id: 'leak', label: 'Leak', color: '#ef4444', icon: '●' },
   { id: 'exploit', label: 'Exploitable', color: '#86daff', icon: '●' },
-  { id: 'standard', label: 'Standard', color: '#22c55e', icon: '●' },
+  { id: 'standard', label: 'Standard', color: '#38bdf8', icon: '●' },
   { id: 'interesting', label: 'Interesting', color: '#3b82f6', icon: '●' },
   { id: 'review', label: 'Review Later', color: '#86daff', icon: '●' },
   { id: 'bluff', label: 'Bluff Spot', color: '#86daff', icon: '◆' },
-  { id: 'value', label: 'Value Spot', color: '#14b8a6', icon: '●' },
+  { id: 'value', label: 'Value Spot', color: '#0ea5e9', icon: '●' },
   { id: 'tilt', label: 'Tilt Play', color: '#86daff', icon: '▲' },
 ];
 
@@ -162,7 +162,7 @@ export default function HandNoteTagger() {
                 </span>
                 <span style={{ color: '#64748b', fontSize: 12, flex: 1 }}>{hand.board}</span>
                 <span style={{
-                  color: hand.result.startsWith('+') ? '#22c55e' : '#ef4444',
+                  color: hand.result.startsWith('+') ? '#38bdf8' : '#ef4444',
                   fontSize: 13, fontWeight: 800,
                 }}>{hand.result}</span>
                 {hand.evLoss > 0 && (
@@ -213,7 +213,7 @@ export default function HandNoteTagger() {
                   }} />
                   <button onClick={() => saveNote(hand.id)} style={{
                     padding: '4px 8px', borderRadius: 4, border: 'none', cursor: 'pointer',
-                    background: '#22c55e', color: '#fff', fontSize: 12, fontWeight: 700,
+                    background: '#0369a1', color: '#fff', fontSize: 12, fontWeight: 700,
                   }}>Save</button>
                   <button onClick={() => setEditingNote(null)} style={{
                     padding: '4px 8px', borderRadius: 4, border: 'none', cursor: 'pointer',

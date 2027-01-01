@@ -100,7 +100,7 @@ import KeepListing from '../home-games/KeepListing';
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
-    border: '#DADDE1', blue: '#1877F2', green: '#42B72A', red: '#E4405F',
+    border: '#DADDE1', blue: '#1877F2', green: '#1D9BF0', red: '#E4405F',
 };
 
 // Push categories stored in the user_notification_preferences table.
@@ -1918,9 +1918,9 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
                                 // ── Settlement / Financial ──────────────────
                                 if (t === 'settlement' || t === 'weekly_settlement' || t === 'settlement_hold')
-                                    return { icon: <Banknote size={s} color={clr} />, bg: '#22C55E' };
+                                    return { icon: <Banknote size={s} color={clr} />, bg: '#0369A1' };
                                 if (t === 'payout' || t === 'rakeback' || t === 'refund' || t === 'bonus' || t === 'rakeback_sent' || t === 'rakeback_available')
-                                    return { icon: <Banknote size={s} color={clr} />, bg: '#22C55E' };
+                                    return { icon: <Banknote size={s} color={clr} />, bg: '#0369A1' };
 
                                 // ── Home Games ──────────────────────────────
                                 if (t === 'home_game_new' || t === 'home_game' || t === 'home_game_invite')
@@ -1928,7 +1928,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                 if (t === 'home_game_rsvp' || t === 'home_game_seat_request')
                                     return { icon: <UserCheck size={s} color={clr} />, bg: '#0096ff' };
                                 if (t === 'home_game_rsvp_confirmed' || t === 'home_game_rsvp_approved')
-                                    return { icon: <UserCheck size={s} color={clr} />, bg: '#22C55E' };
+                                    return { icon: <UserCheck size={s} color={clr} />, bg: '#0369A1' };
                                 if (t === 'home_local_demand' || t === 'home_host_invite')
                                     return { icon: <Users size={s} color={clr} />, bg: '#0096ff' };
                                 if (t === 'home_game_review_prompt' || t === 'home_group_stale_warning')
@@ -1949,10 +1949,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                     if (msg.includes('roster')) return { icon: <Users size={s} color={clr} />, bg: '#00d4ff' };
                                     if (msg.includes('rsvp') || msg.includes('late')) return { icon: <Bell size={s} color={clr} />, bg: '#ffd60a' };
                                     if (msg.includes('dm_')) return { icon: <MessageCircle size={s} color={clr} />, bg: '#1877F2' };
-                                    return { icon: <UserPlus size={s} color={clr} />, bg: '#42B72A' };
+                                    return { icon: <UserPlus size={s} color={clr} />, bg: '#0369A1' };
                                 }
                                 if (t === 'home_group_approved' || t === 'home_group_pending_request')
-                                    return { icon: <UserCheck size={s} color={clr} />, bg: '#42B72A' };
+                                    return { icon: <UserCheck size={s} color={clr} />, bg: '#0369A1' };
                                 if (t === 'home_group_banned' || t === 'home_group_hidden')
                                     return { icon: <ShieldCheck size={s} color={clr} />, bg: '#FA383E' };
 
@@ -1960,7 +1960,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                 if (t === 'friend_request')
                                     return { icon: <UserPlus size={s} color={clr} />, bg: '#1877F2' };
                                 if (t === 'friend_accepted' || t === 'friend_accept')
-                                    return { icon: <UserCheck size={s} color={clr} />, bg: '#42B72A' };
+                                    return { icon: <UserCheck size={s} color={clr} />, bg: '#0369A1' };
                                 if (t === 'new_follow' || t === 'follow' || t === 'follow_request' || t === 'page_new_follower')
                                     return { icon: <Eye size={s} color={clr} />, bg: '#0096ff' };
 
@@ -1972,7 +1972,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
                                 // ── Comments & Messages ──────────────────────
                                 if (t === 'comment' || t === 'home_post_comment' || t === 'page_comment' || t === 'post_commented' || t === 'strategy_comment')
-                                    return { icon: <MessageCircle size={s} color={clr} />, bg: '#22C55E' };
+                                    return { icon: <MessageCircle size={s} color={clr} />, bg: '#0369A1' };
                                 if (t === 'mention' || t === 'page_mention')
                                     return { icon: <AtSign size={s} color={clr} />, bg: '#00d4ff' };
                                 if (t === 'message' || t === 'messenger_message' || t === 'missed_call')
@@ -1999,8 +1999,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                     return { icon: <Zap size={s} color={clr} />, bg: '#00d4ff' };
 
                                 // ── Smart message-content fallback ──────────
-                                if (msg.includes('settlement') || msg.includes('rake')) return { icon: <Banknote size={s} color={clr} />, bg: '#22C55E' };
-                                if (msg.includes('friend')) return { icon: <UserPlus size={s} color={clr} />, bg: '#42B72A' };
+                                if (msg.includes('settlement') || msg.includes('rake')) return { icon: <Banknote size={s} color={clr} />, bg: '#0369A1' };
+                                if (msg.includes('friend')) return { icon: <UserPlus size={s} color={clr} />, bg: '#0369A1' };
                                 if (msg.includes('tournament') || msg.includes('trophy')) return { icon: <Trophy size={s} color={clr} />, bg: '#ffd60a' };
 
                                 // ── Default ─────────────────────────────────
@@ -2305,8 +2305,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                                         borderRadius: 999,
                                                         fontSize: 11,
                                                         fontWeight: 700,
-                                                        color: '#166534',
-                                                        background: 'rgba(34, 197, 94, 0.14)',
+                                                        color: '#075985',
+                                                        background: 'rgba(56, 189, 248, 0.14)',
                                                     }}
                                                 >
                                                     {`✓ ${n.data?.resolution_label || n.metadata?.resolution_label}`}

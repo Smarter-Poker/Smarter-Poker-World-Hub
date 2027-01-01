@@ -473,7 +473,7 @@ export default function StartCasinoVendorPage() {
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top right, rgba(0, 212, 255, 0.15), transparent 44%), radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.12), transparent 42%), #070b14',
+            'radial-gradient(circle at top right, rgba(0, 212, 255, 0.15), transparent 44%), radial-gradient(circle at bottom left, rgba(56, 189, 248, 0.12), transparent 42%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
@@ -553,8 +553,8 @@ export default function StartCasinoVendorPage() {
                   marginBottom: '14px',
                   padding: '14px 18px',
                   borderRadius: '14px',
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  border: '1.5px solid #10b981',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1.5px solid #38bdf8',
                   color: '#f8fafc',
                   fontSize: '14.5px',
                   fontWeight: 900,
@@ -648,13 +648,13 @@ export default function StartCasinoVendorPage() {
 
             <div
               style={{
-                background: 'rgba(16, 185, 129, 0.12)',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
                 borderRadius: '16px',
                 padding: '18px',
               }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 Dealers Needed (With Relief)
               </div>
               <div style={{ fontSize: '28px', fontWeight: 900, marginTop: '4px' }}>
@@ -764,9 +764,9 @@ export default function StartCasinoVendorPage() {
                         style={{
                           minHeight: '44px',
                           borderRadius: '10px',
-                          border: seatsPerTable === s ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
-                          background: seatsPerTable === s ? 'rgba(16, 185, 129, 0.18)' : '#070b14',
-                          color: seatsPerTable === s ? '#34d399' : '#cbd5e1',
+                          border: seatsPerTable === s ? '2px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.16)',
+                          background: seatsPerTable === s ? 'rgba(56, 189, 248, 0.18)' : '#070b14',
+                          color: seatsPerTable === s ? '#5cc8fb' : '#cbd5e1',
                           fontWeight: 800,
                           cursor: 'pointer',
                         }}
@@ -961,9 +961,9 @@ export default function StartCasinoVendorPage() {
                             minHeight: '44px',
                             padding: '0 14px',
                             borderRadius: '10px',
-                            border: '1px solid #34d399',
-                            background: 'rgba(16, 185, 129, 0.2)',
-                            color: '#34d399',
+                            border: '1px solid #5cc8fb',
+                            background: 'rgba(56, 189, 248, 0.2)',
+                            color: '#5cc8fb',
                             fontWeight: 800,
                             cursor: 'pointer',
                           }}
@@ -1070,13 +1070,13 @@ export default function StartCasinoVendorPage() {
                 <div style={{ display: 'grid', gap: '18px' }}>
                   <div
                     style={{
-                      background: 'rgba(16, 185, 129, 0.15)',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      background: 'rgba(56, 189, 248, 0.15)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       borderRadius: '14px',
                       padding: '16px',
                     }}
                   >
-                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399' }}>
+                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#5cc8fb' }}>
                       {`PARTNER FLEET CODE ACTIVE · ${tableCode}`}
                     </div>
                     <div style={{ fontSize: '17px', fontWeight: 900, margin: '4px 0 12px' }}>
@@ -1092,7 +1092,7 @@ export default function StartCasinoVendorPage() {
                           minHeight: '46px',
                           padding: '0 16px',
                           borderRadius: '10px',
-                          background: '#10b981',
+                          background: '#38bdf8',
                           color: '#070b14',
                           textDecoration: 'none',
                           fontWeight: 900,
@@ -1178,7 +1178,7 @@ export default function StartCasinoVendorPage() {
                       <div style={{ color: '#fca5a5', fontSize: '13px', fontWeight: 700 }}>{step2Error}</div>
                     )}
                     {step2Saved && (
-                      <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800 }}>
+                      <div style={{ color: '#5cc8fb', fontSize: '13px', fontWeight: 800 }}>
                         Partner Service Area Saved!
                       </div>
                     )}
@@ -1271,7 +1271,7 @@ export default function StartCasinoVendorPage() {
                       gap: '8px',
                     }}
                   >
-                    <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#34d399' }}>
+                    <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#5cc8fb' }}>
                       1-Click Opted-In Bar League Or Client Roster Importer
                     </div>
 
@@ -1279,7 +1279,7 @@ export default function StartCasinoVendorPage() {
                       <div style={{ color: '#fca5a5', fontSize: '12.5px', fontWeight: 700 }}>{rosterError}</div>
                     )}
                     {rosterResult && (
-                      <div style={{ color: '#34d399', fontSize: '12.5px', fontWeight: 800 }}>
+                      <div style={{ color: '#5cc8fb', fontSize: '12.5px', fontWeight: 800 }}>
                         {`Imported ${rosterResult.imported} Opted-In Contacts (${rosterResult.rejected} Skipped).`}
                       </div>
                     )}
@@ -1311,7 +1311,7 @@ export default function StartCasinoVendorPage() {
                         padding: '8px 10px',
                         borderRadius: '10px',
                         background: '#081121',
-                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
                         fontSize: '12.5px',
                         color: '#cbd5e1',
                         cursor: 'pointer',
@@ -1321,7 +1321,7 @@ export default function StartCasinoVendorPage() {
                         type="checkbox"
                         checked={optedInConfirmed}
                         onChange={(e) => setOptedInConfirmed(e.target.checked)}
-                        style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                        style={{ width: '18px', height: '18px', accentColor: '#38bdf8', flexShrink: 0 }}
                       />
                       <span>I Confirm Every Imported League Or Client Contact Explicitly Opted In</span>
                     </label>
@@ -1332,9 +1332,9 @@ export default function StartCasinoVendorPage() {
                       style={{
                         minHeight: '44px',
                         borderRadius: '10px',
-                        border: '1px solid rgba(16, 185, 129, 0.45)',
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        color: '#34d399',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        color: '#5cc8fb',
                         fontWeight: 900,
                         fontSize: '13.5px',
                         cursor: rosterImporting ? 'wait' : 'pointer',

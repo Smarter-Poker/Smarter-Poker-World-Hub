@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const AGGRESSION_SPOTS = [
-  { spot: 'IP as PFR on Dry Flop', aggFreq: '70-80%', color: '#22c55e', icon: '▲',
+  { spot: 'IP as PFR on Dry Flop', aggFreq: '70-80%', color: '#38bdf8', icon: '▲',
     board: 'K♠7♦2♣',
     why: 'Dry boards favor the raiser. Few draws possible. Your range has all the overpairs and big kings.',
     sizing: '33% pot - small c-bet. You want to deny equity cheaply with your entire range.',
@@ -39,7 +39,7 @@ export default function PostFlopAggression() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #0284c7, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Postflop Aggression Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Know When To Fire And When To Slow Down.</p>
@@ -72,8 +72,8 @@ export default function PostFlopAggression() {
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{spot.why}</p>
 
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Sizing</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>Sizing</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.sizing}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

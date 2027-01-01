@@ -243,7 +243,7 @@ export default function MTTDeepStackUI({
                     <div style={styles.explanationBox}>
                         <div style={{
                             ...styles.explanationTitle,
-                            color: feedbackResult === 'correct' ? '#22c55e' : '#ef4444',
+                            color: feedbackResult === 'correct' ? '#38bdf8' : '#ef4444',
                         }}>
                             {feedbackResult === 'correct'? '✓ Correct!': '✕ Incorrect'}
                         </div>
@@ -510,11 +510,11 @@ const styles = {
 
     //  CORRECT FEEDBACK - Green HUD glow
     correctButton: {
-        background: 'linear-gradient(180deg, #1a4a2a 0%, #0d3018 100%)',
-        border: '2px solid #22c55e',
-        color: '#22c55e',
-        boxShadow: '0 0 20px rgba(34, 197, 94, 0.5), inset 0 2px 4px rgba(255,255,255,0.1)',
-        textShadow: '0 0 10px rgba(34, 197, 94, 0.8)',
+        background: 'linear-gradient(180deg, #194165 0%, #0f2944 100%)',
+        border: '2px solid #38bdf8',
+        color: '#38bdf8',
+        boxShadow: '0 0 20px rgba(56, 189, 248, 0.5), inset 0 2px 4px rgba(255,255,255,0.1)',
+        textShadow: '0 0 10px rgba(56, 189, 248, 0.8)',
     },
 
     //  INCORRECT FEEDBACK - Red HUD glow

@@ -113,13 +113,13 @@ export default function AcademyDailyMissionBar({
               borderRadius: 6,
               background:
                 completedStepsCount === 3
-                  ? 'rgba(74, 222, 128, 0.14)'
+                  ? 'rgba(244, 248, 255, 0.14)'
                   : 'rgba(0, 212, 255, 0.14)',
               border:
                 completedStepsCount === 3
-                  ? '1px solid rgba(74, 222, 128, 0.4)'
+                  ? '1px solid rgba(244, 248, 255, 0.4)'
                   : '1px solid rgba(0, 212, 255, 0.36)',
-              color: completedStepsCount === 3 ? '#86EFAC' : '#BAE6FD',
+              color: completedStepsCount === 3 ? '#F4F8FF' : '#BAE6FD',
               fontSize: 12,
               fontWeight: 800,
               display: 'inline-flex',
@@ -127,7 +127,7 @@ export default function AcademyDailyMissionBar({
               gap: 5,
             }}
           >
-            {completedStepsCount === 3 && <CheckCircle2 size={12} color="#4ADE80" aria-hidden="true" />}
+            {completedStepsCount === 3 && <CheckCircle2 size={12} color="#F4F8FF" aria-hidden="true" />}
             <span>Daily Loop Progress: {completedStepsCount}/3 Complete</span>
           </span>
         </div>
@@ -168,7 +168,7 @@ export default function AcademyDailyMissionBar({
               padding: '10px 14px',
               borderRadius: 6,
               background: '#06101F',
-              border: '1px solid rgba(74, 222, 128, 0.42)',
+              border: '1px solid rgba(244, 248, 255, 0.42)',
               color: '#F8FAFC',
               textDecoration: 'none',
               display: 'flex',
@@ -182,21 +182,21 @@ export default function AcademyDailyMissionBar({
                 style={{
                   fontSize: 12,
                   fontWeight: 800,
-                  color: '#4ADE80',
+                  color: '#F4F8FF',
                   textTransform: 'uppercase',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 5,
                 }}
               >
-                <CheckCircle2 size={13} color="#4ADE80" aria-hidden="true" />
+                <CheckCircle2 size={13} color="#F4F8FF" aria-hidden="true" />
                 <span>Step 1 (2 Min) · Daily Warm-Up</span>
               </div>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: '#86EFAC', marginTop: 3 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F4F8FF', marginTop: 3 }}>
                 {reviewed ? 'Mistake Vault Warm-Up Completed' : 'Daily Hand Completed On This Device'}
               </div>
             </div>
-            <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0 }} aria-hidden="true" />
+            <CheckCircle2 size={16} color="#F4F8FF" style={{ flexShrink: 0 }} aria-hidden="true" />
           </a>
         ) : (
           <a
@@ -261,7 +261,7 @@ export default function AcademyDailyMissionBar({
             borderRadius: 6,
             background: '#06101F',
             border: step2Done
-              ? '1px solid rgba(74, 222, 128, 0.42)'
+              ? '1px solid rgba(244, 248, 255, 0.42)'
               : '1px solid rgba(0, 212, 255, 0.36)',
             color: '#F8FAFC',
             textDecoration: 'none',
@@ -276,7 +276,7 @@ export default function AcademyDailyMissionBar({
               style={{
                 fontSize: 12,
                 fontWeight: 800,
-                color: step2Done ? '#4ADE80' : '#00D4FF',
+                color: step2Done ? '#F4F8FF' : '#00D4FF',
                 textTransform: 'uppercase',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -284,7 +284,7 @@ export default function AcademyDailyMissionBar({
               }}
             >
               {step2Done ? (
-                <CheckCircle2 size={13} color="#4ADE80" aria-hidden="true" />
+                <CheckCircle2 size={13} color="#F4F8FF" aria-hidden="true" />
               ) : (
                 <BookOpen size={13} aria-hidden="true" />
               )}
@@ -296,7 +296,7 @@ export default function AcademyDailyMissionBar({
           </div>
           <ArrowRight
             size={15}
-            color={step2Done ? '#4ADE80' : '#00D4FF'}
+            color={step2Done ? '#F4F8FF' : '#00D4FF'}
             style={{ flexShrink: 0 }}
             aria-hidden="true"
           />
@@ -311,7 +311,7 @@ export default function AcademyDailyMissionBar({
             borderRadius: 6,
             background: '#06101F',
             border: step3Done
-              ? '1px solid rgba(74, 222, 128, 0.42)'
+              ? '1px solid rgba(244, 248, 255, 0.42)'
               : '1px solid rgba(56, 189, 248, 0.34)',
             color: '#F8FAFC',
             textDecoration: 'none',
@@ -326,7 +326,7 @@ export default function AcademyDailyMissionBar({
               style={{
                 fontSize: 12,
                 fontWeight: 800,
-                color: step3Done ? '#4ADE80' : '#38BDF8',
+                color: step3Done ? '#F4F8FF' : '#38BDF8',
                 textTransform: 'uppercase',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -334,7 +334,7 @@ export default function AcademyDailyMissionBar({
               }}
             >
               {step3Done ? (
-                <CheckCircle2 size={13} color="#4ADE80" aria-hidden="true" />
+                <CheckCircle2 size={13} color="#F4F8FF" aria-hidden="true" />
               ) : (
                 <Gamepad2 size={13} aria-hidden="true" />
               )}
@@ -347,7 +347,7 @@ export default function AcademyDailyMissionBar({
           </div>
           <ArrowRight
             size={15}
-            color={step3Done ? '#4ADE80' : '#38BDF8'}
+            color={step3Done ? '#F4F8FF' : '#38BDF8'}
             style={{ flexShrink: 0 }}
             aria-hidden="true"
           />

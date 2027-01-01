@@ -794,7 +794,7 @@ export default function FlashcardsPage() {
                 Export Anki Deck (TSV)
               </button>
               {ankiExportNotice && (
-                <span role="status" className={st.small} style={{ color: '#34d399' }}>
+                <span role="status" className={st.small} style={{ color: '#5cc8fb' }}>
                   {ankiExportNotice}
                 </span>
               )}

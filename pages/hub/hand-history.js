@@ -368,7 +368,7 @@ function HandHistoryPageBody() {
                 const isExpanded = expandedId === h.id;
 
                 return (
-                  <li key={h.id} className={styles.hand} style={{ '--led': heroWon ? '#4dc660' : '#f0495a' }}>
+                  <li key={h.id} className={styles.hand} style={{ '--led': heroWon ? '#5b9dff' : '#f0495a' }}>
                     <button
                       type="button"
                       className={styles.handHead}

@@ -248,7 +248,7 @@ export default function SpeedDrillGame({ level = 1, onExit, onSelectMode, onScor
     }, [gameState, handleAnswer, handleNext, startGame]);
 
     const timerPercent = (timeRemaining / currentTimeLimit) * 100;
-    const timerColor = timerPercent > 50 ? '#00ff88' : timerPercent > 25 ? '#ff8a3d' : '#ff4444';
+    const timerColor = timerPercent > 50 ? '#f4f8ff' : timerPercent > 25 ? '#ff8a3d' : '#ff4444';
 
     return (
         <GameFrame style={{ textAlign: 'center' }}>
@@ -284,7 +284,7 @@ export default function SpeedDrillGame({ level = 1, onExit, onSelectMode, onScor
                     >
                     <div style={{
                         width: 140, height: 100, background: 'linear-gradient(180deg, #0f2236, #050e18)',
-                        border: `3px solid ${gameState === 'revealed' ? (lastAnswerCorrect ? '#00ff88' : '#ff4444') : '#00D4FF'}`,
+                        border: `3px solid ${gameState === 'revealed' ? (lastAnswerCorrect ? '#f4f8ff' : '#ff4444') : '#00D4FF'}`,
                         borderRadius: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                         boxShadow: '0 10px 40px rgba(0,0,0,0.5)',
                     }}>
@@ -295,12 +295,12 @@ export default function SpeedDrillGame({ level = 1, onExit, onSelectMode, onScor
                     </div>
                     </CircularTimer>
                     {gameState === 'revealed' && (
-                        <div aria-live="assertive" style={{ marginBottom: 16, border: `2px solid ${lastAnswerCorrect ? '#00ff88' : '#ff5c74'}`, background: lastAnswerCorrect ? 'rgba(0,255,136,0.1)' : 'rgba(255,68,92,0.12)', padding: 14, borderRadius: 0 }}>
-                            <div style={{ fontSize: 24, fontWeight: 900, color: lastAnswerCorrect ? '#00ff88' : '#ff5c74', marginBottom: 10, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                        <div aria-live="assertive" style={{ marginBottom: 16, border: `2px solid ${lastAnswerCorrect ? '#f4f8ff' : '#ff5c74'}`, background: lastAnswerCorrect ? 'rgba(244,248,255,0.1)' : 'rgba(255,68,92,0.12)', padding: 14, borderRadius: 0 }}>
+                            <div style={{ fontSize: 24, fontWeight: 900, color: lastAnswerCorrect ? '#f4f8ff' : '#ff5c74', marginBottom: 10, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
                                 {lastAnswerCorrect ? 'Correct' : 'Incorrect'}
                             </div>
                             <div style={{ color: 'rgba(255,255,255,0.78)', fontSize: 13 }}>Your Answer: {String(userAnswer).toUpperCase()}</div>
-                            <div style={{ color: '#72ffd0', fontSize: 13, marginTop: 3 }}>Correct Answer: {currentHand.correctAction.toUpperCase()}</div>
+                            <div style={{ color: '#bde9ff', fontSize: 13, marginTop: 3 }}>Correct Answer: {currentHand.correctAction.toUpperCase()}</div>
                             <div style={{ color: 'rgba(255,255,255,0.52)', fontSize: 11, marginTop: 8 }}>This Result Will Stay Open Until You Click Next.</div>
                             {!lastAnswerCorrect && (
                                 <img src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gto-panels/panels/gto_${(currentHand.scenario?.position || 'utg').toLowerCase()}_${currentHand.correctAction}_${currentHand.scenario?.stackDepth || 100}bb.png`}
@@ -311,7 +311,7 @@ export default function SpeedDrillGame({ level = 1, onExit, onSelectMode, onScor
                     )}
                     <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
                         {[{ action: 'fold', bg: 'rgba(100,100,100,0.3)', border: '#666', color: '#fff', label: 'FOLD', key: '1' },
-                          { action: 'call', bg: 'rgba(16,185,129,0.3)', border: '#10B981', color: '#10B981', label: 'CALL', key: '2' },
+                          { action: 'call', bg: 'rgba(56,189,248,0.3)', border: '#38BDF8', color: '#38BDF8', label: 'CALL', key: '2' },
                           { action: 'raise', bg: 'rgba(239,68,68,0.3)', border: '#EF4444', color: '#EF4444', label: 'RAISE', key: '3' },
                           { action: 'allin', bg: 'rgba(168,85,247,0.3)', border: '#A855F7', color: '#f2f7ff', label: 'ALL-IN', key: '4' }].map(btn => {
                             const isElim = eliminatedAction === btn.action;

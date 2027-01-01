@@ -319,7 +319,7 @@ export default function VipFeatureTableRsvpPage() {
                 data-testid="vip-rsvp-status-banner"
                 className={`rounded-xl p-3.5 flex items-start gap-2.5 text-xs font-bold border ${
                   banner.kind === 'success'
-                    ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8]/50 text-[#38BDF8]'
                     : banner.kind === 'info'
                       ? 'bg-[#1054AE]/25 border-[#86DAFF]/50 text-[#D7E5F8]'
                       : 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
@@ -368,7 +368,7 @@ export default function VipFeatureTableRsvpPage() {
                       data-testid="vip-rsvp-current-status"
                       className={`px-2.5 py-1 rounded-full text-xs font-extrabold border ${
                         invitation.rsvp_status === 'confirmed'
-                          ? 'bg-[#10B981]/20 border-[#10B981]/60 text-[#10B981]'
+                          ? 'bg-[#38BDF8]/20 border-[#38BDF8]/60 text-[#38BDF8]'
                           : invitation.rsvp_status === 'declined'
                             ? 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
                             : 'bg-[#040D18] border-[#86DAFF]/50 text-[#86DAFF]'
@@ -395,7 +395,7 @@ export default function VipFeatureTableRsvpPage() {
 
                   <div className="rounded-xl bg-[#0A192F] border border-[#2A4560] p-3">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-[#9FB3C8]">Minimum Buy-In</p>
-                    <p className="text-base font-extrabold text-[#10B981] mt-0.5 flex items-center gap-1">
+                    <p className="text-base font-extrabold text-[#38BDF8] mt-0.5 flex items-center gap-1">
                       <DollarSign className="w-4 h-4" aria-hidden="true" />
                       <span>{invitation.min_buyin_usd > 0 ? invitation.min_buyin_usd.toLocaleString('en-US') : 'Room Standard'}</span>
                     </p>
@@ -415,7 +415,7 @@ export default function VipFeatureTableRsvpPage() {
                   <div className="rounded-xl bg-[#0A192F] border border-[#2A4560] p-3">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-[#9FB3C8]">RFID Stream Security</p>
                     <p className="text-sm font-bold text-[#D7E5F8] mt-0.5 flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0" aria-hidden="true" />
+                      <ShieldCheck className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                       <span>{`${invitation.stream_delay_minutes} Min Hole-Card Delay`}</span>
                     </p>
                   </div>

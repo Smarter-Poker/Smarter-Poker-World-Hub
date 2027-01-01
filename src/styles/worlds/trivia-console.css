@@ -11,8 +11,8 @@
     --tc-ink-silver: #bdd0e2;
     --tc-ink-white: #f2f7ff;
     --tc-ink-blue: #86daff;
-    --tc-ink-green: #4ade80;
-    --tc-glow-green: #22c55e;
+    --tc-ink-green: #5b9dff;
+    --tc-glow-green: #5b9dff;
     --tc-ink-red: #ff5b6e;
     --tc-accent-red: #ef4444;
     --tc-ink-muted: #9ab0c7;
@@ -718,8 +718,8 @@ html[data-trivia-four-color-deck='false'] .trivia-card-pill--clubs {
 }
 
 .trivia-q-progress__seg--correct {
-    border-color: #4ade80;
-    background: #22c55e;
+    border-color: #5b9dff;
+    background: #5b9dff;
 }
 
 .trivia-q-progress__seg--wrong {
@@ -754,17 +754,17 @@ html[data-trivia-four-color-deck='false'] .trivia-card-pill--clubs {
 }
 
 .trivia-q-progress__streak--hot {
-    border: 1px solid #4ade80;
+    border: 1px solid #5b9dff;
     background: #0a1829;
-    color: #4ade80;
-    box-shadow: 0 0 10px rgb(74 222 128 / 45%);
+    color: #5b9dff;
+    box-shadow: 0 0 10px rgb(91 157 255 / 45%);
 }
 
 .trivia-q-progress__streak--fire {
     border: 1px solid #9ee3ff;
     background: #0c4ea9;
     color: #f2f7ff;
-    box-shadow: 0 0 12px rgb(134 218 255 / 55%), 0 0 6px rgb(74 222 128 / 45%);
+    box-shadow: 0 0 12px rgb(134 218 255 / 55%), 0 0 6px rgb(91 157 255 / 45%);
 }
 
 .trivia-q-progress[data-streak-tier="warm"] .trivia-q-progress__seg--current,
@@ -774,14 +774,14 @@ html[data-trivia-four-color-deck='false'] .trivia-card-pill--clubs {
 
 .trivia-q-progress[data-streak-tier="hot"] .trivia-q-progress__seg--current,
 .trivia-q-progress[data-streak-tier="hot"] .trivia-q-progress__seg--correct {
-    border-color: #4ade80;
-    box-shadow: 0 0 10px rgb(74 222 128 / 65%);
+    border-color: #5b9dff;
+    box-shadow: 0 0 10px rgb(91 157 255 / 65%);
 }
 
 .trivia-q-progress[data-streak-tier="fire"] .trivia-q-progress__seg--current,
 .trivia-q-progress[data-streak-tier="fire"] .trivia-q-progress__seg--correct {
     border-color: #9ee3ff;
-    box-shadow: 0 0 12px rgb(134 218 255 / 75%), 0 0 6px rgb(74 222 128 / 65%);
+    box-shadow: 0 0 12px rgb(134 218 255 / 75%), 0 0 6px rgb(91 157 255 / 65%);
 }
 
 /* ── Millionaire "Final Answer" Tension Lock-In & Urgent Clock Pulse ────── */
@@ -940,7 +940,7 @@ html[data-trivia-high-contrast='true'] :is(
     .strategy-trivia .option.correct,
     .study-drill__option--correct
 ) {
-    border-color: #4ade80;
+    border-color: #5b9dff;
     background: #040d18;
     color: #ffffff;
 }

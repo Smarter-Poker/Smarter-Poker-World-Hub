@@ -135,7 +135,7 @@ export default function EmbedTriviaQuizWidget({ topic }) {
                             background: '#0a1829',
                             fontSize: '12.5px',
                             fontWeight: 700,
-                            color: allAnswered ? '#4ade80' : '#86daff',
+                            color: allAnswered ? '#5b9dff' : '#86daff',
                         }}
                     >
                         {answeredCount}/{total} Answered ({correctCount} Right)
@@ -161,7 +161,7 @@ export default function EmbedTriviaQuizWidget({ topic }) {
                         style={{
                             width: `${Math.round((answeredCount / Math.max(1, total)) * 100)}%`,
                             height: '100%',
-                            background: allAnswered ? '#4ade80' : '#1981ec',
+                            background: allAnswered ? '#5b9dff' : '#1981ec',
                             borderRadius: '999px',
                         }}
                     />
@@ -196,8 +196,8 @@ export default function EmbedTriviaQuizWidget({ topic }) {
                                 let marker = '';
                                 if (isAnswered) {
                                     if (isCorrect) {
-                                        borderColor = '#4ade80';
-                                        bg = 'rgba(74, 222, 128, 0.14)';
+                                        borderColor = '#5b9dff';
+                                        bg = 'rgba(91, 157, 255, 0.14)';
                                         marker = ' [Correct]';
                                     } else if (isPicked) {
                                         borderColor = '#ff5b6e';
@@ -228,7 +228,7 @@ export default function EmbedTriviaQuizWidget({ topic }) {
                                         <strong style={{ color: '#86daff' }}>{String.fromCharCode(65 + optIdx)}.</strong>{' '}
                                         <TriviaCardText text={opt} cardStyle="pill" />
                                         {marker ? (
-                                            <span style={{ fontWeight: 700, marginLeft: '6px', color: isCorrect ? '#4ade80' : '#ff5b6e' }}>
+                                            <span style={{ fontWeight: 700, marginLeft: '6px', color: isCorrect ? '#5b9dff' : '#ff5b6e' }}>
                                                 {marker}
                                             </span>
                                         ) : null}
@@ -244,7 +244,7 @@ export default function EmbedTriviaQuizWidget({ topic }) {
                                     style={{
                                         margin: 0,
                                         fontSize: '0.88rem',
-                                        color: selected === activeQuestion.correctIndex ? '#4ade80' : '#ff5b6e',
+                                        color: selected === activeQuestion.correctIndex ? '#5b9dff' : '#ff5b6e',
                                         lineHeight: 1.5,
                                     }}
                                 >
@@ -284,7 +284,7 @@ export default function EmbedTriviaQuizWidget({ topic }) {
                                         border: isCurrent
                                             ? '1px solid #86daff'
                                             : done
-                                                ? `1px solid ${right ? '#4ade80' : '#ff5b6e'}`
+                                                ? `1px solid ${right ? '#5b9dff' : '#ff5b6e'}`
                                                 : '1px solid #445e77',
                                         background: isCurrent ? '#0c4ea9' : '#0a1829',
                                         color: '#f2f7ff',
@@ -352,8 +352,8 @@ export default function EmbedTriviaQuizWidget({ topic }) {
                         style={{
                             padding: '10px 12px',
                             borderRadius: '10px',
-                            border: '1px solid #4ade80',
-                            background: 'rgba(74, 222, 128, 0.12)',
+                            border: '1px solid #5b9dff',
+                            background: 'rgba(91, 157, 255, 0.12)',
                             color: '#f2f7ff',
                             fontSize: '13px',
                             fontWeight: 700,

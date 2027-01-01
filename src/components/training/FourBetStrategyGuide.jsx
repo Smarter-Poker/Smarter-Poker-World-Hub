@@ -33,7 +33,7 @@ const SCENARIOS = [
     note: 'OOP 4-bets need to be tighter. Fewer bluffs because you cant realize equity well.',
   },
   {
-    title: 'CO 4-Bet vs BTN 3-Bet', color: '#10b981',
+    title: 'CO 4-Bet vs BTN 3-Bet', color: '#38bdf8',
     sizing: '2.2-2.5x the 3-bet',
     valueRange: 'AA, KK, QQ, AKs, AKo',
     bluffRange: 'A5s, A4s, A3s, A2s, K9s',
@@ -72,9 +72,9 @@ function FourBetStrategyGuide() {
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Sizing</div>
             <div style={{ fontSize: 16, fontWeight: 900, color: s.color }}>{s.sizing}</div>
           </div>
-          <div style={{ padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, textAlign: 'center' }}>
+          <div style={{ padding: 10, background: 'rgba(56,189,248,0.06)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Value</div>
-            <div style={{ fontSize: 16, fontWeight: 900, color: '#10b981' }}>{s.valuePct}%</div>
+            <div style={{ fontSize: 16, fontWeight: 900, color: '#38bdf8' }}>{s.valuePct}%</div>
           </div>
           <div style={{ padding: 10, background: 'rgba(239,68,68,0.06)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Bluffs</div>
@@ -84,8 +84,8 @@ function FourBetStrategyGuide() {
 
         {/* Range display */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
-          <div style={{ padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, borderLeft: '3px solid #10b981' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 4 }}>Value 4-Bet</div>
+          <div style={{ padding: 10, background: 'rgba(56,189,248,0.06)', borderRadius: 8, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>Value 4-Bet</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>{s.valueRange}</div>
           </div>
           <div style={{ padding: 10, background: 'rgba(239,68,68,0.06)', borderRadius: 8, borderLeft: '3px solid #ef4444' }}>

@@ -58,7 +58,7 @@ import React from 'react';
 const ACTION_THEMES = {
   fold:    { fill: '#1f2937', border: '#374151', text: 'var(--sp-fg-muted)', label: 'Fold' },
   check:   { fill: '#0f3a52', border: 'var(--sp-accent-cyan)', text: 'var(--sp-accent-cyan)', label: 'Check' },
-  call:    { fill: '#063d33', border: 'var(--sp-accent-emerald)', text: 'var(--sp-accent-green)', label: 'Call' },
+  call:    { fill: '#0c4a6e', border: 'var(--sp-accent-emerald)', text: 'var(--sp-accent-green)', label: 'Call' },
   bet:     { fill: '#3b2d00', border: 'var(--sp-accent-amber)', text: 'var(--sp-accent-amber)', label: 'Bet' },
   raise:   { fill: '#4a1010', border: 'var(--sp-accent-red)', text: 'var(--sp-accent-red)', label: 'Raise' },
   allin:   { fill: '#3b0a3b', border: 'var(--sp-accent-purple)', text: 'var(--sp-accent-purple)', label: 'All-in' },

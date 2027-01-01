@@ -324,10 +324,10 @@ export function aggregateByHandClass(gridData, actions, board) {
 export function buildClassificationData(gridData, board) {
     if (!gridData || typeof gridData !== 'object') return null;
     const COLORS = {
-        monster: '#22c55e', two_pair_plus: '#4ade80', overpair: '#84cc16',
+        monster: '#f4f8ff', two_pair_plus: '#7dd3fc', overpair: '#8fa6be',
         top_pair: '#eab308', middle_pair: '#f59e0b', weak_pair: '#f97316',
         oesd: '#38bdf8', gutshot: '#0ea5e9', overcards: '#a78bfa', air: '#64748b',
-        premium: '#22c55e', pairs: '#84cc16', broadway_suited: '#eab308',
+        premium: '#f4f8ff', pairs: '#8fa6be', broadway_suited: '#eab308',
         broadway_offsuit: '#f59e0b', suited_connectors: '#38bdf8',
         suited_other: '#a78bfa', offsuit_other: '#64748b',
     };

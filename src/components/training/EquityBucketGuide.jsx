@@ -22,7 +22,7 @@ const BUCKETS = [
     hands: 'Top pair good kicker, overpairs, strong draws',
     action: 'Bet for value and protection. Build the pot.',
     strategy: 'Bet every street for value. Size to get called by worse. Protect against draws.' },
-  { name: 'Nutted', range: '75-100%', color: '#22c55e', icon: '★', width: 25,
+  { name: 'Nutted', range: '75-100%', color: '#38bdf8', icon: '★', width: 25,
     hands: 'Sets, straights, flushes, full houses, quads',
     action: 'Maximize value. Bet big, raise, slow play if beneficial.',
     strategy: 'Extract every chip. Size for max value. Consider slow playing only on static boards.' },
@@ -34,7 +34,7 @@ export default function EquityBucketGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Equity Bucket Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Categorize Your Hand Equity To Simplify Decisions Instantly.</p>

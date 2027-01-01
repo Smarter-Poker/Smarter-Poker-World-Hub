@@ -324,7 +324,7 @@ export async function sendCardroomConfirmationEmail(
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#0b1520;border:1px solid #1b2c3d;border-radius:14px;overflow:hidden;">
     <tr>
       <td style="padding:28px 28px 20px 28px;background:#102131;border-bottom:1px solid #1b2c3d;">
-        <div style="font-size:11px;font-weight:900;letter-spacing:1.6px;text-transform:uppercase;color:#4fc1b3;margin-bottom:8px;">Official Cardroom Print Program</div>
+        <div style="font-size:11px;font-weight:900;letter-spacing:1.6px;text-transform:uppercase;color:#62b6e4;margin-bottom:8px;">Official Cardroom Print Program</div>
         <h1 style="margin:0;font-size:22px;line-height:1.25;color:#ffffff;font-family:Georgia,'Times New Roman',serif;">${escapeHtml(cleanRoom)} Print Bundle ${deduplicated ? 'Updated' : 'Recorded'}</h1>
       </td>
     </tr>
@@ -334,7 +334,7 @@ export async function sendCardroomConfirmationEmail(
         <p style="margin:0 0 18px 0;font-size:15px;line-height:1.6;color:#9fb3c8;">Our Oak Lawn distribution desk has recorded your request for <strong style="color:#ffffff;">${copies} monthly print copies</strong> of Smarter.Poker Magazine (${escapeHtml(cleanStreet)}, ${escapeHtml(cleanCity)}, ${escapeHtml(cleanState)} ${escapeHtml(cleanZip)}).</p>
         <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#9fb3c8;">While your shipment is queued for the first-of-month press run, you can print your complimentary 300-DPI Cardroom QR Table-Tent Kit right now for your brush stand and waiting-list podium:</p>
         <div style="margin:0 0 22px 0;">
-          <a href="${escapeHtml(tableTentUrl)}" style="display:inline-block;background:#4fc1b3;color:#05070a;font-size:14px;font-weight:900;text-decoration:none;padding:13px 22px;border-radius:10px;">Print Your Complimentary QR Table-Tent Kit &rarr;</a>
+          <a href="${escapeHtml(tableTentUrl)}" style="display:inline-block;background:#62b6e4;color:#05070a;font-size:14px;font-weight:900;text-decoration:none;padding:13px 22px;border-radius:10px;">Print Your Complimentary QR Table-Tent Kit &rarr;</a>
         </div>
         <p style="margin:0;font-size:13.5px;line-height:1.55;color:#9fb3c8;">Browse the latest 48-page digital issue anytime at <a href="${escapeHtml(newsstandUrl)}" style="color:#60a5fa;text-decoration:none;font-weight:700;">${escapeHtml(newsstandUrl)}</a>.</p>
       </td>

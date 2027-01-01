@@ -456,9 +456,9 @@ const styles = {
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    border: '1px solid #10b981',
-    color: '#10b981',
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
@@ -518,7 +518,7 @@ const styles = {
     textDecoration: 'none',
   },
   crossBtnEmerald: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#38bdf8',
     color: '#071321',
     fontWeight: 700,
     fontSize: '13px',
@@ -611,7 +611,7 @@ const styles = {
   },
   asOfText: {
     fontSize: '12.5px',
-    color: '#10b981',
+    color: '#38bdf8',
     fontWeight: 700,
   },
   table: {
@@ -653,7 +653,7 @@ const styles = {
   },
   tdEqB: {
     padding: '12px',
-    color: '#10b981',
+    color: '#38bdf8',
     fontWeight: 700,
   },
   tdTie: {
@@ -668,7 +668,7 @@ const styles = {
     padding: '12px',
   },
   calcLink: {
-    color: '#10b981',
+    color: '#38bdf8',
     textDecoration: 'none',
     fontWeight: 700,
     fontSize: '12.5px',
@@ -732,7 +732,7 @@ const styles = {
     color: '#38bdf8',
   },
   eqLabelEmerald: {
-    color: '#10b981',
+    color: '#38bdf8',
   },
   equityBarTrack: {
     display: 'flex',
@@ -748,7 +748,7 @@ const styles = {
     height: '100%',
   },
   equityBarFillB: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#38bdf8',
     height: '100%',
   },
   cardSummary: {
@@ -771,7 +771,7 @@ const styles = {
     textDecoration: 'none',
   },
   oddsToolLink: {
-    color: '#10b981',
+    color: '#38bdf8',
     fontSize: '12.5px',
     fontWeight: 700,
     textDecoration: 'none',

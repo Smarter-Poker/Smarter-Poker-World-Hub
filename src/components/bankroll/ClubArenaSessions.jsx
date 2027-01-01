@@ -179,7 +179,7 @@ function SessionRow({ session, onLog, busy }) {
         <div style={styles.amounts}>
           <span>In {formatChipCents(session.inCents)}</span>
           <span>Out {formatChipCents(session.outCents)}</span>
-          <strong style={{ color: net > 0 ? '#4ade80' : net < 0 ? '#f87171' : '#cbd5e1' }}>{formatChipCents(net, { signed: true })}</strong>
+          <strong style={{ color: net > 0 ? '#7dd3fc' : net < 0 ? '#f87171' : '#cbd5e1' }}>{formatChipCents(net, { signed: true })}</strong>
         </div>
       </div>
       <div style={styles.rowAction}>
@@ -294,7 +294,7 @@ const styles = {
   amounts: { display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12, color: '#cbd5e1' },
   rowAction: { flex: 'none' },
   logButton: { minWidth: 64, minHeight: 44 },
-  logged: { fontSize: 12, fontWeight: 700, color: '#4ade80' },
+  logged: { fontSize: 12, fontWeight: 700, color: '#7dd3fc' },
   notes: { margin: 0, paddingLeft: 18, fontSize: 12, lineHeight: 1.5, color: '#94a3b8' },
   prompt: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 12, flexWrap: 'wrap' },
   promptText: { fontSize: 14, fontWeight: 600, color: '#f1f5f9', flex: '1 1 200px' },

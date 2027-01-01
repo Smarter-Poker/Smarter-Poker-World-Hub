@@ -44,7 +44,7 @@
 .reached { color: var(--sd-green); font-weight: 800; }
 .bar { height: 10px; border-radius: 5px; overflow: hidden; background: #071420; border: 1px solid var(--sd-line); }
 .barFill { height: 100%; border-radius: 4px; background: linear-gradient(180deg, #bfe6ff, #3aa7f2); }
-.barFill[data-reached='true'] { background: linear-gradient(180deg, #8fe59c, #37a84a); }
+.barFill[data-reached='true'] { background: linear-gradient(180deg, #8bd9ff, #0699d9); }
 .notice { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 15px; line-height: 1.4; color: var(--sd-text); background: rgba(8, 13, 20, 0.85); border: 1px solid rgba(126, 200, 255, 0.4); }
 .notice[data-tone='error'] { border-color: var(--sd-error-red, #ff5b6e); }
 .leaveRow { display: grid; gap: 8px; }

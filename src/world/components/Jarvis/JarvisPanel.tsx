@@ -299,7 +299,7 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                             }}>
                                 Poker Strategy Expert
                                 {cacheStats.total > 0 && (
-                                    <span style={{ marginLeft: '8px', color: 'rgba(100, 255, 100, 0.8)' }}>
+                                    <span style={{ marginLeft: '8px', color: 'rgba(171, 227, 254, 0.8)' }}>
                                         ⚡ {cacheStats.hits}/{cacheStats.total} Cached
                                     </span>
                                 )}
@@ -409,8 +409,8 @@ export function JarvisPanel({ isOpen, onClose }: JarvisPanelProps) {
                                         position: 'absolute',
                                         top: '-8px',
                                         right: '8px',
-                                        background: 'rgba(100, 255, 100, 0.2)',
-                                        color: 'rgba(100, 255, 100, 0.9)',
+                                        background: 'rgba(171, 227, 254, 0.2)',
+                                        color: 'rgba(171, 227, 254, 0.9)',
                                         fontSize: '9px',
                                         padding: '2px 6px',
                                         borderRadius: '4px',

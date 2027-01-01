@@ -302,7 +302,7 @@ export default async function handler(req) {
                       display: 'flex',
                       fontSize: 20,
                       fontWeight: 800,
-                      color: '#4ADE80',
+                      color: '#7DD3FC',
                     }}
                   >
                     ${guaranteeNum.toLocaleString('en-US')}

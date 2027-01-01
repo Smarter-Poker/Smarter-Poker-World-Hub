@@ -19,7 +19,7 @@ import React, { useState, useEffect, useRef } from 'react';
 
 const GRADE_COLORS = {
     S: '#86daff',
-    A: '#22C55E',
+    A: '#38BDF8',
     B: '#3B82F6',
     C: '#bdd0e2',
     D: '#EF4444',

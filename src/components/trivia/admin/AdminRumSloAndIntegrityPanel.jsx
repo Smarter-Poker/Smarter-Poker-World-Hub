@@ -53,9 +53,9 @@ function BudgetPill({ ok, label }) {
                 alignItems: 'center',
                 padding: '2px 8px',
                 borderRadius: '999px',
-                border: `1px solid ${ok ? '#4ade80' : '#ff5b6e'}`,
-                background: ok ? 'rgba(74, 222, 128, 0.14)' : 'rgba(255, 91, 110, 0.14)',
-                color: ok ? '#4ade80' : '#ff5b6e',
+                border: `1px solid ${ok ? '#5b9dff' : '#ff5b6e'}`,
+                background: ok ? 'rgba(91, 157, 255, 0.14)' : 'rgba(255, 91, 110, 0.14)',
+                color: ok ? '#5b9dff' : '#ff5b6e',
                 fontSize: '11.5px',
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
@@ -386,11 +386,11 @@ export default function AdminRumSloAndIntegrityPanel({ fetchWithAuth = null }) {
                     style={{
                         padding: '12px 14px',
                         borderRadius: '8px',
-                        border: `1px solid ${actionFeedback.kind === 'success' ? '#4ade80' : (actionFeedback.kind === 'mfa' ? '#86daff' : '#ff5b6e')}`,
+                        border: `1px solid ${actionFeedback.kind === 'success' ? '#5b9dff' : (actionFeedback.kind === 'mfa' ? '#86daff' : '#ff5b6e')}`,
                         background: actionFeedback.kind === 'success'
-                            ? 'rgba(74, 222, 128, 0.14)'
+                            ? 'rgba(91, 157, 255, 0.14)'
                             : (actionFeedback.kind === 'mfa' ? 'rgba(12, 85, 192, 0.24)' : 'rgba(239, 68, 68, 0.14)'),
-                        color: actionFeedback.kind === 'success' ? '#bbf7d0' : (actionFeedback.kind === 'mfa' ? '#f2f7ff' : '#fecaca'),
+                        color: actionFeedback.kind === 'success' ? '#c7dcff' : (actionFeedback.kind === 'mfa' ? '#f2f7ff' : '#fecaca'),
                         display: 'flex',
                         flexWrap: 'wrap',
                         alignItems: 'center',
@@ -530,7 +530,7 @@ export default function AdminRumSloAndIntegrityPanel({ fetchWithAuth = null }) {
                                             <td style={{ ...tdStyle, textAlign: 'right', color: '#bdd0e2' }}>
                                                 {p95Api !== null ? `${Math.round(p95Api)}ms` : '-'}
                                             </td>
-                                            <td style={{ ...tdStyle, textAlign: 'right', color: apiErrors > 0 ? '#ff5b6e' : '#4ade80' }}>
+                                            <td style={{ ...tdStyle, textAlign: 'right', color: apiErrors > 0 ? '#ff5b6e' : '#5b9dff' }}>
                                                 {apiErrors.toLocaleString()}
                                             </td>
                                             <td style={tdStyle}>
@@ -648,9 +648,9 @@ export default function AdminRumSloAndIntegrityPanel({ fetchWithAuth = null }) {
                                                             minHeight: '44px',
                                                             padding: '6px 10px',
                                                             borderRadius: '6px',
-                                                            border: '1px solid #4ade80',
-                                                            background: 'rgba(74, 222, 128, 0.14)',
-                                                            color: '#bbf7d0',
+                                                            border: '1px solid #5b9dff',
+                                                            background: 'rgba(91, 157, 255, 0.14)',
+                                                            color: '#c7dcff',
                                                             fontSize: '12px',
                                                             fontWeight: 700,
                                                             cursor: 'pointer',

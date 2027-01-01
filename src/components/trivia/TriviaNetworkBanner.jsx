@@ -111,10 +111,10 @@ export default function TriviaNetworkBanner({
                 : 'Connection Restored';
 
     const borderColor = tone === 'restored'
-        ? 'rgba(53, 217, 90, 0.45)'
+        ? 'rgba(244, 248, 255, 0.45)'
         : 'rgba(69, 173, 255, 0.45)';
     const dotColor = tone === 'restored'
-        ? '#35D95A'
+        ? '#F4F8FF'
         : tone === 'offline'
             ? '#F02849'
             : '#45ADFF';

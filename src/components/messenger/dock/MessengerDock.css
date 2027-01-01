@@ -1019,7 +1019,7 @@
   white-space: nowrap;
   border: 1px solid currentColor;
 }
-.dock-invoice-pill-paid { color: #31a24c; background: rgba(49, 162, 76, 0.12); }
+.dock-invoice-pill-paid { color: #1d9bf0; background: rgba(29, 155, 240, 0.12); }
 .dock-invoice-pill-warning { color: #0866ff; background: rgba(8, 102, 255, 0.12); }
 .dock-invoice-pill-danger { color: #e41e3f; background: rgba(228, 30, 63, 0.12); }
 .dock-invoice-pill-muted { color: #8a8d91; background: rgba(138, 141, 145, 0.12); }
@@ -1178,8 +1178,8 @@
   color: #e41e3f;
 }
 .dock-message-bubble .dock-official-btn-resolve {
-  border-color: rgba(16, 185, 129, 0.45);
-  color: #059669;
+  border-color: rgba(244, 248, 255, 0.45);
+  color: #0284c7;
 }
 .dock-official-screenshot {
   margin-top: 4px;
@@ -1254,8 +1254,8 @@
   color: #0866ff;
 }
 .dock-official-pill-resolved {
-  background: rgba(16, 185, 129, 0.16);
-  color: #10b981;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
 }
 .dock-preview-pill-info {
   background: rgba(0, 132, 255, 0.15);
@@ -1398,8 +1398,8 @@
     color: #b0b3b8;
   }
   .dock-message-bubble .dock-official-btn-resolve {
-    border-color: rgba(52, 211, 153, 0.45);
-    color: #6ee7b7;
+    border-color: rgba(92, 200, 251, 0.45);
+    color: #a5dcfb;
   }
   .dock-official-storm {
     border-top-color: #3e4042;

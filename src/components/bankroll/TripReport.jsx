@@ -23,7 +23,7 @@ const CATEGORY_LABELS = {
 };
 
 const orDash = (value, displayEUR) => (value == null ? '-' : formatCurrency(value, displayEUR));
-const signColor = (value) => (value == null ? '#fff' : value >= 0 ? '#10b981' : '#ef4444');
+const signColor = (value) => (value == null ? '#fff' : value >= 0 ? '#38bdf8' : '#ef4444');
 
 function TripReport({ report, onBack, onReopen, kind = 'trip', displayEUR = false }) {
     // Memoised: subscribe so the one switch from the dated rate to today's ECB
@@ -54,14 +54,14 @@ function TripReport({ report, onBack, onReopen, kind = 'trip', displayEUR = fals
 
             {/* Summary Stats Grid */}
             <div style={styles.statsGrid}>
-                <StatBox label="Total P/L" value={formatCurrency(stats.totalNet, displayEUR)} color={stats.totalNet >= 0 ? '#10b981' : '#ef4444'} large />
+                <StatBox label="Total P/L" value={formatCurrency(stats.totalNet, displayEUR)} color={stats.totalNet >= 0 ? '#38bdf8' : '#ef4444'} large />
                 <StatBox label="Gaming Net" value={formatCurrency(stats.totalGrossNet, displayEUR)} color={signColor(stats.totalGrossNet)} />
                 <StatBox label="Expenses" value={formatCurrency(stats.totalExpenses, displayEUR)} color="#ef4444" />
                 <StatBox label="Sessions" value={stats.sessionCount} />
-                <StatBox label="Win Rate" value={`${stats.winRate}%`} color={stats.winRate >= 50 ? '#10b981' : '#ef4444'} />
+                <StatBox label="Win Rate" value={`${stats.winRate}%`} color={stats.winRate >= 50 ? '#38bdf8' : '#ef4444'} />
                 <StatBox label="Duration" value={`${stats.durationDays} ${stats.durationDays === 1 ? 'Day' : 'Days'}`} />
-                <StatBox label="Avg/Day" value={formatCurrency(stats.avgPerDay, displayEUR)} color={stats.avgPerDay >= 0 ? '#10b981' : '#ef4444'} />
-                <StatBox label="Avg/Session" value={formatCurrency(stats.avgPerSession, displayEUR)} color={stats.avgPerSession >= 0 ? '#10b981' : '#ef4444'} />
+                <StatBox label="Avg/Day" value={formatCurrency(stats.avgPerDay, displayEUR)} color={stats.avgPerDay >= 0 ? '#38bdf8' : '#ef4444'} />
+                <StatBox label="Avg/Session" value={formatCurrency(stats.avgPerSession, displayEUR)} color={stats.avgPerSession >= 0 ? '#38bdf8' : '#ef4444'} />
                 <StatBox label="Best Session" value={orDash(stats.biggestWin, displayEUR)} color={signColor(stats.biggestWin)} />
                 <StatBox label="Worst Session" value={orDash(stats.biggestLoss, displayEUR)} color={signColor(stats.biggestLoss)} />
             </div>
@@ -78,7 +78,7 @@ function TripReport({ report, onBack, onReopen, kind = 'trip', displayEUR = fals
                                 <div style={styles.catName}>{CATEGORY_LABELS[cat] || cat}</div>
                                 <div style={{
                                     ...styles.catNet,
-                                    color: data.net >= 0 ? '#10b981' : '#ef4444',
+                                    color: data.net >= 0 ? '#38bdf8' : '#ef4444',
                                 }}>
                                     {formatCurrency(data.net, displayEUR)}
                                 </div>
@@ -103,7 +103,7 @@ function TripReport({ report, onBack, onReopen, kind = 'trip', displayEUR = fals
                                     <span style={styles.dailyDate}>{parseLedgerDay(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
                                     <span style={{
                                         ...styles.dailyNet,
-                                        color: net >= 0 ? '#10b981' : '#ef4444',
+                                        color: net >= 0 ? '#38bdf8' : '#ef4444',
                                     }}>
                                         {formatCurrencyWithSign(net, displayEUR)}
                                     </span>
@@ -133,7 +133,7 @@ function TripReport({ report, onBack, onReopen, kind = 'trip', displayEUR = fals
                                 </div>
                                 <span style={{
                                     ...styles.entryNet,
-                                    color: tripContribution(entry) >= 0 ? '#10b981' : '#ef4444',
+                                    color: tripContribution(entry) >= 0 ? '#38bdf8' : '#ef4444',
                                 }}>
                                     {formatCurrency(tripContribution(entry), displayEUR)}
                                 </span>

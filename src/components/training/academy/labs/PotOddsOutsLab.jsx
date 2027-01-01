@@ -1101,7 +1101,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
           gap: 18px;
           padding: 16px 12px;
           border-radius: 8px;
-          background: radial-gradient(circle at top, rgba(16, 185, 129, 0.12), rgba(10, 10, 10, 0.85));
+          background: radial-gradient(circle at top, rgba(56, 189, 248, 0.12), rgba(10, 10, 10, 0.85));
           border: 1px solid var(--sp-border-strong, #283654);
           margin-bottom: 16px;
         }
@@ -1213,12 +1213,12 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 fontSize: 'var(--academy-detail, 1rem)',
                 fontWeight: 700,
                 background: completionFired
-                  ? 'rgba(74, 222, 128, 0.14)'
+                  ? 'rgba(244, 248, 255, 0.14)'
                   : 'var(--sp-surface-2, #0f172a)',
                 border: `1px solid ${
-                  completionFired ? 'rgba(74, 222, 128, 0.45)' : 'var(--sp-border, #1e293b)'
+                  completionFired ? 'rgba(244, 248, 255, 0.45)' : 'var(--sp-border, #1e293b)'
                 }`,
-                color: completionFired ? '#4ADE80' : '#cbd5e1',
+                color: completionFired ? '#F4F8FF' : '#cbd5e1',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
@@ -1329,8 +1329,8 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     fontWeight: 700,
                     padding: '4px 9px',
                     borderRadius: 6,
-                    background: 'rgba(74, 222, 128, 0.12)',
-                    color: '#86EFAC',
+                    background: 'rgba(244, 248, 255, 0.12)',
+                    color: '#BAE6FD',
                   }}
                 >
                   {icmCorrect}/{icmAnswered} ({icmAnswered > 0 ? Math.round((icmCorrect / icmAnswered) * 100) : 0}%)
@@ -1436,15 +1436,15 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     borderRadius: 8,
                     borderColor:
                       icmChoice !== null && icmSpot.correct === 'push'
-                        ? '#4ADE80'
+                        ? '#F4F8FF'
                         : icmChoice === 'push' && icmSpot.correct !== 'push'
                         ? '#F87171'
-                        : 'rgba(74, 222, 128, 0.4)',
+                        : 'rgba(244, 248, 255, 0.4)',
                     background:
                       icmChoice !== null && icmSpot.correct === 'push'
-                        ? 'rgba(74, 222, 128, 0.2)'
-                        : 'rgba(74, 222, 128, 0.08)',
-                    color: '#4ADE80',
+                        ? 'rgba(244, 248, 255, 0.2)'
+                        : 'rgba(244, 248, 255, 0.08)',
+                    color: '#F4F8FF',
                   }}
                 >
                   <TrendingUp size={18} />
@@ -1461,13 +1461,13 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     borderRadius: 8,
                     borderColor:
                       icmChoice !== null && icmSpot.correct === 'fold'
-                        ? '#4ADE80'
+                        ? '#F4F8FF'
                         : icmChoice === 'fold' && icmSpot.correct !== 'fold'
                         ? '#F87171'
                         : 'rgba(248, 113, 113, 0.4)',
                     background:
                       icmChoice !== null && icmSpot.correct === 'fold'
-                        ? 'rgba(74, 222, 128, 0.2)'
+                        ? 'rgba(244, 248, 255, 0.2)'
                         : 'rgba(248, 113, 113, 0.08)',
                     color: '#F87171',
                   }}
@@ -1503,18 +1503,18 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     borderRadius: 8,
                     background:
                       icmChoice === icmSpot.correct
-                        ? 'rgba(74, 222, 128, 0.1)'
+                        ? 'rgba(244, 248, 255, 0.1)'
                         : 'rgba(248, 113, 113, 0.1)',
                     border: `1px solid ${
                       icmChoice === icmSpot.correct
-                        ? 'rgba(74, 222, 128, 0.45)'
+                        ? 'rgba(244, 248, 255, 0.45)'
                         : 'rgba(248, 113, 113, 0.45)'
                     }`,
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                     {icmChoice === icmSpot.correct ? (
-                      <CheckCircle2 size={18} color="#4ADE80" />
+                      <CheckCircle2 size={18} color="#F4F8FF" />
                     ) : (
                       <AlertTriangle size={18} color="#F87171" />
                     )}
@@ -1547,7 +1547,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               padding: 24,
               borderRadius: 8,
               background: 'var(--sp-surface-2, #0f172a)',
-              border: '1px solid rgba(74, 222, 128, 0.45)',
+              border: '1px solid rgba(244, 248, 255, 0.45)',
               textAlign: 'center',
               display: 'flex',
               flexDirection: 'column',
@@ -1555,8 +1555,8 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               gap: 12,
             }}
           >
-            <Sparkles size={34} color="#4ADE80" />
-            <div style={{ fontSize: 26, fontWeight: 900, color: '#4ADE80' }}>
+            <Sparkles size={34} color="#F4F8FF" />
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#F4F8FF' }}>
               {icmCorrect} / {ICM_SPOTS.length} Correct ICM Push/Fold Reads
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
@@ -1617,8 +1617,8 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     fontWeight: 700,
                     padding: '4px 9px',
                     borderRadius: 6,
-                    background: 'rgba(74, 222, 128, 0.12)',
-                    color: '#86EFAC',
+                    background: 'rgba(244, 248, 255, 0.12)',
+                    color: '#BAE6FD',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 5,
@@ -1790,15 +1790,15 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     borderRadius: 8,
                     borderColor:
                       procAction !== null && procMath.correctAction === 'call'
-                        ? '#4ADE80'
+                        ? '#F4F8FF'
                         : procAction === 'call' && procMath.correctAction !== 'call'
                         ? '#F87171'
-                        : 'rgba(74, 222, 128, 0.4)',
+                        : 'rgba(244, 248, 255, 0.4)',
                     background:
                       procAction !== null && procMath.correctAction === 'call'
-                        ? 'rgba(74, 222, 128, 0.2)'
-                        : 'rgba(74, 222, 128, 0.08)',
-                    color: '#4ADE80',
+                        ? 'rgba(244, 248, 255, 0.2)'
+                        : 'rgba(244, 248, 255, 0.08)',
+                    color: '#F4F8FF',
                   }}
                 >
                   <TrendingUp size={18} />
@@ -1815,13 +1815,13 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     borderRadius: 8,
                     borderColor:
                       procAction !== null && procMath.correctAction === 'fold'
-                        ? '#4ADE80'
+                        ? '#F4F8FF'
                         : procAction === 'fold' && procMath.correctAction !== 'fold'
                         ? '#F87171'
                         : 'rgba(248, 113, 113, 0.4)',
                     background:
                       procAction !== null && procMath.correctAction === 'fold'
-                        ? 'rgba(74, 222, 128, 0.2)'
+                        ? 'rgba(244, 248, 255, 0.2)'
                         : 'rgba(248, 113, 113, 0.08)',
                     color: '#F87171',
                   }}
@@ -1857,18 +1857,18 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     borderRadius: 8,
                     background:
                       procAction === procMath.correctAction
-                        ? 'rgba(74, 222, 128, 0.1)'
+                        ? 'rgba(244, 248, 255, 0.1)'
                         : 'rgba(248, 113, 113, 0.1)',
                     border: `1px solid ${
                       procAction === procMath.correctAction
-                        ? 'rgba(74, 222, 128, 0.45)'
+                        ? 'rgba(244, 248, 255, 0.45)'
                         : 'rgba(248, 113, 113, 0.45)'
                     }`,
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                     {procAction === procMath.correctAction ? (
-                      <CheckCircle2 size={18} color="#4ADE80" />
+                      <CheckCircle2 size={18} color="#F4F8FF" />
                     ) : (
                       <AlertTriangle size={18} color="#F87171" />
                     )}
@@ -1966,9 +1966,9 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                         step === s
                           ? '#00D4FF'
                           : step > s
-                          ? 'rgba(74, 222, 128, 0.18)'
+                          ? 'rgba(244, 248, 255, 0.18)'
                           : 'var(--sp-surface-2, #0f172a)',
-                      color: step === s ? '#04131c' : step > s ? '#4ADE80' : '#64748b',
+                      color: step === s ? '#04131c' : step > s ? '#F4F8FF' : '#64748b',
                     }}
                   >
                     Step {s}
@@ -2066,8 +2066,8 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
 
                     if (outsPicked !== null) {
                       if (isCorrect) {
-                        borderColor = '#4ADE80';
-                        bg = 'rgba(74, 222, 128, 0.16)';
+                        borderColor = '#F4F8FF';
+                        bg = 'rgba(244, 248, 255, 0.16)';
                       } else if (isPicked && !isCorrect) {
                         borderColor = '#F87171';
                         bg = 'rgba(248, 113, 113, 0.16)';
@@ -2085,7 +2085,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       >
                         <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800 }}>[{idx + 1}]</span>
                         <span>{opt} Outs</span>
-                        {outsPicked !== null && isCorrect && <CheckCircle2 size={16} color="#4ADE80" />}
+                        {outsPicked !== null && isCorrect && <CheckCircle2 size={16} color="#F4F8FF" />}
                         {outsPicked !== null && isPicked && !isCorrect && <XCircle size={16} color="#F87171" />}
                       </button>
                     );
@@ -2118,11 +2118,11 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       borderRadius: 8,
                       background:
                         outsPicked === scenario.cleanOuts
-                          ? 'rgba(74, 222, 128, 0.1)'
+                          ? 'rgba(244, 248, 255, 0.1)'
                           : 'rgba(59, 130, 246, 0.1)',
                       border: `1px solid ${
                         outsPicked === scenario.cleanOuts
-                          ? 'rgba(74, 222, 128, 0.4)'
+                          ? 'rgba(244, 248, 255, 0.4)'
                           : 'rgba(59, 130, 246, 0.45)'
                       }`,
                     }}
@@ -2263,15 +2263,15 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       minHeight: 54,
                       borderColor:
                         actionPicked !== null && math.correctAction === 'call'
-                          ? '#4ADE80'
+                          ? '#F4F8FF'
                           : actionPicked === 'call' && math.correctAction !== 'call'
                           ? '#F87171'
-                          : 'rgba(74, 222, 128, 0.4)',
+                          : 'rgba(244, 248, 255, 0.4)',
                       background:
                         actionPicked !== null && math.correctAction === 'call'
-                          ? 'rgba(74, 222, 128, 0.2)'
-                          : 'rgba(74, 222, 128, 0.08)',
-                      color: '#4ADE80',
+                          ? 'rgba(244, 248, 255, 0.2)'
+                          : 'rgba(244, 248, 255, 0.08)',
+                      color: '#F4F8FF',
                     }}
                   >
                     <TrendingUp size={18} />
@@ -2287,13 +2287,13 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       minHeight: 54,
                       borderColor:
                         actionPicked !== null && math.correctAction === 'fold'
-                          ? '#4ADE80'
+                          ? '#F4F8FF'
                           : actionPicked === 'fold' && math.correctAction !== 'fold'
                           ? '#F87171'
                           : 'rgba(248, 113, 113, 0.4)',
                       background:
                         actionPicked !== null && math.correctAction === 'fold'
-                          ? 'rgba(74, 222, 128, 0.2)'
+                          ? 'rgba(244, 248, 255, 0.2)'
                           : 'rgba(248, 113, 113, 0.08)',
                       color: '#F87171',
                     }}
@@ -2329,18 +2329,18 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       borderRadius: 8,
                       background:
                         actionPicked === math.correctAction
-                          ? 'rgba(74, 222, 128, 0.1)'
+                          ? 'rgba(244, 248, 255, 0.1)'
                           : 'rgba(248, 113, 113, 0.1)',
                       border: `1px solid ${
                         actionPicked === math.correctAction
-                          ? 'rgba(74, 222, 128, 0.45)'
+                          ? 'rgba(244, 248, 255, 0.45)'
                           : 'rgba(248, 113, 113, 0.45)'
                       }`,
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                       {actionPicked === math.correctAction ? (
-                        <CheckCircle2 size={18} color="#4ADE80" />
+                        <CheckCircle2 size={18} color="#F4F8FF" />
                       ) : (
                         <AlertTriangle size={18} color="#F87171" />
                       )}
@@ -2377,7 +2377,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               padding: 24,
               borderRadius: 8,
               background: 'var(--sp-surface-2, #0f172a)',
-              border: '1px solid rgba(74, 222, 128, 0.45)',
+              border: '1px solid rgba(244, 248, 255, 0.45)',
               textAlign: 'center',
               display: 'flex',
               flexDirection: 'column',
@@ -2385,8 +2385,8 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               gap: 12,
             }}
           >
-            <Sparkles size={34} color="#4ADE80" />
-            <div style={{ fontSize: 26, fontWeight: 900, color: '#4ADE80' }}>
+            <Sparkles size={34} color="#F4F8FF" />
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#F4F8FF' }}>
               {correctDecisions} / {SCENARIOS.length} Correct Calls &amp; Folds
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
@@ -2551,10 +2551,10 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 padding: 16,
                 borderRadius: 8,
                 background: sandboxMath.isProfitable
-                  ? 'rgba(74, 222, 128, 0.12)'
+                  ? 'rgba(244, 248, 255, 0.12)'
                   : 'rgba(248, 113, 113, 0.12)',
                 border: `1px solid ${
-                  sandboxMath.isProfitable ? 'rgba(74, 222, 128, 0.55)' : 'rgba(248, 113, 113, 0.55)'
+                  sandboxMath.isProfitable ? 'rgba(244, 248, 255, 0.55)' : 'rgba(248, 113, 113, 0.55)'
                 }`,
               }}
             >
@@ -2569,12 +2569,12 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Scale size={20} color={sandboxMath.isProfitable ? '#4ADE80' : '#F87171'} />
+                  <Scale size={20} color={sandboxMath.isProfitable ? '#F4F8FF' : '#F87171'} />
                   <span
                     style={{
                       fontSize: 17,
                       fontWeight: 900,
-                      color: sandboxMath.isProfitable ? '#4ADE80' : '#F87171',
+                      color: sandboxMath.isProfitable ? '#F4F8FF' : '#F87171',
                     }}
                   >
                     {Math.abs(sandboxMath.edgePct) < 1e-10 ? 'BREAK-EVEN CALL' : sandboxMath.isProfitable ? 'PROFITABLE CALL (+EV)' : 'FOLD (CALL LOSES VALUE)'}
@@ -2587,7 +2587,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     padding: '4px 10px',
                     borderRadius: 6,
                     background: 'rgba(10, 10, 10, 0.6)',
-                    color: sandboxMath.isProfitable ? '#4ADE80' : '#F87171',
+                    color: sandboxMath.isProfitable ? '#F4F8FF' : '#F87171',
                   }}
                 >
                   Equity Margin: {sandboxMath.edgePct >= 0 ? '+' : ''}
@@ -2617,7 +2617,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--academy-detail, 1rem)', marginBottom: 3 }}>
                     <span style={{ color: '#cbd5e1', fontWeight: 700 }}>Your Exact Draw Equity</span>
-                    <strong style={{ color: sandboxMath.isProfitable ? '#4ADE80' : '#F87171' }}>
+                    <strong style={{ color: sandboxMath.isProfitable ? '#F4F8FF' : '#F87171' }}>
                       {pct(sandboxMath.exactEq)}
                     </strong>
                   </div>
@@ -2626,7 +2626,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       style={{
                         height: '100%',
                         width: `${Math.min(100, sandboxMath.exactEq * 100)}%`,
-                        background: sandboxMath.isProfitable ? '#4ADE80' : '#F87171',
+                        background: sandboxMath.isProfitable ? '#F4F8FF' : '#F87171',
                         transition: 'width 0.15s ease',
                       }}
                     />

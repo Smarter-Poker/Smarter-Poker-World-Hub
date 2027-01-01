@@ -67,7 +67,7 @@ export const SEAT_CONFIGS = [
     label: 'BTN',
     subtitle: 'Button · Best Seat',
     targetLabel: 'About 44.5%',
-    accent: '#4ADE80',
+    accent: '#F4F8FF',
     summary:
       'Guaranteed postflop position against the blinds. Your range widens dramatically to capture dead blinds with all suited Kings, suited Queens down to Q4s, all offsuit Aces, and connected offsuit hands while still folding K8o, Q7o, and 84o.',
     hands: OPENING_RANGES.BTN,
@@ -108,9 +108,9 @@ function getHandTier(code) {
     return {
       tier: 'Tier 1 · Premium',
       short: 'T1',
-      color: '#4ADE80',
-      bg: 'rgba(74, 222, 128, 0.22)',
-      border: 'rgba(74, 222, 128, 0.55)',
+      color: '#F4F8FF',
+      bg: 'rgba(244, 248, 255, 0.22)',
+      border: 'rgba(244, 248, 255, 0.55)',
     };
   }
   if (TIER_2_HANDS.has(code)) {
@@ -358,7 +358,7 @@ const QUIZ_OPTIONS = [
     id: 'open',
     label: 'Open / Playable',
     sub: 'Open in every listed seat',
-    color: '#4ADE80',
+    color: '#F4F8FF',
   },
   {
     id: 'late',
@@ -414,7 +414,7 @@ export function getSnapDrillOptions(seatId) {
     id: 'open_raise',
     label: 'Open Raise 2.5x-3x',
     sub: 'Open From This Seat In The Practice Chart',
-    color: '#4ADE80',
+    color: '#F4F8FF',
   };
   const foldCleanlyOpt = {
     id: 'fold_cleanly',
@@ -477,7 +477,7 @@ const FACING_RAISE_OPTIONS = [
     id: '3bet',
     label: '3-Bet',
     sub: 'Build Pot For Value Or High-Equity Re-Raise',
-    color: '#4ADE80',
+    color: '#F4F8FF',
   },
 ];
 
@@ -1363,7 +1363,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   {snapStreak}
                 </span>
                 <span className="sp-hm-stat-pill">
-                  <Award size={14} color="#4ADE80" />
+                  <Award size={14} color="#F4F8FF" />
                   {scoreOwner ? 'Personal Best' : 'Device Best'} {personalBestStreak}
                 </span>
               </>
@@ -1376,9 +1376,9 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   gap: 6,
                   padding: '6px 12px',
                   borderRadius: 6,
-                  background: 'rgba(74, 222, 128, 0.14)',
-                  border: '1px solid rgba(74, 222, 128, 0.45)',
-                  color: '#4ADE80',
+                  background: 'rgba(244, 248, 255, 0.14)',
+                  border: '1px solid rgba(244, 248, 255, 0.45)',
+                  color: '#F4F8FF',
                   fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                 }}
@@ -1455,7 +1455,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               <span style={{ fontWeight: 700, color: '#CBD5E1' }}>
                 Spot {facingIdx + 1} Of {FACING_RAISE_SPOTS.length} · {facingSpot.heroSeat} Facing {facingSpot.openerSeat} ({facingSpot.openSize})
               </span>
-              <span style={{ fontWeight: 700, color: '#4ADE80' }}>
+              <span style={{ fontWeight: 700, color: '#F4F8FF' }}>
                 Accuracy: {facingCorrect} / {facingAnswered} ({facingAccuracyPct}%)
               </span>
             </div>
@@ -1472,7 +1472,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 style={{
                   height: '100%',
                   width: `${(facingAnswered / FACING_RAISE_SPOTS.length) * 100}%`,
-                  background: 'linear-gradient(90deg, #00D4FF, #4ADE80)',
+                  background: 'linear-gradient(90deg, #00D4FF, #38BDF8)',
                   transition: 'width 0.25s ease',
                 }}
               />
@@ -1563,8 +1563,8 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
 
                 if (facingChoice !== null) {
                   if (isCorrectOpt) {
-                    borderColor = '#4ADE80';
-                    bg = 'rgba(74, 222, 128, 0.16)';
+                    borderColor = '#F4F8FF';
+                    bg = 'rgba(244, 248, 255, 0.16)';
                   } else if (isChosen && !isCorrectOpt) {
                     borderColor = '#F87171';
                     bg = 'rgba(248, 113, 113, 0.16)';
@@ -1585,7 +1585,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                         <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 6 }}>[{idx + 1}]</span>
                         {opt.label}
                       </span>
-                      {facingChoice !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
+                      {facingChoice !== null && isCorrectOpt && <CheckCircle2 size={17} color="#F4F8FF" />}
                       {facingChoice !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
                     </div>
                     <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>{opt.sub}</span>
@@ -1620,11 +1620,11 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   borderRadius: 8,
                   background:
                     facingChoice === facingSpot.correct
-                      ? 'rgba(74, 222, 128, 0.1)'
+                      ? 'rgba(244, 248, 255, 0.1)'
                       : 'rgba(248, 113, 113, 0.1)',
                   border: `1px solid ${
                     facingChoice === facingSpot.correct
-                      ? 'rgba(74, 222, 128, 0.45)'
+                      ? 'rgba(244, 248, 255, 0.45)'
                       : 'rgba(248, 113, 113, 0.45)'
                   }`,
                 }}
@@ -1632,7 +1632,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   {facingChoice === facingSpot.correct ? (
-                    <CheckCircle2 size={18} color="#4ADE80" />
+                    <CheckCircle2 size={18} color="#F4F8FF" />
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}
@@ -1659,7 +1659,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               padding: 24,
               borderRadius: 8,
               background: 'var(--sp-surface-2, #0f172a)',
-              border: `1px solid ${facingAccuracyPct >= 70 ? 'rgba(74, 222, 128, 0.5)' : 'rgba(59, 130, 246, 0.5)'}`,
+              border: `1px solid ${facingAccuracyPct >= 70 ? 'rgba(244, 248, 255, 0.5)' : 'rgba(59, 130, 246, 0.5)'}`,
               textAlign: 'center',
               display: 'flex',
               flexDirection: 'column',
@@ -1667,8 +1667,8 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               gap: 12,
             }}
           >
-            <Sparkles size={34} color={facingAccuracyPct >= 70 ? '#4ADE80' : '#38BDF8'} />
-            <div style={{ fontSize: 28, fontWeight: 900, color: facingAccuracyPct >= 70 ? '#4ADE80' : '#38BDF8' }}>
+            <Sparkles size={34} color={facingAccuracyPct >= 70 ? '#F4F8FF' : '#38BDF8'} />
+            <div style={{ fontSize: 28, fontWeight: 900, color: facingAccuracyPct >= 70 ? '#F4F8FF' : '#38BDF8' }}>
               {facingCorrect} / {FACING_RAISE_SPOTS.length} ({facingAccuracyPct}%)
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
@@ -1901,12 +1901,12 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                       fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 800,
                       background: inspectedDetails.isOpen
-                        ? 'rgba(74, 222, 128, 0.16)'
+                        ? 'rgba(244, 248, 255, 0.16)'
                         : 'rgba(248, 113, 113, 0.16)',
                       border: `1px solid ${
-                        inspectedDetails.isOpen ? 'rgba(74, 222, 128, 0.5)' : 'rgba(248, 113, 113, 0.5)'
+                        inspectedDetails.isOpen ? 'rgba(244, 248, 255, 0.5)' : 'rgba(248, 113, 113, 0.5)'
                       }`,
-                      color: inspectedDetails.isOpen ? '#4ADE80' : '#F87171',
+                      color: inspectedDetails.isOpen ? '#F4F8FF' : '#F87171',
                     }}
                   >
                     {inspectedDetails.isOpen ? `OPEN · ${activeSeat.id}` : `FOLD · ${activeSeat.id}`}
@@ -2015,7 +2015,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               <span style={{ fontWeight: 700, color: '#cbd5e1' }}>
                 Hand {quizIndex + 1} Of {QUIZ_HANDS.length}
               </span>
-              <span style={{ fontWeight: 700, color: '#4ADE80' }}>
+              <span style={{ fontWeight: 700, color: '#F4F8FF' }}>
                 Accuracy: {correctCount} / {quizIndex + (selectedAnswer !== null ? 1 : 0)}
               </span>
             </div>
@@ -2032,7 +2032,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 style={{
                   height: '100%',
                   width: `${((quizIndex + (selectedAnswer !== null ? 1 : 0)) / QUIZ_HANDS.length) * 100}%`,
-                  background: 'linear-gradient(90deg, #00D4FF, #4ADE80)',
+                  background: 'linear-gradient(90deg, #00D4FF, #38BDF8)',
                   transition: 'width 0.25s ease',
                 }}
               />
@@ -2096,8 +2096,8 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
 
                 if (selectedAnswer !== null) {
                   if (isCorrectOpt) {
-                    borderColor = '#4ADE80';
-                    bg = 'rgba(74, 222, 128, 0.16)';
+                    borderColor = '#F4F8FF';
+                    bg = 'rgba(244, 248, 255, 0.16)';
                   } else if (isChosen && !isCorrectOpt) {
                     borderColor = '#F87171';
                     bg = 'rgba(248, 113, 113, 0.16)';
@@ -2118,7 +2118,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                         <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 6 }}>[{idx + 1}]</span>
                         {opt.label}
                       </span>
-                      {selectedAnswer !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
+                      {selectedAnswer !== null && isCorrectOpt && <CheckCircle2 size={17} color="#F4F8FF" />}
                       {selectedAnswer !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
                     </div>
                     <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94a3b8' }}>{opt.sub}</span>
@@ -2154,18 +2154,18 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   borderRadius: 8,
                   background:
                     selectedAnswer === currentQuestion.correct
-                      ? 'rgba(74, 222, 128, 0.1)'
+                      ? 'rgba(244, 248, 255, 0.1)'
                       : 'rgba(248, 113, 113, 0.1)',
                   border: `1px solid ${
                     selectedAnswer === currentQuestion.correct
-                      ? 'rgba(74, 222, 128, 0.45)'
+                      ? 'rgba(244, 248, 255, 0.45)'
                       : 'rgba(248, 113, 113, 0.45)'
                   }`,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   {selectedAnswer === currentQuestion.correct ? (
-                    <CheckCircle2 size={18} color="#4ADE80" />
+                    <CheckCircle2 size={18} color="#F4F8FF" />
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}
@@ -2225,7 +2225,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               padding: 24,
               borderRadius: 8,
               background: 'var(--sp-surface-2, #0f172a)',
-              border: `1px solid ${finalScorePct >= 70 ? 'rgba(74, 222, 128, 0.5)' : 'rgba(59, 130, 246, 0.5)'}`,
+              border: `1px solid ${finalScorePct >= 70 ? 'rgba(244, 248, 255, 0.5)' : 'rgba(59, 130, 246, 0.5)'}`,
               textAlign: 'center',
               display: 'flex',
               flexDirection: 'column',
@@ -2234,12 +2234,12 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
             }}
           >
             {finalScorePct >= 70 ? (
-              <Sparkles size={34} color="#4ADE80" />
+              <Sparkles size={34} color="#F4F8FF" />
             ) : (
               <ShieldAlert size={34} color="#60A5FA" />
             )}
 
-            <div style={{ fontSize: 28, fontWeight: 900, color: finalScorePct >= 70 ? '#4ADE80' : '#60A5FA' }}>
+            <div style={{ fontSize: 28, fontWeight: 900, color: finalScorePct >= 70 ? '#F4F8FF' : '#60A5FA' }}>
               {correctCount} / {QUIZ_HANDS.length} ({finalScorePct}%)
             </div>
 
@@ -2407,8 +2407,8 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
 
                 if (snapChoice !== null) {
                   if (isCorrectOpt) {
-                    borderColor = '#4ADE80';
-                    bg = 'rgba(74, 222, 128, 0.16)';
+                    borderColor = '#F4F8FF';
+                    bg = 'rgba(244, 248, 255, 0.16)';
                   } else if (isChosen && !isCorrectOpt) {
                     borderColor = '#F87171';
                     bg = 'rgba(248, 113, 113, 0.16)';
@@ -2429,7 +2429,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                         <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 6 }}>[{idx + 1}]</span>
                         {opt.label}
                       </span>
-                      {snapChoice !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
+                      {snapChoice !== null && isCorrectOpt && <CheckCircle2 size={17} color="#F4F8FF" />}
                       {snapChoice !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
                     </div>
                     <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>{opt.sub}</span>
@@ -2464,11 +2464,11 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   borderRadius: 8,
                   background:
                     snapChoice === snapSpot.correct
-                      ? 'rgba(74, 222, 128, 0.1)'
+                      ? 'rgba(244, 248, 255, 0.1)'
                       : 'rgba(248, 113, 113, 0.1)',
                   border: `1px solid ${
                     snapChoice === snapSpot.correct
-                      ? 'rgba(74, 222, 128, 0.45)'
+                      ? 'rgba(244, 248, 255, 0.45)'
                       : 'rgba(248, 113, 113, 0.45)'
                   }`,
                 }}
@@ -2476,7 +2476,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   {snapChoice === snapSpot.correct ? (
-                    <CheckCircle2 size={18} color="#4ADE80" />
+                    <CheckCircle2 size={18} color="#F4F8FF" />
                   ) : (
                     <AlertTriangle size={18} color="#F87171" />
                   )}

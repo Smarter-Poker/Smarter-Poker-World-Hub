@@ -50,7 +50,7 @@
     font: 900 14px / 1 Inter, system-ui, sans-serif;
 }
 
-.mark_correct { background: #4ade80; }
+.mark_correct { background: #5b9dff; }
 .mark_missed { background: #ff5b6e; }
 .mark_skipped { background: #9ab0c7; }
 
@@ -85,6 +85,6 @@
     color: #9ab0c7;
 }
 
-.inkGreen { color: #4ade80; }
+.inkGreen { color: #5b9dff; }
 .inkRed { color: #ff5b6e; }
 .inkMuted { color: #bdd0e2; }

@@ -216,7 +216,7 @@ function LeakTrendSparkline({ trendData, status }) {
   const first = vals[0];
   const last = vals[vals.length - 1];
   const improving = last < first;
-  const stroke = status === 'resolved' || improving ? '#4DE0A5' : '#56D8FF';
+  const stroke = status === 'resolved' || improving ? '#F4F8FF' : '#56D8FF';
 
   return (
     <span className={toolStyles.sparklineRow} data-leak-trend="true" aria-label={`EV Trend Across ${points.length} Audits`}>
@@ -3742,7 +3742,7 @@ export default function LeakFinderPage() {
             </div>
             <div className={toolStyles.digestPreviewMetric}>
               <span className={toolStyles.digestPreviewLabel}>Fixed Leaks</span>
-              <span className={toolStyles.digestPreviewValue} style={{ color: '#4DE0A5' }}>{pastLeaks.length}</span>
+              <span className={toolStyles.digestPreviewValue} style={{ color: '#F4F8FF' }}>{pastLeaks.length}</span>
             </div>
             <div className={toolStyles.digestPreviewMetric}>
               <span className={toolStyles.digestPreviewLabel}>Top Focus Drill</span>
@@ -3948,7 +3948,7 @@ export default function LeakFinderPage() {
               role="status"
               aria-live="polite"
               data-testid="review-receipt-banner"
-              style={{ ...card, marginBottom: S.md, background: T.successSoft, borderColor: 'rgba(77,224,165,0.45)' }}
+              style={{ ...card, marginBottom: S.md, background: T.successSoft, borderColor: 'rgba(244,248,255,0.45)' }}
             >
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: S.sm }}>
                 <CheckCircle2 size={20} strokeWidth={2} color={T.success} aria-hidden="true" style={{ marginTop: 2, flex: '0 0 auto' }} />
@@ -4079,7 +4079,7 @@ export default function LeakFinderPage() {
                       margin: `0 ${S.md}px ${S.md}px`,
                       borderColor: detectionSummary.type === 'error'
                         ? 'rgba(255,107,122,0.5)'
-                        : detectionSummary.type === 'success' ? 'rgba(77,224,165,0.5)' : 'rgba(134,218,255,0.5)',
+                        : detectionSummary.type === 'success' ? 'rgba(244,248,255,0.5)' : 'rgba(134,218,255,0.5)',
                       color: detectionSummary.type === 'error'
                         ? T.danger
                         : detectionSummary.type === 'success' ? T.success : T.warn,

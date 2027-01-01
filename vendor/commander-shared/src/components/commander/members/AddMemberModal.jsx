@@ -31,7 +31,7 @@ const US_STATES = [
 const TIERS = [
     { value: 'daily', label: 'Daily', desc: 'Single-day access pass', color: '#3B82F6' },
     { value: 'weekly', label: 'Weekly', desc: '7-day membership', color: '#22D3EE' },
-    { value: 'monthly', label: 'Monthly', desc: '30-day membership', color: '#10B981' },
+    { value: 'monthly', label: 'Monthly', desc: '30-day membership', color: '#F4F8FF' },
     { value: 'yearly', label: 'Yearly', desc: 'Full year membership', color: '#5AA9FF' },
 ];
 
@@ -488,7 +488,7 @@ export default function AddMemberModal({ isOpen, onClose, onSubmit, venueId }) {
                         </button>
                     ) : (
                         <button onClick={handleSubmit} disabled={submitting}
-                            className="flex items-center gap-2 px-6 py-2.5 bg-[#31A24C] hover:bg-[#2b8f43] disabled:bg-[#132A42] text-white rounded-lg text-sm font-medium">
+                            className="flex items-center gap-2 px-6 py-2.5 bg-[#0369A1] hover:bg-[#075985] disabled:bg-[#132A42] text-white rounded-lg text-sm font-medium">
                             {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                             {submitting ? 'Creating...' : 'Create Member'}
                         </button>

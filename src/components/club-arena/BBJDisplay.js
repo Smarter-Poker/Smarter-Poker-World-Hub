@@ -23,7 +23,7 @@ const METAL = {
   gold: '#86daff',
   goldDark: '#5fa8d3',
   danger: '#fa383e',
-  success: '#31a24c'
+  success: '#1d9bf0'
 };
 
 const STYLES = {

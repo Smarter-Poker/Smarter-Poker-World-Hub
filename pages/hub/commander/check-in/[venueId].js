@@ -322,21 +322,21 @@ export default function PlayerCheckInPage() {
           <header className="cmd-header-full p-6">
             <div className="max-w-lg mx-auto text-center">
               <div className="cmd-icon-box cmd-icon-box-glow mx-auto mb-3">
-                <CheckCircle className="w-6 h-6 text-[#10B981]" />
+                <CheckCircle className="w-6 h-6 text-[#9EE3FF]" />
               </div>
               <h1 className="text-xl font-extrabold text-white tracking-wider">{venue.name}</h1>
             </div>
           </header>
           <main className="max-w-lg mx-auto px-4 py-8 text-center text-white">
-            <div className="cmd-icon-box cmd-icon-box-glow mx-auto mb-6" style={{ width: 80, height: 80, borderColor: '#10B981', boxShadow: '0 0 20px rgba(16, 185, 129, 0.4), 0 0 40px rgba(16, 185, 129, 0.15), inset 0 0 15px rgba(16, 185, 129, 0.1), inset 0 2px 6px rgba(0,0,0,0.4)' }}>
-              <CheckCircle className="w-10 h-10 text-[#10B981]" />
+            <div className="cmd-icon-box cmd-icon-box-glow mx-auto mb-6" style={{ width: 80, height: 80, borderColor: '#9EE3FF', boxShadow: '0 0 20px rgba(158, 227, 255, 0.4), 0 0 40px rgba(158, 227, 255, 0.15), inset 0 0 15px rgba(158, 227, 255, 0.1), inset 0 2px 6px rgba(0,0,0,0.4)' }}>
+              <CheckCircle className="w-10 h-10 text-[#9EE3FF]" />
             </div>
-            <h2 className="text-3xl font-extrabold tracking-wider mb-2" style={{ textShadow: '0 0 15px rgba(16, 185, 129, 0.5), 0 0 30px rgba(16, 185, 129, 0.2)' }}>You're Checked In!</h2>
+            <h2 className="text-3xl font-extrabold tracking-wider mb-2" style={{ textShadow: '0 0 15px rgba(158, 227, 255, 0.5), 0 0 30px rgba(158, 227, 255, 0.2)' }}>You're Checked In!</h2>
             <p className="text-[#9FB3C8] mb-6">Welcome To {venue.name}</p>
 
-            <div className="cmd-panel mb-6" style={{ borderColor: '#10B981', boxShadow: '0 0 20px rgba(16, 185, 129, 0.15), 0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(16, 185, 129, 0.15), inset 0 -2px 0 rgba(0,0,0,0.3)' }}>
+            <div className="cmd-panel mb-6" style={{ borderColor: '#9EE3FF', boxShadow: '0 0 20px rgba(158, 227, 255, 0.15), 0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(158, 227, 255, 0.15), inset 0 -2px 0 rgba(0,0,0,0.3)' }}>
               <p className="text-sm text-[#9FB3C8] mb-1">Your Session Has Started</p>
-              <p className="text-lg font-semibold text-[#10B981]" style={{ textShadow: '0 0 10px rgba(16, 185, 129, 0.4)' }}>{checkedInAt}</p>
+              <p className="text-lg font-semibold text-[#9EE3FF]" style={{ textShadow: '0 0 10px rgba(158, 227, 255, 0.4)' }}>{checkedInAt}</p>
             </div>
 
             <button
@@ -466,7 +466,7 @@ export default function PlayerCheckInPage() {
                         <p className="font-medium text-white">{promo.name}</p>
                         <p className="text-sm text-[#9FB3C8]">{promo.frequency}</p>
                       </div>
-                      <span className="text-lg font-bold text-[#10B981]" style={{ textShadow: '0 0 10px rgba(16, 185, 129, 0.4)' }}>
+                      <span className="text-lg font-bold text-[#9EE3FF]" style={{ textShadow: '0 0 10px rgba(158, 227, 255, 0.4)' }}>
                         ${promo.prize_amount}
                       </span>
                     </div>

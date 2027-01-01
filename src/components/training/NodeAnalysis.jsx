@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const NODE_TYPES = [
-  { node: 'Bet/Check Decision (IP)', icon: '⇄', color: '#22c55e',
+  { node: 'Bet/Check Decision (IP)', icon: '⇄', color: '#38bdf8',
     what: 'After villain checks to you in position. You decide: bet or check back.',
     factors: 'Hand strength, board texture, villain\'s checking range strength, stack depth.',
     betWhen: 'Strong hands (value), draw-heavy boards (protection), weak hands with no showdown (bluffs).',
@@ -39,7 +39,7 @@ export default function NodeAnalysis() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Node Analysis
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Master Every Decision Point In The Game Tree.</p>
@@ -67,8 +67,8 @@ export default function NodeAnalysis() {
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{node.factors}</div>
         </div>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Act Aggressively When</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>Act Aggressively When</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{node.betWhen}</div>
           </div>
           <div style={{ background: 'rgba(59,130,246,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #3b82f6' }}>

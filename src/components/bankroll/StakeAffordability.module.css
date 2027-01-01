@@ -82,8 +82,8 @@
   white-space: nowrap;
 }
 .yes {
-  background: rgba(102, 199, 164, 0.16);
-  color: #86e0bd;
+  background: rgba(102, 189, 234, 0.16);
+  color: #84d7ff;
 }
 .no {
   background: rgba(220, 120, 130, 0.16);
@@ -98,7 +98,7 @@
   color: #b6c9dc;
 }
 .gain {
-  color: #86e0bd;
+  color: #84d7ff;
 }
 .loss {
   color: #f3a3ab;

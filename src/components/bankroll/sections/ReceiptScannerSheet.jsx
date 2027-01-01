@@ -21,8 +21,8 @@ const ReceiptScanner = lazySection(() => import('../ReceiptScanner'));
 /** Colour of the tag on each Receipt Saved choice, by receiptActions() tone. */
 const RECEIPT_TONE_COLORS = {
   VAULT: '#94e7ff',
-  TRIP: '#4ade80',
-  CLOSE: '#34d399',
+  TRIP: '#f4f8ff',
+  CLOSE: '#5cc8fb',
   EXPENSE: '#f87171',
   ATTACH: '#60a5fa',
   LATER: '#a5b7cc',
@@ -236,7 +236,7 @@ export default function ReceiptScannerSheet({
                       style={styles.scannerEntryBtn}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
-                        <div style={{ width: 36, height: 36, borderRadius: 8, background: isPositive ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>
+                        <div style={{ width: 36, height: 36, borderRadius: 8, background: isPositive ? 'rgba(56,189,248,0.15)' : 'rgba(239,68,68,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>
                           {isPositive ? '✓' : '−'}
                         </div>
                         <div style={{ minWidth: 0, flex: 1 }}>
@@ -248,7 +248,7 @@ export default function ReceiptScannerSheet({
                           </div>
                         </div>
                       </div>
-                      <span style={{ fontSize: 15, fontWeight: 600, color: isPositive ? '#22c55e' : '#ef4444', flexShrink: 0, marginLeft: 8 }}>
+                      <span style={{ fontSize: 15, fontWeight: 600, color: isPositive ? '#38bdf8' : '#ef4444', flexShrink: 0, marginLeft: 8 }}>
                         {formatCurrencyWithSign(entry.net_result, preferences.currencyEUR)}
                       </span>
                     </button>

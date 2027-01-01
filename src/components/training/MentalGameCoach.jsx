@@ -20,7 +20,7 @@ const MODULES = [
       { q: 'After each big pot: Breathe', flag: '3 deep breaths. Win or lose, reset before the next hand.' },
       { q: 'Post-session: Review 5 hands', flag: 'Focus on decisions, not results. Process over outcome.' },
     ]},
-  { title: 'Bankroll Mindset', icon: '●', color: '#22c55e',
+  { title: 'Bankroll Mindset', icon: '●', color: '#38bdf8',
     content: [
       { q: 'Am I playing at the right stakes?', flag: 'You need 30+ buy-ins for cash, 100+ for MTTs' },
       { q: 'Does losing a buy-in change my play?', flag: 'If yes, you\'re playing too high. Move down.' },
@@ -47,7 +47,7 @@ export default function MentalGameCoach() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0284c7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Mental Game Coach
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Your Edge Isn't Just Strategy - It's Your Mental Game.</p>
@@ -93,7 +93,7 @@ export default function MentalGameCoach() {
       </motion.div>
 
       {/* Quick reminder */}
-      <div style={{ marginTop: 16, background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(34,197,94,0.08))', borderRadius: 10, padding: 12, textAlign: 'center' }}>
+      <div style={{ marginTop: 16, background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(56,189,248,0.08))', borderRadius: 10, padding: 12, textAlign: 'center' }}>
         <div style={{ fontSize: 14, fontWeight: 800, color: '#86daff', marginBottom: 4 }}>Remember</div>
         <div style={{ fontSize: 12, color: '#94a3b8' }}>The Best Poker Players In The World Aren't The Smartest - They're The Most Disciplined.</div>
       </div>

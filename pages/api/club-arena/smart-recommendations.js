@@ -181,7 +181,7 @@ export default async function handler(req, res) {
           if (recommendations.length === 0) {
               recommendations.push({
                   type: 'success',
-                  icon: '✅',
+                  icon: '✓',
                   title: 'Club looks great!',
                   desc: `${activeTables.length} tables running, ${totalSeated} players seated, ${totalMembers} total members. No issues detected.`,
                   priority: 4,

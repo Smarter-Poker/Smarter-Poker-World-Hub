@@ -572,7 +572,7 @@ export default function CompareToolFinderPage() {
           aria-labelledby="finder-results"
           style={{
             background: '#0a1a2b',
-            border: '1px solid #22C55E',
+            border: '1px solid #38BDF8',
             padding: 24,
             marginBottom: 24,
           }}
@@ -585,9 +585,9 @@ export default function CompareToolFinderPage() {
               type="button"
               onClick={handleCopyShareLink}
               style={{
-                background: copied ? '#22C55E' : '#040d18',
+                background: copied ? '#38BDF8' : '#040d18',
                 color: copied ? '#040d18' : '#00D4FF',
-                border: copied ? '1px solid #22C55E' : '1px solid #00D4FF',
+                border: copied ? '1px solid #F4F8FF' : '1px solid #00D4FF',
                 fontWeight: 700,
                 fontSize: 13,
                 padding: '10px 14px',
@@ -624,7 +624,7 @@ export default function CompareToolFinderPage() {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: '#22C55E', marginBottom: 6 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: '#38BDF8', marginBottom: 6 }}>
                     Tool #{index + 1} - {tool.badge}
                   </div>
                   <h3 style={{ fontSize: 18, color: '#f8fafc', margin: '0 0 8px' }}>

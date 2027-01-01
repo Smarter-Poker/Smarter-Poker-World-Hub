@@ -15,7 +15,7 @@ const HJ_TOPICS = [
   { title: 'Iso-Raising Limpers', icon: '◆', color: '#86daff',
     text: 'When UTG or UTG+1 limps, iso-raise to 4-5x from HJ with a wide value range.',
     detail: 'Iso with: 77+, ATs+, KJs+, QJs - isolate the fish and play IP post-flop' },
-  { title: 'C-Betting from HJ', icon: '●', color: '#22c55e',
+  { title: 'C-Betting from HJ', icon: '●', color: '#38bdf8',
     text: 'When you open from HJ and get called, c-bet ~55-60% of flops. Your range is perceived as stronger than CO/BTN.',
     detail: 'Bet small (33%) on dry boards, larger (66%) on wet. Check back with marginal showdown value.' },
 ];
@@ -61,7 +61,7 @@ export default function HiJackStrategy() {
           { pos: 'UTG', pct: 15, color: '#ef4444' },
           { pos: 'HJ', pct: 24, color: '#6366f1', highlight: true },
           { pos: 'CO', pct: 30, color: '#86daff' },
-          { pos: 'BTN', pct: 45, color: '#22c55e' },
+          { pos: 'BTN', pct: 45, color: '#38bdf8' },
         ].map((p, i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
             <span style={{ fontSize: 12, fontWeight: p.highlight ? 800 : 600, color: p.highlight ? '#86daff' : '#94a3b8', minWidth: 30 }}>

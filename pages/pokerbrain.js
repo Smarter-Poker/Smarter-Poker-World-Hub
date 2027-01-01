@@ -40,7 +40,7 @@ function StatBox({ label, value, sub }) {
 
 function EquityBar({ value, max = 100 }) {
   const pct = Math.min(100, Math.max(0, (value / max) * 100));
-  const color = pct > 60 ? '#10b981' : pct > 40 ? '#38bdf8' : '#ef4444';
+  const color = pct > 60 ? '#f4f8ff' : pct > 40 ? '#38bdf8' : '#ef4444';
   return (
     <div className="w-full h-2 bg-slate-700 rounded-none overflow-hidden">
       <div className="h-full rounded-none transition-all" style={{ width: pct + '%', backgroundColor: color }} />
@@ -116,7 +116,7 @@ function OverviewTab({ stats, loading }) {
                     style={{
                       height: h + '%',
                       minHeight: bucket.count > 0 ? '4px' : '0',
-                      backgroundColor: i < 3 ? '#ef4444' : i < 6 ? '#38bdf8' : '#10b981',
+                      backgroundColor: i < 3 ? '#ef4444' : i < 6 ? '#38bdf8' : '#f4f8ff',
                     }}
                   />
                   <span className="text-[8px] text-slate-500">{bucket.range}</span>
@@ -170,7 +170,7 @@ function SessionAuditPanel({ hands }) {
   }
 
   const gradeColor = {
-    A: '#10b981', B: '#34d399', C: '#38bdf8', D: '#0284c7', F: '#ef4444',
+    A: '#f4f8ff', B: '#bdd0e2', C: '#38bdf8', D: '#0284c7', F: '#ef4444',
   };
 
   return (
@@ -235,7 +235,7 @@ function SessionAuditPanel({ hands }) {
             {['preflop', 'flop', 'turn', 'river'].map(street => {
               const data = audit.streetBreakdown[street];
               if (!data) return null;
-              const c = data.avgScore >= 70 ? '#10b981' : data.avgScore >= 50 ? '#38bdf8' : '#ef4444';
+              const c = data.avgScore >= 70 ? '#f4f8ff' : data.avgScore >= 50 ? '#38bdf8' : '#ef4444';
               return (
                 <div key={street} className="text-center bg-slate-800 rounded-none p-2">
                   <div className="text-lg font-black" style={{ color: c }}>{data.avgScore}</div>
@@ -254,7 +254,7 @@ function SessionAuditPanel({ hands }) {
           <h4 className="text-xs font-bold text-slate-300 mb-2">Position Scores</h4>
           <div className="flex flex-wrap gap-2">
             {Object.entries(audit.positionBreakdown || {}).map(([pos, data]) => {
-              const c = data.avgScore >= 70 ? '#10b981' : data.avgScore >= 50 ? '#38bdf8' : '#ef4444';
+              const c = data.avgScore >= 70 ? '#f4f8ff' : data.avgScore >= 50 ? '#38bdf8' : '#ef4444';
               return (
                 <div key={pos} className="bg-slate-800 rounded-none px-3 py-2 text-center">
                   <div className="text-sm font-black" style={{ color: c }}>{data.avgScore}</div>
@@ -411,7 +411,7 @@ function SessionsTab({ userId }) {
                         </>
                       )}
                       <span className="ml-auto text-slate-400">{h.street || '--'}</span>
-                      {h.equity != null && <span className="text-emerald-400">{Math.round(h.equity)}%</span>}
+                      {h.equity != null && <span className="text-sky-400">{Math.round(h.equity)}%</span>}
                       {h.action_taken && (
                         <span className={
                           h.action_taken === 'FOLD' ? 'text-red-400' :
@@ -424,7 +424,7 @@ function SessionsTab({ userId }) {
                         <div className="flex gap-1 ml-1">
                           {Object.entries(h.street_decisions || {}).map(([st, dec]) => {
                             if (!dec) return null;
-                            const scoreColor = dec.confidence >= 80 ? '#10b981' : dec.confidence >= 50 ? '#38bdf8' : '#ef4444';
+                            const scoreColor = dec.confidence >= 80 ? '#f4f8ff' : dec.confidence >= 50 ? '#38bdf8' : '#ef4444';
                             return (
                               <span
                                 key={st}
@@ -555,7 +555,7 @@ function AuditTab({ userId }) {
   }
 
   const gradeColor = {
-    A: '#10b981', B: '#34d399', C: '#38bdf8', D: '#0284c7', F: '#ef4444',
+    A: '#f4f8ff', B: '#bdd0e2', C: '#38bdf8', D: '#0284c7', F: '#ef4444',
   };
   let overallGrade;
   if (auditData.overallScore >= 85) overallGrade = 'A';

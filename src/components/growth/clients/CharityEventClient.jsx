@@ -673,7 +673,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(56, 189, 248, 0.12), transparent 42%), #060d1a',
+            'radial-gradient(circle at top left, rgba(56, 189, 248, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(56, 189, 248, 0.12), transparent 42%), #060d1a',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
@@ -700,7 +700,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                 display: 'inline-flex',
                 alignItems: 'center',
                 minHeight: '48px',
-                color: '#34d399',
+                color: '#5cc8fb',
                 textDecoration: 'none',
                 fontWeight: 800,
                 fontSize: '14.5px',
@@ -758,7 +758,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: '18px', fontWeight: 800, color: '#34d399' }}>
+              <div style={{ fontSize: '18px', fontWeight: 800, color: '#5cc8fb' }}>
                 {tr(
                   'Loading Charity Fundraiser Details...',
                   'Cargando Pagina Del Torneo Benefico...',
@@ -795,7 +795,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                   minHeight: '48px',
                   padding: '0 22px',
                   borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #10b981, #34d399)',
+                  background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                   color: '#070b14',
                   textDecoration: 'none',
                   fontWeight: 900,
@@ -829,9 +829,9 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     style={{
                       padding: '5px 12px',
                       borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.15)',
-                      border: '1px solid rgba(16, 185, 129, 0.4)',
-                      color: '#34d399',
+                      background: 'rgba(56, 189, 248, 0.15)',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      color: '#5cc8fb',
                       fontSize: '12px',
                       fontWeight: 800,
                       textTransform: 'uppercase',
@@ -920,7 +920,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                           padding: '0 16px',
                           borderRadius: '10px',
                           border: 'none',
-                          background: '#10b981',
+                          background: '#38bdf8',
                           color: '#060d1a',
                           fontWeight: 900,
                           fontSize: '13.5px',
@@ -991,7 +991,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     style={{
                       marginBottom: '18px',
                       background: '#081121',
-                      border: '1.5px solid rgba(16, 185, 129, 0.5)',
+                      border: '1.5px solid rgba(56, 189, 248, 0.5)',
                       borderRadius: '16px',
                       padding: '18px',
                       display: 'grid',
@@ -1012,7 +1012,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                           style={{
                             fontSize: '12px',
                             fontWeight: 900,
-                            color: '#34d399',
+                            color: '#5cc8fb',
                             textTransform: 'uppercase',
                           }}
                         >
@@ -1058,9 +1058,9 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                         style={{
                           padding: '12px 14px',
                           borderRadius: '12px',
-                          background: 'rgba(16, 185, 129, 0.16)',
-                          border: '1px solid #10b981',
-                          color: '#34d399',
+                          background: 'rgba(56, 189, 248, 0.16)',
+                          border: '1px solid #38bdf8',
+                          color: '#5cc8fb',
                           fontSize: '13.5px',
                           fontWeight: 800,
                         }}
@@ -1127,7 +1127,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                             padding: '0 18px',
                             borderRadius: '10px',
                             border: 'none',
-                            background: '#10b981',
+                            background: '#38bdf8',
                             color: '#060d1a',
                             fontWeight: 900,
                             fontSize: '14px',
@@ -1154,8 +1154,8 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       marginBottom: '16px',
                       padding: '14px 16px',
                       borderRadius: '14px',
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      border: '1.5px solid #10b981',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      border: '1.5px solid #38bdf8',
                       display: 'flex',
                       flexWrap: 'wrap',
                       alignItems: 'center',
@@ -1168,7 +1168,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     </span>
                     <Link
                       href={`/tv/${encodeURIComponent(claimResult.tableCode)}`}
-                      style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 16px', borderRadius: '10px', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', textDecoration: 'none' }}
+                      style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 16px', borderRadius: '10px', background: '#38bdf8', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', textDecoration: 'none' }}
                     >
                       Open 4K TV Tournament Clock
                     </Link>
@@ -1228,7 +1228,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       minHeight: '42px',
                       padding: '0 16px',
                       borderRadius: '10px',
-                      background: 'linear-gradient(135deg, #10b981, #34d399)',
+                      background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                       color: '#070b14',
                       textDecoration: 'none',
                       fontWeight: 900,
@@ -1249,9 +1249,9 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       minHeight: '42px',
                       padding: '0 14px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      color: '#34d399',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(56, 189, 248, 0.12)',
+                      color: '#5cc8fb',
                       textDecoration: 'none',
                       fontWeight: 800,
                       fontSize: '13px',
@@ -1368,7 +1368,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       minHeight: '42px',
                       padding: '0 14px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       background: accountingExportOpen ? '#1d4ed8' : '#081121',
                       color: '#f8fafc',
                       fontWeight: 800,
@@ -1430,7 +1430,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                           padding: '0 18px',
                           borderRadius: '10px',
                           border: 'none',
-                          background: '#10b981',
+                          background: '#38bdf8',
                           color: '#060d1a',
                           fontWeight: 900,
                           fontSize: '13.5px',
@@ -1448,7 +1448,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       </div>
                     ) : null}
                     {accountingExportMsg ? (
-                      <div role="status" style={{ fontSize: '12.5px', fontWeight: 800, color: '#10b981' }}>
+                      <div role="status" style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
                         {accountingExportMsg}
                       </div>
                     ) : null}
@@ -1483,7 +1483,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
                         Verified Post-Event Sponsor Impact &amp; QR Impressions Report
                       </div>
                       <h2 style={{ margin: '4px 0 2px', fontSize: '21px', fontWeight: 900 }}>
@@ -1507,7 +1507,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                         padding: '0 20px',
                         borderRadius: '12px',
                         border: 'none',
-                        background: '#10b981',
+                        background: '#38bdf8',
                         color: '#060d1a',
                         fontWeight: 900,
                         fontSize: '14px',
@@ -1535,7 +1535,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     </div>
 
                     <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.26)', borderRadius: '12px', padding: '14px' }}>
-                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
                         Confirmed Seats &amp; RSVPs
                       </div>
                       <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>
@@ -1598,7 +1598,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     </div>
 
                     <div style={{ background: '#060d1a', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
-                      <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#10b981', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#38bdf8', marginBottom: '8px' }}>
                         Official Table-Sponsor Roster
                       </div>
                       {sponsorByTable.size === 0 ? (
@@ -1647,7 +1647,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
                       Live Fundraising Progress Thermometer
                     </div>
                     <div style={{ fontSize: 'clamp(22px, 3.2vw, 30px)', fontWeight: 900, color: '#f8fafc', marginTop: '3px' }}>
@@ -1690,7 +1690,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       width: `${Math.max(fundraisingProgress.pct > 0 ? 4 : 0, fundraisingProgress.pct)}%`,
                       height: '100%',
                       borderRadius: '999px',
-                      background: 'linear-gradient(90deg, #1d4ed8 0%, #10b981 100%)',
+                      background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 100%)',
                       transition: 'width 0.35s ease',
                     }}
                   />
@@ -1729,13 +1729,13 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
               >
                 <div
                   style={{
-                    background: 'rgba(16, 185, 129, 0.12)',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    background: 'rgba(56, 189, 248, 0.12)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
                     borderRadius: '16px',
                     padding: '16px 18px',
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                     Confirmed Player Seat RSVPs
                   </div>
                   <div style={{ fontSize: '30px', fontWeight: 900, marginTop: '4px' }}>
@@ -1858,13 +1858,13 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                         <div
                           key={tNum}
                           style={{
-                            background: 'rgba(16, 185, 129, 0.14)',
-                            border: '1px solid rgba(16, 185, 129, 0.45)',
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
                             borderRadius: '12px',
                             padding: '12px 14px',
                           }}
                         >
-                          <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                          <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                             OFFICIAL TABLE SPONSOR
                           </div>
                           <div style={{ fontSize: '14px', fontWeight: 900, color: '#ffffff', marginTop: '3px' }}>
@@ -1922,7 +1922,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     border:
                       pledgeType === 'table_sponsor'
                         ? '2px solid rgba(0, 212, 255, 0.5)'
-                        : '2px solid rgba(16, 185, 129, 0.5)',
+                        : '2px solid rgba(244, 248, 255, 0.5)',
                     borderRadius: '20px',
                     padding: '24px 22px',
                     boxShadow: '0 22px 50px rgba(0, 0, 0, 0.5)',
@@ -1940,10 +1940,10 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                         borderRadius: '12px',
                         border:
                           pledgeType === 'player_rsvp'
-                            ? '2px solid #10b981'
+                            ? '2px solid #38bdf8'
                             : '1px solid rgba(255, 255, 255, 0.16)',
-                        background: pledgeType === 'player_rsvp' ? 'rgba(16, 185, 129, 0.2)' : '#070b14',
-                        color: pledgeType === 'player_rsvp' ? '#34d399' : '#cbd5e1',
+                        background: pledgeType === 'player_rsvp' ? 'rgba(56, 189, 248, 0.2)' : '#070b14',
+                        color: pledgeType === 'player_rsvp' ? '#5cc8fb' : '#cbd5e1',
                         fontWeight: 900,
                         fontSize: '14px',
                         cursor: 'pointer',
@@ -1979,13 +1979,13 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                   {submittedResult ? (
                     <div
                       style={{
-                        background: 'rgba(16, 185, 129, 0.14)',
-                        border: '1px solid rgba(16, 185, 129, 0.45)',
+                        background: 'rgba(56, 189, 248, 0.14)',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
                         borderRadius: '16px',
                         padding: '20px',
                       }}
                     >
-                      <div style={{ fontSize: '13px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '13px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                         {submittedResult.pledgeType === 'table_sponsor'
                           ? 'TABLE SPONSORSHIP PLEDGE RECORDED!'
                           : 'PLAYER SEAT RSVP CONFIRMED!'}
@@ -2114,9 +2114,9 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                                 minHeight: '44px',
                                 padding: '0 14px',
                                 borderRadius: '10px',
-                                border: '1px solid #34d399',
-                                background: 'rgba(16, 185, 129, 0.2)',
-                                color: '#34d399',
+                                border: '1px solid #5cc8fb',
+                                background: 'rgba(56, 189, 248, 0.2)',
+                                color: '#5cc8fb',
                                 fontWeight: 800,
                                 cursor: 'pointer',
                               }}
@@ -2247,7 +2247,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                             type="checkbox"
                             checked={smsOptIn}
                             onChange={(e) => setSmsOptIn(e.target.checked)}
-                            style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
+                            style={{ width: '20px', height: '20px', accentColor: '#38bdf8', flexShrink: 0 }}
                           />
                           <span>Send Me SMS Event Reminders And Table Updates (Reply STOP To Opt Out)</span>
                         </label>
@@ -2263,7 +2263,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                             background:
                               pledgeType === 'table_sponsor'
                                 ? 'linear-gradient(135deg, #00d4ff, #38bdf8)'
-                                : 'linear-gradient(135deg, #10b981, #34d399)',
+                                : 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                             color: '#070b14',
                             fontWeight: 900,
                             fontSize: '16px',
@@ -2290,7 +2290,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     className="ce-no-print"
                     style={{
                       background: '#081526',
-                      border: '1.5px solid rgba(16, 185, 129, 0.5)',
+                      border: '1.5px solid rgba(56, 189, 248, 0.5)',
                       borderRadius: '18px',
                       padding: '20px',
                       display: 'grid',
@@ -2307,7 +2307,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                        <div style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                           Organizer Marketing &amp; Donor Promotion Suite
                         </div>
                         <h3 style={{ margin: '4px 0 0', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
@@ -2383,7 +2383,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                           }}
                         >
                           <span>Printable QR Sign-Up Poster</span>
-                          <span style={{ color: '#34d399', fontSize: '12px' }}>High-Res QR</span>
+                          <span style={{ color: '#5cc8fb', fontSize: '12px' }}>High-Res QR</span>
                         </a>
 
                         <Link
@@ -2401,8 +2401,8 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                             padding: '0 14px',
                             borderRadius: '10px',
                             background: '#060d1a',
-                            border: '1px solid rgba(16, 185, 129, 0.4)',
-                            color: '#34d399',
+                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            color: '#5cc8fb',
                             textDecoration: 'none',
                             fontWeight: 800,
                             fontSize: '13.5px',
@@ -2436,7 +2436,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                             padding: '0 14px',
                             borderRadius: '10px',
                             border: '1px solid rgba(56, 189, 248, 0.45)',
-                            background: rsvpLinkCopied ? '#10b981' : '#1d4ed8',
+                            background: rsvpLinkCopied ? '#38bdf8' : '#1d4ed8',
                             color: rsvpLinkCopied ? '#060d1a' : '#f8fafc',
                             fontWeight: 900,
                             fontSize: '13.5px',
@@ -2461,7 +2461,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                             minHeight: '46px',
                             padding: '0 16px',
                             borderRadius: '10px',
-                            background: '#10b981',
+                            background: '#38bdf8',
                             color: '#060d1a',
                             textDecoration: 'none',
                             fontWeight: 900,
@@ -2504,7 +2504,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                         minHeight: '46px',
                         padding: '0 18px',
                         borderRadius: '12px',
-                        background: '#10b981',
+                        background: '#38bdf8',
                         color: '#060d1a',
                         textDecoration: 'none',
                         fontWeight: 900,
@@ -2520,7 +2520,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     data-testid="charity-guest-sponsor-intake-card"
                     style={{
                       background: '#111827',
-                      border: '1px solid rgba(16, 185, 129, 0.42)',
+                      border: '1px solid rgba(56, 189, 248, 0.42)',
                       borderRadius: '18px',
                       padding: '20px',
                       display: 'grid',
@@ -2528,7 +2528,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                         Instant TV Ticker &amp; Table Tent Recognition
                       </div>
                       <h3 style={{ margin: '4px 0 4px', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
@@ -2545,11 +2545,11 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                         style={{
                           padding: '14px',
                           borderRadius: '12px',
-                          background: 'rgba(16, 185, 129, 0.16)',
-                          border: '1px solid #10b981',
+                          background: 'rgba(56, 189, 248, 0.16)',
+                          border: '1px solid #38bdf8',
                           fontSize: '13.5px',
                           fontWeight: 800,
-                          color: '#34d399',
+                          color: '#5cc8fb',
                         }}
                       >
                         Sponsor &amp; Prize Pledge Submitted To The Event Director Queue For Live TV Ticker Approval!
@@ -2704,7 +2704,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       />
                     )}
                     <div style={{ flex: 1, minWidth: '180px' }}>
-                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399' }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#5cc8fb' }}>
                         {`TABLE CODE: ${eventData.table_code}`}
                       </div>
                       <div style={{ fontSize: '16px', fontWeight: 800, margin: '4px 0 6px' }}>
@@ -2723,9 +2723,9 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                             minHeight: '46px',
                             padding: '0 14px',
                             borderRadius: '10px',
-                            border: '1px solid rgba(16, 185, 129, 0.45)',
-                            background: 'rgba(16, 185, 129, 0.12)',
-                            color: '#34d399',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            background: 'rgba(56, 189, 248, 0.12)',
+                            color: '#5cc8fb',
                             textDecoration: 'none',
                             fontWeight: 800,
                             fontSize: '13.5px',
@@ -2796,7 +2796,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                           <tbody>
                             {blindLevels.map((lvl) => (
                               <tr key={lvl.level} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                                <td style={{ padding: '7px 12px', fontWeight: 800, color: '#34d399' }}>{lvl.level}</td>
+                                <td style={{ padding: '7px 12px', fontWeight: 800, color: '#5cc8fb' }}>{lvl.level}</td>
                                 <td style={{ padding: '7px 12px', fontWeight: 700 }}>
                                   {`${Number(lvl.smallBlind || 0).toLocaleString()} / ${Number(lvl.bigBlind || 0).toLocaleString()}`}
                                 </td>

@@ -254,8 +254,8 @@ export default function ClubCommanderBadgesPage() {
             style={{
               width: '100%',
               background: '#040b16',
-              color: '#34d399',
-              border: '1px solid rgba(52, 211, 153, 0.35)',
+              color: '#5cc8fb',
+              border: '1px solid rgba(92, 200, 251, 0.35)',
               padding: 12,
               fontFamily: 'monospace',
               fontSize: 12.5,

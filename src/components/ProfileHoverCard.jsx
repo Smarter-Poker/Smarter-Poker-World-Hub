@@ -10,7 +10,7 @@ import { usePresence } from '../hooks/usePresence';
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
-    border: '#DADDE1', blue: '#1877F2', green: '#42B72A',
+    border: '#DADDE1', blue: '#1877F2', green: '#1D9BF0',
 };
 
 export function ProfileHoverCard({ userId, username, children, position = 'bottom' }) {
@@ -116,14 +116,14 @@ export function ProfileHoverCard({ userId, username, children, position = 'botto
                                         position: 'absolute',
                                         top: 8,
                                         right: 8,
-                                        background: C.green,
+                                        background: '#0369A1',
                                         padding: '4px 8px',
                                         borderRadius: 12,
                                         fontSize: 10,
                                         fontWeight: 600,
                                         color: 'white',
                                     }}>
-                                        🟢 Online
+                                        ● Online
                                     </div>
                                 )}
                             </div>

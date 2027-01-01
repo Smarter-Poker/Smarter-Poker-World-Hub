@@ -73,7 +73,7 @@ export function renderLeagueWrappedSvg({
     : 'Official Standings';
 
   const statusPill = champion
-    ? { label: 'Season Champion', fill: '#4DC660', text: '#060E1A', stroke: '#86DAFF' }
+    ? { label: 'Season Champion', fill: '#5B9DFF', text: '#060E1A', stroke: '#86DAFF' }
     : qualified
       ? { label: 'Qualified Finalist', fill: '#22D3EE', text: '#060E1A', stroke: '#86DAFF' }
       : { label: 'Season Contender', fill: '#1054AE', text: '#F2F7FF', stroke: '#86DAFF' };
@@ -88,7 +88,7 @@ export function renderLeagueWrappedSvg({
     { label: 'Season Points', value: `${pointsNum.toLocaleString('en-US')} Pts`, accent: '#22D3EE' },
     { label: 'Events Played', value: eventsNum.toLocaleString('en-US'), accent: '#F2F7FF' },
     { label: 'Best Finish', value: bestFinishNum > 0 ? formatOrdinal(bestFinishNum) : '--', accent: '#86DAFF' },
-    { label: 'Event Wins', value: winsNum.toLocaleString('en-US'), accent: '#4DC660' },
+    { label: 'Event Wins', value: winsNum.toLocaleString('en-US'), accent: '#5B9DFF' },
     { label: 'Knockouts', value: koNum.toLocaleString('en-US'), accent: '#86DAFF' },
     { label: 'Best Streak', value: streakNum > 0 ? `${streakNum} Wks` : '--', accent: '#F2F7FF' },
   ];

@@ -125,7 +125,7 @@ function MiniBar({ call, status, onExpand, onHangup, extras }) {
                 position: 'fixed', zIndex: 10050, right: 8, width: 'min(320px, calc(100vw - 16px))',
                 top: 'calc(var(--sp-header-height, 54px) + 6px)',
                 display: 'flex', alignItems: 'center', gap: 10, padding: '6px 6px 6px 8px', minHeight: 56,
-                borderRadius: 28, background: '#16a34a', color: 'white', boxShadow: '0 6px 24px rgba(0,0,0,0.35)',
+                borderRadius: 28, background: '#0369a1', color: 'white', boxShadow: '0 6px 24px rgba(0,0,0,0.35)',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
             }}>
                 <button type="button" aria-label="Return To Call" onClick={onExpand} style={{

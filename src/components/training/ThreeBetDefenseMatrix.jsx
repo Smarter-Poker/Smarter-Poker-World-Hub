@@ -24,7 +24,7 @@ const MATCHUPS = [
     note: 'CO vs BTN 3-bet: medium defense. Call range is wider since CO opens wider.',
   },
   {
-    opener: 'BTN', threeBetter: 'BB', color: '#10b981',
+    opener: 'BTN', threeBetter: 'BB', color: '#38bdf8',
     defense: { fourBet: 12, call: 35, fold: 53 },
     fourBetRange: 'AA-QQ, AKs, AKo (value) + A5s-A2s, K9s, Q9s (bluffs)',
     callRange: 'JJ-77, AQs-ATs, AQo-AJo, KQs-KTs, QJs-QTs, JTs, T9s, 98s, 87s, 76s',

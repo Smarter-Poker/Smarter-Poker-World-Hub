@@ -147,8 +147,8 @@ export function buildFormulaCardSvg({
   <rect x="285" y="40" width="340" height="32" rx="8" fill="#082438" stroke="#38bdf8" stroke-width="1.5"/>
   <text x="455" y="61" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono, monospace, sans-serif" font-size="13" font-weight="800" letter-spacing="1">${escapeXml(effectiveBadge)}</text>
 
-  <rect x="860" y="40" width="284" height="32" rx="16" fill="#06281e" stroke="#10b981" stroke-width="1.5"/>
-  <text x="1002" y="61" text-anchor="middle" fill="#34d399" font-family="JetBrains Mono, monospace, sans-serif" font-size="12.5" font-weight="700">DOI: 10.5281/zenodo.24115647</text>
+  <rect x="860" y="40" width="284" height="32" rx="16" fill="#112236" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="1002" y="61" text-anchor="middle" fill="#5cc8fb" font-family="JetBrains Mono, monospace, sans-serif" font-size="12.5" font-weight="700">DOI: 10.5281/zenodo.24115647</text>
 
   <!-- Formula Title -->
   <text x="56" y="136" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="36" font-weight="900">${escapeXml(effectiveTitle)}</text>
@@ -160,7 +160,7 @@ export function buildFormulaCardSvg({
 
   <!-- Quantitative Benchmark Strip -->
   <rect x="56" y="326" width="1088" height="86" rx="12" fill="#091120" stroke="#1e293b" stroke-width="1.5"/>
-  <text x="84" y="356" fill="#34d399" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="800" letter-spacing="1.2">SOLVER &amp; COMBINATORIAL BENCHMARK THRESHOLDS</text>
+  <text x="84" y="356" fill="#5cc8fb" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="800" letter-spacing="1.2">SOLVER &amp; COMBINATORIAL BENCHMARK THRESHOLDS</text>
   <text x="84" y="388" fill="#e2e8f0" font-family="JetBrains Mono, monospace, sans-serif" font-size="17.5" font-weight="700">${escapeXml(effectiveBenchmark)}</text>
 
   <!-- If / Then / Because Decision Rule Box -->

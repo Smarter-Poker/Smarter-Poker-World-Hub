@@ -74,8 +74,8 @@ export default function TrendingVenues({ onCheckIn }) {
                     </span>
                 </div>
                 <span style={{
-                    fontSize: 11, fontWeight: 700, color: '#059669',
-                    padding: '2px 8px', borderRadius: 10, background: '#ECFDF5',
+                    fontSize: 11, fontWeight: 700, color: '#0284c7',
+                    padding: '2px 8px', borderRadius: 10, background: '#F0F9FF',
                 }}>
                     LIVE
                 </span>
@@ -101,7 +101,7 @@ export default function TrendingVenues({ onCheckIn }) {
                             {/* Rank Badge */}
                             <div style={{
                                 width: 26, height: 26, borderRadius: '50%',
-                                background: i === 0 ? '#1877F2' : i === 1 ? '#0EA5E9' : i === 2 ? '#10B981' : C.bg,
+                                background: i === 0 ? '#1877F2' : i === 1 ? '#0EA5E9' : i === 2 ? '#0369A1' : C.bg,
                                 color: i < 3 ? '#FFFFFF' : C.text,
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 fontSize: 12, fontWeight: 800, flexShrink: 0,
@@ -131,8 +131,8 @@ export default function TrendingVenues({ onCheckIn }) {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                                 <div style={{
                                     padding: '3px 8px', borderRadius: 12,
-                                    background: v.trend === 'rising' ? '#ECFDF5' : '#EFF6FF',
-                                    color: v.trend === 'rising' ? '#059669' : '#1877F2',
+                                    background: v.trend === 'rising' ? '#F0F9FF' : '#EFF6FF',
+                                    color: v.trend === 'rising' ? '#0284c7' : '#1877F2',
                                     fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
                                 }}>
                                     {v.count} {v.count === 1 ? 'check-in' : 'check-ins'}

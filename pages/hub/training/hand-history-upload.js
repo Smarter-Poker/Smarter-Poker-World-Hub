@@ -457,8 +457,8 @@ const GRADE_TIERS = {
     label: 'Best',
     icon: '◆',
     color: 'var(--sp-accent-green)',
-    bg: 'rgba(34,197,94,0.1)',
-    border: 'rgba(34,197,94,0.3)',
+    bg: 'rgba(56,189,248,0.1)',
+    border: 'rgba(56,189,248,0.3)',
   },
   CORRECT: {
     label: 'Correct',
@@ -872,7 +872,7 @@ function LeakReport({ hands }) {
           </a>
         )}
         {packCopied && (
-          <span className={at.small} style={{ color: '#6ee7b7' }}>
+          <span className={at.small} style={{ color: '#a5dcfb' }}>
             Signed Pack URL Copied To Clipboard
           </span>
         )}
@@ -1501,14 +1501,14 @@ export default function HandHistoryUploadPage() {
                       padding: '10px 12px',
                       borderRadius: 6,
                       background: 'rgba(15, 23, 42, 0.78)',
-                      border: nlSpotResult.ok ? '1px solid rgba(34, 197, 94, 0.35)' : '1px solid rgba(239, 68, 68, 0.4)',
+                      border: nlSpotResult.ok ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid rgba(239, 68, 68, 0.4)',
                       fontSize: 12,
                       color: '#E4E6EB',
                     }}
                   >
                     {nlSpotResult.ok ? (
                       <div style={{ display: 'grid', gap: 4 }}>
-                        <strong style={{ color: '#22C55E' }}>{nlSpotResult.actionSummary}</strong>
+                        <strong style={{ color: '#38BDF8' }}>{nlSpotResult.actionSummary}</strong>
                         {nlSpotResult.warnings?.length > 0 && (
                           <span style={{ color: '#94A3B8' }}>{nlSpotResult.warnings.join(' · ')}</span>
                         )}
@@ -1628,7 +1628,7 @@ export default function HandHistoryUploadPage() {
                       <Link
                         href={replayResult.drillHref || replayResult.drillLaunchHref}
                         className="sd-button"
-                        style={{ textDecoration: 'none', color: '#22C55E', borderColor: '#22C55E' }}
+                        style={{ textDecoration: 'none', color: '#38BDF8', borderColor: '#38BDF8' }}
                       >
                         Launch Replay + {replayResult.sisterCount || 0} Sister Spots In Arena
                       </Link>
@@ -1677,12 +1677,12 @@ export default function HandHistoryUploadPage() {
                       padding: '12px 14px',
                       borderRadius: 6,
                       background: '#040d18',
-                      border: '1px solid rgba(34, 197, 94, 0.35)',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
                       display: 'grid',
                       gap: 8,
                     }}
                   >
-                    <strong style={{ fontSize: 13, color: '#22C55E' }}>
+                    <strong style={{ fontSize: 13, color: '#38BDF8' }}>
                       Loaded Anchor Spot ({replayResult.anchorSpot?.heroPosition || replayPos} · {String(replayResult.anchorSpot?.street || replayStreet).toUpperCase()} · {replayResult.anchorSpot?.stackDepth || replayStack}BB) With {countLabel(replayResult.sisterCount || 0, 'Sister Spot')}
                     </strong>
                     {Array.isArray(replayResult.sisterSpots) && replayResult.sisterSpots.length > 0 ? (

@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const SNG_STAGES = [
-  { stage: 'Early Stage (Deep Stacks)', icon: '★', color: '#22c55e', bb: '50-100bb',
+  { stage: 'Early Stage (Deep Stacks)', icon: '★', color: '#38bdf8', bb: '50-100bb',
     detail: 'Play conservatively. The blinds are tiny and ICM pressure is minimal. Focus on building reads and avoiding big mistakes.',
     strategy: 'Open tight from EP (12-15%). Widen on BTN (30-35%). Set-mine with small pairs. Fold marginal hands.',
     avoid: 'Don\'t play big pots with one-pair hands. Don\'t try to "build a stack" - survival is more important than chips.',
@@ -63,8 +63,8 @@ export default function SitAndGoGuide() {
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{s.detail}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>STRATEGY</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>STRATEGY</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{s.strategy}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

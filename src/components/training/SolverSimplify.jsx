@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const SIMPLIFY_RULES = [
-  { rule: 'Replace Mixed Strategies with Pure Actions', icon: '', color: '#22c55e',
+  { rule: 'Replace Mixed Strategies with Pure Actions', icon: '', color: '#f4f8ff',
     solver: 'Solver bets AK 62% and checks 38% on A♠7♦2♣.',
     simplified: 'Always bet AK on this board. Always check AQ. Split your range by hand, not by randomizer.',
     evLoss: '<0.5 BB/100 - almost zero EV lost from this simplification.',
@@ -63,8 +63,8 @@ export default function SolverSimplify() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444' }}>What Solver Does</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{rule.solver}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Simplified Version</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Simplified Version</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{rule.simplified}</div>
           </div>
           <div style={{ background: `${rule.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${rule.color}` }}>

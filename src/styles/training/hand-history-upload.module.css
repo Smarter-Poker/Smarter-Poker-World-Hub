@@ -162,7 +162,7 @@
   line-height: 1.45;
 }
 
-.tip[data-type='good'] { color: #5ee08a; }
+.tip[data-type='good'] { color: #f4f8ff; }
 .tip[data-type='warning'] { color: #86daff; }
 
 .sessionRow {

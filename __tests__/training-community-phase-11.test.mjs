@@ -141,7 +141,7 @@ test('the Phase 11 visual system uses straight dimensional cards and responsive 
   assert.match(css, /\.sp-training-command div\[style\*="border: 1px"\][\s\S]*border-radius:\s*0\s*!important/);
   assert.match(css, /\.sp-command-grid--challenges,[\s\S]*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /@media \(max-width: 768px\)[\s\S]*\.sp-command-grid--challenges,[\s\S]*grid-template-columns:\s*minmax\(0, 1fr\)\s*!important/);
-  assert.match(css, /\.sp-command-verdict\.is-correct[\s\S]*#50f1b5/);
+  assert.match(css, /\.sp-command-verdict\.is-correct[\s\S]*#96dcfe/);
   assert.match(css, /\.sp-command-header::after[\s\S]*#86daff/);
 });
 

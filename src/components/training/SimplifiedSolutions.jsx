@@ -133,7 +133,7 @@ export default function SimplifiedSolutions() {
                 <span style={{ fontSize: 14, fontWeight: 800, color: d.size === 'Check' ? '#94a3b8' : '#3b82f6' }}>{d.size}</span>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{d.freq}%</span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: d.ev >= 0 ? '#22c55e' : '#ef4444', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: d.ev >= 0 ? '#38bdf8' : '#ef4444', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
                     {d.ev >= 0 ? '+' : ''}{d.ev.toFixed(2)}bb
                   </span>
                 </div>

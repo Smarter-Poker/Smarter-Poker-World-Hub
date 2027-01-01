@@ -741,12 +741,12 @@ export default function JarvisBeginnerTutor({
                               padding: '4px 10px',
                               borderRadius: 6,
                               border: isCopied
-                                ? '1px solid rgba(74, 222, 128, 0.44)'
+                                ? '1px solid rgba(125, 211, 252, 0.44)'
                                 : '1px solid rgba(56, 189, 248, 0.32)',
                               background: isCopied
-                                ? 'rgba(74, 222, 128, 0.14)'
+                                ? 'rgba(125, 211, 252, 0.14)'
                                 : 'rgba(6, 16, 31, 0.9)',
-                              color: isCopied ? '#86EFAC' : '#BAE6FD',
+                              color: isCopied ? '#F4F8FF' : '#BAE6FD',
                               fontSize: 12,
                               fontWeight: 700,
                               cursor: 'pointer',
@@ -756,7 +756,7 @@ export default function JarvisBeginnerTutor({
                             }}
                           >
                             {isCopied ? (
-                              <Check size={12} color="#4ADE80" aria-hidden="true" />
+                              <Check size={12} color="#7DD3FC" aria-hidden="true" />
                             ) : (
                               <Copy size={12} color="#38BDF8" aria-hidden="true" />
                             )}
@@ -788,9 +788,9 @@ export default function JarvisBeginnerTutor({
                               minHeight: 44,
                               padding: '4px 12px',
                               borderRadius: 6,
-                              border: '1px solid rgba(74, 222, 128, 0.4)',
-                              background: 'rgba(74, 222, 128, 0.1)',
-                              color: '#86EFAC',
+                              border: '1px solid rgba(125, 211, 252, 0.4)',
+                              background: 'rgba(125, 211, 252, 0.1)',
+                              color: '#F4F8FF',
                               fontSize: 12,
                               fontWeight: 700,
                               cursor: loading ? 'wait' : 'pointer',
@@ -799,7 +799,7 @@ export default function JarvisBeginnerTutor({
                               gap: 5,
                             }}
                           >
-                            <MessageSquare size={12} color="#4ADE80" aria-hidden="true" />
+                            <MessageSquare size={12} color="#7DD3FC" aria-hidden="true" />
                             <span>{chip.label}</span>
                           </button>
                         ))}

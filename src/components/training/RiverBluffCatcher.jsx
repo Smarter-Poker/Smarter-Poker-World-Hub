@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const BLUFFCATCH_SPOTS = [
-  { spot: 'Missed Draw Board - Villain Bets Big', color: '#22c55e', icon: '✓',
+  { spot: 'Missed Draw Board - Villain Bets Big', color: '#f4f8ff', icon: '✓',
     board: 'K♥9♥4♣ 2♦ → 6♠', betSize: '80% pot',
     decision: 'CALL', confidence: 'High',
     reason: 'Flush draw bricked. Many combos of A♥x, Q♥x missed. Villain has plenty of bluffs here.',
@@ -26,7 +26,7 @@ const BLUFFCATCH_SPOTS = [
     decision: 'FOLD', confidence: 'High',
     reason: 'River check-raises at low/mid stakes are almost NEVER bluffs. This is a set, straight, or two pair.',
     checklist: 'At lower stakes, river X/R = fold everything except the nuts. Trust this until proven otherwise.' },
-  { spot: 'Triple Barrel on Dry Board', color: '#22c55e', icon: '',
+  { spot: 'Triple Barrel on Dry Board', color: '#f4f8ff', icon: '',
     board: 'K♠7♦2♣ 5♣ → 9♥', betSize: '75% pot',
     decision: 'CALL', confidence: 'Medium',
     reason: 'Dry board means few value combos (KK, 77, 22, K7s). Villain\'s range has many bluffs after 3 barrels.',
@@ -39,7 +39,7 @@ export default function RiverBluffCatcher() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          River Bluff Catcher
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Call Or Fold? The Hardest Decision In Poker.</p>
@@ -59,9 +59,9 @@ export default function RiverBluffCatcher() {
         style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: spot.color }}>{spot.spot}</div>
-          <div style={{ background: spot.decision === 'CALL' ? 'rgba(34,197,94,0.2)' : spot.decision === 'FOLD' ? 'rgba(239,68,68,0.2)' : 'rgba(56, 189, 248,0.2)',
+          <div style={{ background: spot.decision === 'CALL' ? 'rgba(244,248,255,0.2)' : spot.decision === 'FOLD' ? 'rgba(239,68,68,0.2)' : 'rgba(56, 189, 248,0.2)',
             borderRadius: 6, padding: '3px 10px' }}>
-            <span style={{ fontSize: 13, fontWeight: 800, color: spot.decision === 'CALL' ? '#22c55e' : spot.decision === 'FOLD' ? '#ef4444' : '#86daff' }}>{spot.decision}</span>
+            <span style={{ fontSize: 13, fontWeight: 800, color: spot.decision === 'CALL' ? '#f4f8ff' : spot.decision === 'FOLD' ? '#ef4444' : '#86daff' }}>{spot.decision}</span>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>

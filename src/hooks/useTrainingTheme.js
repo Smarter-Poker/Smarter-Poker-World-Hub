@@ -31,8 +31,8 @@ export const SMARTERPOKER_DARK = {
     primaryDim: 'rgba(35, 116, 225, 0.15)',
 
     // Status colors
-    success: '#31a24c',    // SmarterPoker green
-    successGlow: 'rgba(49, 162, 76, 0.4)',
+    success: '#1d9bf0',    // SmarterPoker blue
+    successGlow: 'rgba(29, 155, 240, 0.4)',
     warning: '#86daff',    // SmarterPoker warning
     warningGlow: 'rgba(134, 218, 255, 0.4)',
     danger: '#f02849',     // SmarterPoker red
@@ -53,7 +53,7 @@ export const SMARTERPOKER_DARK = {
 // =============================================================================
 
 export const ACTION_COLORS = {
-    call: { bg: '#22c55e', text: '#fff', label: 'Call' },       // Green
+    call: { bg: '#0369a1', text: '#fff', label: 'Call' },       // Blue
     raise: { bg: '#86daff', text: '#000', label: 'Raise' }, 
     bet: { bg: '#86daff', text: '#000', label: 'Bet' },     
     allIn: { bg: '#a855f7', text: '#fff', label: 'All In' },    // Purple
@@ -142,7 +142,7 @@ export default function useTrainingTheme() {
                 text: SMARTERPOKER_DARK.primary,
             },
             buttonCorrect: {
-                bg: `linear-gradient(180deg, #1a5a3a 0%, #0d4028 100%)`,
+                bg: `linear-gradient(180deg, #1f5077 0%, #1b3853 100%)`,
                 border: SMARTERPOKER_DARK.success,
                 text: SMARTERPOKER_DARK.success,
             },
@@ -164,7 +164,7 @@ export default function useTrainingTheme() {
         // Debug overlay
         debug: {
             bg: 'rgba(0, 0, 0, 0.9)',
-            text: '#0f0',
+            text: '#7df',
             border: SMARTERPOKER_DARK.highlight,
         },
     }), []);

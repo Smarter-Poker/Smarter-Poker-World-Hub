@@ -39,7 +39,7 @@ const card = {
 const rowLink = { minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, color: '#E2E8F0', textDecoration: 'none' };
 
 function StepIcon({ done, open }) {
-  if (done) return <CheckCircle2 size={16} color="#4ADE80" aria-hidden="true" />;
+  if (done) return <CheckCircle2 size={16} color="#7DD3FC" aria-hidden="true" />;
   if (open) return <Circle size={16} color="#38BDF8" aria-hidden="true" />;
   return <Lock size={15} color="#64748B" aria-hidden="true" />;
 }
@@ -95,7 +95,7 @@ export default function Course2OverviewPage() {
               </Link>
             )}
             {unlocked && data?.finalPassed && (
-              <p role="status" style={{ margin: 0, color: '#86EFAC' }}>You Passed The Course 2 Final Exam. Every Lesson Stays Open For Review.</p>
+              <p role="status" style={{ margin: 0, color: '#BAE6FD' }}>You Passed The Course 2 Final Exam. Every Lesson Stays Open For Review.</p>
             )}
             {unlocked && (
               <p style={{ margin: 0, fontSize: 13, color: '#BAE6FD', display: 'inline-flex', alignItems: 'center', gap: 6 }}>

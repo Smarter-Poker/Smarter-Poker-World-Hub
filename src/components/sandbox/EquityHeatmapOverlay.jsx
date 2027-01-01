@@ -79,13 +79,13 @@ function describeTexture(cards) {
 }
 
 function heatColor(eq) {
-    if (eq > 55) return 'rgba(77,224,165,0.35)';
+    if (eq > 55) return 'rgba(244,248,255,0.35)';
     if (eq < 45) return 'rgba(255,107,122,0.35)';
     return 'rgba(99,231,255,0.25)';
 }
 
 function heatBorder(eq) {
-    if (eq > 55) return 'rgba(77,224,165,0.6)';
+    if (eq > 55) return 'rgba(244,248,255,0.6)';
     if (eq < 45) return 'rgba(255,107,122,0.6)';
     return 'rgba(99,231,255,0.6)';
 }

@@ -539,9 +539,9 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
 
             if (isAnswered) {
               if (isRightOption) {
-                borderColor = '#4ADE80';
-                background = 'rgba(74, 222, 128, 0.16)';
-                textColor = '#DCFCE7';
+                borderColor = '#7DD3FC';
+                background = 'rgba(125, 211, 252, 0.16)';
+                textColor = '#E0F2FE';
               } else if (chosen) {
                 borderColor = '#F87171';
                 background = 'rgba(248, 113, 113, 0.16)';
@@ -588,10 +588,10 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
               padding: '10px 12px',
               borderRadius: 6,
               background: isCorrect
-                ? 'rgba(74, 222, 128, 0.12)'
+                ? 'rgba(125, 211, 252, 0.12)'
                 : 'rgba(56, 189, 248, 0.12)',
               border: isCorrect
-                ? '1px solid rgba(74, 222, 128, 0.42)'
+                ? '1px solid rgba(125, 211, 252, 0.42)'
                 : '1px solid rgba(56, 189, 248, 0.4)',
               display: 'flex',
               alignItems: 'flex-start',
@@ -599,12 +599,12 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
             }}
           >
             {isCorrect ? (
-              <CheckCircle2 size={17} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+              <CheckCircle2 size={17} color="#7DD3FC" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
             ) : (
               <XCircle size={17} color="#F87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
             )}
             <div style={{ fontSize: 13, lineHeight: 1.5, color: '#E2E8F0' }}>
-              <strong style={{ color: isCorrect ? '#86EFAC' : '#BAE6FD', marginRight: 6 }}>
+              <strong style={{ color: isCorrect ? '#F4F8FF' : '#BAE6FD', marginRight: 6 }}>
                 {isCorrect ? 'Spot On!' : 'Great Check - Here Is Why:'}
               </strong>
               <span>{spot.explanation}</span>
@@ -682,9 +682,9 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
               minHeight: 44,
               padding: '0 14px',
               borderRadius: 6,
-              background: 'rgba(16, 185, 129, 0.14)',
-              border: '1px solid rgba(74, 222, 128, 0.38)',
-              color: '#86EFAC',
+              background: 'rgba(56, 189, 248, 0.14)',
+              border: '1px solid rgba(125, 211, 252, 0.38)',
+              color: '#BAE6FD',
               fontSize: 13,
               fontWeight: 800,
               textDecoration: 'none',

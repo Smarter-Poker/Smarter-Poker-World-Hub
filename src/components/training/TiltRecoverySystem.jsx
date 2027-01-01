@@ -56,7 +56,7 @@ const TILT_TYPES = [
     severity: 'Critical',
   },
   {
-    type: 'Winner Tilt', emoji: 'Overconfidence', color: '#10b981',
+    type: 'Winner Tilt', emoji: 'Overconfidence', color: '#f4f8ff',
     trigger: 'On a heater, feeling invincible',
     symptoms: ['Playing too many hands because youre running well', 'Taking unnecessary risks', 'Ignoring pot odds because youll probably win', 'Staying too long to keep winning'],
     recovery: [
@@ -73,9 +73,9 @@ function TiltRecoverySystem() {
   const [selected, setSelected] = useState(null);
   const [tiltLevel, setTiltLevel] = useState(3);
 
-  const sevColors = { 'Critical': '#dc2626', 'High': '#ef4444', 'Medium': '#38bdf8', 'Low': '#10b981' };
+  const sevColors = { 'Critical': '#dc2626', 'High': '#ef4444', 'Medium': '#38bdf8', 'Low': '#f4f8ff' };
   const tiltLabels = ['Zen', 'Calm', 'Slight', 'Moderate', 'Strong', 'Severe', 'Critical'];
-  const tiltColors = ['#10b981', '#10b981', '#84cc16', '#38bdf8', '#38bdf8', '#ef4444', '#dc2626'];
+  const tiltColors = ['#f4f8ff', '#f4f8ff', '#bdd0e2', '#38bdf8', '#38bdf8', '#ef4444', '#dc2626'];
 
   try {
     return (
@@ -89,7 +89,7 @@ function TiltRecoverySystem() {
             <span style={{ fontSize: 13, fontWeight: 800, color: tiltColors[tiltLevel] }}>{tiltLabels[tiltLevel]}</span>
           </div>
           <input type="range" min={0} max={6} value={tiltLevel} onChange={e => setTiltLevel(parseInt(e.target.value))} style={{ width: '100%', accentColor: tiltColors[tiltLevel] }} />
-          <div style={{ textAlign: 'center', fontSize: 12, marginTop: 4, color: tiltLevel >= 4 ? '#ef4444' : tiltLevel >= 2 ? '#86daff' : '#10b981', fontWeight: 600 }}>
+          <div style={{ textAlign: 'center', fontSize: 12, marginTop: 4, color: tiltLevel >= 4 ? '#ef4444' : tiltLevel >= 2 ? '#86daff' : '#f4f8ff', fontWeight: 600 }}>
             {tiltLevel >= 5 ? 'STOP PLAYING. Take a break immediately.' :
              tiltLevel >= 4 ? 'Warning: Your decisions are likely compromised.' :
              tiltLevel >= 2 ? 'Monitor closely. Slow down your decisions.' :
@@ -125,10 +125,10 @@ function TiltRecoverySystem() {
                 ))}
               </div>
 
-              <div style={{ padding: 12, background: 'rgba(16,185,129,0.06)', borderRadius: 10, border: '1px solid rgba(16,185,129,0.15)' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 6 }}>Recovery Protocol:</div>
+              <div style={{ padding: 12, background: 'rgba(244,248,255,0.06)', borderRadius: 10, border: '1px solid rgba(244,248,255,0.15)' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff', marginBottom: 6 }}>Recovery Protocol:</div>
                 {tilt.recovery.map((r, i) => (
-                  <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6, paddingLeft: 8, borderLeft: '2px solid rgba(16,185,129,0.3)', marginBottom: 4 }}>{r}</div>
+                  <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6, paddingLeft: 8, borderLeft: '2px solid rgba(244,248,255,0.3)', marginBottom: 4 }}>{r}</div>
                 ))}
               </div>
             </div>

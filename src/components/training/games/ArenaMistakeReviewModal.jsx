@@ -118,7 +118,7 @@ function ArenaMistakeReviewModal({
                     {pt ? 'Sua ação: ' + flopLabelPt(mistake.selectedLabel ?? mistake.selectedAnswer ?? '-') : `Your Action: ${mistake.selectedAnswer ?? '-'}`}
                 </div>
 
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#22C55E' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8' }}>
                     {pt ? 'Resposta revisada: ' + flopLabelPt(mistake.correctLabel ?? mistake.correctAnswer ?? '-') : `Correct Action: ${mistake.correctAnswer ?? '-'}`}
                 </div>
 

@@ -544,7 +544,7 @@ export default function StartPlayOnlinePage() {
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top right, rgba(0, 212, 255, 0.14), transparent 44%), radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.12), transparent 44%), #070b14',
+            'radial-gradient(circle at top right, rgba(0, 212, 255, 0.14), transparent 44%), radial-gradient(circle at bottom left, rgba(56, 189, 248, 0.12), transparent 44%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
@@ -569,7 +569,7 @@ export default function StartPlayOnlinePage() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   minHeight: '48px',
-                  color: '#34d399',
+                  color: '#5cc8fb',
                   textDecoration: 'none',
                   fontWeight: 800,
                   fontSize: '15px',
@@ -584,7 +584,7 @@ export default function StartPlayOnlinePage() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   minHeight: '48px',
-                  color: '#34d399',
+                  color: '#5cc8fb',
                   textDecoration: 'none',
                   fontWeight: 800,
                   fontSize: '15px',
@@ -659,9 +659,9 @@ export default function StartPlayOnlinePage() {
                 style={{
                   padding: '5px 12px',
                   borderRadius: '999px',
-                  background: 'rgba(16, 185, 129, 0.15)',
-                  border: '1px solid rgba(16, 185, 129, 0.35)',
-                  color: '#34d399',
+                  background: 'rgba(56, 189, 248, 0.15)',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  color: '#5cc8fb',
                   fontSize: '12px',
                   fontWeight: 800,
                 }}
@@ -704,7 +704,7 @@ export default function StartPlayOnlinePage() {
                     background: '#111827',
                     border: selected
                       ? isCorrect
-                        ? '1px solid rgba(16, 185, 129, 0.55)'
+                        ? '1px solid rgba(91, 157, 255, 0.55)'
                         : '1px solid rgba(0, 212, 255, 0.55)'
                       : '1px solid rgba(255, 255, 255, 0.1)',
                     borderRadius: '18px',
@@ -726,8 +726,8 @@ export default function StartPlayOnlinePage() {
                         style={{
                           padding: '4px 10px',
                           borderRadius: '8px',
-                          background: 'rgba(16, 185, 129, 0.16)',
-                          color: '#34d399',
+                          background: 'rgba(56, 189, 248, 0.16)',
+                          color: '#5cc8fb',
                           fontSize: '12px',
                           fontWeight: 800,
                         }}
@@ -789,12 +789,12 @@ export default function StartPlayOnlinePage() {
                             padding: '10px 14px',
                             borderRadius: '12px',
                             border: showRight
-                              ? '2px solid #10b981'
+                              ? '2px solid #5b9dff'
                               : chosen
                                 ? '2px solid #00d4ff'
                                 : '1px solid rgba(255, 255, 255, 0.16)',
                             background: showRight
-                              ? 'rgba(16, 185, 129, 0.18)'
+                              ? 'rgba(91, 157, 255, 0.18)'
                               : chosen
                                 ? 'rgba(0, 212, 255, 0.15)'
                                 : '#070b14',
@@ -817,16 +817,16 @@ export default function StartPlayOnlinePage() {
                         marginTop: '14px',
                         padding: '12px 14px',
                         borderRadius: '12px',
-                        background: isCorrect ? 'rgba(16, 185, 129, 0.12)' : 'rgba(0, 212, 255, 0.12)',
+                        background: isCorrect ? 'rgba(91, 157, 255, 0.12)' : 'rgba(0, 212, 255, 0.12)',
                         border: isCorrect
-                          ? '1px solid rgba(16, 185, 129, 0.35)'
+                          ? '1px solid rgba(91, 157, 255, 0.35)'
                           : '1px solid rgba(0, 212, 255, 0.35)',
                         fontSize: '13.5px',
                         lineHeight: 1.5,
                         color: '#e2e8f0',
                       }}
                     >
-                      <strong style={{ color: isCorrect ? '#34d399' : '#38bdf8', marginRight: '6px' }}>
+                      <strong style={{ color: isCorrect ? '#f4f8ff' : '#38bdf8', marginRight: '6px' }}>
                         {isCorrect
                           ? tr('Optimal +EV Decision!', 'Decision +EV Correcta!', 'Decisao +EV Correta!')
                           : tr('Solver EV Adjustment:', 'Ajuste De Solver:', 'Ajuste Do Solver:')}
@@ -843,7 +843,7 @@ export default function StartPlayOnlinePage() {
           <section
             style={{
               background: '#111827',
-              border: '2px solid rgba(16, 185, 129, 0.45)',
+              border: '2px solid rgba(56, 189, 248, 0.45)',
               borderRadius: '20px',
               padding: '26px 22px',
               boxShadow: '0 24px 55px rgba(0, 0, 0, 0.5)',
@@ -867,8 +867,8 @@ export default function StartPlayOnlinePage() {
                     display: 'inline-block',
                     padding: '4px 10px',
                     borderRadius: '8px',
-                    background: 'rgba(16, 185, 129, 0.16)',
-                    color: '#34d399',
+                    background: 'rgba(56, 189, 248, 0.16)',
+                    color: '#5cc8fb',
                     fontSize: '12px',
                     fontWeight: 800,
                     marginBottom: '10px',
@@ -968,9 +968,9 @@ export default function StartPlayOnlinePage() {
                           minHeight: '48px',
                           padding: '0 14px',
                           borderRadius: '10px',
-                          border: '1px solid #34d399',
-                          background: 'rgba(16, 185, 129, 0.2)',
-                          color: '#34d399',
+                          border: '1px solid #5cc8fb',
+                          background: 'rgba(56, 189, 248, 0.2)',
+                          color: '#5cc8fb',
                           fontWeight: 800,
                           cursor: 'pointer',
                         }}
@@ -1066,7 +1066,7 @@ export default function StartPlayOnlinePage() {
                       type="checkbox"
                       checked={smsOptIn}
                       onChange={(e) => setSmsOptIn(e.target.checked)}
-                      style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
+                      style={{ width: '20px', height: '20px', accentColor: '#38bdf8', flexShrink: 0 }}
                     />
                     <span>
                       {tr(
@@ -1085,7 +1085,7 @@ export default function StartPlayOnlinePage() {
                       minHeight: '52px',
                       borderRadius: '14px',
                       border: 'none',
-                      background: 'linear-gradient(135deg, #10b981, #34d399)',
+                      background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                       color: '#070b14',
                       fontWeight: 900,
                       fontSize: '16px',
@@ -1117,8 +1117,8 @@ export default function StartPlayOnlinePage() {
                       display: 'inline-block',
                       padding: '4px 10px',
                       borderRadius: '8px',
-                      background: 'rgba(16, 185, 129, 0.2)',
-                      color: '#34d399',
+                      background: 'rgba(56, 189, 248, 0.2)',
+                      color: '#5cc8fb',
                       fontSize: '12px',
                       fontWeight: 800,
                       marginBottom: '8px',
@@ -1189,7 +1189,7 @@ export default function StartPlayOnlinePage() {
                         justifyContent: 'center',
                         minHeight: '48px',
                         borderRadius: '12px',
-                        background: 'linear-gradient(135deg, #10b981, #34d399)',
+                        background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                         color: '#070b14',
                         textDecoration: 'none',
                         fontWeight: 900,
@@ -1302,9 +1302,9 @@ export default function StartPlayOnlinePage() {
                             justifyContent: 'center',
                             minHeight: '48px',
                             borderRadius: '10px',
-                            background: 'rgba(16, 185, 129, 0.2)',
-                            border: '1px solid #10b981',
-                            color: '#34d399',
+                            background: 'rgba(56, 189, 248, 0.2)',
+                            border: '1px solid #38bdf8',
+                            color: '#5cc8fb',
                             textDecoration: 'none',
                             fontWeight: 900,
                             fontSize: '14px',
@@ -1323,7 +1323,7 @@ export default function StartPlayOnlinePage() {
 
                 {/* STEP 2 HANDLE & FORMAT ENRICHMENT */}
                 <form onSubmit={handleStep2Submit}>
-                  <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399', marginBottom: '6px' }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#5cc8fb', marginBottom: '6px' }}>
                     {tr(
                       'STEP 2 OF 2 · RESERVE PLAYER PROFILE',
                       'PASO 2 DE 2 · PERSONALIZA TU PERFIL',
@@ -1358,9 +1358,9 @@ export default function StartPlayOnlinePage() {
                   {step2Saved && (
                     <div
                       style={{
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        border: '1px solid rgba(16, 185, 129, 0.45)',
-                        color: '#34d399',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        color: '#5cc8fb',
                         padding: '10px 12px',
                         borderRadius: '10px',
                         fontSize: '13.5px',
@@ -1469,7 +1469,7 @@ export default function StartPlayOnlinePage() {
                         minHeight: '48px',
                         borderRadius: '12px',
                         border: 'none',
-                        background: 'linear-gradient(135deg, #10b981, #34d399)',
+                        background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '15px',

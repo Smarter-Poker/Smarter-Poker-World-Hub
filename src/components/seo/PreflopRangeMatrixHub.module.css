@@ -184,7 +184,7 @@
 .quizCtas { display: grid; gap: 10px; }
 .quizCtas > :global(.sd-button) { width: 100%; padding-inline: 14px; }
 .quizMatrixLabel { color: var(--sd-silver-dim); font-size: 0.84rem; }
-.cell.cell.gradedRight { border-color: #3c9a54; background: linear-gradient(180deg, #17432a, #0c2a1a); color: #fff; }
+.cell.cell.gradedRight { border-color: #038dcc; background: linear-gradient(180deg, #1e3b57, #112439); color: #fff; }
 .cell.cell.gradedWrong { border-color: #b2414f; background: linear-gradient(180deg, #4a1820, #2c0d13); color: #fff; }
 .quizShare { font-size: 0.95rem; }
-.quizShare[data-state='done'] { color: #dfffe6; }
+.quizShare[data-state='done'] { color: #eaf8ff; }

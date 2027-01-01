@@ -14,7 +14,7 @@ import PokerCardSvg from './PokerCardSvg';
 import styles from './GTOScenarioDisplay.module.css';
 
 const BAR_COLORS = Object.freeze({
-    green: '#4ade80',
+    green: '#5b9dff',
     blue: '#86daff',
     cyan: '#86daff',
     silver: '#bdd0e2',
@@ -161,7 +161,7 @@ export default function DeterministicGtoVisualCard({
             ctx.fillText(headline, 48, 118);
 
             if (evDisplay) {
-                ctx.fillStyle = '#4ade80';
+                ctx.fillStyle = '#5b9dff';
                 ctx.font = '700 22px system-ui, -apple-system, Arial, sans-serif';
                 ctx.fillText(`Verified EV: ${evDisplay}`, 48, 152);
             }
@@ -214,7 +214,7 @@ export default function DeterministicGtoVisualCard({
                 const fillW = Math.max(row.frequency > 0 ? 12 : 0, Math.round((row.frequency / 100) * barMaxW));
                 if (fillW > 0) {
                     drawRoundedRect(ctx, 48, cursorY + 26, fillW, 14, 7);
-                    ctx.fillStyle = BAR_COLORS[row.tone] || '#4ade80';
+                    ctx.fillStyle = BAR_COLORS[row.tone] || '#5b9dff';
                     ctx.fill();
                 }
                 cursorY += 54;

@@ -81,10 +81,10 @@ export function welcomeBackEmail({ username, club, amount = WELCOME_BACK_AMOUNT 
         + `<body style="margin:0;padding:0;background:#05070a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e7edf3;">`
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#05070a;"><tr><td align="center" style="padding:28px 12px;">`
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#0b0f14;border-radius:12px;"><tr><td style="padding:30px 26px;">`
-        + `<div style="color:#4fc1b3;font-size:18px;font-weight:800;letter-spacing:3px;">SMARTER.POKER</div>`
+        + `<div style="color:#62b6e4;font-size:18px;font-weight:800;letter-spacing:3px;">SMARTER.POKER</div>`
         + `<div style="padding:18px 0 6px 0;color:#ffffff;font-size:22px;font-weight:800;">${esc(fmtChips(amount))} Free Chips Added To Your Wallet</div>`
         + `<div style="padding:0 0 16px 0;font-size:15px;line-height:1.55;">Hi ${esc(name)}, the Midway Union added <b>${esc(fmtChips(amount))} free chips</b> to ${esc(where)}.</div>`
-        + `<a href="${WELCOME_URL}" style="display:inline-block;background:#4fc1b3;color:#05221f;text-decoration:none;font-weight:700;font-size:15px;padding:14px 24px;border-radius:8px;">Play Now</a>`
+        + `<a href="${WELCOME_URL}" style="display:inline-block;background:#62b6e4;color:#101e2d;text-decoration:none;font-weight:700;font-size:15px;padding:14px 24px;border-radius:8px;">Play Now</a>`
         + `<div style="padding:22px 0 0 0;color:#8a97a8;font-size:12px;line-height:1.6;">Open Club Arena, pick a game and sit down.</div>`
         + unsubscribeFootHtml()
         + `</td></tr></table></td></tr></table></body></html>`;
@@ -102,10 +102,10 @@ export function shell({ subject, heading, lead, cta, ctaUrl, foot }) {
         + `<body style="margin:0;padding:0;background:#05070a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e7edf3;">`
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#05070a;"><tr><td align="center" style="padding:28px 12px;">`
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#0b0f14;border-radius:12px;"><tr><td style="padding:30px 26px;">`
-        + `<div style="color:#4fc1b3;font-size:18px;font-weight:800;letter-spacing:3px;">SMARTER.POKER</div>`
+        + `<div style="color:#62b6e4;font-size:18px;font-weight:800;letter-spacing:3px;">SMARTER.POKER</div>`
         + `<div style="padding:18px 0 6px 0;color:#ffffff;font-size:22px;font-weight:800;">${esc(heading)}</div>`
         + `<div style="padding:0 0 16px 0;font-size:15px;line-height:1.55;">${lead}</div>`
-        + `<a href="${esc(ctaUrl)}" style="display:inline-block;background:#4fc1b3;color:#05221f;text-decoration:none;font-weight:700;font-size:15px;padding:14px 24px;border-radius:8px;">${esc(cta)}</a>`
+        + `<a href="${esc(ctaUrl)}" style="display:inline-block;background:#62b6e4;color:#101e2d;text-decoration:none;font-weight:700;font-size:15px;padding:14px 24px;border-radius:8px;">${esc(cta)}</a>`
         + `<div style="padding:22px 0 0 0;color:#8a97a8;font-size:12px;line-height:1.6;">${esc(foot)}</div>`
         + unsubscribeFootHtml()
         + `</td></tr></table></td></tr></table></body></html>`;

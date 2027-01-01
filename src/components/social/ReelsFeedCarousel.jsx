@@ -4007,7 +4007,7 @@ function ReelsFeedConsoleStyles() {
         cursor: not-allowed;
       }
       .vlc-carousel-viewer-console button[aria-pressed='true'] {
-        color: #c8ffd2 !important;
+        color: #ddf3fe !important;
       }
       .vlc-carousel-viewer-console button:focus-visible,
       .vlc-carousel-viewer-console input:focus-visible {

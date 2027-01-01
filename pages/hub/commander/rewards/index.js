@@ -29,7 +29,7 @@ import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale.j
 const REWARD_CATEGORIES = [
   { id: 'food', label: 'Food & Beverage', icon: Utensils, color: '#1054AE' },
   { id: 'merchandise', label: 'Merchandise', icon: Gift, color: '#2563EB' },
-  { id: 'freeplay', label: 'Free Play', icon: CreditCard, color: '#10B981' },
+  { id: 'freeplay', label: 'Free Play', icon: CreditCard, color: '#5B9DFF' },
   { id: 'tournament', label: 'Tournament Entry', icon: Star, color: '#2563EB' }
 ];
 
@@ -330,7 +330,7 @@ function Rewards({ playerId }) {
               icon={TrendingUp}
               label="Lifetime Earned"
               value={`$${lifetimeEarned}`}
-              color="#10B981"
+              color="#5B9DFF"
             />
             <StatCard
               icon={Clock}
@@ -412,7 +412,7 @@ function Rewards({ playerId }) {
                   className="h-full rounded-full transition-all"
                   style={{
                     width: `${flywheel.progress_pct}%`,
-                    background: 'linear-gradient(90deg, #2563EB, #10B981)',
+                    background: 'linear-gradient(90deg, #2563EB, #5B9DFF)',
                   }}
                 />
               </div>
@@ -429,7 +429,7 @@ function Rewards({ playerId }) {
                         isCurrent
                           ? 'bg-[#2563EB]/30 border-[#1054AE] text-[#F8FAFC]'
                           : isUnlocked
-                            ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                            ? 'bg-[#5B9DFF]/15 border-[#5B9DFF]/50 text-[#5B9DFF]'
                             : 'bg-[#0B1120] border-[#1E293B] text-[#A9BDD1]'
                       }`}
                     >
@@ -449,7 +449,7 @@ function Rewards({ playerId }) {
                 <ul className="space-y-1">
                   {flywheel.unlocked_perks.map((perk) => (
                     <li key={perk} className="text-xs text-[#CBD5E1] flex items-center gap-1.5">
-                      <CheckCircle className="w-3.5 h-3.5 text-[#10B981] shrink-0" aria-hidden="true" />
+                      <CheckCircle className="w-3.5 h-3.5 text-[#5B9DFF] shrink-0" aria-hidden="true" />
                       <span>{perk}</span>
                     </li>
                   ))}
@@ -460,9 +460,9 @@ function Rewards({ playerId }) {
             {/* Statutory Real-Money Cage Ring-Fence Invariant Badge */}
             <div
               data-testid="statutory-cage-ring-fence-badge"
-              className="rounded-xl bg-[#0B1120] border border-[#10B981]/50 p-3 flex items-start gap-2.5"
+              className="rounded-xl bg-[#0B1120] border border-[#5B9DFF]/50 p-3 flex items-start gap-2.5"
             >
-              <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
+              <ShieldCheck className="w-4 h-4 text-[#5B9DFF] shrink-0 mt-0.5" aria-hidden="true" />
               <p className="text-xs font-bold text-[#F8FAFC] leading-snug">
                 {STATUTORY_RING_FENCE_BADGE || 'VIP Tier Progression Only: Real-Money Cage Funds Remain Strictly Ring-Fenced Per Venue'}
               </p>
@@ -536,7 +536,7 @@ function Rewards({ playerId }) {
                           <p className="text-xs font-extrabold uppercase tracking-wider text-[#F2F7FF]">
                             Cage &amp; Kiosk Comp Redemption Pass
                           </p>
-                          <p className="text-sm font-bold text-[#10B981]">
+                          <p className="text-sm font-bold text-[#5B9DFF]">
                             {`$${Number(cageRedemptionPass.amount).toFixed(2)} · ${cageRedemptionPass.categoryLabel} · ${cageRedemptionPass.venueName}`}
                           </p>
                           <p className="text-xs text-[#CBD5E1]">

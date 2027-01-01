@@ -29,14 +29,14 @@ const THROWABLES = {
         <ellipse cx="50" cy="55" rx="38" ry="35" fill="#e53935" />
         <ellipse cx="50" cy="55" rx="38" ry="35" fill="url(#tomShine)" opacity="0.6" />
         <ellipse cx="50" cy="52" rx="32" ry="28" fill="#ef5350" opacity="0.5" />
-        <path d="M42 25 Q50 10 58 25" stroke="#4caf50" strokeWidth="4" fill="none" />
-        <ellipse cx="50" cy="24" rx="8" ry="4" fill="#66bb6a" />
+        <path d="M42 25 Q50 10 58 25" stroke="#38a6ee" strokeWidth="4" fill="none" />
+        <ellipse cx="50" cy="24" rx="8" ry="4" fill="#29b1ef" />
         <defs><radialGradient id="tomShine" cx="35%" cy="35%"><stop offset="0%" stopColor="#fff" stopOpacity="0.4" /><stop offset="100%" stopColor="#fff" stopOpacity="0" /></radialGradient></defs>
       </svg>
     ),
     impactType: 'splat',
     impactColor: '#e53935',
-    particles: ['#e53935', '#ff5252', '#c62828', '#ff8a80', '#4caf50'],
+    particles: ['#e53935', '#ff5252', '#c62828', '#ff8a80', '#38a6ee'],
     spinSpeed: 720,
   },
   egg: {
@@ -192,13 +192,13 @@ const THROWABLES = {
         <circle cx="50" cy="45" r="8" fill="#f8bbd0" opacity="0.5" />
         {[0, 45, 90, 135, 180, 225, 270, 315].map((a, i) => {
           const r = 22; const rad = a * Math.PI / 180;
-          return <circle key={i} cx={50 + r * Math.cos(rad)} cy={45 + r * Math.sin(rad)} r="3" fill={['#ffeb3b', '#00e5ff', '#76ff03', '#ff6d00', '#e040fb', '#ffab00', '#00e5ff', '#ff1744'][i]} />;
+          return <circle key={i} cx={50 + r * Math.cos(rad)} cy={45 + r * Math.sin(rad)} r="3" fill={['#ffeb3b', '#00e5ff', '#abe3ff', '#ff6d00', '#e040fb', '#ffab00', '#00e5ff', '#ff1744'][i]} />;
         })}
       </svg>
     ),
     impactType: 'explode',
     impactColor: '#e91e63',
-    particles: ['#e91e63', '#ffeb3b', '#00e5ff', '#76ff03', '#ff6d00', '#e040fb'],
+    particles: ['#e91e63', '#ffeb3b', '#00e5ff', '#abe3ff', '#ff6d00', '#e040fb'],
     spinSpeed: 0,
   },
   trophy: {
@@ -247,7 +247,7 @@ const THROWABLES = {
         <rect x="22" y="67" width="56" height="8" rx="2" fill="#fdd835" opacity="0.5" />
         <circle cx="35" cy="71" r="4" fill="#e53935" />
         <circle cx="50" cy="71" r="4" fill="#1e88e5" />
-        <circle cx="65" cy="71" r="4" fill="#43a047" />
+        <circle cx="65" cy="71" r="4" fill="#0893d2" />
         <circle cx="15" cy="30" r="4" fill="#fdd835" />
         <circle cx="50" cy="20" r="4" fill="#fdd835" />
         <circle cx="85" cy="30" r="4" fill="#fdd835" />
@@ -268,13 +268,13 @@ const THROWABLES = {
         <path d="M50 50 L56 32 Q58 27 62 31 L56 52" fill="#ffca28" stroke="#f9a825" strokeWidth="1" />
         <path d="M56 52 L62 38 Q64 33 68 37 L60 60 Q55 75 40 78 L35 75" fill="#ffca28" stroke="#f9a825" strokeWidth="1" />
         {[[-8, 20], [8, 15], [0, 10], [-12, 28], [12, 22]].map(([x, y], i) => (
-          <text key={i} x={50 + x} y={y} textAnchor="middle" fontSize="10" fill={['#ff6d00', '#e91e63', '#00bcd4', '#76ff03', '#ffab00'][i]}>✦</text>
+          <text key={i} x={50 + x} y={y} textAnchor="middle" fontSize="10" fill={['#ff6d00', '#e91e63', '#00bcd4', '#abe3ff', '#ffab00'][i]}>✦</text>
         ))}
       </svg>
     ),
     impactType: 'sparkle',
     impactColor: '#ffca28',
-    particles: ['#ffca28', '#ff6d00', '#e91e63', '#76ff03'],
+    particles: ['#ffca28', '#ff6d00', '#e91e63', '#abe3ff'],
     spinSpeed: 0,
   },
 
@@ -374,9 +374,9 @@ const THROWABLES = {
     category: 'objects',
     svg: (s = 50) => (
       <svg width={s} height={s} viewBox="0 0 100 100">
-        <line x1="50" y1="45" x2="48" y2="90" stroke="#2e7d32" strokeWidth="4" />
-        <path d="M46 65 Q35 60 38 55" fill="#4caf50" />
-        <path d="M52 72 Q63 68 60 62" fill="#4caf50" />
+        <line x1="50" y1="45" x2="48" y2="90" stroke="#0070ab" strokeWidth="4" />
+        <path d="M46 65 Q35 60 38 55" fill="#38a6ee" />
+        <path d="M52 72 Q63 68 60 62" fill="#38a6ee" />
         <circle cx="50" cy="35" r="15" fill="#e53935" />
         <circle cx="50" cy="35" r="10" fill="#ef5350" />
         <circle cx="50" cy="33" r="6" fill="#f44336" opacity="0.7" />
@@ -388,7 +388,7 @@ const THROWABLES = {
     ),
     impactType: 'sparkle',
     impactColor: '#e53935',
-    particles: ['#e53935', '#c62828', '#f44336', '#4caf50', '#ff8a80'],
+    particles: ['#e53935', '#c62828', '#f44336', '#38a6ee', '#ff8a80'],
     spinSpeed: 180,
   },
   horseshoe: {
@@ -447,7 +447,7 @@ const THROWABLES = {
     ),
     impactType: 'scatter',
     impactColor: '#fff',
-    particles: ['#e53935', '#1a237e', '#fff', '#ccc', '#2e7d32'],
+    particles: ['#e53935', '#1a237e', '#fff', '#ccc', '#0070ab'],
     spinSpeed: 540,
   },
   alarm: {
@@ -517,7 +517,7 @@ const THROWABLES = {
         {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => {
           const x = 15 + (i % 4) * 25 + Math.random() * 10;
           const y = 10 + Math.floor(i / 4) * 28;
-          const colors = ['#e53935', '#fdd835', '#42a5f5', '#66bb6a', '#ab47bc', '#ff9800'];
+          const colors = ['#e53935', '#fdd835', '#42a5f5', '#f4f8ff', '#ab47bc', '#ff9800'];
           return <rect key={i} x={x} y={y} width={8} height={5} rx={1} fill={colors[i % colors.length]} transform={`rotate(${i * 30} ${x + 4} ${y + 2.5})`} />;
         })}
         <text x="50" y="55" textAnchor="middle" fontSize="24" fontWeight="800" fill="#fff" opacity="0.15">🎉</text>
@@ -525,7 +525,7 @@ const THROWABLES = {
     ),
     impactType: 'explode',
     impactColor: '#fdd835',
-    particles: ['#e53935', '#fdd835', '#42a5f5', '#66bb6a', '#ab47bc', '#ff9800', '#e91e63', '#00e5ff'],
+    particles: ['#e53935', '#fdd835', '#42a5f5', '#f4f8ff', '#ab47bc', '#ff9800', '#e91e63', '#00e5ff'],
     spinSpeed: 0,
     tableWide: true,
   },

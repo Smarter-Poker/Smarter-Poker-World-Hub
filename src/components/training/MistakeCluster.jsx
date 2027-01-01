@@ -183,8 +183,8 @@ const styles = {
         fontWeight: 500,
     },
     emptyContainer: {
-        background: 'rgba(34, 197, 94, 0.05)',
-        border: '1px solid rgba(34, 197, 94, 0.2)',
+        background: 'rgba(56, 189, 248, 0.05)',
+        border: '1px solid rgba(56, 189, 248, 0.2)',
         borderRadius: 0,
         padding: 32,
         textAlign: 'center',
@@ -197,7 +197,7 @@ const styles = {
     emptyTitle: {
         fontSize: 16,
         fontWeight: 900,
-        color: '#22c55e',
+        color: '#38bdf8',
         margin: '0 0 8px 0',
         fontFamily: "var(--font-rajdhani), 'Rajdhani', sans-serif",
     },

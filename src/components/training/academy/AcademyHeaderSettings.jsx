@@ -61,7 +61,7 @@ function SegmentGroup({ id, label, hint, choices, value, onSelect, colors }) {
 }
 
 const FALLBACK_COLORS = Object.freeze({
-  text: '#edf4fb', textSec: '#8b9aaa', border: 'rgba(174, 194, 212, 0.24)', blue: '#22E67A', hoverBg: '#22E67A18',
+  text: '#edf4fb', textSec: '#8b9aaa', border: 'rgba(174, 194, 212, 0.24)', blue: '#6BCFFF', hoverBg: '#6BCFFF18',
 });
 
 /** Presentational panel: rendered on its own by the render tests. */

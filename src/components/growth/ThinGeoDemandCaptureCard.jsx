@@ -190,9 +190,9 @@ export default function ThinGeoDemandCaptureCard({
               style={{
                 padding: '10px 12px',
                 borderRadius: '8px',
-                border: '1px solid rgba(52, 211, 153, 0.45)',
-                background: 'rgba(6, 78, 59, 0.5)',
-                color: '#d1fae5',
+                border: '1px solid rgba(92, 200, 251, 0.45)',
+                background: 'rgba(12, 74, 110, 0.5)',
+                color: '#e0f2fe',
                 fontSize: '13px',
                 fontWeight: 600,
                 lineHeight: 1.45,

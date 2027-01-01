@@ -9,21 +9,21 @@ const RANGE_CONCEPTS = [
   { concept: 'Reading the 13x13 Grid', icon: '■', color: '#3b82f6',
     detail: 'The range grid has 169 cells. Diagonal = pairs (AA to 22). Above diagonal = suited hands. Below = offsuit.',
     tip: 'Top-left is AA (strongest), bottom-right is 32o (weakest). Colors show action frequency.',
-    practice: 'Open GTO Wizard and look at UTG opening range. Notice how tight the "green" area is.',
+    practice: 'Open GTO Wizard and look at UTG opening range. Notice how tight the filled area is.',
     key: 'Suited hands are always above their offsuit counterpart. AKs is top-right of AKo.' },
-  { concept: 'Color Coding Actions', icon: '◇', color: '#22c55e',
-    detail: 'Green = raise/bet. Red = fold. Blue = call. Yellow = mixed. The brighter the color, the higher the frequency.',
-    tip: 'A cell that\'s half green/half blue means you should raise that hand 50% and call 50%.',
+  { concept: 'Color Coding Actions', icon: '◇', color: '#f4f8ff',
+    detail: 'White = raise/bet. Red = fold. Blue = call. Yellow = mixed. The brighter the color, the higher the frequency.',
+    tip: 'A cell that\'s half white/half blue means you should raise that hand 50% and call 50%.',
     practice: 'Look at BB defense vs BTN open. Notice how much blue (calling) there is.',
     key: 'Dark cells = always take that action. Light cells = sometimes. Mixed cells = both actions are close in EV.' },
   { concept: 'Range Density', icon: '▲', color: '#86daff',
     detail: 'A "tight" range looks like a small cluster in the top-left corner. A "wide" range fills most of the grid.',
-    tip: 'UTG opens ~13% (tiny cluster). BTN opens ~40% (huge green area). BB defends ~40% (lots of blue).',
+    tip: 'UTG opens ~13% (tiny cluster). BTN opens ~40% (huge filled area). BB defends ~40% (lots of blue).',
     practice: 'Compare UTG vs BTN opening ranges side by side. The difference is dramatic.',
     key: 'Count the filled cells to estimate range percentage. Each pair = 6 combos. Each suited = 4. Each offsuit = 12.' },
   { concept: 'Board Filtering', icon: '○', color: '#ef4444',
     detail: 'After the flop, ranges narrow. Hands that missed are removed. The grid gets sparser.',
-    tip: 'On A♠K♦7♣: PFR still has lots of green (AK, AQ, AA, KK). Caller\'s grid is much thinner.',
+    tip: 'On A♠K♦7♣: PFR still has lots of filled cells (AK, AQ, AA, KK). Caller\'s grid is much thinner.',
     practice: 'Use GTO Wizard\'s range filter. See how villain\'s range changes on each street.',
     key: 'By the river, both ranges are very narrow. This is where hand-reading matters most.' },
   { concept: 'Building Your Own Ranges', icon: '■', color: '#86daff',
@@ -63,8 +63,8 @@ export default function RangeVisualization() {
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{concept.detail}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Pro Tip</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Pro Tip</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{concept.tip}</div>
           </div>
           <div style={{ background: `${concept.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${concept.color}` }}>

@@ -48,7 +48,7 @@ export default async function handler(req) {
         const entries = cardText(searchParams.get('entries')).slice(0, 20);
         const date = cardText(searchParams.get('date')).slice(0, 32);
 
-        const accentColor = placement === 1 ? '#38BDF8' : placement === 2 ? '#CBD5E1' : placement === 3 ? '#34D399' : '#60A5FA';
+        const accentColor = placement === 1 ? '#38BDF8' : placement === 2 ? '#CBD5E1' : placement === 3 ? '#F4F8FF' : '#60A5FA';
 
         return new ImageResponse(
             (
@@ -112,7 +112,7 @@ export default async function handler(req) {
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
                             <div style={{ display: 'flex', fontSize: 14, color: '#94A3B8', letterSpacing: 1 }}>PRIZE WON</div>
-                            <div style={{ display: 'flex', fontSize: 28, fontWeight: 800, color: '#4ADE80' }}>{prize}</div>
+                            <div style={{ display: 'flex', fontSize: 28, fontWeight: 800, color: '#7DD3FC' }}>{prize}</div>
                         </div>
                         {entries && (
                             <div style={{ display: 'flex', flexDirection: 'column' }}>

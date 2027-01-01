@@ -52,18 +52,18 @@ function GeometricSizingCalc() {
   try {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#14b8a6' }}>Geometric Sizing Calculator</h3>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#0ea5e9' }}>Geometric Sizing Calculator</h3>
 
         {/* Inputs */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 16 }}>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 2 }}>Pot (BB)</div>
-            <input type="range" min={2} max={40} step={0.5} value={pot} onChange={e => setPot(parseFloat(e.target.value))} style={{ width: '100%', accentColor: '#14b8a6' }} />
+            <input type="range" min={2} max={40} step={0.5} value={pot} onChange={e => setPot(parseFloat(e.target.value))} style={{ width: '100%', accentColor: '#0ea5e9' }} />
             <div style={{ fontSize: 16, fontWeight: 800, color: '#fff' }}>{pot}</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 2 }}>Stack Behind (BB)</div>
-            <input type="range" min={5} max={200} step={1} value={stack} onChange={e => setStack(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#14b8a6' }} />
+            <input type="range" min={5} max={200} step={1} value={stack} onChange={e => setStack(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#0ea5e9' }} />
             <div style={{ fontSize: 16, fontWeight: 800, color: '#fff' }}>{stack}</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
@@ -72,7 +72,7 @@ function GeometricSizingCalc() {
               {[1, 2, 3].map(n => (
                 <button key={n} onClick={() => setStreetsLeft(n)} style={{
                   padding: '6px 14px', borderRadius: 6, border: 'none', fontSize: 14, fontWeight: 700,
-                  cursor: 'pointer', background: streetsLeft === n ? '#14b8a6' : 'rgba(255,255,255,0.08)',
+                  cursor: 'pointer', background: streetsLeft === n ? '#0ea5e9' : 'rgba(255,255,255,0.08)',
                   color: streetsLeft === n ? '#000' : 'rgba(255,255,255,0.6)',
                 }}>{n}</button>
               ))}
@@ -81,9 +81,9 @@ function GeometricSizingCalc() {
         </div>
 
         {/* Result */}
-        <div style={{ textAlign: 'center', padding: 16, background: 'rgba(20,184,166,0.08)', borderRadius: 10, border: '1px solid rgba(20,184,166,0.2)', marginBottom: 16 }}>
-          <div style={{ fontSize: 36, fontWeight: 900, color: '#14b8a6' }}>{calc.betPct}%</div>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#14b8a6' }}>Geometric Bet Size (Per Street)</div>
+        <div style={{ textAlign: 'center', padding: 16, background: 'rgba(14,165,233,0.08)', borderRadius: 10, border: '1px solid rgba(14,165,233,0.2)', marginBottom: 16 }}>
+          <div style={{ fontSize: 36, fontWeight: 900, color: '#0ea5e9' }}>{calc.betPct}%</div>
+          <div style={{ fontSize: 14, fontWeight: 600, color: '#0ea5e9' }}>Geometric Bet Size (Per Street)</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>
             Bet {calc.betPct}% Of Pot Each Street To {calc.allIn ? 'go all-in by river' : 'commit maximum'}
           </div>
@@ -92,7 +92,7 @@ function GeometricSizingCalc() {
         {/* Street Breakdown */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
           {calc.streets.map((s, i) => {
-            const colors = ['#3b82f6', '#10b981', '#38bdf8'];
+            const colors = ['#3b82f6', '#f4f8ff', '#38bdf8'];
             return (
               <div key={i} style={{
                 display: 'grid', gridTemplateColumns: '60px 1fr 70px 70px 50px', alignItems: 'center', gap: 8,
@@ -114,11 +114,11 @@ function GeometricSizingCalc() {
         {/* Summary */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: '#14b8a6' }}>{calc.totalBet.toFixed(1)} BB</div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: '#0ea5e9' }}>{calc.totalBet.toFixed(1)} BB</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Total Invested</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: calc.allIn ? '#10b981' : '#86daff' }}>{calc.allIn ? 'YES' : 'NO'}</div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: calc.allIn ? '#f4f8ff' : '#86daff' }}>{calc.allIn ? 'YES' : 'NO'}</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>All-In By River</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>

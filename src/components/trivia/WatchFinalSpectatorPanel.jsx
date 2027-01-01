@@ -185,7 +185,7 @@ export default function WatchFinalSpectatorPanel({
                                     <span style={{ color: '#86daff', fontSize: '12px', fontWeight: 700 }}>
                                         {roundStageTitle(matchRound, totalRounds, semiRound, finalRound)}
                                     </span>
-                                    <span style={{ color: matchup.status === 'resolved' ? '#4ade80' : '#bdd0e2', fontSize: '12px', fontWeight: 700 }}>
+                                    <span style={{ color: matchup.status === 'resolved' ? '#5b9dff' : '#bdd0e2', fontSize: '12px', fontWeight: 700 }}>
                                         {matchStatus}
                                     </span>
                                 </div>
@@ -210,13 +210,13 @@ export default function WatchFinalSpectatorPanel({
                                                 padding: '5px 8px',
                                                 borderRadius: '6px',
                                                 background: '#050607',
-                                                border: isWinner ? '1px solid #4ade80' : '1px solid #445e77',
+                                                border: isWinner ? '1px solid #5b9dff' : '1px solid #445e77',
                                             }}
                                         >
-                                            <strong style={{ color: isWinner ? '#4ade80' : '#f2f7ff', fontSize: '13px' }}>
+                                            <strong style={{ color: isWinner ? '#5b9dff' : '#f2f7ff', fontSize: '13px' }}>
                                                 {label}
                                             </strong>
-                                            <span style={{ color: isWinner ? '#4ade80' : '#bdd0e2', fontSize: '12px', fontWeight: 600 }}>
+                                            <span style={{ color: isWinner ? '#5b9dff' : '#bdd0e2', fontSize: '12px', fontWeight: 600 }}>
                                                 {scoreStr}
                                             </span>
                                         </div>
@@ -265,9 +265,9 @@ export default function WatchFinalSpectatorPanel({
                                         minHeight: '44px',
                                         padding: '6px 12px',
                                         borderRadius: '8px',
-                                        border: selected ? '1px solid #4ade80' : '1px solid #445e77',
+                                        border: selected ? '1px solid #5b9dff' : '1px solid #445e77',
                                         background: selected ? '#0a1829' : '#040d18',
-                                        color: selected ? '#4ade80' : '#f2f7ff',
+                                        color: selected ? '#5b9dff' : '#f2f7ff',
                                         fontSize: '13px',
                                         fontWeight: 700,
                                         cursor: 'pointer',
@@ -279,7 +279,7 @@ export default function WatchFinalSpectatorPanel({
                         })}
                     </div>
                     {pickedContender ? (
-                        <p role="status" aria-live="polite" style={{ margin: 0, color: '#4ade80', fontSize: '12px', fontWeight: 700 }}>
+                        <p role="status" aria-live="polite" style={{ margin: 0, color: '#5b9dff', fontSize: '12px', fontWeight: 700 }}>
                             {`Your Champion Pick: ${pickedContender.name} (Saved For This Session)`}
                         </p>
                     ) : null}

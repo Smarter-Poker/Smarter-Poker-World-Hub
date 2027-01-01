@@ -63,7 +63,7 @@
 .viewNav button:focus-visible, .primaryButton:focus-visible, .secondaryButton:focus-visible, .priorityList > li > button:focus-visible, .leakPicker button:focus-visible, .overflowBtn:focus-visible, .goalList button:focus-visible, .removeDataButton:focus-visible, .claimButton:focus-visible, .sheetActionBtn:focus-visible, .inlineNotice button:focus-visible, .depthControl select:focus-visible { outline: 2px solid #83deff; outline-offset: -2px; }
 .viewNav .activeView { color: #ffffff; border: 3px solid transparent; border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch; background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba); }
 .viewNav .activeView::after { content: ""; position: absolute; inset: auto 6px 0; border-block-end: 3px solid #83deff; pointer-events: none; }
-.status { border: 1px solid rgba(77, 224, 165, .5); border-radius: 8px; padding: 10px 12px; background: rgba(77, 224, 165, .12); color: #68efb3; font-size: 13px; }
+.status { border: 1px solid rgba(110, 207, 254, .5); border-radius: 8px; padding: 10px 12px; background: rgba(110, 207, 254, .12); color: #5b9dff; font-size: 13px; }
 .status[data-tone="danger"] { border-color: rgba(255, 107, 122, .55); color: #ff8290; background: rgba(255, 107, 122, .12); }
 .status[data-tone="warn"] { border-color: rgba(86, 216, 255, .55); color: #86daff; background: rgba(8, 124, 250, .14); }
 .inlineNotice { margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--coach-accent); border-radius: 6px; background: rgba(8, 124, 250, .12); color: #dce5ef; font-size: 12px; line-height: 1.45; }
@@ -219,7 +219,7 @@
 .priorityCopy strong, .priorityCopy small { display: block; }
 .priorityCopy small { color: #b6c8d6; margin-top: 2px; font-size: 12px; overflow-wrap: anywhere; }
 .confidence { padding: 4px 8px; border: 1px solid rgba(86, 216, 255, .5); border-radius: 6px; color: var(--coach-ice); font: 700 12px/1.2 monospace; white-space: nowrap; }
-.confidence[data-level="high"] { color: #4de0a5; border-color: rgba(77, 224, 165, .5); }
+.confidence[data-level="high"] { color: #6ecffe; border-color: rgba(110, 207, 254, .5); }
 .confidence[data-level="low"] { color: #ff8290; border-color: rgba(255, 107, 122, .5); }
 .debriefGrid { display: grid; gap: 0; margin-top: 10px; border-top: 1px solid rgba(140, 161, 180, 0.16); }
 .debriefGrid > div { padding: 10px 0; border-bottom: 1px solid rgba(140, 161, 180, 0.16); background: transparent; }
@@ -233,9 +233,9 @@
 .progressWrap { margin: 10px 0; }
 .progressMeta { display: flex; justify-content: space-between; gap: 10px; color: #b6c8d6; font-size: 12px; }
 .progressTrack { height: 7px; margin-top: 5px; background: #040d18; border: 1px solid rgba(140, 161, 180, 0.24); border-radius: 999px; overflow: hidden; }
-.progressTrack span { display: block; width: 100%; height: 100%; transform-origin: left center; background: linear-gradient(90deg, #087cfa, #4de0a5); }
+.progressTrack span { display: block; width: 100%; height: 100%; transform-origin: left center; background: linear-gradient(90deg, #087cfa, #6ecffe); }
 .reasonList li { display: flex; gap: 8px; align-items: flex-start; color: #b6c8d6; font-size: 13px; line-height: 1.4; }
-.reasonList svg { color: #4de0a5; flex: none; margin-top: 2px; }
+.reasonList svg { color: #6ecffe; flex: none; margin-top: 2px; }
 .evidenceChain { display: grid; gap: 0; margin-top: 10px; border-top: 1px solid rgba(140, 161, 180, 0.16); }
 .evidenceChain > div { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 46px; padding: 8px 0; border-bottom: 1px solid rgba(140, 161, 180, 0.16); background: transparent; }
 .evidenceChain > div > span { height: 26px; display: grid; place-items: center; border-radius: 4px; background: rgba(8, 124, 250, .2); color: #83deff; font: 800 12px monospace; }
@@ -267,7 +267,7 @@
 .goalList strong, .goalList small { display: block; }
 .goalList small { color: #9eb4c8; font-size: 12px; margin-top: 3px; }
 .goalActions { display: flex; flex-wrap: wrap; gap: 7px; }
-.goalList button { min-height: 44px; padding: 8px 11px; border: 1px solid rgba(77, 224, 165, .5); border-radius: 6px; background: rgba(77, 224, 165, .1); color: #4de0a5; cursor: pointer; }
+.goalList button { min-height: 44px; padding: 8px 11px; border: 1px solid rgba(110, 207, 254, .5); border-radius: 6px; background: rgba(110, 207, 254, .1); color: #6ecffe; cursor: pointer; }
 .goalList .removeGoal { border-color: rgba(255, 107, 122, .5); background: rgba(255, 107, 122, .1); color: #ff8290; }
 .dangerPanel { border-color: rgba(255, 107, 122, .58); background: linear-gradient(150deg, rgba(43, 15, 23, .92), #080a10 85%); }
 .removeDataButton { min-height: 44px; margin-top: 10px; padding: 10px 14px; border: 1px solid rgba(255, 107, 122, .72); border-radius: 8px; background: linear-gradient(180deg, rgba(164, 34, 48, 0.48), rgba(84, 16, 25, 0.72)); color: #ff9aa5; font: 700 13px/1.2 "Rajdhani", "Roboto Condensed", "Arial Narrow", Arial, sans-serif; cursor: pointer; }
@@ -314,9 +314,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(77, 224, 165, 0.15);
-  border: 1px solid rgba(77, 224, 165, 0.5);
-  color: #4de0a5;
+  background: rgba(110, 207, 254, 0.15);
+  border: 1px solid rgba(110, 207, 254, 0.5);
+  color: #6ecffe;
 }
 .stakePoolNote {
   margin-top: 6px;
@@ -355,8 +355,8 @@
 }
 
 .goalList button:hover:not(:disabled) {
-  border-color: #68efb3;
-  background: rgba(77, 224, 165, 0.18);
+  border-color: #96dcff;
+  background: rgba(110, 207, 254, 0.18);
 }
 
 .goalList .removeGoal:hover:not(:disabled),

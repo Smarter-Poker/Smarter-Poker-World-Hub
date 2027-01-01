@@ -136,7 +136,7 @@ export default function PokerTableView({
           <div
             className="absolute inset-0 rounded-[50%] overflow-hidden"
             style={{
-              background: 'radial-gradient(ellipse at center, #1a5c30 0%, #0f3d1f 60%, #0a2914 100%)',
+              background: 'radial-gradient(ellipse at center, #12517f 0%, #183550 60%, #0c233b 100%)',
               border: '3px solid #b8860b',
               boxShadow: '0 0 30px rgba(184,134,11,0.3), inset 0 2px 20px rgba(0,0,0,0.5)',
             }}

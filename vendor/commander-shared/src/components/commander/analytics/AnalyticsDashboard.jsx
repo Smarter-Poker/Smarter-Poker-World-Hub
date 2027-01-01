@@ -31,7 +31,7 @@ function StatCard({ icon: Icon, label, value, change, changeLabel, color = '#22D
         </div>
         {change !== undefined && change !== null && (
           <div className={`flex items-center gap-1 text-xs ${
-            isPositive ? 'text-green-400' : isNegative ? 'text-red-400' : 'text-[#8FA6BE]'
+            isPositive ? 'text-sky-400' : isNegative ? 'text-red-400' : 'text-[#8FA6BE]'
           }`}>
             {isPositive ? <TrendingUp size={14} /> : IsNegative ? <TrendingDown size={14} /> : null}
             {Math.abs(change).toFixed(1)}%
@@ -190,7 +190,7 @@ function AnalyticsDashboard({
           label="Play Hours"
           value={summary.total_play_hours?.toFixed(0) || '0'}
           change={trends.hours}
-          color="#10B981"
+          color="#38BDF8"
         />
         <StatCard
           icon={DollarSign}
@@ -227,9 +227,9 @@ function AnalyticsDashboard({
         <div className="cmd-panel p-4">
           <div className="flex items-center justify-between mb-4">
             <span className="text-sm font-medium text-[#9FB3C8]">Play Hours</span>
-            <Clock size={16} className="text-green-400" />
+            <Clock size={16} className="text-sky-400" />
           </div>
-          <MiniChart data={chartData.hours} color="#10B981" />
+          <MiniChart data={chartData.hours} color="#38BDF8" />
           <div className="text-xs text-[#8FA6BE] mt-2">Last 14 Days</div>
         </div>
       </div>
@@ -273,7 +273,7 @@ function AnalyticsDashboard({
 
         <div className="cmd-panel p-4">
           <div className="flex items-center gap-2 text-[#9FB3C8] mb-2">
-            <DollarSign size={16} className="text-emerald-400" />
+            <DollarSign size={16} className="text-sky-400" />
             <span className="text-sm">Avg Buy-in</span>
           </div>
           <div className="text-xl font-bold text-white">

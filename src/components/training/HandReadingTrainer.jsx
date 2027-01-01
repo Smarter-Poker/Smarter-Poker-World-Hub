@@ -69,7 +69,7 @@ function HandReadingTrainer() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
           {exercise.streets.map((s, i) => {
             const visible = i <= revealedStreet;
-            const streetColors = ['#3b82f6', '#10b981', '#38bdf8', '#ef4444'];
+            const streetColors = ['#3b82f6', '#f4f8ff', '#38bdf8', '#ef4444'];
             return (
               <div key={i} role={!visible && i === revealedStreet + 1 ? 'button' : undefined} tabIndex={!visible && i === revealedStreet + 1 ? 0 : -1} aria-label={!visible && i === revealedStreet + 1 ? `Reveal ${s.street}` : undefined} style={{
                 padding: 12, borderRadius: 8, borderLeft: `4px solid ${streetColors[i]}`,
@@ -111,7 +111,7 @@ function HandReadingTrainer() {
               </div>
             ) : (
               <div>
-                <div style={{ padding: 12, background: 'rgba(16,185,129,0.06)', borderRadius: 8, border: '1px solid rgba(16,185,129,0.2)', marginBottom: 12 }}>
+                <div style={{ padding: 12, background: 'rgba(244,248,255,0.06)', borderRadius: 8, border: '1px solid rgba(244,248,255,0.2)', marginBottom: 12 }}>
                   <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>{exercise.answer}</div>
                 </div>
                 <div style={{ textAlign: 'center' }}>

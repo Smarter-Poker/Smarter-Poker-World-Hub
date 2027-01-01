@@ -32,8 +32,8 @@ export default function FoldProtection({ onCheck, onFold, onClose }) {
           <button
             onClick={onCheck}
             className="flex-1 h-11 rounded-lg font-bold text-white text-sm
-              border-2 border-green-500 bg-transparent
-              hover:bg-green-500/20 active:bg-green-500/30
+              border-2 border-sky-500 bg-transparent
+              hover:bg-sky-500/20 active:bg-sky-500/30
               transition-all duration-150"
           >
             CHECK

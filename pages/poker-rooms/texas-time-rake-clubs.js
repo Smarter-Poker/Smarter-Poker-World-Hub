@@ -98,7 +98,7 @@ export default function TexasTimeRakeClubsPage() {
         </nav>
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
             Zero Pot Rake - Hourly Seat Fee Model
           </div>
           <h1 style={{ fontSize: 30, fontWeight: 900, color: '#f8fafc', margin: '0 0 10px' }}>
@@ -116,7 +116,7 @@ export default function TexasTimeRakeClubsPage() {
                 <Link href={m.airportHref} style={{ color: '#38bdf8', fontWeight: 700, fontSize: 13, textDecoration: 'none' }}>
                   Travel &amp; Schedule Guide
                 </Link>
-                <Link href={m.commanderHref} style={{ color: '#34d399', fontWeight: 700, fontSize: 13, textDecoration: 'none' }}>
+                <Link href={m.commanderHref} style={{ color: '#5cc8fb', fontWeight: 700, fontSize: 13, textDecoration: 'none' }}>
                   Club Software
                 </Link>
               </div>
@@ -128,7 +128,7 @@ export default function TexasTimeRakeClubsPage() {
           <Link href="/daily-tournaments/texas" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#00d4ff', color: '#04101d', fontWeight: 800, textDecoration: 'none' }}>
             Live Texas Daily Tournaments
           </Link>
-          <Link href="/club-commander/states/texas" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#34d399', border: '1px solid rgba(52, 211, 153, 0.45)', fontWeight: 800, textDecoration: 'none' }}>
+          <Link href="/club-commander/states/texas" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#5cc8fb', border: '1px solid rgba(92, 200, 251, 0.45)', fontWeight: 800, textDecoration: 'none' }}>
             Own A Texas Club? Explore Club Commander TX
           </Link>
         </div>

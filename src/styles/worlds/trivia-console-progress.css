@@ -605,7 +605,7 @@
 
 .trivia-progress-switch.tc-word[aria-checked='true'] {
     color: var(--tc-ink-green);
-    text-shadow: 0 0 6px rgb(53 217 90 / 80%), 0 1px 2px rgb(0 0 0 / 80%);
+    text-shadow: 0 0 6px rgb(69 173 255 / 80%), 0 1px 2px rgb(0 0 0 / 80%);
 }
 
 .trivia-progress-status {
@@ -670,12 +670,12 @@
 .trivia-progress-native-switch[data-checked='true'] .trivia-progress-native-switch__track {
     border-color: var(--tc-ink-green);
     background: linear-gradient(180deg, #0a1829 0%, #0e2236 100%);
-    box-shadow: inset 0 0 8px rgb(74 222 128 / 28%);
+    box-shadow: inset 0 0 8px rgb(91 157 255 / 28%);
 }
 
 .trivia-progress-native-switch[data-checked='true'] .trivia-progress-native-switch__track > span {
     background: var(--tc-ink-green);
-    box-shadow: 0 0 8px rgb(74 222 128 / 60%);
+    box-shadow: 0 0 8px rgb(91 157 255 / 60%);
     transform: translateX(24px);
 }
 

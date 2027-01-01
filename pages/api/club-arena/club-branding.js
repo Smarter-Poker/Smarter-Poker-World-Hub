@@ -27,7 +27,7 @@ function getSupabase() {
 // Default theme (SmarterPoker standard)
 const DEFAULT_THEME = {
     primaryColor: '#2374E1',
-    accentColor: '#31A24C',
+    accentColor: '#1D9BF0',
     cardBg: '#242526',
     background: '#18191A',
     textPrimary: '#E4E6EB',

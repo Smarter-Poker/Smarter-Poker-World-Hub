@@ -34,7 +34,7 @@ interface OpponentProfilerProps {
 const STYLE_COLORS = {
     'tight-passive': '#2196F3',
     'tight-aggressive': '#f44336',
-    'loose-passive': '#4CAF50',
+    'loose-passive': '#F4F8FF',
     'loose-aggressive': '#86daff',
     'unknown': '#9E9E9E'
 };
@@ -253,10 +253,10 @@ Give me 3 specific exploits for this player type.`;
                     onClick={addProfile}
                     style={{
                         padding: '4px 10px',
-                        background: 'rgba(100, 255, 100, 0.2)',
-                        border: '1px solid rgba(100, 255, 100, 0.3)',
+                        background: 'rgba(171, 227, 254, 0.2)',
+                        border: '1px solid rgba(171, 227, 254, 0.3)',
                         borderRadius: '12px',
-                        color: '#4CAF50',
+                        color: '#F4F8FF',
                         fontSize: '10px',
                         cursor: 'pointer'
                     }}

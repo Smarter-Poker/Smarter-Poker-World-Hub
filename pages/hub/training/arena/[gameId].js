@@ -806,17 +806,17 @@ function TrainingArenaSession({ router, game, pt }) {
                                     fontSize: 12,
                                     fontWeight: 700,
                                     background: leakReviewSync.status === 'saved'
-                                        ? 'rgba(16, 185, 129, 0.2)'
+                                        ? 'rgba(244, 248, 255, 0.2)'
                                         : leakReviewSync.status === 'error' || leakReviewSync.status === 'rta_blocked'
                                             ? 'rgba(239, 68, 68, 0.2)'
                                             : 'rgba(14, 165, 233, 0.2)',
                                     border: leakReviewSync.status === 'saved'
-                                        ? '1px solid rgba(52, 211, 153, 0.5)'
+                                        ? '1px solid rgba(92, 200, 251, 0.5)'
                                         : leakReviewSync.status === 'error' || leakReviewSync.status === 'rta_blocked'
                                             ? '1px solid rgba(248, 113, 113, 0.5)'
                                             : '1px solid rgba(103, 232, 249, 0.45)',
                                     color: leakReviewSync.status === 'saved'
-                                        ? '#6ee7b7'
+                                        ? '#f4f8ff'
                                         : leakReviewSync.status === 'error' || leakReviewSync.status === 'rta_blocked'
                                             ? '#fca5a5'
                                             : '#bae6fd',

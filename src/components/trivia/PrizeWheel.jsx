@@ -33,7 +33,7 @@ const PRIZES = [
     { id: 'diamond_50', label: '50', color: '#86daff', weight: 10, reward: { type: 'diamonds', amount: 50 } },
     { id: 'diamond_100', label: '100', color: '#86daff', weight: 5, reward: { type: 'diamonds', amount: 100 } },
     { id: 'streak_shield', label: 'Shield', color: '#e4e7ec', weight: 8, reward: { type: 'streak_shield', amount: 1 } },
-    { id: 'free_entry', label: 'Free Play', color: '#c8ffd2', weight: 5, reward: { type: 'arcade_ticket', amount: 1 } },
+    { id: 'free_entry', label: 'Free Play', color: '#8fa6be', weight: 5, reward: { type: 'arcade_ticket', amount: 1 } },
     { id: 'mystery', label: 'Mystery', color: '#f02849', weight: 2, reward: { type: 'diamonds', amount: 15 } },
 ];
 
@@ -43,7 +43,7 @@ const INK_BY_PRIZE_COLOR = Object.freeze({
     '#45adff': 'blue',
     '#86daff': 'cyan',
     '#e4e7ec': 'silver',
-    '#c8ffd2': 'green',
+    '#8fa6be': 'green',
     '#f02849': 'red',
 });
 

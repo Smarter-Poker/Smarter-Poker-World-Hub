@@ -29,7 +29,7 @@ const EXPENSE_LABELS = {
     other: 'Other',
 };
 
-const signColor = (n) => (n >= 0 ? '#22c55e' : '#ef4444');
+const signColor = (n) => (n >= 0 ? '#38bdf8' : '#ef4444');
 
 export default function TripROICalculator({ report, displayEUR = false }) {
     if (!report?.stats) return null;

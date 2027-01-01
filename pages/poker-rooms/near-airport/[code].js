@@ -136,20 +136,20 @@ export default function AirportPokerGuidePage({ guide, otherAirports = [] }) {
                   <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>{room.name}</div>
                   <div style={{ fontSize: 13.5, color: '#cbd5e1', marginTop: 2 }}>{room.stakes}</div>
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#34d399', alignSelf: 'center' }}>{room.drive}</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#5cc8fb', alignSelf: 'center' }}>{room.drive}</div>
               </div>
             ))}
           </div>
         </section>
 
-        <section style={{ background: '#0a1a2b', border: '1px solid rgba(52, 211, 153, 0.35)', padding: 20, marginBottom: 24 }}>
+        <section style={{ background: '#0a1a2b', border: '1px solid rgba(92, 200, 251, 0.35)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 18, color: '#f8fafc', margin: '0 0 8px' }}>
             Manage A Poker Room Near {guide.iata}?
           </h2>
           <p style={{ fontSize: 14, color: '#cbd5e1', margin: '0 0 12px', lineHeight: 1.55 }}>
             Broadcast Your Live Cash Waitlists And Nightly Tournaments To Visiting Travelers With Club Commander.
           </p>
-          <Link href={`/club-commander/cities/${guide.commanderCitySlug}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '8px 16px', background: '#06101f', color: '#34d399', border: '1px solid rgba(52, 211, 153, 0.5)', fontWeight: 800, fontSize: 13.5, textDecoration: 'none' }}>
+          <Link href={`/club-commander/cities/${guide.commanderCitySlug}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '8px 16px', background: '#06101f', color: '#5cc8fb', border: '1px solid rgba(92, 200, 251, 0.5)', fontWeight: 800, fontSize: 13.5, textDecoration: 'none' }}>
             Explore Club Commander For {guide.city} Rooms
           </Link>
         </section>

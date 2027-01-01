@@ -69,7 +69,7 @@ export default function DoubleBarrelGuide() {
             </button>
           ) : (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: scenario.verdict === 'BARREL' ? '#22c55e' : '#ef4444', marginBottom: 6 }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: scenario.verdict === 'BARREL' ? '#f4f8ff' : '#ef4444', marginBottom: 6 }}>
                 {scenario.verdict === 'BARREL' ? 'BARREL' : 'CHECK'}
               </div>
               <p style={{ color: '#cbd5e1', fontSize: 13 }}>{scenario.reason}</p>

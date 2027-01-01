@@ -373,8 +373,8 @@ export default function DrillBriefingPage({ game, config, related }) {
                 fontWeight: 700,
                 letterSpacing: '0.06em',
                 textTransform: 'uppercase',
-                color: '#22C55E',
-                border: '1px solid rgba(34,197,94,0.45)',
+                color: '#F4F8FF',
+                border: '1px solid rgba(244,248,255,0.45)',
                 padding: '3px 10px',
               }}
             >
