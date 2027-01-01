@@ -1381,3 +1381,22 @@ body.world-poker-near-me .pnm-section-rows {
   body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__text-action ~ .vc3-actions-primary .pnm-card-plate.pnm-card-plate {border-left:1px solid #5f86ad!important}
   body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__foot-zone .pnm-card-plate--primary.pnm-card-plate--primary {color:#8fdcff!important}
 }
+
+/* An on and off choice among the filter menus. */
+body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle {min-height:44px;cursor:pointer}
+body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true"] {border-color:#78c2ff;background:linear-gradient(180deg,#2c6ea5,#14406a);color:#fff}
+
+/* One tournament's own page. */
+.pnm-tournament-page__room {display:flex;align-items:center;gap:12px;color:#eef7ff;text-decoration:none}
+.pnm-tournament-page__room strong {display:block;font-size:17px}
+.pnm-tournament-page h1 {font-size:clamp(22px,6vw,32px);line-height:1.2;margin:14px 0 8px;overflow-wrap:anywhere}
+.pnm-tournament-page__status {display:inline-block;margin:0 0 12px;padding:7px 14px;border-radius:999px;color:#fff;font-weight:700;background:linear-gradient(180deg,#2c6ea5,#14406a);box-shadow:inset 0 1px #b7e7ff66,0 3px 8px #0007}
+.pnm-tournament-page__facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 16px}
+.pnm-tournament-page__facts div {padding:10px 12px;border-radius:12px;background:linear-gradient(164deg,#16314f,#081627);box-shadow:inset 0 1px #b7e7ff33}
+.pnm-tournament-page__facts dt {font-size:13px;color:#a9c9e6}
+.pnm-tournament-page__facts dd {margin:2px 0 0;font-size:16px;font-weight:700;color:#fff;overflow-wrap:anywhere}
+.pnm-tournament-page__actions {display:flex;flex-wrap:wrap;gap:8px}
+.pnm-tournament-page__actions > :is(a,button),.pnm-tournament-page__checked button {display:inline-flex;align-items:center;justify-content:center;flex:1 1 140px;min-height:48px;padding:6px 14px;border:1px solid #497497;border-radius:14px;color:#f3faff;font:650 15px/1.25 system-ui;text-align:center;text-decoration:none;background:linear-gradient(164deg,#254771,#102745 44%,#071321);box-shadow:inset 0 1px #b7e7ff55,0 4px 10px #0005;cursor:pointer}
+.pnm-tournament-page__actions > [aria-pressed="true"] {border-color:#78c2ff;background:linear-gradient(180deg,#2c6ea5,#14406a)}
+.pnm-tournament-page__checked {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:16px 0 0;font-size:14px;color:#bcd6ec}
+.pnm-tournament-page__checked button {flex:0 1 auto;min-height:44px}

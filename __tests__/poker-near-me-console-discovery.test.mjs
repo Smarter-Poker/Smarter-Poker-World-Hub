@@ -31,7 +31,10 @@ function dailyHydrationFixture() {
     '../../src/lib/poker-near-me/scheduleTemporal.mjs': { sourceVerificationTime: () => null },
     '../../src/lib/poker-near-me/scheduleIntelligence.mjs': { detectHolidayScheduleWarning: () => null },
     '../../src/lib/poker-near-me/offlineCache': { isBrowserOffline: () => false, getSavedOfflineState: () => null, listSavedOfflineStates: () => [], etagFetchJson: async () => null },
-    '../../src/lib/poker-near-me/tournamentValue.mjs': { describeLateRegWindow: () => null, gradeTournamentStructure: () => null },
+    '../../src/components/poker-near-me/TournamentTogether': { GoingButton: () => null, ShareTournamentButton: () => null },
+    '../../src/lib/poker-near-me/tournamentPage.mjs': { tournamentPagePath: () => null },
+    '../../src/lib/poker-near-me/lobbyGames.mjs': { playingToday: (rows) => rows.map((row) => ({ row })) },
+    '../../src/lib/poker-near-me/tournamentValue.mjs': { parseTimeToMinutes: () => 0, describeLateRegWindow: () => null, gradeTournamentStructure: () => null },
     '../../src/hooks/useDistanceUnit': () => 'mi',
     '../../src/lib/poker-near-me/constants.mjs': { formatRadiusOption: (m) => `${m} Mi` },
     '../../src/lib/poker-near-me/smartSearch.mjs': { parseSmartDiscoveryQuery: () => null },
@@ -480,6 +483,7 @@ test('Events panel applies its filters to local rows, preserves radius on reset 
   new Function('require','module','exports',code)(name => {
     if (name.startsWith('react')) return require(name);
     if (name.startsWith('../../lib/poker-near-me/')) return require(name.replace('../../lib/', '../src/lib/'));
+    if (name === './TournamentTogether') return { ShareTournamentButton: () => null };
     if (name === './TournamentValueBadges') return { TournamentReminderButton: () => null };
     if (name === './PokerNearMeConsole') return { PokerNearMePanelShell: ({children}) => children };
     return () => null;

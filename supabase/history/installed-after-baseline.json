@@ -3979,6 +3979,12 @@
       "sha256": "d8badcf9d1bb2d2bfb4b8feb25da5c2e5968e5aaf98dabc6d0bc2f828c184650",
       "installedVersion": "20270101042818",
       "installedName": "poker_near_me_keeps_its_usage_counts"
+    },
+    {
+      "path": "supabase/migrations/20270101050349_friends_see_who_is_going_to_a_tournament.sql",
+      "sha256": "8a60f8ab7de3a3cd910c46731d40267a6952429224a313b8a12053b2911c04fa",
+      "installedVersion": "20270101050349",
+      "installedName": "friends_see_who_is_going_to_a_tournament"
     }
   ]
 }
