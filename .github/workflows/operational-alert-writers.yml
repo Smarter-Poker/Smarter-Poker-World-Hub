@@ -39,3 +39,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Run the writer regression suites
         run: python3 -m unittest scripts/test_operational_alerts.py scripts/test_local_scraper_runtime.py -v
+      # The Reel publisher counts as a simple change, so the safety gate does not
+      # run its test. A hidden Reel of a good video went unnoticed (2026-12-31).
+      - name: Run the video Reel publisher suite
+        run: python3 -m unittest __tests__/test_video_library_publisher_resume.py
