@@ -157,3 +157,9 @@ export function milesToTown(from, city, state) {
 /** The states with a listed town inside the radius, so a nearby search reads only those. */
 export const statesWithin = (from, miles) => Object.keys(TOWNS)
   .filter((state) => Object.keys(TOWNS[state]).some((city) => milesToTown(from, city, state) <= miles));
+
+/** Miles between two towns of one state, or null when either is unknown. */
+export const milesBetweenTowns = (state, a, b) => {
+  const [lat, lng] = Object.hasOwn(TOWNS, state) && Object.hasOwn(TOWNS[state], a) ? TOWNS[state][a] : [];
+  return lat === undefined ? null : milesToTown({ lat, lng }, b, state);
+};

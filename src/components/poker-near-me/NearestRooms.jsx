@@ -38,13 +38,13 @@ export default function NearestRooms({ origin }) {
   );
 }
 
-// Five logos to a row and five rows, in the order of ORGANIZER_LOGOS.
-const LOGO_SHEET = '/images/home-games/organizer-logos.webp';
+// Five logos to a row and six rows, in the order of ORGANIZER_LOGOS.
+const LOGO_SHEET = '/images/home-games/organizer-logos.webp?v=2'; // A browser may hold the old picture: raise the number with every new row.
 /** An organizer's logo, cut from the one picture that holds them all. Its name is always printed beside it. */
 export function OrganizerMark({ cell, size }) {
-  if (!Number.isInteger(cell) || cell < 0 || cell > 24) return null;
+  if (!Number.isInteger(cell) || cell < 0 || cell > 29) return null;
   return <span className="pnm-identity-mark" aria-hidden="true" style={{ width: Math.round(size * 1.6), height: size,
-    backgroundImage: `url(${LOGO_SHEET})`, backgroundSize: '500% 500%', backgroundPosition: `${(cell % 5) * 25}% ${Math.floor(cell / 5) * 25}%` }} />;
+    backgroundImage: `url(${LOGO_SHEET})`, backgroundSize: '500% 600%', backgroundPosition: `${(cell % 5) * 25}% ${Math.floor(cell / 5) * 20}%` }} />;
 }
 
 const SHOWN = 3;

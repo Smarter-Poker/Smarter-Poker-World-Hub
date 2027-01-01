@@ -11,7 +11,7 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
 import { discoveryDown, refreshDueSources } from '../../../src/lib/home-games/collectorSchedule.mjs';
 import { refreshDueContacts } from '../../../src/lib/poker-near-me/organizerContactSchedule.mjs';
-import { recheckFoundGames } from '../../../src/lib/home-games/foundGames.mjs';
+import { confirmLeagueNights, recheckFoundGames } from '../../../src/lib/home-games/foundGames.mjs';
 import { checkClaimPath, queueGameInvitations } from '../../../src/lib/growth/claimInvitations.server.mjs';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 
@@ -56,6 +56,10 @@ async function handler(req, res) {
     } catch {
       return res.status(503).json({ ok: false, ...result, error: 'Discovery registry unavailable' });
     }
+    // Some leagues refuse a robot on their own site, and another public site prints
+    // their week. Read daily, because one day shows only the next few nights.
+    const leagueNights = await confirmLeagueNights(getSupabase())
+      .catch((error) => ({ error: String(error?.message || error).slice(0, 160) }));
     // Pages a person read are opened again every two weeks. One that no longer
     // advertises its game is ordinary: the listing ends on its own date.
     const foundGames = await recheckFoundGames(getSupabase())
@@ -81,6 +85,7 @@ async function handler(req, res) {
       ok: !down,
       claims,
       gameInvitations,
+      leagueNights,
       foundGames,
       discovery,
       contacts,
