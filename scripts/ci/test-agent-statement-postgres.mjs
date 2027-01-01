@@ -20,4 +20,6 @@ try {
     run('psql', ['-h', socket, '-p', port, '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'issuer', '-f', '__tests__/sql/issuer-marks-paid.sql']);
     run('createdb', ['-h', socket, '-p', port, 'undone']);
     run('psql', ['-h', socket, '-p', port, '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'undone', '-f', '__tests__/sql/invoice-payment-undone.sql']);
+    run('createdb', ['-h', socket, '-p', port, 'weekbook']);
+    run('psql', ['-h', socket, '-p', port, '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'weekbook', '-f', '__tests__/sql/invoice-week-book.sql']);
 } finally { if (started) run('pg_ctl', ['-D', data, '-m', 'fast', 'stop']); rmSync(dir, { recursive: true, force: true }); }

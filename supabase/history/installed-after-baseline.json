@@ -3967,6 +3967,12 @@
       "sha256": "e6813075356e7ecedc740e4ac66af9f7815c3e9efd6143cef6b6d7b8f723cc37",
       "installedVersion": "20270101012901",
       "installedName": "an_invoice_week_shows_who_got_it_and_what_is_coming"
+    },
+    {
+      "path": "supabase/migrations/20270101040500_the_day_before_reminder_is_on.sql",
+      "sha256": "5b9a5c12806fd220e12986b174e86004d2b7019bc4c0a931f3b0440ebbd54a48",
+      "installedVersion": "20270101034534",
+      "installedName": "the_day_before_reminder_is_on"
     }
   ]
 }

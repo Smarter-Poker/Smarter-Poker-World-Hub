@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { formatInvoiceChips, invoiceQuestionHref, paymentReportLine, remainingAmount } from '../../lib/invoiceDisplay.mjs';
 
-const buttonStyle = { background: 'transparent', color: 'inherit', border: '1px solid currentColor', padding: '8px 12px', borderRadius: 8, cursor: 'pointer', font: 'inherit', fontWeight: 600 };
-const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '6px 8px', font: 'inherit', marginTop: 3 };
+const buttonStyle = { background: 'linear-gradient(180deg, #233650, #0e1828)', color: '#f4f8ff', border: '1px solid #5d7896', boxShadow: 'inset 0 1px 0 rgba(214, 232, 255, 0.34), 0 4px 10px rgba(0, 0, 0, 0.4)', padding: '8px 12px', borderRadius: 8, cursor: 'pointer', font: 'inherit', fontWeight: 600 };
+const inputStyle = { background: 'linear-gradient(180deg, #08101a, #101b2a)', color: '#f4f8ff', border: '1px solid #3a4f69', borderRadius: 8, width: '100%', boxSizing: 'border-box', padding: '6px 8px', font: 'inherit', marginTop: 3 };
 const UNCONFIRMED = 'Connection Problem. Tap Again To Finish.';
 
 // The billed side says "I Sent This Payment"; the issuer sees it and either
@@ -32,7 +32,7 @@ export default function PaymentReport({ row, request, onChanged }) {
         } catch (failure) { setError(failure.message); } finally { sending.current = false; setBusy(false); }
     };
     if (!row?.id || !request || !onChanged) return null;
-    if (report) return <div data-payment-report={report.report_id} style={{ marginTop: 10, padding: '8px 10px', border: '1px solid currentColor', borderRadius: 8, fontSize: 13, overflowWrap: 'anywhere' }}>
+    if (report) return <div data-payment-report={report.report_id} style={{ marginTop: 10, padding: '8px 10px', border: '1px solid #5d7896', background: 'linear-gradient(180deg, #08101a, #101b2a)', borderRadius: 10, fontSize: 13, overflowWrap: 'anywhere' }}>
         <strong>{paymentReportLine(report)}</strong>
         {report.note && <div>{report.note}</div>}
         {row.can_mark_paid === true ? <>
@@ -40,7 +40,7 @@ export default function PaymentReport({ row, request, onChanged }) {
             <button type="button" style={buttonStyle} disabled={busy} onClick={() => void send({ action: 'answer_report', invoiceId: row.id, reportId: report.report_id }, () => {})}>{busy ? 'Saving...' : 'Not Received'}</button>
         </> : <div style={{ marginTop: 4 }}>The Balance Stays Open Until {row.issuer_name || 'The Issuer'} Confirms It.
             {/* The photo goes in the invoice's own private conversation, with the photo button already there. */}
-            {invoiceQuestionHref(row.id) && <div style={{ marginTop: 6 }}><a data-payment-proof="" style={{ color: 'inherit' }} href={invoiceQuestionHref(row.id, null, `Payment Proof: ${formatInvoiceChips(report.amount)} Sent. Photo Attached.`)}>Add A Photo Of The Payment</a></div>}</div>}
+            {invoiceQuestionHref(row.id) && <div style={{ marginTop: 6 }}><a data-payment-proof="" style={{ color: '#86daff' }} href={invoiceQuestionHref(row.id, null, `Payment Proof: ${formatInvoiceChips(report.amount)} Sent. Photo Attached.`)}>Add A Photo Of The Payment</a></div>}</div>}
         {error && <div role="alert">{error}</div>}
     </div>;
     if (row.can_report_payment !== true || !(balance > 0)) return null;

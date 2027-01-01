@@ -35,10 +35,13 @@ export function deliveryCounts(docs) {
 const ORDER = { not_sent: 0, sent: 1, opened: 2, quiet: 3 };
 export function filterDocuments(docs, filter = 'all') {
     const shown = filter === 'all' ? docs : docs.filter(doc => deliveryDisplay(doc).key === filter);
-    return [...shown].sort((a, b) => ORDER[deliveryDisplay(a).key] - ORDER[deliveryDisplay(b).key]);
+    // Inside each group the biggest money comes first; an agent with no play comes last.
+    const size = doc => Math.max(Math.abs(Number(doc.rake) || 0), Math.abs(Number(doc.win_loss) || 0), Math.abs(Number(doc.owed) || 0));
+    return [...shown].sort((a, b) => ORDER[deliveryDisplay(a).key] - ORDER[deliveryDisplay(b).key] || size(b) - size(a));
 }
 
 export function documentFigures(doc) {
+    if (doc?.kind === 'statement' && !Number(doc.rake) && !Number(doc.win_loss)) return ['No Play This Week', plural(doc.people || 0, 'Person', 'People')].join(' · ');
     if (doc?.kind === 'statement') return [`Rake ${formatInvoiceAmount(doc.rake)}`, finite(doc.net_kept) && `Keeps ${formatInvoiceAmount(doc.net_kept)}`, plural(doc.people || 0, 'Person', 'People')].filter(Boolean).join(' · ');
     if (doc?.nothing_owed === true) return 'Nothing Owed';
     return [doc?.number, formatInvoiceAmount(doc?.owed), invoiceStatusDisplay(doc).label].filter(Boolean).join(' · ');
