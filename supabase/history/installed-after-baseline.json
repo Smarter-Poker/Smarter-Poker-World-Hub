@@ -3973,6 +3973,18 @@
       "sha256": "5b9a5c12806fd220e12986b174e86004d2b7019bc4c0a931f3b0440ebbd54a48",
       "installedVersion": "20270101034534",
       "installedName": "the_day_before_reminder_is_on"
+    },
+    {
+      "path": "supabase/migrations/20270101042000_a_host_is_paid_once_for_a_real_first_game.sql",
+      "sha256": "a3b9b8aeae84c4353351b466cd7c545d044c51b65d59ba65175e1765b078fef2",
+      "installedVersion": "20270101040822",
+      "installedName": "a_host_is_paid_once_for_a_real_first_game"
+    },
+    {
+      "path": "supabase/migrations/20270101044500_a_host_reward_run_stops_on_a_lock.sql",
+      "sha256": "42c5b3b7899a131f894255c56a08d7783286b0679760486f2eb27f1e5db7d455",
+      "installedVersion": "20270101044231",
+      "installedName": "a_host_reward_run_stops_on_a_lock"
     }
   ]
 }
