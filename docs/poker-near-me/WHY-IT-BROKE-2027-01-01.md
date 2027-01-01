@@ -30,3 +30,5 @@ Each line: what a player saw, why, and the test that fails if it comes back.
 | A tournament starting tomorrow was listed under "Playing Tonight" | The heading was chosen from the first listing and covered every listing under it | `e2e/pnm-smarterdesign-render.spec.ts` |
 | A room's map and the player's other recent rooms came before its games | Sections were added at the top as they were built, and nothing said what a player opens a room for | `e2e/pnm-smarterdesign-render.spec.ts` |
 | A cash game schedule from nine months ago was shown as the room's schedule | It printed its date but nothing ever judged it | `__tests__/pnm-an-old-schedule-is-not-shown.law.test.mjs` |
+| A room's card on the map closed by itself | New table counts redraw every pin, and the redraw threw away the card a player was reading | `e2e/pnm-smarterdesign-render.spec.ts` |
+| The map never said where the player is | The marker was a blue spade like a room's, drawn under every room, and named only after a tap ("Search Center") | `e2e/pnm-smarterdesign-render.spec.ts` |
