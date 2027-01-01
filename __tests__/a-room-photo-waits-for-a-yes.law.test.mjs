@@ -1,0 +1,61 @@
+// LAW: a player's room photo is seen by nobody until the owner says yes (2026-12-31).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { addPhoto, decidePhoto, shownPhotos, venueNumber } from '../src/lib/poker-near-me/venuePhotos.mjs';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const ACTOR = '11111111-1111-4111-8111-111111111111'; const PHOTO = '22222222-2222-4222-8222-222222222222';
+function world({ rows = [], insertFails = false } = {}) {
+  const files = []; const removed = []; const asked = [];
+  const store = { upload: async (path) => { files.push(path); return { error: null }; }, remove: async (paths) => { removed.push(...paths); return { error: null }; }, getPublicUrl: (path) => ({ data: { publicUrl: 'https://files.test/' + path } }) };
+  const from = (table) => {
+    let insert = null; let patch = null; const where = [];
+    const q = new Proxy({}, { get: (_, key) => key === 'then' ? (done) => {
+      asked.push({ table, where, insert, patch });
+      if (insert) return done(insertFails ? { data: null, error: { message: 'refused' } } : { data: { id: PHOTO }, error: null });
+      const found = rows.filter((r) => r.table === table && where.every(([k, v]) => r[k] === v));
+      if (patch) found.forEach((r) => Object.assign(r, patch));
+      return done({ data: found, error: null });
+    } : (...args) => { if (key === 'insert') insert = args[0]; if (key === 'update') patch = args[0]; if (key === 'eq') where.push(args); return q; } });
+    return q;
+  };
+  return { db: { from, storage: { from: () => store } }, files, removed, asked, rows };
+}
+const room = { table: 'poker_venues', id: 7, is_active: true };
+
+test('a new photo waits, and only approved photos are shown', async () => {
+  const w = world({ rows: [room, { table: 'pnm_venue_photos', id: PHOTO, venue_id: 7, status: 'pending', path: 'venue-photos/7/a.jpg' }] });
+  assert.deepEqual(await addPhoto(w.db, { venueId: 7, userId: ACTOR, buffer: Buffer.from('x'), mime: 'image/jpeg', ext: 'jpg' }), { id: PHOTO });
+  const saved = w.asked.find((a) => a.insert); assert.equal(saved.insert.status, undefined, 'the database starts every photo as pending'); assert.match(saved.insert.path, /^venue-photos\/7\/[0-9a-f-]{36}\.jpg$/);
+  assert.deepEqual(await shownPhotos(w.db, 7), []);
+  assert.deepEqual(await decidePhoto(w.db, { id: PHOTO, decision: 'approved' }, ACTOR), { id: PHOTO });
+  const [shown] = await shownPhotos(w.db, 7); assert.equal(shown.id, PHOTO); assert.deepEqual(Object.keys(shown).sort(), ['id', 'takenAt', 'url'], 'nobody is told who took it');
+});
+
+test('a refused photo loses its file, a decision is made once, and an unsaved row leaves no file', async () => {
+  const w = world({ rows: [{ table: 'pnm_venue_photos', id: PHOTO, venue_id: 7, status: 'pending', path: 'venue-photos/7/b.jpg' }] });
+  await decidePhoto(w.db, { id: PHOTO, decision: 'rejected' }, ACTOR); assert.deepEqual(w.removed, ['venue-photos/7/b.jpg']);
+  assert.equal((await decidePhoto(w.db, { id: PHOTO, decision: 'approved' }, ACTOR)).code, 409);
+  assert.equal((await decidePhoto(w.db, { id: PHOTO, decision: 'approved' }, null)).code, 400);
+  const broken = world({ rows: [room], insertFails: true });
+  await assert.rejects(addPhoto(broken.db, { venueId: 7, userId: ACTOR, buffer: Buffer.from('x'), mime: 'image/png', ext: 'png' }));
+  assert.deepEqual(broken.removed, broken.files);
+  assert.equal((await addPhoto(world().db, { venueId: 9, userId: ACTOR, buffer: Buffer.from('x'), mime: 'image/png', ext: 'png' })).code, 404);
+  for (const bad of ['0', '-1', '1;2', 'x', null, '9999999999']) assert.equal(venueNumber(bad), null);
+});
+
+test('the upload needs a sign-in, a real picture, a cleaned picture and a daily limit, in that order', () => {
+  const route = read('pages/api/poker/venue-photos.js');
+  const order = ['getServerUserWithFallback(req, db)', 'validateUploadBuffer(raw', 'stripImageExif(raw', '!clean.stripped', 'pnm-venue-photo:${user.id}', 'addPhoto(db'].map((part) => route.indexOf(part));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), String(order));
+  assert.doesNotMatch(route, /fields\??\.user/);
+  assert.match(read('pages/api/admin/venue-photos.js'), /export default withAdminSecondFactor\(handler\)/);
+});
+
+test('both screens are wired in and the owner is told', () => {
+  assert.match(read('pages/hub/venues/[id].js'), /<VenuePhotos venueId=\{venue\.id\}/);
+  assert.match(read('pages/admin/venue-reports.js'), /<VenuePhotoReview \/>/);
+  const sql = read('supabase/migrations/20270101010500_players_show_what_a_room_looks_like.sql');
+  assert.match(sql, /AFTER INSERT ON public\.pnm_venue_photos/); assert.match(sql, /\/admin\/venue-reports#photos/); assert.match(sql, /@probe\.smarter\.poker/);
+});

@@ -1,5 +1,6 @@
 import OrganizerInvites from '../../src/components/admin/OrganizerInvites';
 import GameDiscovery from '../../src/components/admin/GameDiscovery';
+import VenuePhotoReview from '../../src/components/admin/VenuePhotoReview';
 /**
  * /admin/venue-reports - Poker Near Me Operator Triage, Directory Hygiene & Search Gaps
  *
@@ -239,6 +240,7 @@ export default function AdminVenueReportsPage() {
         initialKind={router.query?.inviteKind}
         initialId={router.query?.inviteId}
       />}
+      <VenuePhotoReview />
       <GameDiscovery />
       <nav style={S.tabRow} aria-label="Poker Near Me Admin Views">
         {[
