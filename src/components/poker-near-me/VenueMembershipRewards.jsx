@@ -45,7 +45,7 @@ function PlanCard({ plan }) {
     >
       <div style={{ fontSize: '14px', fontWeight: 800, color: '#F2F7FF' }}>{plan.name}</div>
       {plan.price && (
-        <div style={{ marginTop: '4px', fontSize: '18px', fontWeight: 900, color: '#5EEAD4' }}>{plan.price}</div>
+        <div style={{ marginTop: '4px', fontSize: '18px', fontWeight: 900, color: '#7dd3fc' }}>{plan.price}</div>
       )}
       {plan.description && (
         <div style={{ marginTop: '6px', fontSize: '12px', color: '#CBD5E1', lineHeight: 1.35 }}>{plan.description}</div>
@@ -90,7 +90,7 @@ function RewardsLadder({ rewards }) {
         {rewards.promo && (
           <span
             data-testid="venue-rewards-promo"
-            style={{ fontSize: '12px', fontWeight: 800, color: '#04101E', background: '#5EEAD4', padding: '2px 8px', borderRadius: '999px' }}
+            style={{ fontSize: '12px', fontWeight: 800, color: '#04101E', background: '#0369a1', padding: '2px 8px', borderRadius: '999px' }}
           >
             {rewards.promo}
           </span>

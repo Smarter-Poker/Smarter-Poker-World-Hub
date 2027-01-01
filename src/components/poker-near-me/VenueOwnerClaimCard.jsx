@@ -291,9 +291,9 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
               alignItems: 'center',
               padding: '10px 16px',
               borderRadius: '8px',
-              border: '1px solid #10b981',
-              background: 'rgba(16, 185, 129, 0.18)',
-              color: '#34d399',
+              border: '1px solid #7dd3fc',
+              background: 'rgba(56, 189, 248, 0.18)',
+              color: '#7dd3fc',
               fontSize: '13px',
               fontWeight: 800,
               textDecoration: 'none',
@@ -328,9 +328,9 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
               alignItems: 'center',
               padding: '10px 16px',
               borderRadius: '8px',
-              border: '1px solid rgba(52, 211, 153, 0.45)',
-              background: 'rgba(16, 185, 129, 0.14)',
-              color: '#34d399',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: 'rgba(56, 189, 248, 0.14)',
+              color: '#7dd3fc',
               fontSize: '13px',
               fontWeight: 700,
               textDecoration: 'none',
@@ -379,7 +379,7 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
           }}
         >
           <div>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981' }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: '#7dd3fc' }}>
               Player Waitlist &amp; Tournament Alert Bar
             </div>
             <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginTop: '2px' }}>
@@ -392,9 +392,9 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
               style={{
                 padding: '6px 12px',
                 borderRadius: '8px',
-                border: '1px solid #10b981',
-                background: 'rgba(16, 185, 129, 0.16)',
-                color: '#34d399',
+                border: '1px solid #7dd3fc',
+                background: 'rgba(56, 189, 248, 0.16)',
+                color: '#7dd3fc',
                 fontSize: '12.5px',
                 fontWeight: 800,
               }}
@@ -442,8 +442,8 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
                 minHeight: '44px',
                 padding: '0 16px',
                 borderRadius: '8px',
-                border: '1px solid #10b981',
-                background: '#10b981',
+                border: '1px solid #7dd3fc',
+                background: '#0369a1',
                 color: '#060d1a',
                 fontSize: '13px',
                 fontWeight: 900,

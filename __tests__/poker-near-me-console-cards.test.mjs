@@ -153,7 +153,7 @@ test('cash-game provenance prints as honest HTML text (law 7)', () => {
   assert.match(card, /\{g\?\.is_simulated \? 'Approx\. ' : ''\}/);
 
   const css = read(CSS_PATH);
-  assert.match(css, /\.pnm-console-card__provenance\[data-mode='live'\] \{ color: #c8ffd2; \}/);
+  assert.match(css, /\.pnm-console-card__provenance\[data-mode='live'\] \{ color: #bae6fd; \}/);
   assert.match(css, /\.pnm-console-card__provenance:is\(\[data-mode='estimated'\], \[data-mode='catalog'\], \[data-mode='unavailable'\]\) \{ color: #9aa5b3; \}/);
 });
 

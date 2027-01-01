@@ -35,7 +35,7 @@ body.world-poker-near-me {
     --pnm-white: #eef5fb;
     --pnm-muted: #8e9baa;
     --pnm-danger: #ff5b62;
-    --pnm-success: #52d18b;
+    --pnm-success: #7dd3fc;
     --pnm-hairline: rgba(170, 189, 208, 0.16);
     --pnm-chrome: linear-gradient(90deg, #516170 0%, #c7d3dc 19%, #677888 38%, #e9f1f7 50%, #667889 64%, #b7c6d2 82%, #455462 100%);
     --pnm-frame-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(0, 0, 0, 0.76);
@@ -343,7 +343,7 @@ body.world-poker-near-me .pnm-status-rail__signal {
     flex: none;
     border-radius: 50%;
     background: var(--pnm-success);
-    box-shadow: 0 0 8px rgba(82, 209, 139, 0.56);
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.56);
 }
 
 body.world-poker-near-me .pnm-status-rail__item--modeled .pnm-status-rail__signal {
@@ -1205,9 +1205,9 @@ body.world-poker-near-me .pnm-deep-deck__status {
     align-items: center;
     gap: 9px;
     padding: 0 13px;
-    border: 1px solid rgba(82, 209, 139, 0.3);
+    border: 1px solid rgba(56, 189, 248, 0.3);
     border-radius: 2px;
-    color: #b8dcca;
+    color: #bae6fd;
     background: rgba(5, 17, 15, 0.72);
     font: 700 12px/1 var(--font-premium-body);
     letter-spacing: 0.14em;
@@ -1218,7 +1218,7 @@ body.world-poker-near-me .pnm-deep-deck__status > span {
     height: 6px;
     border-radius: 50%;
     background: var(--pnm-success);
-    box-shadow: 0 0 10px rgba(82, 209, 139, 0.75);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
 }
 
 body.world-poker-near-me .pnm-deep-deck__status[data-tone='modeled'] { color: #90c4de; border-color: rgba(93, 164, 200, 0.36); }
