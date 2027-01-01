@@ -47,7 +47,7 @@ import {
 import { operatorRows } from '../../../src/lib/poker-near-me/operatorRows.server.mjs';
 import { fetchCommanderLiveBridge } from '../../../src/lib/poker-near-me/commanderBridge.mjs';
 import { LEARN_DAYS, learnedScales } from '../../../src/lib/poker-near-me/learnedTables.mjs';
-import { usualTablesThroughTheDay, withUsualTables } from '../../../src/lib/poker-near-me/usualTables.mjs';
+import { estimateBasis, usualTablesThroughTheDay, withUsualTables } from '../../../src/lib/poker-near-me/usualTables.mjs';
 
 // Decode HTML entities and fix pipe separators in venue names
 function cleanVenueName(str) {
@@ -183,8 +183,8 @@ async function recentPlayerReports(supabase, now) {
 const withLearned = (scales) => (row) => {
   const room = resolveSnapshotMetaForLiveVenue(row);
   const id = String(room?.id);
-  if (!room || !(scales[id] || shutRooms.has(id))) return room;
-  return { ...room, ...(scales[id] && { usual_scale: scales[id] }), ...(shutRooms.has(id) && { hours: shutRooms.get(id) }) };
+  if (!room || !(id in scales || shutRooms.has(id))) return room;
+  return { ...room, ...(id in scales && { usual_scale: scales[id] }), ...(shutRooms.has(id) && { hours: shutRooms.get(id) }) };
 };
 
 function estimateListedRooms(rows, reports, now, scales = {}) {
@@ -972,7 +972,8 @@ export default async function handler(req, res) {
     // One room asked for by name also says how its day usually goes.
     if ((venue || venueIdParam) && !countsOnlyMode && !compactMode) {
       outputVenues = outputVenues.map((v) => (v.data_mode === 'estimated'
-        ? { ...v, usual_tables_by_hour: usualTablesThroughTheDay(v.games || [], withLearned(learned)(v), now) }
+        ? { ...v, usual_tables_by_hour: usualTablesThroughTheDay(v.games || [], withLearned(learned)(v), now),
+          estimate_basis: estimateBasis(v.games || [], withLearned(learned)(v)) }
         : v));
     }
     if (countsOnlyMode) {

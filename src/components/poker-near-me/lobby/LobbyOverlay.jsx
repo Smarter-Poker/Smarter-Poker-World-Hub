@@ -7,6 +7,7 @@ import { bestEntry } from '../../../lib/poker-near-me/worthTheDrive.mjs';
 import PokerIdentityMark from '../PokerIdentityMark';
 import { NearbyPokerNights } from '../NearestRooms';
 import { AlertPrompt, HowDidItGo } from '../TournamentTogether';
+import ArrivalAsk from '../ArrivalAsk';
 import { cashGameCountLabel } from '../../../lib/poker-near-me/liveCashGameData';
 import { DiscoveryArt } from '../PokerNearMeFamilyNav';
 import { getVenueLogoUrl } from '../pnm-utils';
@@ -173,6 +174,7 @@ export default function LobbyOverlay({
         Use GPS Or Choose A City Above
       </button> : <>
         {previewAt && <p role="status" className={styles.preview}>Saved Listings · {new Date(previewAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} · {roomsError || status === 'error' ? 'Offline Copy' : 'Refreshing'}</p>}
+        <ArrivalAsk/>
         <HowDidItGo/>
         {mine.length>0 && <div data-testid="my-rooms"><h2>Your Rooms <a href="/hub/poker-near-me/saved">All Saved</a></h2>
           {mine.map(room => {

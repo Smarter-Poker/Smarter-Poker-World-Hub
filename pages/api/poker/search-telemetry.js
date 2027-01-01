@@ -38,6 +38,8 @@ const ALLOWED_EVENTS = new Set([
   'itinerary_shared',
   'directions_click',
   'call_waitlist',
+  'call_click',
+  'website_click',
   'calendar_subscribe',
   'claim_click',
   'bankroll_prefill',

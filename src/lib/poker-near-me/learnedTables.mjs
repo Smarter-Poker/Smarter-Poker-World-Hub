@@ -4,7 +4,8 @@
  * busier or quieter than its listing suggests, its estimate moves with them.
  *
  * No one player can move a room: five matching reports from three players are needed, at most
- * three from one player count, and the estimate is never more than doubled or halved.
+ * three from one player count, and the estimate is never more than doubled or halved. When
+ * they say it is out by more than three times, the listing is wrong and no number is shown.
  */
 import { usualTablesByGame } from './usualTables.mjs';
 
@@ -12,9 +13,10 @@ export const LEARN_DAYS = 90;
 const NEED_REPORTS = 5;
 const NEED_PLAYERS = 3;
 const MOST_PER_PLAYER = 3;
+const HOPELESS = 3;
 const named = (name) => String(name || '').toLowerCase().replace(/\$/g, '').replace(/\s+/g, ' ').trim();
 
-/** What one room's reports say: { scale, reports, players }, or null when there are too few. */
+/** What one room's reports say: { scale, reports, players }, or null when there are too few. Scale 0 means do not estimate. */
 export function learnedScale(reports, games, room) {
   const byPlayer = new Map();
   let said = 0;
@@ -33,7 +35,9 @@ export function learnedScale(reports, games, room) {
     used += 1;
   }
   if (used < NEED_REPORTS || byPlayer.size < NEED_PLAYERS) return null;
-  return { scale: Math.round(Math.min(2, Math.max(0.5, said / guessed)) * 100) / 100, reports: used, players: byPlayer.size };
+  const ratio = said / guessed;
+  const scale = ratio > HOPELESS || ratio < 1 / HOPELESS ? 0 : Math.round(Math.min(2, Math.max(0.5, ratio)) * 100) / 100;
+  return { scale, reports: used, players: byPlayer.size };
 }
 
 /** { [venue id]: scale } for every room with enough reports. */

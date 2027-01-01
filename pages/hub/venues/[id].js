@@ -91,11 +91,12 @@ import { scheduleSource } from '../../../src/lib/poker-near-me/scheduleSources.m
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy, roomProof } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { useNearBelow } from '../../../src/lib/poker-near-me/useNearBelow';
 import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
+import { rememberHeading } from '../../../src/lib/poker-near-me/arrivalAsk.mjs';
 import ReportTables from '../../../src/components/poker-near-me/ReportTables';
 import NearestRooms, { ROOM_IS_SHUT } from '../../../src/components/poker-near-me/NearestRooms';
 import { detectHolidayScheduleWarning } from '../../../src/lib/poker-near-me/scheduleIntelligence.mjs';
 import UsualDay from '../../../src/components/poker-near-me/UsualDay';
-import { USUAL_TABLES_NOTE } from '../../../src/lib/poker-near-me/usualTablesNote.mjs';
+import { ESTIMATE_BASIS_NOTE, USUAL_TABLES_NOTE } from '../../../src/lib/poker-near-me/usualTablesNote.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure, computeRoomPlaybook } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
@@ -192,6 +193,7 @@ const VenueReviews = dynamic(
 // Report A Problem and Player Notes load on demand: the sheet only when a
 // player opens it, the notes after hydration. Neither is in the first load.
 const RoomWeek = dynamic(() => import('../../../src/components/poker-near-me/RoomWeek'), { ssr: false });
+const ConfirmRoom = dynamic(() => import('../../../src/components/poker-near-me/RoomWeek').then((m) => m.ConfirmRoom), { ssr: false });
 const WasThisRight = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight'), { ssr: false });
 const RoomConfirmed = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight').then((m) => m.RoomConfirmed), { ssr: false });
 const VenueReportProblem = dynamic(
@@ -1220,7 +1222,7 @@ function venuePromotions(publicRows, floorRows, commanderEnabled) {
 export default function VenueDetailPage({ venueId = null, initialVenue = null, isGone = false }) {
   const router = useRouter();
   const distanceUnit = useDistanceUnit();
-  const { id: queryId, action, tab } = router.query;
+  const { id: queryId, action, tab, ask } = router.query;
   // routeId may be a canonical slug (e.g. "bellagio-poker-room") or a numeric id.
   // Sub-APIs (live-games, checkins, reviews, schedules, daily-tournaments, notes)
   // require the resolved canonical venue.id, never the raw URL slug.
@@ -1291,7 +1293,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const [totalReviews, setTotalReviews] = useState(
     Number.isInteger(initialVenue?.review_count) ? initialVenue.review_count : 0,
   );
-  const [stakeAlertEnabled, setStakeAlertEnabled] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [reviewForm, setReviewForm] = useState({
     rating: 0,
@@ -1361,6 +1362,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Game Schedule state (per-day cash game listings)
   const [gameSchedule, setGameSchedule] = useState(null);
+  const [justCheckedIn, setJustCheckedIn] = useState(false);
   const [scheduleLoading, setScheduleLoading] = useState(false);
   const [scheduleReadError, setScheduleReadError] = useState('');
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
@@ -2316,23 +2318,21 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       openQuickSignup({
         unlockKey: 'venue-follow',
         eyebrow: 'Live Poker Room Alerts',
-        title: 'Get Live Stake & Waitlist Alerts For ' + venueName,
-        subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Receive Live Cash Stake Alerts, Waitlist Movement, And Claim 500 Free Diamonds On Phone Verify.',
+        title: 'Know When A Game Is On At ' + venueName,
+        subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Hear When Players There Confirm A Game Is On, And Claim 500 Free Diamonds On Phone Verify.',
         source: 'venue-stake-alert-button',
         redirectPath: venuePath,
         benefits: [
           'Free Account, No Card Needed',
-          'Instant Alerts When Live Stakes & Waitlists Open',
+          'An Alert When Two Players In The Room Confirm A Game',
           '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
         ],
       });
       return;
     }
 
-    setStakeAlertEnabled(function (prev) { return !prev; });
-    if (!isFollowed) {
-      handleFollow();
-    }
+    // Following the room is what gets a player told (gameOnAlerts.mjs), so the two never disagree.
+    handleFollow();
   };
 
   useEffect(() => {
@@ -2534,6 +2534,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       var json = await res.json();
       if (json.success) {
         trackPnmAttribution('checkin_done', { surface: 'venue-page', venueId: id });
+        setJustCheckedIn(true);
         setCheckinMessage('');
         setCheckinName('');
         // The public check-in landed; only the location-verified visit (which
@@ -2615,6 +2616,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   var openNativeMaps = function (mode) {
     if (!venue || locationConflict) return;
+    if (mode === 'directions') {
+      rememberHeading(venue);
+      trackPnmAttribution('directions_click', { surface: 'venue-page', venueId: venue.id, target: 'maps' });
+    }
     if (mode === 'directions' && venue.latitude && venue.longitude) {
       openNativeMapsUtil({ address: buildVenueAddress(venue), lat: parseFloat(venue.latitude), lng: parseFloat(venue.longitude), mode: 'directions' });
     } else {
@@ -3142,14 +3147,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 <button
                   type="button"
                   data-testid="venue-stake-alert-btn"
-                  className={'action-btn stake-alert-btn' + (stakeAlertEnabled ? ' active' : '')}
+                  className={'action-btn stake-alert-btn' + (isFollowed ? ' active' : '')}
                   onClick={handleStakeAlert}
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={stakeAlertEnabled ? '#7dd3fc' : '#38bdf8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={isFollowed ? '#7dd3fc' : '#38bdf8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
-                  {stakeAlertEnabled ? 'Live Stake Alerts On' : 'Alert Me For Live Stakes'}
+                  {isFollowed ? 'Game Alerts On' : 'Tell Me When A Game Is On'}
                 </button>
                 {venue.venue_type === 'home_game' && venue.owner_id && (clientAuthUser?.id !== venue.owner_id) && (
                   <>
@@ -3220,15 +3225,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     Social Page
                   </button>
                 )}
-                {venue?.name && (
-                  <a
-                    href={`/hub/bankroll-manager?view=log-session&category=cash${venue?.id ? `&venue_id=${encodeURIComponent(String(venue.id))}` : ''}&venue_name=${encodeURIComponent(venue.name)}`}
-                    className="action-btn"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    Start Cash Session
-                  </a>
-                )}
                 {/^\d+$/.test(String(venue?.id || '')) && venue?.venue_type !== 'home_game' && (
                   <CalendarSubscribeMenu
                     webcalHref={`webcal://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}
@@ -3248,7 +3244,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         Waze
                       </a>
                       {navLinks.uber && (
-                        <a href={navLinks.uber} target="_blank" rel="noopener noreferrer" className="action-btn" style={{ textDecoration: 'none' }}>
+                        <a href={navLinks.uber} target="_blank" rel="noopener noreferrer" className="action-btn venue-more__ride" style={{ textDecoration: 'none' }}>
                           Uber
                         </a>
                       )}
@@ -3306,56 +3302,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               )}
             </PokerNearMePanelShell>
-
-            <SmarterScheduleAlertBar
-              variant="venue"
-              label={venue.name}
-              redirectPath={`/hub/venues/${encodeURIComponent(String(venue.id || id || ''))}`}
-            />
-
-            <div
-              data-testid="venue-claim-embed-cta"
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 10,
-                padding: '12px 16px',
-                margin: '0 0 18px',
-                background: 'rgba(10, 26, 43, 0.85)',
-                border: '1px solid rgba(56, 189, 248, 0.28)',
-                borderRadius: 0,
-              }}
-            >
-              <span style={{ fontSize: 13.5, color: '#cbd5e1', fontWeight: 600 }}>
-                Own Or Manage {venue.name}? Claim Or Update This Room, Then Embed A Free Widget On Your Site.
-              </span>
-              <Link
-                href={`/hub/poker-near-me/claim-venue?venue_id=${encodeURIComponent(String(venue.id || ''))}`}
-                style={{
-                  fontSize: 13,
-                  fontWeight: 800,
-                  color: '#00d4ff',
-                  textDecoration: 'underline',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                Claim Or Update This Room
-              </Link>
-              <Link
-                href={`/tools/embeds?venue=${encodeURIComponent(String(venue.id || ''))}#poker-room-schedule-badge`}
-                style={{
-                  fontSize: 13,
-                  fontWeight: 800,
-                  color: '#00d4ff',
-                  textDecoration: 'underline',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                Get Free Embed
-              </Link>
-            </div>
 
             {/* A closed room is not a dead end. */}
             {ROOM_IS_SHUT.test(venue.hours || '') && (
@@ -3440,6 +3386,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       })}
                     </div>
                     <UsualDay hours={bravoLiveTables.usual_tables_by_hour} timeZone={venueZone} />
+                    {ESTIMATE_BASIS_NOTE[bravoLiveTables.estimate_basis] && <p className="bravo-live-source" data-testid="estimate-basis"><strong>{ESTIMATE_BASIS_NOTE[bravoLiveTables.estimate_basis]}</strong></p>}
                     <p className="bravo-live-source">{USUAL_TABLES_NOTE}</p>
                     {liveGames.length > 0 && (
                       <p className="bravo-live-source" data-player-reports="true">
@@ -3447,7 +3394,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       </p>
                     )}
                     {holidayNotice && <p className="bravo-live-source" data-testid="holiday-hours">{holidayNotice}</p>}
-                    <ReportTables venueId={id} games={bravoLiveTables.games} onReported={fetchLiveGames}
+                    <ReportTables venueId={id} games={bravoLiveTables.games} onReported={fetchLiveGames} ask={justCheckedIn || ask === 'tables'}
                       onOther={function () { setReportError(''); setShowReportGame(true); openQuietSection('live-games-section'); }} />
                   </div>
                 )}
@@ -3582,6 +3529,56 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </section>
             )}
 
+            <SmarterScheduleAlertBar
+              variant="venue"
+              label={venue.name}
+              redirectPath={`/hub/venues/${encodeURIComponent(String(venue.id || id || ''))}`}
+            />
+
+            <div
+              data-testid="venue-claim-embed-cta"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
+                padding: '12px 16px',
+                margin: '0 0 18px',
+                background: 'rgba(10, 26, 43, 0.85)',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                borderRadius: 0,
+              }}
+            >
+              <span style={{ fontSize: 13.5, color: '#cbd5e1', fontWeight: 600 }}>
+                Own Or Manage {venue.name}? Claim Or Update This Room, Then Embed A Free Widget On Your Site.
+              </span>
+              <Link
+                href={`/hub/poker-near-me/claim-venue?venue_id=${encodeURIComponent(String(venue.id || ''))}`}
+                style={{
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: '#00d4ff',
+                  textDecoration: 'underline',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Claim Or Update This Room
+              </Link>
+              <Link
+                href={`/tools/embeds?venue=${encodeURIComponent(String(venue.id || ''))}#poker-room-schedule-badge`}
+                style={{
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: '#00d4ff',
+                  textDecoration: 'underline',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Get Free Embed
+              </Link>
+            </div>
+
             {/* Contact & Info Section */}
             <section className="info-section" aria-label="Venue Quick Facts And Contact Information">
               <div className="section-header-row">
@@ -3622,7 +3619,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <dt className="info-label">Phone</dt>
                   {venue.phone ? (
                     <dd className="info-value">
-                      <a href={'tel:' + String(venue.phone).replace(/[^0-9+]/g, '')} className="info-link venue-fact__link">{venue.phone}</a>
+                      <a href={'tel:' + String(venue.phone).replace(/[^0-9+]/g, '')} className="info-link venue-fact__link" onClick={() => trackPnmAttribution('call_click', { surface: 'venue-page', venueId: venue.id })}>{venue.phone}</a>
                     </dd>
                   ) : (
                     <dd className="info-value muted">Not Available</dd>
@@ -3635,7 +3632,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       to /hub/venues/bellagio.com, a 404 — normalize first. */}
                   {toAbsoluteUrl(venue.website) ? (
                     <dd className="info-value">
-                      <a href={toAbsoluteUrl(venue.website)} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link">
+                      <a href={toAbsoluteUrl(venue.website)} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link" onClick={() => trackPnmAttribution('website_click', { surface: 'venue-page', venueId: venue.id })}>
                         {String(venue.website).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
                       </a>
                     </dd>
@@ -5312,6 +5309,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     Your Page Was Opened {pageViews.toLocaleString('en-US')} Times In The Last 30 Days.
                   </p>
                 )}
+                {canEditVenueGames && <ConfirmRoom venueId={venue.id} hours={venue.hours} phone={venue.phone} stakes={venue.stakes_cash} />}
                 {venueContributionAccess?.permissions?.can_view_analytics === true && <RoomWeek venueId={venue.id} />}
                 <VenueContributions key={id} venue={venue} onAccessChange={function (access) {
                   setVenueContributionAccess(access);

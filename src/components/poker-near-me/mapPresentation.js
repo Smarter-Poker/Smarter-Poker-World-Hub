@@ -31,13 +31,12 @@ export const POKER_VENUE_TYPE_COLORS = Object.freeze({
 
 // The legend is generated from the same accents the markers, labels and
 // dossiers print, so the key can never drift from what is on the map.
+/** What is drawn on the map, in the shapes it is drawn in. Rooms wear their logos, so a list of colors explained nothing. */
 export const POKER_MAP_LEGEND_ITEMS = Object.freeze([
-  Object.freeze({ type: 'casino', label: 'Casino', color: POKER_VENUE_TYPE_COLORS.casino.fill }),
-  Object.freeze({ type: 'poker_club', label: 'Poker Club', color: POKER_VENUE_TYPE_COLORS.poker_club.fill }),
-  Object.freeze({ type: 'tour_stop', label: 'Poker Tour', color: POKER_VENUE_TYPE_COLORS.tour_stop.fill }),
-  Object.freeze({ type: 'charity', label: 'Charity', color: POKER_VENUE_TYPE_COLORS.charity.fill }),
-  Object.freeze({ type: 'bar_game', label: 'Poker Night', color: POKER_VENUE_TYPE_COLORS.bar_game.fill }),
-  Object.freeze({ type: 'home_game', label: 'Home Game', color: POKER_VENUE_TYPE_COLORS.home_game.fill }),
+  Object.freeze({ type: 'you', label: 'You Are Here' }),
+  Object.freeze({ type: 'room', label: 'A Poker Room' }),
+  Object.freeze({ type: 'saved', label: 'A Room You Saved' }),
+  Object.freeze({ type: 'group', label: 'Rooms Close Together' }),
 ]);
 
 export const POKER_TOUR_COLORS = Object.freeze({

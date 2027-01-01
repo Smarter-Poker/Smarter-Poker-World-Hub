@@ -9,9 +9,10 @@ const room = { id: 7, timezone: 'America/Chicago', hours: '24/7', venue_type: 'c
 const games = [{ game_name: '1/3 No Limit Holdem', runs_schedule: 'Always' }, { game_name: '2/5 No Limit Holdem', runs_schedule: 'Always' }];
 const report = (user_id, table_count, over = {}) => ({ venue_id: 7, user_id, stakes: '1/3', game_type: 'No Limit Holdem', table_count, created_at: night, ...over });
 
-test('five reports from three players move a room, and never past double', () => {
+test('five reports from three players move a room, never past double, and a hopeless guess shows no number', () => {
   assert.equal(learnedScale(['a', 'a', 'b', 'b', 'c'].map((user) => report(user, 2)), games, room).scale, 2);
-  assert.equal(learnedScale(['a', 'a', 'b', 'b', 'c'].map((user) => report(user, 9)), games, room).scale, 2);
+  assert.equal(learnedScale(['a', 'a', 'b', 'b', 'c'].map((user) => report(user, 3)), games, room).scale, 2);
+  assert.equal(learnedScale(['a', 'a', 'b', 'b', 'c'].map((user) => report(user, 9)), games, room).scale, 0);
   assert.equal(learnedScale(['a', 'a', 'b', 'b', 'c'].map((user) => report(user, 1)), games, room).scale, 1);
   const before = usualTablesByGame(games, room, Date.parse(night)).reduce((a, b) => a + b, 0);
   const after = usualTablesByGame(games.map((game) => ({ ...game, runs_schedule: 'One or two tables' })), { ...room, usual_scale: 1 }, Date.parse(night)).reduce((a, b) => a + b, 0);

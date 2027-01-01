@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getAccessToken } from '../../lib/authUtils';
-import { extractVenueAmenities, buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
+import { extractVenueAmenities } from '../../lib/poker-near-me/tournamentValue.mjs';
 
 /**
  * Displays:
  *  - Verified poker amenity chips (Open 24/7, Time-Rake Club, Commander Verified, 18+/21+, etc.)
  *  - Signed-in player's personal Bankroll Manager record at this room (when available)
- *  - Quick Compare, Live Calendar Feed (webcal://), and Customizable Embed Schedule Widget
+ *  - Customizable Embed Schedule Widget
  */
 export default function VenuePersonalStatsBadge({ venue, part = 'facts' }) {
   const tools = part === 'tools';
@@ -21,10 +21,6 @@ export default function VenuePersonalStatsBadge({ venue, part = 'facts' }) {
   const venueId = venue?.id;
   const venueSlug = venue?.slug || venueId;
   const amenities = extractVenueAmenities(venue);
-  const isNumericVenueId = Boolean(venueId && /^\d+$/.test(String(venueId).trim()));
-  const webcalHref = isNumericVenueId
-    ? buildWebcalFeedUrl(`/api/poker/calendar-feed?venue_id=${encodeURIComponent(venueId)}`)
-    : '';
 
   useEffect(() => {
     setSummary(null);
@@ -119,12 +115,6 @@ export default function VenuePersonalStatsBadge({ venue, part = 'facts' }) {
           >
             Your Record Here: {formattedNet} ({summary.sessionCount} {summary.sessionCount === 1 ? 'Session' : 'Sessions'} · {summary.winRatePct}% Win)
           </Link>
-        )}
-
-        {tools && webcalHref && (
-          <a href={webcalHref} className="pnm-intel-btn">
-            Subscribe Calendar
-          </a>
         )}
 
         {tools && <button

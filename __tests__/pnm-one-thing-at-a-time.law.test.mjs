@@ -22,7 +22,7 @@ test('a tournament card has two things to do in front of More', () => {
 test('a room page keeps its tools behind one door, and its schedule before its questions', () => {
   const page = read('pages/hub/venues/[id].js');
   const more = between(page, 'data-testid="venue-more"', '</details>');
-  for (const kept of ['part="tools"', '<VenueTrustBreakdown', '<VenueProvenanceDrawer', '<VenueWarmupAndSessionCard', '<VenueFloorRulesSheet', '<FloorTruthMicroReport', '<CasinoFloorModeToggle', 'venue-compare-room-link', '<CalendarSubscribeMenu', 'Waze', 'Start Cash Session']) assert.ok(more.includes(kept), kept);
+  for (const kept of ['part="tools"', '<VenueTrustBreakdown', '<VenueProvenanceDrawer', '<VenueWarmupAndSessionCard', '<VenueFloorRulesSheet', '<FloorTruthMicroReport', '<CasinoFloorModeToggle', 'venue-compare-room-link', '<CalendarSubscribeMenu', 'Waze']) assert.ok(more.includes(kept), kept);
   const order = ['{/* UPCOMING TOURNAMENT SCHEDULE', 'Conversational People Also Ask', '{/* NEARBY VENUES SECTION'].map((part) => page.indexOf(part));
   assert.ok(order.every((at) => at > 0));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));

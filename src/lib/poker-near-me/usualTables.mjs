@@ -10,7 +10,7 @@
  * when that stopped, every room on the site said "Live Count Unknown".
  */
 import { activityRowBasis } from './dataTruth.js';
-import { getVenueOpenStatus } from './openNow.mjs';
+import { getVenueOpenStatus, surelyShut } from './openNow.mjs';
 
 export const USUAL_TABLES_SLOT_MS = 15 * 60 * 1000;
 
@@ -54,9 +54,11 @@ export function usualTablesByGame(games, room, now = Date.now()) {
   const none = games.map(() => null);
   const at = room?.timezone ? roomClock(room.timezone, now) : null;
   const known = games.map((game, index) => ({ index, rule: pattern(game.runs_schedule ?? game.runs) })).filter((game) => game.rule);
+  // Players there keep finding something else entirely: no number beats a wrong one (learnedTables.mjs).
+  if (room?.usual_scale === 0) return none;
   if (!at || !known.length || /temporarily closed|reported closed|not open yet/i.test(room.hours || '')) return none;
   const open = getVenueOpenStatus(room, new Date(now));
-  if (open.state === 'closed') return none.map((_, index) => (index === known[0].index ? 0 : null));
+  if (open.state === 'closed' || (open.state === 'unknown' && surelyShut(room, new Date(now)))) return none.map((_, index) => (index === known[0].index ? 0 : null));
   // With no hours on file, the small hours are a guess nobody can stand behind.
   if (open.state === 'unknown' && at.hour >= 2 && at.hour < 11) return none;
 
@@ -75,6 +77,16 @@ export function usualTablesByGame(games, room, now = Date.now()) {
     }
   }
   return tables;
+}
+
+/**
+ * How much stands behind a room's estimate: 'players' have reported enough to correct it,
+ * 'usual' means its hours and at least one steady game are on file, 'rough' is the rest.
+ */
+export function estimateBasis(games, room) {
+  if (Number(room?.usual_scale) > 0) return 'players';
+  const steady = games.some((game) => (pattern(game.runs_schedule ?? game.runs)?.[0] ?? 9) <= 1);
+  return steady && getVenueOpenStatus(room, new Date()).state !== 'unknown' ? 'usual' : 'rough';
 }
 
 /** The whole room through one day, for "Usually Busiest Around 8 PM". */

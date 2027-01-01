@@ -39,7 +39,7 @@ function filterText(filters) {
 }
 
 const EVENT_LABELS = {
-  page_view: 'Page Opened', search_executed: 'Search', directions_click: 'Directions', call_waitlist: 'Call', calendar_subscribe: 'Added To Calendar',
+  page_view: 'Page Opened', search_executed: 'Search', directions_click: 'Directions', call_waitlist: 'Call The Waitlist', call_click: 'Call', website_click: 'Room Website', calendar_subscribe: 'Added To Calendar',
   claim_click: 'Claim This Room', bankroll_prefill: 'Log Session', waitlist_join_click: 'Join Waitlist', tournament_prereg_click: 'Tournament Registration',
   reminder_set: 'Set A Reminder', going_set: 'Said They Are Going', checkin_done: 'Checked In', tables_reported: 'Reported Tables',
   review_sent: 'Wrote A Review', room_saved: 'Saved A Room', alert_saved: 'Saved Tournament Alerts',
@@ -76,6 +76,24 @@ function PnmUsage({ rows, days }) {
           </tr>))}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+function RoomsDue({ due }) {
+  if (!due) return <p role="alert" style={{ color: C.red }}>Rooms Due For A Check Could Not Be Read.</p>;
+  return (
+    <section aria-label="Rooms Due For A Check" style={{ margin: '16px 0 28px' }}>
+      <h2 style={{ fontSize: 18 }}>Rooms Due For A Check</h2>
+      <p style={{ color: C.dim, fontSize: 13 }}>{`${due.overdue} Of ${due.total} Rooms Not Checked In 90 Days. ${due.missing} Missing Hours, Phone Or Stakes.`}</p>
+      <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+        {due.rooms.map((room) => (
+          <li key={room.id} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, padding: '10px 8px', borderTop: `1px solid ${C.border}` }}>
+            <a href={`/hub/venues/${room.id}`} style={{ color: C.cyan }}>{room.name}</a>
+            <span style={{ color: C.dim }}>{room.place}</span>
+            <span>{[room.days === null ? 'Never Checked' : `${room.days} Days`, room.missing.length && `No ${room.missing.join(', ')}`].filter(Boolean).join(' \u00b7 ')}</span>
+          </li>))}
+      </ul>
     </section>
   );
 }
@@ -121,7 +139,7 @@ export default function PnmSearchGapsAdmin() {
       if (tokenMissing || !res) { setState({ loading: false, error: '', gaps: [], status: 401 }); return; }
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { setState({ loading: false, error: json.error || `HTTP ${res.status}`, gaps: [], status: res.status }); return; }
-      setState({ loading: false, error: '', gaps: json.gaps || [], usage: json.usage, status: 200 });
+      setState({ loading: false, error: '', gaps: json.gaps || [], usage: json.usage, due: json.due, status: 200 });
     } catch (error) {
       setState({ loading: false, error: error?.message || 'Network Error', gaps: [], status: 0 });
     }
@@ -214,6 +232,7 @@ export default function PnmSearchGapsAdmin() {
             ))}
           </div>
           {state.status === 200 && <PnmUsage rows={state.usage} days={days} />}
+          {state.status === 200 && <RoomsDue due={state.due} />}
           {body}
         </div>
       </main>

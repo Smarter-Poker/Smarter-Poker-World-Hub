@@ -22,6 +22,8 @@ const ALLOWED_ATTRIBUTION_EVENTS = new Set([
   'self_serve_trial_click',
   'directions_click',
   'call_waitlist',
+  'call_click',
+  'website_click',
   'calendar_subscribe',
   'embed_copy',
   'claim_click',

@@ -111,7 +111,7 @@ function VenueCard({ venue }) {
   const [plate, setPlate] = useState(venuePlateUrl(venue.id));
   const [mark, setMark] = useState(venueMarkUrl(venue.id));
   const updatedLabel = formatUtcDate(venue.updated_at);
-  const cashGameLabel = cashGameCountLabel(venue.live_data);
+  const cashGameLabel = cashGameCountLabel(venue.live_data, venue.hours);
   const modeled = isModeledCashGameData(venue.live_data);
   const catalog = venue.live_data?.data_mode === 'catalog';
   const unavailable = venue.live_data?.live_count_known === false && !catalog;

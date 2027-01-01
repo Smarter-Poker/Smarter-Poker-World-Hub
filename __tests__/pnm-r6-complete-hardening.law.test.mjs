@@ -269,8 +269,7 @@ test('Wave C1-C6: Admin Console, Trust Breakdown, Telemetry Gap Persistence, Emb
   assert.match(venueEmbed, /initialView/);
 
   const statsBadge = read('src/components/poker-near-me/VenuePersonalStatsBadge.jsx');
-  assert.match(statsBadge, /buildWebcalFeedUrl/);
-  assert.match(statsBadge, /Subscribe Calendar/);
+  assert.doesNotMatch(statsBadge, /Subscribe Calendar/, 'the room page has one calendar button, the menu');
   assert.match(statsBadge, /Venue Embed Customizer/);
 
   const seriesEmbed = read('pages/embed/series/[id].js');

@@ -1587,3 +1587,22 @@ body.world-poker-near-me .pnm-map-surface .pnm-you-are-here {
   box-shadow: 0 3px 10px rgba(0, 0, 0, .65);
   transform: translateX(-50%);
 }
+
+/* The bar at the bottom of a phone already has the ride. */
+@media (max-width: 768px) {
+  body.world-poker-near-me .venue-more__ride.venue-more__ride {display:none}
+}
+
+/* The map key draws each thing the way the map does. */
+body.world-poker-near-me .pnm-map-surface .venue-map-legend-item {display:flex;align-items:center;gap:8px;min-height:26px;color:#eef5fb}
+.pnm-map-key {flex:0 0 22px;height:22px;box-sizing:border-box;display:grid;place-items:center;font:800 12px/1 var(--font-rajdhani),Rajdhani,sans-serif;color:#eef5fb}
+.pnm-map-key--you {background:radial-gradient(circle,#0c55c0 0 4px,#fff 5px);border:2px solid #0c55c0;border-radius:50% 50% 50% 0;transform:scale(.8) rotate(-45deg)}
+.pnm-map-key--room {background:#fff;border:3px solid #7fb4e0;border-radius:5px;transform:scale(.72) rotate(45deg)}
+.pnm-map-key--saved {background:url('/images/smarterdesign/icons-v3/saved.webp') center/contain no-repeat}
+.pnm-map-key--group {background:#06111d;border:2px solid #aebdca;border-radius:6px}
+body.world-poker-near-me .pnm-map-surface .pnm-where-i-am {min-height:44px;padding:0 14px;color:#fff;background:#0c55c0;border:1px solid #cfe9ff;border-radius:12px;font:800 13px/1 var(--font-rajdhani),Rajdhani,sans-serif;cursor:pointer;pointer-events:auto}
+body.world-poker-near-me .pnm-map-surface .pnm-where-i-am__note {margin:0;padding:8px 12px;color:#eef5fb;background:#06111d;border-radius:10px;font-size:13px}
+/* On a phone the small map is a preview; the button comes with the full screen. */
+@media (max-width: 768px) {
+  body.world-poker-near-me .pnm-map-surface:not(.pnm-map-surface--fullscreen) .pnm-where-i-am {display:none}
+}

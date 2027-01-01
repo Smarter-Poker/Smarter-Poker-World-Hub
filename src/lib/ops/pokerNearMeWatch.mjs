@@ -7,6 +7,7 @@
  * read twice before it counts. One alert while it lasts; it closes itself.
  */
 import { openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
+import { ROOM_FACTS, ROOM_TYPES, TOO_MANY_OVERDUE, roomsDue } from '../poker-near-me/roomsDue.mjs';
 
 export const PNM_WATCH = { source: 'worldhub.poker-near-me', alertname: 'PokerNearMeIsBlank' };
 const SITE = 'https://smarter.poker';
@@ -60,4 +61,29 @@ export async function watchPokerNearMe(sb, {
       payload: { scope: 'poker-near-me', detected_at: at, summary, low: low.map(({ key, found, floor }) => ({ key, found, floor })) } }]);
   }
   return { ok: false, low: low.map(({ key, found }) => ({ key, found })) };
+}
+
+export const ROOM_FACTS_WATCH = { source: 'worldhub.poker-near-me', alertname: 'PokerRoomFactsAreOld' };
+
+/** Once a day: one alert while more than a fifth of the rooms have gone 90 days without a check. */
+export async function watchRoomFacts(sb, { nowMs = Date.now(), record = recordOperationalAlerts, findOpen = openFiringAlertIds } = {}) {
+  const clock = new Date(nowMs);
+  if (clock.getUTCHours() !== 15 || clock.getUTCMinutes() >= 5) return { skipped: true };
+  const { data, error } = await sb.from('poker_venues').select(ROOM_FACTS).eq('is_active', true)
+    // in-list: bounded to four room types
+    .in('venue_type', ROOM_TYPES).limit(1000);
+  if (error) throw new Error(`room facts: ${error.message}`);
+  const { total, overdue } = roomsDue(data, nowMs, 0);
+  const old = total > 0 && overdue / total > TOO_MANY_OVERDUE;
+  const open = await findOpen({ ...ROOM_FACTS_WATCH, field: 'scope', value: 'poker-rooms' });
+  const at = clock.toISOString();
+  if (old && !open.length) {
+    await record([{ ...ROOM_FACTS_WATCH, event_key: `${ROOM_FACTS_WATCH.alertname}:${at}`, status: 'firing', severity: 'warning',
+      payload: { scope: 'poker-rooms', detected_at: at, summary: `${overdue} of ${total} poker rooms have not been checked in 90 days. The list is at /hub/admin/pnm-search-gaps` } }]);
+  }
+  if (!old && open.length) {
+    await record([{ ...ROOM_FACTS_WATCH, event_key: `${ROOM_FACTS_WATCH.alertname}:resolved:${open.join(',')}`, status: 'resolved', severity: 'info',
+      payload: { scope: 'poker-rooms', resolves_event_ids: open, resolved_at: at, summary: 'Most poker rooms have been checked in the last 90 days again' } }]);
+  }
+  return { ok: !old, total, overdue };
 }

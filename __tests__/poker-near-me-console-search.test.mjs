@@ -743,6 +743,7 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
     if (name === '../../../lib/poker-near-me/worthTheDrive.mjs') return require('../src/lib/poker-near-me/worthTheDrive.mjs');
     if (name === '../TournamentTogether') return {HowDidItGo: () => null, AlertPrompt: () => null};
     if (name === '../PokerIdentityMark') return () => null;
+    if (name === '../ArrivalAsk') return () => null;
     if (name === '../NearestRooms') return {NearbyPokerNights: () => null};
     if (name === '../../../lib/poker-near-me/liveCashGameData') return { cashGameCountLabel: () => 'Approx. 3 Tables' };
     if (name === '../PokerNearMeFamilyNav') return {DiscoveryArt: ({index})=>React.createElement('span',{'data-art':index})};
