@@ -117,7 +117,7 @@ test('a held review tells the owner once and moves no score until a person publi
       insert into poker_venues(id,name,has_tournaments,is_claimed,commander_enabled) values (11,'Empty',true,null,null),(12,'Listed',null,null,null),(13,'Read badly today',true,null,null),
         (14,'Owner says',true,true,null),(15,'Commander',true,null,true),(16,'Weekly on its site',false,null,null);
       insert into venue_daily_tournaments values (11,current_date-60,false,null),(12,current_date+3,true,null),(13,current_date-2,false,null);
-      insert into venue_tournament_schedules values (16,true),(11,true,now()-interval '200 days');`);
+      insert into venue_tournament_schedules values (16,true,now()),(11,true,now()-interval '200 days');`);
     sql(migration('a_room_says_tournaments_only_while_some_are_listed'));
     assert.equal(sql("select string_agg(id||coalesce(has_tournaments::text,'null'), ' ' order by id) from poker_venues where id > 10"), '11false 12true 13true 14true 15true 16true');
     assert.match(sql('select command from cron.job'), /fn_refresh_active_poker_locations\(\);.*pnm_sync_room_tournament_flag\(\);/);
