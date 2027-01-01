@@ -14,6 +14,14 @@ export const KINDS = Object.freeze({
   moose: 'Lodge Poker Game', eagles: 'Lodge Poker Game', kofc: 'Lodge Poker Game', senior: 'Senior Poker Club',
   community: 'Public Poker Game', charity: 'Charity Poker Event', home_group: 'Home Game Group', other_club: 'Public Poker Game',
 });
+// A league's own published office, used when a bar's page names no phone or email.
+// Only a number the league prints as its contact goes here, with the page that prints it.
+// A number seen on several bars of one league is staff's own phone and is never used.
+export const LEAGUE_OFFICES = Object.freeze({
+  freepokernetwork: { phone: '+17012939400', email: null, page: 'https://freepokernetwork.com/contact' },
+  easternpokertour: { phone: '+14012430544', email: null, page: 'https://www.easternpokertour.com/_p/contact/default/' },
+  rocknrollpokerleague: { phone: '+17327688007', email: 'info@rnrpokerleague.com', page: 'https://rnrpokerleague.com/contactus' },
+});
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const RATES = ['weekly', 'biweekly', 'monthly'];
 const WEEKS = ['1st', '2nd', '3rd', '4th', '5th', 'Last'];
@@ -85,6 +93,8 @@ export function foundGame(input, actor, now = new Date()) {
   if (email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return { error: 'Check The Email' };
   if (text(input?.phone) && !phone) return { error: 'Check The Phone Number' };
 
+  const office = !home && !phone && !email ? LEAGUE_OFFICES[letters(bareName(organizer))] : null;
+
   // The registry keeps a page's address without its query, so none can carry a token.
   // A league's own page number stays: without it every bar is the same empty page.
   const bare = new URL(pageUrl);
@@ -103,7 +113,8 @@ export function foundGame(input, actor, now = new Date()) {
   return {
     source: { ...source, read_by: 'person', created_by: actor, accepted: 1, rejected: 0, last_run: now.toISOString(),
       permission: `Public Page Read By A Person ${checked}. Facts Only: Who, Where, Day And Time. No Written Permission On File.` },
-    contact: { organizer, kind, phone, email, contact_url: secure(input?.contact_url, 500) || pageUrl, proof_url: proof, checked_on: checked },
+    contact: { organizer, kind, phone: phone || office?.phone || null, email: email || office?.email || null,
+      contact_url: secure(input?.contact_url, 500) || pageUrl, proof_url: office?.page || proof, checked_on: checked },
     listing: {
       name, city, state, country: 'US', game_type: GAMES.includes(game) ? game : null, stakes: cost && cost.length <= 40 ? cost : null,
       frequency: day ? rate || null : null, starts_at: null, expires_at: new Date(now.getTime() + LIFE).toISOString(),
@@ -146,6 +157,22 @@ export function stillAdvertised(html, name) {
   const mark = place.split(/[^A-Za-z0-9']+/).find((word) => word.length > 2 && !PLAIN.test(word));
   return (!mark || letters(words).includes(letters(mark))) && /\b(?:poker|hold[\s'-]{0,2}em|omaha)\b/i.test(words)
     && (!day || RegExp(`\\b(?:${day}s?|${day.slice(0, 3)}s?)\\b`, 'i').test(words));
+}
+
+const ENDING_SOON = 10 * 86400000;
+/** What players can see now, and what will leave the directory unless somebody confirms it. */
+export async function publicGameFigures(db, now = new Date()) {
+  const live = (fields) => db.from('pnm_game_imports').select(fields, { count: 'exact', head: true })
+    .eq('status', 'published').eq('pnm_game_sources.enabled', true).gt('expires_at', now.toISOString());
+  const answers = await Promise.all([
+    live('id,pnm_game_sources!inner(enabled)'),
+    live('id,pnm_game_sources!inner(enabled),pnm_game_contacts!inner(phone,email)').or('phone.not.is.null,email.not.is.null', { referencedTable: 'pnm_game_contacts' }),
+    live('id,pnm_game_sources!inner(enabled)').lte('expires_at', new Date(now.getTime() + ENDING_SOON).toISOString()),
+  ]);
+  const failed = answers.find(({ error, count }) => error || !Number.isInteger(count));
+  if (failed) throw failed.error || Error('Public Games Unavailable');
+  const [listed, reachable, ending] = answers.map(({ count }) => count);
+  return { listed, reachable, ending };
 }
 
 const RECHECK_AFTER = 14 * 86400000;
