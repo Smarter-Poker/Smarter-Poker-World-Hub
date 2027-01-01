@@ -81,7 +81,8 @@ test('the discovery page has no swipe navigation and no tab that hides content',
   assert.doesNotMatch(src, /useDiscoveryGestureController|handleTouchStart|handlePullStart/, 'the gesture controller is gone');
   assert.doesNotMatch(src, /const renderContent = /, 'no active-tab switch');
   assert.doesNotMatch(src, /role="tabpanel"|role="tablist"/, 'the anchor row is not a tab bar');
-  assert.match(src, /orderedPrimarySections\(entrySlug\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}/, 'the requested route section renders first and every other section remains in document order');
+  assert.match(src, /orderedPrimarySections\(entrySlug\)\.filter\(\(tab\) => tab\.key === leadingPrimary \|\| openedSections\[tab\.key\]\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}/, 'the requested route section renders first, in full');
+  assert.match(src, /<SectionRows\s+sections=\{orderedPrimarySections\(entrySlug\)\.filter\(\(tab\) => tab\.key !== leadingPrimary && !openedSections\[tab\.key\]\)\}/, 'and every other section is on the page as a row that opens it');
   assert.match(src, /<details className="pnm-discovery-controls">\s*<summary>Search Filters And Sections<\/summary>/, 'native disclosure keeps navigation and filters reachable without consuming the default map viewport');
   assert.ok(src.indexOf('className="pnm-ssr-directory"') > src.indexOf('className="pnm-layout"'), 'server-rendered featured venue links follow the primary sections');
   for (const key of ['venues', 'events', 'live', 'map', 'saved', 'more']) {

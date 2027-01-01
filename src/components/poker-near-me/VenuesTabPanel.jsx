@@ -19,6 +19,8 @@ const RichTourCard = dynamic(() => import('./RichTourCard'), { ssr: false, loadi
 const RADIUS_TIERS = [50, 100, 150]; // max 150mi matches lobby + API caps
 const PAGE_SIZE = 20; // mirrors PAGE_SIZE in pages/hub/poker-near-me/[pnmTab].js
 
+const FIRST_ON_A_PHONE = 6;
+
 export default function VenuesTabPanel({
     venues,
     venueLoading,
@@ -58,6 +60,9 @@ export default function VenuesTabPanel({
     // A local floor keeps the promised cards reachable no matter which branch the page takes;
     // Math.max means a normal page-side page-in does NOT double-advance the list.
     const [localShown, setLocalShown] = React.useState(0);
+    // A phone starts with the closest few; the rest are one tap away, in the page.
+    const [firstFew, setFirstFew] = React.useState(false);
+    React.useEffect(() => { setFirstFew(window.matchMedia?.('(max-width: 560px)').matches === true); }, []);
     const pageShownRef = React.useRef(displayCount.venues);
     // Set for exactly one displayCount update after a "Show More" click — see below.
     const keepFloorRef = React.useRef(false);
@@ -152,12 +157,13 @@ export default function VenuesTabPanel({
         );
     }
 
-    const shownCount = Math.max(displayCount.venues, localShown);
+    const shownCount = firstFew ? Math.min(FIRST_ON_A_PHONE, displayCount.venues) : Math.max(displayCount.venues, localShown);
     const sorted = getSortedVenues(safeVenues);
     const displayed = sorted.slice(0, shownCount);
     const remaining = sorted.length - displayed.length;
 
     const showMoreResults = () => {
+        setFirstFew(false);
         setLocalShown(shownCount + PAGE_SIZE);
         keepFloorRef.current = true;
         // The rendered total is passed through so the page can choose its page-in vs

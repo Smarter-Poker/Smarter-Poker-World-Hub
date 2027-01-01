@@ -1347,3 +1347,37 @@ body.world-poker-near-me select:is(.pnm-filter-select,.ec-filter-select,.sort-se
   background-image:linear-gradient(45deg,transparent 50%,#bbe5ff 50%),linear-gradient(135deg,#bbe5ff 50%,transparent 50%)!important;
   background-position:right 16px center,right 10px center!important;background-size:6px 6px!important;background-repeat:no-repeat!important;
 }
+
+/* The other sections: one panel, hairline rows, no stacked boxes. */
+body.world-poker-near-me .pnm-section-rows {
+  margin:18px 0;border:1px solid #31587f;border-radius:16px;overflow:hidden;
+  background:linear-gradient(165deg,#0f2e50,#071a30 70%);box-shadow:inset 0 1px 0 #bbebff40,0 6px 14px #0006;
+}
+.pnm-section-rows section + section {border-top:1px solid #2c4f73}
+.pnm-section-rows a {display:flex;align-items:center;gap:12px;min-height:64px;padding:11px 16px;color:#fff;text-decoration:none}
+.pnm-section-rows a > span {flex:1;min-width:0}
+.pnm-section-rows h2 {margin:0;font:800 18px/1.25 var(--pnm-type);color:#fff}
+.pnm-section-rows small {display:block;margin-top:2px;font:500 14px/1.35 var(--pnm-type);color:#b8dafa}
+.pnm-section-rows i {font:400 30px/1 var(--pnm-type);color:#9ee3ff}
+.pnm-section-rows a:active {background:#1b4a7c}
+.pnm-section-rows a:focus-visible {outline:3px solid #94deff;outline-offset:-3px}
+
+/* A room card's foot on a phone: rating and contact icons share a line, then one slim
+   row of actions. It was three stacked rows of framed buttons, 205px on every card. */
+@media (max-width:560px) {
+  body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__foot-zone {display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 0!important;align-items:center;padding-bottom:0!important}
+  body.world-poker-near-me .pnm-console-card--venue :is(.vc3-actions,.vc3-actions-primary) {display:contents!important}
+  body.world-poker-near-me .pnm-console-card--venue .vc3-trust {grid-column:1/span 3;grid-row:1;margin:0!important;min-width:0}
+  body.world-poker-near-me .pnm-console-card--venue .vc3-actions-secondary {grid-column:4/span 3;grid-row:1;display:flex!important;justify-content:flex-end;gap:4px;width:auto!important}
+  body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__foot-zone:not(:has(.vc3-trust)) .vc3-actions-secondary {grid-column:1/-1;justify-content:flex-start}
+  body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__foot-zone :is(.pnm-card-plate,.pnm-console-card__text-action).pnm-card-plate.pnm-card-plate,
+  body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__foot-zone .pnm-console-card__text-action.pnm-console-card__text-action {
+    grid-column:span 2;grid-row:2;width:100%!important;min-width:0!important;min-height:48px!important;margin:0!important;padding:0 4px!important;
+    border:0!important;border-top:1px solid #5f86ad!important;border-radius:0!important;background:none!important;box-shadow:none!important;
+    color:#f4f9ff!important;font:700 15px/1.2 var(--pnm-type)!important;text-align:center;
+  }
+  body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__foot-zone:not(:has(.pnm-console-card__text-action)) .pnm-card-plate.pnm-card-plate {grid-column:span 3}
+  body.world-poker-near-me .pnm-console-card--venue .vc3-actions-primary .pnm-card-plate.pnm-card-plate + .pnm-card-plate.pnm-card-plate,
+  body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__text-action ~ .vc3-actions-primary .pnm-card-plate.pnm-card-plate {border-left:1px solid #5f86ad!important}
+  body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__foot-zone .pnm-card-plate--primary.pnm-card-plate--primary {color:#8fdcff!important}
+}

@@ -252,6 +252,10 @@ const SERIES_STATUS_INK = {
 // ═══════════════════════════════════════════════
 export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], initialSeriesMeta = null }) {
     const router = useRouter();
+    // Finished series used to sit among the upcoming ones, A to Z: 361 of 423 were over.
+    const seriesAhead = useMemo(() => seriesIndex.filter((entry) => entry.ahead)
+        .sort((a, b) => String(a.start_date || '').localeCompare(String(b.start_date || ''))), [seriesIndex]);
+    const seriesFinished = useMemo(() => seriesIndex.filter((entry) => !entry.ahead), [seriesIndex]);
     const [isMenuOpen, setMenuOpen] = useState(false);
     const [isScrolled, setIsScrolled] = useState(false);
     // ─── Data State ───
@@ -1444,11 +1448,12 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                     Every Series In The Directory
                                 </h2>
                                 <p className="series-index-note">
-                                    All {seriesIndex.length} Series Tracked Here, A To Z, Including
-                                    The Ones That Have Finished And The Ones Still Months Away.
+                                    {seriesAhead.length} Running Now Or Coming Up, Soonest First.
                                 </p>
+                                {[seriesAhead, seriesFinished].map((list, finished) => list.length > 0 && <React.Fragment key={finished}>
+                                {finished === 1 && <h3 className="series-index-title">Past And Undated Series ({list.length})</h3>}
                                 <ul className="series-index-list">
-                                    {seriesIndex.map(entry => (
+                                    {list.map(entry => (
                                         <li key={entry.id}>
                                             <Link href={'/hub/series/' + entry.id} className="series-index-link">
                                                 <span className="series-index-name">{entry.name}</span>
@@ -1459,6 +1464,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                         </li>
                                     ))}
                                 </ul>
+                                </React.Fragment>)}
                             </section>
                         )}
 
@@ -2756,7 +2762,7 @@ function buildSeriesPreview(rows, generatedAt) {
  * cheaper than the alternative of the sitemap inviting a crawler to pages
  * no road leads to.
  */
-function buildSeriesIndex(rows) {
+function buildSeriesIndex(rows, today = new Date().toISOString().slice(0, 10)) {
     const seen = new Set();
     const out = [];
     for (const series of rows) {
@@ -2770,6 +2776,8 @@ function buildSeriesIndex(rows) {
             start_date: series.start_date || null,
             end_date: series.end_date || null,
             where: [series.city, series.state].filter(Boolean).join(', ') || null,
+            // Decided where the page is built, so the phone and the server agree.
+            ahead: String(series.end_date || series.start_date || '') >= today,
         });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
