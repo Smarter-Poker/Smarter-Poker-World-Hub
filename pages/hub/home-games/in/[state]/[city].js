@@ -419,7 +419,13 @@ function CityPage({
     : `Browse ${total} Active Poker Home Game${total === 1 ? '' : 's'} In ${cityTitle}, ${stateName}. Find Weekly Cash Games, Tournaments, And Friendly Home Games Near You.`;
 
   const canonical = `https://smarter.poker/hub/home-games/in/${stateSlug}/${citySlug}`;
-  const cityFaqs = [
+  // A bar night has no host to message and no seat to request.
+  const barsOnly = games.length === 0;
+  const cityFaqs = barsOnly ? [
+    { question: `How Do I Play Poker In ${cityTitle}, ${stateCode}?`, answer: 'Pick A Night Above, Call To Check It Is Still On, And Arrive About 20 Minutes Early To Sign Up.' },
+    { question: 'What Does Bar Poker Cost?', answer: 'Most Bar And League Nights Are Free To Enter. The Bar Hopes You Buy Food Or A Drink.' },
+    { question: 'Can I Play If I Am New?', answer: 'Yes. Tell The Host It Is Your First Night And Ask To Be Walked Through A Hand.' },
+  ] : [
     {
       question: `How Do I Request A Seat In A ${cityTitle}, ${stateCode} Poker Home Game?`,
       answer: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Host Directly.`,
@@ -541,32 +547,9 @@ function CityPage({
             __html: JSON.stringify({
               '@context': 'https://schema.org',
               '@type': 'FAQPage',
-              mainEntity: [
-                {
-                  '@type': 'Question',
-                  name: `How Do I Request A Seat In A ${cityTitle}, ${stateCode} Poker Home Game?`,
-                  acceptedAnswer: {
-                    '@type': 'Answer',
-                    text: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Host Directly.`,
-                  },
-                },
-                {
-                  '@type': 'Question',
-                  name: `Are Home Game Locations In ${cityTitle}, ${stateCode} Private?`,
-                  acceptedAnswer: {
-                    '@type': 'Answer',
-                    text: `Yes. Exact Residential Street Addresses In ${cityTitle} Are Never Published On Public Directory Pages. Contact The Host Directly For The Address.`,
-                  },
-                },
-                {
-                  '@type': 'Question',
-                  name: `What Free Tools Can ${cityTitle} Home Game Hosts Use?`,
-                  acceptedAnswer: {
-                    '@type': 'Answer',
-                    text: `Hosts In ${cityTitle}, ${stateCode} Can Use Smarter.Poker's Free Tournament Blind Structure Calculator (https://smarter.poker/tools/blind-structure-calculator) And Multi-Way Side Pot Calculator (https://smarter.poker/tools/side-pot-calculator) To Run Their Games Smoothly.`,
-                  },
-                },
-              ],
+              mainEntity: cityFaqs.map(({ question, answer }) => ({
+                '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer },
+              })),
             }).replace(/</g, '\\u003c'),
           }}
         />

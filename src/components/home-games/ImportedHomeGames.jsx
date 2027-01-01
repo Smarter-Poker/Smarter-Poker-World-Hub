@@ -148,6 +148,7 @@ export function BarPokerHelp() {
   </details>;
 }
 
+const WIDE = '!m-0 !w-full !min-w-0 !max-w-none';
 /** Keep a bar for later, and tell us in one tap whether its next night still runs. */
 function PlayerActions({ row, saved, onSaved }) {
   const [busy, setBusy] = useState(false);
@@ -177,14 +178,15 @@ function PlayerActions({ row, saved, onSaved }) {
       setBusy(false);
     }
   }
-  const vote = (value, thanks) => send({ action: 'vote', id: row.id, vote: value }, () => { setMine(value); setNote(thanks); });
+  // Pressing the same answer again takes it back.
+  const vote = (value, thanks) => send({ action: 'vote', id: row.id, vote: mine === value ? 'none' : value }, () => { setMine(mine === value ? '' : value); setNote(mine === value ? 'Your Answer Was Removed.' : thanks); });
   const night = row.nights?.length > 1 ? row.nights.find(one => one.id === row.id)?.name : '';
   return <div className="grid gap-1">
     <p>{night ? 'Is The ' + night + ' Game Still Running?' : 'Is This Game Still Running?'}</p>
-    <div className="pnm-lobby-pod__actions">
-      <LobbyPodAction variant="secondary" disabled={busy} aria-pressed={mine === 'running'} onClick={() => vote('running', 'Thanks. We Will Keep It Listed.')}>Still Running</LobbyPodAction>
-      <LobbyPodAction variant="secondary" disabled={busy} aria-pressed={mine === 'closed'} onClick={() => vote('closed', 'Thanks. Other Players Will See A Warning.')}>Closed</LobbyPodAction>
-      <LobbyPodAction variant="secondary" disabled={busy} aria-pressed={saved}
+    <div className="grid w-full min-w-0 grid-cols-2 gap-2">
+      <LobbyPodAction variant="secondary" className={WIDE} disabled={busy} aria-pressed={mine === 'running'} onClick={() => vote('running', 'Thanks. We Will Keep It Listed.')}>Still Running</LobbyPodAction>
+      <LobbyPodAction variant="secondary" className={WIDE} disabled={busy} aria-pressed={mine === 'closed'} onClick={() => vote('closed', 'Thanks. Other Players Will See A Warning.')}>Closed</LobbyPodAction>
+      <LobbyPodAction variant="secondary" className={'col-span-2 justify-self-center ' + WIDE} disabled={busy} aria-pressed={saved}
         onClick={() => send({ action: saved ? 'unsave' : 'save', ids: nights.map(one => one.id) }, () => { onSaved(nights.map(one => one.id), !saved); setNote(saved ? 'Removed From Your Saved Games.' : 'Saved. We Will Remind You The Morning It Meets.'); })}>
         {saved ? 'Saved' : 'Save And Remind Me'}</LobbyPodAction>
     </div>

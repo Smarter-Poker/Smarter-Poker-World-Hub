@@ -99,6 +99,7 @@ function memory(tables) {
       if (mode === 'upsert') { const old = tables[table].find((row) => patch.keys.every((k) => row[k] === patch.row[k])); if (old) Object.assign(old, patch.row); else tables[table].push({ ...patch.row }); return []; }
       if (mode === 'insert') { const row = { id: table + tables[table].length, ...(table === 'pnm_game_imports' && { status: 'review' }), ...patch }; tables[table].push(row); return [row]; }
       const hit = rows().slice(0, size);
+      if (mode === 'delete') { tables[table] = tables[table].filter((row) => !hit.includes(row)); return hit; }
       if (mode === 'update') { hit.forEach((row) => Object.assign(row, patch)); log.push([table, patch]); }
       return hit;
     };
@@ -106,7 +107,7 @@ function memory(tables) {
       eq: (k, v) => { tests.push((row) => row[k] === v); return q; }, in: (k, v) => { tests.push((row) => v.includes(row[k])); return q; },
       neq: (k, v) => { tests.push((row) => row[k] !== v); return q; }, is: (k, v) => { tests.push((row) => (row[k] ?? null) === v); return q; },
       gt: (k, v) => { tests.push((row) => row[k] > v); return q; }, lt: (k, v) => { tests.push((row) => row[k] < v); return q; },
-      not: (k, _is, v) => { tests.push((row) => row[k] !== v); return q; }, range: (a, b) => q.limit(b - a + 1), upsert: (row, { onConflict }) => { mode = 'upsert'; patch = { row, keys: onConflict.split(',') }; return q; },
+      not: (k, _is, v) => { tests.push((row) => row[k] !== v); return q; }, range: (a, b) => q.limit(b - a + 1), delete: () => { mode = 'delete'; return q; }, upsert: (row, { onConflict }) => { mode = 'upsert'; patch = { row, keys: onConflict.split(',') }; return q; },
       // Only "column.is.null,column.lt.value" is asked of it.
       or: (rule) => { const column = rule.split('.')[0]; const limit = rule.split('.lt.')[1]; tests.push((row) => row[column] === null || row[column] < limit); return q; },
       maybeSingle: async () => ({ data: act()[0] || null, error: null }), then: (done) => done({ data: act(), error: null }) };
@@ -411,6 +412,10 @@ test('one player can keep a game listed, and it takes two to hide one', async ()
   assert.equal(db.tables.pnm_game_imports[0].status, 'review');
   assert.deepEqual(await voteOnGame(db, { id, vote: 'running', user: ACTOR }, NOW), { missing: true }, 'a vote never brings a hidden game back');
   assert.ok((await voteOnGame(db, { id, vote: 'maybe', user: ACTOR }, NOW)).error);
+  db = fresh(['closed', 'closed', 'running']);
+  db.tables.pnm_game_votes[2].user_id = ACTOR;
+  assert.deepEqual(await voteOnGame(db, { id, vote: 'none', user: ACTOR }, NOW), { votes: { running: 0, closed: 2 }, hidden: false }, 'taking a word back hides nothing');
+  assert.equal(db.tables.pnm_game_votes.length, 2);
   const calls = []; const rpc = { rpc: async (...args) => { calls.push(args); return { error: null }; } };
   assert.equal(await countTap(rpc, { id, kind: 'call' }), true); assert.equal(await countTap(rpc, { id, kind: 'x' }), false);
   assert.deepEqual(calls, [['pnm_game_tap', { p_listing: id, p_kind: 'call' }]], 'a tap carries no player');
@@ -490,4 +495,14 @@ test('a printed street is put on the map, and one the map does not know is left 
   assert.deepEqual(await placeAddresses(db, { fetcher }), { placed: 1, unknown: 1 });
   assert.deepEqual(asked, ['5 Ocean Ave, Jupiter, FL 33477', '9 Nowhere, Naples, FL 34102'], 'a private street is never sent anywhere');
   assert.deepEqual(db.tables.pnm_game_contacts.map((row) => [row.lat, row.lng]), [[26.93, -80.07123], [null, undefined], [null, undefined]]);
+});
+
+test('a town with only bar nights never tells a player to request a seat, and both copies of the questions are one', () => {
+  const page = readFileSync('pages/hub/home-games/in/[state]/[city].js', 'utf8');
+  assert.match(page, /const barsOnly = games\.length === 0;/);
+  assert.match(page, /mainEntity: cityFaqs\.map/);
+  assert.match(page, /faqs=\{cityFaqs\}/);
+  assert.equal(page.split('How Do I Request A Seat In A').length, 2, 'the question is written once');
+  const bars = page.slice(page.indexOf('barsOnly ? ['), page.indexOf('] : [', page.indexOf('barsOnly ? [')));
+  assert.ok(bars.length > 100 && !/Request A Seat|Message The Host/.test(bars));
 });

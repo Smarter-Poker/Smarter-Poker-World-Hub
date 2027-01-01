@@ -300,6 +300,8 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | One Bar With Five Nights Was Five Cards, In State Order. | A night was the unit everywhere, and nothing worked out its next date. | One card for each bar, tonight first where a player would drive, dated in the bar's own town. | `__tests__/found-games.law.test.mjs` |
 | A Public Bar Had No Street Address, Directions Or Map Pin. | Only the town was kept. | 350 nights carry a printed address, each checked to sit in its own town. The database refuses an address for a private host, and the page would not send one. | `__tests__/found-games.law.test.mjs` |
 | New Poker Nights Were Found Only When A Person Went Looking. | The reader opened three leagues' schedules to confirm what we had and ignored every night we did not. | Sixteen leagues are read. A night we do not list is added with its printed street, and published once a second week proves it is not a single event. | `__tests__/found-games.law.test.mjs` |
+| A Town With Only Bar Nights Told Players To Message The Host And Request A Seat. | The questions were written for private home games, in two copies, before a town page could hold only bars. | One list feeds both the page and the search engines. A town with only bars explains how bar poker works. | `__tests__/found-games.law.test.mjs` |
+| A Mistaken Closed Could Not Be Taken Back, And Saving A Night Had Never Been Done Signed In. | The answer could only be changed to the other one, and the release was tested with made-up players only. | Pressing the same answer again removes it. Every four hours a test player saves a real night, answers, and takes both back on the published site. | `__tests__/what-players-save-is-tried-for-real.law.test.mjs` |
 
 ## Club Commander
 

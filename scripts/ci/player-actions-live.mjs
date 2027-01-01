@@ -192,6 +192,31 @@ export function playerActions({ first, second, fetchImpl = fetch }) {
       } finally { await ask(`${api}=${event.id}`, { method: 'DELETE' }); }
       assert.ok(!(await ask(api)).reminders.includes(event.id), 'the reminder is still there');
     }],
+    // A public poker night: save it, read it back, say it still runs, and take both back. The
+    // night asked about is the one seen most recently, so the answer tells nobody anything new.
+    ['Save A Poker Night, Confirm It And Take Both Back', async () => {
+      const api = '/api/public/home-games/imported';
+      const ask = async (path, body) => {
+        const answer = await fetchImpl(`${SITE}${api}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${first.token}`, 'Content-Type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) });
+        const said = await answer.json().catch(() => ({}));
+        assert.equal(answer.status, 200, `${body?.action || 'the list'} answered HTTP ${answer.status} ${said.error || ''}`);
+        return said;
+      };
+      const { listings = [] } = await ask('?bars=1&limit=50');
+      const night = listings.filter((row) => row.contact?.kind !== 'home_group' && row.nights?.length).sort((a, b) => b.last_seen_at.localeCompare(a.last_seen_at))[0];
+      assert.ok(night, 'no public poker night is listed');
+      const ids = night.nights.map((one) => one.id);
+      const saved = async () => (await ask('?saved=1')).listings.some((row) => row.nights.some((one) => ids.includes(one.id)));
+      try {
+        await ask('', { action: 'save', ids });
+        assert.ok(await saved(), 'the poker night was not kept');
+        assert.ok((await ask('', { action: 'vote', id: night.id, vote: 'running' })).votes.running >= 1, 'the answer was not counted');
+      } finally {
+        await ask('', { action: 'vote', id: night.id, vote: 'none' });
+        await ask('', { action: 'unsave', ids });
+      }
+      assert.ok(!(await saved()), 'the poker night is still saved');
+    }],
     // A photo of a room is kept, waits for the owner, and is shown to nobody. The
     // run removes it afterwards with its file (removePlayerPhotos).
     ['Add A Room Photo That Nobody Sees Yet', async () => {

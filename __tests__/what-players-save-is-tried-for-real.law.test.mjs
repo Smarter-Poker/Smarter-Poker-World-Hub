@@ -64,6 +64,14 @@ function world(broken = []) {
       if (options.method === 'DELETE') rows.reminders = [];
       return say(options.method === 'POST' ? { reminding: true, sends_at: new Date(Date.now() + 1e8).toISOString() } : { reminders: rows.reminders || [] });
     }
+    if (url.includes('/home-games/imported')) {
+      const body = options.body ? JSON.parse(options.body) : {};
+      const night = { id: 'n1', last_seen_at: '2027-01-01', nights: [{ id: 'n1' }], contact: { kind: 'bar' } };
+      if (body.action === 'save' && !broken.includes('nights')) rows.nights = [night];
+      if (body.action === 'unsave') rows.nights = [];
+      if (body.action === 'vote') rows.nightVotes = body.vote === 'none' ? [] : [body.vote];
+      return say(body.action ? { success: true, votes: { running: rows.nightVotes?.length || 0, closed: 0 } } : { listings: url.includes('saved=1') ? rows.nights || [] : [night] });
+    }
     return { status: status() };
   } } };
 }
@@ -97,6 +105,13 @@ test('a reminder that says it was set and was not kept fails', async () => {
   const [, reminder] = playerActions(args).find(([title]) => title === 'Set A Tournament Reminder And Cancel It');
   await assert.rejects(reminder, /was not kept/);
   assert.deepEqual(rows.reminders, []);
+});
+
+test('a poker night that says it was saved and was not kept fails, and the answer is taken back', async () => {
+  const { rows, args } = world(['nights']);
+  const [, night] = playerActions(args).find(([title]) => title === 'Save A Poker Night, Confirm It And Take Both Back');
+  await assert.rejects(night, /was not kept/);
+  assert.deepEqual([rows.nights, rows.nightVotes], [[], []]);
 });
 
 test('the check clears rows between its two players and never anybody else', async () => {
