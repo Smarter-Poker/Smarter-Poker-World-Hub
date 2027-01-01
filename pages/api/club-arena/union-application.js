@@ -323,6 +323,32 @@ export default async function handler(req, res) {
 
       const rate = parseFloat(commissionRate) || 0.90;
 
+      // ASK BEFORE ANYTHING CLOSES (2027-01-01). A club joins a union with no chips
+      // left in it, and the database refuses one that holds any. That refusal used
+      // to arrive after the club's tables were closed, and nobody saw its reason.
+      const { data: holds, error: holdsErr } = await getSupabase().rpc(
+        'fn_club_union_join_blockers',
+        { p_club_id: app.club_id }
+      );
+      if (holdsErr || typeof holds?.is_empty !== 'boolean') {
+        console.error('[union-application] fn_club_union_join_blockers failed:', holdsErr);
+        return res.status(500).json({
+          success: false,
+          error: `Could not check what ${app.club_name} still holds - approval aborted, nothing was changed.`,
+        });
+      }
+      if (!holds.is_empty) {
+        const steps = Array.isArray(holds.steps) ? holds.steps : [];
+        return res.status(409).json({
+          success: false,
+          error: [
+            `${app.club_name} Still Holds Chips And Cannot Join A Union Yet.`,
+            ...steps.map((step, n) => `${n + 1}. ${step}`),
+          ].join(' '),
+          steps,
+        });
+      }
+
       // ── UNION GOVERNANCE (2026-08-19, hardened after audit) ───────────
       // HARD RULE: a club closes all of its own (non-private) tables before
       // joining a union. This was an inline JS loop; it is now a single
@@ -380,6 +406,13 @@ export default async function handler(req, res) {
         // clubs mirror while settlement reads union_clubs. The club's tables
         // have already been closed and refunded by this point, so say so.
         console.error('[union-application] union_clubs upsert failed:', err_union_clubs_dam40);
+        if (err_union_clubs_dam40.code === '23514') {
+          return res.status(409).json({
+            success: false,
+            error: [err_union_clubs_dam40.message, err_union_clubs_dam40.hint].filter(Boolean).join(' '),
+            tablesAlreadyClosed: closedTables,
+          });
+        }
         return res.status(500).json({
           success: false,
           error: `Could not add ${app.club_name} to the union. `
