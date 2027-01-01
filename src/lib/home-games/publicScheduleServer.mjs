@@ -163,6 +163,7 @@ export async function homeGameTownListed(db, state, city, now = new Date()) {
   if (pages.error || !pages.complete) throw pages.error || Error('Home Game Towns Unavailable');
   const groups = await fetchHomeGameGroupsInChunks(
     pages.rows.filter((page) => here(page.location_city)).map((page) => page.linked_entity_id),
+    // in-list: fetchHomeGameGroupsInChunks hands over 400 ids at a time
     (ids) => db.from('commander_home_groups').select('id, is_active, is_private, inactivity_hidden_sent_at').in('id', ids));
   if (groups.error || !groups.complete) throw groups.error || Error('Home Game Towns Unavailable');
   return groups.rows.some(isGroupPubliclyVisible);
