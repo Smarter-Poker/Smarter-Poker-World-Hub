@@ -31,9 +31,9 @@ function world(rows, refused = []) {
   };
   return { patches, db: { from, rpc: async () => ({ data: null, error: null }) } };
 }
-async function crawl(row, { html = '', refused = [] } = {}) {
+async function crawl(row, { html = '', refused = [], status = 503, fail = null } = {}) {
   const w = world([row], refused); const asked = [];
-  const fetchImpl = async (url) => { asked.push(String(url)); return new Response(html, { status: html ? 200 : 503, headers: { 'content-type': 'text/html' } }); };
+  const fetchImpl = async (url) => { asked.push(String(url)); if (fail) throw fail; return new Response(html, { status: html ? 200 : status, headers: { 'content-type': 'text/html' } }); };
   const dnsResolver = { resolveMx: async () => [{ exchange: 'mail.example.net', priority: 10 }], resolve4: async () => ['93.184.216.34'] };
   await crawlUnclaimedPokerVenuesForOutreach(w.db, { batchSize: 1, fetchImpl, dnsResolver, nowIso: NOW });
   return { patch: w.patches[0], asked };
@@ -65,6 +65,21 @@ test('one bad answer never replaces a website that worked last time', async () =
   assert.ok(!down.asked.some((url) => url.includes('bing.')), 'no search for another website');
 });
 
+test('a website that refuses, stalls or fails is not dead: it keeps its place and its email', async () => {
+  const before = { email: null, outreach_email_source: null, website_health_status: null };
+  const cases = { refused: { status: 403 }, busy: { status: 429 }, failing: { status: 503 }, slow: { fail: Object.assign(new Error('x'), { name: 'TimeoutError' }) },
+    dropped: { fail: Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }) } };
+  for (const [why, over] of Object.entries(cases)) {
+    const seen = await crawl(room(before), over);
+    assert.equal(seen.patch.website_health_status, 'unreachable', why); assert.equal(seen.patch.website, undefined, why);
+    assert.ok(!seen.asked.some((url) => url.includes('bing.')), why + ': no other website is looked for');
+    assert.ok(!('email' in seen.patch), why);
+  }
+  for (const over of [{ status: 404 }, { status: 410 }, { fail: Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }) }]) {
+    assert.equal((await crawl(room(before), over)).patch.website_health_status, 'dead_or_parked');
+  }
+});
+
 test('a hard bounce clears the room that used the address, never a claimed one', () => {
   const hook = read('pages/api/webhooks/resend.js');
   const part = hook.slice(hook.indexOf("type === 'email.bounced' && !/transient/i"));
@@ -83,4 +98,30 @@ test('a player who checks in is asked to rate the room', () => {
   const page = read('pages/hub/venues/[id].js');
   const banner = page.slice(page.indexOf('{checkinConfirm && ('), page.indexOf('{showCheckinForm && !hasCheckedIn && ('));
   assert.match(banner, /data-review-after-checkin[\s\S]*setReviewOpenRequest[\s\S]*Rate This Room/);
+});
+
+test('a website builder or a dictionary is never a room\'s social page', async () => {
+  const { extractContactsFromOrgHtml } = await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
+  const page = (...urls) => extractContactsFromOrgHtml(
+    `<h1>Final Table Poker Club</h1>${urls.map((u) => `<a href="${u}">Follow</a>`).join('')}`,
+    'https://finaltable.example.com/', { organizationName: 'Final Table Poker Club' }
+  );
+  const wrong = page('https://www.facebook.com/CUPCambridgeDictionary', 'https://www.instagram.com/wix');
+  assert.equal(wrong.facebookUrl, null);
+  assert.equal(wrong.instagramUrl, null);
+  const right = page('https://www.facebook.com/squarespace', 'https://www.facebook.com/FinalTablePoker', 'https://www.instagram.com/finaltable');
+  assert.equal(right.facebookUrl, 'https://www.facebook.com/FinalTablePoker');
+  assert.equal(right.instagramUrl, 'https://www.instagram.com/finaltable');
+});
+
+test('the spa desk is not the poker room, and a reference site is not a prospect', async () => {
+  const { isPrintedOnlyForAnotherDesk, classifyCommercialPokerProspect } =
+    await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
+  const site = 'https://www.riverspirittulsa.com/contact/';
+  const spa = '<p>Call us at 1-918-995-8909 or <a href="mailto:info@emergeriverspirit.com">Contact the Spa</a> (info@emergeriverspirit.com)</p>';
+  assert.equal(isPrintedOnlyForAnotherDesk(spa, 'info@emergeriverspirit.com', site), true);
+  assert.equal(isPrintedOnlyForAnotherDesk('<p>Spa hours 9 to 5. Poker room: club@gmail.com</p>', 'club@gmail.com', site), false);
+  assert.equal(isPrintedOnlyForAnotherDesk('<p>Spa: info@riverspirittulsa.com</p>', 'info@riverspirittulsa.com', site), false);
+  const ref = classifyCommercialPokerProspect({ url: 'https://ballotpedia.org/Nevada', email: 'data@ballotpedia.org' });
+  assert.equal(ref.reason, 'disqualified_non_prospect_domain');
 });

@@ -2,6 +2,7 @@
 //
 // Invitations use the organizer outreach queue and sender, so an opt-out, the daily
 // limit and the contact history cover them. They stop on a day the claim check fails.
+import { STARTER_CONTACTS, STARTER_SOURCES } from '../src/lib/home-games/starterSources.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -175,6 +176,22 @@ test('a public league is invited once per organization, through the address on i
   assert.deepEqual([row.vertical, row.source_type, row.venue_id], ['bar_leagues', 'league_website', undefined]);
   assert.deepEqual([row.metadata.claim.kind, row.metadata.claim.id], ['import', game(1, 'x').id]);
   assert.equal((await invite(db, { now: NOW + 3 * 864e5 })).queued, 0, 'never twice');
+});
+
+test('a league that prints its address somewhere its website is not read is invited at the one a person checked', async () => {
+  const league = () => world({ imports: [game(1, 'mortongroveil.org')] });
+  const db = league();
+  assert.equal((await invite(db, { collect: site([], () => 'mike@gmail.com') })).queued, 1);
+  const [row] = db.tables.growth_auto_outreach_queue;
+  assert.equal(row.prospect_email, 'seniorservices@mortongroveil.org');
+  assert.match(row.metadata.claim.evidence, /^Read 2027-01-01: .* is published at https:\/\/mortongroveil\.org\//);
+  assert.equal(row.metadata.ownerApproval, undefined, 'and it still waits for the owner');
+  assert.equal((await invite(league(), { collect: site([], () => null) })).queued, 0, 'a website that refuses us is left alone');
+  for (const [host, { email, proof, checked }] of Object.entries(STARTER_CONTACTS)) {
+    assert.ok(STARTER_SOURCES.some((source) => new URL(source.url).hostname.replace(/^www\./, '') === host), host);
+    assert.match(email, /^[a-z0-9._-]+@[a-z0-9.-]+$/); assert.match(checked, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok([host, 'facebook.com'].includes(new URL(proof).hostname.replace(/^www\./, '')), 'read from the organizer, never from a directory');
+  }
 });
 
 test('only a repeating, published, unclaimed launch-area game from a public organization is eligible', async () => {

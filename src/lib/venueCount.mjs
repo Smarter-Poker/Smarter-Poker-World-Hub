@@ -76,6 +76,8 @@
  * The 2026-12-30 live read after the directory sweep counted 520 rooms, 32 in Nevada and 178 with verification dates.
  * 2026-12-31: 519 and 94 in Texas, after 1829 Texas Card House Austin was retired
  * as a duplicate of 1920 TCH Social Austin (same address and phone).
+ * 2027-01-01: 518 and 24 in Montana. The Missoula VFW room gave up its card license.
+ * Lowering a state means lowering this total in the same change; a law adds them up.
  * 394 carry a verification date after 20261231102500 read 236 more on their own sites.
  * 2027-01-01: 518 listed rooms (24 in Montana; 403 NLH, 166 PLO).
  * CI fails on any figure above live; one below live is only a warning.
