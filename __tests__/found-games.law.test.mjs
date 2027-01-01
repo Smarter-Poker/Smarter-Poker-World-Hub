@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, remindSavedGames, whosePhone, LEAGUE_OFFICES, LEAGUE_SCHEDULES, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
+import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, zoneOf, LEAGUE_OFFICES, LEAGUE_SCHEDULES, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
 import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure } from '../src/lib/home-games/importServer.mjs';
 import { knownTowns, leagueSlug, milesToTown, publicGameLeagues, publicGameTowns } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
@@ -14,6 +14,7 @@ import { problems } from './home-game-migrations-meet-the-applier-laws.law.test.
 import { liveNames } from './home-game-migrations-pass-the-live-table-guard.law.test.mjs';
 import { findPublicGameTrouble } from '../scripts/ci/home-games-qa-identity.mjs';
 import { hostPrefill } from '../src/lib/home-games/localInterest.mjs';
+import { PUSH_TYPE_KEYS } from '../src/lib/push/push-prefs.js';
 import { lintMigration } from '../scripts/ci/migration-security-lint.mjs';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
@@ -134,6 +135,7 @@ test('one bar printed under two neighboring towns is one game, and a chain in an
   const again = await addFoundGame(db, lanes({ city: 'Webster Groves', url: 'https://www.meetup.com/deepstackspoker/' }), ACTOR, NOW);
   assert.match(again.error, /Already Listed In St\. Louis/);
   assert.match((await addFoundGame(db, lanes({ city: 'Lemay Township', venue_name: '- Sunset Lanes -' }), ACTOR, NOW)).error, /Already Listed In/, 'a dash is not a second bar');
+  assert.match((await addFoundGame(db, lanes({ venue_name: 'Lanes - Sunset' }), ACTOR, NOW)).error, /Already Listed In/, 'the same words in another order are one bar');
   assert.ok((await addFoundGame(db, lanes({ city: 'Montgomery City' }), ACTOR, NOW)).id, 'seventy miles away is another bar');
   assert.ok((await addFoundGame(db, lanes({ city: 'Webster Groves', day: 'Monday' }), ACTOR, NOW)).id, 'another night is another game');
 });
@@ -170,7 +172,8 @@ test('a league whose own site refuses a robot is confirmed by the schedule anoth
   assert.equal(db.tables.pnm_game_imports[0].expires_at, '2027-02-01T12:00:00.000Z');
   assert.deepEqual(db.tables.pnm_game_sources.map((row) => row.last_run === old), [false, true, true], 'a page is opened again while any of its nights is unconfirmed');
   for (const pages of Object.values(LEAGUE_SCHEDULES)) for (const url of pages) assert.match(url, /^https:\/\/barpokeropen\.com\/leagues\/[a-z0-9/-]+$/);
-  assert.match(read('pages/api/internal/pnm-integrity-refresh.js'), /confirmLeagueNights\(getSupabase\(\)\)[\s\S]*recheckFoundGames\(getSupabase\(\)\)/);
+  const read3 = []; for (let day = 0; day < 3; day += 1) await confirmLeagueNights(memory({ pnm_game_imports: [] }), { now: later + day * 86400000, read: async ({ url }) => { read3.push(url); return ''; } });
+  assert.equal(read3.length, 3 * Object.values(LEAGUE_SCHEDULES).flat().length, 'every league is read every day, because a page shows only the next few');
 });
 
 test('the collector never touches a page a person read, because it would expire every game on it', async () => {
@@ -182,7 +185,7 @@ test('the collector never touches a page a person read, because it would expire 
   assert.match(sourceHealth({ ...source, failed: true }).label, /Not Confirmed/);
 });
 
-test('a page is read again after two weeks: what it still advertises stays, the rest ends on its own date', async () => {
+test('a page is read again every week: what it still advertises stays, the rest ends on its own date', async () => {
   const old = '2026-12-10T00:00:00.000Z', end = '2027-01-10T00:00:00.000Z';
   const source = (id, url) => ({ id, url, enabled: true, read_by: 'person', failed: false, last_run: old });
   const game = (id, source_id, day) => ({ id, source_id, name: 'League At Anchor Pub, ' + day + ' 7:00 PM', status: 'published', expires_at: end, last_seen_at: old });
@@ -191,7 +194,7 @@ test('a page is read again after two weeks: what it still advertises stays, the 
   pnm_game_imports: [game('a1', 'a', 'Friday'), game('a2', 'a', '2nd And 4th Monday'), game('b1', 'b', 'Friday'), game('c1', 'c', 'Friday')] });
   const opened = [];
   const counts = await recheckFoundGames(db, { now: NOW.getTime(), read: async ({ url }) => { opened.push(url); if (url.endsWith('/b')) throw Error('refused'); return '<h1>Poker At The Anchor Pub</h1><p>Every Friday 7 PM</p><script>Monday</script>'; } });
-  assert.deepEqual(counts, { kept: 1, unconfirmed: 3 });
+  assert.deepEqual(counts, { kept: 1, silent: 2, ended: 1 });
   assert.deepEqual(opened, ['https://league.example/a', 'https://league.example/b'], 'a social page proves nothing to a robot, and a recent read waits');
   const byId = Object.fromEntries(db.tables.pnm_game_imports.map((row) => [row.id, row]));
   assert.equal(byId.a1.expires_at, '2027-01-31T12:00:00.000Z');
@@ -382,18 +385,74 @@ test('a button says whose phone rings, and a number another source disputes says
   assert.deepEqual([listings[0].contact.unsure, JSON.stringify(listings).includes('0199')], [true, false]);
 });
 
+// 2027-01-01: every listed page was opened with this reader. 115 games on pages that answered
+// were about to end on January 31, because the page keeps its week in data or prints no day.
+test('a page that keeps its week in data is read there, and a page that prints no day ends nothing', async () => {
+  const week = (day, season) => `{\\"schedule\\":[{\\"day\\":\\"${day}\\",\\"times\\":[\\"7:00 PM\\"]}],\\"current_data\\":{\\"current_season\\":${season}}}`;
+  const league = (...days) => `<title>Demma&#x27;s Bar Poker League</title><p>TOC Date: Sat, Nov 07, 2026</p><script>self.push("${days.map((day) => week(day, '\\"Winter 2027\\"')).join(',')},${week('Thursday', 'null')}")</script>`;
+  const name = "Free Poker Network At Demma's Bar & Grill, ";
+  assert.equal(stillAdvertised(league('Friday', 'Tuesday'), name + 'Tuesday 7:00 PM'), true);
+  assert.equal(stillAdvertised(league('Friday'), name + 'Tuesday 7:00 PM'), false, 'the league moved it');
+  assert.equal(stillAdvertised(league('Friday'), name + 'Saturday 7:00 PM'), false, 'an old championship date is not its week');
+  assert.equal(stillAdvertised(league('Friday'), name + 'Thursday 7:00 PM'), false, 'a league that stopped stays in the data without a season');
+  assert.equal(stillAdvertised('<p>Poker every Saturday</p><p>PNC Club, 21 Railroad Ave</p>', 'Tour At Portuguese National Club, Saturday 12:30 PM', '21 Railroad Avenue, Stoughton, MA 02075'), true, 'a renamed bar is found by its door');
+  assert.equal(stillAdvertised('<h1>Poker At Millerville Club</h1><p>6:30 PM Registration</p>', 'Eastern Poker Tour At The Millerville Club, Friday 6:30 PM'), null);
+  const end = '2027-01-31T00:00:00.000Z', seen = '2027-01-01T00:00:00.000Z';
+  const db = memory({ pnm_game_sources: [{ id: 's', url: 'https://league.example/s', enabled: true, read_by: 'person', last_run: '2026-12-20T00:00:00.000Z' }],
+    pnm_game_imports: [{ id: 'g', source_id: 's', name: 'Tour At Millerville Club, Friday 6:30 PM', status: 'published', expires_at: end, last_seen_at: seen }] });
+  assert.deepEqual(await recheckFoundGames(db, { now: NOW.getTime(), read: async () => '<h1>Poker At Millerville Club</h1>' }), { kept: 0, silent: 1, ended: 0 });
+  assert.equal(db.tables.pnm_game_imports[0].expires_at, '2027-04-01T00:00:00.000Z');
+  assert.equal(db.tables.pnm_game_imports[0].last_seen_at, seen, 'it is not called seen, so its card says Needs Confirmation');
+});
+
+test('the daily round keeps to its time, and a step that fails is named and stops no other', async () => {
+  const bad = { from: () => { throw Error('down'); } };
+  const all = await refreshPublicGames(bad, { until: Infinity });
+  assert.deepEqual(Object.keys(all), ['leagueNights', 'foundGames', 'newTowns', 'places', 'numbers']);
+  for (const step of Object.values(all)) assert.equal(step.error, 'down');
+  assert.deepEqual(await refreshPublicGames(bad, { until: 5, clockNow: () => 6 }), Object.fromEntries(Object.keys(all).map((name) => [name, { error: 'No Time Left Today' }])));
+  let asked = 0;
+  const streets = memory({ pnm_game_contacts: [1, 2].map((id) => ({ listing_id: id, kind: 'bar', address: id + ' Main St, Naples, FL 34102', lat: null })) });
+  await placeAddresses(streets, { until: 5, clockNow: () => 6, fetcher: async () => { asked += 1; } });
+  assert.equal(asked, 0);
+  const job = read('pages/api/internal/pnm-integrity-refresh.js');
+  assert.match(job, /const publicGames = refreshPublicGames\([\s\S]*await refreshDueContacts/, 'the two long waits run side by side');
+  assert.match(job, /res\.cronFailureReason = broken/);
+  assert.ok(Number(/PUBLIC_GAMES_MS = (\d+)/.exec(job)[1]) <= Number(/maxDuration: (\d+)/.exec(job)[1]) * 1000 - 60000);
+});
+
+test('a night keeps its own town\'s clock, even on a page that covers many states', async () => {
+  const page = { state: 'MN', timezone: 'America/Chicago' };
+  assert.equal(zoneOf({ state: 'IN', pnm_game_sources: page }), 'America/Indiana/Indianapolis');
+  assert.equal(zoneOf({ state: 'MN', pnm_game_sources: [page] }), 'America/Chicago');
+  assert.equal(zoneOf({ state: 'FL', pnm_game_sources: { state: 'FL', timezone: 'America/Chicago' } }), 'America/Chicago', 'the Panhandle keeps the clock a person chose');
+  const db = memory({ pnm_game_sources: [], pnm_game_imports: [], pnm_game_contacts: [] });
+  const on = (over) => addFoundGame(db, bar({ url: 'https://league.example/venues', ...over }), ACTOR, NOW);
+  assert.ok((await on({ state: 'NE', city: 'Omaha' })).id);
+  assert.match((await on({ state: 'NE', city: 'Scottsbluff', timezone: 'America/Denver', venue_name: 'Oasis' })).error, /Another Clock/);
+  assert.ok((await on({ state: 'NV', city: 'Las Vegas', timezone: 'America/Los_Angeles', venue_name: 'Joe\'s Bar' })).id);
+  for (const file of ['src/lib/home-games/foundGames.mjs', 'src/lib/home-games/importServer.mjs']) assert.doesNotMatch(read(file), /pnm_game_sources\]\.flat\(\)\[0\]\?\.timezone/, 'nothing reads a page\'s clock past zoneOf');
+});
+
+test('fifteen places nobody can find do not hold back the sixteenth', async () => {
+  const lost = Array.from({ length: 20 }, (_, i) => ({ id: i, state: 'WY', city: 'Lost ' + String.fromCharCode(65 + i), status: 'published' }));
+  const asked = new Set();
+  for (const day of [0, 1, 2]) await addNewTowns(memory({ pnm_game_towns: [], pnm_game_imports: lost }), { now: NOW.getTime() + day * 86400000, lookUp: async (_, city) => { asked.add(city); return null; } });
+  assert.equal(asked.size, 20);
+});
+
 test('a town nobody has placed is looked up once, so its games stay in a nearby search', async () => {
   const db = memory({ pnm_game_towns: [], pnm_game_imports: [{ id: 1, state: 'IL', city: 'Oak Lawn', status: 'published' }, { id: 2, state: 'IL', city: 'Newtown', status: 'published' }, { id: 3, state: 'WY', city: 'Nowhere', status: 'review' }] });
   const asked = [];
   assert.deepEqual(await addNewTowns(db, { lookUp: async (state, city) => { asked.push(city); return city === 'Newtown' ? [41.9, -87.7] : null; } }), { added: 1, unknown: 1 });
-  assert.deepEqual(asked, ['Newtown', 'Nowhere']);
+  assert.deepEqual(asked.sort(), ['Newtown', 'Nowhere']);
   const towns = await knownTowns(db);
   assert.ok(milesToTown({ lat: 41.88, lng: -87.63 }, 'Newtown', 'IL', towns) < 10);
   assert.equal(milesToTown({ lat: 41.88, lng: -87.63 }, 'Newtown', 'IL'), null, 'the fixed list alone could not');
   const zip = (body) => async () => ({ ok: true, json: async () => body });
   assert.deepEqual(await lookUpTown('IL', 'Newtown', zip({ places: [{ 'place name': 'Newtown', latitude: '41', longitude: '-87' }, { 'place name': 'Newtown', latitude: '42', longitude: '-88' }, { 'place name': 'Other', latitude: '20', longitude: '-70' }] })), [41.5, -87.5]);
   assert.equal(await lookUpTown('IL', 'Newtown', async () => { throw Error('down'); }), null);
-  for (const [file, rule] of [['pages/api/internal/pnm-integrity-refresh.js', /addNewTowns\(getSupabase\(\)\)[\s\S]*recheckNumbers\(getSupabase\(\)\)/], ['pages/api/admin/game-discovery.js', /addFoundGame\(db[\s\S]*addNewTowns\(db\)/]]) assert.match(read(file), rule);
+  assert.match(read('pages/api/admin/game-discovery.js'), /addFoundGame\(db[\s\S]*addNewTowns\(db\)/);
 });
 
 test('one player can keep a game listed, and it takes two to hide one', async () => {
@@ -434,8 +493,9 @@ test('a saved game reminds its own player once, on its day, before it starts', a
   assert.equal((await at('17:12')).sent, 0, 'once');
   assert.equal(db.tables.notifications.length, 1, 'nobody with a play limit, and nobody who muted us');
   const [notice] = db.tables.notifications;
-  assert.deepEqual([notice.user_id, notice.type, notice.message], [ACTOR, 'poker_night_reminder', "FPN At Demma's In Oak Lawn, Tonight 7:00 PM. Call Before You Go."]);
+  assert.deepEqual([notice.user_id, notice.type, notice.message], [ACTOR, 'venue_alert', "FPN At Demma's In Oak Lawn, Tonight 7:00 PM. Call Before You Go."]);
   assert.match(read('pages/api/cron/push-dispatch.js'), /remindSavedGames\(supabase\)\.catch/);
+  assert.ok(PUSH_TYPE_KEYS.has(notice.type), 'a player has a switch that turns it off');
 });
 
 test('a league has one page for every bar, and both sitemaps list it', async () => {
@@ -484,6 +544,9 @@ test('a night the league prints and we do not list is added with its street, and
   const later = (date) => week(at('Sat ' + date, 'Harbor Bar', 'Jupiter, FL', '5+Ocean+Ave%2C+Jupiter%2C+FL+33477')).replace('Mon 01/04', 'Mon 01/18');
   assert.equal((await run(later('01/02'), NOW.getTime() + 6 * 86400000)).published, 0, 'a holiday game still printed a week later is not a second week');
   assert.equal((await run(later('01/09'), NOW.getTime() + 7 * 86400000)).published, 0);
+  added[0].pnm_game_votes = [{ vote: 'closed' }, { vote: 'closed' }];
+  assert.equal((await run(later('01/16'), NOW.getTime() + 10 * 86400000)).published, 0, 'players called it closed, so a person decides');
+  added[0].pnm_game_votes = [];
   assert.equal((await run(later('01/16'), NOW.getTime() + 10 * 86400000)).published, 1);
   assert.equal(added[0].status, 'published');
 });
@@ -493,7 +556,7 @@ test('a printed street is put on the map, and one the map does not know is left 
   const asked = [];
   const fetcher = async (url) => { asked.push(new URL(url).searchParams.get('address')); return { ok: true, json: async () => ({ result: { addressMatches: url.includes('Ocean') ? [{ coordinates: { x: -80.071234567, y: 26.93 } }] : [] } }) }; };
   assert.deepEqual(await placeAddresses(db, { fetcher }), { placed: 1, unknown: 1 });
-  assert.deepEqual(asked, ['5 Ocean Ave, Jupiter, FL 33477', '9 Nowhere, Naples, FL 34102'], 'a private street is never sent anywhere');
+  assert.deepEqual(asked.sort(), ['5 Ocean Ave, Jupiter, FL 33477', '9 Nowhere, Naples, FL 34102'], 'a private street is never sent anywhere');
   assert.deepEqual(db.tables.pnm_game_contacts.map((row) => [row.lat, row.lng]), [[26.93, -80.07123], [null, undefined], [null, undefined]]);
 });
 

@@ -447,7 +447,7 @@ def run(config=SYSTEM, controls=ON, pin=None, args=('--limit', '750', '--verify'
         'writes': [r for r in requests if r['method'] != 'GET' and not (
             r['rpc'] and (r['body'] or {}).get('p_video_id') == 'schema-preflight-invalid')],
         'probes': [line for line in probe_log.read_text().splitlines() if line],
-        'log': (proc.stdout + proc.stderr)[-2500:],
+        'log': (proc.stdout + proc.stderr)[-8000:],
     }
 
 DRY = ('--dry-run', '--limit', '500')

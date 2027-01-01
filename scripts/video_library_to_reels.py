@@ -1335,8 +1335,16 @@ def _candidate_plan(
     now,
     force_audit,
     release_recovery=False,
+    reel_hidden=False,
 ):
-    """Return a stable priority tuple or a cooldown/complete skip reason."""
+    """Return a stable priority tuple or a cooldown/complete skip reason.
+
+    ``reel_hidden`` says the asset has a Reel that is private with nothing
+    holding it there. A failed check hides the Reel, and a later good check
+    marks only the catalog row verified. Such a Reel is not current: it is
+    verified and published again. Until 2026-12-31 it counted as current, stayed
+    hidden from players, and failed the run's own feed visibility proof.
+    """
     checked = _parse_timestamp(row.get('availability_checked_at'))
     published = _parse_timestamp(row.get('published_at'))
     checked_sort = checked.timestamp() if checked else 0
@@ -1353,12 +1361,17 @@ def _candidate_plan(
             str(row.get('id') or ''),
             'verifier_incident_recovery',
         )
-    if is_complete and caption_matches and _verification_is_fresh(row, now):
+    if (
+        is_complete
+        and caption_matches
+        and not reel_hidden
+        and _verification_is_fresh(row, now)
+    ):
         return 'already_current'
     if checked is None or checked > now + timedelta(minutes=5):
         return (1, newest_sort, str(row.get('id') or ''), 'never_checked')
     if status == 'verified':
-        if not is_complete or not caption_matches:
+        if not is_complete or not caption_matches or reel_hidden:
             return (2, newest_sort, str(row.get('id') or ''), 'publication_repair')
         return (3, checked_sort, str(row.get('id') or ''), 'stale_verified')
 
@@ -1528,7 +1541,7 @@ def _load_existing_publications():
     while True:
         rows = _select_page(
             'social_reels',
-            'id,source_asset_id,source_post_id,caption',
+            'id,source_asset_id,source_post_id,caption,is_public,is_deleted',
             {'origin_type': 'eq.video_library', 'source_asset_id': 'not.is.null'},
             'created_at.desc,id.asc',
             EXISTING_PAGE_SIZE,
@@ -1665,7 +1678,10 @@ def _load_platform_supply_rows(exclude_video_ids=None):
 
 
 def _catalog_pages(source=None):
-    filters = {'type': 'in.(cash,tournament,slots)'}
+    # A video taken down for rights is never checked or published again. Its
+    # catalogue row can read verified later, and publish_video_library_reel does
+    # not look at the takedown itself.
+    filters = {'type': 'in.(cash,tournament,slots)', 'moderation_state': 'eq.active'}
     if source:
         filters['source_id'] = f'eq.{source}'
     offset = 0
@@ -1970,6 +1986,7 @@ def _new_stats():
         'deadline_phase': None,
         'reconciliation_held_keys': 0,
         'reconciliation_held': 0,
+        'removed_reels': 0,
         'catalog_scan_complete': False,
         'aborted_reason': None,
         'publication_controls': None,
@@ -2197,6 +2214,10 @@ def run_bridge(args):
                 _record_ops07(stats, 'stale', row)
 
             current = existing.get(asset_id)
+            if current and current.get('is_deleted') is True:
+                # Removed by a person. It is not checked, published or proved visible.
+                stats['removed_reels'] += 1
+                continue
             caption = (row.get('title') or row.get('source_name') or '').strip()
             caption_matches = bool(current and (current.get('caption') or '').strip() == caption)
             verification_fresh = _verification_is_fresh(row, freshness_now)
@@ -2217,6 +2238,12 @@ def run_bridge(args):
                     or _failure_release_recovery_eligible(
                         failure_by_video_id.get(vid_id)
                     )
+                ),
+                reel_hidden=bool(
+                    current
+                    and current.get('is_public') is False
+                    and vid_id not in active_confirmed_ids
+                    and f'youtube:{vid_id}' not in held_keys
                 ),
             )
             if plan == 'already_current':

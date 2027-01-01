@@ -32,6 +32,7 @@ import { md5Hex, safeEqual } from '../crypto.mjs';
 import { diamondsFromProviderCurrency, diamondsFromUsd, readShare } from '../money.mjs';
 import {
   clickUrlCarriesUserId,
+  fillPlayerPlaceholder,
   statedCountries,
   statedOfferMinutes,
   mapOfferCategory,
@@ -131,7 +132,7 @@ export function offeryClickUrl(raw, { env, userId, offerId } = {}) {
   if (!compact) return '';
   let href = String(raw || '').trim();
   if (href) {
-    href = href.replace(/\[USER_ID\]/gi, compact).replace(/USER_ID/g, compact);
+    href = fillPlayerPlaceholder(href, compact).replace(/USER_ID/g, compact);
   } else if (apiKey && offerId) {
     href = `https://offery.io/click/${encodeURIComponent(apiKey)}/${encodeURIComponent(String(offerId))}/${compact}`;
   }
