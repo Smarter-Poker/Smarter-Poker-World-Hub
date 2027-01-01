@@ -508,6 +508,10 @@ test('a room page loads its lower half when the player gets near it, and loses n
   await expect(page.locator('[data-venue-live-games]')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(2500);
   expect(count(), `asked before any scroll: ${lower.filter((path) => asked.includes(path)).join(', ')}`).toBe(0);
+  const map = page.locator('.map-section [data-map-ready]');
+  await expect(map, 'nor the map library').toHaveAttribute('data-map-ready', 'false');
+  await map.scrollIntoViewIfNeeded();
+  await expect(map, 'the map draws when it is reached').toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
   await scrollThrough(page);
   await expect.poll(count, { message: 'every lower section arrives' }).toBe(lower.length);
   // A link straight to the reviews does not wait to be scrolled to.

@@ -25,5 +25,5 @@ test('the map library waits until the map is near', () => {
   const page = read('pages/hub/venues/[id].js');
   assert.match(page, /!mapNear\) return undefined;/);
   assert.match(page, /\[mapLoadAttempt, mapNear\]/);
-  assert.match(page, /className="map-section" ref=\{mapMark\}/);
+  assert.match(page, /className="map-section">\s*<h2 className="section-title" ref=\{mapMark\}>/);
 });

@@ -3362,8 +3362,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* MAP & DIRECTIONS SECTION                     */}
             {/* ============================================ */}
             {Boolean(toLeafletLatLng(venue.latitude, venue.longitude)) && !locationConflict && (
-              <section className="map-section" ref={mapMark}>
-                <h2 className="section-title">
+              <section className="map-section">
+                <h2 className="section-title" ref={mapMark}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
                     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
                     <circle cx="12" cy="10" r="3" />
