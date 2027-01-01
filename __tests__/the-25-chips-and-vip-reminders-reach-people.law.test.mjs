@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import {
-    CHIPS_WAITING_AGAIN, chipsStillOwed, chipsWaitingEmail, chipsWaitingKey, runChipsWaitingEmail,
+    CHIPS_WAITING_AGAIN, CHIPS_WAITING_EVERY_SIGNUP, chipsStillOwed, chipsWaitingEmail, chipsWaitingKey, runChipsWaitingEmail,
 } from '../src/lib/promoCampaigns/chipsWaitingEmail.mjs';
 import { VIP_FOLLOWUP, runVipFollowups, vipFollowupKey, vipNudgeEmail } from '../src/lib/promoCampaigns/vipSignupNudge.mjs';
 import { classifyMessage, createPromoLimit, rangPhone } from '../src/lib/promoCampaigns/promoLimit.mjs';
@@ -69,7 +69,7 @@ function world(people, rows = {}) {
 const run = async (w, options = {}) => {
     const mails = [];
     const gate = createPromoLimit(w.sb, { now: () => new Date(options.now ?? NOON), sendEmail: async (mail) => { mails.push(mail); return { ok: true, id: 'x' }; } });
-    const out = await runChipsWaitingEmail(w.sb, { sendEmail: gate.sendEmail, now: NOON, ...options });
+    const out = await runChipsWaitingEmail(w.sb, { sendEmail: gate.sendEmail, now: NOON, everySignup: true, ...options });
     return { out, mails, gate };
 };
 
@@ -129,6 +129,14 @@ test('nobody is emailed who is not owed, not ready, or said stop', async () => {
     assert.equal((await run(world([player(3, { provider: 'google' })]))).mails.length, 1, 'any other signup still owed hears too');
     assert.equal((await run(world([player(3)]), { now: NIGHT })).out, null, 'never at night');
     assert.equal((await run(world([player(3)], { notification_preferences: [{ user_id: id(3), marketing_enabled: false }] }))).mails.length, 1, 'the switch nobody was offered is not a choice');
+});
+
+test('only Facebook signups are emailed until Dan opens it to every signup', async () => {
+    assert.equal(CHIPS_WAITING_EVERY_SIGNUP.live, false);
+    const w = world([player(5), player(6, { provider: 'google' }), player(7, { provider: 'email' })]);
+    const { out, mails } = await run(w, { everySignup: undefined });
+    assert.deepEqual(mails.map((m) => m.to[0]), ['player5@gmail.com']);
+    assert.equal(out.otherSignups, 2);
 });
 
 test('the database decides who is paid, so the two tests must read the same facts', () => {

@@ -37,6 +37,11 @@ const WAIT = Object.freeze({ facebook: 15 * MINUTE, other: DAY });
 export const CHIPS_WAITING_STAGE = 'chips_waiting';
 /** One later reminder. OFF: Dan has not seen these words. Nothing is read or sent until `live` is true. */
 export const CHIPS_WAITING_AGAIN = Object.freeze({ live: false, stage: 'chips_waiting_again', afterMs: 4 * DAY });
+/**
+ * Facebook signups only. Dan was shown this email as going to them (2027-01-01);
+ * the other signups still owed the chips get it once he says so.
+ */
+export const CHIPS_WAITING_EVERY_SIGNUP = Object.freeze({ live: false });
 export const chipsWaitingKey = (userId, again = false) => `chips-waiting${again ? '-again' : ''}:${userId}`;
 
 const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -171,10 +176,10 @@ async function byId(sb, ids) {
  * `sendEmail` is the gate's (promoLimit.mjs). Null at night, between its five
  * minutes, and for the reminder while it is off. `dryRun` reads and decides everything and sends nothing.
  */
-export async function runChipsWaitingEmail(sb, { sendEmail, now = Date.now(), limit = 10, deadline = Infinity, again = false, live = CHIPS_WAITING_AGAIN.live, dryRun = false }) {
+export async function runChipsWaitingEmail(sb, { sendEmail, now = Date.now(), limit = 10, deadline = Infinity, again = false, live = CHIPS_WAITING_AGAIN.live, everySignup = CHIPS_WAITING_EVERY_SIGNUP.live, dryRun = false }) {
     // Every fifth minute is soon enough, and the minute job has other work.
     if ((again && !live) || new Date(now).getUTCMinutes() % 5 !== 0 || !inSendHours(null, new Date(now))) return null;
-    const out = { due: 0, emailed: 0, facebook: 0, early: 0, notOwed: 0, blocked: 0, held: 0, failed: 0 };
+    const out = { due: 0, emailed: 0, facebook: 0, otherSignups: 0, early: 0, notOwed: 0, blocked: 0, held: 0, failed: 0 };
     const people = await candidates(sb, { now, again });
     const facts = await readFacts(sb, people.map((p) => p.id));
     for (const profile of people) {
@@ -187,6 +192,7 @@ export async function runChipsWaitingEmail(sb, { sendEmail, now = Date.now(), li
             if (auth.error || !auth.data?.user) throw new Error(`auth: ${auth.error?.message || 'no such user'}`);
             const player = { user: auth.data.user, profile, ...facts.get(profile.id) };
             const facebook = player.user.app_metadata?.provider === 'facebook';
+            if (!facebook && !everySignup) { out.otherSignups++; continue; }
             if (now - Date.parse(profile.created_at || '') < (facebook ? WAIT.facebook : WAIT.other)) { out.early++; continue; }
             if (!chipsStillOwed(player)) { out.notOwed++; continue; }
             out.due++;
