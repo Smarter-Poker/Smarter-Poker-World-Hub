@@ -123,3 +123,15 @@ test('the live check fails when a club or an agent could mark an invoice paid, a
 test('the missed Monday check is asked from a scheduler that is not the one it watches', () => {
     assert.match(read('../pages/api/cron/push-dispatch.js'), /rpc\('fn_weekly_close_check_ran'\)/);
 });
+
+test('every database proof in __tests__/sql is run by a CI script', () => {
+    // invoice-week-book.sql was written, passed by hand and was run by nothing (2026-12-31).
+    const dir = new URL('./sql/', import.meta.url);
+    const files = fs.readdirSync(dir).filter(f => f.endsWith('.sql'));
+    const runners = fs.readdirSync(new URL('../scripts/ci/', import.meta.url)).filter(f => /^test-.*\.(mjs|sh|py)$/.test(f)).map(f => read(`../scripts/ci/${f}`)).join('\n')
+        + fs.readdirSync(new URL('./', import.meta.url)).filter(f => f.endsWith('-postgres.test.mjs')).map(f => read(`./${f}`)).join('\n');
+    const reached = new Set(files.filter(f => runners.includes(`sql/${f}`)));
+    for (let size = -1; size !== reached.size;) { size = reached.size;
+        for (const f of [...reached]) for (const [, name] of read(`./sql/${f}`).matchAll(/^\\ir (\S+)/gm)) if (files.includes(name)) reached.add(name); }
+    assert.deepEqual(files.filter(f => !reached.has(f)), []);
+});
