@@ -337,7 +337,7 @@ function selfTest() {
   assert(bannedBand(parseColor('#ec4899')), 'pink is banned');
   assert(!bannedBand(parseColor('#74dfff')), 'ice is allowed');
   assert(!bannedBand(parseColor('#9fbacc')), 'silver is allowed');
-  assert(!bannedBand(parseColor('#4dc660')), 'house green is allowed');
+  assert(!bannedBand(parseColor('#4dc660')), 'green is refused by the no-green law, not by this band');
   assert(!bannedBand(parseColor('#ef4444')), 'error red (hue 0) is allowed');
   assert(!bannedBand(parseColor('#2563eb')), 'cobalt is allowed');
   assert(!bannedBand(parseColor('rgba(245, 179, 1, 0)')), 'a transparent stop is not ink');

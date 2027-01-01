@@ -15,8 +15,8 @@ function intensityColor(intensity) {
   if (intensity < 20) return 'rgba(0, 212, 255, 0.12)';
   if (intensity < 40) return 'rgba(0, 212, 255, 0.25)';
   if (intensity < 60) return 'rgba(0, 212, 255, 0.45)';
-  if (intensity < 80) return 'rgba(34, 197, 94, 0.55)';
-  return 'rgba(34, 197, 94, 0.8)';
+  if (intensity < 80) return 'rgba(56, 189, 248, 0.55)';
+  return 'rgba(56, 189, 248, 0.8)';
 }
 
 // Matches /api/poker/peak-activity's s-maxage=300.

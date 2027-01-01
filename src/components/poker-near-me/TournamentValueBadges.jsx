@@ -4,9 +4,9 @@ import { getAuthUserId, getFreshAccessToken } from '../../lib/authUtils';
 
 const TONE_STYLES = {
   emerald: {
-    border: '1px solid rgba(16, 185, 129, 0.5)',
-    background: 'rgba(16, 185, 129, 0.16)',
-    color: '#6ee7b7',
+    border: '1px solid rgba(56, 189, 248, 0.5)',
+    background: 'rgba(56, 189, 248, 0.16)',
+    color: '#7dd3fc',
   },
   sky: {
     border: '1px solid rgba(56, 189, 248, 0.5)',
