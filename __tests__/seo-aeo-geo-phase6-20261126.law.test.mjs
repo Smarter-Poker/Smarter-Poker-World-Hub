@@ -123,7 +123,7 @@ test('3. Core Web Vitals explicit width/height and valid lowercase fetchpriority
   assert.match(bannerSrc, /width="1200"\s+height="240"\s+fetchpriority="high"/);
 
   const identityMarkSrc = read('src/components/poker-near-me/PokerIdentityMark.jsx');
-  assert.match(identityMarkSrc, /width=\{size\}[\s\S]{0,60}height=\{size\}/);
+  assert.match(identityMarkSrc, /width=\{width\}[\s\S]{0,60}height=\{size\}/);
   assert.match(identityMarkSrc, /fetchpriority=\{priority \? 'high' : undefined\}/);
   assert.doesNotMatch(identityMarkSrc, /fetchPriority=/);
 

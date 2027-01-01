@@ -956,6 +956,8 @@ jobs:
           node scripts/ci/check-migration-column-safety.mjs --base "$BASE_REF"
           # A dropped function must be proved uncalled (Commander checkouts, 2026-12-23).
           node scripts/ci/check-dropped-function-callers.mjs --base "$BASE_REF"
+          # A picture the live site still uses is not deleted under an open app (2027-01-01).
+          node scripts/ci/check-open-app-pictures.mjs --base "$BASE_REF"
 
       # CHECK 31 (security sweep, 2026-12-10): the manual sweeps of that night
       # made permanent. 31a scans every commit this pull request adds with a

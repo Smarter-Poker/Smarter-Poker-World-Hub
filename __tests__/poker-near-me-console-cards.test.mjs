@@ -278,7 +278,7 @@ test('PokerIdentityMark shows only guarded artwork and hides failed images', () 
   const src = read(`${DIR}/PokerIdentityMark.jsx`);
   assert.doesNotMatch(code(src), /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
   assert.match(src, /data-media-state=\{showImage \? 'image' : 'fallback'\}/);
-  assert.match(src, /onError=\{\(\) => setImageFailed\(true\)\}/);
+  assert.match(src, /if \(plate\) setPlateFailed\(true\); else setImageFailed\(true\);/);
   assert.match(src, /if \(!showImage\) return null;/);
   assert.match(src, /roomLogo\(src,/);
   assert.doesNotMatch(src, /pnm-identity-mark__halo|initials|smarter-poker-crest/);

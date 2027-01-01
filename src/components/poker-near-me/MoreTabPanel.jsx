@@ -4,16 +4,16 @@
  * Mobile phase 3 (docs/mobile-standard/ALWAYS-DISPLAYED-MOBILE-STANDARD.md):
  * this used to be a second tab set (overview / roadtrip / social / alerts /
  * nearmenow / tripcost) that unmounted every tool except the active one, with
- * the swipe gesture as the only way between them on a phone. Every tool now
- * renders stacked in document order under its own heading. The tool cards at
- * the top and the sub-anchor row are jump lists: a tap scrolls to the tool
- * (and the page updates the URL through setActiveMoreTab). Each tool sits in
- * a LazyPanel so it mounts when scrolled near rather than on first paint.
+ * the swipe gesture as the only way between them on a phone. Every tool keeps its
+ * heading and what it does on every page (the tool cards); the page's own tool is
+ * open, and a tap opens another one in place under them (and updates the URL
+ * through setActiveMoreTab). Since 2027-01-01 the others no longer arrive open:
+ * the Alerts page was eight phone screens of tools nobody asked that page for.
  */
 import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import LazyPanel from './LazyPanel';
-import { MORE_TOOL_SECTIONS, moreSectionForSlug, orderedMoreSections, sectionId } from './pnmSections';
+import { moreSectionForSlug, orderedMoreSections, sectionId } from './pnmSections';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
 
 const RoadTripPlanner = dynamic(() => import('./RoadTripPlanner'), { ssr: false });
@@ -32,8 +32,6 @@ const TOOL_CARDS = [
     { id: 'nearmenow', title: 'Near Me Now', desc: 'Instantly Find The Closest Poker Rooms To Your Location', icon: 'location' },
     { id: 'tripcost', title: 'Trip Cost Calculator', desc: 'Estimate Gas, Hotel, And Total Trip Expenses Before You Go', icon: 'directions' },
 ];
-
-const SUB_ANCHORS = MORE_TOOL_SECTIONS;
 
 export default function MoreTabPanel({
     searchRadius, onSearchRadiusChange,
@@ -63,6 +61,8 @@ export default function MoreTabPanel({
 }) {
     const effectiveVenues = allVenuesForMap.length > 0 ? allVenuesForMap : venues;
     const leadingToolKey = moreSectionForSlug(entrySlug);
+    const [opened, setOpened] = useState([]);
+    const isOpen = (key) => opened.includes(key) || activeMoreTab === key;
     const orderedTools = orderedMoreSections(entrySlug);
 
     // `user` comes from AvatarContext — a Supabase auth user/profile object. Supabase puts
@@ -92,9 +92,12 @@ export default function MoreTabPanel({
     // is a section on this page only (it has no route slug), so it scrolls
     // without touching the URL; the rest go through the page's navigator.
     const jumpTo = (id) => {
+        setOpened((prev) => (prev.includes(id) ? prev : [...prev, id]));
         if (id === 'besttime') {
-            const el = typeof document !== 'undefined' ? document.getElementById(sectionId('besttime')) : null;
-            if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            // Its section mounts with the state set above, so it is there on the next frame.
+            window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+                document.getElementById(sectionId('besttime'))?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+            }));
             return;
         }
         setActiveMoreTab(id);
@@ -109,26 +112,8 @@ export default function MoreTabPanel({
 
     const overviewBlock = (
         <div className="more-tools-overview">
-            <PokerNearMePanelShell as="div" className="pnm-section__frame" bodyClassName="pnm-anchor-well">
-            <nav className="pnm-sub-tabs" aria-label="Discovery tools">
-                {SUB_ANCHORS.map((sub) => {
-                    const selected = activeMoreTab === sub.key;
-                    return (
-                        <button
-                            key={sub.key}
-                            type="button"
-                            className={'pnm-sub-tab' + (selected ? ' active' : '')}
-                            aria-current={selected ? 'true' : undefined}
-                            onClick={() => jumpTo(sub.key)}
-                        >
-                            {sub.label}
-                        </button>
-                    );
-                })}
-            </nav>
-            </PokerNearMePanelShell>
             <div className="more-tools-grid">
-                {TOOL_CARDS.map(tool => (
+                {TOOL_CARDS.filter((tool) => tool.id !== leadingToolKey && !isOpen(tool.id)).map(tool => (
                     <PokerNearMePanelShell
                         as="button"
                         key={tool.id}
@@ -239,7 +224,7 @@ export default function MoreTabPanel({
     };
 
     const leadingTools = leadingToolKey ? orderedTools.slice(0, 1) : [];
-    const trailingTools = leadingToolKey ? orderedTools.slice(1) : orderedTools;
+    const trailingTools = (leadingToolKey ? orderedTools.slice(1) : orderedTools).filter((tool) => isOpen(tool.key));
 
     return (
         <div className="more-tools-stack" style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: '8px 0 20px', width: '100%' }}>

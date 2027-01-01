@@ -1,0 +1,80 @@
+/**
+ * Real PostgreSQL proof of the 2027-01-01 migrations for room reviews and "Was This Right?".
+ * A review nobody could check used to be published unread, and a review that was taken down
+ * still counted in the room's public score.
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
+
+const folder = resolve(import.meta.dirname, '../supabase/migrations');
+const migration = (name) => readFileSync(join(folder, readdirSync(folder).find((file) => file.endsWith(`_${name}.sql`))), 'utf8');
+const tool = (name) => [process.env.PNM_POSTGRES_BIN, process.env.PG17_BINDIR, '/opt/homebrew/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin']
+  .filter(Boolean).map((dir) => join(dir, name)).find(existsSync);
+
+test('a held review tells the owner once and moves no score until a person publishes it', async () => {
+  const server = net.createServer();
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  await new Promise((done) => server.close(done));
+  const scratch = mkdtempSync(join(tmpdir(), 'pnm-review-'));
+  const data = join(scratch, 'db');
+  const sql = (input) => execFileSync(tool('psql'), ['-X', '-h', '127.0.0.1', '-p', String(port), '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atq'],
+    { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  let started = false;
+  try {
+    execFileSync(tool('initdb'), ['-D', data, '-U', 'postgres', '-A', 'trust', '--no-locale', '--encoding=UTF8'], { stdio: 'ignore' });
+    execFileSync(tool('pg_ctl'), ['-D', data, '-l', join(scratch, 'log'), '-o', `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`, '-w', 'start'], { stdio: 'ignore', env: postgresEnv() });
+    started = true;
+    sql(`
+      create role anon; create role authenticated; create role service_role bypassrls; create schema auth;
+      create table auth.users(id uuid primary key);
+      create table poker_venues(id int primary key, name text, trust_score numeric default 4.0);
+      create table venue_reviews(id uuid primary key default gen_random_uuid(), venue_id int, user_id uuid, rating int, review_text text, reviewer_name text, is_flagged boolean, flag_reason text);
+      create table bug_report_routing(id boolean primary key, conversation_id uuid, sender_user_id uuid, recipient_user_id uuid);
+      create table social_messages(conversation_id uuid, sender_id uuid, content text, message_type text, media_metadata jsonb);
+      create table push_outbox(recipient_user_id uuid, title text, body text, url text, event text, tag text, status text, related_entity_id uuid);
+      insert into bug_report_routing values (true, gen_random_uuid(), gen_random_uuid(), gen_random_uuid());
+      insert into poker_venues(id,name) values (1,'Lodge'),(2,'Aria');
+      insert into auth.users values ('00000000-0000-4000-8000-000000000001');
+    `);
+    sql(migration('a_held_review_waits_for_a_person_and_moves_no_score'));
+    sql(migration('players_say_whether_a_listing_is_right'));
+    const score = () => { sql("select recalculate_venue_trust_score('1')"); return Number(sql('select trust_score from poker_venues where id=1')); };
+    const review = (rating, held) => sql(`insert into venue_reviews(venue_id,rating,review_text,reviewer_name,is_flagged) values (1,${rating},'Words','Ann',${held}) returning id`);
+
+    const held = review(1, true);
+    assert.equal(score(), 4, 'a review nobody has read moves nothing');
+    assert.match(sql('select content from social_messages'), /Room Review Waiting[\s\S]*Room: Lodge[\s\S]*1 Out Of 5[\s\S]*tab=reviews/);
+    assert.equal(sql('select count(*) from push_outbox'), '1');
+
+    sql(`update venue_reviews set is_flagged=false where id='${held}'`);
+    assert.equal(score(), 1, 'published, it counts');
+    sql(`update venue_reviews set is_flagged=true where id='${held}'`);
+    assert.equal(score(), 4, 'taken down, its score goes with it');
+    assert.equal(sql('select count(*) from social_messages'), '1', 'changing it is not a new notice');
+
+    review(5, false);
+    assert.equal(score(), 5);
+    assert.equal(sql('select count(*) from social_messages'), '1', 'an ordinary review says nothing');
+    sql('delete from bug_report_routing');
+    review(2, true);
+    assert.equal(sql('select count(*) from venue_reviews'), '3', 'the review is kept when the notice cannot be sent');
+
+    const answer = (right) => sql(`set role service_role; insert into pnm_room_confirmations(venue_id,user_id,is_right) values (1,'00000000-0000-4000-8000-000000000001',${right})
+      on conflict (venue_id,user_id,answered_on) do update set is_right=excluded.is_right`);
+    answer(true); answer(false);
+    assert.equal(sql('select count(*)||is_right::text from pnm_room_confirmations group by is_right'), '1false', 'one answer a day, the last one');
+    for (const role of ['anon', 'authenticated']) assert.throws(() => sql(`set role ${role}; select * from pnm_room_confirmations`), /permission denied/);
+    sql('delete from auth.users');
+    assert.equal(sql('select count(*) from pnm_room_confirmations'), '0');
+  } finally {
+    if (started) try { execFileSync(tool('pg_ctl'), ['-D', data, '-m', 'immediate', 'stop'], { stdio: 'ignore' }); } catch { /* gone */ }
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

@@ -439,6 +439,12 @@ async function handlePatch(ctx) {
     throw notFound('That Review No Longer Exists', 'review_not_found');
   }
 
+  // The room's score is the average of the reviews people can read.
+  if (prior?.venue_id) {
+    const { error: trustErr } = await db.rpc('recalculate_venue_trust_score', { p_venue_id: String(prior.venue_id) });
+    if (trustErr) console.warn('[admin-reviews PATCH] trust score:', trustErr.message);
+  }
+
   await auditOperatorAction(op, req, {
     action: action === 'flag' ? 'review.flag' : 'review.unflag',
     targetType: 'venue_review',

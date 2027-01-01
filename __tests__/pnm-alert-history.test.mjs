@@ -111,7 +111,7 @@ test('real Alerts component limits history to its account, explains distance and
         'alertSchedule.mjs':{alertDates:()=>['2026-12-28'],loadAlertSchedule:async()=>[{id:528,venue_id:12,tournament_name:'Deepstack',buy_in:60,
             timezone:'Etc/UTC',event_date:new Date(Date.now()+3600000).toISOString().slice(0,10),
             start_time:new Date(Date.now()+3600000).toISOString().slice(11,16)}]},
-        react:React,authUtils:{getFreshAccessToken:async()=>'session'},
+        react:React,'alertPrompt.mjs':{rememberAlerts(){}}, authUtils:{getFreshAccessToken:async()=>'session'},
         'alertWindow.mjs':windowRules,'tournamentValue.mjs':value,'normalize-game':games,
         'showTournamentMatch.mjs':foreground,'localDiscovery.mjs':discovery,
         PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null},
@@ -167,7 +167,7 @@ test('a delayed preference read cannot put the digest back on yesterday’s radi
     const events=new EventTarget();
     const Alerts=load('src/components/poker-near-me/TournamentAlerts.jsx',{
         'alertSchedule.mjs':{alertDates:()=>['2026-12-28'],loadAlertSchedule:async()=>[]},
-        react:React,authUtils:{getFreshAccessToken:async()=>'session'},
+        react:React,'alertPrompt.mjs':{rememberAlerts(){}}, authUtils:{getFreshAccessToken:async()=>'session'},
         PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null},
     },{window:events,localStorage:{getItem:()=>null,setItem(){}},
         fetch:async()=>({ok:true,json:()=>data})});
@@ -198,7 +198,7 @@ test('weekly preview respects named and numeric venue restrictions, shows every 
     const writes=[];
     const Alerts=load('src/components/poker-near-me/TournamentAlerts.jsx',{
         'alertSchedule.mjs':{alertDates:(_,cadence)=>[cadence],loadAlertSchedule:async()=>rows},
-        react:React,authUtils:{getFreshAccessToken:async()=>'session'},
+        react:React,'alertPrompt.mjs':{rememberAlerts(){}}, authUtils:{getFreshAccessToken:async()=>'session'},
         'alertWindow.mjs':windowRules,'tournamentValue.mjs':value,'normalize-game':games,
         'showTournamentMatch.mjs':foreground,'localDiscovery.mjs':discovery,
         PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null},

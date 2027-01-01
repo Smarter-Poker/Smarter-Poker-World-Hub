@@ -4,13 +4,17 @@
  */
 import { useEffect, useState } from 'react';
 import { getAuthUserId, getFreshAccessToken } from '../../lib/authUtils';
+import { buildBankrollSessionHandoffUrl } from '../../lib/poker-near-me/tournamentIntelligence.mjs';
+import { rememberAlerts, suggestAlerts } from '../../lib/poker-near-me/alertPrompt.mjs';
+import { remindMeToo } from './TournamentValueBadges';
 import { friendsGoingLine, tournamentPagePath, tournamentShareText } from '../../lib/poker-near-me/tournamentPage.mjs';
 
 const API = '/api/poker/tournament-going';
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const BATCH = 60;
 
-let store = { account: null, going: new Set(), friends: {}, asked: new Set() };
+const empty = (account) => ({ account, going: new Set(), onlyMe: new Set(), friends: {}, asked: new Set() });
+let store = empty(null);
 let waiting = new Set();
 let timer = null;
 const watchers = new Set();
@@ -26,7 +30,7 @@ async function request(url, options = {}) {
 }
 
 function ask(account, id) {
-  if (store.account !== account) { store = { account, going: new Set(), friends: {}, asked: new Set() }; waiting = new Set(); }
+  if (store.account !== account) { store = empty(account); waiting = new Set(); }
   if (store.asked.has(id)) return;
   store.asked.add(id);
   waiting.add(id);
@@ -39,6 +43,7 @@ function ask(account, id) {
       const part = ids.slice(i, i + BATCH);
       request(`${API}?tournaments=${part.join(',')}`).then((answer) => {
         answer.going.forEach((one) => owner.going.add(one));
+        answer.only_me?.forEach((one) => owner.onlyMe.add(one));
         Object.assign(owner.friends, answer.friends);
         announce();
       }).catch(() => { part.forEach((one) => owner.asked.delete(one)); });
@@ -46,7 +51,7 @@ function ask(account, id) {
   }, 60);
 }
 
-export function GoingButton({ tournament, className, style }) {
+export function GoingButton({ tournament, timeZone, className, style }) {
   const [account, setAccount] = useState(undefined);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
@@ -73,6 +78,7 @@ export function GoingButton({ tournament, className, style }) {
   }
   const mine = store.account === account;
   const on = mine && store.going.has(id);
+  const onlyMe = on && store.onlyMe.has(id);
   const line = friendsGoingLine(mine ? store.friends[id] : []);
 
   const toggle = async () => {
@@ -81,7 +87,22 @@ export function GoingButton({ tournament, className, style }) {
     setNote(null);
     try {
       const answer = await request(API, { method: 'POST', body: JSON.stringify({ tournament: id, going: !on }) });
-      if (answer.going) { store.going.add(id); setNote('Your Friends Can See You Are Going.'); } else store.going.delete(id);
+      if (answer.going) {
+        store.going.add(id);
+        announce();
+        const when = await remindMeToo(account, tournament, timeZone);
+        setNote(when ? `We Will Remind You ${when}` : null);
+      } else { store.going.delete(id); store.onlyMe.delete(id); }
+      announce();
+    } catch (error) { setNote(error.message); } finally { setBusy(false); }
+  };
+
+  const hide = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const answer = await request(API, { method: 'POST', body: JSON.stringify({ tournament: id, only_me: !onlyMe }) });
+      if (answer.only_me) store.onlyMe.add(id); else store.onlyMe.delete(id);
       announce();
     } catch (error) { setNote(error.message); } finally { setBusy(false); }
   };
@@ -90,6 +111,8 @@ export function GoingButton({ tournament, className, style }) {
     <>
       <button type="button" className={className} style={{ cursor: 'pointer', ...style }} data-testid="tournament-going"
         aria-pressed={on} disabled={busy} onClick={toggle}>{on ? 'Going' : 'I\u2019m Going'}</button>
+      {on && <button type="button" className={className} style={{ cursor: 'pointer', ...style }} data-testid="tournament-going-only-me"
+        aria-pressed={onlyMe} disabled={busy} onClick={hide}>{onlyMe ? 'Just Me Can See It' : 'Friends Can See It'}</button>}
       {(line || note) && <span role="status" style={{ flexBasis: '100%', fontSize: '13px', color: '#cfe6fa' }}>{[line, note].filter(Boolean).join('. ')}</span>}
     </>
   );
@@ -114,4 +137,52 @@ export function ShareTournamentButton({ tournament, className, style, testId = '
     setTimeout(() => setSaid(''), 2500);
   };
   return <button type="button" className={className} style={{ cursor: 'pointer', ...style }} data-testid={testId} aria-live="polite" onClick={share}>{said || 'Share'}</button>;
+}
+
+let recentRead = null;
+
+/** "How Did It Go?" for the last tournament the player said they were going to. */
+export function HowDidItGo() {
+  const [event, setEvent] = useState(null);
+  useEffect(() => {
+    const account = getAuthUserId();
+    if (!account) return undefined;
+    let here = true;
+    if (recentRead?.account !== account) recentRead = { account, answer: request(`${API}?recent=1`).then((body) => body.recent || []).catch(() => []) };
+    recentRead.answer.then((rows) => { if (here) setEvent(rows[0] || null); });
+    return () => { here = false; };
+  }, []);
+  if (!event) return null;
+  const done = () => {
+    recentRead = { ...recentRead, answer: recentRead.answer.then((rows) => rows.filter((row) => row.id !== event.id)) };
+    request(API, { method: 'POST', keepalive: true, body: JSON.stringify({ tournament: event.id, answered: true }) }).catch(() => {});
+    setEvent(null);
+  };
+  return (
+    <section className="pnm-ask" aria-label="How Did It Go?" data-testid="how-did-it-go">
+      <strong>How Did It Go?</strong>
+      <span>{tournamentShareText(event)}</span>
+      <div>
+        <a href={buildBankrollSessionHandoffUrl(event)} onClick={done}>Log My Result</a>
+        <a href={`/hub/venues/${encodeURIComponent(event.venue_slug || event.venue_id)}?action=review`} onClick={done}>Rate The Room</a>
+        <button type="button" onClick={done}>I Did Not Play</button>
+      </div>
+    </section>
+  );
+}
+
+/** One line under the next tournaments, for a player with no alerts. No Thanks lasts a month. */
+export function AlertPrompt() {
+  const [account, setAccount] = useState(null);
+  useEffect(() => { const id = getAuthUserId(); if (suggestAlerts(id)) setAccount(id); }, []);
+  if (!account) return null;
+  return (
+    <div className="pnm-ask" role="group" aria-label="Tournament Alerts" data-testid="alert-prompt">
+      <strong>Hear About New Tournaments Near You</strong>
+      <div>
+        <a href="/hub/poker-near-me/alerts">Set An Alert</a>
+        <button type="button" onClick={() => { rememberAlerts(account, 'no'); setAccount(null); }}>No Thanks</button>
+      </div>
+    </div>
+  );
 }

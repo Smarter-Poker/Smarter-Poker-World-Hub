@@ -49,7 +49,7 @@ import { withholdBorrowedContacts } from '../../../src/lib/poker-near-me/sharedC
 import { clubTournamentCountFilter } from '../../../src/lib/poker-near-me/clubTournamentCounts.mjs';
 import { venueCacheControl } from '../../../src/lib/poker-near-me/venueApiCache.mjs';
 import { listedRoomTotal, matchesScheduleDay, uniqueScheduleEntries } from '../../../src/lib/poker-near-me/venueListing.mjs';
-import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { plainTournamentName, groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { fetchLiveSummariesForVenues } from '../../../src/lib/social/clubLiveSnapshot.mjs';
 import { resolvePokerSearchQuery } from '../../../src/lib/poker-near-me/searchIntelligence.mjs';
@@ -2019,7 +2019,7 @@ export default async function handler(req, res) {
                               v.today_event = {
                                   start_time: todayTour.start_time || (v.today_event?.door_open_time) || null,
                                   door_open_time: v.today_event?.door_open_time || null,
-                                  tournament_name: todayTour.tournament_name || todayTour.name || null,
+                                  tournament_name: plainTournamentName(todayTour.tournament_name || todayTour.name) || null,
                                   buy_in: resolveBuyIn(todayTour) ?? (v.today_event?.buy_in || null),
                                   location: v.today_event?.location || v.city || 'Local Area',
                                   address: v.address || null,
@@ -2030,7 +2030,7 @@ export default async function handler(req, res) {
                               v.today_tournaments_count = todayTours.length;
                               v.today_tournaments = todayTours.slice(0, 10).map(t => ({
                                   start_time: t.start_time || null,
-                                  tournament_name: t.tournament_name || t.name || null,
+                                  tournament_name: plainTournamentName(t.tournament_name || t.name) || null,
                                   buy_in: resolveBuyIn(t),
                                   guaranteed: t.guaranteed > 0 ? t.guaranteed : null,
                                   game_type: t.game_type || null,
@@ -2058,7 +2058,7 @@ export default async function handler(req, res) {
                                           days_away: i,
                                           start_time: nextTour.start_time || (v.next_event?.door_open_time) || null,
                                           door_open_time: v.next_event?.door_open_time || null,
-                                          tournament_name: nextTour.tournament_name || nextTour.name || null,
+                                          tournament_name: plainTournamentName(nextTour.tournament_name || nextTour.name) || null,
                                           buy_in: resolveBuyIn(nextTour),
                                           location: v.next_event?.location || v.city || 'Local Area',
                                           address: v.address || null,
@@ -2069,7 +2069,7 @@ export default async function handler(req, res) {
                                       v.next_tournaments_count = nextDayTours.length;
                                       v.next_tournaments = nextDayTours.slice(0, 10).map(t => ({
                                           start_time: t.start_time || null,
-                                          tournament_name: t.tournament_name || t.name || null,
+                                          tournament_name: plainTournamentName(t.tournament_name || t.name) || null,
                                           buy_in: resolveBuyIn(t),
                                           guaranteed: t.guaranteed > 0 ? t.guaranteed : null,
                                           game_type: t.game_type || null,
@@ -2142,7 +2142,7 @@ export default async function handler(req, res) {
                                   const todayTours = uniqueScheduleEntries(tours.filter(t => matchesDay(t, 0)));
                                   v.daily_tournaments = todayTours.map(t => ({
                                       start_time: t.start_time || null,
-                                      tournament_name: t.tournament_name || null,
+                                      tournament_name: plainTournamentName(t.tournament_name) || null,
                                       buy_in: t.buy_in != null ? t.buy_in : null,
                                       game_type: t.game_type || null,
                                       guaranteed: t.guaranteed || null,
@@ -2160,7 +2160,7 @@ export default async function handler(req, res) {
                                               day: dayLabel,
                                               days_away: i,
                                               start_time: first.start_time || null,
-                                              tournament_name: first.tournament_name || null,
+                                              tournament_name: plainTournamentName(first.tournament_name) || null,
                                               buy_in: first.buy_in != null ? first.buy_in : null,
                                               game_type: first.game_type || null,
                                               guaranteed: first.guaranteed || null,

@@ -323,13 +323,10 @@ async function pageSpecificFixes(page: Page, key: string) {
     await expect(toggle).toHaveAttribute('aria-pressed', text === 'On' ? 'true' : 'false');
   }
   if (key === 'more') {
-    // The final calculator is intentionally lazy. At a tall desktop viewport,
-    // its sentinel can sit outside WebKit's observer root after preceding
-    // stacked panels expand. Exercise the actual jump control that mounts it.
-    // A phone has no row of six choices (2026-12-31); its tool card is that control.
-    const row = page.getByRole('navigation', { name: 'Discovery tools' });
-    if (await row.isVisible()) await row.getByRole('button', { name: /Trip Cost/i }).click();
-    else await page.locator('.more-tool-card', { hasText: 'Trip Cost Calculator' }).click();
+    // Each tool is a card until it is chosen, and then it opens in place.
+    for (const name of ['Best Time To Go', 'Road Trip Planner', 'Social Feed', 'Game Alerts', 'Near Me Now', 'Trip Cost Calculator']) {
+      await page.locator('.more-tool-card', { hasText: name }).click();
+    }
     for (const tool of ['.road-trip-planner', '.trip-calc', '.near-me-feed', '.tournament-alerts', '.social-layer', '.peak-activity-heatmap']) {
       await expect(page.locator(tool).first(), `Discovery Tools mounts ${tool}`).toBeAttached({ timeout: 30_000 });
     }

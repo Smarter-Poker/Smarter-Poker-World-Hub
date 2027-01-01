@@ -108,7 +108,7 @@ export default function TournamentPage({ tournament: t, unavailable }) {
               {facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
             </dl>
             <div className="pnm-tournament-page__actions">
-              <GoingButton tournament={t} />
+              <GoingButton tournament={t} timeZone={t.venue_timezone} />
               <TournamentReminderButton tournament={t} timeZone={t.venue_timezone} />
               <ShareTournamentButton tournament={t} />
               {go && <a href={go.appleMaps} target="_blank" rel="noopener noreferrer">Directions</a>}

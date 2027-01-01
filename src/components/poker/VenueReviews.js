@@ -345,8 +345,9 @@ export default function VenueReviews({ venueId, venueName, defaultOpen = false, 
                 setFormText('');
                 setFormCategories({});
                 setShowForm(false);
-                setSuccessMsg('Review submitted successfully!');
-                setTimeout(() => setSuccessMsg(''), 4000);
+                const saved = await res.clone().json().catch(() => ({}));
+                setSuccessMsg(saved.held ? 'Thanks. Your Review Shows Once It Has Been Checked.' : 'Thanks. Your Review Is Live.');
+                setTimeout(() => setSuccessMsg(''), 8000);
                 fetchReviews();
             } else {
                 const data = await res.clone().json().catch(() => ({}));

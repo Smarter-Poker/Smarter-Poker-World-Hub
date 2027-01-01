@@ -116,6 +116,15 @@ export function decodeScrapedTournamentText(value) {
   return decoded;
 }
 
+/**
+ * "No Limit Hold'em 6:00PM $200 Buy In" is a listing site's template. The time and price
+ * are shown beside the name from their own columns, so the name is only the name.
+ */
+export function plainTournamentName(value) {
+  const name = decodeScrapedTournamentText(value);
+  return name.replace(/\s+\d{1,2}:\d{2}\s*[AP]M\s+\$[\d,]+\s+Buy[- ]?In$/i, '').trim() || name;
+}
+
 export function isSafeScrapedTournamentText(value) {
   return typeof value === 'string' && decodeScrapedTournamentText(value).length > 0;
 }
@@ -458,7 +467,7 @@ export function qualifyVenueTournamentRows(rows, nowMs = Date.now(), venueDay = 
   const part = type => dateParts.find(value => value.type === type).value;
   const today = `${part('year')}-${part('month')}-${part('day')}`;
   return (rows || []).flatMap(row => {
-    const name = decodeScrapedTournamentText(row?.tournament_name);
+    const name = plainTournamentName(row?.tournament_name);
     if (!name || !['scraped_verified', 'scraped_inferred', 'manual_research'].includes(row?.data_quality)
       || row?.is_active === false || row?.is_suppressed === true
       || !isServableDailyTournamentRow(row, nowMs)
@@ -529,7 +538,7 @@ export function usualWeeklyTournaments({ past = [], stated = [], today }) {
   for (const row of past) {
     const at = day(row?.event_date);
     const minutes = parseDailyTournamentStartMinutes(row?.start_time);
-    const name = decodeScrapedTournamentText(row?.tournament_name);
+    const name = plainTournamentName(row?.tournament_name);
     const flags = Array.isArray(row?.flags) ? row.flags : [];
     if (!(at < now && now - at <= USUAL_WINDOW_DAYS * DAY_MS) || minutes < 0 || !name || row.is_suppressed === true
       || !flags.includes('pa_calendar') || flags.includes('pnm_recurring_projection')) continue;

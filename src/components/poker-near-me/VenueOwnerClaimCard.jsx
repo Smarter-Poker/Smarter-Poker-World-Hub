@@ -224,6 +224,9 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
           >
             Claim Free Listing
           </button>
+          <details className="pnm-about venue-more">
+            <summary>More For Room Managers</summary>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
           <button
             type="button"
             onClick={() => setShowEmbedPreview((prev) => !prev)}
@@ -356,6 +359,8 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
           >
             Explore Club Commander
           </Link>
+            </div>
+          </details>
         </div>
       </div>
 

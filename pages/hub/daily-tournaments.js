@@ -251,6 +251,7 @@ export default function DailyTournaments() {
     const [lateRegOpenOnly, setLateRegOpenOnly] = useState(false);
     // Only what a player can still enter today, soonest deadline first.
     const [tonightOnly, setTonightOnly] = useState(false);
+    const [allFilters, setAllFilters] = useState(false); // a phone starts with the five that matter
     const [formatFilter, setFormatFilter] = useState('all');
     const [gradeFilter, setGradeFilter] = useState('all'); // 'all' | 'A' | 'B'
     const [timeSlotFilter, setTimeSlotFilter] = useState('all'); // 'all' | 'morning' | 'afternoon' | 'nightly'
@@ -1375,7 +1376,10 @@ export default function DailyTournaments() {
 
                 {/* Top Level Filters Command Bar — centered dropdowns only, no search here */}
                 <div className="pnm-top-filters">
-                    <div className="filters-dropdown-group">
+                    <div className="filters-dropdown-group" data-all={allFilters}>
+                        <button type="button" className="pnm-filter-select pnm-filter-toggle dt-all-filters" aria-expanded={allFilters} onClick={() => setAllFilters((v) => !v)}>
+                            {allFilters ? 'Fewer Filters' : 'All Filters'}
+                        </button>
                         <label htmlFor="dt-state-filter" className="dt-sr-only">State</label>
                         <select id="dt-state-filter" className="pnm-filter-select" value={selectedState ? selectedState.abbr : ''} onChange={(e) => {
                             const st = stateOptions.find(s => s.abbr === e.target.value);
@@ -3018,13 +3022,6 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         <span className={`tag game-type ${(t.game_type || '').toLowerCase()}`}>{formatGameType(t.game_type)}</span>
                         {t.format && <span className="tag format">{t.format}</span>}
                         {t.guaranteed > 0 && <span className="tag guaranteed">{formatMoney(t.guaranteed)} GTD</span>}
-                        {t.structure_speed && <span className="tag">{t.structure_speed}</span>}
-                        {Number(t.starting_stack) > 0 && <span className="tag">{Number(t.starting_stack).toLocaleString()} Chips</span>}
-                        {Number(t.starting_stack) > 0 && (
-                            <span className="tag" data-testid="daily-stack-depth">
-                                {Math.max(10, Math.round(Number(t.starting_stack) / 100))} BB {Number(t.level_duration_minutes) >= 30 ? 'Deepstack' : Number(t.level_duration_minutes) > 0 && Number(t.level_duration_minutes) <= 15 ? 'Turbo' : 'Standard'}
-                            </span>
-                        )}
                         {Number(t.bounty_amount) > 0 && <span className="tag" data-testid="daily-bounty-badge">${Number(t.bounty_amount).toLocaleString()} Bounty</span>}
                         {liveCashTables > 0 ? (
                             <span className="tag" data-testid="daily-live-cash-pill" style={{ borderColor: 'rgba(120, 194, 255, 0.45)', color: '#a7d8ff' }}>
@@ -3041,13 +3038,33 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                                 {lateRegWin.estimated ? 'Est. Late Reg Closes In' : 'Late Reg Closes In'} {lateRegWin.minutesRemaining >= 60 ? `${Math.floor(lateRegWin.minutesRemaining / 60)}h ${lateRegWin.minutesRemaining % 60}m` : `${lateRegWin.minutesRemaining}m`}
                             </span>
                         )}
+                        {t.late_registration && <span className="tag">Late Reg: {t.late_registration}</span>}
+                        <TournamentValueBadges tournament={t} max={2} />
+                    </div>
+                </div>
+                <span className="card-buyin">{typeof t.buy_in === 'number' && t.buy_in > 0 ? `$${t.buy_in}` : (t.buy_in === 0 ? 'Free' : 'TBD')}</span>
+            </div>
+
+            {/* Two things to do, and everything else behind More. */}
+            <div className="card-actions">
+                <TournamentReminderButton key={t.id} tournament={t} className="card-link" />
+                <GoingButton tournament={t} timeZone={t.timezone || t.venue_timezone} className="card-link" />
+                <details className="card-more">
+                    <summary className="card-link" aria-label={`More About ${t.tournament_name || 'This Tournament'}`}>More</summary>
+                    <div className="card-tags">
+                        {t.structure_speed && <span className="tag">{t.structure_speed}</span>}
+                        {Number(t.starting_stack) > 0 && <span className="tag">{Number(t.starting_stack).toLocaleString()} Chips</span>}
+                        {Number(t.starting_stack) > 0 && (
+                            <span className="tag" data-testid="daily-stack-depth">
+                                {Math.max(10, Math.round(Number(t.starting_stack) / 100))} BB {Number(t.level_duration_minutes) >= 30 ? 'Deepstack' : Number(t.level_duration_minutes) > 0 && Number(t.level_duration_minutes) <= 15 ? 'Turbo' : 'Standard'}
+                            </span>
+                        )}
                         {Number(t.level_duration_minutes) > 0 && <span className="tag">{Number(t.level_duration_minutes)}m Levels</span>}
                         {Number(t.level_duration_minutes) > 0 && (
                             <span className="tag" data-testid="daily-est-duration-pill">
                                 Est. {Number(t.level_duration_minutes) <= 15 ? '2-3 Hr' : Number(t.level_duration_minutes) <= 20 ? '4-5 Hr' : '5-7 Hr'}
                             </span>
                         )}
-                        {t.late_registration && <span className="tag">Late Reg: {t.late_registration}</span>}
                         {t.rebuy_addon && <span className="tag" data-testid="daily-rebuy-tag">Rebuy/Addon: {t.rebuy_addon}</span>}
                         {Number(t.entries_to_cover) > 0 && <span className="tag" data-testid="daily-cover-tag">{Number(t.entries_to_cover)} To Cover</span>}
                         {Number(t.fee_pct) > 0 && <span className="tag" data-testid="daily-fee-tag">{Number(t.fee_pct).toFixed(0)}% Fee</span>}
@@ -3056,15 +3073,8 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                             const grade = gradeTournamentStructure(t);
                             return grade ? <span className="tag" data-testid="structure-grade-pill">{grade.label}</span> : null;
                         })()}
-                        <TournamentValueBadges tournament={t} max={2} />
                     </div>
-                </div>
-                <span className="card-buyin">{typeof t.buy_in === 'number' && t.buy_in > 0 ? `$${t.buy_in}` : (t.buy_in === 0 ? 'Free' : 'TBD')}</span>
-            </div>
-
-            {/* ── FOOTER: Action buttons always at bottom ── */}
-            <div className="card-actions">
-                <TournamentReminderButton key={t.id} tournament={t} className="card-link" />
+                    <div className="card-more-actions">
                 {detailUrl && (
                     <Link href={detailUrl} legacyBehavior>
                         <a className="card-link venue-link">{isHomeGame ? 'View Home Game' : 'View Venue Page'}</a>
@@ -3139,8 +3149,9 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         {isPlanned ? 'In Plan' : '+ Plan'}
                     </button>
                 )}
-                <GoingButton tournament={t} className="card-link" />
                 <ShareTournamentButton tournament={t} className="card-link" testId="daily-share-event" />
+                    </div>
+                </details>
             </div>
         </div>
     );

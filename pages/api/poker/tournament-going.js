@@ -3,7 +3,11 @@
  *
  * GET  ?tournaments=<uuid>,<uuid>  which of them the signed-in player is going
  *                                  to, and which accepted friends are.
+ * GET  ?recent=1                   tournaments of the last week the player went to and has
+ *                                  not yet said how it went.
  * POST { tournament, going }       says so, or takes it back.
+ * POST { tournament, only_me }     whether accepted friends may see it.
+ * POST { tournament, answered }    How Did It Go was answered or dismissed.
  *
  * Only accepted friends are ever named, and a player either side has blocked is
  * not. Nothing says how many strangers are going. Identity comes from the sign-in.
@@ -13,6 +17,8 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { blockedCounterparts } from '../../../src/lib/home-games/playerBlocks.server.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { tournamentStartDate } from '../../../src/lib/poker-near-me/eventSchema.mjs';
+import { plainTournamentName } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { addDaysToIsoDate, isoDateInTimeZone } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 
 export const config = { api: { bodyParser: { sizeLimit: '2kb' } } };
@@ -37,6 +43,28 @@ async function rowsOf(query) {
   const { data, error } = await query;
   if (error) throw error;
   return data || [];
+}
+
+const HOUR = 60 * 60 * 1000;
+
+/** Finished enough to ask about: two hours after the start, for a week. */
+export async function toAskAbout(db, userId, now = Date.now()) {
+  const mine = await rowsOf(db.from('pnm_tournament_going').select('tournament_id').eq('user_id', userId).is('answered_at', null)
+    .order('created_at', { ascending: false }).limit(60));
+  if (!mine.length) return [];
+  // in-list: bounded at 60 by the limit above
+  const events = await rowsOf(db.from('venue_daily_tournaments').select('id, venue_id, venue_name, tournament_name, buy_in, game_type, event_date, start_time, timezone')
+    .in('id', mine.map((row) => row.tournament_id).slice(0, 60)));
+  const ids = [...new Set(events.map((row) => row.venue_id).filter(Boolean))].slice(0, 60);
+  const rooms = ids.length ? await rowsOf(db.from('poker_venues').select('id, name, slug, timezone').in('id', ids.slice(0, 60))) : [];
+  const byId = new Map(rooms.map((room) => [room.id, room]));
+  return events.flatMap((row) => {
+    const room = byId.get(row.venue_id);
+    const start = Date.parse(tournamentStartDate({ date: row.event_date, time: row.start_time, timeZone: room?.timezone || row.timezone }) || '');
+    if (!(start <= now - 2 * HOUR && start >= now - 7 * 24 * HOUR)) return [];
+    return [{ id: row.id, venue_id: row.venue_id, venue_slug: room?.slug || null, venue_name: room?.name || row.venue_name, tournament_name: plainTournamentName(row.tournament_name),
+      buy_in: row.buy_in, game_type: row.game_type, event_date: String(row.event_date).slice(0, 10), start_time: row.start_time, start }];
+  }).sort((a, b) => b.start - a.start).slice(0, 3);
 }
 
 /** Accepted friends of the player, without anyone either of them has blocked. */
@@ -74,7 +102,13 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const [id] = parseTournamentIds(typeof body.tournament === 'string' ? body.tournament : '') || [];
-      if (!id || body.tournament.includes(',') || typeof body.going !== 'boolean') return res.status(400).json({ success: false, error: 'Invalid request' });
+      if (!id || body.tournament.includes(',') || ['going', 'only_me', 'answered'].filter((key) => typeof body[key] === 'boolean').length !== 1) return res.status(400).json({ success: false, error: 'Invalid request' });
+      if (typeof body.going !== 'boolean') {
+        const change = typeof body.only_me === 'boolean' ? { only_me: body.only_me } : { answered_at: body.answered ? new Date().toISOString() : null };
+        const { error } = await db.from('pnm_tournament_going').update(change).eq('user_id', user.id).eq('tournament_id', id);
+        if (error) throw error;
+        return res.status(200).json({ success: true, tournament: id, ...(typeof body.only_me === 'boolean' ? { only_me: body.only_me } : { answered: body.answered }) });
+      }
       if (body.going) {
         const [event] = await rowsOf(db.from('venue_daily_tournaments').select('id, event_date, is_active, is_suppressed').eq('id', id).limit(1));
         // A day's grace: it can still be yesterday where the room is.
@@ -92,22 +126,24 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, tournament: id, going: body.going });
     }
 
+    if (req.query.recent === '1') return res.status(200).json({ success: true, recent: await toAskAbout(db, user.id) });
     const ids = parseTournamentIds(req.query.tournaments);
     if (!ids) return res.status(400).json({ success: false, error: 'Invalid tournaments' });
     // in-list: bounded at MAX_TOURNAMENTS (60) tournament ids
-    const going = await rowsOf(db.from('pnm_tournament_going').select('user_id, tournament_id').in('tournament_id', ids).limit(1000));
-    const friendIds = await visibleFriends(db, user.id, going.map((row) => row.user_id));
+    const going = await rowsOf(db.from('pnm_tournament_going').select('user_id, tournament_id, only_me').in('tournament_id', ids).limit(1000));
+    const friendIds = await visibleFriends(db, user.id, going.filter((row) => !row.only_me).map((row) => row.user_id));
     const profiles = friendIds.length
       ? await rowsOf(db.from('profiles').select('id, username, display_name').in('id', friendIds.slice(0, 100)))
       : [];
     const names = new Map(profiles.map((row) => [row.id, row.display_name || row.username]).filter(([, name]) => name));
     const friends = {};
     for (const row of going) {
-      if (names.has(row.user_id)) (friends[row.tournament_id] ||= []).push(names.get(row.user_id));
+      if (!row.only_me && names.has(row.user_id)) (friends[row.tournament_id] ||= []).push(names.get(row.user_id));
     }
     return res.status(200).json({
       success: true,
       going: going.filter((row) => row.user_id === user.id).map((row) => row.tournament_id),
+      only_me: going.filter((row) => row.user_id === user.id && row.only_me).map((row) => row.tournament_id),
       friends,
     });
   } catch (error) {
