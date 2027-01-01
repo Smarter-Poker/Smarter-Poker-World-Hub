@@ -403,6 +403,18 @@ export default async function handler(req, res) {
                 }
 
                 await incrementGrowthBounceAndQuarantine(sb, email, event, nowIso);
+
+                // A dead address is not the room's contact. Cleared, the room is read
+                // again for a live one. What an owner typed on a claimed room is his.
+                if (type === 'email.bounced' && !/transient/i.test(String(event?.data?.bounce?.type || ''))) {
+                    const { error: venueErr } = await sb
+                        .from('poker_venues')
+                        .update({ email: null, outreach_email_source: null, last_outreach_crawled_at: null })
+                        .ilike('email', exactEmailPattern(email))
+                        .eq('is_claimed', false)
+                        .select('id');
+                    if (venueErr) console.error('[resend-webhook] dead venue email not cleared:', venueErr.code || venueErr.message);
+                }
             }
 
             for (const profile of matchedProfiles || []) {

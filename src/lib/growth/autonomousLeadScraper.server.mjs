@@ -61,6 +61,8 @@ import {
 } from './pokerLeadEngine.mjs';
 
 export const CURRENT_OUTREACH_EXTRACTOR_VERSION = 17;
+// A room changes its email, its website or its doors. Each is read again after this long.
+export const VENUE_CONTACT_RECHECK_DAYS = 30;
 
 const validAutoOutreachSourceTypeList = [
   'poker_venue_website',
@@ -3709,13 +3711,30 @@ function isMockedFetchImpl(fetchImpl) {
   return fetchImpl !== globalThis.fetch && !fetchImpl?.__isRealGlobalFetch;
 }
 
+/** The addresses in this list that bounced, complained or opted out. An unreadable list answers none: sending has its own check, which fails shut. */
+async function readRefusedEmails(adm, emails) {
+  const wanted = [...new Set(emails.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))].slice(0, 20);
+  if (!adm || typeof adm.from !== 'function' || wanted.length === 0) return new Set();
+  try {
+    const { data } = await adm
+      .from('growth_suppressions')
+      .select('normalized_value')
+      .eq('suppression_type', 'email')
+      // in-list: bounded 20 candidate addresses from one website
+      .in('normalized_value', wanted);
+    return new Set((Array.isArray(data) ? data : []).map((row) => row?.normalized_value).filter((value) => wanted.includes(value)));
+  } catch {
+    return new Set();
+  }
+}
+
 async function filterEmailsByMxValidity(
   scoredCandidates,
   { dnsResolver = null, fetchImpl = globalThis.fetch, adm = null } = {}
 ) {
-  const topCandidates = [...scoredCandidates]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6);
+  const ranked = [...scoredCandidates].sort((a, b) => b.score - a.score).slice(0, 20);
+  const refused = await readRefusedEmails(adm, ranked.map((c) => c.email));
+  const topCandidates = ranked.filter((c) => !refused.has(String(c.email).toLowerCase())).slice(0, 6);
   if (topCandidates.length === 0) return [];
 
   // When running with mocked fetchImpl and no custom dnsResolver, do not hit live OS DNS for synthetic test fixture domains
@@ -5377,7 +5396,9 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
       return false;
     }
     const prevVersion = Number(v.outreach_extractor_version || 0);
-    if (v.last_outreach_crawled_at && prevVersion >= CURRENT_OUTREACH_EXTRACTOR_VERSION) {
+    const readAt = Date.parse(v.last_outreach_crawled_at || '');
+    const dueAgain = Date.parse(nowIso) - readAt >= VENUE_CONTACT_RECHECK_DAYS * 86400000;
+    if (v.last_outreach_crawled_at && prevVersion >= CURRENT_OUTREACH_EXTRACTOR_VERSION && !dueAgain) {
       return false;
     }
     return true;
@@ -5568,6 +5589,17 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
           });
           if (!mxCheck.valid) validExistingEmail = null;
         }
+        // An address that came back, or asked us to stop, is not this room's contact.
+        if (validExistingEmail && (await readRefusedEmails(supabase, [validExistingEmail])).size > 0) {
+          validExistingEmail = null;
+          staleAutoEmail = true;
+        }
+        // A known email used to mean the website was never opened again, so a
+        // closing notice on it could not be seen.
+        const savedEmailHomepage =
+          validExistingEmail && venue.last_outreach_crawled_at
+            ? await fetchPublicOrgWebsiteSafe(rawSite, { fetchImpl, timeoutMs: 2800 }).catch(() => null)
+            : null;
 
         let activeSiteUrl = rawSite;
         let healedWebsiteUrl = null;
@@ -5579,7 +5611,7 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
           ? {
               ok: true,
               httpStatus: 200,
-              homepageHtml: '',
+              homepageHtml: savedEmailHomepage?.ok ? savedEmailHomepage.html || '' : '',
               finalUrl: rawSite,
               primaryEmail: validExistingEmail,
               primaryEmailMethod: savedMethod || 'mailto',
@@ -5651,7 +5683,10 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
             .replace(/\s+/g, ' ')
             .trim();
           // A city or state is enough to find a missing link, never to replace a saved one.
-          const healed = (venue.phone || venue.address) && await discoverVerifiedPokerWebsiteViaBing({
+          // Nor does one bad answer: a site that worked last time is replaced only
+          // when it fails two readings in a row.
+          const workedLastTime = Boolean(venue.last_outreach_crawled_at) && venue.website_health_status === 'verified_poker';
+          const healed = !workedLastTime && (venue.phone || venue.address) && await discoverVerifiedPokerWebsiteViaBing({
             query: healQuery,
             venue,
             excludeUrl: rawSite,
