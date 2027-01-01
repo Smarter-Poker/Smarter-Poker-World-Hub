@@ -28,3 +28,5 @@ Each line: what a player saw, why, and the test that fails if it comes back.
 | Long opening hours ran off the edge of a room's card | The line was written for "Daily 10am-4am" and never allowed to wrap | `e2e/pnm-smarterdesign-render.spec.ts` |
 | A room with about 1 table was also called "Empty" | The busy meter measured tables against the size of the room, so one table in a big room rounded to nothing | `__tests__/pnm-a-room-with-a-table-is-not-empty.law.test.mjs` |
 | A tournament starting tomorrow was listed under "Playing Tonight" | The heading was chosen from the first listing and covered every listing under it | `e2e/pnm-smarterdesign-render.spec.ts` |
+| A room's map and the player's other recent rooms came before its games | Sections were added at the top as they were built, and nothing said what a player opens a room for | `e2e/pnm-smarterdesign-render.spec.ts` |
+| A cash game schedule from nine months ago was shown as the room's schedule | It printed its date but nothing ever judged it | `__tests__/pnm-an-old-schedule-is-not-shown.law.test.mjs` |

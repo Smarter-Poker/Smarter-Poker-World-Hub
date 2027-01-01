@@ -102,7 +102,7 @@ import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../
 import { getClockedOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import { feedOnlyRows, roomScheduleGroups } from '../../../src/lib/poker-near-me/roomSchedule.mjs';
 import { tournamentPagePath } from '../../../src/lib/poker-near-me/tournamentPage.mjs';
-import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
+import { lastCheckedCopy, formatLastChecked, newestTimestamp, scheduleIsCurrent } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { operatorCalendar } from '../../../src/lib/poker-near-me/operatorCalendar.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import {
@@ -3933,7 +3933,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* CASH GAME SCHEDULE SECTION                  */}
             {/* ============================================ */}
-            {(gameSchedule || canEditVenueGames || scheduleReadError) && (
+            {(scheduleIsCurrent(gameSchedule) || canEditVenueGames || scheduleReadError) && (
               <section className="cash-game-schedule-section">
                 <div className="section-header-row">
                   <h2 className="section-title">
@@ -3963,7 +3963,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 {scheduleReadError && <div role="alert"><p>Schedule Refresh Unavailable: {scheduleReadError}</p><button className="section-action-btn" onClick={fetchGameSchedule} disabled={scheduleLoading}>Retry Schedule</button></div>}
 
                 {/* Schedule Display (Read-Only) */}
-                {gameSchedule && (
+                {gameSchedule && (canEditVenueGames || scheduleIsCurrent(gameSchedule)) && (
                   <div className="game-schedule-grid">
                     {SCHEDULE_DAYS.map(function (day) {
                       var entries = gameSchedule[day] || [];
