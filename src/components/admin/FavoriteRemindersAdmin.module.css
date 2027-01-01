@@ -1,0 +1,138 @@
+/* /admin/favorite-reminders. Same tokens as OperatorAdminSurface.module.css:
+   gunmetal panels, chrome hairlines, blue light. */
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.key {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgba(138, 161, 172, .48);
+  border-radius: 3px;
+  color: #d7e3e8;
+  font: 600 13px/1 var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: .02em;
+  background: linear-gradient(180deg, rgba(42, 62, 73, .96), rgba(8, 18, 24, .98));
+  box-shadow: inset 0 1px rgba(255,255,255,.16), inset 0 -1px rgba(0,0,0,.6), 0 6px 14px rgba(0,0,0,.3);
+  cursor: pointer;
+}
+
+.key:hover { border-color: rgba(35, 184, 255, .6); }
+.key:focus-visible { outline: 2px solid #23b8ff; outline-offset: 2px; }
+.key:disabled { opacity: .55; cursor: default; }
+
+.keyLit {
+  color: #fff;
+  border-color: rgba(35, 184, 255, .9);
+  background: linear-gradient(180deg, #1c8fd6, #0a4a78);
+  box-shadow: inset 0 1px rgba(255,255,255,.32), inset 0 -1px rgba(0,0,0,.45), 0 0 16px rgba(35,184,255,.42), 0 6px 14px rgba(0,0,0,.3);
+}
+
+.metricLabel {
+  margin: 0;
+  color: #aabcc4;
+  font-size: 12px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.metricValue {
+  margin: 6px 0 0;
+  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-shadow: 0 1px 0 rgba(0,0,0,.6);
+}
+
+.metricNote {
+  margin: 4px 0 0;
+  color: #aabcc4;
+  font-size: 12px;
+}
+
+.bad { color: #f87171; }
+.good { color: #65e8aa; }
+
+.heading {
+  margin: 32px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(138, 161, 172, .32);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.table {
+  width: 100%;
+  min-width: 1120px !important;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  padding: 10px 8px;
+  border-bottom: 1px solid rgba(138, 161, 172, .42);
+  color: #aabcc4;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  background: linear-gradient(180deg, rgba(30, 49, 59, .98), rgba(10, 22, 28, .98));
+}
+
+.table td {
+  padding: 10px 8px 4px;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  color: #eaf4f7;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table th:first-child,
+.table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  background: #030b10;
+  box-shadow: 1px 0 rgba(138, 161, 172, .28);
+}
+
+.table th:first-child { z-index: 2; background: linear-gradient(180deg, rgba(30, 49, 59, 1), rgba(10, 22, 28, 1)); }
+
+.table .heldRow td {
+  position: static;
+  padding: 0 10px 10px;
+  color: #aabcc4;
+  font-size: 12px;
+  text-align: left;
+  white-space: normal;
+  background: none;
+  box-shadow: none;
+  border-bottom: 1px solid rgba(138, 161, 172, .22);
+}
+
+.table tbody tr:not(.heldRow) td { border-bottom: 0; }
+
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  font-size: 14px;
+}
+
+.row:last-child { border-bottom: 0; }
+
+@media (max-width: 600px) {
+  .key { flex: 1 1 calc(50% - 8px); }
+  .metricValue { font-size: 24px; }
+}
