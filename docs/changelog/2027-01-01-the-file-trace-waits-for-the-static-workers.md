@@ -18,6 +18,14 @@ use. The rest was memory the trace had finished with and Node had not given back
 | one static worker (run 53170542492) | 4,872 MB | 4,872 MB | 4,030 MB | 116 s | 388 s |
 | trace after the workers (run 53170561830) | 4,315 MB | 2,599 MB | 3,591 MB | 73 s | 276 s |
 
+Two more builds of the change itself, one started from another commit's cache as Vercel does:
+
+| build | whole-build peak | phase |
+|---|---|---|
+| main `6ff0d71c`, without the change (run 53173674851, first build) | 5,568 MB | static generation |
+| the change, warm from that build (run 53173674851, second build) | 4,382 MB | compile |
+| the change, Vercel Build Parity on the pull request | 4,317 MB | compile |
+
 Runners differ in speed, so the two slow totals are not a fair comparison. The peak is now the browser compile.
 
 **What the build produces.** The same 13,057 files by name, apart from six browser chunks renamed by their hash. The
