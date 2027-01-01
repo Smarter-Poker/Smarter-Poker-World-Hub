@@ -5,7 +5,7 @@
 // host has neither: players and staff use the public page that host chose.
 import { createHash } from 'node:crypto';
 import { stateCode } from './adFacts.mjs';
-import { checkedSource, readSource } from './collectorSource.mjs';
+import { PAGE_QUERY, checkedSource, readSource } from './collectorSource.mjs';
 import { listingTextProblem } from './listingText.mjs';
 import { locationProblem } from './memberPrivacy.mjs';
 
@@ -86,8 +86,10 @@ export function foundGame(input, actor, now = new Date()) {
   if (text(input?.phone) && !phone) return { error: 'Check The Phone Number' };
 
   // The registry keeps a page's address without its query, so none can carry a token.
+  // A league's own page number stays: without it every bar is the same empty page.
   const bare = new URL(pageUrl);
-  bare.search = ''; bare.hash = '';
+  bare.hash = '';
+  if (!PAGE_QUERY.test(bare.search)) bare.search = '';
   let source;
   try {
     new Intl.DateTimeFormat('en', { timeZone: text(input?.timezone) || '-' });
@@ -134,21 +136,28 @@ export async function addFoundGame(db, input, actor, now = new Date()) {
 }
 
 const visible = (html) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^<>]*>/g, ' ').replace(/&#0?39;|&rsquo;|’/g, "'");
-/** True when the page still speaks of poker and, when the game has a day, of that day. */
-export function stillAdvertised(html, day) {
+const PLAIN = /^(?:the|a|an|at|of|and|bar|grill|pub|club|sports|restaurant|lounge|tavern|league|free|poker|network|post|lodge|american|center|senior)$/i;
+/** True when the page still speaks of poker and of this game's own place and day. */
+export function stillAdvertised(html, name) {
   const words = visible(html);
-  return /\b(?:poker|hold[\s'-]{0,2}em|omaha)\b/i.test(words)
+  const day = dayIn(name);
+  // A league page lists many bars. One that left must not stay because another plays that day.
+  const place = / At (.+?)(?: Poker)?(?:, |$)/.exec(name)?.[1] || '';
+  const mark = place.split(/[^A-Za-z0-9']+/).find((word) => word.length > 2 && !PLAIN.test(word));
+  return (!mark || letters(words).includes(letters(mark))) && /\b(?:poker|hold[\s'-]{0,2}em|omaha)\b/i.test(words)
     && (!day || RegExp(`\\b(?:${day}s?|${day.slice(0, 3)}s?)\\b`, 'i').test(words));
 }
 
 const RECHECK_AFTER = 14 * 86400000;
-const PER_RUN = 12;
+// A month of daily runs reads far more pages than are listed, inside the job's own time.
+const PER_RUN = 40;
+const TIME = 80000;
 /**
  * Opens the pages read longest ago and keeps the games they still advertise. A page
  * that refuses us, moved or dropped the game keeps its listing only until its own end
  * date, when staff see it under Expired. Nothing is published, changed or removed here.
  */
-export async function recheckFoundGames(db, { now = Date.now(), read = readSource } = {}) {
+export async function recheckFoundGames(db, { now = Date.now(), read = readSource, clockNow = Date.now } = {}) {
   const counts = { kept: 0, unconfirmed: 0 };
   const { data, error } = await db.from('pnm_game_sources').select('id,url,format,city,state,country,timezone,enabled,last_run')
     .eq('enabled', true).eq('read_by', 'person').lt('last_run', new Date(now - RECHECK_AFTER).toISOString())
@@ -156,13 +165,16 @@ export async function recheckFoundGames(db, { now = Date.now(), read = readSourc
   if (error || !Array.isArray(data)) throw Error('Discovery Registry Unavailable');
   const run = new Map();
   const stamp = new Date(now).toISOString();
+  const stop = clockNow() + TIME;
   for (const source of data) {
+    // The rest keep their place at the head of tomorrow's line.
+    if (clockNow() > stop) break;
     // A social page answers a robot with a sign-in screen, which proves nothing.
     const html = SHARED_PAGES.test(new URL(source.url).hostname) ? null : await read(source, run).catch(() => null);
     const { data: games, error: failed } = await db.from('pnm_game_imports').select('id,name').eq('source_id', source.id)
       .in('status', ['published', 'review']).gt('expires_at', stamp).limit(200);
     if (failed) throw failed;
-    const alive = html ? games.filter((game) => stillAdvertised(html, dayIn(game.name))) : [];
+    const alive = html ? games.filter((game) => stillAdvertised(html, game.name)) : [];
     for (const game of alive) {
       const { error: refused } = await db.from('pnm_game_imports').update({ last_seen_at: stamp, expires_at: new Date(now + LIFE).toISOString() })
         .eq('id', game.id).in('status', ['published', 'review']);

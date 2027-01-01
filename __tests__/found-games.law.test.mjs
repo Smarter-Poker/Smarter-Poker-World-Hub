@@ -24,6 +24,9 @@ test('a found bar game becomes one plain listing with its organizer kept beside 
   assert.equal(listing.name, "Free Poker Network At Demma's Bar & Grill, Friday 7:00 PM");
   assert.deepEqual([listing.frequency, listing.stakes, listing.state], ['weekly', 'Free', 'IL']);
   assert.equal(source.url, 'https://league.example/venues/demmas', 'no query travels into the registry');
+  const page = (url) => foundGame(bar({ url }), ACTOR, NOW).source.url;
+  assert.equal(page('https://league.example/venue.php?venueId=875'), 'https://league.example/venue.php?venueId=875', 'a league page number stays');
+  for (const query of ['?token=abc', '?venueId=875&key=x', '?id=abcdefghijkl', '?email=a']) assert.equal(page('https://league.example/v' + query), 'https://league.example/v', query);
   assert.equal(source.read_by, 'person');
   assert.deepEqual([contact.phone, contact.email, contact.checked_on], ['+17085550142', 'info@league.example', '2027-01-01']);
   assert.equal(foundGame(bar({ cost: null, phone: '', email: '' }), ACTOR, new Date('2027-05-01')).listing.fingerprint, listing.fingerprint, 'the same night is the same game later');
@@ -97,19 +100,27 @@ test('the collector never touches a page a person read, because it would expire 
 test('a page is read again after two weeks: what it still advertises stays, the rest ends on its own date', async () => {
   const old = '2026-12-10T00:00:00.000Z', end = '2027-01-10T00:00:00.000Z';
   const source = (id, url) => ({ id, url, enabled: true, read_by: 'person', failed: false, last_run: old });
-  const game = (id, source_id, day) => ({ id, source_id, name: 'League At Pub, ' + day + ' 7:00 PM', status: 'published', expires_at: end, last_seen_at: old });
+  const game = (id, source_id, day) => ({ id, source_id, name: 'League At Anchor Pub, ' + day + ' 7:00 PM', status: 'published', expires_at: end, last_seen_at: old });
   const db = memory({ pnm_game_sources: [source('a', 'https://league.example/a'), source('b', 'https://league.example/b'), source('c', 'https://www.facebook.com/pub'),
     { ...source('d', 'https://league.example/d'), last_run: '2026-12-31T00:00:00.000Z' }],
   pnm_game_imports: [game('a1', 'a', 'Friday'), game('a2', 'a', '2nd And 4th Monday'), game('b1', 'b', 'Friday'), game('c1', 'c', 'Friday')] });
   const opened = [];
-  const counts = await recheckFoundGames(db, { now: NOW.getTime(), read: async ({ url }) => { opened.push(url); if (url.endsWith('/b')) throw Error('refused'); return '<h1>Poker</h1><p>Every Friday 7 PM</p><script>Monday</script>'; } });
+  const counts = await recheckFoundGames(db, { now: NOW.getTime(), read: async ({ url }) => { opened.push(url); if (url.endsWith('/b')) throw Error('refused'); return '<h1>Poker At The Anchor Pub</h1><p>Every Friday 7 PM</p><script>Monday</script>'; } });
   assert.deepEqual(counts, { kept: 1, unconfirmed: 3 });
   assert.deepEqual(opened, ['https://league.example/a', 'https://league.example/b'], 'a social page proves nothing to a robot, and a recent read waits');
   const byId = Object.fromEntries(db.tables.pnm_game_imports.map((row) => [row.id, row]));
   assert.equal(byId.a1.expires_at, '2027-01-31T12:00:00.000Z');
   for (const id of ['a2', 'b1', 'c1']) { assert.equal(byId[id].expires_at, end); assert.equal(byId[id].status, 'published'); }
   assert.deepEqual(db.tables.pnm_game_sources.map((row) => row.failed), [false, true, true, false]);
-  assert.equal(stillAdvertised('<p>Trivia every Friday</p>', 'Friday'), false);
+  assert.equal(stillAdvertised('<p>Trivia every Friday at Anchor Pub</p>', 'League At Anchor Pub, Friday 7:00 PM'), false);
+  const calendar = '<p>Poker</p><p>Friday: Boulevard Mondays, The Harbor</p>';
+  assert.equal(stillAdvertised(calendar, 'Tour At Boulevard Bar & Grill, Friday 7:00 PM'), true);
+  assert.equal(stillAdvertised(calendar, 'Tour At Derailed, Friday 7:00 PM'), false, 'a bar that left the league page is not kept by the bars that stayed');
+  // Time runs out after the first page: the second is not marked as read.
+  const two = memory({ pnm_game_sources: [source('a', 'https://league.example/a'), source('b', 'https://league.example/b')], pnm_game_imports: [] });
+  let clock = 0;
+  await recheckFoundGames(two, { now: NOW.getTime(), clockNow: () => clock, read: async () => { clock += 90000; return ''; } });
+  assert.deepEqual(two.tables.pnm_game_sources.map((row) => row.last_run === old), [false, true]);
 });
 
 test('players see the published phone and page, never the email', async () => {
