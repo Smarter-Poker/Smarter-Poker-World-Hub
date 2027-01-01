@@ -92,7 +92,7 @@ const EMPTY_FEED = 'Feed Returned No Eligible Games. Current Listings Were Kept.
 const reasons = {
   'Disabled': 'This Source Is Paused.',
   'Host Sent': 'The Host Sent Us This Game. There Is No Page To Collect.',
-  'Read By A Person': 'A Person Read This Page. It Is Checked Again By Itself Every Two Weeks.',
+  'Read By A Person': 'A Person Read This Page. It Is Checked Again By Itself About Once A Week.',
   'Check Feed Format': 'More Than 200 Games Returned. Check The Feed Address And Format.',
   'Unreadable Event Feed': 'The Feed Is Not Readable JSON. Check The Format.',
   'Invalid Event Feed': 'The Feed Has No Event List. Check The Address And Format.',
