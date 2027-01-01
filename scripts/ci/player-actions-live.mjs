@@ -42,6 +42,17 @@ export async function clearBetween(admin, a, b) {
   ok(await admin.from('user_reports').delete().eq('reporter_id', a).eq('reported_user_id', b), 'user_reports');
 }
 
+/** The test player's own saved nights and answers, left behind when a run was cut off. */
+export async function clearNights(admin, player) {
+  assert.ok(player);
+  for (const table of ['pnm_game_votes', 'pnm_game_saves']) ok(await admin.from(table).delete().eq('user_id', player), table);
+}
+/** Runs started by hand spend this player's own photos for the day, and the next one would call a working page broken. */
+export async function clearPhotoCount(admin, player) {
+  assert.ok(player);
+  ok(await admin.from('rate_limit_buckets').delete().eq('bucket_key', `pnm-venue-photo:${player}`), 'rate_limit_buckets');
+}
+
 // One grey dot, a whole PNG.
 const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const PHOTO_ROOM = 2893;
@@ -192,8 +203,9 @@ export function playerActions({ first, second, fetchImpl = fetch }) {
       } finally { await ask(`${api}=${event.id}`, { method: 'DELETE' }); }
       assert.ok(!(await ask(api)).reminders.includes(event.id), 'the reminder is still there');
     }],
-    // A public poker night: save it, read it back, say it still runs, and take both back. The
-    // night asked about is the one seen most recently, so the answer tells nobody anything new.
+    // A public poker night: save it, read it back, say it has closed, and take both back. "Still Running"
+    // would keep a real listing alive for good, and one Closed hides nothing, so the night asked
+    // about is one nobody has answered on.
     ['Save A Poker Night, Confirm It And Take Both Back', async () => {
       const api = '/api/public/home-games/imported';
       const ask = async (path, body) => {
@@ -203,14 +215,14 @@ export function playerActions({ first, second, fetchImpl = fetch }) {
         return said;
       };
       const { listings = [] } = await ask('?bars=1&limit=50');
-      const night = listings.filter((row) => row.contact?.kind !== 'home_group' && row.nights?.length).sort((a, b) => b.last_seen_at.localeCompare(a.last_seen_at))[0];
+      const night = listings.filter((row) => row.contact?.kind !== 'home_group' && row.nights?.length && !row.votes)[0];
       assert.ok(night, 'no public poker night is listed');
       const ids = night.nights.map((one) => one.id);
       const saved = async () => (await ask('?saved=1')).listings.some((row) => row.nights.some((one) => ids.includes(one.id)));
       try {
         await ask('', { action: 'save', ids });
         assert.ok(await saved(), 'the poker night was not kept');
-        assert.ok((await ask('', { action: 'vote', id: night.id, vote: 'running' })).votes.running >= 1, 'the answer was not counted');
+        assert.equal((await ask('', { action: 'vote', id: night.id, vote: 'closed' })).votes.closed, 1, 'the answer was not counted');
       } finally {
         await ask('', { action: 'vote', id: night.id, vote: 'none' });
         await ask('', { action: 'unsave', ids });
@@ -264,10 +276,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const first = await player((client) => mintVipMenuQaSession({ admin, anon: client }));
   const second = await player((client) => mintHomeGamesQaSession({ admin, anon: client, role: 'player' }));
   await clearBetween(admin, first.id, second.id);
+  await clearNights(admin, first.id);
   await removePlayerPhotos(admin, first.id);
+  await clearPhotoCount(admin, first.id);
   let report;
   try { report = await runSteps([...playerActions({ first, second }), ...invoiceChecks({ admin, outsider: first })]); } finally {
     await clearBetween(admin, first.id, second.id);
+    await clearNights(admin, first.id);
     await removePlayerPhotos(admin, first.id);
     for (const { db } of [first, second]) await db.auth.signOut({ scope: 'local' }).catch(() => {});
   }

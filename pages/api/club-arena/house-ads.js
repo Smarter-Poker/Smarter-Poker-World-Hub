@@ -24,7 +24,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  * every save. This route therefore sits with the other Club Arena endpoints
  * and does its own authorization, which is stricter than club admin:
  *
- *   PLATFORM ADMIN ONLY — profiles.role IN ('admin','super_admin').
+ *   PLATFORM ADMIN ONLY — PLATFORM_ADMIN_ROLES, the roles fn_is_platform_admin() accepts.
  *
  * That is deliberate and worth stating plainly: house ads run in EVERY club's
  * lobby. A club owner may write their own announcements (that is what
@@ -40,6 +40,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { PLATFORM_ADMIN_ROLES } from '../../../src/lib/adminSecondFactor';
 
 let _supabase = null;
 function getSupabase() {
@@ -60,6 +61,7 @@ const CATEGORIES = new Set([
 ]);
 const SLOTS = new Set([
     'lobby_strip', 'session_summary', 'empty_state', 'hub_promotions', 'table_between_hands',
+    'lobby_feature',
 ]);
 const AUDIENCES = new Set(['all', 'non_vip', 'vip', 'new_player', 'returning']);
 
@@ -195,7 +197,7 @@ export default async function handler(req, res) {
             console.warn('[house-ads] role read failed:', roleErr.message);
             return res.status(500).json({ success: false, error: 'Could not verify your access' });
         }
-        if (!['admin', 'super_admin'].includes(profile?.role)) {
+        if (!PLATFORM_ADMIN_ROLES.includes(profile?.role)) {
             return res.status(403).json({
                 success: false,
                 error: 'House ads are managed by smarter.poker staff only',
@@ -224,7 +226,7 @@ export default async function handler(req, res) {
                        the composer loads an advert into its form from this
                        read, and a column the read omits comes back as an
                        empty field that "Save" then writes as NULL. */
-                    'id, ad_key, category, headline, body, glyph, target_url, cta_label, image_url, poster_url, experiment_key, is_active, starts_at, ends_at, weight, created_at',
+                    'id, ad_key, category, headline, body, glyph, target_url, cta_label, image_url, poster_url, experiment_key, is_active, starts_at, ends_at, weight, created_at, approved_at',
                     { count: 'exact' }
                 )
                 .order('weight', { ascending: false })
@@ -900,6 +902,26 @@ export default async function handler(req, res) {
             const b = req.body || {};
             const id = clean(b.id, 64);
             if (!id) return res.status(400).json({ success: false, error: 'Which ad?' });
+
+            /* The lobby's rotating ad shows an ad only once it is approved. Its
+               own request, so a save can never approve what it just changed:
+               the database clears the approval when the picture, words or link
+               change (Club Arena migration 20270101190234). */
+            if (b.approve === true) {
+                const { data: approved, error: approveErr } = await getSupabase()
+                    .from('ad_catalog')
+                    .update({ approved_at: new Date().toISOString(), approved_by: user.id })
+                    .eq('id', id)
+                    .select('id');
+                if (approveErr) {
+                    console.warn('[house-ads] approve failed:', approveErr.message);
+                    return res.status(500).json({ success: false, error: 'Could not approve that ad' });
+                }
+                if (!approved || approved.length === 0) {
+                    return res.status(404).json({ success: false, error: 'That ad no longer exists' });
+                }
+                return res.status(200).json({ success: true });
+            }
 
             const patch = { updated_at: new Date().toISOString() };
             if (b.headline !== undefined) patch.headline = stripEmoji(clean(b.headline, 120));

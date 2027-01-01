@@ -18,7 +18,7 @@ import { homeListingHidden } from '../../../../src/lib/home-games/publicVenuePro
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable, publicLocationFilter } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
+import { homeGameTownListed, publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable, publicLocationFilter } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
 import { gamesAhead } from '../../../../src/lib/home-games/playerSchedule.mjs';
 import { publicProfileSettings, publicRatingSummary } from '../../../../src/lib/home-games/publicProfile.mjs';
 import { withHostReliability } from '../../../../src/lib/home-games/hostReliability.mjs';
@@ -112,6 +112,17 @@ export default async function handler(req, res) {
       try { await supabase.rpc('hg_count_listing_view', { p_group: group.id }); } catch { /* the count is best effort */ }
     }
 
+    // A private or unlisted room is not in its town's directory, so the town may have no page at all
+    // (the-midway-club linked to a 404 until 2027-01-01). The page links there only on a yes.
+    let cityListed = false;
+    if (req.query.preview !== '1') {
+      try {
+        cityListed = await homeGameTownListed(supabase, page.location_state || group.state, page.location_city || group.city);
+      } catch (error) {
+        console.warn('[public/home-games/[slug]] town directory unread:', error?.message || error);
+      }
+    }
+
     // 3b. Private / unlisted pages get a REDUCED payload.
     //     A private group's invite_code IS the credential that gates entry,
     //     and contact_phone / settings / per-event approximate coordinates
@@ -134,6 +145,7 @@ export default async function handler(req, res) {
             city: page.location_city || group.city,
             state: page.location_state || group.state,
             country: page.location_country || 'US',
+            city_listed: cityListed,
             follower_count: page.follower_count || 0,
             post_count: 0,
             view_count: page.view_count || 0,
@@ -285,6 +297,7 @@ export default async function handler(req, res) {
           city: page.location_city || group.city,
           state: page.location_state || group.state,
           country: page.location_country || 'US',
+          city_listed: cityListed,
           follower_count: page.follower_count || 0,
           post_count: page.post_count || 0,
           view_count: page.view_count || 0,

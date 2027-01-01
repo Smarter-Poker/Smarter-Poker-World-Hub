@@ -102,7 +102,7 @@ import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../
 import { getClockedOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import { feedOnlyRows, roomScheduleGroups } from '../../../src/lib/poker-near-me/roomSchedule.mjs';
 import { tournamentPagePath } from '../../../src/lib/poker-near-me/tournamentPage.mjs';
-import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
+import { lastCheckedCopy, formatLastChecked, newestTimestamp, scheduleIsCurrent } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { operatorCalendar } from '../../../src/lib/poker-near-me/operatorCalendar.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import {
@@ -191,6 +191,7 @@ const VenueReviews = dynamic(
 
 // Report A Problem and Player Notes load on demand: the sheet only when a
 // player opens it, the notes after hydration. Neither is in the first load.
+const RoomWeek = dynamic(() => import('../../../src/components/poker-near-me/RoomWeek'), { ssr: false });
 const WasThisRight = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight'), { ssr: false });
 const RoomConfirmed = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight').then((m) => m.RoomConfirmed), { ssr: false });
 const VenueReportProblem = dynamic(
@@ -2977,8 +2978,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             />
 
 
-            <PokerNearMeRecentRail currentHref={'/hub/venues/' + encodeURIComponent(String(id))} />
-
             {locationConflict && (
               <section className="venue-location-integrity" role="status" aria-label="Venue Location Under Review">
                 <span className="venue-location-integrity__signal" aria-hidden="true" />
@@ -3358,86 +3357,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </Link>
             </div>
 
-            {/* ============================================ */}
-            {/* MAP & DIRECTIONS SECTION                     */}
-            {/* ============================================ */}
-            {Boolean(toLeafletLatLng(venue.latitude, venue.longitude)) && !locationConflict && (
-              <section className="map-section">
-                <h2 className="section-title" ref={mapMark}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                  Location
-                </h2>
-                <MapSurfaceFrame
-                  eyebrow="Venue Coordinates"
-                  title={venue.name + ' location'}
-                  detail={buildVenueAddress(venue) || 'Select full screen for detailed map navigation'}
-                  onLayoutChange={handleVenueMapLayoutChange}
-                >
-                  <div className="venue-map-wrapper pnm-map-stage">
-                    {(tileStatus === 'degraded' || tileStatus === 'unavailable') && (
-                      <PokerNearMePanelShell as="aside" className="pnm-map-tile-warning" bodyClassName="pnm-map-status__copy" data-map-tile-warning="true" data-map-tile-status={tileStatus} role="status">
-                        <p>Map Background Unavailable Or Incomplete. Venue Marker And Directions Remain Available.</p>
-                        <button type="button" className="pnm-map-status__action" data-map-tile-retry="true" onClick={() => mapSessionRef.current?.retryTiles()}>Retry Map Background</button>
-                        <a className="pnm-map-status__action" data-map-tile-list="true" href="/hub/poker-near-me/venues">Browse Venue List</a>
-                      </PokerNearMePanelShell>
-                    )}
-                    <div
-                      ref={mapContainerRef}
-                      className="venue-map-container pnm-leaflet-map"
-                      role="region"
-                      aria-label={venue.name + ' interactive location map'}
-                      aria-busy={!mapReady && !mapError}
-                      tabIndex={0}
-                      data-map-foundation="shared-v3"
-                      data-map-ready={mapReady ? 'true' : 'false'}
-                    />
-                    {mapError && (
-                      <div className="pnm-map-error-state" role="alert">
-                        <p>{mapError}</p>
-                        <button
-                          type="button"
-                          onClick={function () {
-                            resetPokerMapRuntime();
-                            setMapLoadAttempt(function (value) { return value + 1; });
-                          }}
-                        >Retry Map</button>
-                      </div>
-                    )}
-                  </div>
-                </MapSurfaceFrame>
-                <div className="map-actions">
-                  <button
-                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('directions'); }}
-                    className="directions-btn"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <polygon points="3 11 22 2 13 21 11 13 3 11" />
-                    </svg>
-                    Get Directions
-                  </button>
-                  <button
-                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
-                    className="viewmap-btn"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z" />
-                      <line x1="8" y1="2" x2="8" y2="18" />
-                      <line x1="16" y1="6" x2="16" y2="22" />
-                    </svg>
-                    View On Map
-                  </button>
-                  {venue.address && (
-                    <span className="map-address-text">
-                      {buildVenueAddress(venue)}
-                    </span>
-                  )}
-                </div>
-              </section>
-            )}
-
             {/* A closed room is not a dead end. */}
             {ROOM_IS_SHUT.test(venue.hours || '') && (
               <section className="pnm-closed-room" data-testid="closed-room">
@@ -3581,6 +3500,86 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 <div className="bravo-loading-pulse" />
                 <span>Checking For Live Games...</span>
               </div>
+            )}
+
+            {/* ============================================ */}
+            {/* MAP & DIRECTIONS SECTION                     */}
+            {/* ============================================ */}
+            {Boolean(toLeafletLatLng(venue.latitude, venue.longitude)) && !locationConflict && (
+              <section className="map-section">
+                <h2 className="section-title" ref={mapMark}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  Location
+                </h2>
+                <MapSurfaceFrame
+                  eyebrow="Venue Coordinates"
+                  title={venue.name + ' location'}
+                  detail={buildVenueAddress(venue) || 'Select full screen for detailed map navigation'}
+                  onLayoutChange={handleVenueMapLayoutChange}
+                >
+                  <div className="venue-map-wrapper pnm-map-stage">
+                    {(tileStatus === 'degraded' || tileStatus === 'unavailable') && (
+                      <PokerNearMePanelShell as="aside" className="pnm-map-tile-warning" bodyClassName="pnm-map-status__copy" data-map-tile-warning="true" data-map-tile-status={tileStatus} role="status">
+                        <p>Map Background Unavailable Or Incomplete. Venue Marker And Directions Remain Available.</p>
+                        <button type="button" className="pnm-map-status__action" data-map-tile-retry="true" onClick={() => mapSessionRef.current?.retryTiles()}>Retry Map Background</button>
+                        <a className="pnm-map-status__action" data-map-tile-list="true" href="/hub/poker-near-me/venues">Browse Venue List</a>
+                      </PokerNearMePanelShell>
+                    )}
+                    <div
+                      ref={mapContainerRef}
+                      className="venue-map-container pnm-leaflet-map"
+                      role="region"
+                      aria-label={venue.name + ' interactive location map'}
+                      aria-busy={!mapReady && !mapError}
+                      tabIndex={0}
+                      data-map-foundation="shared-v3"
+                      data-map-ready={mapReady ? 'true' : 'false'}
+                    />
+                    {mapError && (
+                      <div className="pnm-map-error-state" role="alert">
+                        <p>{mapError}</p>
+                        <button
+                          type="button"
+                          onClick={function () {
+                            resetPokerMapRuntime();
+                            setMapLoadAttempt(function (value) { return value + 1; });
+                          }}
+                        >Retry Map</button>
+                      </div>
+                    )}
+                  </div>
+                </MapSurfaceFrame>
+                <div className="map-actions">
+                  <button
+                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('directions'); }}
+                    className="directions-btn"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="3 11 22 2 13 21 11 13 3 11" />
+                    </svg>
+                    Get Directions
+                  </button>
+                  <button
+                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
+                    className="viewmap-btn"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z" />
+                      <line x1="8" y1="2" x2="8" y2="18" />
+                      <line x1="16" y1="6" x2="16" y2="22" />
+                    </svg>
+                    View On Map
+                  </button>
+                  {venue.address && (
+                    <span className="map-address-text">
+                      {buildVenueAddress(venue)}
+                    </span>
+                  )}
+                </div>
+              </section>
             )}
 
             {/* Contact & Info Section */}
@@ -3934,7 +3933,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* CASH GAME SCHEDULE SECTION                  */}
             {/* ============================================ */}
-            {(gameSchedule || canEditVenueGames || scheduleReadError) && (
+            {(scheduleIsCurrent(gameSchedule) || canEditVenueGames || scheduleReadError) && (
               <section className="cash-game-schedule-section">
                 <div className="section-header-row">
                   <h2 className="section-title">
@@ -3964,7 +3963,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 {scheduleReadError && <div role="alert"><p>Schedule Refresh Unavailable: {scheduleReadError}</p><button className="section-action-btn" onClick={fetchGameSchedule} disabled={scheduleLoading}>Retry Schedule</button></div>}
 
                 {/* Schedule Display (Read-Only) */}
-                {gameSchedule && (
+                {gameSchedule && (canEditVenueGames || scheduleIsCurrent(gameSchedule)) && (
                   <div className="game-schedule-grid">
                     {SCHEDULE_DAYS.map(function (day) {
                       var entries = gameSchedule[day] || [];
@@ -5297,6 +5296,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               </section>
             )}
+            {/* This room comes first; where the player has been sits with the other rooms. */}
+            <PokerNearMeRecentRail currentHref={'/hub/venues/' + encodeURIComponent(String(id))} />
 
             {/* ============================================ */}
             {/* CLAIM THIS PAGE SECTION                      */}
@@ -5311,6 +5312,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     Your Page Was Opened {pageViews.toLocaleString('en-US')} Times In The Last 30 Days.
                   </p>
                 )}
+                {venueContributionAccess?.permissions?.can_view_analytics === true && <RoomWeek venueId={venue.id} />}
                 <VenueContributions key={id} venue={venue} onAccessChange={function (access) {
                   setVenueContributionAccess(access);
                   setClaimStatus(access?.claim?.status || null);

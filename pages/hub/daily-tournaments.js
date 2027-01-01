@@ -1836,12 +1836,10 @@ export default function DailyTournaments() {
                             </div>
                         ) : (
                             <>
-                                <div style={{ marginBottom: 16 }}>
-                                    <NextStartingEventBanner
-                                        tournaments={sortedTournaments}
-                                        title={`Next Starting ${selectedDay} Tournament`}
-                                    />
-                                </div>
+                                {sortedTournaments.length > 1 && <NextStartingEventBanner
+                                    tournaments={sortedTournaments}
+                                    title={`Next Starting ${selectedDay} Tournament`}
+                                />}
                                 <div className="tournament-list">
                                     {(() => {
                                         const highlightedId = router?.query?.event ? String(router.query.event) : '';

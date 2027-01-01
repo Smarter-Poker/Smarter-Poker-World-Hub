@@ -1,0 +1,48 @@
+/**
+ * Diamonds for a table report, and only when a second player says the same (agreed plan,
+ * owner order 2027-01-01). Nothing is paid for a report nobody confirmed.
+ *
+ * The same room and game, two different accounts at least a day old, within an hour of each
+ * other, and a table count no more than one apart. Each is paid at most once per room per
+ * Chicago day; the amount, two a day, the daily cap and the budget are award_diamonds_v2's.
+ */
+export const REPORT_ACTION = 'table_report_confirmed';
+export const AGREE_WITHIN_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const named = (report) => `${report.stakes || ''} ${report.game_type || ''}`.toLowerCase().replace(/\$/g, '').replace(/\s+/g, ' ').trim();
+
+/** The newest report by somebody else that agrees with this one, or null. */
+export function agreeingReport(mine, others) {
+  const at = Date.parse(mine?.created_at);
+  return (others || []).filter((other) => other.user_id && other.user_id !== mine.user_id && named(other) === named(mine)
+    && mine.table_count > 0 && other.table_count > 0 && Math.abs(other.table_count - mine.table_count) <= 1
+    && Math.abs(at - Date.parse(other.created_at)) <= AGREE_WITHIN_MS)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] || null;
+}
+
+const chicagoDay = (at) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+
+/** Pays both players. Returns what this player was paid, 0 when nobody has agreed yet. Never throws: a report stands without it. */
+export async function rewardAgreement({ supabase, award, mine, now = new Date() }) {
+  try {
+    const { data, error } = await supabase.from('live_games').select('user_id, stakes, game_type, table_count, created_at')
+      .eq('venue_id', mine.venue_id).neq('user_id', mine.user_id)
+      .gte('created_at', new Date(now.getTime() - AGREE_WITHIN_MS).toISOString()).order('created_at', { ascending: false }).limit(50);
+    const other = error ? null : agreeingReport(mine, data);
+    if (!other) return 0;
+    const players = [mine.user_id, other.user_id];
+    // in-list: bounded to the two players who agree
+    const { data: profiles, error: profileError } = await supabase.from('profiles').select('id, created_at').in('id', players);
+    const settled = new Set((profileError ? [] : profiles || []).filter((profile) => now - Date.parse(profile.created_at) >= DAY_MS).map((profile) => profile.id));
+    // A day-old second account cannot confirm a first one.
+    if (!players.every((id) => settled.has(id))) return 0;
+    let paid = 0;
+    for (const id of players) {
+      const answer = await award(supabase, { p_user_id: id, p_action_key: REPORT_ACTION,
+        p_reference_id: `${REPORT_ACTION}_${mine.venue_id}_${chicagoDay(now)}_${id}`, p_target_id: String(mine.venue_id),
+        p_metadata: { venue_id: mine.venue_id, game: named(mine) } });
+      if (id === mine.user_id && answer.ok && answer.data?.success === true) paid = Number(answer.data.awarded) || 0;
+    }
+    return paid;
+  } catch { return 0; }
+}

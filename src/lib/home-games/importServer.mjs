@@ -4,7 +4,7 @@ import { stateCode } from './adFacts.mjs';
 import { collectHomeGames } from './collector.mjs';
 import { checkedSource, DISALLOWED } from './collectorSource.mjs';
 import { listingTextProblem } from './listingText.mjs';
-import { nextNight, nightLabel, organizerLogo, whosePhone } from './foundGames.mjs';
+import { nextNight, nightLabel, organizerLogo, whosePhone, zoneOf } from './foundGames.mjs';
 import { cityTitleToSlug } from './locationUtils.js';
 import { knownTowns, leagueSlug, milesToPoint, milesToTown, statesWithin } from './geoDirectoryServer.mjs';
 import { tournamentStartDate } from '../poker-near-me/eventSchema.mjs';
@@ -92,7 +92,7 @@ const EMPTY_FEED = 'Feed Returned No Eligible Games. Current Listings Were Kept.
 const reasons = {
   'Disabled': 'This Source Is Paused.',
   'Host Sent': 'The Host Sent Us This Game. There Is No Page To Collect.',
-  'Read By A Person': 'A Person Read This Page. It Is Checked Again By Itself Every Two Weeks.',
+  'Read By A Person': 'A Person Read This Page. It Is Checked Again By Itself About Once A Week.',
   'Check Feed Format': 'More Than 200 Games Returned. Check The Feed Address And Format.',
   'Unreadable Event Feed': 'The Feed Is Not Readable JSON. Check The Format.',
   'Invalid Event Feed': 'The Feed Has No Event List. Check The Address And Format.',
@@ -268,7 +268,7 @@ export async function publicImports(db, filters, now = new Date()) {
   const read = (first, last, place = { city, state }) => {
     let q = db
       .from('pnm_game_imports')
-      .select(`${fields},pnm_game_sources!inner(enabled,timezone),pnm_game_votes(vote,voted_at),pnm_game_contacts${reachable ? '!inner' : ''}(organizer,kind,phone,email,contact_url,address,lat,lng,logo_hidden,other_phone)`, { count: 'exact' })
+      .select(`${fields},pnm_game_sources!inner(enabled,state,timezone),pnm_game_votes(vote,voted_at),pnm_game_contacts${reachable ? '!inner' : ''}(organizer,kind,phone,email,contact_url,address,lat,lng,logo_hidden,other_phone)`, { count: 'exact' })
       .eq('status', 'published')
       .eq('pnm_game_sources.enabled', true)
       .gt('expires_at', now.toISOString());
@@ -295,7 +295,7 @@ export async function publicImports(db, filters, now = new Date()) {
     }
     return rows;
   };
-  const dated = (row) => ({ ...row, night: nextNight({ ...row, timezone: [row.pnm_game_sources].flat()[0]?.timezone }, now) });
+  const dated = (row) => ({ ...row, night: nextNight({ ...row, timezone: zoneOf(row) }, now) });
   let rows = [];
   let total = null;
   if (from || bars || league) {
@@ -346,7 +346,7 @@ export async function publicImports(db, filters, now = new Date()) {
           ...(row.nights && { title: row.title, when: nightLabel(row.night, row.name, row.frequency),
             nights: row.nights.map((night) => ({ id: night.id, when: nightLabel(night.night, night.name, night.frequency), name: night.name.slice(night.name.lastIndexOf(', ') + 2) })),
             ...(row.night?.sure && row.night.starts !== null && { starts: tournamentStartDate({ date: row.night.date,
-              time: [Math.floor(row.night.starts / 60), row.night.starts % 60].map((part) => String(part).padStart(2, '0')).join(':'), timeZone: [row.pnm_game_sources].flat()[0]?.timezone }) }) }),
+              time: [Math.floor(row.night.starts / 60), row.night.starts % 60].map((part) => String(part).padStart(2, '0')).join(':'), timeZone: zoneOf(row) }) }) }),
           ...((votes.running || votes.closed) && { votes }),
           ...(contact && { contact: { organizer: contact.organizer, kind: contact.kind, phone: contact.phone, url: contact.contact_url, ...(email && { email }), ...(logo !== null && { logo }),
             ...(contact.phone && { whose: whosePhone(contact, row.name) }), ...(contact.phone && contact.other_phone && { unsure: true }),

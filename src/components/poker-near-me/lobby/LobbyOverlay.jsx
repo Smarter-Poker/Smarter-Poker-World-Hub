@@ -100,6 +100,7 @@ export default function LobbyOverlay({
   const cash = prioritizeCash(cashPicks(eligible, searchQuery, now, choices.game), choices.live);
   const matchingRooms = new Set(cash.map(item=>item.room));
   const tonight = React.useMemo(() => playingToday(events, searchQuery, now), [events, searchQuery, now]);
+  const isToday = (listing) => tonight.some(({row}) => row === listing);
   // Today's, soonest to close first, and then the days after it.
   const starts = React.useMemo(() => {
     const today = new Set(tonight.map(({row}) => row));
@@ -192,9 +193,12 @@ export default function LobbyOverlay({
           </a>)}
         {cash.length>2 && <button className={styles.more} type="button" aria-expanded={moreCash} onClick={()=>setMoreCash(!moreCash)}>{moreCash ? 'Show Fewer Cash Games' : 'See More Cash Games'}</button>}
         {(!cash.length || roomsError) && <p role="status">{roomsLoading ? 'Checking Nearby Rooms…' : roomsError ? 'Cash Listings Unavailable' : choices.live ? 'No Confirmed Live Cash Games Within '+radius+' Mi. Turn Off Live Only To Include Listed Games.' : 'No Matching Cash Listings Within '+radius+' Mi'}</p>}
-        <h2>{!tonight.some(({row}) => picks[0]?.row === row) ? 'Next Tournaments' : evening ? 'Playing Tonight' : 'Playing Today'} <a href="/hub/events-calendar">Calendar</a></h2>
-        {picks.slice(0,moreStarts ? 20 : 3).map(({row, date, time, at, actBy = at, closes}) =>
-          <a key={row.id || [row.venue_id,date,time,row.tournament_name].join('-')} className="pnm-pick pnm-game"
+        <h2>{!isToday(picks[0]?.row) ? 'Next Tournaments' : evening ? 'Playing Tonight' : 'Playing Today'} <a href="/hub/events-calendar">Calendar</a></h2>
+        {picks.slice(0,moreStarts ? 20 : 3).map(({row, date, time, at, actBy = at, closes}, i) =>
+          <React.Fragment key={row.id || [row.venue_id,date,time,row.tournament_name].join('-')}>
+          {/* A later day never sits under today's heading. */}
+          {i>0 && !isToday(row) && isToday(picks[i-1].row) && <h2>Coming Up</h2>}
+          <a className="pnm-pick pnm-game"
             href={tournamentPagePath(row.id) && !row.is_home_game ? tournamentPagePath(row.id) : row.venue_id && !row.is_home_game ? '/hub/venues/'+encodeURIComponent(row.venue_slug || row.venue_id) : '/hub/events-calendar'}>
             <PokerIdentityMark src={getVenueLogoUrl(row)} name={row.venue_name} size={44}/>
             <span><strong>{Number(row.buy_in) > 0 && !String(row.tournament_name || '').includes('$'+row.buy_in) ? '$'+row.buy_in+' ' : ''}{row.tournament_name || row.game_type || 'Tournament'}</strong>
@@ -202,7 +206,7 @@ export default function LobbyOverlay({
               {row === best?.entry.row && <small className={styles.best} data-testid="best-nearby">Best {evening ? 'Tonight' : 'Today'} · ${Number(row.guaranteed).toLocaleString('en-US')} Guaranteed</small>}
               {choices.lead>0 && <small className={styles.deadline}>Leave In {Math.floor((actBy-now)/60000)-choices.lead} Min</small>}</span>
             <span className="pnm-facts"><b>{time}</b>{closes ? 'Late Reg To ' + closes : at-now <= 7200000 ? 'In ' + Math.ceil((at-now)/60000) + ' Min' : date}</span>
-          </a>)}
+          </a></React.Fragment>)}
         {picks.length>3 && <button className={styles.more} type="button" aria-expanded={moreStarts} onClick={()=>setMoreStarts(!moreStarts)}>{moreStarts ? 'Show Fewer Starts' : 'See More Starts'}</button>}
         {tonight.length>0 && <a className={styles.more} href={'/hub/daily-tournaments?tonight=1&distance='+radius}>All {tonight.length} You Can Still Enter {evening ? 'Tonight' : 'Today'}</a>}
         {status === 'ready' && <AlertPrompt/>}

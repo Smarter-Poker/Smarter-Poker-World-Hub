@@ -35,6 +35,7 @@ import {
 import {
   OFFER_CATEGORIES,
   clickUrlCarriesUserId,
+  fillPlayerPlaceholder,
   dedupeKey,
   dropUnpaidOffers,
   normalizeOffer,
@@ -829,8 +830,12 @@ export function buildUserOfferHistory({
 export function stampCatalogRowClickUrl(row, { userId, env, issuedUrl }) {
   const provider = String(row?.provider || '').trim().toLowerCase();
   const offerId = cleanRawOfferId(provider, row?.offer_id || row?.id);
-  const rawTracking = String(row?.tracking_url || row?.clickUrl || '').trim();
   if (!provider || !offerId) return '';
+  // The daily sync reads partners as its own player, so a stored link names the sync player. It is
+  // replaced before the adapter looks: an adapter that adds the player beside it built a link naming both.
+  const rawTracking = String(row?.tracking_url || row?.clickUrl || '').trim()
+    .replaceAll(CATALOG_SYNC_USER_ID, userId)
+    .replaceAll(CATALOG_SYNC_USER_ID.replace(/-/g, ''), String(userId || '').replace(/-/g, ''));
 
   // Torox signs the issue second. Rebuild the exact URL for this player
   // and campaign at that second, then the route compares the entire URL.
@@ -872,13 +877,7 @@ export function stampCatalogRowClickUrl(row, { userId, env, issuedUrl }) {
 
   if (!rawTracking) return '';
   if (provider === 'torox') return '';
-  const compactSync = CATALOG_SYNC_USER_ID.replace(/-/g, '');
-  const compactUser = String(userId || '').replace(/-/g, '');
-  const replaced = rawTracking
-    .replaceAll(CATALOG_SYNC_USER_ID, userId)
-    .replaceAll(compactSync, compactUser)
-    .replace(/\[USER_ID\]/gi, userId)
-    .replace(/\{USER_ID\}/gi, userId);
+  const replaced = fillPlayerPlaceholder(rawTracking, userId);
   return clickUrlCarriesUserId(replaced, userId) ? replaced : '';
 }
 

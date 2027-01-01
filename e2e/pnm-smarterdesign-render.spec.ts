@@ -603,3 +603,126 @@ test('with text enlarged to 150% on a phone no word is broken or cut off', async
   });
   expect(found).toEqual({ broken: [], cut: [], wide: false });
 });
+
+test('an outside link opens its own page, never the viewer with a refusal in it', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.route('https://room.example/**', (route) => route.fulfill({ contentType: 'text/html', body: 'The Room' }));
+  const proxied: string[] = [];
+  page.on('request', (request) => { if (request.url().includes('/api/proxy')) proxied.push(request.url()); });
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  await expect(page.locator('[data-venue-live-games]')).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => {
+    const link = Object.assign(document.createElement('a'), { href: 'https://room.example/poker', textContent: 'Venue Website', id: 'outside-link' });
+    link.style.cssText = 'position:fixed;top:300px;left:20px;z-index:2147483647;background:#fff';
+    document.body.append(link);
+  });
+  const opened = context.waitForEvent('page');
+  await page.locator('#outside-link').click();
+  expect((await opened).url()).toBe('https://room.example/poker');
+  expect(page.url()).toContain('/hub/venues/');
+  expect(proxied).toEqual([]);
+});
+
+test('the events page on a phone has one filter box, and no button against the edge', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/events-calendar', { waitUntil: 'load' });
+  const summary = page.locator('.ec-map-filter-disclosure > summary');
+  await expect(summary).toBeVisible({ timeout: 30_000 });
+  await summary.click();
+  const found = await page.evaluate(() => {
+    const box = document.querySelector('.ec-map-filter-disclosure')!;
+    const painted = (el: Element) => { const s = getComputedStyle(el); return s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none' || parseFloat(s.borderTopWidth) > 0; };
+    return {
+      boxes: [...box.children].filter(painted).map((el) => el.className || el.tagName),
+      edge: [...document.querySelectorAll('.ec-map-view-controls ~ button')].filter((el) => el.getBoundingClientRect().left < 8).map((el) => el.textContent),
+    };
+  });
+  expect(found).toEqual({ boxes: [], edge: [] });
+});
+
+test('the daily list shows a lone tournament once, and no day of the week alone', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const only = { ...TOURNAMENTS[0], start_time: '23:59' };
+  await page.route('**/api/poker/daily-tournaments?*', (route) => route.fulfill({ json: { success: true, meta: { degraded: false }, day: only.day_of_week, tournaments: [only], data: [only] } }));
+  await page.goto('/hub/poker-near-me/daily-tournaments', { waitUntil: 'load' });
+  const days = page.locator('.day-selector .day-btn');
+  await expect(days.first()).toBeVisible({ timeout: 30_000 });
+  expect(await days.evaluateAll((all) => {
+    const boxes = all.map((day) => day.getBoundingClientRect());
+    return {
+      firstRow: boxes.filter((box) => Math.round(box.top) === Math.round(boxes[0].top)).length,
+      full: Math.abs(boxes[3].right - boxes[6].right) < 2,
+      small: boxes.filter((box) => box.width < 44 || box.height < 44).length,
+    };
+  })).toEqual({ firstRow: 4, full: true, small: 0 });
+  await page.goto('/hub/daily-tournaments', { waitUntil: 'load' });
+  await expect(page.locator('.tournament-card').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.tournament-card')).toHaveCount(1);
+  await expect(page.getByTestId('pnm-next-starting-banner')).toHaveCount(0);
+});
+
+test('reporting a live game is a named button in the page, not an icon over other buttons', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, true);
+  await page.goto('/hub/poker-near-me/live-games', { waitUntil: 'load' });
+  const report = page.getByRole('button', { name: 'Report A Live Game', exact: true });
+  await expect(report).toHaveCount(1, { timeout: 30_000 });
+  expect(await report.evaluate((el) => getComputedStyle(el).position)).not.toBe('fixed');
+  await report.click();
+  await expect(page.locator('.rgm-scrim')).toBeVisible();
+});
+
+test('long posted hours wrap inside the room card', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/poker-near-me/venues', { waitUntil: 'load' });
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => {
+    const card = Object.assign(document.createElement('div'), { className: 'pnm-console-card' });
+    card.style.width = '320px';
+    card.innerHTML = '<div class="pnm-console-card__status-line"><span class="vc3-hours-compact">First Tournaments Fri/Sat 2pm, Sun Noon (Confirm Host And Date) And Most Evenings</span></div>';
+    document.querySelector('main')!.append(card);
+    const hours = card.querySelector('.vc3-hours-compact')!.getBoundingClientRect();
+    return { inside: hours.right <= card.getBoundingClientRect().right, lines: hours.height > 20 };
+  })).toEqual({ inside: true, lines: true });
+});
+
+test('a tournament on a later day sits under Coming Up, never under tonight', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: VENUES[2].latitude, longitude: VENUES[2].longitude });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const zone = 'America/Los_Angeles';
+  const on = (days: number) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(Date.now() + days * 86_400_000);
+  const here = { ...TOURNAMENTS[2], venue_id: VENUES[2].id, latitude: VENUES[2].latitude, longitude: VENUES[2].longitude, timezone: zone, venue_timezone: zone, start_time: '11:59 PM' };
+  const list = [
+    { ...here, id: 9101, tournament_name: 'Fixture Tonight', event_date: on(0) },
+    { ...here, id: 9102, tournament_name: 'Fixture Another Day', event_date: on(2) },
+  ];
+  await page.route('**/api/poker/daily-tournaments?*', (route) => route.fulfill({ json: { success: true, meta: { degraded: false }, tournaments: list, data: list } }));
+  await page.goto('/hub/poker-near-me/lobby', { waitUntil: 'load' });
+  const later = page.locator('a.pnm-pick', { hasText: 'Fixture Another Day' });
+  await expect(async () => {
+    const find = page.locator('button.pnm-feature');
+    if (await find.isVisible()) await find.click({ timeout: 2000 });
+    await expect(later).toBeVisible({ timeout: 4000 });
+  }).toPass({ timeout: 40_000 });
+  const order = await page.locator('.pnm-nearby').evaluate((el) => [...el.querySelectorAll('h2, a.pnm-pick strong')].map((item) => item.textContent!.trim()));
+  const from = order.findIndex((text) => /^Playing (Tonight|Today)/.test(text));
+  expect(order.slice(from + 1, from + 4)).toEqual([expect.stringContaining('Fixture Tonight'), 'Coming Up', expect.stringContaining('Fixture Another Day')]);
+});
+
+test('a room page shows its games before its map, and other rooms last', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/venues/' + VENUES[1].id, { waitUntil: 'load' });
+  await page.waitForTimeout(2500);
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  const order = ['[data-venue-live-games]', '.map-section', '.pnm-recent-rail'];
+  for (const part of order) await expect(page.locator(part).first()).toBeAttached({ timeout: 30_000 });
+  const tops = await page.evaluate((parts) => parts.map((part) => document.querySelector(part)!.getBoundingClientRect().top), order);
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+});

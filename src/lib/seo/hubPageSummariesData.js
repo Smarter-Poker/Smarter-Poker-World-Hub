@@ -531,6 +531,46 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Endless', href: '/hub/trivia/endless', text: 'A Dealt Round With A Three Miss Limit.' },
     ],
   },
+  'trivia-cash': {
+    heading: 'About Cash Game Trivia',
+    lead:
+      'Cash Game Trivia Deals Twenty Questions About Real Cash Table Decisions, With The Stakes, Effective Stack, Position, Street And Pot In View. Sign In To Start Or Recover Your Run, And Review Entry Cost, VIP Eligibility And Reward Limits Before Playing. The Server Grades Each Answer, Then Explains The Line.',
+    links: [
+      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
+      { name: 'Side Pot Calculator', href: '/tools/side-pot-calculator', text: 'Split A Main Pot And Side Pots The Way A Dealer Does.' },
+      { name: 'Tournament Trivia', href: '/hub/trivia/mtt', text: 'The Same Twenty Questions, With Blinds And Payouts In Play.' },
+    ],
+  },
+  'trivia-mtt': {
+    heading: 'About Tournament Trivia',
+    lead:
+      'Tournament Trivia Deals Twenty Multi-Table Tournament Situations. Read The Blind Level, Stack Pressure, Position And Payout Stage Before You Commit. Sign In To Start Or Recover Your Run, And Review Entry Cost, VIP Eligibility And Reward Limits Before Playing. Every Answer Is Graded By The Server And Followed By An Explanation.',
+    links: [
+      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
+      { name: 'Blind Structure Calculator', href: '/tools/blind-structure-calculator', text: 'Build The Levels For A Tournament Of Your Own.' },
+      { name: 'ICM Trivia', href: '/hub/trivia/icm', text: 'Only The Spots Where The Payouts Change The Answer.' },
+    ],
+  },
+  'trivia-icm': {
+    heading: 'About ICM Trivia',
+    lead:
+      'ICM Trivia Asks Twenty Questions Where Chips And Prize Money Disagree. Separate The Chips You Gain From The Payout Equity You Gain, Then Choose The Line That Fits The Tournament Pressure. Sign In To Start Or Recover Your Run, And Review Entry Cost, VIP Eligibility And Reward Limits Before Playing. The Server Keeps The Score.',
+    links: [
+      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
+      { name: 'Chop Calculator', href: '/tools/chop-calculator', text: 'See What Each Stack Is Worth When The Table Talks Deal.' },
+      { name: 'Tournament Trivia', href: '/hub/trivia/mtt', text: 'Every Stage Of A Tournament, Not Only The Money.' },
+    ],
+  },
+  'trivia-gto': {
+    heading: 'About GTO Trivia',
+    lead:
+      'GTO Trivia Deals Twenty Game Theory Spots. Lock Your Decision First, Then Read The Frequency Mix, Range Distribution And EV On File For That Spot, With No Invented Solver Numbers. Sign In To Start Or Recover Your Run, And Review Entry Cost, VIP Eligibility And Reward Limits Before Playing. The Server Records Every Answer.',
+    links: [
+      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
+      { name: 'GTO Training', href: '/hub/training', text: 'Play The Decisions Instead Of Answering Questions About Them.' },
+      { name: 'Preflop Charts', href: '/hub/preflop-charts', text: 'Opening And Defending Ranges By Position.' },
+    ],
+  },
   'trivia-pvp': {
     heading: 'About Head To Head',
     lead:

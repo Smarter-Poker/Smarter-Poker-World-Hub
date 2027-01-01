@@ -627,6 +627,8 @@ body.world-poker-near-me .pnm-nearby .pnm-feature {
 .pnm-nearby h2 {margin:10px 0 4px;gap:4px}
 body.world-poker-near-me .pnm-nearby h2 a {font-size:15px;color:#bdeaff!important}
 .pnm-pick strong {display:block;color:white;font-size:18px}
+/* Some clubs write a whole sentence as a tournament's name; its own page has it in full. */
+.pnm-pick.pnm-game strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .pnm-pick span:not(.pnm-art),.pnm-pick time {color:#bcdeff;font-size:15px;overflow-wrap:anywhere}
 .pnm-pick time {margin-left:auto;white-space:nowrap}
 body.world-poker-near-me .vc3-logo[data-media-state="fallback"],
@@ -1537,4 +1539,14 @@ body.world-poker-near-me .tournament-card > .card-actions > :is(.card-more[open]
   body.world-poker-near-me [class*="BankrollImageHeader"] h1,
   body.world-poker-near-me .pnm-sd-header h1 {font-size:1.3rem!important;overflow-wrap:normal;word-break:normal}
   body.world-poker-near-me .day-tabs .day-tab.day-tab {padding-inline:0!important;letter-spacing:0!important;border-width:1px!important}
+}
+.pnm-room-week ul {list-style:none;margin:10px 0 0;padding:0}
+.pnm-room-week li {display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 0;font-size:15px;color:#c9e5ff}
+.pnm-room-week li b {color:#fff;font-size:18px}
+.pnm-room-week li small {grid-column:1 / -1;color:#adc5da;font-size:13px}
+/* Events on a phone: one box for the filters, not a black label inside it and panels inside that. */
+@media (max-width:768px) {
+  body.world-poker-near-me .ec-map-filter-disclosure.ec-map-filter-disclosure > summary {width:100%;padding-inline:0;background:none}
+  body.world-poker-near-me .ec-map-filter-disclosure.ec-map-filter-disclosure > .pnc-panel.pnc-panel.pnc-panel.pnc-panel {border:0!important;background:none!important;box-shadow:none!important;margin-inline:0!important;padding-inline:0!important}
+  body.world-poker-near-me .ec-map-view-controls ~ .pnm-console-cta {margin-inline:12px}
 }

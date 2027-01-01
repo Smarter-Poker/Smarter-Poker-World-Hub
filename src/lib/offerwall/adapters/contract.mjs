@@ -278,6 +278,16 @@ export function statedCountries(row) {
   return [...allowed, ...excluded.filter((code) => code !== '*').map((code) => `!${code}`)];
 }
 
+const PLAYER_PLACEHOLDER = /(?:\{\{|\{|\[|%7B%7B|%7B|%5B)\s*USER_ID\s*(?:\}\}|\}|\]|%7D%7D|%7D|%5D)/gi;
+
+/**
+ * Puts the player where a partner's link asks for one, brackets included. An adapter that knew one
+ * spelling left the brackets of another around the id, and the partner could not credit that player.
+ */
+export function fillPlayerPlaceholder(link, userId) {
+  return String(link || '').replace(PLAYER_PLACEHOLDER, () => userId);
+}
+
 /**
  * True when clickUrl carries our user subid in raw, encoded, or hyphen-free form.
  * RapidoReach UIDs strip hyphens; other walls pass the UUID through.

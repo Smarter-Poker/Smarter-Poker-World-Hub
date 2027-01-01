@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { clearBetween, playerActions, runSteps } from '../scripts/ci/player-actions-live.mjs';
+import { clearBetween, clearNights, clearPhotoCount, playerActions, runSteps } from '../scripts/ci/player-actions-live.mjs';
 import { reasons } from '../scripts/ci/hub-live-reason.mjs';
 
 const migration = (name) => {
@@ -69,8 +69,9 @@ function world(broken = []) {
       const night = { id: 'n1', last_seen_at: '2027-01-01', nights: [{ id: 'n1' }], contact: { kind: 'bar' } };
       if (body.action === 'save' && !broken.includes('nights')) rows.nights = [night];
       if (body.action === 'unsave') rows.nights = [];
+      if (body.action === 'vote' && (body.vote === 'running' || body.id !== 'n1')) throw Error('the check may not keep a real night listed, or join an answer a player gave');
       if (body.action === 'vote') rows.nightVotes = body.vote === 'none' ? [] : [body.vote];
-      return say(body.action ? { success: true, votes: { running: rows.nightVotes?.length || 0, closed: 0 } } : { listings: url.includes('saved=1') ? rows.nights || [] : [night] });
+      return say(body.action ? { success: true, votes: { running: 0, closed: rows.nightVotes?.length || 0 } } : { listings: url.includes('saved=1') ? rows.nights || [] : [{ ...night, id: 'answered', votes: { running: 1, closed: 0 } }, night] });
     }
     return { status: status() };
   } } };
@@ -121,5 +122,14 @@ test('the check clears rows between its two players and never anybody else', asy
   assert.equal(filters.length, 7);
   for (const f of filters) assert.match(f, /^(?:and\(\w+\.eq\.a,\w+\.eq\.b\),and\(\w+\.eq\.b,\w+\.eq\.a\)|reporter_id=a|reported_user_id=b)$/);
   await assert.rejects(() => clearBetween({ from: () => q }, 'a', 'a'));
+  filters.length = 0;
+  await clearNights({ from: () => q }, 'a');
+  assert.deepEqual(filters, ['user_id=a', 'user_id=a']);
+  await assert.rejects(() => clearNights({ from: () => q }, ''));
+  filters.length = 0;
+  await clearPhotoCount({ from: () => q }, 'a');
+  assert.deepEqual(filters, ['bucket_key=pnm-venue-photo:a'], 'one player, one counter');
+  assert.match(readFileSync('pages/api/poker/venue-photos.js', 'utf8'), /key: `pnm-venue-photo:\$\{user\.id\}`/, 'the page and the check name the same counter');
+  await assert.rejects(() => clearPhotoCount({ from: () => q }, ''));
   assert.match(readFileSync('.github/workflows/hub-live-check.yml', 'utf8'), /run: node scripts\/ci\/player-actions-live\.mjs/);
 });

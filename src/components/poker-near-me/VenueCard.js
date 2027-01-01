@@ -881,10 +881,10 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                                             const buyin = g?.buyin ? ` · ${g.buyin}` : '';
                                             const displayName = `${gameName}${buyin}`;
                                             const rowCountUnknown = g?.observation_kind === 'catalog' || g?.live_count_known === false;
-                                            // A catalog-only room already says "Live Count Unknown" once, in
-                                            // the summary line; the rows do not repeat it. A mixed room keeps
-                                            // the per-row provenance, where rows really differ.
-                                            const repeatsSummary = rowCountUnknown && (cashGameMode === 'catalog' || cashGameMode === 'unavailable');
+                                            // The summary line already says the count is unknown or estimated,
+                                            // so a row with no count of its own stays plain. Only a room that
+                                            // mixes live and listed games marks each row, where rows really differ.
+                                            const repeatsSummary = rowCountUnknown && ['catalog', 'unavailable', 'estimated'].includes(cashGameMode);
                                             return (
                                                 <div key={`live-game-${gameName.replace(/\\s+/g,'-')}-${buyin.replace(/\\s+/g,'-')}-${idx}`} className="vc3-list-item vc3-game-item">
                                                     <span className="vc3-game-name" title={displayName}>{displayName}</span>

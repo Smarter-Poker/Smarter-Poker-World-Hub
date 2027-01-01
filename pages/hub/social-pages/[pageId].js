@@ -2349,7 +2349,9 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                 )}
                             </div>
                             </div>
-                            <div style={{ paddingBottom: 8, flex: 1, minWidth: 0 }}>
+                            {/* The row starts 65px up, over the cover, for the picture alone. Lined up with its
+                                bottom edge, a name with an address line under it reached up behind the cover. */}
+                            <div style={{ alignSelf: 'flex-start', paddingTop: 71, paddingBottom: 8, flex: 1, minWidth: 0 }}>
                                 <h1 style={{ fontSize: 26, fontWeight: 800, color: C.text, margin: 0, display: 'flex', alignItems: 'center', gap: 6, lineHeight: 1.2 }}>
                                     {page.name}
                                     {page.is_verified && (
@@ -2494,15 +2496,6 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                     </svg>
                                 </button>
                             )}
-                            <button onClick={() => toast.success('Messaging coming soon!')} style={{
-                                padding: '10px 18px', borderRadius: 10, border: `1px solid ${C.border}`,
-                                background: '#E4E6EB', color: C.text, fontSize: 14,
-                                fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                                display: 'flex', alignItems: 'center', gap: 6,
-                            }}>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-                                Message
-                            </button>
                         </div>
 
                         {/* Social Actions — Secondary Row */}
@@ -2533,22 +2526,6 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                             }}>
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/><line x1="12" y1="17" x2="12" y2="3"/></svg>
                                 Live Games
-                            </button>
-                                <button onClick={() => toast.success('Video calling coming soon!')} aria-label="Start video call" style={{
-                                padding: '8px 16px', borderRadius: 20, border: `1px solid ${C.border}`,
-                                background: C.bg, color: C.text, fontSize: 13, fontWeight: 600,
-                                cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 5,
-                            }}>
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.blue} strokeWidth="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-                                Video
-                            </button>
-                            <button onClick={() => toast.success('Voice calling coming soon!')} aria-label="Start voice call" style={{
-                                padding: '8px 16px', borderRadius: 20, border: `1px solid ${C.border}`,
-                                background: C.bg, color: C.text, fontSize: 13, fontWeight: 600,
-                                cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 5,
-                            }}>
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22C55E" strokeWidth="2"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.12.56.26 1.1.44 1.63a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.53.18 1.07.32 1.63.44A2 2 0 0122 16.92z"/></svg>
-                                Call
                             </button>
                             <button onClick={() => { if (!user) { router.push('/auth/login'); return; } window.dispatchEvent(new CustomEvent('sp-focus-composer')); }} aria-label="Upload photo or video" style={{
                                 padding: '8px 16px', borderRadius: 20, border: `1px solid ${C.border}`,
