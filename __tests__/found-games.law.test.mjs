@@ -613,7 +613,7 @@ test('a new bar whose league prints its street on another page is opened once, a
   const counts = await confirmLeagueNights(db, { now: NOW.getTime(), schedules: {}, feeds: { 'Interstate Poker Club': { ...feed, urls: () => ['https://interstatepokerclub.com/LocationSearch.php?day=1'] } }, lookUp: async () => [34, -84], readFeed: async (url) => {
     opened.push(url.split('?')[1]);
     if (url.includes('day=')) return '<h3>Monday Tournaments</h3><table>' + row(1, 'Known Pub') + row(2, 'Rusty Barrel') + row(3, 'Streetless Inn') + '</table>';
-    return url.endsWith('=2') ? '<table><tr><td>Rusty Barrel<br>138 Powers Ferry Rd<br>Marietta, GA 30067<br>678-503-2385<br></td></tr></table>' : '<p>Coming soon</p>';
+    return url.endsWith('=2') ? `<div class=tblTopText>Rusty Barrel Bar & Grill</div>\n<table>\n<tr>\n<td width=150><a href='https://www.facebook.com/x/'><img src='x.png' border=0></a></td>\n<td align=left valign=top width=254>138 Powers Ferry Rd<br>Marietta, GA&nbsp;30067<br>6785032385<br>\n   <a href='https://www.facebook.com/x/'>Visit Official Website</a><br>Region: <a href="/LocationSearch.php?region=2">GA North</a></td></tr></table>` : '<p>Coming soon</p>';
   } });
   assert.deepEqual(counts, { confirmed: 1, unread: 0, found: 1, published: 0 });
   assert.deepEqual(opened, ['day=1', 'locid=2', 'locid=3'], 'a bar we list is not opened again');

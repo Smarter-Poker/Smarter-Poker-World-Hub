@@ -425,7 +425,7 @@ const TWO_CLOCKS = /^(?:AL|FL|ID|IN|KS|KY|MI|ND|NE|OR|SD|TN|TX)$/;
 const zipClock = (state, zip) => (state === 'TN' ? /^37[46-9]/.test(zip) ? 'America/New_York' : /^373/.test(zip) ? null : 'America/Chicago'
   : state === 'IN' && /^(?:46[34]|47[67])/.test(zip) ? 'America/Chicago' : null);
 // The page of one bar as lines of text, for the leagues that print a street and a phone only there.
-const lines = (html) => visible(html.replace(/<(?:br|\/p|\/div|\/td|\/tr|\/h\d|\/a|\/li)\b[^>]*>/gi, '\n')).replace(/&amp;/g, '&').split('\n').map(text).filter(Boolean);
+const lines = (html) => visible(html.replace(/<(?:br|\/p|\/div|\/td|\/tr|\/h\d|\/a|\/li)\b[^>]*>/gi, '\n')).replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').split('\n').map(text).filter(Boolean);
 /** One bar and one start of a feed as the night a schedule page would print, or nothing. */
 function feedNight({ bar, day, date, at, city, state, timezone, phone, ...place }) {
   const venue = tidyBar(bar);
