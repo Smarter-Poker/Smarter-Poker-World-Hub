@@ -105,7 +105,7 @@ async function resolveAuthedUser(req, supabase) {
     try {
         const { data, error } = await supabase.auth.getUser(token);
         if (error || !data?.user?.id) return { userId: null, error: 'Invalid or expired session' };
-        return { userId: data.user.id };
+        return { userId: data.user.id, email: data.user.email || '' };
     } catch (err) {
         console.warn('[send-otp] auth.getUser threw:', err?.message || err);
         return { userId: null, error: 'Invalid or expired session' };
@@ -186,7 +186,7 @@ export default async function handler(req, res) {
       const supabase = getSupabase();
 
       // ── Guard: a signed-in account (see resolveAuthedUser) ───────────────
-      const { userId: authedUserId, error: authError } = await resolveAuthedUser(req, supabase);
+      const { userId: authedUserId, email: authedEmail, error: authError } = await resolveAuthedUser(req, supabase);
       if (authError) {
           return res.status(401).json({ success: false, error: authError });
       }
@@ -268,6 +268,20 @@ export default async function handler(req, res) {
           // code proving real-time possession of the handset.
 
           // ── Guard: pre-Twilio abuse-denied, disposable/duplicate email, VPN ASN & bot velocity ──
+          // A throwaway inbox is refused on the login's own email first (2026-12-31).
+          // Only profiles.email was asked, which a player can leave empty or change,
+          // and only inside the try below, which carries on when a read fails. A
+          // verified phone is what makes the database pay, so no code is sent.
+          if (isDisposableEmailDomain(authedEmail)) {
+              await logSendAttempt(supabase, authedUserId, 'disposable_email');
+              return res.status(403).json({
+                  success: false,
+                  reason: 'promo_ineligible',
+                  error: NON_LEAKING_OFFRAMP_MESSAGE,
+                  vipOffRamp: true,
+              });
+          }
+
           // Accounts denied for multi-account / VoIP / chargeback / VPN / burner-email
           // abuse must not burn Twilio Lookup v2 or Verify SMS credits, and receive
           // uniform non-leaking copy so attackers cannot probe individual detectors.

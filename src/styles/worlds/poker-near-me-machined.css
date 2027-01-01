@@ -36,8 +36,8 @@ body.world-poker-near-me :is(
 
 body.world-poker-near-me :is(
   .pnm-page, .pnm-lobby-page, .venue-page, .pnm-location-listing
-) :is(button, input, select, textarea, [role='button']) {
-  border-radius: 2px !important;
+) :is(button, input, select, textarea, [role='button']):where(:not([type='checkbox'], [type='radio'])) {
+  border-radius: 12px !important;
 }
 
 /* React inline radii were the largest remaining source of SaaS-card geometry.
