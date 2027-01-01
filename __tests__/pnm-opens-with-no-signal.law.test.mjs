@@ -23,3 +23,19 @@ test('a stored page is only for no connection: a slow network is waited for', ()
   assert.doesNotMatch(rule, /networkTimeoutSeconds/, 'a timeout served old pages after a release (2026-05-12)');
   assert.ok(config.indexOf("cacheName: 'pnm-offline-pages-v1'") < config.indexOf("cacheName: 'pages-html'"), 'the first matching rule wins');
 });
+
+test('the page already open when the worker arrives is kept too', async () => {
+  const worker = fs.readFileSync(new URL('../worker/index.js', import.meta.url), 'utf8');
+  const source = worker.slice(worker.indexOf('const POKER_PAGES'), worker.indexOf("self.addEventListener('activate'"));
+  assert.match(worker, /await self\.clients\.claim\(\);[\s\S]{0,300}await keepOpenPokerPages\(clients\)/);
+  // One list of pages and one cache, in both places.
+  assert.ok(rule.includes(source.match(/POKER_PAGES = (\/.+\/);/)[1]), 'the worker and next.config.js name the same pages');
+  const kept = [];
+  const run = new Function('self', 'caches', 'fetch', `${source}; return keepOpenPokerPages;`)(
+    { location: { origin: 'https://smarter.poker' } },
+    { open: async (name) => ({ put: async (url) => kept.push([name, url]) }) },
+    async (url) => { if (url.includes('down')) throw new Error('no signal'); return { ok: !url.includes('gone'), redirected: false }; });
+  await run(['/hub/venues/2036#games', '/hub/venues/gone', '/hub/venues/down', '/hub/messenger'].map((path) => ({ url: `https://smarter.poker${path}` })));
+  await run([{ url: 'https://elsewhere.example/hub/venues/1' }]);
+  assert.deepEqual(kept, [['pnm-offline-pages-v1', 'https://smarter.poker/hub/venues/2036']]);
+});

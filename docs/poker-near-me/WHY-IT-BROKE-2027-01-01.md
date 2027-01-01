@@ -19,3 +19,5 @@ Each line: what a player saw, why, and the test that fails if it comes back.
 | Pushes failed in CI on rules nobody had run | The rules were only in CI | `scripts/check-poker-near-me.mjs` |
 | Two agents built the same thing twice (usual nights, this day) | The search was for the new name, not for what the page already shows | `__tests__/pnm-usual-weekly-tournaments.law.test.mjs` |
 | River Cities Royale showed no tournaments | Its calendar is drawn one day to a cell, a shape no reader knew | `scripts/test_pnm_club_calendars.py` |
+| The first page a player opened did not reload with no signal | It was loaded before the worker that keeps pages existed | `__tests__/pnm-opens-with-no-signal.law.test.mjs` |
+| A room whose poker was paused still showed about 3 tables | The estimate read opening hours saved at the last release | `__tests__/pnm-estimates-learn-from-players.law.test.mjs` |
