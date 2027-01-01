@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { liveWeeklyTournaments, weeklyOverClaims } from '../scripts/check-venue-count-snapshot.mjs';
 import { WEEKLY_CLAIM_READ, WEEKLY_TOURNAMENT_FLOOR } from '../src/lib/research/tournamentDirectoryFacts.mjs';
@@ -86,4 +87,13 @@ test('the weekly tournament claim stays under what the database holds', async ()
   assert.equal(await liveWeeklyTournaments({ client: { from: () => chain } }), 2019);
   const weekend = read('pages/hub/tournaments/this-weekend.js');
   assert.doesNotMatch(weekend, /'1,800\+'|'\$1\.5M\+ GTD'/, 'a missing number is not replaced by an invented one');
+});
+
+test('a converted colour is as light to the eye as the one it replaced', () => {
+  // Keeping the HSV value turned readable green labels into blue ones too dim to read.
+  const script = `import importlib.util,itertools
+s=importlib.util.spec_from_file_location('h','scripts/art/house-colour.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+bad=[(r,g,b) for r,g,b in itertools.product(range(0,256,17),repeat=3) if (q:=m.house(r,g,b)) and m.light(*[c/255 for c in q])<m.light(r/255,g/255,b/255)-.006]
+print(len(bad))`;
+  assert.equal(execFileSync('python3', ['-c', script], { cwd: fileURLToPath(root), encoding: 'utf8' }).trim(), '0');
 });

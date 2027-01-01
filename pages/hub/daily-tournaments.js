@@ -1458,8 +1458,8 @@ export default function DailyTournaments() {
                             onClick={() => setLateRegOpenOnly((prev) => !prev)}
                             style={{
                                 minHeight: '44px',
-                                borderColor: lateRegOpenOnly ? '#3b8fd3' : undefined,
-                                background: lateRegOpenOnly ? 'rgba(27, 64, 95, 0.85)' : undefined,
+                                borderColor: lateRegOpenOnly ? '#78c2ff' : undefined,
+                                background: lateRegOpenOnly ? 'rgba(36, 87, 128, 0.85)' : undefined,
                                 color: lateRegOpenOnly ? '#ffffff' : undefined,
                             }}
                         >
@@ -1717,7 +1717,7 @@ export default function DailyTournaments() {
                                             Total Buy-Ins: ${plannedEvents.reduce((s, p) => s + (p.buy_in || 0), 0).toLocaleString()}
                                         </span>
                                         {plannedEvents.some((p) => p.guaranteed > 0) && (
-                                            <span style={{ marginLeft: '10px', fontSize: '13px', color: '#3b8fd3', fontWeight: 700 }}>
+                                            <span style={{ marginLeft: '10px', fontSize: '13px', color: '#78c2ff', fontWeight: 700 }}>
                                                 Combined GTD: ${plannedEvents.reduce((s, p) => s + (p.guaranteed || 0), 0).toLocaleString()}
                                             </span>
                                         )}
@@ -1761,7 +1761,7 @@ export default function DailyTournaments() {
                                             type="button"
                                             data-testid="daily-plan-save-offline-btn"
                                             onClick={handleSavePlanOffline}
-                                            style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(59,143,211,0.4)', background: 'rgba(15,23,42,0.85)', color: '#a7d1f3', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                                            style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(120,194,255,0.4)', background: 'rgba(15,23,42,0.85)', color: '#cbe8ff', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                                         >
                                             {planOfflineSaved ? 'Plan Saved Offline' : 'Save Plan Offline'}
                                         </button>
@@ -1799,7 +1799,7 @@ export default function DailyTournaments() {
                                         >
                                             <a
                                                 data-testid="daily-plan-bankroll-link"
-                                                style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(59,143,211,0.45)', background: 'rgba(22,53,78,0.55)', color: '#d1e8fa', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                                                style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(120,194,255,0.45)', background: 'rgba(30,72,106,0.55)', color: '#e4f3ff', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
                                             >
                                                 Track In Bankroll
                                             </a>
@@ -1844,14 +1844,14 @@ export default function DailyTournaments() {
                                     return (
                                         <div
                                             data-testid="daily-post-session-prompt"
-                                            style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(59, 143, 211, 0.4)', background: 'rgba(22, 53, 78, 0.4)', color: '#d1e8fa', fontSize: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}
+                                            style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(120, 194, 255, 0.4)', background: 'rgba(30, 72, 106, 0.4)', color: '#e4f3ff', fontSize: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}
                                         >
                                             <span>Finished {startedEvt.venue_name || startedEvt.tournament_name}? Log Your Cash Or Bust In One Tap:</span>
                                             <Link
                                                 href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(startedEvt.venue_id || '')}&venue_name=${encodeURIComponent(startedEvt.venue_name || '')}&buy_in=${encodeURIComponent(startedEvt.buy_in || 0)}&description=${encodeURIComponent(startedEvt.tournament_name || 'Daily Tournament')}`}
                                                 legacyBehavior
                                             >
-                                                <a style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', background: '#2a6596', color: '#ffffff', fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+                                                <a style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', background: '#398acc', color: '#ffffff', fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
                                                     Log Result In Bankroll
                                                 </a>
                                             </Link>
@@ -2057,7 +2057,7 @@ export default function DailyTournaments() {
                                 </button>
                             </div>
                             {submitStatus === 'sent' ? (
-                                <p style={{ color: '#6eb1e7', fontSize: '14px', margin: '8px 0' }} role="status">
+                                <p style={{ color: '#a7d8ff', fontSize: '14px', margin: '8px 0' }} role="status">
                                     Thank You - Schedule Tip Logged For Verification{submitReference ? ` (Ref ${submitReference})` : ''}.
                                 </p>
                             ) : (
@@ -2374,8 +2374,8 @@ export default function DailyTournaments() {
                         width: 7px;
                         height: 7px;
                         border-radius: 50%;
-                        background: #4a9bde;
-                        box-shadow: 0 0 10px rgba(74, 155, 222, 0.65);
+                        background: #8dccff;
+                        box-shadow: 0 0 10px rgba(141, 204, 255, 0.65);
                     }
                     .dt-source-state--syncing .dt-source-state__signal {
                         background: #60a5fa;
@@ -2854,9 +2854,9 @@ export default function DailyTournaments() {
                         display: inline-block;
                         font-size: 12px;
                         font-weight: 600;
-                        color: #3785c5;
+                        color: #57b3ff;
                         padding: 3px 8px;
-                        background: rgba(55, 133, 197, 0.15);
+                        background: rgba(87, 179, 255, 0.15);
                         border-radius: 4px;
                         margin-bottom: 6px;
                     }
@@ -2911,8 +2911,8 @@ export default function DailyTournaments() {
                         color: #9fd3ff;
                     }
                     .tag.guaranteed {
-                        background: rgba(55, 133, 197, 0.2);
-                        color: #4a9bde;
+                        background: rgba(87, 179, 255, 0.2);
+                        color: #8dccff;
                     }
                     .card-venue-link {
                         display: block;
@@ -3038,7 +3038,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         )}
                         {Number(t.bounty_amount) > 0 && <span className="tag" data-testid="daily-bounty-badge">${Number(t.bounty_amount).toLocaleString()} Bounty</span>}
                         {liveCashTables > 0 ? (
-                            <span className="tag" data-testid="daily-live-cash-pill" style={{ borderColor: 'rgba(59, 143, 211, 0.45)', color: '#6eb1e7' }}>
+                            <span className="tag" data-testid="daily-live-cash-pill" style={{ borderColor: 'rgba(120, 194, 255, 0.45)', color: '#a7d8ff' }}>
                                 {liveCashTables} Live Cash {liveCashTables === 1 ? 'Table' : 'Tables'}
                             </span>
                         ) : estimatedCashTables > 0 ? (

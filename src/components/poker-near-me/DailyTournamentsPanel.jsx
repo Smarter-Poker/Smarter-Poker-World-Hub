@@ -152,7 +152,7 @@ function safeHref(url) {
 // Buy-in color coding: green <$100, gold $100-500, red $500+
 const getBuyinColor = (buyIn) => {
   if (!buyIn) return { color: '#9fbacc', bg: 'rgba(200,214,229,0.06)', border: 'rgba(200,214,229,0.12)' };
-  if (buyIn < 100) return { color: '#3785c5', bg: 'rgba(55,133,197,0.1)', border: 'rgba(55,133,197,0.25)' };
+  if (buyIn < 100) return { color: '#57b3ff', bg: 'rgba(87,179,255,0.1)', border: 'rgba(87,179,255,0.25)' };
   if (buyIn <= 500) return { color: '#ffffff', bg: 'rgba(255,255,255,0.1)', border: 'rgba(255,255,255,0.25)' };
   return { color: '#ef4444', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.25)' };
 };

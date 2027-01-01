@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import { eventBus, EventType } from '../../engine/EventBus';
 
 function TrendIcon({ trend, changePct }) {
-  if (trend === 'up') return <span style={{ color: '#4a9bde', fontWeight: 'bold' }}>▲ +{changePct}%</span>;
+  if (trend === 'up') return <span style={{ color: '#8dccff', fontWeight: 'bold' }}>▲ +{changePct}%</span>;
   if (trend === 'down') return <span style={{ color: '#f87171', fontWeight: 'bold' }}>▼ {changePct}%</span>;
   // BUG FIX: /api/poker/game-trends emits four values — 'up', 'down', 'stable' AND
   // 'new' (a game type that just appeared, the most interesting signal the endpoint
@@ -192,7 +192,7 @@ export default function GameTrendsDashboard() {
               <div style={{
                 width: `${(tableCount(trend) / maxTables) * 100}%`,
                 height: '100%', borderRadius: 3,
-                background: trend.trend === 'up' ? '#4a9bde' : trend.trend === 'down' ? '#f87171' : '#00d4ff',
+                background: trend.trend === 'up' ? '#8dccff' : trend.trend === 'down' ? '#f87171' : '#00d4ff',
                 transition: 'width 0.5s ease',
               }} />
             </div>

@@ -38,9 +38,9 @@ export const POKER_MAP_LEGEND_ITEMS = Object.freeze([
 ]);
 
 export const POKER_TOUR_COLORS = Object.freeze({
-  WSOP: '#86daff', WPT: '#dc2626', WSOPC: '#86daff', MSPT: '#3b82f6', RGPS: '#347db9',
+  WSOP: '#86daff', WPT: '#dc2626', WSOPC: '#86daff', MSPT: '#3b82f6', RGPS: '#46aafb',
   PGT: '#4f9cff', NAPT: '#f87171', BPO: '#38bdf8', FPN: '#818cf8', LIPS: '#5aa9ff',
-  ROUGHRIDER: '#5fb8ec', PAT: '#3785c5', GCPT: '#06b6d4',
+  ROUGHRIDER: '#5fb8ec', PAT: '#57b3ff', GCPT: '#06b6d4',
 });
 
 
@@ -303,7 +303,7 @@ function venueDetailPath(venue) {
 }
 
 function trustLevel(score) {
-  if (score >= 4.5) return { label: 'Excellent', color: '#c8e6ff' };
+  if (score >= 4.5) return { label: 'Excellent', color: '#e7f4ff' };
   if (score >= 4) return { label: 'Good', color: '#45adff' };
   if (score >= 3) return { label: 'Moderate', color: '#52aad6' };
   return { label: 'Unrated', color: '#9aa5b3' };

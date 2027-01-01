@@ -24,7 +24,7 @@ const FEATURE_PODS = [
   { id: 'mapview',   label: 'MAP VIEW',      angle: 120, color: '#3b82f6' },
   { id: 'tours',     label: 'TOURS',         angle: 160, color: '#86daff' },
   { id: 'calendar',  label: 'CALENDAR',      angle: 200, color: '#4f9cff' },
-  { id: 'daily',     label: 'DAILY',         angle: 240, color: '#3785c5' },
+  { id: 'daily',     label: 'DAILY',         angle: 240, color: '#57b3ff' },
   { id: 'series',    label: 'SERIES',        angle: 280, color: '#9fd8ff' },
   { id: 'wallet',    label: 'REWARDS',       angle: 320, color: '#ffffff' },
 ];

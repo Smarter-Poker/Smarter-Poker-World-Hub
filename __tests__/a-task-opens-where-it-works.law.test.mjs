@@ -16,9 +16,12 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { fakeReq, fakeRes, loadRoute, withEnv } from './helpers/admin-second-factor-harness.mjs';
 import { clearOfferFeedCache, stampCatalogRowClickUrl, readOfferFeedCache, writeOfferFeedCache, OFFER_FEED_CACHE_MS } from '../src/lib/offerwall/feed/aggregate.mjs';
-import { inspectOfferLaunch, isSurveyLink, launchVerdict, opensInTab } from '../src/lib/offerwall/launchInspect.mjs';
+import { parseClickReceipt } from '../src/lib/offerwall/feedIntelligence.mjs';
+import { inspectOfferLaunch, isSurveyLink, launchVerdict, opensInTab, storeListingUrl } from '../src/lib/offerwall/launchInspect.mjs';
 import { addFailure, MIN_SPAN_MS } from '../src/lib/offerwall/launchFailures.mjs';
 import { clearPlayerSurveys, GRACE_MS, playerSurveys } from '../src/lib/offerwall/playerSurveys.mjs';
+import { launchesThatOpened } from '../src/lib/offerwall/launchesThatOpened.mjs';
+import { recordDailyHealthAlerts } from '../src/lib/offerwall/dailyMicroTaskHealth.mjs';
 import { recheckHiddenLinks } from '../src/lib/offerwall/engine/sync.mjs';
 
 const require = createRequire(import.meta.url);
@@ -133,6 +136,49 @@ test('the launch route says tab or frame, and an older page is never sent to an 
     [200, 'frame', 'tab', true, `https://offery.io/click/k/1/${USER}`]);
   const framed = await launch(offersDb(null), { provider: 'offerwallgg', url: GG });
   assert.deepEqual([framed.body.openIn, framed.body.frameBlocked, framed.body.tabUrl], ['frame', false, undefined]);
+});
+
+// 2026-12-31: Club Arena refused the tab answer and every market:// listing, so 13 launches by
+// four players opened nothing. Both repositories now read one list of answers.
+test('the route gives exactly the answers Club Arena is proved to open, and records which one', async () => {
+  const contract = JSON.parse(readFileSync(new URL('./fixtures/micro-task-launch-answers.json', import.meta.url), 'utf8'));
+  for (const { way, redirectsTo, body } of contract.answers) {
+    const db = offersDb(null);
+    const clicks = [];
+    const from = db.from;
+    db.from = (table) => Object.assign(from(table), { insert: async (row) => { if (row.event === 'click') clicks.push(row); return { error: null }; } });
+    const res = await launch(db, { provider: 'offerwallgg', url: contract.clickUrl, routes: redirectsTo ? { [contract.clickUrl]: redirectsTo } : {} });
+    const { clickId, hops, outboundPath, ...rest } = res.body;
+    assert.deepEqual(rest, body, redirectsTo || way);
+    assert.ok(clickId && Number.isInteger(hops));
+    if (way === 'store') assert.equal(outboundPath, `/api/offerwall/out?u=${encodeURIComponent(body.storeUrl)}`);
+    assert.equal(parseClickReceipt(clicks[0]).opens, way);
+  }
+  assert.deepEqual([...new Set(contract.answers.map((row) => row.way))].sort(), ['frame', 'store', 'tab']);
+  assert.equal(storeListingUrl('market://search?q=x'), 'market://search?q=x', 'only a listing is rewritten');
+  assert.equal(storeListingUrl('https://play.google.com.evil.example/store/apps/details?id=a.b'), null);
+});
+
+test('launches that open nothing reach the owner, and close when they open again', async () => {
+  // The real evening of 2026-12-31: one launch from World Hub started, nine from Club Arena did not.
+  const now = Date.parse('2027-01-01T04:00:00Z');
+  const row = (user_id, event, time, offer_id = '605') => ({ user_id, provider: 'offerwallgg', offer_id, event, created_at: `2027-01-01T02:${time}Z` });
+  const evening = [row('d', 'click', '30:07'), row('d', 'start', '30:08', 'offerwallgg:605'), row('d', 'click', '30:53'), row('d', 'click', '31:17', '612520'),
+    row('d', 'click', '31:34', '336'), row('d', 'click', '32:10'), row('d', 'click', '32:55'), row('d', 'click', '36:44'), row('d', 'click', '47:35'),
+    row('k', 'click', '44:43'), row('k', 'click', '45:37', '471386')];
+  const broken = launchesThatOpened({ activityRows: evening, now });
+  assert.deepEqual(broken, [{ provider: 'offerwallgg', launches: 10, unopened: 9, blockedPlayers: 2, ok: false }]);
+  assert.equal(launchesThatOpened({ activityRows: evening.filter((item) => item.user_id === 'd'), now })[0].ok, true, 'one player alone proves nothing');
+  assert.deepEqual(launchesThatOpened({ activityRows: evening, now: now + 2 * 86_400_000 }), []);
+  const fixed = launchesThatOpened({ activityRows: evening.flatMap((item) => (item.event === 'click' ? [item, { ...item, event: 'start' }] : [item])), now });
+  assert.equal(fixed[0].unopened, 0);
+
+  const events = [];
+  const io = { record: async (list) => events.push(...list), openIds: async ({ alertname }) => (alertname === 'OfferwallLaunchOpensNothing' ? [7] : []) };
+  await recordDailyHealthAlerts({ launches: broken }, io);
+  await recordDailyHealthAlerts({ launches: fixed }, io);
+  assert.deepEqual(events.map((item) => [item.alertname, item.status]), [['OfferwallLaunchOpensNothing', 'firing'], ['OfferwallLaunchOpensNothing', 'resolved']]);
+  assert.match(events[0].payload.summary, /9 of 10 offerwallgg launches by 2 players/);
 });
 
 test('a survey always opens in a tab, and our server never visits it first', async () => {

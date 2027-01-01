@@ -558,7 +558,7 @@ export default function CommanderClaimVenuePage() {
                   )}
 
                   {claimReceipt && (
-                    <div role="status" style={{ padding: '12px 14px', borderRadius: '8px', background: 'rgba(23, 56, 83, 0.35)', border: '1px solid #3785c5', color: '#dceefc', fontSize: '14px' }}>
+                    <div role="status" style={{ padding: '12px 14px', borderRadius: '8px', background: 'rgba(32, 77, 114, 0.35)', border: '1px solid #57b3ff', color: '#ebf6ff', fontSize: '14px' }}>
                       <strong>
                         Claim Recorded ({String(claimReceipt.status || 'Pending').replace(/^\w/, (c) => c.toUpperCase())})
                       </strong>

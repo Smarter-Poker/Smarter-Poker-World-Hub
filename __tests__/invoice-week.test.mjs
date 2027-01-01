@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as week from '../src/lib/invoiceWeek.mjs';
 import { documentCsv, documentHtml } from '../src/lib/accountingDocument.mjs';
-import { invoiceQuestionHref, isInvoiceReminderMeta, invoiceReminderHeading } from '../src/lib/invoiceDisplay.mjs';
+import { INVOICE_TONES, invoiceQuestionHref, isInvoiceReminderMeta, invoiceReminderHeading } from '../src/lib/invoiceDisplay.mjs';
+import { invoiceSkin } from '../src/lib/invoiceSkin.mjs';
 import { STATEMENT_PAGE, statementForWire, validStatementRequest } from '../src/lib/statementDisplay.mjs';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -23,6 +24,13 @@ test('a document never delivered says Not Sent, one not read says so, and a read
     const counts = week.deliveryCounts(week.weekDocuments(book));
     assert.deepEqual(counts, { total: 3, opened: 0, sent: 2, quiet: 0, not_sent: 1 });
     assert.equal(week.filterDocuments(week.weekDocuments(book))[0].sent_at, null, 'never sent comes first');
+});
+
+test('the biggest money nobody was sent comes first, and an agent with no play says so and comes last', () => {
+    const unsent = (name, rake, win_loss = 0) => statement({ name, rake, win_loss, sent_at: null });
+    const docs = [unsent('Quiet', 0), unsent('Small', 5), unsent('Big', 900), unsent('Loser', 0, -400), statement({ name: 'Sent', rake: 99999 })];
+    assert.deepEqual(week.filterDocuments(docs).map(d => d.name), ['Big', 'Loser', 'Small', 'Quiet', 'Sent']);
+    assert.equal(week.documentFigures(docs[0]), 'No Play This Week · 4 People');
 });
 
 test('the whole week is one file with every invoice and statement, and a name cannot run as a formula', () => {
@@ -71,6 +79,26 @@ test('a big statement arrives a page at a time and no line is lost or repeated',
     assert.equal(validStatementRequest({ clubId: ID, agentId: ID, weekStart: '2026-12-21T08:00:00Z', linesFrom: -1 }), false);
 });
 
+test('every invoice colour is readable on the metal card', () => {
+    const light = hex => { const c = hex.match(/\w\w/g).map(x => parseInt(x, 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const skin = invoiceSkin({});
+    const lightest = light(skin.card.match(/#\w{6}/)[0]);
+    for (const [name, hex] of [...Object.entries(INVOICE_TONES), ['text', skin.text], ['second', skin.textSec], ['link', skin.blue]])
+        assert.ok((light(hex) + 0.05) / (lightest + 0.05) >= 4.5, `${name} ${hex}`);
+});
+
+test('no invoice screen is green, and nothing told apart by colour looks the same', () => {
+    // Owner, 2026-12-31: "we don't use green anywhere either!"
+    const green = (r, g, b) => g > 70 && g > r * 1.25 && g > b * 1.12;
+    const files = ['../src/lib/invoiceSkin.mjs', '../src/lib/invoiceDisplay.mjs', '../src/lib/invoiceWeek.mjs', ...['InvoicesFolder.js', 'AccountingInvoiceCard.js', 'AgentStatementCard.js', 'InvoiceReminderCard.js', 'BalanceBoard.js',
+        'OutstandingInvoices.js', 'PaidHistory.js', 'PartialInvoicePayment.js', 'InvoiceWeek.jsx', 'PaymentReport.jsx', 'InvoiceReceiptDetails.jsx', 'WeekComparison.jsx', 'DocumentActions.jsx'].map(f => `../src/components/messenger/${f}`)];
+    for (const file of files) { const text = read(file);
+        for (const [hex, h] of text.matchAll(/#([0-9a-f]{6})\b/gi)) assert.ok(!green(...[0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16))), `${file}: ${hex}`);
+        for (const [rgb, r, g, b] of text.matchAll(/rgba?\((\d+), ?(\d+), ?(\d+)/g)) assert.ok(!green(+r, +g, +b), `${file}: ${rgb}`);
+        assert.doesNotMatch(text, /C\.green|['"]green['"]/, file); }
+    assert.equal(new Set(Object.values(INVOICE_TONES)).size, Object.keys(INVOICE_TONES).length);
+});
+
 test('every invoice and statement surface takes its look from one place', () => {
     for (const name of ['InvoicesFolder', 'AccountingInvoiceCard', 'AgentStatementCard', 'InvoiceReminderCard']) assert.match(read(`../src/components/messenger/${name}.js`), /= invoiceSkin\(theme\)/, name);
 });
@@ -101,4 +129,17 @@ test('the live check fails when a club or an agent could mark an invoice paid, a
 
 test('the missed Monday check is asked from a scheduler that is not the one it watches', () => {
     assert.match(read('../pages/api/cron/push-dispatch.js'), /rpc\('fn_weekly_close_check_ran'\)/);
+});
+
+test('every database proof in __tests__/sql is run by a CI script', () => {
+    // invoice-week-book.sql was written, passed by hand and was run by nothing (2026-12-31).
+    const dir = new URL('./sql/', import.meta.url);
+    const files = fs.readdirSync(dir).filter(f => f.endsWith('.sql'));
+    assert.ok(files.length >= 15, 'the database proofs were not found');
+    const runners = fs.readdirSync(new URL('../scripts/ci/', import.meta.url)).filter(f => /^test-.*\.(mjs|sh|py)$/.test(f)).map(f => read(`../scripts/ci/${f}`)).join('\n')
+        + fs.readdirSync(new URL('./', import.meta.url)).filter(f => f.endsWith('-postgres.test.mjs')).map(f => read(`./${f}`)).join('\n');
+    const reached = new Set(files.filter(f => runners.includes(`sql/${f}`)));
+    for (let size = -1; size !== reached.size;) { size = reached.size;
+        for (const f of [...reached]) for (const [, name] of read(`./sql/${f}`).matchAll(/^\\ir (\S+)/gm)) if (files.includes(name)) reached.add(name); }
+    assert.deepEqual(files.filter(f => !reached.has(f)), []);
 });

@@ -13,7 +13,7 @@ const periodDay = value => { const time = Date.parse(value); return Number.isFin
 const amount = value => value !== null && value !== undefined && Number.isFinite(Number(value))
     ? Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Not Available';
 
-// A status pill in the invoice's own words: green Paid, ice blue Unpaid and
+// A status pill in the invoice's own words: chrome white Paid, ice blue Unpaid and
 // Partially Paid, red Overdue and Disputed, grey Cancelled and Nothing Owed.
 export function InvoiceStatusPill({ row, label = null }) {
     const status = invoiceStatusDisplay(row);
