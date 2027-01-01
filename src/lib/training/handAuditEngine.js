@@ -5,6 +5,7 @@ import {
   cacheRowIsServingEligible,
 } from './cacheTruthPersistence.mjs';
 import { findDirectCorpusSolverMatch } from './directSolverMatcher.mjs';
+import { watchSolverLookups } from './solverLookupWatch.mjs';
 
 const RANKS = '23456789TJQKA';
 const SUITS = 'cdhs';
@@ -1338,6 +1339,9 @@ async function findQuestion(db, hand, point) {
     // Filter on the indexed solver signature BEFORE the candidate cap. With
     // 27k+ cached questions, taking 250 position/street rows first could omit
     // the requested holding even though its exact solver row existed.
+    // The index is training_question_cache_solver_node_idx on exactly these
+    // three keys (Club Arena migrations). Changing one of them here without the
+    // index makes every lookup read the whole table.
     .eq('question_data->scenario->>heroHand', notation)
     .limit(250);
   if (error) throw error;
@@ -1533,6 +1537,7 @@ export async function auditParsedHands(db, userId, hands, {
   queryConcurrency = 6,
   reconcileExisting = true,
   evidenceScope = 'external_upload',
+  watchLookups = watchSolverLookups,
 } = {}) {
   const effectiveScope = VALID_EVIDENCE_SCOPES.has(evidenceScope) ? evidenceScope : 'external_upload';
   const rows = [];
@@ -1572,9 +1577,12 @@ export async function auditParsedHands(db, userId, hands, {
   const signatureItems = [...new Map(work.map(item => [item.signature, item])).values()];
   const candidateCache = new Map();
   const directMatchCache = new Map();
+  const lookupStats = { lookups: 0, totalMs: 0 };
   await runWithConcurrency(signatureItems, queryConcurrency, async ({ signature, hand, point }) => {
     try {
-      const cacheCandidate = await findQuestion(db, hand, point) || false;
+      const startedAt = performance.now();
+      const cacheCandidate = await findQuestion(db, hand, point)
+        .finally(() => { lookupStats.lookups += 1; lookupStats.totalMs += performance.now() - startedAt; }) || false;
       candidateCache.set(signature, cacheCandidate);
       if (!cacheCandidate || cacheCandidate.matchTier !== 1) {
         const direct = await findDirectCorpusSolverMatch(db, hand, point);
@@ -1585,6 +1593,7 @@ export async function auditParsedHands(db, userId, hands, {
       candidateCache.set(signature, LOOKUP_FAILED_SOURCE);
     }
   });
+  await watchLookups(lookupStats);
 
   for (const { hand, handIndex, index, point, signature, externalHandId } of work) {
       const cached = candidateCache.get(signature);
