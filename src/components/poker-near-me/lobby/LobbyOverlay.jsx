@@ -3,6 +3,7 @@ import styles from './ManualSearch.module.css';
 import React from 'react';
 import { localRows, milesFrom } from '../../../lib/poker-near-me/localDiscovery.mjs';
 import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritizeCash, cashPicks, playingToday, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
+import { bestEntry } from '../../../lib/poker-near-me/worthTheDrive.mjs';
 import PokerIdentityMark from '../PokerIdentityMark';
 import { NearbyPokerNights } from '../NearestRooms';
 import { AlertPrompt, HowDidItGo } from '../TournamentTogether';
@@ -107,7 +108,10 @@ export default function LobbyOverlay({
   // The rooms a player saved come first, with tonight's next start at each.
   const mine = nearby.filter(room => favorites?.['venue-'+room.id]).slice(0,2);
   const evening = new Date(now).getHours() >= 15;
-  const picks = starts.filter(entry=>eligibleTournament(entry,choices,favorites,now));
+  const soonest = starts.filter(entry=>eligibleTournament(entry,choices,favorites,now));
+  // A player sent here from a club lobby sees the best nearby tournament of the day first.
+  const best = center ? bestEntry(soonest.filter(({row}) => tonight.some(item => item.row === row)), center, new Date(now)) : null;
+  const picks = best ? [best.entry, ...soonest.filter(entry => entry !== best.entry)] : soonest;
   const expandTo = [10,25,50,100,150].find(value => value > Number(radius));
   const venues = eligible.filter(room=>(!choices.live && choices.game==='ALL') || matchingRooms.has(room)).filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const shortcuts = [['livegames','Cash',0],['calendar','Tournaments',1],['nearme','Venues',2]];
@@ -195,6 +199,7 @@ export default function LobbyOverlay({
             <PokerIdentityMark src={getVenueLogoUrl(row)} name={row.venue_name} size={44}/>
             <span><strong>{Number(row.buy_in) > 0 && !String(row.tournament_name || '').includes('$'+row.buy_in) ? '$'+row.buy_in+' ' : ''}{row.tournament_name || row.game_type || 'Tournament'}</strong>
               {row.venue_name} · {distance(row)}
+              {row === best?.entry.row && <small className={styles.best} data-testid="best-nearby">Best {evening ? 'Tonight' : 'Today'} · ${Number(row.guaranteed).toLocaleString('en-US')} Guaranteed</small>}
               {choices.lead>0 && <small className={styles.deadline}>Leave In {Math.floor((actBy-now)/60000)-choices.lead} Min</small>}</span>
             <span className="pnm-facts"><b>{time}</b>{closes ? 'Late Reg To ' + closes : at-now <= 7200000 ? 'In ' + Math.ceil((at-now)/60000) + ' Min' : date}</span>
           </a>)}

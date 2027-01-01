@@ -46,3 +46,18 @@ export function rankByDrive(rows, origin, now) {
   return rows.map((row) => ({ row, trip: driveFrom(origin, row, now) })).filter(({ trip }) => trip)
     .sort((a, b) => b.trip.score - a.trip.score).map(({ row }) => row);
 }
+
+/**
+ * The one start to show first: the best trip among guaranteed tournaments. Null unless there
+ * is something to choose between, so a lone tournament is never called the best.
+ */
+export function bestEntry(entries, origin, now) {
+  if (entries.length < 2) return null;
+  let best = null;
+  for (const entry of entries) {
+    if (!(money(entry.row.guaranteed) > 0)) continue;
+    const trip = driveFrom(origin, entry.row, now);
+    if (trip && (!best || trip.score > best.trip.score)) best = { entry, trip };
+  }
+  return best;
+}
