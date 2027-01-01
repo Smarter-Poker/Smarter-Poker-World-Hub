@@ -26,6 +26,7 @@
     "a-page-that-exists-is-never-cached-as-missing.law.test.mjs": "run by its own step in build-safety-gate.yml",
     "a-page-with-its-content-is-not-loading.law.test.mjs": "run by its own step in build-safety-gate.yml",
     "a-paid-vip-reward-is-never-silently-unpaid.law.test.mjs": "run by npm script test:marketplace",
+    "a-partner-feed-that-fails-says-why.law.test.mjs": "run by its own step in build-safety-gate.yml",
     "a-pdf-w2g-is-read.law.test.mjs": "run by npm script prebuild",
     "a-pnm-snapshot-never-predates-its-directory-data.law.test.mjs": "run by npm script test:pnm",
     "a-pr-only-check-can-rot-too.law.test.mjs": "run by npm script prebuild",
