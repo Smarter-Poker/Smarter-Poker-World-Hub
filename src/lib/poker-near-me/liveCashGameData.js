@@ -266,9 +266,12 @@ export function cashGameCountLabel(liveData) {
   if (liveData.data_mode === 'catalog') {
     return 'Games Listed, Live Count Unknown';
   }
-  if (liveData.live_count_known === false) return 'Live Count Unavailable';
-  const count = finiteCount(liveData.tables_running);
+  // A count that is missing is not a count of zero.
+  const given = liveData.tables_running ?? liveData.tables_running_total;
+  if (liveData.live_count_known === false || given == null || !Number.isFinite(Number(given))) return 'Live Count Unavailable';
+  const count = finiteCount(given);
   const noun = count === 1 ? 'Table' : 'Tables';
+  if (count === 0 && liveData.data_mode === 'estimated') return 'Usually None At This Hour';
   if (isModeledCashGameData(liveData)) return `Approx. ${count} ${noun}`;
   if (liveData.data_mode === 'mixed') return `${count} ${noun} (Live + Estimated)`;
   if (liveData.data_mode === 'live') return `Live Now: ${count} ${noun}`;

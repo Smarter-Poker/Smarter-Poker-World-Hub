@@ -2947,7 +2947,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 : bravoLiveTables?.data_mode === 'mixed'
                   ? 'Live And Estimated Activity'
                   : bravoLiveTables?.data_mode === 'estimated'
-                    ? cashGameCountLabel({ ...bravoLiveTables, tables_running: bravoLiveTables.tables_running_total })
+                    ? cashGameCountLabel({ ...bravoLiveTables, tables_running: venueLiveGameSections(bravoLiveTables).tablesEstimated })
                     : bravoLiveTables?.data_mode === 'catalog'
                       ? 'Games Spread'
                       : 'Poker Room Profile'}

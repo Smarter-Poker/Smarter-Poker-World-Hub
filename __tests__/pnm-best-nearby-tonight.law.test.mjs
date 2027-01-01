@@ -27,3 +27,12 @@ test('it is wired into the lobby a club lobby ad opens, and the daily message', 
   assert.match(lobby, /data-testid="best-nearby"/);
   assert.match(read('supabase/migrations/20270101201500_the_daily_message_leads_with_the_biggest_guarantee.sql'), /when digest_frequency='earliest' then 0 else greatest/);
 });
+
+test('a missing table count is never shown as zero, and a room page has one total', async () => {
+  const { cashGameCountLabel: label } = await import('../src/lib/poker-near-me/liveCashGameData.js');
+  const room = { data_mode: 'estimated', is_simulated: true, live_count_known: true };
+  assert.equal(label(room), 'Live Count Unavailable');
+  assert.equal(label({ ...room, tables_running: null, tables_running_total: 3 }), 'Approx. 3 Tables');
+  assert.equal(label({ ...room, tables_running: 0 }), 'Usually None At This Hour');
+  assert.match(read('pages/hub/venues/[id].js'), /tables_running: venueLiveGameSections\(bravoLiveTables\)\.tablesEstimated/);
+});
