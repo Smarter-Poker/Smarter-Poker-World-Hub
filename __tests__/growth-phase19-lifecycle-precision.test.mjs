@@ -1207,13 +1207,13 @@ test('Deliverable 4: Offline-to-Online SMS Keyword Capture provisions idempotent
           return res;
         };
 
-        // 1. CLOCK MIKE21 -> upserts lead + provisions 6-char live clock + replies with /tv/<CODE> & /join/<CODE>
+        // 1. CLOCK MIKE21 -> upserts lead + provisions 6-char live clock + replies with /tv/<CODE> & /table-scan/<CODE>
         const clockRes1 = await sendInboundSms('+15125550155', 'clock mike21');
         assert.equal(clockRes1.statusCode, 200);
         const tvMatch = /https:\/\/smarter\.poker\/tv\/([A-Z0-9]{6})/.exec(clockRes1.body);
         assert.ok(tvMatch, `Expected 6-char /tv/<CODE> in TwiML: ${clockRes1.body}`);
         const code1 = tvMatch[1];
-        assert.ok(clockRes1.body.includes(`https://smarter.poker/join/${code1}`));
+        assert.ok(clockRes1.body.includes(`https://smarter.poker/table-scan/${code1}`));
         assert.ok(clockRes1.body.includes('Reply STOP to opt out.'));
 
         assert.equal(smsTables.growth_live_clocks.length, 1);

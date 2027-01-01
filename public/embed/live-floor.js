@@ -66,7 +66,7 @@
 
   function buildEmbedModel(attrs) {
     var opts = attrs && typeof attrs === 'object' ? attrs : {};
-    var code = sanitizeClockCode(opts.clock);
+    var code = sanitizeClockCode(opts.clock || opts.clockCode);
     var mode = sanitizeMode(opts.mode);
     var theme = sanitizeTheme(opts.theme);
     var height = sanitizeHeight(opts.height);
@@ -83,7 +83,7 @@
       encodeURIComponent(theme);
     var joinWaitlistUrl =
       ORIGIN +
-      '/join/' +
+      '/table-scan/' +
       encodedCode +
       '?utm_source=external_live_floor_widget&utm_medium=embed';
     var attributionUrl =
@@ -117,10 +117,10 @@
       '.sp-lf-card { background: ' + bg + '; border: 1.5px solid ' + border + '; border-radius: 14px; overflow: hidden; box-sizing: border-box; }',
       '.sp-lf-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: ' + panelBg + '; border-bottom: 1px solid ' + border + '; }',
       '.sp-lf-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: ' + textPrimary + '; letter-spacing: 0.02em; }',
-      '.sp-lf-dot { width: 8px; height: 8px; border-radius: 999px; background: #10b981; display: inline-block; }',
+      '.sp-lf-dot { width: 8px; height: 8px; border-radius: 999px; background: #38bdf8; display: inline-block; }',
       '.sp-lf-frame { display: block; width: 100%; border: 0; background: ' + bg + '; }',
       '.sp-lf-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: ' + panelBg + '; border-top: 1px solid ' + border + '; }',
-      '.sp-lf-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 14px; border-radius: 9px; background: #10b981; color: #04101d; font-size: 13px; font-weight: 900; text-decoration: none; }',
+      '.sp-lf-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 14px; border-radius: 9px; background: #0ea5e9; color: #04101d; font-size: 13px; font-weight: 900; text-decoration: none; }',
       '.sp-lf-attr { font-size: 12px; font-weight: 700; color: ' + textMuted + '; text-decoration: none; }',
       '.sp-lf-attr strong { color: ' + linkColor + '; font-weight: 800; }',
     ].join('\n');
@@ -133,7 +133,7 @@
     scriptEl.setAttribute('data-sp-mounted', '1');
 
     var model = buildEmbedModel({
-      clock: scriptEl.getAttribute('data-clock'),
+      clock: scriptEl.getAttribute('data-clock') || scriptEl.getAttribute('data-clock-code'),
       mode: scriptEl.getAttribute('data-mode'),
       theme: scriptEl.getAttribute('data-theme'),
       height: scriptEl.getAttribute('data-height'),

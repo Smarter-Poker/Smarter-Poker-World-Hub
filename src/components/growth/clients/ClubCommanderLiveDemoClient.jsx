@@ -206,16 +206,35 @@ const SAMPLE_CREDENTIALS = [
   { key: 'pin', label: 'Floor Manager PIN', value: '1234' },
 ];
 
+export function appendOutreachToDemoHref(rawHref, rawToken) {
+  const href = String(rawHref || '').trim();
+  const tok = String(rawToken || '').trim();
+  if (!href || !/^ao_[0-9a-f]{16,64}$/i.test(tok)) return href;
+  try {
+    const isRelative = href.startsWith('/') && !href.startsWith('//');
+    const parsed = isRelative ? new URL(href, 'https://smarter.poker') : new URL(href);
+    if (!parsed.searchParams.get('outreach')) {
+      parsed.searchParams.set('outreach', tok);
+    }
+    return isRelative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.href;
+  } catch {
+    return href;
+  }
+}
+
 export default function ClubCommanderLiveDemoClient({
   initialTelemetry = null,
   previewVenue = null,
   initialLang = 'en',
+  initialOutreachToken = '',
   children = null,
 }) {
   const [copiedKey, setCopiedKey] = useState('');
   const [roomName, setRoomName] = useState(previewVenue?.name || '');
   const [honeypot, setHoneypot] = useState('');
-  const [outreachToken, setOutreachToken] = useState(previewVenue?.outreachToken || '');
+  const [outreachToken, setOutreachToken] = useState(
+    initialOutreachToken || previewVenue?.outreachToken || ''
+  );
   const [previewLang, setPreviewLang] = useState(
     previewVenue?.lang === 'es' || initialLang === 'es'
       ? 'es'
@@ -870,7 +889,14 @@ export default function ClubCommanderLiveDemoClient({
 
         {/* PRIMARY 1-CLICK CTA */}
         <div className={styles.actions}>
-          <a href="https://smarter.poker/commander/demo" data-testid="launch-club-jaqk-primary-cta" className={styles.primary}>
+          <a
+            href={appendOutreachToDemoHref(
+              'https://smarter.poker/commander/demo',
+              outreachToken || activePreview?.outreachToken || ''
+            )}
+            data-testid="launch-club-jaqk-primary-cta"
+            className={styles.primary}
+          >
             Open The Sample Room
           </a>
           <a href={`#${DEMO_FORM_ID}`} data-testid="ask-for-a-demo-cta" className={styles.button}>
@@ -1238,7 +1264,11 @@ export default function ClubCommanderLiveDemoClient({
               </div>
 
               <a
-                href={surf.href}
+                href={appendOutreachToDemoHref(
+                  surf.href,
+                  outreachToken || activePreview?.outreachToken || ''
+                )}
+                data-testid={`jaqk-surface-link-${surf.key}`}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -1288,7 +1318,10 @@ export default function ClubCommanderLiveDemoClient({
           </div>
 
           <a
-            href="https://commander.smarter.poker/commander/login?manual=1"
+            href={appendOutreachToDemoHref(
+              'https://commander.smarter.poker/commander/login?manual=1',
+              outreachToken || activePreview?.outreachToken || ''
+            )}
             style={{
               display: 'inline-flex',
               alignItems: 'center',

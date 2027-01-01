@@ -226,6 +226,29 @@ export async function getServerSideProps({ req, res, query }) {
   const wantsMd =
     query?.format === 'md' ||
     String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
+  const rawOutreachQuery = cleanPreviewParam(query?.outreach, 80);
+  const validOutreachToken = /^ao_[0-9a-f]{16,64}$/i.test(rawOutreachQuery)
+    ? rawOutreachQuery
+    : '';
+  let cookieOutreachToken = '';
+  if (!validOutreachToken) {
+    const rawCookieHeader = String(req?.headers?.cookie || req?.headers?.Cookie || '');
+    for (const part of rawCookieHeader.split(';')) {
+      const eq = part.indexOf('=');
+      if (eq < 0) continue;
+      if (part.slice(0, eq).trim() !== 'sp_jaqk_outreach') continue;
+      try {
+        const decoded = decodeURIComponent(part.slice(eq + 1).trim());
+        if (/^ao_[0-9a-f]{16,64}$/i.test(decoded)) {
+          cookieOutreachToken = decoded;
+          break;
+        }
+      } catch {
+        /* ignore malformed cookie */
+      }
+    }
+  }
+  const effectiveOutreachToken = validOutreachToken || cookieOutreachToken || '';
 
   // The sample room's own numbers, or none: a failed read shows no numbers at all.
   let telemetry = null;
@@ -300,7 +323,18 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   if (res) {
-    if (previewVenue) {
+    if (validOutreachToken) {
+      const cookieVal = `sp_jaqk_outreach=${encodeURIComponent(validOutreachToken)}; Path=/; Max-Age=604800; SameSite=Lax; Domain=.smarter.poker; Secure`;
+      const existingCookies = typeof res.getHeader === 'function' ? res.getHeader('Set-Cookie') : null;
+      if (Array.isArray(existingCookies)) {
+        res.setHeader('Set-Cookie', [...existingCookies, cookieVal]);
+      } else if (typeof existingCookies === 'string' && existingCookies) {
+        res.setHeader('Set-Cookie', [existingCookies, cookieVal]);
+      } else {
+        res.setHeader('Set-Cookie', cookieVal);
+      }
+    }
+    if (previewVenue || validOutreachToken) {
       res.setHeader('Cache-Control', 'private, no-store');
     } else {
       setPublicSeoHtmlCache(res, { req });
@@ -312,6 +346,7 @@ export async function getServerSideProps({ req, res, query }) {
       initialTelemetry: telemetry,
       previewVenue: previewVenue || null,
       initialLang: previewLang,
+      initialOutreachToken: effectiveOutreachToken || null,
     },
   };
 }
@@ -320,6 +355,7 @@ export default function ClubCommanderDemoPage({
   initialTelemetry = null,
   previewVenue = null,
   initialLang = 'en',
+  initialOutreachToken = null,
 }) {
   const [waitlist, setWaitlist] = useState(INITIAL_WAITLIST);
   const [selectedStake, setSelectedStake] = useState('All Stakes');
@@ -414,6 +450,7 @@ export default function ClubCommanderDemoPage({
           initialTelemetry={initialTelemetry}
           previewVenue={previewVenue}
           initialLang={initialLang}
+          initialOutreachToken={initialOutreachToken || ''}
         >
           <CommanderDemoForm preview={previewVenue} />
           <CommanderRoomQuotes />

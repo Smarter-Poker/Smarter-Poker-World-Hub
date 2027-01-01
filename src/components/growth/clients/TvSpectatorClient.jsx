@@ -36,7 +36,9 @@ const ALLOWED_TV_RESCUE_PATH_RE = /^\/(?:hub\/club-arena|clubs|start\/play-onlin
 export const MAX_TV_SPONSORS = 8;
 export const SPONSOR_TIER_OPTIONS = Object.freeze([
   'Presenting Sponsor',
+  'Title Gala Sponsor',
   'Final Table Sponsor',
+  'Beverage / Dinner Sponsor',
   'Table Sponsor',
 ]);
 
@@ -60,8 +62,12 @@ export function normalizeTvSponsorItem(raw, idx = 0) {
     .trim()
     .slice(0, 80);
   if (!name) return null;
-  const rawTier = String(raw.tier || '').trim();
-  const tier = SPONSOR_TIER_OPTIONS.includes(rawTier) ? rawTier : 'Table Sponsor';
+  const rawTier = String(raw.tier || raw.tierLabel || '')
+    .replace(/[\u0000-\u001F\u007F<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+  const tier = rawTier || 'Table Sponsor';
   const tagline = String(raw.tagline || raw.subtitle || raw.item || '')
     .trim()
     .slice(0, 120);
@@ -98,7 +104,7 @@ export function buildPostEventRecapMessages({
   const dateClause = String(nextSeasonDate || '').trim()
     ? `Save The Date For Next Season: ${String(nextSeasonDate).trim()}`
     : 'Save The Date For Our Next Fundraiser Gala';
-  const joinUrl = `https://smarter.poker/join/${encodeURIComponent(safeCode)}`;
+  const joinUrl = `https://smarter.poker/table-scan/${encodeURIComponent(safeCode)}`;
 
   const sponsorNamesLine =
     normalizedSponsors.length > 0
