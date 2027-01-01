@@ -53,8 +53,11 @@ export const MESSAGE_RULES = Object.freeze([
     [/^push:academy_reminder$/, 'free'],
     [/^kings-club-invite-25(?:-rem72)?:/, 'promo', 'club_invite'],
     [/^step2-recovery:/, 'promo', 'finish_signup'],
-    // The $1 VIP offer 20 minutes after joining KINGS CLUB (vipSignupNudge.mjs).
+    // The $1 VIP offer 20 minutes after joining KINGS CLUB, plus one 48-72h reminder (vipSignupNudge.mjs).
     [/^vip-signup-20m:/, 'timed', 'vip_signup_20m'],
+    [/^vip-signup-48h:/, 'promo', 'vip_signup_48h'],
+    // Once-ever recovery nudge after an unpaid $1 VIP Checkout Session expires (vipAbandonedCheckoutNudge.mjs).
+    [/^vip-checkout-abandoned:/, 'timed', 'vip_checkout_abandoned'],
     // What a Facebook signup must verify before the free 25 chips (verifyForChips.mjs).
     [/^verify-for-chips:/, 'timed', 'verify_for_chips'],
     [/^join-club:/, 'promo', 'join_club'],
