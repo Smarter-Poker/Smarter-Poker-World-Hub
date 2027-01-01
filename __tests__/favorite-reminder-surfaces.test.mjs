@@ -45,7 +45,8 @@ test('a starred event that was cancelled or moved is under the favorite switch',
     assert.equal(map.tournament_favorite_registered_3m, 'tournament_starting');
     assert.ok(PUSH_TYPE_KEYS.has('tournament_favorite'));
     const snapshot = JSON.parse(read('__tests__/fixtures/fn-notification-type-pref-key.snapshot.json'));
-    assert.match(snapshot.source, /20261231222015/);
+    // At or after the migration that named the favorites: a later map keeps them.
+    assert.ok(Number(snapshot.source.match(/migrations\/(\d{14})/)?.[1]) >= 20261231222015, snapshot.source);
     for (const [type, key] of [['tournament_favorite', 'tournament_favorite'], ['tournament_favorite_3m', 'tournament_favorite'],
         ['tournament_favorite_changed', 'tournament_favorite'], ['tournament_favorite_registered_3m', 'tournament_starting']]) {
         assert.equal(snapshot.map[type], key, type);

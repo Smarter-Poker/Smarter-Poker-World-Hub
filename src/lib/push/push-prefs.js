@@ -65,6 +65,10 @@ export const PUSH_TYPES = [
 
     // -- Poker and Clubs ------------------------------------------------------
     { key: 'club_announcement', group: 'Poker and Clubs', label: 'Club Announcements', desc: 'Your club posts news' },
+    // Club Arena's Member Attention Alerts (2027-01-01): a club owner switched
+    // them on in Club Settings, and a member is stuck or is at the Cashier with
+    // an empty wallet. Its own key, so muting it never mutes the club's news.
+    { key: 'member_attention', group: 'Poker and Clubs', label: 'Member Attention Alerts', desc: 'A member of a club you own is stuck, or is at the cashier with an empty wallet' },
     { key: 'table_invite', group: 'Poker and Clubs', label: 'Table Invites', desc: 'You are invited to a table' },
     { key: 'seat_open', group: 'Poker and Clubs', label: 'Seat Available', desc: 'A seat opens on a waitlist you joined' },
     { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for is about to begin' },
