@@ -4045,6 +4045,12 @@
       "sha256": "219aa92572f862af504cc63c5511109ba6c16947e8a779ddee79d6b23e85171d",
       "installedVersion": "20270101164102",
       "installedName": "a_tournament_that_moves_keeps_its_players"
+    },
+    {
+      "path": "supabase/migrations/20270101184730_a_guarantee_in_the_name_is_saved.sql",
+      "sha256": "a75bf8c66c734d7b3ee58c88ff33d51c5290a9d7f23009dd914fbd4a72cec125",
+      "installedVersion": "20270101184730",
+      "installedName": "a_guarantee_in_the_name_is_saved"
     }
   ]
 }

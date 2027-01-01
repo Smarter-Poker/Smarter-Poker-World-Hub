@@ -662,6 +662,7 @@ jobs:
         run: >-
           node --experimental-vm-modules --test
           __tests__/messenger-dock.test.mjs
+          __tests__/messenger-chips-in-every-club.test.mjs
           __tests__/messenger-mobile-official-readability.law.test.mjs
           __tests__/join-notice-push-actions.test.mjs
           __tests__/join-notice-view.test.mjs
@@ -2325,7 +2326,7 @@ jobs:
 
       - name: Poker Near Me Plans Follow A Moved Tournament And A Held Review Waits
         # Both proofs were in the tree and no check named them.
-        run: node --test __tests__/pnm-moved-tournaments-postgres.test.mjs __tests__/a-held-room-review-waits-postgres.test.mjs
+        run: node --test __tests__/pnm-moved-tournaments-postgres.test.mjs __tests__/a-held-room-review-waits-postgres.test.mjs __tests__/a-guarantee-in-the-name-is-saved-postgres.test.mjs
 
       # Run all 39 isolated disposable PostgreSQL 17 suites with bounded
       # concurrency (4 workers) so Pre-Deploy Safety Checks finishes in ~2-3m

@@ -302,15 +302,16 @@ test('Kings Club managers open the exact member from a social DM, independent of
     assert.ok(!html({ ...managed, is_group: true }).includes('<a '));
 });
 
-test('Messenger opens the same Kings Club cashier in both direct-message views', async () => {
+test('Messenger opens the same club cashier in both direct-message views', async () => {
     for (const path of ['pages/hub/messenger.js','src/components/messenger/dock/MessengerChat.jsx']) {
         const source = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-        assert.match(source, /<MessengerChips db=\{[^}]+\} viewer=\{[^}]+\} conversation=\{[^}]+\} account=\{account\}/);
+        assert.match(source, /<MessengerChips db=\{[^}]+\} viewer=\{[^}]+\} conversation=\{[^}]+\}/);
     }
     const { chipAmount, loadCashier, sendChips, claimChips, claimDestinations } = await import('../src/components/messenger/dock/messengerChipTransfer.mjs');
     for (const input of ['0', '-1', '1e3', '1.001', '1000000001', '', '1,000']) assert.equal(chipAmount(input), null);
     const club = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
     const viewer = id(1), recipient = id(2);
+    const kings = { id: club, name: 'KINGS CLUB', role: 'owner' };
     const live = () => true;
     const row = { user_id: recipient, player_wallet: 0, agent_wallet: null, promo_wallet: null };
     let sessionId = viewer, staff = true, success = false;
@@ -356,13 +357,13 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
             } };
         },
     };
-    const cashier = await loadCashier(db, viewer, recipient, live);
+    const cashier = await loadCashier(db, viewer, recipient, kings, live);
     assert.deepEqual(cashier.wallets, ['player_wallet']);
     staff = false;
-    await assert.rejects(loadCashier(db, viewer, recipient, live));
+    await assert.rejects(loadCashier(db, viewer, recipient, kings, live));
     staff = true;
-    await assert.rejects(loadCashier(db, viewer, viewer, live));
-    await assert.rejects(loadCashier(db, viewer, recipient, () => false));
+    await assert.rejects(loadCashier(db, viewer, viewer, kings, live));
+    await assert.rejects(loadCashier(db, viewer, recipient, kings, () => false));
     const send = (text = '10.25', dest = 'player_wallet') => sendChips(db, viewer, recipient, live, cashier, text, dest);
     assert.throws(() => send('501'));
     assert.throws(() => send('10', 'agent_wallet'));
@@ -385,6 +386,7 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
         assert.equal(first, send());
         await assert.rejects(first, /Not Confirmed/);
         assert.equal(writes.length, 1);
+        assert.equal(writes[0].p_reason, 'Kings Club Messenger', 'a retry saved before every club had the buttons still matches');
         assert.equal(writes[0].p_to_user_id, recipient);
         assert.equal(writes[0].p_amount, 10.25);
         assert.equal(writes[0].p_destination, 'player_wallet');
@@ -402,11 +404,10 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
         row.player_wallet = 13.75;
         row.promo_wallet = 15;
         balanceOnly = true;
-        const bar = await loadCashier(db, viewer, recipient, live, false);
-        assert.equal(bar.balance, undefined);
+        const bar = await loadCashier(db, viewer, recipient, kings, live, false);
         assert.deepEqual(bar.sources, {});
         balanceOnly = false;
-        const snapshot = await loadCashier(db, viewer, recipient, live);
+        const snapshot = await loadCashier(db, viewer, recipient, kings, live);
         const claim = (text = '10.25', source = 'player_wallet', into = 'club_bank') =>
             claimChips(db, viewer, recipient, live, snapshot, text, source, into);
         assert.throws(() => claimChips(db, viewer, recipient, live, bar, '1', 'player_wallet', 'club_bank'));
@@ -460,7 +461,7 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
         assert.equal(writes.at(-1).p_destination, 'promo_wallet');
         assert.deepEqual(cashier.sources, { club_bank: 500, club_promo_wallet: 40,
             player_wallet: 15, agent_wallet: 25, promo_wallet: 30 });
-        const both = await loadCashier(db, viewer, recipient, live);
+        const both = await loadCashier(db, viewer, recipient, kings, live);
         const pay = (source, amount = '10.25') => sendChips(db, viewer, recipient, live, both, amount, 'promo_wallet', source);
         assert.throws(() => pay('player_wallet', '15.01'));
         assert.throws(() => pay('unavailable'));

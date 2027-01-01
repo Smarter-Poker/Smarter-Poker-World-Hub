@@ -200,28 +200,21 @@ test('Smarter.Poker Official and Support never receive Kings Club Send Chips, Cl
 
     const dockStateMod = await import('../src/components/messenger/dock/dockState.mjs');
     const chipTransferMod = await import('../src/components/messenger/dock/messengerChipTransfer.mjs');
+    const chipClubsMod = await import('../src/components/messenger/dock/messengerChipClubs.mjs');
+    const chipDuplicateMod = await import('../src/components/messenger/dock/messengerChipDuplicate.mjs');
     const MessengerChips = compileComponent('src/components/messenger/dock/MessengerChips.jsx', (spec) => {
         if (spec === './dockState.mjs') return dockStateMod;
         if (spec === './messengerChipTransfer.mjs') return chipTransferMod;
+        if (spec === './messengerChipClubs.mjs') return chipClubsMod;
+        if (spec === './messengerChipDuplicate.mjs') return chipDuplicateMod;
         return null;
     }).default;
 
-    const officialMarkup = renderToStaticMarkup(React.createElement(MessengerChips, {
-        db: {},
-        viewer: VIEWER_ID,
-        conversation: staleOfficial,
-        account: { ...officialAccount, adminPath: `/hub/club-arena/clubs/kings-club/members/${ALERT_SENDER_ID}` },
-    }));
-    assert.equal(officialMarkup, '', 'MessengerChips must render nothing for Smarter.Poker Official');
-
-    const playerMarkup = renderToStaticMarkup(React.createElement(MessengerChips, {
-        db: {},
-        viewer: VIEWER_ID,
-        conversation: playerConv,
-        account: playerAccount,
-    }));
-    assert.match(playerMarkup, /Send Chips/);
-    assert.match(playerMarkup, /Claim Back/);
+    // An official thread has no chip part at all, so nothing ever asks the server for its clubs.
+    // An ordinary player gets one; messenger-chips-in-every-club.test.mjs presses its buttons.
+    const chips = conversation => MessengerChips({ db: {}, viewer: VIEWER_ID, conversation });
+    assert.equal(chips(staleOfficial), null, 'MessengerChips must render nothing for Smarter.Poker Official');
+    assert.equal(chips(playerConv)?.props.recipient, PLAYER_ID);
 });
 
 test('routed Bug Reports from Smarter.Poker Official render one-tap Copy Report and Open Queue controls and refuse spoofed senders', () => {
