@@ -1256,11 +1256,14 @@ GitHub's environment to execute:
   (`scripts/qualification/promotionsLive.mjs`) and checks that the counts,
   words, width, tasks and one task's details are what a player should see and
   that the feed answers within 10 seconds (and refuses a signed-out caller
-  with a JSON 401). It never presses Launch Task: every `/api/offerwall/`
+  with a JSON 401). On that visit it never presses Launch Task: every `/api/offerwall/`
   address but the feed, and every host that is not ours, is aborted in the
   browser, and the page's own counters are answered there, so it changes
   nothing. The club is the one `/api/hub/my-games` names for the fixture; with
-  none the outcome is could-not-tell, never a pass. It opens or closes one
+  none the outcome is could-not-tell, never a pass. Since 2026-12-31 a
+  visit of its own (`promotionsLaunchLive.mjs`) presses Launch Task once for
+  each way a task opens (frame, own tab, app store), with the launch, start and
+  consent answered inside the browser, so no partner sees a click. It opens or closes one
   `promotions-phone-check` GitHub issue. Pinned by
   `__tests__/promotions-phone-check-changes-nothing.law.test.mjs`.
 
