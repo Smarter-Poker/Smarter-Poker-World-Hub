@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { clearBetween, clearNights, playerActions, runSteps } from '../scripts/ci/player-actions-live.mjs';
+import { clearBetween, clearNights, clearPhotoCount, playerActions, runSteps } from '../scripts/ci/player-actions-live.mjs';
 import { reasons } from '../scripts/ci/hub-live-reason.mjs';
 
 const migration = (name) => {
@@ -126,5 +126,10 @@ test('the check clears rows between its two players and never anybody else', asy
   await clearNights({ from: () => q }, 'a');
   assert.deepEqual(filters, ['user_id=a', 'user_id=a']);
   await assert.rejects(() => clearNights({ from: () => q }, ''));
+  filters.length = 0;
+  await clearPhotoCount({ from: () => q }, 'a');
+  assert.deepEqual(filters, ['bucket_key=pnm-venue-photo:a'], 'one player, one counter');
+  assert.match(readFileSync('pages/api/poker/venue-photos.js', 'utf8'), /key: `pnm-venue-photo:\$\{user\.id\}`/, 'the page and the check name the same counter');
+  await assert.rejects(() => clearPhotoCount({ from: () => q }, ''));
   assert.match(readFileSync('.github/workflows/hub-live-check.yml', 'utf8'), /run: node scripts\/ci\/player-actions-live\.mjs/);
 });
