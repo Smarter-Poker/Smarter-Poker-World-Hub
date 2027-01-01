@@ -72,6 +72,16 @@ const MAX_CLUBS = 50;
  */
 const UNION_WEEKS_NEVER_SETTLED_THROUGH = '2026-09-06';
 
+/**
+ * The database pays each week itself (cron `union-weekly-rakeback-close`), one
+ * book at a time, and answers `skipped` to anyone else while it works. On
+ * 2026-12-28 it paid the last small clubs at 10:35 UTC; this job asked at 10:30
+ * and called them a failure. A week that ended this many days ago or less is
+ * still the close's to finish. An older one is not, and still fails.
+ */
+const CLOSE_MAY_STILL_BE_PAYING_DAYS = 2;
+const CLOSE_IS_WORKING = new Set(['already_running', 'maintenance_window']);
+
 let _admin = null;
 function getAdmin() {
   if (_admin) return _admin;
@@ -207,6 +217,7 @@ async function handler(req, res) {
     const deferredReasons = {};
     let deferredTotal = 0;
     let ranOutOfTime = false;
+    const closeIsPaying = new Set();
 
     for (const clubId of clubs.slice(0, MAX_CLUBS)) {
       for (let pass = 0; pass < MAX_PASSES_PER_CLUB; pass++) {
@@ -222,6 +233,11 @@ async function handler(req, res) {
         }
         if (!data?.success) {
           failures.push({ club_id: clubId, error: data?.error || 'refused' });
+          break;
+        }
+
+        if (data.skipped === true && CLOSE_IS_WORKING.has(data.reason)) {
+          closeIsPaying.add(clubId);
           break;
         }
 
@@ -275,17 +291,53 @@ async function handler(req, res) {
       (deferredReasons.no_membership_at_earning_club || 0);
     // Deferrals with a durable cause are reported, not paged on - a club with
     // an empty treasury is not something another tick fixes.
-    const actionable = unfinished && remaining > blockedOnFunding;
+    // Left to the weekly close, which is paying them now and alerts by itself
+    // when it cannot (union_accounting_scheduler, weekly_club_accounting).
+    const newestWeek = new Date(started - CLOSE_MAY_STILL_BE_PAYING_DAYS * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    // Read again, never taken from the opening list: the close may have paid those
+    // periods since, and subtracting them anyway would hide an older unpaid week.
+    let leftToTheClose = 0;
+    if (closeIsPaying.size > 0) {
+      const { count, error } = await admin
+        .from('rakeback_periods')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending')
+        .in('club_id', [...closeIsPaying])
+        .gte('period_end', newestWeek)
+        .lt('period_end', today);
+      if (error) {
+        return res.status(500).json({
+          status: 'failed',
+          stage: 'read_left_to_close',
+          periods_settled: periodsSettled,
+          failures,
+          error: error.message,
+          duration_ms: Date.now() - started,
+        });
+      }
+      leftToTheClose = count ?? 0;
+    }
+    const actionable = remaining > blockedOnFunding + leftToTheClose;
     const status = failures.length > 0 || actionable ? 500 : 200;
 
     return res.status(status).json({
-      status: failures.length > 0 ? 'partial' : unfinished ? 'incomplete' : 'ok',
+      status:
+        failures.length > 0
+          ? 'partial'
+          : !unfinished
+            ? 'ok'
+            : actionable || leftToTheClose === 0
+              ? 'incomplete'
+              : 'weekly_close_running',
       dry_run: false,
       clubs_processed: Math.min(clubs.length, MAX_CLUBS),
       periods_settled: periodsSettled,
       total_payout: Math.round(totalPayout * 100) / 100,
       periods_remaining: remaining,
       never_settled_by_ruling: neverSettled,
+      left_to_weekly_close: leftToTheClose,
       deferred: deferredTotal,
       deferred_reasons: deferredReasons,
       ran_out_of_time: ranOutOfTime,
