@@ -290,23 +290,27 @@ export async function ensureSameIntentOpenSessionClaim({
     return false;
   }
 
-  const claimRpc = ['claim', 'vip', 'subscription', 'checkout'].join('_');
-  const completeRpc = ['complete', 'vip', 'subscription', 'checkout'].join('_');
-  const { data: reboundClaim, error: reboundErr } = await supabase.rpc(claimRpc, {
-    p_user_id: userId,
-    p_request_id: sessionRequestId,
-    p_intent_hash: intentHash,
-    p_lease_seconds: leaseSeconds,
-  });
-  if (reboundErr) return false;
-  if (reboundClaim?.claimed || reboundClaim?.state === 'initializing') {
-    const { data: completed, error: completeErr } = await supabase.rpc(completeRpc, {
+  const { data: reboundClaim, error: reboundErr } = await supabase.rpc(
+    'claim_vip_subscription_checkout',
+    {
       p_user_id: userId,
       p_request_id: sessionRequestId,
-      p_session_id: sessionId,
-      p_session_url: sessionUrl,
-      p_expires_at: claimExpiresAt,
-    });
+      p_intent_hash: intentHash,
+      p_lease_seconds: leaseSeconds,
+    }
+  );
+  if (reboundErr) return false;
+  if (reboundClaim?.claimed || reboundClaim?.state === 'initializing') {
+    const { data: completed, error: completeErr } = await supabase.rpc(
+      'complete_vip_subscription_checkout',
+      {
+        p_user_id: userId,
+        p_request_id: sessionRequestId,
+        p_session_id: sessionId,
+        p_session_url: sessionUrl,
+        p_expires_at: claimExpiresAt,
+      }
+    );
     return !completeErr && completed === true;
   }
   return reboundClaim?.state === 'open' && reboundClaim?.session_id === sessionId;
