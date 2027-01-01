@@ -1,0 +1,40 @@
+/* Above the footer, and above the seat reminder when that is showing too. */
+.dock {
+  position: fixed;
+  left: 12px;
+  bottom: calc(var(--sp-footer-height, 72px) + max(8px, var(--sp-active-seat-clearance, 0px)));
+  z-index: 1049;
+  display: flex;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: linear-gradient(120deg, #0d3468, #041a38) padding-box,
+    linear-gradient(125deg, #46576c, white 14%, #8193aa 27%, white 42%, #435876 67%, white 88%, #536072) border-box;
+  filter: drop-shadow(0 4px 6px #0008);
+  color: white;
+  font: 700 14px/1 Inter, sans-serif;
+}
+
+.link, .close {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+}
+
+.link {
+  padding: 0 4px 0 14px;
+  text-decoration: none;
+}
+
+.close {
+  justify-content: center;
+  width: 44px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.link:focus-visible, .close:focus-visible {
+  outline: 2px solid #45adff;
+  outline-offset: -4px;
+}
