@@ -26,12 +26,12 @@ const C = {
     border: '#3E4042', borderLight: '#333536',
     greenDim: 'rgba(49, 162, 76, 0.12)',
     cyanDim: 'rgba(0, 191, 255, 0.12)',
-    yellowDim: 'rgba(234, 179, 8, 0.12)',
-    yellow: '#eab308',
+    yellowDim: 'rgba(134, 218, 255, 0.12)',
+    yellow: '#86daff',
 };
 
 const ROLE_COLORS = {
-    owner: '#eab308', manager: '#f97316', floor: '#22c55e',
+    owner: '#86daff', manager: '#f97316', floor: '#22c55e',
     dualrate: '#06b6d4', cashier: '#a855f7', brush: '#ec4899',
     dealer: '#6b7280', security: '#ef4444',
 };

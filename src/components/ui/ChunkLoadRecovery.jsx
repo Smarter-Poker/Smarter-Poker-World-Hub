@@ -20,7 +20,7 @@ import { useRouter } from 'next/router';
 // boundaries can share the SAME detection and the SAME reload budget. A chunk
 // error caught by a boundary never reaches the window listeners below, which
 // is exactly the case where the user is looking at a dead section.
-import { isChunkError, canAutoReload } from '../../lib/chunkRecovery';
+import { isChunkError, canAutoReload, tryStaleBundleTdzReload } from '../../lib/chunkRecovery';
 
 export default function ChunkLoadRecovery() {
     const router = useRouter();
@@ -34,7 +34,13 @@ export default function ChunkLoadRecovery() {
         // These fire when dynamic import() calls fail (stale chunks after deploy)
         // ═══════════════════════════════════════════════════════════════════════
         const handleError = (event) => {
-            if (!isChunkError(event?.error || event)) return;
+            const err = event?.error || event;
+            if (!isChunkError(err)) {
+                void tryStaleBundleTdzReload(err, {
+                    onBeforeReload: () => setShowBanner(true),
+                });
+                return;
+            }
 
             console.warn('[ChunkLoadRecovery] 🔄 Stale chunk detected! Reloading...');
 
@@ -53,7 +59,12 @@ export default function ChunkLoadRecovery() {
         // Dynamic imports reject their promise when the chunk 404s
         // ═══════════════════════════════════════════════════════════════════════
         const handleRejection = (event) => {
-            if (!isChunkError(event?.reason)) return;
+            if (!isChunkError(event?.reason)) {
+                void tryStaleBundleTdzReload(event?.reason, {
+                    onBeforeReload: () => setShowBanner(true),
+                });
+                return;
+            }
 
             console.warn('[ChunkLoadRecovery] 🔄 Chunk load promise rejected! Reloading...');
 

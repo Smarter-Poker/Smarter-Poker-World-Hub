@@ -98,7 +98,7 @@ test('World Hub retains every approved action, live state and canonical menu own
   assert.match(header, /onCommandMenuOpenChange\?\.\(nextOpen\)/);
   assert.match(header, /isCommandMenuControlled/);
   assert.match(header, /onWallet=\{\(\) => setIsWalletOpen\(true\)\}/);
-  assert.match(header, /onVip=\{\(\) => router\.push\('\/hub\/vip-membership'\)\}/);
+  assert.match(header, /onVip=\{\(\) => router\.push\('\/hub\/vip-membership\/manage'\)\}/);
   assert.match(header, /onMessages=\{\(\) => router\.push\('\/hub\/messenger'\)\}/);
   assert.match(header, /onNotifications=\{\(\) => openOverlay\('notifications'\)\}/);
   assert.match(header, /`Open \$\{resolvedHeaderWorld\.label\} Command Menu`/);
@@ -155,7 +155,7 @@ test('Commander consumes the same surface, live portrait, entitlement and existi
   assert.match(commander, /onBack=\{\(\) => router\.back\(\)\}/);
   for (const [prop, route] of [
     ['onHub', '/hub'], ['onProfile', '/hub/profile'],
-    ['onWallet', '/hub/diamond-store'], ['onVip', '/hub/vip-membership'],
+    ['onWallet', '/hub/diamond-store'], ['onVip', '/hub/vip-membership/manage'],
     ['onMessages', '/hub/messenger'], ['onNotifications', '/hub/notifications'],
   ]) {
     assert.ok(commander.includes(`${prop}={() => router.push('${route}')}`), `${prop} keeps ${route}`);
@@ -323,7 +323,7 @@ for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
   });
 }
 
-test('all 343 Hub page modules own the shared header or inherit the app-root fallback', () => {
+test('all 344 Hub page modules own the shared header or inherit the app-root fallback', () => {
   const files = walk(join(root, 'pages/hub'));
   const filesByRoute = new Map(files.map((file) => [pageRoute(file), file]));
   const fallbackBlock = appRoot.match(
@@ -358,7 +358,7 @@ test('all 343 Hub page modules own the shared header or inherit the app-root fal
   assert.ok(filesByRoute.has('/hub/commander/tournament-hub'), 'Club Commander Tournament Overview Hub owns the Commander player header');
   assert.ok(filesByRoute.has('/hub/commander/vip-rsvp'), 'Club Commander VIP Feature-Table RSVP Portal owns the Commander player header');
   assert.ok(filesByRoute.has('/hub/home-games/imported/[id]'), 'imported games keep the shared header');
-  assert.equal(files.length, 343); // Imported Home Game detail (2026-12-30). // 342 with /hub/my-clubs now a redirect in next.config.js (2026-12-28). 343 with /hub/invite and /hub/near-you (2026-12-28). 341 with Weekly Games /hub/weekly-games (2026-12-27). 340 with Club Commander Tournament Overview /hub/commander/tournament-hub and VIP Feature-Table RSVP /hub/commander/vip-rsvp (2026-12-27). 338 with the first game page /hub/take-a-seat (2026-12-26). 337 with the Club Commander Player Tax Center /hub/commander/tax-center (2026-12-26). 336 with the no-referral welcome page /hub/welcome (2026-12-25). 335 with the magazine story pages /hub/magazine/[issue]/[story] (2026-12-23). 334 with the live-table HUD /hub/poker-brain retired (2026-12-23). Includes both reward routes, the player survey /hub/player-survey and the flagged survey review /hub/admin/player-survey (2026-12-23), the four paginated news/video archives, /hub/poker-academy/lingo, the three Poker Academy Course 2 pages plus the first-session card (2026-12-09), the public lesson directory and lesson pages under /hub/poker-academy/lessons (2026-12-11), /hub/poker-academy/placement-test (2026-12-11), the public shared Course 1 certificate /hub/training/academy/certificate/[token] (2026-12-11), /hub/poker-academy/play-within-your-limits (2026-12-11), the Poker Academy study group page /hub/training/academy/study-group (2026-12-11), the Poker Trivia group mini-quiz page /hub/trivia/group-quiz (2026-12-12), the Organic Discovery Wave 19 programmatic GTO drill briefing page /hub/training/drills/[gameId] (2026-12-12), the Wave K embed builder /hub/trivia/embeds (2026-12-12), and the Poker Near Me <-> Club Commander existing-listing claim bridge /hub/poker-near-me/claim-venue (2026-12-15), the staff Home Game Operations page /hub/admin/home-game-operations (2026-12-17), plus the Home Game Host Guide /hub/home-games/host-guide (2026-12-18), plus the magazine Live Edition /hub/magazine/live (2026-12-21), plus the player story permission page /hub/magazine/permission (2026-12-22).
+  assert.equal(files.length, 344); // One dated tournament, /hub/poker-near-me/tournament/[id] (2026-12-31). // Imported Home Game detail (2026-12-30). // 342 with /hub/my-clubs now a redirect in next.config.js (2026-12-28). 343 with /hub/invite and /hub/near-you (2026-12-28). 341 with Weekly Games /hub/weekly-games (2026-12-27). 340 with Club Commander Tournament Overview /hub/commander/tournament-hub and VIP Feature-Table RSVP /hub/commander/vip-rsvp (2026-12-27). 338 with the first game page /hub/take-a-seat (2026-12-26). 337 with the Club Commander Player Tax Center /hub/commander/tax-center (2026-12-26). 336 with the no-referral welcome page /hub/welcome (2026-12-25). 335 with the magazine story pages /hub/magazine/[issue]/[story] (2026-12-23). 334 with the live-table HUD /hub/poker-brain retired (2026-12-23). Includes both reward routes, the player survey /hub/player-survey and the flagged survey review /hub/admin/player-survey (2026-12-23), the four paginated news/video archives, /hub/poker-academy/lingo, the three Poker Academy Course 2 pages plus the first-session card (2026-12-09), the public lesson directory and lesson pages under /hub/poker-academy/lessons (2026-12-11), /hub/poker-academy/placement-test (2026-12-11), the public shared Course 1 certificate /hub/training/academy/certificate/[token] (2026-12-11), /hub/poker-academy/play-within-your-limits (2026-12-11), the Poker Academy study group page /hub/training/academy/study-group (2026-12-11), the Poker Trivia group mini-quiz page /hub/trivia/group-quiz (2026-12-12), the Organic Discovery Wave 19 programmatic GTO drill briefing page /hub/training/drills/[gameId] (2026-12-12), the Wave K embed builder /hub/trivia/embeds (2026-12-12), and the Poker Near Me <-> Club Commander existing-listing claim bridge /hub/poker-near-me/claim-venue (2026-12-15), the staff Home Game Operations page /hub/admin/home-game-operations (2026-12-17), plus the Home Game Host Guide /hub/home-games/host-guide (2026-12-18), plus the magazine Live Edition /hub/magazine/live (2026-12-21), plus the player story permission page /hub/magazine/permission (2026-12-22).
   assert.deepEqual(uncovered, []);
   assert.deepEqual(duplicateHeaders, []);
   assert.match(appRoot, /!trainingPageOwnsHeader && <UniversalHeader/);

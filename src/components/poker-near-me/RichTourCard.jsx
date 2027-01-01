@@ -10,6 +10,7 @@ import useSWR from 'swr';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
 import { PnmPlateLabel } from './TourCard';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 
 const TOUR_TONES = {
     'WSOP': 'gold', 'WPT': 'red', 'WSOPC': 'gold', 'MSPT': 'blue',
@@ -62,7 +63,7 @@ function TourCardSkeleton({ venue }) {
         <PokerNearMePanelShell className="pnm-console-card pnm-console-card--tour rich-tour-card is-loading" bodyClassName="pnm-console-card__body">
             <div className="card-header">
                 {safeImageUrl(venue.logo_url) && !logoFailed ? (
-                    <img src={safeImageUrl(venue.logo_url)} alt={code}
+                    <img src={roomLogo(venue.logo_url)} alt={code}
                         onError={() => setLogoFailed(true)}
                         className="pnm-console-card__logo" />
                 ) : (
@@ -171,7 +172,7 @@ function RichTourCard({ venue, prefetchedTour = null, isFavorited, onFavorite, o
 
             <div className="pnm-console-card__header">
                 {logoUrl && !logoFailed ? (
-                    <img src={logoUrl} alt={tourCode} loading="lazy" decoding="async" onError={() => setLogoFailed(true)} className="pnm-console-card__logo" />
+                    <img src={roomLogo(logoUrl, 256)} alt={tourCode} loading="lazy" decoding="async" onError={() => setLogoFailed(true)} className="pnm-console-card__logo" />
                 ) : (
                     <div className="pnm-console-card__brand" data-tone={tourTone}>
                         <span>{tourCode || 'TOUR'}</span>

@@ -31,6 +31,7 @@ import {
   vipIntroOfferAppliesToPlan,
 } from '../../../src/lib/store/vipIntroOffer.mjs';
 import {
+  checkVipIntroCheckoutAllowance,
   createStripeCheckoutSessionWithIdempotencyRecovery,
   formatVipIntroCheckoutLimitMessage,
   isConcurrentStripeReplayError,
@@ -38,8 +39,15 @@ import {
 } from '../../../src/lib/store/vipCheckoutRetry.mjs';
 import {
   consumeVipIntroCheckoutAllowance,
+  readVipRunningTermBlocksCard,
   resolveVipIntroOffer,
+  vipIntroCheckoutBuckets,
 } from '../../../src/lib/store/vipIntroEligibility';
+import {
+  ensureSameIntentOpenSessionClaim,
+  extractOpenSessionIdentities,
+  inspectIncompleteVipSubscription,
+} from '../../../src/lib/store/vipIncompleteSubscriptionRecovery.mjs';
 import {
   BLOCKING_RECURRING_VIP_STATUSES,
   STRIPE_VIP_AUTHORITY,
@@ -71,6 +79,7 @@ const {
   inspectStripeRuntime,
   isProductionRuntime,
 } = require('../../../src/lib/store/stripeRuntimeMode');
+import { recordServerVipCheckoutRefusal } from '../../../src/lib/store/vipServerRefusalTelemetry.mjs';
 import { shopPackRefusal } from '../../../src/lib/club-arena/shopPackAccess.mjs';
 const { isDeliverableShopItem } = require('../../../src/lib/club-arena/shopItemRules');
 
@@ -1675,10 +1684,50 @@ async function findActiveLifetimeCheckout(userId) {
 }
 
 export default async function handler(req, res) {
+  let trackedVipRefusalUserId = null;
+  let pendingVipRefusalTelemetry = null;
+  if (req?.body?.type === 'subscription' && isProductionRuntime(process.env)) {
+    let capturedStatusCode = 200;
+    const origStatus = typeof res.status === 'function' ? res.status.bind(res) : null;
+    const origJson = typeof res.json === 'function' ? res.json.bind(res) : null;
+    if (origStatus && origJson) {
+      res.status = (code) => {
+        capturedStatusCode = Number(code) || 200;
+        const chained = origStatus(code);
+        return chained || res;
+      };
+      res.json = (payload) => {
+        if (capturedStatusCode >= 400 && !pendingVipRefusalTelemetry) {
+          const refusalCode =
+            payload?.error?.code ||
+            (typeof payload?.error === 'string' && /^[A-Z0-9_]{3,80}$/.test(payload.error)
+              ? payload.error
+              : null) ||
+            payload?.code ||
+            null;
+          pendingVipRefusalTelemetry = Promise.race([
+            recordServerVipCheckoutRefusal(() => getSupabase(), {
+              userId: trackedVipRefusalUserId,
+              req,
+              status: capturedStatusCode,
+              code: refusalCode,
+              env: process.env,
+            }),
+            new Promise((resolve) => setTimeout(resolve, 400)),
+          ]).catch(() => {});
+          return pendingVipRefusalTelemetry.then(() => origJson(payload));
+        }
+        return origJson(payload);
+      };
+    }
+  }
   try {
     setPrivateCommerceResponse(res);
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-      if (!applyRateLimit(req, res, LIMITS.write)) return;
+      if (!applyRateLimit(req, res, LIMITS.write)) {
+        if (pendingVipRefusalTelemetry) await pendingVipRefusalTelemetry;
+        return;
+      }
     }
 
     if (req.method !== 'POST') {
@@ -1691,6 +1740,7 @@ export default async function handler(req, res) {
 
     let subscriptionClaim = null;
     let verifiedZeroOpenVipSessions = false;
+    let prefetchedOpenSessions = null;
     try {
       const authHeader = req.headers.authorization;
       if (!authHeader) {
@@ -1713,6 +1763,7 @@ export default async function handler(req, res) {
           error: { code: 'INVALID_TOKEN', message: 'Invalid token' },
         });
       }
+      trackedVipRefusalUserId = user.id;
 
       // Fast verified sessions omit the auth metadata. Load it once for
       // subscription checkout, sharing the same user with both email gates.
@@ -2171,7 +2222,15 @@ export default async function handler(req, res) {
           .eq('user_id', user.id)
           .in('status', BLOCKING_RECURRING_VIP_STATUSES);
         if (activeReadError) throw activeReadError;
-        const hasCardSubscription = hasBlockingRecurringCardSubscription(activeRows);
+        const nonIncompleteRows = (activeRows || []).filter(
+          (row) => String(row?.status || '').trim().toLowerCase() !== 'incomplete'
+        );
+        const incompleteLocalRows = (activeRows || []).filter(
+          (row) =>
+            String(row?.status || '').trim().toLowerCase() === 'incomplete' &&
+            hasBlockingRecurringCardSubscription([row])
+        );
+        const hasCardSubscription = hasBlockingRecurringCardSubscription(nonIncompleteRows);
         if (hasCardSubscription) {
           return res.status(409).json({
             success: false,
@@ -2181,6 +2240,16 @@ export default async function handler(req, res) {
                 type === 'vip_lifetime'
                   ? 'Cancel your active recurring VIP plan before purchasing Lifetime VIP.'
                   : 'You already have an active VIP subscription.',
+            },
+          });
+        }
+        if (incompleteLocalRows.length > 0 && !profile?.stripe_customer_id) {
+          return res.status(503).json({
+            success: false,
+            retryable: true,
+            error: {
+              code: 'VIP_ELIGIBILITY_UNAVAILABLE',
+              message: 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
             },
           });
         }
@@ -2224,13 +2293,51 @@ export default async function handler(req, res) {
               }
             }
           }
+          if (incompleteLocalRows.length > 0) {
+            const listedIds = new Set(
+              (subscriptions?.data || []).map((entry) => entry?.id).filter(Boolean)
+            );
+            const missingLocalIncomplete = incompleteLocalRows.some(
+              (row) => !listedIds.has(String(row.stripe_subscription_id || '').trim())
+            );
+            if (missingLocalIncomplete) {
+              return res.status(503).json({
+                success: false,
+                retryable: true,
+                error: {
+                  code: 'VIP_ELIGIBILITY_UNAVAILABLE',
+                  message: 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
+                },
+              });
+            }
+          }
           const knownVipPriceIds = Object.values(VIP_SUBSCRIPTION_PLANS).map(
             (plan) => process.env[plan.envVar]
           );
-          const subscriptionAuthorities = subscriptions.data
+          const blockingSubscriptionEntries = (subscriptions?.data || [])
             .filter((entry) => BLOCKING_RECURRING_VIP_STATUSES.includes(entry.status))
-            .map((entry) => classifyStripeSubscriptionForVip(entry, { knownVipPriceIds }));
-          if (subscriptionAuthorities.includes(STRIPE_VIP_AUTHORITY.VIP)) {
+            .map((entry) => ({
+              entry,
+              authority: classifyStripeSubscriptionForVip(entry, { knownVipPriceIds }),
+            }));
+          if (
+            blockingSubscriptionEntries.some(
+              ({ authority }) => authority === STRIPE_VIP_AUTHORITY.UNKNOWN
+            )
+          ) {
+            return res.status(503).json({
+              success: false,
+              retryable: true,
+              error: {
+                code: 'VIP_ELIGIBILITY_UNAVAILABLE',
+                message: 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
+              },
+            });
+          }
+          const vipBlockingSubscriptions = blockingSubscriptionEntries
+            .filter(({ authority }) => authority === STRIPE_VIP_AUTHORITY.VIP)
+            .map(({ entry }) => entry);
+          if (vipBlockingSubscriptions.some((entry) => entry.status !== 'incomplete')) {
             return res.status(409).json({
               success: false,
               error: {
@@ -2242,15 +2349,72 @@ export default async function handler(req, res) {
               },
             });
           }
-          if (subscriptionAuthorities.includes(STRIPE_VIP_AUTHORITY.UNKNOWN)) {
-            return res.status(503).json({
-              success: false,
-              retryable: true,
-              error: {
-                code: 'VIP_ELIGIBILITY_UNAVAILABLE',
-                message: 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
-              },
+          const incompleteVipSubscriptions = vipBlockingSubscriptions.filter(
+            (entry) => entry.status === 'incomplete'
+          );
+          if (incompleteVipSubscriptions.length > 0) {
+            prefetchedOpenSessions = await stripe.checkout.sessions.list({
+              customer: profile.stripe_customer_id,
+              status: 'open',
+              limit: 100,
             });
+            if (prefetchedOpenSessions?.has_more) {
+              return res.status(503).json({
+                success: false,
+                retryable: true,
+                error: {
+                  code: 'VIP_ELIGIBILITY_UNAVAILABLE',
+                  message: 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
+                },
+              });
+            }
+            const { openSessionSubscriptionIds, openSessionRequestIds } =
+              extractOpenSessionIdentities(prefetchedOpenSessions, { userId: user.id });
+            let hasOpenSessionIncomplete = false;
+            for (const incompleteSub of incompleteVipSubscriptions) {
+              const inspection = await inspectIncompleteVipSubscription({
+                stripe,
+                subscription: incompleteSub,
+                openSessionSubscriptionIds,
+                openSessionRequestIds,
+                autoCancel: true,
+              });
+              if (inspection.action === 'block') {
+                return res.status(409).json({
+                  success: false,
+                  error: {
+                    code: 'ACTIVE_SUBSCRIPTION_EXISTS',
+                    message:
+                      type === 'vip_lifetime'
+                        ? 'Cancel your active recurring VIP plan before purchasing Lifetime VIP.'
+                        : 'You already have an active VIP subscription.',
+                  },
+                });
+              }
+              if (inspection.action === 'unknown') {
+                return res.status(503).json({
+                  success: false,
+                  retryable: true,
+                  error: {
+                    code: 'VIP_ELIGIBILITY_UNAVAILABLE',
+                    message: 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
+                  },
+                });
+              }
+              if (inspection.action === 'open_session') {
+                hasOpenSessionIncomplete = true;
+              }
+            }
+            if (hasOpenSessionIncomplete && type === 'vip_lifetime') {
+              return res.status(409).json({
+                success: false,
+                error: {
+                  code: 'SUBSCRIPTION_CHECKOUT_EXISTS',
+                  message:
+                    'A VIP subscription checkout is already open for this account. Finish or wait for it to expire before purchasing Lifetime VIP.',
+                },
+              });
+            }
           }
         }
       }
@@ -2429,11 +2593,14 @@ export default async function handler(req, res) {
       }
 
       if (type === 'subscription') {
-        const openSessions = await stripe.checkout.sessions.list({
-          customer: customerId,
-          status: 'open',
-          limit: 100,
-        });
+        const openSessions =
+          prefetchedOpenSessions && customerId === profile?.stripe_customer_id
+            ? prefetchedOpenSessions
+            : await stripe.checkout.sessions.list({
+                customer: customerId,
+                status: 'open',
+                limit: 100,
+              });
         if (openSessions?.has_more) {
           const recoveryError = new Error(
             'Subscription Checkout Eligibility Exceeded Its Verified Bound.'
@@ -2465,6 +2632,98 @@ export default async function handler(req, res) {
             entry.metadata?.checkout_request_id === checkoutRequestId &&
             entry.metadata?.checkout_intent_hash === checkoutIntentHash
         );
+        const resume = req.headers['x-vip-resume-session'];
+        const allowSameIntentResume =
+          resume === undefined && req.headers['x-vip-allow-same-intent-resume'] !== '0';
+
+        if (!matchingSession && allowSameIntentResume && openSubscriptionSessions.length === 1) {
+          const sameIntentSession = openSubscriptionSessions[0];
+          const nowUnix = Math.floor(Date.now() / 1000);
+          const sameIntentEligible =
+            sameIntentSession?.metadata?.type === 'subscription' &&
+            sameIntentSession?.metadata?.user_id === user.id &&
+            sameIntentSession?.metadata?.checkout_intent_hash === checkoutIntentHash &&
+            (!sameIntentSession?.metadata?.vip_terms_version ||
+              sameIntentSession.metadata.vip_terms_version === VIP_MONTHLY_VERSION) &&
+            sameIntentSession?.payment_status !== 'paid' &&
+            sameIntentSession?.status === 'open' &&
+            typeof sameIntentSession?.url === 'string' &&
+            sameIntentSession.url.length > 0 &&
+            (!sameIntentSession?.expires_at || Number(sameIntentSession.expires_at) > nowUnix + 15);
+
+          if (sameIntentEligible) {
+            const { data: existingUserClaim, error: existingUserClaimErr } = await getSupabase()
+              .from('vip_subscription_checkout_claims')
+              .select('request_id, intent_hash, state, session_id')
+              .eq('user_id', user.id)
+              .maybeSingle();
+            if (existingUserClaimErr) {
+              const recoveryError = existingUserClaimErr;
+              recoveryError.checkoutRetryable = true;
+              throw recoveryError;
+            }
+            if (existingUserClaim?.state !== 'admitting') {
+              const termBlocks = await readVipRunningTermBlocksCard(getSupabase(), user.id);
+              if (termBlocks === null) {
+                return res.status(503).json({
+                  success: false,
+                  retryable: true,
+                  error: {
+                    code: 'VIP_ELIGIBILITY_UNAVAILABLE',
+                    message: 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
+                  },
+                });
+              }
+              if (termBlocks === true) {
+                try {
+                  await expireStripeCheckoutSessionConfirmed(sameIntentSession.id);
+                } catch (expirationError) {
+                  expirationError.checkoutRetryable = true;
+                  expirationError.preserveSubscriptionClaim = true;
+                  throw expirationError;
+                }
+                return res.status(409).json({
+                  success: false,
+                  error: {
+                    code: 'VIP_ENTITLEMENT_ACTIVE',
+                    message:
+                      'Your Current VIP Term Is Already Active. Card Checkout Becomes Available After It Ends.',
+                  },
+                });
+              }
+
+              const sessionRequestId = validateCheckoutRequestId(
+                sameIntentSession.metadata?.checkout_request_id
+              );
+              const mutexReadyForSession = await ensureSameIntentOpenSessionClaim({
+                supabase: getSupabase(),
+                userId: user.id,
+                sessionRequestId,
+                intentHash: checkoutIntentHash,
+                sessionId: sameIntentSession.id,
+                sessionUrl: sameIntentSession.url,
+                leaseSeconds: VIP_SUBSCRIPTION_INITIAL_LEASE_SECONDS,
+                claimExpiresAt: vipSubscriptionClaimExpiry(sameIntentSession.expires_at),
+                existingClaim: existingUserClaim,
+              });
+
+              if (mutexReadyForSession) {
+                return res.status(200).json({
+                  success: true,
+                  duplicate: true,
+                  resumed: true,
+                  data: {
+                    session_id: sameIntentSession.id,
+                    request_id: checkoutRequestId,
+                    url: sameIntentSession.url,
+                    offer: checkoutOffer,
+                  },
+                });
+              }
+            }
+          }
+        }
+
         if (
           openSubscriptionSessions.length > 1 ||
           (openSubscriptionSessions.length === 1 && !matchingSession?.url)
@@ -2480,7 +2739,6 @@ export default async function handler(req, res) {
 
         // A request from the recovery panel can only reopen that same
         // provider session. A concurrent expiry or payment never creates another.
-        const resume = req.headers['x-vip-resume-session'];
         if ((resume !== undefined && (!resume || !matchingSession?.url || resume !== matchingSession.id)) ||
             (matchingSession?.metadata?.vip_terms_version &&
              matchingSession.metadata.vip_terms_version !== VIP_MONTHLY_VERSION)) {
@@ -2676,6 +2934,73 @@ export default async function handler(req, res) {
               if (retryClaimError) throw retryClaimError;
               claim = retryClaim;
             }
+
+            // 60-to-65m expired-session grace dead-zone recovery:
+            // When Stripe's 60m Checkout Session has already expired (and Stripe
+            // confirmed 0 open sessions above), but checkout.session.expired has
+            // not yet cleared the +5m grace `state = 'open'` claim row, verify
+            // the exact session is `expired` and unpaid, release the dead claim,
+            // and re-acquire immediately so the player is never stuck waiting 5m.
+            if (!claim?.claimed && claim?.state === 'conflict') {
+              const { data: existingOpenClaim, error: openClaimReadErr } = await getSupabase()
+                .from('vip_subscription_checkout_claims')
+                .select('request_id, state, session_id')
+                .eq('user_id', user.id)
+                .maybeSingle();
+              if (
+                !openClaimReadErr &&
+                existingOpenClaim?.state === 'open' &&
+                typeof existingOpenClaim.session_id === 'string' &&
+                existingOpenClaim.session_id.length > 0
+              ) {
+                let retrievedSession = null;
+                try {
+                  retrievedSession = await stripe.checkout.sessions.retrieve(
+                    existingOpenClaim.session_id
+                  );
+                } catch (_retrieveErr) {
+                  retrievedSession = null;
+                }
+                if (
+                  retrievedSession?.id === existingOpenClaim.session_id &&
+                  retrievedSession?.status === 'expired' &&
+                  retrievedSession?.payment_status !== 'paid'
+                ) {
+                  const { data: releasedExpiredOpen, error: expiredOpenReleaseErr } =
+                    await getSupabase()
+                      .from('vip_subscription_checkout_claims')
+                      .delete()
+                      .eq('user_id', user.id)
+                      .eq('state', 'open')
+                      .eq('session_id', existingOpenClaim.session_id)
+                      .select('request_id');
+                  if (
+                    !expiredOpenReleaseErr &&
+                    Array.isArray(releasedExpiredOpen) &&
+                    releasedExpiredOpen.length === 1
+                  ) {
+                    console.warn(
+                      '[Checkout] Released expired state=open VIP subscription claim inside grace window',
+                      {
+                        userId: user.id,
+                        expiredSessionId: existingOpenClaim.session_id,
+                        releasedRequestId: releasedExpiredOpen[0]?.request_id || null,
+                        newRequestId: checkoutRequestId,
+                      }
+                    );
+                    const { data: retryOpenClaim, error: retryOpenClaimError } =
+                      await getSupabase().rpc('claim_vip_subscription_checkout', {
+                        p_user_id: user.id,
+                        p_request_id: checkoutRequestId,
+                        p_intent_hash: checkoutIntentHash,
+                        p_lease_seconds: VIP_SUBSCRIPTION_INITIAL_LEASE_SECONDS,
+                      });
+                    if (retryOpenClaimError) throw retryOpenClaimError;
+                    claim = retryOpenClaim;
+                  }
+                }
+              }
+            }
           }
 
           // An initializing response for the same request and intent is
@@ -2734,16 +3059,18 @@ export default async function handler(req, res) {
           });
         }
 
-        /* CARD-TESTING LIMIT. A $1 charge is what stolen-card testers look
-           for, so the number of NEW $1 Checkout Sessions one account (and one
-           network) may open in a day is bounded by the durable limiter.
-           This runs AFTER claim_vip_subscription_checkout succeeds and after
-           matchingSession recovery so 409 claim conflicts and duplicate-session
-           re-reads never burn a player's daily allowance when zero Stripe
-           sessions are opened. On refusal, release the claim immediately so
-           no initializing lease is left behind. */
+        /* CARD-TESTING LIMIT (PRE-STRIPE READ-ONLY CHECK). A $1 charge is what
+           stolen-card testers look for, so the number of NEW $1 Checkout
+           Sessions one account (and one network) may open in a day is bounded
+           by the durable limiter. Checking read-only here refuses capped
+           accounts before calling Stripe and releases the claim immediately;
+           incrementing happens ONLY after Stripe returns a live session so
+           transient Stripe 5xx/timeouts never burn a player's daily limit. */
         if (preparedCheckout.intro && !matchingSession) {
-          const allowance = await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
+          const allowance = await checkVipIntroCheckoutAllowance(
+            getSupabase(),
+            vipIntroCheckoutBuckets(user.id, req)
+          );
           if (allowance !== 'allowed') {
             try {
               const { error: releaseError } = await getSupabase().rpc(
@@ -3562,6 +3889,16 @@ export default async function handler(req, res) {
           throw completionError || new Error('Subscription checkout claim could not be finalized');
         }
         subscriptionClaim = null;
+        if (preparedCheckout.intro) {
+          try {
+            await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
+          } catch (counterError) {
+            console.warn(
+              '[Checkout] Post-Stripe $1 VIP allowance increment failed:',
+              counterError?.message || counterError
+            );
+          }
+        }
       }
 
       // Persist the session immediately instead of waiting for payment.

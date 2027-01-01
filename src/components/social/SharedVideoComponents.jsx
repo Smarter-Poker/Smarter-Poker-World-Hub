@@ -2,7 +2,7 @@
  * SharedVideoComponents — Extracted from social-media/index.js L214-811
  * VideoThumbnail, VideoPostWrapper, FullScreenVideoViewer
  */
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   SOCIAL_COLORS as C,
   isYouTubeUrl,

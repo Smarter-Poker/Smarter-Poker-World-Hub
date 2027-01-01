@@ -10,6 +10,7 @@ import { enabledProviders } from './providers.mjs';
 import { checkLedgerReadable } from './ledgerReadAlert.mjs';
 import { runPostbackHealthCheck } from './runPostbackHealthCheck.mjs';
 import { buildPostbackLatency } from './postbackLatency.mjs';
+import { launchesThatOpened } from './launchesThatOpened.mjs';
 import { alertEventKey, openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 import { readAllOrNull } from './ownerOpsRead.mjs';
 
@@ -19,6 +20,7 @@ export const FEED_LOAD_ALERT = 'OfferwallDailyFeedLoad';
 export const LEDGER_BALANCE_ALERT = 'OfferwallDailyLedgerBalance';
 export const LATENCY_ALERT = 'OfferwallCreditLatencySlow';
 export const CREDITS_STOPPED_ALERT = 'OfferwallCreditsStopped';
+export const LAUNCH_OPENS_NOTHING_ALERT = 'OfferwallLaunchOpensNothing';
 
 const FIRST_PARTY = new Set(['smarter', 'smarterpoker']);
 
@@ -195,6 +197,22 @@ export async function recordDailyHealthAlerts(health, {
     }
   }
 
+  for (const row of health?.launches || []) {
+    if (row.ok) continue;
+    firing.push({
+      source: DAILY_HEALTH_SOURCE,
+      alertname: LAUNCH_OPENS_NOTHING_ALERT,
+      event_key: alertEventKey({ alert: LAUNCH_OPENS_NOTHING_ALERT, provider: row.provider }),
+      status: 'firing',
+      severity: 'error',
+      payload: {
+        problem_key: `${LAUNCH_OPENS_NOTHING_ALERT}:${row.provider}`,
+        provider: row.provider,
+        summary: `${row.unopened} of ${row.launches} ${row.provider} launches by ${row.blockedPlayers} players in 24 hours opened nothing.`,
+      },
+    });
+  }
+
   if (firing.length) await record(firing);
 
   for (const row of health?.postbacks || []) {
@@ -237,6 +255,14 @@ export async function recordDailyHealthAlerts(health, {
       });
     }
   }
+  // A day with no launches proves nothing, so it closes nothing.
+  for (const row of health?.launches || []) {
+    if (!row.ok || row.unopened === row.launches) continue;
+    await closeIfOpen({
+      source: DAILY_HEALTH_SOURCE, alertname: LAUNCH_OPENS_NOTHING_ALERT, field: 'provider', value: row.provider,
+      summary: `${row.provider} launches are opening again`, record, openIds,
+    });
+  }
   return { firing: firing.length };
 }
 
@@ -264,6 +290,7 @@ export async function runDailyMicroTaskHealth(supabase, {
   const latency = activityRows === null
     ? { byProvider: [], problems: [] }
     : buildPostbackLatency({ activityRows, providers: MICRO_TASK_PROVIDERS, now });
+  const launches = launchesThatOpened({ activityRows: activityRows || [], now });
   const postbackHealth = await runPostbackHealthCheck(supabase, { now, recordAlerts });
 
   const ledger = ledgerRows === null || diamondRows === null
@@ -276,10 +303,12 @@ export async function runDailyMicroTaskHealth(supabase, {
     feeds,
     ledger,
     latency,
+    launches,
     postbackHealth: postbackHealth.health,
     problems: [
       ...postbacks.filter((row) => !row.ok).map((row) => ({ kind: 'postback', provider: row.provider })),
       ...feeds.filter((row) => row.enabled && !row.skipped && !row.ok).map((row) => ({ kind: 'feed', provider: row.provider })),
+      ...launches.filter((row) => !row.ok).map((row) => ({ kind: 'launch', provider: row.provider })),
       ...(ledger.readable && ledger.balanced ? [] : [{ kind: 'ledger' }]),
       ...(latency.problems || []).map((row) => ({ kind: 'latency', provider: row.provider, status: row.status })),
     ],

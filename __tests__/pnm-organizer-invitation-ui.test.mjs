@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import {
   organizerId, organizerAuthLinks, organizerDetails, organizerProof, readOrganizerInvite,
-  registrationPath, organizerSsoUrl,
+  registrationPath, organizerSsoUrl, lookAtOrganizerInvite, rememberInvitedEmail,
 } from '../src/components/poker-near-me/organizerInviteClient.mjs';
 
 const require = createRequire(import.meta.url);
@@ -128,4 +128,34 @@ test('Commander handoff binds the session and the exact organizer and cannot car
 test('the invitation stays private while the public claim page remains indexable', () => {
   const source = readFileSync(new URL('../pages/hub/poker-near-me/claim-venue.js', import.meta.url), 'utf8');
   assert.ok(source.includes('name="robots" content={organizer !== undefined ? \'noindex,nofollow\' : \'index,follow\'}'));
+});
+
+test('the private link shows its own listing before sign-in and fills in the invited address', async () => {
+  const seen = { ...receipt, id, status: 'pending' };
+  const answer = await lookAtOrganizerInvite({ id, proof }, async (url, init) => {
+    assert.equal(url, '/api/public/venue/organizer-invite');
+    assert.equal(init.headers.Authorization, undefined);
+    assert.deepEqual(JSON.parse(init.body), { id, action: 'look', proof });
+    return Response.json(seen);
+  });
+  assert.equal(answer.listing.name, 'Example Room');
+  let asked = 0;
+  const count = async () => { asked += 1; return Response.json({ ...seen, id: otherId }); };
+  assert.equal(await lookAtOrganizerInvite({ id, proof: null }, count), null);
+  assert.equal(asked, 0, 'no proof, no request');
+  assert.equal(await lookAtOrganizerInvite({ id, proof }, count), null, 'another invitation is refused');
+  assert.equal(await lookAtOrganizerInvite({ id, proof }, async () => new Response('{}', { status: 503 })), null);
+  assert.equal(await lookAtOrganizerInvite({ id, proof }, async () => { throw new Error('offline'); }), null, 'sign-in still works');
+  const store = {};
+  rememberInvitedEmail('info@example.org', { sessionStorage: { setItem: (k, v) => { store[k] = v; } } });
+  assert.deepEqual(store, { signup_email_prefill: 'info@example.org', login_email_prefill: 'info@example.org' });
+  const { organizerPreview } = await import('../src/lib/poker-near-me/organizerInviteServer.mjs');
+  const calls = [];
+  const db = (data, error = null) => ({ rpc: async (name, args) => { calls.push([name, args]); return { data, error }; } });
+  assert.equal((await organizerPreview(db(null), { id, proof })).status, 403);
+  assert.equal((await organizerPreview(db(null), { id, proof: 'short' })).status, 400);
+  assert.equal((await organizerPreview(db(null, { code: 'PGRST202' }), { id, proof })).status, 503);
+  const ok = await organizerPreview(db({ id, kind: 'venue', listing: { name: 'Example Room' }, email: 'a@b.co', expiresAt: 'x' }), { id, proof });
+  assert.equal(ok.body.status, 'pending');
+  assert.ok(calls.every(([name, args]) => name === 'organizer_invite_preview' && args.p_hash !== proof), 'only a digest of the proof is sent');
 });

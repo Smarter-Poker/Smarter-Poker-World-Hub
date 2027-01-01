@@ -163,7 +163,7 @@
 }
 
 .ledger tr[data-tone='attention'] td:first-child {
-  box-shadow: inset 3px 0 #ffd700;
+  box-shadow: inset 3px 0 #ff8a93;
 }
 
 .ledger tr[data-tone='danger'] td:first-child {
@@ -195,7 +195,7 @@
 }
 
 .warn {
-  color: #ffe98a;
+  color: #ff8a93;
   font-weight: 800;
 }
 

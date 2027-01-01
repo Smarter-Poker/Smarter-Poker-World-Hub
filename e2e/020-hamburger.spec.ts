@@ -200,7 +200,7 @@ const WORLDS: WorldCase[] = [
     id: 'toke-tracker',
     label: 'Toke Tracker',
     path: '/hub/toke-tracker',
-    accent: '#ffb020',
+    accent: '#86daff',
     primary: items([
       ['/hub/toke-tracker', 'Tokes'],
       ['/hub/toke-tracker/shift', 'Shift'],
@@ -243,7 +243,7 @@ const WORLDS: WorldCase[] = [
     id: 'marketplace',
     label: 'Marketplace',
     path: '/hub/marketplace',
-    accent: '#ffd84a',
+    accent: '#86daff',
     expectedActiveHref: '/hub/diamond-store',
     primary: items([
       ['/hub/marketplace', 'Market'],

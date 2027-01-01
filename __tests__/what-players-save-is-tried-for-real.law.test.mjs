@@ -54,7 +54,18 @@ function world(broken = []) {
     },
   });
   const status = () => (rows.blocked_users?.length ? 403 : 200);
-  return { rows, args: { first: { id: 'a', db: client() }, second: { id: 'b', token: 't', db: client() }, fetchImpl: async () => ({ status: status() }) } };
+  return { rows, args: { first: { id: 'a', db: client() }, second: { id: 'b', token: 't', db: client() }, fetchImpl: async (url, options = {}) => {
+    if (String(url).includes('/api/poker/venue-photos')) return options.method === 'POST' ? { status: 201, json: async () => ({ success: true, id: 'photo' }) } : { status: 200, json: async () => ({ success: true, photos: [] }) };
+    if (url.endsWith('/daily-login')) return { status: 409, json: async () => ({ error: 'club_membership_required' }) };
+    const say = (body) => ({ status: 200, json: async () => body });
+    if (url.includes('/daily-tournaments')) return say({ tournaments: [{ id: '11111111-1111-4111-8111-111111111111', start_time: '7:00PM', event_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10) }] });
+    if (url.includes('/tournament-alerts?reminder')) {
+      if (options.method === 'POST' && !broken.includes('reminders')) rows.reminders = [JSON.parse(options.body).reminder];
+      if (options.method === 'DELETE') rows.reminders = [];
+      return say(options.method === 'POST' ? { reminding: true, sends_at: new Date(Date.now() + 1e8).toISOString() } : { reminders: rows.reminders || [] });
+    }
+    return { status: status() };
+  } } };
 }
 
 test('every action passes when the product works, and nothing is left behind', async () => {
@@ -75,9 +86,17 @@ test('one refused save fails its own step, is named in the alert, and hides no o
     assert.equal(report.failed, 1);
     assert.equal(reasons(report), '- Save An Article And Remove It (player): news_read_later: news_read_later refused');
     const open = world().args;
-    const leaky = await runSteps(playerActions({ ...open, fetchImpl: async () => ({ status: 200 }) }));
+    const leaky = await runSteps(playerActions({ ...open, fetchImpl: async () => ({ status: 200, json: async () => ({}) }) }));
     assert.match(reasons(leaky), /a blocked player could start a conversation/);
+    assert.match(reasons(leaky), /the claim answered HTTP 200/);
   } finally { console.log = log; }
+});
+
+test('a reminder that says it was set and was not kept fails', async () => {
+  const { rows, args } = world(['reminders']);
+  const [, reminder] = playerActions(args).find(([title]) => title === 'Set A Tournament Reminder And Cancel It');
+  await assert.rejects(reminder, /was not kept/);
+  assert.deepEqual(rows.reminders, []);
 });
 
 test('the check clears rows between its two players and never anybody else', async () => {

@@ -162,8 +162,20 @@ test('imported games protect privacy and ownership through refresh, review and c
     query("INSERT INTO public.pnm_game_search_runs SELECT gen_random_uuid(),gen_random_uuid(),'test','league',now(),NULL,true FROM generate_series(1,24)");
     assert.equal(query(reserve('gen_random_uuid()', 'houston')), 'exhausted');
     assert.equal(JSON.parse(query(status)).today, 25);
+    // A game a person read carries its organizer, and a private host never carries a number.
+    query(source('20270101103000_public_games_found_by_a_person.sql'));
+    const contact = (fields) => `BEGIN; SET LOCAL ROLE service_role;
+      INSERT INTO public.pnm_game_sources(id,url,format,city,state,country,timezone,permission,created_by,read_by) VALUES('${admin}','https://example.org/found','html','Joliet','IL','US','America/Chicago','Public page read by a person','${admin}','person');
+      INSERT INTO public.pnm_game_imports(id,source_id,fingerprint,name,city,state,country,frequency,expires_at) VALUES('${admin}','${admin}',repeat('b',64),'League At Pub, Friday 7:00 PM','Joliet','IL','US','weekly',now()+interval '30 days');
+      INSERT INTO public.pnm_game_contacts(listing_id,organizer,kind,phone,email,contact_url,proof_url,checked_on) VALUES('${admin}','League',${fields},'https://example.org/found','2027-01-01');
+      SELECT read_by||':'||phone FROM public.pnm_game_sources JOIN public.pnm_game_imports i ON i.source_id=pnm_game_sources.id JOIN public.pnm_game_contacts ON listing_id=i.id; ROLLBACK;`;
+    assert.match(query(contact("'bar','+18155550142','info@example.org',NULL")), /^person:\+18155550142$/m);
+    for (const bad of ["'home_group','+18155550142',NULL,NULL", "'home_group',NULL,'me@example.org',NULL", "'bar',NULL,NULL,NULL", "'bar','815-555-0142',NULL,NULL", "'bar',NULL,NULL,'http://example.org'"]) {
+      assert.match(fails(contact(bad)), /violates check constraint/, bad);
+    }
+    assert.equal(query("SELECT column_default FROM information_schema.columns WHERE table_name='pnm_game_sources' AND column_name='read_by'"), "'collector'::text");
     for(const role of ['anon','authenticated']){
-      for(const table of ['pnm_game_requests','pnm_game_imports','pnm_game_sources','pnm_game_search_runs','pnm_game_history']){
+      for(const table of ['pnm_game_contacts','pnm_game_requests','pnm_game_imports','pnm_game_sources','pnm_game_search_runs','pnm_game_history']){
         assert.match(fails('SET ROLE '+role+'; SELECT * FROM public.'+table), /permission denied/);
       }
     }

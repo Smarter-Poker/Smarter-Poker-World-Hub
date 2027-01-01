@@ -31,6 +31,7 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import {
   combineDailyTournamentQueryResults,
   decodeScrapedTournamentText,
+  plainTournamentName,
   fetchAllRows,
   fetchAllDailyTournamentRows,
   formatStoredTournamentStartTime,
@@ -41,6 +42,7 @@ import {
   normalizeTournamentGuarantee,
   sanitizePublicTournamentRow,
 } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { isGroupPubliclyVisible } from '../../../src/lib/home-games/locationUtils.js';
 import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import {
@@ -601,7 +603,7 @@ async function handler(req, res) {
               });
 
               tournaments = clusteredTournaments.map(t => {
-                  const tournamentName = decodeScrapedTournamentText(t.tournament_name);
+                  const tournamentName = plainTournamentName(t.tournament_name);
                   const venueName = decodeScrapedTournamentText(t.venue_name);
                   if (!tournamentName || !venueName) return null;
                   const venueInfo = venueMap.get(t.venue_name?.toLowerCase()) || {};
@@ -613,7 +615,7 @@ async function handler(req, res) {
                       flights: Array.isArray(t.flights)
                           ? t.flights
                               .map(flight => {
-                                  const flightName = decodeScrapedTournamentText(flight.tournament_name);
+                                  const flightName = plainTournamentName(flight.tournament_name);
                                   return flightName ? { ...flight, tournament_name: flightName } : null;
                               })
                               .filter(Boolean)
@@ -705,20 +707,15 @@ async function handler(req, res) {
           // Daily Tournaments pages."
           //
           // Uses the Phase 16B `format` column on commander_home_games
-          // (values 'cash'|'tournament') and the Phase 18 activity filter
-          // on commander_home_groups (last_activity_at / created_at /
-          // visibility_override_until).
+          // (values 'cash'|'tournament') and the one listing rule for
+          // commander_home_groups (isGroupPubliclyVisible).
           //
           // STRICT RULES:
           //   1. Only format='tournament' home games surface here
           //   2. A concrete day/date request is bound to targetDateStr because
           //      home games are one-off events, not recurring templates.
           //      day=all intentionally includes every scheduled date.
-          //   3. Parent group MUST be public + active + pass the 45-day
-          //      activity filter. Dan's explicit clarification: "Auto-
-          //      scheduled tournaments do NOT count as activity." So
-          //      the group itself needs recent human engagement for
-          //      its future tournaments to surface.
+          //   3. Parent group MUST be publicly listed
           //   4. status must be 'scheduled' or 'confirmed' — not
           //      'cancelled' or 'completed'
           //
@@ -726,12 +723,6 @@ async function handler(req, res) {
           // /api/poker/venues (no cross-table FK writes; home groups
           // stay in their own schema island).
           try {
-              const HG_INACTIVITY_DAYS = 45;
-              const hgInactivityCutoff = new Date(
-                  Date.now() - HG_INACTIVITY_DAYS * 24 * 60 * 60 * 1000
-              ).toISOString();
-              const hgNow = new Date().toISOString();
-
               const buildHomeGameQuery = () => {
                   let query = getSupabase()
                       .from('commander_home_games')
@@ -757,9 +748,7 @@ async function handler(req, res) {
                               timezone,
                               is_private,
                               is_active,
-                              last_activity_at,
-                              created_at,
-                              visibility_override_until
+                              inactivity_hidden_sent_at
                           )
                       `)
                       .eq('format', 'tournament')
@@ -786,19 +775,9 @@ async function handler(req, res) {
                       homeGameResult.error?.message || 'row ceiling exceeded',
                   );
               } else if (dbHomeGameTourneys && dbHomeGameTourneys.length > 0) {
-                  // Apply the 45-day activity filter client-side (PostgREST
-                  // won't do compound OR across the joined table reliably).
-                  const cutoffMs = Date.parse(hgInactivityCutoff);
-                  const nowMs    = Date.parse(hgNow);
                   const activeHomeGames = dbHomeGameTourneys.filter((hg) => {
                       const g = hg.group;
-                      if (!g?.id || g.is_private !== false || g.is_active !== true) return false;
-                      const lastActivityMs = g.last_activity_at ? Date.parse(g.last_activity_at) : 0;
-                      const createdAtMs    = g.created_at        ? Date.parse(g.created_at)        : 0;
-                      const overrideMs     = g.visibility_override_until ? Date.parse(g.visibility_override_until) : 0;
-                      return lastActivityMs >= cutoffMs
-                          || createdAtMs    >= cutoffMs
-                          || overrideMs     >  nowMs;
+                      return g?.is_private === false && g.is_active === true && isGroupPubliclyVisible(g);
                   }).filter(hg => !requestedVenueIds && matchesHomeGameTournamentFilters(hg, {
                       venueId: requestedVenueId,
                       venue: safeVenue,

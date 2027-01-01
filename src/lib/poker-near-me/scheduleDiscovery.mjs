@@ -21,6 +21,20 @@ export function orderDiscoverySchedules(rows, today = discoveryDate(), select = 
     .map(item => item.row);
 }
 
+/**
+ * The state menu on Series and Tours. 'all' is the player's own area, EVERY_STATE
+ * is the whole country, and anything else is one state. Choosing a state used to
+ * search only inside the chosen miles, so any state but the player's own showed 0.
+ */
+export const EVERY_STATE = 'US';
+export function eventsForChoice(nearby, everywhere, choice) {
+  const rows = choice === 'all' || !Array.isArray(everywhere) ? nearby : everywhere;
+  return Array.isArray(rows) ? rows : [];
+}
+export function areaWords(radius) {
+  return radius === 'any' || radius === 'all' ? '' : ` Within ${Number(radius) || 50} Miles`;
+}
+
 export function nextTourSchedule(tour, today = discoveryDate()) {
   const rows = ['upcoming_series', 'stops_2026', 'series_2026'].flatMap(field => Array.isArray(tour?.[field]) ? tour[field] : []);
   const schedules = orderDiscoverySchedules(rows, today);

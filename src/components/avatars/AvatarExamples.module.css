@@ -1,0 +1,11 @@
+.examples { display: grid; gap: 10px; width: 100%; max-width: 460px; margin: 14px 0; padding: 12px; box-sizing: border-box;
+  border: 1px solid #658cb0; border-radius: 9px; background: linear-gradient(#0d2236, #06111d); color: #f4f8fb; font: inherit; text-align: center; }
+button.examples { cursor: pointer; }
+button.examples:focus-visible { outline: 2px solid #9ee3ff; outline-offset: 2px; }
+.examples strong { font-size: 16px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: start; }
+.item { display: grid; gap: 4px; min-width: 0; }
+.item img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.item small { color: #c3d0da; font-size: 12px; line-height: 1.25; }
+.arrow { align-self: center; color: #86daff; font-size: 18px; }
+.go { justify-self: center; min-height: 20px; color: #86daff; font-weight: 700; }

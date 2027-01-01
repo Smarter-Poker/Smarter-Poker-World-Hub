@@ -9,6 +9,7 @@ import {
   requestPassport,
 } from "../../../src/lib/rewards/passportClient";
 import { selectedAlbumCover } from "../../../src/lib/rewards/profileCosmetics.mjs";
+import ClubCheckIn from "../../../src/components/rewards/ClubCheckIn";
 import PassportStudy from "../../../src/components/rewards/PassportStudy";
 import {
   checkInLine,
@@ -19,6 +20,12 @@ import {
   recognitionDay,
   streakChoice,
 } from "../../../src/lib/rewards/passportMember.mjs";
+import {
+  RewardClose,
+  RewardStage,
+  rewardArt,
+} from "../../../src/components/rewards/RewardPop";
+import pop from "../../../src/components/rewards/RewardPop.module.css";
 import styles from "../../../src/components/rewards/Passport.module.css";
 
 const images = "/rewards/daily-v2/";
@@ -59,56 +66,51 @@ function InfoDialog({
   return (
     <dialog
       ref={ref}
-      className={styles.dialog}
+      className={pop.pop}
+      data-place="dialog"
       aria-labelledby="passport-art-title"
       onCancel={onClose}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <button
-        autoFocus
-        type="button"
-        className={styles.close}
-        onClick={onClose}
-        aria-label="Close Reward Details"
-      >
-        ×
-      </button>
-      <RewardImage item={item} />
-      {item.kind === "Engraved Recognition" && day && (
-        <span className={styles.engraving}>
-          World Hub · {day.toLocaleString("en-US")} Visits
-          {day % 365 === 0 ? " · Year " + day / 365 : ""}
-        </span>
-      )}
-      <h2 id="passport-art-title">{item.label}</h2>
-      {day && (
-        <p className={styles.kicker}>
-          World Hub · {upcoming ? "Upcoming Visit " : "Visit "}
-          {day.toLocaleString("en-US")}
-        </p>
-      )}
-      <p>{item.desc}</p>
-      {owned && item.kind === "Passport Stamp" && (
-        <PassportStudy key={item.id} slot={item.firstDay} />
-      )}
-      {owned &&
-        ["Cabinet Display", "Permanent Cosmetic"].includes(item.kind) && (
-          <p>
+      <RewardStage src={rewardArt(item.art)} />
+      <div className={pop.body}>
+        {item.kind === "Engraved Recognition" && day && (
+          <span className={styles.engraving}>
+            World Hub · {day.toLocaleString("en-US")} Visits
+            {day % 365 === 0 ? " · Year " + day / 365 : ""}
+          </span>
+        )}
+        <h2 id="passport-art-title" className={pop.title}>
+          {item.label}
+        </h2>
+        {day && (
+          <p className={pop.kicker}>
+            World Hub · {upcoming ? "Upcoming Visit " : "Visit "}
+            {day.toLocaleString("en-US")}
+          </p>
+        )}
+        <p className={pop.note}>{item.desc}</p>
+        {owned && item.kind === "Passport Stamp" && (
+          <PassportStudy key={item.id} slot={item.firstDay} />
+        )}
+        {owned &&
+          ["Cabinet Display", "Permanent Cosmetic"].includes(item.kind) && (
             <button
               type="button"
               disabled={busy || equipped}
-              className={styles.primary}
+              className={pop.primary}
               onClick={() => onEquip(item.id)}
             >
               {equipped ? "Currently Equipped" : "Equip This Item"}
             </button>
-          </p>
-        )}
-      <Link href={guide} className={styles.link}>
-        Explore The Reward Collection
-      </Link>
+          )}
+        <Link href={guide} className={pop.link}>
+          Explore The Reward Collection
+        </Link>
+      </div>
+      <RewardClose autoFocus label="Close Reward Details" onClick={onClose} />
     </dialog>
   );
 }
@@ -452,6 +454,17 @@ export default function DailyPassport() {
                 Try Again
               </button>
             </div>
+          )}
+          {enrolled && (
+            <ClubCheckIn
+              userId={userId}
+              state={account}
+              onState={(state) => {
+                if (activeId.current !== userId) return;
+                sequence.current += 1;
+                setRecord({ userId, state });
+              }}
+            />
           )}
           {enrolled && (
             <>

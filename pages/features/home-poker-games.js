@@ -59,11 +59,11 @@ function HomePokerGamesPage() {
       <FeatureLanderLayout
         title="Home Poker Game Directory And Host Tools"
         metaTitle="Home Poker Game Directory And Host Tools | Smarter.Poker"
-        description="Find Home Poker Games By City And State, See Stakes And House Rules, Ask For A Seat, And Host Your Own Game Free With A Waitlist And Clock."
+        description="Find Home Poker Games By City And State, See Stakes And House Rules, Ask For A Seat, And Host Your Own Game With A Waitlist And Clock."
         intro={HOME_GAMES_INTRO}
         canonical="/features/home-poker-games"
         gaps={gaps}
-        badgeText="Free For Hosts And Players"
+        badgeText="Free For Players"
         primaryCtaText="Host A Game"
         primaryCtaHref="/hub/home-games/host-guide"
         secondaryCtaText="View Plain Text Spec"

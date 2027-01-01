@@ -66,7 +66,7 @@ export function getHeatLevel(totalTables) {
        "WARM" marker. Blue keeps all four heat rungs unmistakable at a 9px
        dot: HOT red, WARM blue, ACTIVE green, OPEN white. */
     if (totalTables >= 8) return { color: '#45adff', label: 'WARM', border: 'rgba(69,173,255,0.4)', bg: 'rgba(69,173,255,0.06)' };
-    if (totalTables >= 3) return { color: '#3fb950', label: 'ACTIVE', border: 'rgba(63,185,80,0.4)', bg: 'rgba(63,185,80,0.06)' };
+    if (totalTables >= 3) return { color: '#7dd3fc', label: 'ACTIVE', border: 'rgba(56,189,248,0.4)', bg: 'rgba(56,189,248,0.06)' };
     return { color: '#ffffff', label: 'OPEN', border: 'rgba(255,255,255,0.3)', bg: 'rgba(255,255,255,0.05)' };
 }
 
@@ -275,7 +275,7 @@ export function getCrowdLevel(venue, checkinCount = 0) {
     
     if (score >= 80) return { score, label: 'Packed', color: '#ef4444' };
     if (score >= 60) return { score, label: 'Busy', color: '#9fd8ff' };
-    if (score >= 35) return { score, label: 'Active', color: '#3fb950' };
+    if (score >= 35) return { score, label: 'Active', color: '#7dd3fc' };
     if (score >= 10) return { score, label: 'Quiet', color: '#ffffff' };
     return { score, label: 'Empty', color: '#6b7280' };
 }
@@ -349,12 +349,12 @@ const INITIALS_PALETTE = [
     { bg: 'rgba(255,255,255,0.25)', border: 'rgba(255,255,255,0.5)', text: '#ffffff' },   // White
     { bg: 'rgba(0,212,255,0.2)', border: 'rgba(0,212,255,0.5)', text: '#00d4ff' },       // Cyan
     { bg: 'rgba(239,68,68,0.2)', border: 'rgba(239,68,68,0.5)', text: '#ef4444' },       // Red
-    { bg: 'rgba(34,197,94,0.2)', border: 'rgba(34,197,94,0.5)', text: '#22c55e' },       // Green
+    { bg: 'rgba(125,211,252,0.2)', border: 'rgba(125,211,252,0.5)', text: '#7dd3fc' },       // Ice
     { bg: 'rgba(79,156,255,0.2)', border: 'rgba(79,156,255,0.5)', text: '#4f9cff' },     // Cobalt
     { bg: 'rgba(59,130,246,0.2)', border: 'rgba(59,130,246,0.5)', text: '#3b82f6' },     // Blue
     { bg: 'rgba(72,181,236,0.2)', border: 'rgba(72,181,236,0.5)', text: '#5aa9ff' },     // Ice Blue
     { bg: 'rgba(159,216,255,0.2)', border: 'rgba(159,216,255,0.5)', text: '#9fd8ff' },     // Pale Ice
-    { bg: 'rgba(20,184,166,0.2)', border: 'rgba(20,184,166,0.5)', text: '#14b8a6' },     // Teal
+    { bg: 'rgba(203,213,225,0.2)', border: 'rgba(203,213,225,0.5)', text: '#cbd5e1' },     // Steel
     { bg: 'rgba(134,218,255,0.2)', border: 'rgba(134,218,255,0.5)', text: '#86daff' },     // Cyan Ice
     { bg: 'rgba(90,169,255,0.2)', border: 'rgba(90,169,255,0.5)', text: '#5aa9ff' },     // Steel Blue
     { bg: 'rgba(6,182,212,0.2)', border: 'rgba(6,182,212,0.5)', text: '#06b6d4' },       // Sky

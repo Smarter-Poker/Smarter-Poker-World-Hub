@@ -97,7 +97,7 @@ test('each screen asks for the pass that is sold, so buying it opens the screen'
     else assert.ok(DAY_PASS_DIAMONDS[key] > 0, `${screen} asks for ${key}, which is not sold`);
   }
   const popup = strip(read('src/components/gates/FeatureGatePopup.jsx'));
-  assert.match(popup, /const noOwnPass = passes \? passes\.feature === null : !FEATURE_CONFIG\[featureKey\];/);
+  assert.match(popup, /const noOwnPass = notSold \|\| \(passes \? passes\.feature === null : !FEATURE_CONFIG\[featureKey\]\);/);
   // All-Access is sold on every one of these screens, so the server's grant opens
   // every one of them, whether or not the screen sells a pass of its own.
   assert.match(strip(hook), /const hasDayPass = !isFree && !isVip && access\.isTrial !== true && access\.status === GATE_STATUS\.GRANTED;/);

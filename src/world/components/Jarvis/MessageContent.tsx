@@ -34,13 +34,13 @@ export function MessageContent({ content, isUser }: MessageContentProps) {
                     elements.push(
                         <div key={`code-${index}`} style={{
                             background: 'rgba(0, 0, 0, 0.4)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '6px',
                             padding: '10px 12px',
                             margin: '8px 0',
                             fontFamily: 'monospace',
                             fontSize: '12px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             overflowX: 'auto',
                             whiteSpace: 'pre'
                         }}>
@@ -64,9 +64,9 @@ export function MessageContent({ content, isUser }: MessageContentProps) {
                     <h3 key={index} style={{
                         fontSize: '14px',
                         fontWeight: 700,
-                        color: '#FFD700',
+                        color: '#86daff',
                         margin: '12px 0 6px 0',
-                        borderBottom: '1px solid rgba(255, 215, 0, 0.1)',
+                        borderBottom: '1px solid rgba(134, 218, 255, 0.1)',
                         paddingBottom: '4px'
                     }}>
                         {line.slice(3)}
@@ -80,7 +80,7 @@ export function MessageContent({ content, isUser }: MessageContentProps) {
                     <h2 key={index} style={{
                         fontSize: '16px',
                         fontWeight: 700,
-                        color: '#FFD700',
+                        color: '#86daff',
                         margin: '12px 0 8px 0'
                     }}>
                         {line.slice(2)}
@@ -99,7 +99,7 @@ export function MessageContent({ content, isUser }: MessageContentProps) {
                         marginLeft: '8px',
                         marginBottom: '4px'
                     }}>
-                        <span style={{ color: '#FFD700' }}>•</span>
+                        <span style={{ color: '#86daff' }}>•</span>
                         <span>{renderInlineFormatting(line.slice(2))}</span>
                     </div>
                 );
@@ -117,7 +117,7 @@ export function MessageContent({ content, isUser }: MessageContentProps) {
                         marginLeft: '8px',
                         marginBottom: '4px'
                     }}>
-                        <span style={{ color: '#FFD700', minWidth: '16px' }}>{num}.</span>
+                        <span style={{ color: '#86daff', minWidth: '16px' }}>{num}.</span>
                         <span>{renderInlineFormatting(rest.join('. '))}</span>
                     </div>
                 );
@@ -155,7 +155,7 @@ export function MessageContent({ content, isUser }: MessageContentProps) {
                     parts.push(<span key={key++}>{remaining.slice(0, boldMatch.index)}</span>);
                 }
                 parts.push(
-                    <strong key={key++} style={{ color: '#FFD700', fontWeight: 600 }}>
+                    <strong key={key++} style={{ color: '#86daff', fontWeight: 600 }}>
                         {boldMatch[1]}
                     </strong>
                 );
@@ -171,8 +171,8 @@ export function MessageContent({ content, isUser }: MessageContentProps) {
                 }
                 parts.push(
                     <code key={key++} style={{
-                        background: 'rgba(255, 215, 0, 0.15)',
-                        color: '#FFD700',
+                        background: 'rgba(134, 218, 255, 0.15)',
+                        color: '#86daff',
                         padding: '1px 5px',
                         borderRadius: '3px',
                         fontSize: '12px',

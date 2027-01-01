@@ -513,7 +513,7 @@ export default function ReportGameModal({
                                     </div>
                                 </div>
                                 {dist !== null && dist < 9999 && (
-                                    <span style={{ fontSize: 12, color: dist <= GEO_RADIUS_MILES ? '#22c55e' : '#9fbacc', fontWeight: 600, flexShrink: 0, marginLeft: 8 }}>
+                                    <span style={{ fontSize: 12, color: dist <= GEO_RADIUS_MILES ? '#7dd3fc' : '#9fbacc', fontWeight: 600, flexShrink: 0, marginLeft: 8 }}>
                                         {dist < 0.1 ? '<0.1 mi' : `${dist.toFixed(1)} mi`}
                                     </span>
                                 )}
@@ -558,7 +558,7 @@ export default function ReportGameModal({
                 <div style={{ fontSize: 12, color: '#9fbacc', marginTop: 2 }}>
                     {[activeVenue.city, activeVenue.state].filter(Boolean).join(', ')}
                     {userLocation && distanceMiles < 9999 && (
-                        <span style={{ marginLeft: 8, color: distanceMiles <= GEO_RADIUS_MILES ? '#22c55e' : '#ef4444', fontWeight: 600 }}>
+                        <span style={{ marginLeft: 8, color: distanceMiles <= GEO_RADIUS_MILES ? '#7dd3fc' : '#ef4444', fontWeight: 600 }}>
                             · {distanceMiles.toFixed(2)} Mi {distanceMiles <= GEO_RADIUS_MILES ? '✓' : '- Too Far'}
                         </span>
                     )}
@@ -567,8 +567,8 @@ export default function ReportGameModal({
             {/* Geo status dot */}
             <div style={{
                 width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
-                background: !userLocation ? '#6ee7ef' : distanceMiles <= GEO_RADIUS_MILES ? '#22c55e' : '#ef4444',
-                boxShadow: `0 0 8px ${!userLocation ? '#6ee7ef' : distanceMiles <= GEO_RADIUS_MILES ? '#22c55e' : '#ef4444'}`,
+                background: !userLocation ? '#6ee7ef' : distanceMiles <= GEO_RADIUS_MILES ? '#0369a1' : '#ef4444',
+                boxShadow: `0 0 8px ${!userLocation ? '#6ee7ef' : distanceMiles <= GEO_RADIUS_MILES ? '#7dd3fc' : '#ef4444'}`,
                 animation: 'rgm-pulse 1.8s ease-in-out infinite',
             }} />
         </div>
@@ -727,10 +727,10 @@ export default function ReportGameModal({
                             <div style={{
                                 display: 'inline-flex', alignItems: 'center', gap: 6,
                                 marginBottom: 18, padding: '5px 12px',
-                                background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.25)',
-                                borderRadius: 20, fontSize: 12, fontWeight: 700, color: '#22c55e',
+                                background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.25)',
+                                borderRadius: 20, fontSize: 12, fontWeight: 700, color: '#7dd3fc',
                             }}>
-                                <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22c55e', animation: 'rgm-pulse 1.5s infinite' }} />
+                                <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#0369a1', animation: 'rgm-pulse 1.5s infinite' }} />
                                 Location Verified · {distanceMiles < 0.1 ? '<0.1' : distanceMiles.toFixed(2)} Mi Away
                             </div>
 
@@ -833,7 +833,7 @@ export default function ReportGameModal({
                                 </button>
                                 <button type="submit" disabled={loading} style={{
                                     flex: 2, padding: '12px', borderRadius: 10,
-                                    background: loading ? 'rgba(110,231,239,0.4)' : 'linear-gradient(135deg, #6ee7ef, #22c55e)',
+                                    background: loading ? 'rgba(110,231,239,0.4)' : 'linear-gradient(135deg, #6ee7ef, #38bdf8)',
                                     border: 'none', color: '#000', fontSize: 14, fontWeight: 800,
                                     cursor: loading ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
                                     transition: 'all 0.2s',

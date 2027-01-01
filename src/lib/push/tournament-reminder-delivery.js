@@ -2,8 +2,20 @@ import { sendPush, SUBSCRIPTION_COLUMNS } from './send-push';
 import { recordSendFailure } from './push-deliver';
 import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch } from './push-gate.js';
 
-export const isTournamentReminder = (row) =>
-    row.event === 'tournament_reminder_15m' || row.event === 'tournament_reminder_2m';
+// The favorite reminders (2026-12-31): a player who starred a tournament in the
+// Club Arena lobby is told three minutes before each edition starts. The
+// database queues them and get_tournament_reminder_delivery re-checks them
+// (still on, same start, still starred, still a member), so they ride this
+// sender unchanged. Two events because they are two promises:
+// tournament_favorite_registered_3m is a player already in the event and is
+// filed under Tournament Starting; tournament_favorite_3m is a star alone and
+// has its own switch, quiet hours and daily cap (push-prefs.js).
+const REMINDER_EVENTS = new Set([
+    'tournament_reminder_15m', 'tournament_reminder_2m',
+    'tournament_favorite_3m', 'tournament_favorite_registered_3m',
+]);
+
+export const isTournamentReminder = (row) => REMINDER_EVENTS.has(row.event);
 
 async function updateClaim(supabase, row, patch) {
     const { data, error } = await supabase.from('push_outbox').update(patch)

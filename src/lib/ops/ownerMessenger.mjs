@@ -48,8 +48,11 @@ async function pushNow(sb, senderId, requestId, outboxIds) {
   return deliverCommittedMessagePushes(sb, senderId, requestId, outboxIds);
 }
 
-/** Never throws: a page that cannot be messaged is reported like a failed email. */
-export async function messageOwner(sb, page, { deliverPush = pushNow } = {}) {
+/**
+ * One message in the owner's inbox, with its notification and push, or a named
+ * failure. Never throws. The same request id is never sent twice.
+ */
+export async function sendOwnerMessage(sb, { requestId, content, metadata, preview, label = 'owner-message' }, { deliverPush = pushNow } = {}) {
   try {
     const { data: room, error: roomError } = await sb.rpc('fn_get_or_create_conversation', {
       p_user_id: ALERT_SENDER_ID, p_other_user_id: ALERT_OWNER_ID,
@@ -57,15 +60,14 @@ export async function messageOwner(sb, page, { deliverPush = pushNow } = {}) {
     if (roomError || room?.success !== true || !room.conversation_id) {
       return { ok: false, error: `messenger conversation: ${roomError?.message || room?.error || 'none returned'}`.slice(0, 300) };
     }
-    const requestId = pageRequestId(page.id);
     const { data: sent, error } = await sb.rpc('fn_send_message_once', {
       p_conversation_id: room.conversation_id,
       p_sender_id: ALERT_SENDER_ID,
       p_request_id: requestId,
-      p_content: pageMessage(page),
+      p_content: clip(content, MESSAGE_LIMIT),
       p_message_type: 'text',
-      p_metadata: { kind: 'critical_page', page_id: page.id, rule: page.rule || null },
-      p_notification_preview: clip(`Critical alert: ${String(page.title || '').trim()}`, PREVIEW_LIMIT),
+      p_metadata: metadata,
+      p_notification_preview: clip(preview, PREVIEW_LIMIT),
     });
     if (error || sent?.success !== true || !sent.message_id) {
       return { ok: false, error: `messenger send: ${error?.message || sent?.error || 'no message id'}`.slice(0, 300) };
@@ -74,11 +76,22 @@ export async function messageOwner(sb, page, { deliverPush = pushNow } = {}) {
     const outboxIds = Array.isArray(sent.push_outbox_ids) ? sent.push_outbox_ids : [];
     if (sent.notifications_committed && outboxIds.length) {
       try { await deliverPush(sb, ALERT_SENDER_ID, requestId, outboxIds); } catch (err) {
-        console.warn('[critical-pager] push left to the dispatcher:', err?.message || err);
+        console.warn(`[${label}] push left to the dispatcher:`, err?.message || err);
       }
     }
     return { ok: true, id: sent.message_id };
   } catch (err) {
     return { ok: false, error: `messenger threw: ${String(err?.message || err)}`.slice(0, 300) };
   }
+}
+
+/** Never throws: a page that cannot be messaged is reported like a failed email. */
+export function messageOwner(sb, page, options = {}) {
+  return sendOwnerMessage(sb, {
+    requestId: pageRequestId(page.id),
+    content: pageMessage(page),
+    metadata: { kind: 'critical_page', page_id: page.id, rule: page.rule || null },
+    preview: `Critical alert: ${String(page.title || '').trim()}`,
+    label: 'critical-pager',
+  }, options);
 }

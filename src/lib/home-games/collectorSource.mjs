@@ -5,17 +5,24 @@ import https from 'node:https';
 import { isIPv4 } from 'node:net';
 import { generalArea } from './safety.mjs';
 import { locationProblem } from './memberPrivacy.mjs';
+import { collectionRules } from './robotsRules.mjs';
 
 const MAX_BYTES = 512 * 1024;
+// A page made with a website builder is often over 512 KB before compression.
+const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const media = {
   json: ['application/json', 'application/ld+json'],
-  text: ['text/plain'],
+  // An iCalendar feed is registered as text and recognized by its first line.
+  text: ['text/plain', 'text/calendar'],
   html: ['text/html'],
 };
 
+export const PAGE_QUERY = /\?(?:ical=1|(?:[a-z]{1,10})?id=[a-z0-9]{1,8})$/i;
 export function checkedSourceUrl(url) {
   if (typeof url !== 'string' || url.length > 2048 || !url.startsWith('https://')
-      || /[\s\\?#@]/.test(url) || locationProblem(url)) throw Error('Invalid Source URL');
+      // Two queries are permitted: the export switch WordPress calendars use, and one
+      // short page number ("?venueId=875"). Neither can carry a token, filter or address.
+      || /[\s\\?#@]/.test(url.replace(PAGE_QUERY, '')) || locationProblem(url)) throw Error('Invalid Source URL');
   const parsed = new URL(url);
   if (parsed.port || isIPv4(parsed.hostname) || !/^(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}$/.test(parsed.hostname)
       || /\.(?:local|internal|localhost|home|lan|arpa|onion)$/.test(parsed.hostname)) throw Error('Invalid Source Host');
@@ -54,21 +61,57 @@ function lookup(host, options, callback) {
   });
 }
 
-export async function readSource(source) {
-  const { url, format } = checkedSource(source);
-  return readPublicSource(url, format, 'Smarter.Poker Home Games (+https://smarter.poker/)');
+const GAME_AGENT = 'Smarter.Poker Home Games (+https://smarter.poker/)';
+const GAME_AGENT_NAMES = ['smarter.poker', 'smarterpokerbot'];
+const LONGEST_WAIT = 20000;
+// The one refusal that pauses a source. Every other refusal is about one run.
+export const DISALLOWED = 'Website Disallows Collection';
+
+// Permission is read again on every run, never remembered from registration.
+// `run` holds one answer per website for one run, and spaces out its requests.
+async function robotsAllow(url, run) {
+  const { origin, pathname, search } = new URL(url);
+  if (!run.has(origin)) {
+    run.set(origin, readPublicSource(origin + '/robots.txt', 'text', GAME_AGENT, true)
+      .then(body => { const rules = collectionRules(body, GAME_AGENT_NAMES); return { ...rules, next: Date.now() + rules.delay * 1000 }; }));
+  }
+  let site;
+  // A file that cannot be read is not a refusal. This run is skipped.
+  try { site = await run.get(origin); } catch { throw Error('Website Rules Unavailable'); }
+  if (!site.allows(pathname + search)) throw Error(DISALLOWED);
+  const wait = site.next - Date.now();
+  if (wait > LONGEST_WAIT) throw Error('Website Asks For Slower Visits');
+  site.next = Math.max(site.next, Date.now()) + site.delay * 1000;
+  if (wait > 0) await new Promise(done => setTimeout(done, wait));
 }
 
-// Contact discovery uses the same socket-bound public resolver, body limits
-// and redirect rejection. Only a missing robots file can mean no directives.
+export async function readSource(source, run = new Map()) {
+  const { url, format } = checkedSource(source);
+  await robotsAllow(url, run);
+  return readPublicSource(url, format, GAME_AGENT);
+}
+
+// Contact discovery uses the same socket-bound public resolver and body limits.
+// Only a missing robots file can mean no directives. One redirect is followed,
+// between a website's own www and bare address, with the path unchanged. Any
+// other destination is refused, as every redirect is for the game collector.
 export const BUSINESS_BOT = 'SmarterPokerBot';
 export async function readBusinessPage(input) {
   const url = checkedSourceUrl(input);
   const robots = new URL(url).pathname === '/robots.txt';
-  return readPublicSource(url, robots ? 'text' : 'html', BUSINESS_BOT + ' (+https://smarter.poker/)', robots);
+  const read = address => readPublicSource(address, robots ? 'text' : 'html', BUSINESS_BOT + ' (+https://smarter.poker/)', robots);
+  try {
+    return { text: await read(url), host: new URL(url).hostname };
+  } catch (error) {
+    const twin = new URL(url);
+    twin.hostname = twin.hostname.startsWith('www.') ? twin.hostname.slice(4) : 'www.' + twin.hostname;
+    if (error?.movedTo !== twin.href) throw error;
+    return { text: await read(checkedSourceUrl(twin.href)), host: twin.hostname };
+  }
 }
 
 async function readPublicSource(url, format, agent, robots = false) {
+  const limit = agent.startsWith(BUSINESS_BOT) && !robots ? MAX_PAGE_BYTES : MAX_BYTES;
   const response = await new Promise((resolve, reject) => {
     https.get(url, {
       agent: false, family: 4, lookup, signal: AbortSignal.timeout(6000),
@@ -78,9 +121,14 @@ async function readPublicSource(url, format, agent, robots = false) {
   });
   try {
     if (robots && response.statusCode === 404) return '';
+    if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
+      const to = String(response.headers.location || '');
+      throw Object.assign(Error('Website Address Moved'), { movedTo: URL.canParse(to, url) ? new URL(to, url).href : null });
+    }
+    if ([401, 403, 429].includes(response.statusCode)) throw Error('Website Refused The Visit');
     if (!robots && agent.startsWith(BUSINESS_BOT) &&
         /\b(?:none|noindex|nofollow|nosnippet)\b/i.test(response.headers['x-robots-tag'] || '')) {
-      throw Error('Website Disallows Collection');
+      throw Error(DISALLOWED);
     }
     const type = response.headers['content-type']?.split(';')[0].trim().toLowerCase();
     if (response.statusCode !== 200 || !media[format].includes(type)
@@ -89,13 +137,14 @@ async function readPublicSource(url, format, agent, robots = false) {
     }
     let size = 0;
     const chunks = [];
-    if (Number(response.headers['content-length']) > MAX_BYTES) throw Error('Source Too Large');
+    if (Number(response.headers['content-length']) > limit) throw Error('Source Too Large');
     for await (const chunk of response) {
       size += chunk.length;
-      if (size > MAX_BYTES) throw Error('Source Too Large');
+      if (size > limit) throw Error('Source Too Large');
       chunks.push(chunk);
     }
-    if (!size || !response.complete) throw Error('Incomplete Source');
+    // An empty robots file is a complete answer: it sets no rule.
+    if ((!size && !robots) || !response.complete) throw Error('Incomplete Source');
     return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
   } finally {
     response.destroy();

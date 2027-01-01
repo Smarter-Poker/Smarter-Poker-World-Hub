@@ -91,6 +91,7 @@ const PAGE_SIZE           = 500;   // rows pulled from vip_subscriptions per que
 const AWARD_CHUNK         = 25;    // concurrent award_diamonds_v2 / lifetime grant RPCs
 const MAX_AWARDS_PER_RUN  = 5000;  // hard ceiling per benefit class
 const MAX_PAGES           = 40;    // 40 x 500 = 20,000 subscription rows scanned
+const EXPIRY_CHUNK        = 10;    // members one expiry call retires; each costs ~0.2 s of the database's 8 s limit
 const DEADLINE_MS         = 45_000; // explicit time budget guard; remaining users finish next run
 
 /* Statuses Stripe considers a live, billable subscription. 'past_due' and
@@ -112,6 +113,30 @@ function chicagoMonthKey(date = new Date()) {
     const year  = parts.find(p => p.type === 'year')?.value;
     const month = parts.find(p => p.type === 'month')?.value;
     return `${year}-${month}`;
+}
+
+/**
+ * Retire overdue unused Lifetime lots, a few members a call. Each call commits
+ * on its own, so one that is cancelled loses only itself. Answers what stopped
+ * it, or null once nothing is due. A lot still waiting cannot be spent: the
+ * wallet retires a member's overdue lots before it takes a spend from them.
+ */
+async function retireOverdueLifetimeLots(supabase, stats, isPastDeadline) {
+    const asOf = new Date().toISOString();
+    for (;;) {
+        if (isPastDeadline()) {
+            stats.truncated = true;
+            return 'more lots are due than this run had time for';
+        }
+        const { data, error } = await supabase.rpc('expire_lifetime_vip_diamond_lots', {
+            p_limit: EXPIRY_CHUNK, p_as_of: asOf,
+        });
+        if (error || !data?.success) return error?.message || data?.error || 'no answer';
+        const users = Number(data.users) || 0;
+        stats.expiredUsers += users;
+        stats.expiredDiamonds += Number(data.expired) || 0;
+        if (users < EXPIRY_CHUNK) return null;
+    }
 }
 
 async function handler(req, res) {
@@ -163,7 +188,7 @@ async function handler(req, res) {
         lifetimeAlreadyGranted: 0,
         lifetimeNotEligible: 0,
         lifetimeFailed: 0,
-        renewalChips: null, // owed 20-chip renewal awards retried this run
+        renewalChips: null, // owed 25-chip renewal awards retried this run
         stripeEvents: null, // does Stripe send every event the webhook handles
         expiredUsers: 0,
         expiredDiamonds: 0,
@@ -257,23 +282,6 @@ async function handler(req, res) {
                 timestamp: new Date().toISOString(),
             });
         }
-
-        // Retire every overdue unused Lifetime lot before issuing the current
-        // month. The RPC is Mint-journalled and bounded; any refusal fails the
-        // run instead of silently leaving expired value spendable.
-        const { data: expiryResult, error: expiryError } = await supabase.rpc(
-            'expire_lifetime_vip_diamond_lots',
-            { p_limit: MAX_AWARDS_PER_RUN, p_as_of: new Date().toISOString() }
-        );
-        if (expiryError || !expiryResult?.success) {
-            return res.status(500).json({
-                success: false,
-                error: expiryError?.message || expiryResult?.error || 'Lifetime expiry failed',
-                stats,
-            });
-        }
-        stats.expiredUsers = Number(expiryResult.users) || 0;
-        stats.expiredDiamonds = Number(expiryResult.expired) || 0;
 
         // ═══════════════════════════════════════════════════════════════════
         // STEP 2 — batch pre-filter already-paid subscribers for this month,
@@ -501,7 +509,7 @@ async function handler(req, res) {
             }
         }
 
-        // A paid renewal whose 20 promo chips were held back (fund short,
+        // A paid renewal whose 25 promo chips were held back (fund short,
         // platform break, no Midway Union club yet) is tried again every day
         // until it is paid. The database function is the authority and pays
         // each invoice once; a failure here never fails the stipend run.
@@ -511,12 +519,27 @@ async function handler(req, res) {
             if (stats.renewalChips.stillOwed > 0 || stats.renewalChips.failed > 0) {
                 console.warn(
                     `[cron/vip-stipend] ${stats.renewalChips.stillOwed + stats.renewalChips.failed} paid VIP renewal(s) ` +
-                    'are still owed their 20 promo chips: ' + JSON.stringify(stats.renewalChips.reasons)
+                    'are still owed their 25 promo chips: ' + JSON.stringify(stats.renewalChips.reasons)
                 );
             }
         } catch (redriveError) {
             stats.renewalChips = { error: redriveError?.message || String(redriveError) };
             console.error('[cron/vip-stipend] owed renewal chips were not retried:', stats.renewalChips.error);
+        }
+
+        // Overdue lots are retired after every member is paid (2026-12-31). This
+        // ran first, in one call for everybody, and ended the run when it
+        // failed: the first 55 lots to come due took longer than the database
+        // allows, so the whole call was undone and nobody after it was paid.
+        let expiryError = null;
+        try {
+            expiryError = await retireOverdueLifetimeLots(supabase, stats, isPastDeadline);
+        } catch (thrown) {
+            expiryError = thrown?.message || String(thrown);
+        }
+        if (expiryError) {
+            expiryError = `Overdue Lifetime Diamonds were not all retired: ${expiryError}`;
+            console.error('[cron/vip-stipend]', expiryError);
         }
 
         if (stats.notEligible > 0) {
@@ -544,6 +567,10 @@ async function handler(req, res) {
             stripeEventsError = `Stripe webhook events were not confirmed: ${eventsError?.code || eventsError?.message || 'unknown'}`;
             stats.stripeEvents = { error: stripeEventsError };
             console.error('[cron/vip-stipend]', stripeEventsError);
+        }
+        if (expiryError) {
+            res.cronFailureReason = [expiryError, stripeEventsError].filter(Boolean).join('; ');
+            return res.status(500).json({ success: false, error: res.cronFailureReason, month: monthKey, stats });
         }
         if (stripeEventsError) {
             return res.status(500).json({ success: false, error: stripeEventsError, month: monthKey, stats });

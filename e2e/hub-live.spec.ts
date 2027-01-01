@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pastTheTerms, readsTheTerms } from '../scripts/qualification/promotionsLiveExpectations.mjs';
 
 // Signed in as an isolated ordinary player, on the published site. It opens
 // and reads; it never joins, registers, buys, saves or spends a first visit.
@@ -264,3 +265,80 @@ if (process.env.HUB_LIVE_SESSION_FILE && process.env.GITHUB_EVENT_NAME === 'work
     await expect(page.locator('iframe[title="Diamond Store"]')).toBeVisible();
   });
 }
+
+// December 30, 2026: a club member's visit was stamped, paid nothing, and the page never said a
+// reward was waiting. The reward is answered here in the browser, so no account is paid or stamped.
+test('a waiting daily reward is offered on the hub, and one tap claims it', async ({ page }, info) => {
+  const asked: { action?: string }[] = [];
+  const terms = { version: 4, streakDay: 3, ladder: [5, 5, 10, 10, 15, 15, 40], offer: 10, checkIn: null as unknown };
+  const club = { date: '2026-12-31', day: 4, claimed: false, item: 'arena-royal', diamonds: 10 };
+  const hub = { program: 'daily_v1', success: true, ok: true, lane: 'hub', date: club.date, day: 2, slot: 2, chapter: 1, claimed: true, receipt: { diamonds: 0 }, history: [], owned: [], equipped: [], terms, clubCheckIn: club };
+  await page.route('**/api/rewards/daily-login**', route => {
+    const body = route.request().method() === 'POST' ? route.request().postDataJSON() : { action: 'status' };
+    asked.push(body);
+    if (body.action !== 'claim') return route.fulfill({ json: hub });
+    return route.fulfill({ json: { program: 'daily_v1', success: true, ok: true, clubCheckIn: { ...club, claimed: true }, terms: { ...terms, offer: 0, checkIn: { lane: 'arena', diamonds: 10, fundingReason: 'funded' } } } });
+  });
+  await openHub(page);
+  const card = page.getByLabel("Today's Club Check-In");
+  await expect(card).toContainText('Your Daily Reward Is Ready', { timeout: 30_000 });
+  await expect(card).toContainText(/10 Diamonds\s*And Royal Dealer Button/);
+  const claim = card.getByRole('button', { name: "Claim Today's Reward" });
+  // The notice sits outside every page's own styles: on its first day it was drawn in a serif fallback.
+  for (const words of [card, claim]) await expect(words).toHaveCSS('font-family', /^"?_*Inter/i);
+  const box = (await claim.boundingBox())!;
+  expect(box.x >= 0 && box.x + box.width <= page.viewportSize()!.width && box.height >= 44, 'the button is whole and big enough to tap').toBe(true);
+  await page.screenshot({ path: info.outputPath('daily-reward.png') });
+  await claim.click();
+  await expect(card).toContainText('Claimed For Today');
+  expect(asked.filter(body => body.action === 'claim')).toEqual([{ action: 'claim', lane: 'arena', date: club.date, item: club.item }]);
+});
+
+// The Arena's own claim, on the published page with this player's real status. The claim is
+// answered here in the browser, so nothing is claimed, paid or worn for the account.
+test('a waiting daily reward is claimed on the Poker Arena page', async ({ page }, info) => {
+  const asked: { p_action: string; p_lane: string; p_item?: string }[] = [];
+  let now: Record<string, unknown> & { date: string; day: number; choices: string[]; owned: string[] };
+  await page.route('**/rest/v1/rpc/sp_daily_rewards_v1**', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const body = route.request().postDataJSON();
+    if (body.p_lane !== 'arena') return body.p_action === 'status' ? route.fallback() : route.abort();
+    asked.push(body);
+    if (body.p_action === 'claim') {
+      now = { ...now, claimed: true, choices: [], owned: [...now.owned, body.p_item], receipt: { date: now.date, day: now.day, items: [body.p_item], diamonds: 0 } };
+      return route.fulfill({ json: now });
+    }
+    if (body.p_action !== 'status') return route.abort();
+    if (now) return route.fulfill({ json: now });
+    const answer = await route.fetch();
+    const real = await answer.json();
+    expect(real.program, 'the published page is on the daily program').toBe('daily_v1');
+    // Every four hours, so the first run after midnight also proves a new month and a new year.
+    expect(real.date, 'the reward date is today in Chicago').toBe(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }));
+    expect(Date.parse(real.resetAt), 'the next claim is ahead').toBeGreaterThan(Date.now());
+    now = { ...real, eligible: true, claimed: false, receipt: null, choices: real.choices?.length ? real.choices : [real.calendar.items[real.calendar.slot - 1]] };
+    return route.fulfill({ json: now });
+  });
+  // The terms are answered here, as in the Promotions check: the test player never signs them.
+  await page.route(url => readsTheTerms(url.href), async route => {
+    const answer = await route.fetch();
+    return route.fulfill({ response: answer, json: pastTheTerms(await answer.json()) });
+  });
+  await page.goto('/hub/club-arena/bonuses');
+  const claim = page.getByRole('button', { name: 'Claim Today\u2019s Reward' }).first();
+  // The welcome screen is on each new browser. It is answered as in the Promotions and VIP menu checks.
+  await page.addLocatorHandler(page.getByRole('button', { name: 'Enter Poker Arena' }), async enter => {
+    await page.getByRole('checkbox', { name: 'I Understand And Agree To These Terms' }).click();
+    await enter.click();
+  });
+  await expect(claim).toBeEnabled({ timeout: 45_000 });
+  // Read from the real server for this player: club goals, streak marks and reminders.
+  await expect(page.getByRole('region', { name: 'Club Goals And Streak Marks' })).toBeVisible();
+  await expect(page.getByText('Club Goals Are Unavailable')).toHaveCount(0);
+  await claim.click({ trial: true });
+  await page.screenshot({ path: info.outputPath('arena-reward.png') });
+  await claim.click();
+  await expect(page.getByRole('button', { name: /^Claimed/ }).first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath('arena-claimed.png') });
+  expect(asked.filter(body => body.p_action === 'claim').map(({ p_lane, p_item }) => ({ p_lane, p_item }))).toEqual([{ p_lane: 'arena', p_item: now!.owned.at(-1) }]);
+});

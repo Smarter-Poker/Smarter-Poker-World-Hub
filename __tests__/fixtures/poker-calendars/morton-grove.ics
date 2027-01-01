@@ -1,0 +1,62 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//The Village of Morton Grove\, Illinois - ECPv6//NONSGML v1.0//EN
+X-WR-CALNAME:The Village of Morton Grove\, Illinois
+BEGIN:VTIMEZONE
+TZID:Fixture
+BEGIN:STANDARD
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0600
+DTSTART:20261101T070000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261224
+DTEND;VALUE=DATE:20261225
+UID:mg0
+SUMMARY:Civic Center Holiday Closure
+DESCRIPTION:
+LOCATION:Morton Grove Civic Center\, 6140 Dempster Street\, Morton Grove\, IL\, 60053\, United States
+CATEGORIES:Senior
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20261231T133000
+UID:mg1
+SUMMARY:Poker Club
+DESCRIPTION:
+LOCATION:Morton Grove Civic Center\, 6140 Dempster Street\, Morton Grove\, IL\, 60053\, United States
+CATEGORIES:Senior
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270101T113000
+UID:mg2
+SUMMARY:Poker Club
+DESCRIPTION:
+LOCATION:Morton Grove Civic Center\, 6140 Dempster Street\, Morton Grove\, IL\, 60053\, United States
+CATEGORIES:Senior
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270107T133000
+UID:mg3
+SUMMARY:Poker Club
+DESCRIPTION:
+LOCATION:Morton Grove Civic Center\, 6140 Dempster Street\, Morton Grove\, IL\, 60053\, United States
+CATEGORIES:Senior
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270108T113000
+UID:mg4
+SUMMARY:Poker Club
+DESCRIPTION:
+LOCATION:Morton Grove Civic Center\, 6140 Dempster Street\, Morton Grove\, IL\, 60053\, United States
+CATEGORIES:Senior
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270111T120000
+UID:mg5
+SUMMARY:Mahjong Club
+DESCRIPTION:
+LOCATION:Morton Grove Civic Center\, 6140 Dempster Street\, Morton Grove\, IL\, 60053\, United States
+CATEGORIES:Senior
+END:VEVENT
+END:VCALENDAR

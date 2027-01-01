@@ -288,7 +288,7 @@ export class TimerEngine {
 
     getColor() {
         if (this.currentTime > 30) return '#00ff88';
-        if (this.currentTime > 10) return '#ffaa00';
+        if (this.currentTime > 10) return '#86daff';
         return '#ff4444';
     }
 

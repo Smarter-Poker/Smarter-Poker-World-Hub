@@ -24,6 +24,7 @@ const AuthenticatorAppModal = dynamic(() => import('../../src/components/setting
 const CustomAvatarBuilder = dynamic(() => import('../../src/components/avatars/CustomAvatarBuilder'), { ssr: false });
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import { customPortraitStyle } from '../../src/lib/avatars/customPortraitStyle.mjs';
+import { CUSTOM_AVATAR_CREATION_OPEN } from '../../src/content/product/passes.mjs';
 import { getCustomAvatarGallery } from '../../src/services/avatar-service';
 
 // God-Mode Stack
@@ -145,7 +146,7 @@ export default function SettingsPage() {
 
     const router = useRouter();
     useTrainingBus('settings');
-    const { avatar, isVip, user: contextUser, initializing, setActiveAvatar } = useAvatar();
+    const { avatar, isVip, vipResolved, user: contextUser, initializing, setActiveAvatar } = useAvatar();
     // SWR: Read cached profile from localStorage for instant UI (same pattern as UniversalHeader)
     // Browser-only caches are read AFTER the first render (effect below), not in
     // useState initializers. Reading them during render made a returning or
@@ -1154,7 +1155,7 @@ export default function SettingsPage() {
                                                 {initializing ? '' : (user?.email || 'Not Logged In')}
                                             </span>
                                             {isVip && (
-                                                <span style={{ color: '#FFD700', fontSize: 13, marginTop: 4 }}>
+                                                <span style={{ color: '#86daff', fontSize: 13, marginTop: 4 }}>
                                                     Diamonds VIP Member
                                                 </span>
                                             )}
@@ -1175,19 +1176,19 @@ export default function SettingsPage() {
                                     border: '1px solid rgba(24, 119, 242, 0.3)',
                                 }}>
                                     <h3 style={{ ...styles.cardTitle, color: '#1877F2', marginBottom: 8 }}>
-                                        Build Your Avatar
+                                        {CUSTOM_AVATAR_CREATION_OPEN ? 'Build Your Avatar' : 'Your Poker Avatar'}
                                     </h3>
                                     <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginBottom: 16 }}>
-                                        Create A Transparent Portrait For Your Poker Table
+                                        {CUSTOM_AVATAR_CREATION_OPEN ? 'Create A Transparent Portrait For Your Poker Table' : 'Choose Your Portrait For The Poker Table'}
                                     </p>
 
                                     {avatarError && <p role="alert">{avatarError}</p>}
-                                    {/* 5 Avatar Boxes */}
-                                    <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
-                                        {[0, 1, 2, 3, 4].map((index) => {
+                                    {/* 5 Avatar Boxes; only the saved ones while creation is off. */}
+                                    <div style={{ display: 'flex', gap: 12, marginBottom: CUSTOM_AVATAR_CREATION_OPEN || customAvatars.length ? 20 : 0 }}>
+                                        {[0, 1, 2, 3, 4].filter((index) => CUSTOM_AVATAR_CREATION_OPEN || customAvatars[index]).map((index) => {
                                             const avatarData = customAvatars[index];
                                             const isActive = avatar && avatarData && avatar?.imageUrl === avatarData.image_url;
-                                            const canCreate = isVip ? customAvatars.length < 5 : customAvatars.length < 1;
+                                            const canCreate = !CUSTOM_AVATAR_CREATION_OPEN ? false : isVip ? customAvatars.length < 5 : customAvatars.length < 1;
 
                                             return (
                                                 <div
@@ -1270,7 +1271,7 @@ export default function SettingsPage() {
 
                                     {/* Equal-sized buttons */}
                                     <div style={{ display: 'flex', gap: 12 }}>
-                                        <button
+                                        {CUSTOM_AVATAR_CREATION_OPEN && <button
                                             onClick={() => setShowAvatarBuilder(true)}
                                             style={{
                                                 flex: 1,
@@ -1291,7 +1292,7 @@ export default function SettingsPage() {
                                             }}
                                         >
                                             Create Custom Avatar
-                                        </button>
+                                        </button>}
                                         <button
                                             onClick={() => router.push('/hub/avatars')}
                                             style={{
@@ -1317,21 +1318,21 @@ export default function SettingsPage() {
                                     </div>
 
                                     {/* VIP Upgrade Link for non-VIP users */}
-                                    {!isVip && (
+                                    {CUSTOM_AVATAR_CREATION_OPEN && vipResolved && !isVip && (
                                         <div style={{
                                             marginTop: 16,
                                             padding: '12px 16px',
-                                            background: 'rgba(255, 215, 0, 0.1)',
+                                            background: 'rgba(134, 218, 255, 0.1)',
                                             borderRadius: 8,
-                                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                                            border: '1px solid rgba(134, 218, 255, 0.2)',
                                         }}>
                                             <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13 }}>
-                                                Diamonds Free Users Get 1 Custom Avatar.
+                                                An Avatar Pass Makes 1 Custom Avatar.
                                                 {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                                                 <a
-                                                    href="/hub/diamond-store"
+                                                    href="/hub/vip-membership/monthly"
                                                     style={{
-                                                        color: '#FFD700',
+                                                        color: '#86daff',
                                                         fontWeight: 600,
                                                         marginLeft: 6,
                                                         textDecoration: 'none',
@@ -1884,7 +1885,7 @@ export default function SettingsPage() {
                                                         </button>
                                                     )}
                                                 </>
-                                            ) : !billingVipSub?.payment_failed && (
+                                            ) : vipResolved && !billingVipSub?.payment_failed && (
                                                 <VipUpgradePrompt
                                                     accountId={user?.id || null}
                                                     title="No Active Membership"
@@ -1990,7 +1991,7 @@ export default function SettingsPage() {
                                                     {billingOrders.map(order => {
                                                         const statusMap = {
                                                             completed: { bg: 'rgba(49, 162, 76, 0.12)', color: '#31a24c', label: 'Completed' },
-                                                            pending: { bg: 'rgba(251, 191, 36, 0.12)', color: '#fbbf24', label: 'Pending' },
+                                                            pending: { bg: 'rgba(134, 218, 255, 0.12)', color: '#86daff', label: 'Pending' },
                                                             processing: { bg: 'rgba(35, 116, 225, 0.12)', color: '#2374e1', label: 'Processing' },
                                                             failed: { bg: 'rgba(240, 40, 73, 0.12)', color: '#f02849', label: 'Failed' },
                                                             refunded: { bg: 'rgba(156, 163, 175, 0.12)', color: '#9ca3af', label: 'Refunded' }
@@ -2303,7 +2304,7 @@ export default function SettingsPage() {
                                                 <div style={{ fontSize: 12, fontWeight: 700, color: '#B0B3B8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>Agent Roles</div>
                                                 {caRoles.agents.map(agent => {
                                                     const roleLabel = { super_agent: 'Super Agent', agent: 'Agent', sub_agent: 'Sub Agent' }[agent.role] || agent.role;
-                                                    const roleColor = { super_agent: '#F7C52A', agent: '#2374E1', sub_agent: '#A855F7' }[agent.role] || '#2374E1';
+                                                    const roleColor = { super_agent: '#86daff', agent: '#2374E1', sub_agent: '#A855F7' }[agent.role] || '#2374E1';
                                                     return (
                                                         <div key={agent.id} style={{ background: '#242526', borderRadius: 10, padding: '14px 16px', marginBottom: 8, border: '1px solid #3E4042' }}>
                                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
@@ -2318,7 +2319,7 @@ export default function SettingsPage() {
                                                                 </div>
                                                                 <div style={{ textAlign: 'right' }}>
                                                                     <div style={{ fontSize: 12, color: '#B0B3B8', marginBottom: 2 }}>Commission Rate</div>
-                                                                    <div style={{ fontSize: 20, fontWeight: 900, color: '#F7C52A' }}>
+                                                                    <div style={{ fontSize: 20, fontWeight: 900, color: '#86daff' }}>
                                                                         {((agent.commission_rate || 0) * 100).toFixed(0)}%
                                                                     </div>
                                                                 </div>
@@ -2330,7 +2331,7 @@ export default function SettingsPage() {
                                                                     <span>Player Rakeback You Can Offer: <strong style={{ color: '#2374E1' }}>{((agent.rakeback_percentage || 0) * 100).toFixed(0)}%</strong></span>
                                                                 )}
                                                             </div>
-                                                            <div style={{ marginTop: 10, padding: '8px 12px', background: 'rgba(247,197,42,0.06)', borderRadius: 8, border: '1px solid rgba(247,197,42,0.15)', fontSize: 12, color: '#B0B3B8' }}>
+                                                            <div style={{ marginTop: 10, padding: '8px 12px', background: 'rgba(134,218,255,0.06)', borderRadius: 8, border: '1px solid rgba(134,218,255,0.15)', fontSize: 12, color: '#B0B3B8' }}>
                                                                 Agents Earn Commission By Selling Chips To Players. Your Commission Rate Is Set By The Club Owner.
                                                                 Sub-Agents Have Lower Rates Than Their Parent Agent.
                                                             </div>
@@ -2370,7 +2371,7 @@ export default function SettingsPage() {
                                                             <div style={{ fontSize: 14, fontWeight: 700, color: '#E4E6EB' }}>{ua.unions?.name || 'Unknown Union'}</div>
                                                             <div style={{ fontSize: 12, color: '#B0B3B8', marginTop: 2 }}>Code: {ua.unions?.code || '--'}</div>
                                                         </div>
-                                                        <span style={{ fontSize: 11, fontWeight: 700, color: ua.role === 'union_lead' ? '#F7C52A' : '#2374E1', background: ua.role === 'union_lead' ? 'rgba(247,197,42,0.12)' : 'rgba(35,116,225,0.12)', padding: '3px 10px', borderRadius: 4 }}>
+                                                        <span style={{ fontSize: 11, fontWeight: 700, color: ua.role === 'union_lead' ? '#86daff' : '#2374E1', background: ua.role === 'union_lead' ? 'rgba(134,218,255,0.12)' : 'rgba(35,116,225,0.12)', padding: '3px 10px', borderRadius: 4 }}>
                                                             {ua.role === 'union_lead' ? 'Union Lead' : 'Union Admin'}
                                                         </span>
                                                     </div>
@@ -2581,7 +2582,7 @@ export default function SettingsPage() {
             </div>
 
             {/* Custom Avatar Builder Modal */}
-            {showAvatarBuilder && (
+            {CUSTOM_AVATAR_CREATION_OPEN && showAvatarBuilder && (
                 <CustomAvatarBuilder
                     onClose={() => setShowAvatarBuilder(false)}
                     onGalleryChange={setCustomAvatars}

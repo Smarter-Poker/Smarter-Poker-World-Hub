@@ -30,7 +30,7 @@ export const toastStyles = {
         icon: 'ℹ',
     },
     warning: {
-        background: 'linear-gradient(135deg, #ffd700, #ff9900)',
+        background: 'linear-gradient(135deg, #0866ff, #0b57d0)',
         color: '#000',
         icon: '⚠',
     },

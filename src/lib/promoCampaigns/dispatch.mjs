@@ -642,7 +642,9 @@ export async function resolvePromoAudience(
     );
     for (const row of unsubscribed) if (row?.unsubscribed_at) emailMutedUsers.add(String(row.user_id));
 
-    // 3. Permanent carrier SMS refusals and carrier STOP codes (21610)
+    // 3. Permanent carrier SMS refusals and carrier STOP codes (21610).
+    // (Inactive sms:<phone> opt-out rows in newsletter_subscribers were already
+    // loaded in step 1 above, and filterSuppressedPhones checks fn_sms_number_is_suppressed.)
     try {
         const failedSms = await fetchPaged((from, to) =>
             sb

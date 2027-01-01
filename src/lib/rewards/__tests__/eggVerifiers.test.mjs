@@ -272,19 +272,23 @@ describe('streak + timing eggs', () => {
         })), true);
     });
 
-    test('the_anniversary lands only on the day one month after signup', async () => {
-        const today = new Date();
-        const oneMonthAgo = new Date(today);
-        oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
-        assert.equal(await EGG_VERIFIERS.the_anniversary(ctxOf({
-            profile: { created_at: oneMonthAgo.toISOString() },
-        })), true);
-
-        const twoMonthsAgo = new Date(today);
-        twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-        assert.equal(await EGG_VERIFIERS.the_anniversary(ctxOf({
-            profile: { created_at: twoMonthsAgo.toISOString() },
-        })), false);
+    test('the_anniversary lands only on the day one month after signup', async (t) => {
+        // A fixed clock: "today minus one month" does not exist on December 31
+        // (November 31 becomes December 1), so this failed at month ends.
+        const on = async (today) => {
+            t.mock.timers.enable({ apis: ['Date'], now: new Date(`${today}T18:00:00Z`) });
+            try {
+                return await EGG_VERIFIERS.the_anniversary(ctxOf({
+                    profile: { created_at: '2026-11-15T18:00:00Z' },
+                }));
+            } finally {
+                t.mock.timers.reset();
+            }
+        };
+        assert.equal(await on('2026-12-15'), true);
+        assert.equal(await on('2026-12-14'), false);
+        assert.equal(await on('2026-12-16'), false);
+        assert.equal(await on('2027-01-15'), false);
     });
 
     test('new_year requires activity, not merely the date', async () => {

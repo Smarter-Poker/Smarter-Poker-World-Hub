@@ -34,6 +34,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { checkServerFeatureAccess, isGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
+import { PASSES_NOT_SOLD } from '../../../src/content/product/passes.mjs';
 import { readPassPrices } from '../../../src/lib/gates/premiumPassPrices';
 
 let _supabase = null;
@@ -106,7 +107,8 @@ export default async function handler(req, res) {
             reason: access.reason,
             expiresAt: access.expiresAt || null,
             diamonds: diamonds,
-            passes,
+            // A pass we do not sell right now has no price to show.
+            passes: passes && PASSES_NOT_SOLD.includes(featureKey) ? { ...passes, feature: null } : passes,
         });
     } catch (err) {
         if (sendServiceKeyMissing(res, err)) return;

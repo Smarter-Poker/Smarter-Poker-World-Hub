@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useMemo, useTransition, useRef } from 'react';
 import { resolveVenueTimeZone } from './pnm-utils';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 import { qualifiedScheduleZone, scheduleCountdown } from '../../lib/poker-near-me/scheduleTemporal.mjs';
 import { homeGameUrl } from '../../lib/home-games/urls';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
@@ -12,7 +13,7 @@ import LiveClubFreerollsBanner from './LiveClubFreerollsBanner';
 
 // ─── Game type normalization ───
 function formatGameType(raw) {
-  if (!raw) return 'NLH';
+  if (!raw) return 'Game Not Listed';
   const lower = raw.toLowerCase();
   if (lower === 'holdem' || lower === "hold'em" || lower === "texas hold'em") return "Hold'em";
   if (lower === 'nlh' || lower === 'no limit holdem' || lower === "no limit hold'em") return 'NLH';
@@ -151,7 +152,7 @@ function safeHref(url) {
 // Buy-in color coding: green <$100, gold $100-500, red $500+
 const getBuyinColor = (buyIn) => {
   if (!buyIn) return { color: '#9fbacc', bg: 'rgba(200,214,229,0.06)', border: 'rgba(200,214,229,0.12)' };
-  if (buyIn < 100) return { color: '#22c55e', bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.25)' };
+  if (buyIn < 100) return { color: '#7dd3fc', bg: 'rgba(56,189,248,0.1)', border: 'rgba(56,189,248,0.25)' };
   if (buyIn <= 500) return { color: '#ffffff', bg: 'rgba(255,255,255,0.1)', border: 'rgba(255,255,255,0.25)' };
   return { color: '#ef4444', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.25)' };
 };
@@ -354,7 +355,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
         <div className="ev-card-logo">
           {safeImageUrl(t.logo_url) ? (
             <img
-              src={safeImageUrl(t.logo_url)}
+              src={roomLogo(t.logo_url)}
               alt={t.venue_name || ''}
               className="ev-logo-img"
               loading="lazy"
@@ -397,7 +398,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
                 {source.label}
               </span>
               <h3 className="ev-name" style={{ margin: '6px 0 4px', fontSize: 15, fontWeight: 700, color: '#f8fafc', lineHeight: 1.3, textTransform: 'capitalize' }}>
-                {t.tournament_name || t.name || `${formatGameType(t.game_type)} Tournament`}
+                {t.tournament_name || t.name || (t.game_type ? `${formatGameType(t.game_type)} Tournament` : 'Poker Tournament')}
               </h3>
             </div>
 

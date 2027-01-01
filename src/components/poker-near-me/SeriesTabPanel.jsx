@@ -5,7 +5,7 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
-import { orderDiscoverySchedules } from '../../lib/poker-near-me/scheduleDiscovery.mjs';
+import { areaWords, EVERY_STATE, eventsForChoice, orderDiscoverySchedules } from '../../lib/poker-near-me/scheduleDiscovery.mjs';
 
 const SeriesCard = dynamic(() => import('./NewSeriesVenueCard'), { ssr: false });
 
@@ -19,7 +19,7 @@ const TOUR_COLORS = {
     'WPT': { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626' },
     'WSOPC': { bg: 'linear-gradient(135deg, #f2f8ff, #c3d2e0)', text: '#000', border: '#ffffff' },
     'MSPT': { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6' },
-    'RGPS': { bg: 'linear-gradient(135deg, #059669, #047857)', text: '#fff', border: '#10b981' },
+    'RGPS': { bg: 'linear-gradient(135deg, #055a96, #044878)', text: '#fff', border: '#7dd3fc' },
     'PGT': { bg: 'linear-gradient(135deg, #2f7fe0, #2184b6)', text: '#fff', border: '#4f9cff' },
     'default': { bg: 'linear-gradient(135deg, #374151, #1f2937)', text: '#fff', border: '#4b5563' }
 };
@@ -215,7 +215,7 @@ function SeriesCalendar({ series, router, openVenueModal }) {
 }
 
 export default function SeriesTabPanel({
-    series,
+    series: nearby,
     filters,
     setFilters,
     displayCount,
@@ -226,10 +226,15 @@ export default function SeriesTabPanel({
     toggleFavorite,
     router,
     openVenueModal,
+    areaPrompt = null,
+    everywhere = null,
+    loadState = 'ready',
 }) {
     const seriesStateVal = filters.hubSeriesState || 'all';
+    const scopedToArea = filters.radius !== 'any' && filters.radius !== 'all';
+    const series = eventsForChoice(nearby, everywhere, seriesStateVal);
     let filteredSeries = orderDiscoverySchedules(series);
-    if (seriesStateVal !== 'all') {
+    if (seriesStateVal !== 'all' && seriesStateVal !== EVERY_STATE) {
         filteredSeries = filteredSeries.filter(s => s.state === seriesStateVal);
     }
 
@@ -245,8 +250,9 @@ export default function SeriesTabPanel({
                 <select value={seriesStateVal}
                     onChange={(e) => setFilters(f => ({ ...f, hubSeriesState: e.target.value }))}
                     className="sort-select pnm-state-select">
-                    <option value="all">All States</option>
-                    {US_STATES.map(st => (
+                    <option value="all">{scopedToArea ? 'In My Area' : 'All States'}</option>
+                    {scopedToArea && <option value={EVERY_STATE}>All States</option>}
+                    {US_STATES.filter(st => st === seriesStateVal || !Array.isArray(everywhere) || everywhere.some(s => s.state === st)).map(st => (
                         <option key={st} value={st}>{st}</option>
                     ))}
                 </select>
@@ -267,11 +273,15 @@ export default function SeriesTabPanel({
             </div>
             </PokerNearMePanelShell>
 
-            {filteredSeries.length === 0 ? (
-                <div className="empty-state">
-                    <p>No Matching Series</p>
-                    <p style={{ fontSize: 13, opacity: 0.5, marginTop: 4 }}>{seriesStateVal !== 'all' ? 'Try adjusting your filters.' : 'Check back soon for poker series.'}</p>
-                    <button onClick={() => setFilters(f => ({ ...f, hubSeriesState: 'all' }))}>Clear Series Filters</button>
+            {filteredSeries.length === 0 && areaPrompt ? areaPrompt : filteredSeries.length === 0 ? (
+                <div className="empty-state" role="status">
+                    <p>{loadState === 'loading' ? 'Finding Series…'
+                        : loadState === 'failed' ? 'Series Could Not Load. Please Try Again Shortly.'
+                            : seriesStateVal === 'all' && scopedToArea ? `No Upcoming Series${areaWords(filters.radius)}`
+                                : 'No Matching Series'}</p>
+                    {loadState === 'ready' && (seriesStateVal === 'all'
+                        ? scopedToArea && <button onClick={() => setFilters(f => ({ ...f, hubSeriesState: EVERY_STATE }))}>See Series In All States</button>
+                        : <button onClick={() => setFilters(f => ({ ...f, hubSeriesState: 'all' }))}>{scopedToArea ? 'Back To My Area' : 'Show All States'}</button>)}
                 </div>
             ) : seriesViewMode === 'calendar' ? <SeriesCalendar series={filteredSeries} router={router} openVenueModal={openVenueModal} /> : (
                 <>

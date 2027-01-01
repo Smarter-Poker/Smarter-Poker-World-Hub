@@ -24,19 +24,6 @@
   top: 0;
 }
 
-.pnm-console-family-nav__label {
-  display: none;
-}
-
-.pnm-console-family-nav__rail {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  width: min(100%, 1080px);
-  max-width: 100%;
-  margin: 0 auto;
-}
-
 .pnm-console-family-nav__link {
   position: relative;
   display: flex;
@@ -73,22 +60,6 @@
 
 .pnm-console-family-nav__link:active {
   filter: brightness(0.89);
-}
-
-.pnm-console-family-nav__text {
-  min-width: 0;
-  overflow-wrap: normal;
-  word-break: normal;
-  hyphens: none;
-}
-
-.pnm-console-family-nav__live-signal {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
-  border-radius: 50%;
-  background: #ff4d5e;
-  box-shadow: 0 0 6px #ff4d5e99;
 }
 
 /* Keep tablets (768px-959px) on the 5x2 grid so 10-column tabs never squeeze

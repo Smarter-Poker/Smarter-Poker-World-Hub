@@ -16,6 +16,7 @@ export const PROMOTIONS_OUTCOMES = Object.freeze([
   'feed-failed',
   'tasks-missing',
   'task-broken',
+  'launch-broken',
   'site-down',
   'secret-missing',
   'sign-in-refused',
@@ -97,6 +98,54 @@ export function requestVerdict({ method, url }) {
     return path.startsWith('/rest/v1/') ? { verdict: 'quiet', answer: null } : { verdict: 'abort' };
   }
   return { verdict: 'abort' };
+}
+
+/**
+ * For the launch check (promotionsLaunchLive.mjs): the same decisions, except that
+ * the three task addresses a launch needs are answered in the browser. Still none
+ * of them leaves. `heard` collects what the page sent.
+ */
+export function launchVerdict({ contract, answer, heard }) {
+  return ({ method, url, sent }) => {
+    let target;
+    try { target = new URL(url); } catch { return { verdict: 'abort' }; }
+    const verb = String(method || '').toUpperCase();
+    if (target.protocol === 'https:' && SITE_HOSTS.has(target.hostname)) {
+      const quiet = (reply) => ({ verdict: 'quiet', answer: reply });
+      if (verb === 'GET' && target.pathname === '/api/offerwall/earn-consent') {
+        return quiet({ diamondsTermsAccepted: true, surveyMatchOptIn: false, privacyAccepted: true, storeSafe: false });
+      }
+      if (verb === 'GET' && target.pathname === '/api/offerwall/launch') {
+        const listed = target.searchParams.get('u') || '';
+        heard.push({ what: 'launch', listed });
+        // The contract's own address stands for the address this task is listed with.
+        return quiet(Object.fromEntries(Object.entries(answer.body).map(([k, v]) => [k, v === contract.clickUrl ? listed : v])));
+      }
+      if (verb === 'POST' && target.pathname === '/api/offerwall/activity') {
+        // The page also records that a task was looked at; only a start is a start.
+        let event = '';
+        try { event = String(JSON.parse(sent || '{}').event || ''); } catch { /* Not a start we can read. */ }
+        heard.push({ what: event });
+        return quiet({ ok: true });
+      }
+    }
+    return requestVerdict({ method, url });
+  };
+}
+
+/** What is wrong with the task window after Launch Task, or '' when the task can be opened. */
+export function launchProblem({ answer, heard, seen }) {
+  const launches = heard.filter((h) => h.what === 'launch');
+  const starts = heard.filter((h) => h.what === 'start').length;
+  if (seen.refusal) return `the page refused the task: "${seen.refusal}"`;
+  if (launches.length !== 1) return `Launch Task asked the server ${launches.length} times, not once`;
+  const want = answer.way === 'store' ? answer.body.storeUrl : launches[0].listed;
+  const got = answer.way === 'frame' ? seen.frame : seen.link;
+  if (!got) return 'nothing to open the task with was drawn';
+  if (got !== want) return 'the task opens at an address it was not listed with';
+  if (answer.way !== 'frame' && !seen.ownTab) return 'the task would open over Micro Tasks instead of in its own tab';
+  if (starts !== 1) return `the start was recorded ${starts} times, not once`;
+  return '';
 }
 
 /** The reads that tell the page whether this player accepted the published terms. */

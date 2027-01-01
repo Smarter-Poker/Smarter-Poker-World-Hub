@@ -80,9 +80,9 @@ const PRESENTATION = Object.freeze({
   CURATED: Object.freeze({
     label: 'CURATED',
     title: 'An authored and reviewed training policy. It is not solver output.',
-    fg: '#fcd34d',
-    bg: 'rgba(252,211,77,0.12)',
-    border: 'rgba(252,211,77,0.38)',
+    fg: '#bdd0e2',
+    bg: 'rgba(189,208,226,0.12)',
+    border: 'rgba(189,208,226,0.38)',
   }),
   HEURISTIC: Object.freeze({
     label: 'HEURISTIC',

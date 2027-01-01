@@ -4,7 +4,7 @@
  * Quiz on hand rankings, relative hand strength, and equity matchups.
  * Multiple question types: rank ordering, equity estimation, board reading.
  */
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback } from 'react';
 
 const QUESTIONS = [
   {

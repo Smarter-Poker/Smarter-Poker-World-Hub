@@ -1147,7 +1147,9 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
   // The old controls stay deleted: one row of keys is the whole filter bar.
   assert.doesNotMatch(feedUi, /<select|Sort By|All Devices|All Partners|Any Time|Compact|usePersistedState\([^)]*prefs/i);
   const sheet = read('src/components/diamond-store/TaskSheet.jsx');
-  assert.match(sheet, /event\.key === 'Escape'/);
+  // Both sheets close on Escape and keep Tab inside through one hook.
+  assert.match(read('src/components/diamond-store/useSheetFocus.js'), /event\.key === 'Escape'/);
+  for (const name of ['TaskSheet', 'ProblemSheet']) assert.match(read(`src/components/diamond-store/${name}.jsx`), /useSheetFocus\(onClose\)/);
   assert.match(feedUi, /readNewCredits\(supabase/);
   const card = read('src/components/diamond-store/TournamentStyleOfferCard.jsx');
   for (const label of ['Payout Boosted', 'Ending Soon', 'Previously Installed']) {
@@ -1161,6 +1163,7 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
     'src/components/diamond-store/UnifiedEarnFeed.jsx',
     'src/components/diamond-store/UnifiedEarnFeed.module.css',
     'src/components/diamond-store/TaskSheet.jsx',
+    'src/components/diamond-store/ProblemSheet.jsx',
     'src/components/diamond-store/TaskProgress.jsx',
     'src/components/diamond-store/TournamentStyleOfferCard.jsx',
     'src/components/diamond-store/TournamentStyleOfferCard.module.css',

@@ -11,6 +11,14 @@ const DETAILS_PATH = '/api/profile/signup-details';
 /** GoTrue refuses a second email to one account inside this window. */
 export const RESEND_WAIT_S = 60;
 
+/** How often the waiting page asks whether the emailed link was opened somewhere. */
+export const ATTACH_EMAIL_LOOK_MS = 10_000;
+
+/** The address is on the account and proved, so the signup can go on. */
+export function attachedEmailConfirmed(user) {
+    return Boolean(user?.email && user.email_confirmed_at);
+}
+
 /** Where Step 2 sends this player when it is done. firstStops.mjs owns the lane. */
 export function heldSignupNext({ destination = null, referral = false, paidTraining = false } = {}) {
     return newPlayerFirstScreen({ destination, referral, paidTraining })

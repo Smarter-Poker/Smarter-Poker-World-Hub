@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load, mount, sourceOf, world } from './helpers/home-game-screen.mjs';
 import {
-  REQUEST_DAYS, REQUEST_GAMES, REQUEST_STAKES, aggregateInterest, hostInterestHref, hostPrefill, interestPhrase,
+  REQUEST_DAYS, REQUEST_GAMES, REQUEST_STAKES, aggregateInterest, countPlayers, hostInterestHref, hostPrefill, interestPhrase,
   normalizeRequest, readArea, readLocalInterest, readReturnedRequest, requestReturnPath, sameRequest,
 } from '../src/lib/home-games/localInterest.mjs';
 
@@ -29,6 +29,38 @@ test('a group needs three different players, however each one spelled it', () =>
   assert.equal(interestPhrase({ ...groups[0], stakes: 'Any Stakes', preferred_day: 'Any Day' }), '3 Players Near Austin Want NLH At Any Stakes On Any Day');
   assert.deepEqual(aggregateInterest(crowd(4), { city: 'Dallas' }), []);
   assert.equal(aggregateInterest(crowd(4), { city: 'austin' })[0].players, 4);
+});
+
+test('players near a city are counted once each, never below three, and never give a small group away', () => {
+  const mixed = [ask('a'), ask('a', { game_type: 'PLO' }), ask('b', { stakes: '$2/$5' }), ask('c', { preferred_day: 'Sunday' })];
+  assert.equal(countPlayers(mixed, 'austin'), 3, 'three people who each want something else');
+  assert.equal(countPlayers(mixed.slice(0, 3), 'Austin'), 0);
+  assert.equal(countPlayers(mixed, 'Dallas'), 0);
+  assert.equal(countPlayers(mixed, ''), 0, 'no city, no count');
+  const beside = n => [...crowd(3), ...Array.from({ length: n }, (_, i) => ask('x' + i, { stakes: '$5/$10', preferred_day: REQUEST_DAYS[i + 1] }))];
+  assert.deepEqual([0, 1, 2, 3].map(n => countPlayers(beside(n), 'Austin')), [3, 3, 3, 6]);
+});
+
+test('the setup form shows the real count beside a finished city, and nothing otherwise', async () => {
+  const open = async (props, reply) => {
+    const env = world({ server: () => reply });
+    const Card = load('src/components/home-games/LocalPlayersWaiting.jsx', env).default;
+    const view = await mount(Card, props, env);
+    assert.equal(env.requests.length, 0, 'nothing is asked while the host types');
+    await env.wait(700);
+    return { env, view };
+  };
+  const body = { success: true, groups: [] };
+  const shown = await open({ city: 'austin', state: 'TX' }, { status: 200, body: { ...body, players: 5 } });
+  assert.equal(shown.view.text(), '5 Players Near Austin Are Looking For A Game');
+  assert.match(shown.env.requests[0].url, /interest\?state=TX&city=Austin$/);
+  for (const reply of [{ status: 200, body }, { status: 200, body: { ...body, players: 2 } }, { status: 503, body: { success: false } }]) {
+    assert.equal((await open({ city: 'Austin', state: 'TX' }, reply)).view.text(), '');
+  }
+  for (const place of [{ city: '', state: 'TX' }, { city: 'Austin', state: '' }, { city: '12 Elm St', state: 'TX' }, { city: 'Austin', state: 'T' }]) {
+    assert.equal((await open(place, { status: 200, body: { ...body, players: 9 } })).env.requests.length, 0, JSON.stringify(place));
+  }
+  assert.match(sourceOf('pages/hub/commander/home-games/create.js'), /<LocalPlayersWaiting city=\{formData\.city\} state=\{formData\.state\} \/>/);
 });
 
 test('an address, a placeholder or an unreadable request is never a place', () => {
@@ -77,8 +109,9 @@ function fakeDb(answer) {
 test('the read is bounded, open, recent and never reads a note', async () => {
   const now = Date.parse('2026-12-30T12:00:00Z');
   const db = fakeDb(([from]) => ({ data: from === 0 ? crowd(1000) : [ask('late')], error: null }));
-  const groups = await readLocalInterest(db, { state: 'TX', city: 'Austin' }, now);
+  const { groups, players } = await readLocalInterest(db, { state: 'TX', city: 'Austin' }, now);
   assert.equal(groups[0].players, 1001, 'a second page is read');
+  assert.equal(players, 1001);
   const said = JSON.stringify(db.calls);
   assert.match(said, /\["eq","status","open"\]/);
   assert.match(said, /\["gte","created_at","2026-11-30T12:00:00.000Z"\]/);
@@ -109,7 +142,8 @@ test('the public route shows groups only, says no more than not enough yet, and 
   const rows = [...crowd(3, { notes: 'secret', id: 'row-id' }), ask('x', { stakes: '$5/$10' }), ask('y', { stakes: '$5/$10' })];
   const good = await callRoute({ state: 'tx', city: 'austin' }, () => ({ data: rows, error: null }));
   assert.equal(good.statusCode, 200);
-  assert.deepEqual(plain(good.body), { success: true, status: 'ready', groups: [{ city: 'Austin', state: 'TX', game_type: 'NLH', stakes: '$1/$2', preferred_day: 'Friday', players: 3 }] });
+  assert.deepEqual(plain(good.body), { success: true, status: 'ready', groups: [{ city: 'Austin', state: 'TX', game_type: 'NLH', stakes: '$1/$2', preferred_day: 'Friday', players: 3 }], players: 3 },
+    'five players ask, but five beside a group of three would give away the other two');
   assert.match(good.headers['Cache-Control'], /s-maxage=300/);
   const none = plain((await callRoute({ state: 'TX' }, () => ({ data: [], error: null }))).body);
   assert.deepEqual(plain((await callRoute({ state: 'TX' }, () => ({ data: crowd(2), error: null }))).body), none, 'two players look exactly like none');

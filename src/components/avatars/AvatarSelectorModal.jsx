@@ -7,9 +7,10 @@
 import React, { useState } from 'react';
 import AvatarGallery from './AvatarGallery';
 import CustomAvatarBuilder from './CustomAvatarBuilder';
+import { CUSTOM_AVATAR_CREATION_OPEN } from '../../content/product/passes.mjs';
 
 export default function AvatarSelectorModal({ isOpen, onClose, isVip = false, startCreating = false }) {
-  const [activeTab, setActiveTab] = useState(startCreating ? 'custom' : 'library');
+  const [activeTab, setActiveTab] = useState(startCreating && CUSTOM_AVATAR_CREATION_OPEN ? 'custom' : 'library');
 
   if (!isOpen) return null;
   if (activeTab === 'custom') {
@@ -177,12 +178,12 @@ export default function AvatarSelectorModal({ isOpen, onClose, isVip = false, st
             >
               📚 Avatar Library
             </button>
-            <button
+            {CUSTOM_AVATAR_CREATION_OPEN && <button
               className={`tab-btn ${activeTab === 'custom' ? 'active' : ''}`}
               onClick={() => setActiveTab('custom')}
             >
               <img src="/images/jarvis-avatar.webp" alt="Jarvis" style={{ width: 18, height: 18, borderRadius: '50%', marginRight: 6, verticalAlign: 'middle' }} /> Custom AI Generator
-            </button>
+            </button>}
           </div>
         </div>
 

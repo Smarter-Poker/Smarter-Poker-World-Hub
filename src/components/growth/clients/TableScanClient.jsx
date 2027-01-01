@@ -19,6 +19,26 @@ const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const OFFLINE_SCAN_QUEUE_KEY = 'sp_offline_table_scans_v1';
 const ALLOWED_RESCUE_PATH_RE = /^\/(?:hub\/club-arena|clubs|start\/play-online)(?:$|[/?#])/i;
 
+export function buildWaitlistWarmupArenaHref(rawCode) {
+  const code = String(rawCode || 'HG-LIVE01').trim().toUpperCase() || 'HG-LIVE01';
+  return `/hub/club-arena/?warmup=1&return_clock=${encodeURIComponent(code)}&utm_source=waitlist_warmup`;
+}
+
+export function buildPlayerToHostBountyUrls(rawHandle) {
+  const cleaned = String(rawHandle || '')
+    .trim()
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\s+/g, '_')
+    .slice(0, 48);
+  const encodedHandle = encodeURIComponent(cleaned || 'table_player');
+  const relativePath = `/start/home-game?ref_player=${encodedHandle}&utm_source=qr_checkin_bounty`;
+  return {
+    encodedHandle,
+    relativePath,
+    fullUrl: `https://smarter.poker${relativePath}`,
+  };
+}
+
 export function sanitizeClientRescueUrl(raw) {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
@@ -249,6 +269,7 @@ export default function TableScanCheckInPage({
   const [rollCallNotice, setRollCallNotice] = useState('');
   const [rollCallError, setRollCallError] = useState('');
   const [copiedBragShare, setCopiedBragShare] = useState(false);
+  const [copiedHostBounty, setCopiedHostBounty] = useState(false);
   const autoRollCallRef = useRef('');
 
   // 1-Tap Zero-Cost Web Push Alerts State
@@ -291,6 +312,31 @@ export default function TableScanCheckInPage({
       ? router.query.code.trim().toUpperCase()
       : initialCode;
   const activeCode = table?.tableCode || rawCode || 'HG-LIVE01';
+  const code = activeCode;
+  const playerBountyLinks = useMemo(
+    () =>
+      buildPlayerToHostBountyUrls(
+        displayName.trim() ||
+          checkInDone?.displayName ||
+          checkInDone?.playerPassCode ||
+          code
+      ),
+    [displayName, checkInDone?.displayName, checkInDone?.playerPassCode, code]
+  );
+
+  const handleCopyHostBountyLink = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(playerBountyLinks.fullUrl);
+      }
+      setCopiedHostBounty(true);
+      if (typeof window !== 'undefined') {
+        window.setTimeout(() => setCopiedHostBounty(false), 2600);
+      }
+    } catch {
+      /* ignore clipboard restrictions */
+    }
+  };
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
@@ -2846,6 +2892,150 @@ export default function TableScanCheckInPage({
               </form>
             )}
           </section>
+
+          {/* PHASE 19: WAITLIST DEAD-TIME -> FREE ONLINE WARMUP HANDS BRIDGE & PLAYER-TO-HOST BOUNTY */}
+          {(Boolean(checkInDone) || liveClockActive || Boolean(table)) ? (
+            <section
+              aria-label="Waitlist Online Warmup And Host Referral Bounty"
+              data-testid="waitlist-warmup-and-host-bounty-section"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+                gap: '14px',
+                marginBottom: '18px',
+              }}
+            >
+              <div
+                data-testid="waitlist-warmup-bridge-card"
+                style={{
+                  background: '#081526',
+                  border: '1.5px solid rgba(16, 185, 129, 0.48)',
+                  borderRadius: '16px',
+                  padding: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                    Live Queue Warmup Bridge
+                  </div>
+                  <h3 style={{ margin: '4px 0 6px', fontSize: '17px', fontWeight: 900, color: '#f8fafc' }}>
+                    Waiting For Your Seat? Play Free Warmup Hands
+                  </h3>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', lineHeight: 1.5 }}>
+                    {`Poker Arena Uses Free Play Credits Only With No Cash Value, And Your Live Seat Alert For Table ${code} Stays Active While You Warm Up.`}
+                  </p>
+                </div>
+
+                <a
+                  href={`/hub/club-arena/?warmup=1&return_clock=${encodeURIComponent(code)}&utm_source=waitlist_warmup`}
+                  data-testid="waitlist-warmup-arena-link"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '46px',
+                    padding: '0 16px',
+                    borderRadius: '11px',
+                    background: '#10b981',
+                    color: '#060d1a',
+                    fontWeight: 900,
+                    fontSize: '13.5px',
+                    textDecoration: 'none',
+                    textAlign: 'center',
+                  }}
+                >
+                  Play Free Warmup Hands In Poker Arena
+                </a>
+              </div>
+
+              <div
+                data-testid="player-to-host-bounty-card"
+                style={{
+                  background: '#081121',
+                  border: '1.5px solid rgba(56, 189, 248, 0.45)',
+                  borderRadius: '16px',
+                  padding: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                    Player-To-Host Organizer Referral
+                  </div>
+                  <h3 style={{ margin: '4px 0 6px', fontSize: '17px', fontWeight: 900, color: '#f8fafc' }}>
+                    Play In Another Weekly Game? Send Your Host Free 4K Clocks
+                  </h3>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', lineHeight: 1.5 }}>
+                    Share Your Personal Organizer Link So Another Home Game Or League Host Can Launch Synchronized 4K TV Blind Clocks And QR Seat Check-Ins.
+                  </p>
+                  <code
+                    data-testid="player-host-bounty-url"
+                    style={{
+                      display: 'block',
+                      marginTop: '8px',
+                      padding: '7px 10px',
+                      borderRadius: '8px',
+                      background: '#060d1a',
+                      border: '1px solid rgba(148, 184, 224, 0.24)',
+                      color: '#7dd3fc',
+                      fontSize: '12px',
+                      wordBreak: 'break-all',
+                    }}
+                  >
+                    {playerBountyLinks.relativePath}
+                  </code>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  <button
+                    type="button"
+                    data-testid="copy-host-bounty-link-btn"
+                    onClick={handleCopyHostBountyLink}
+                    style={{
+                      flex: 1,
+                      minHeight: '46px',
+                      padding: '0 14px',
+                      borderRadius: '11px',
+                      border: '1px solid #38bdf8',
+                      background: copiedHostBounty ? '#10b981' : '#1d4ed8',
+                      color: copiedHostBounty ? '#060d1a' : '#f8fafc',
+                      fontWeight: 900,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {copiedHostBounty ? 'Copied Host 4K Clock Link' : 'Copy Host Invite Link'}
+                  </button>
+                  <Link
+                    href={playerBountyLinks.relativePath}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      padding: '0 14px',
+                      borderRadius: '11px',
+                      border: '1px solid rgba(148, 184, 224, 0.3)',
+                      background: '#060d1a',
+                      color: '#cbd5e1',
+                      fontWeight: 800,
+                      fontSize: '12.5px',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Open Setup Kit
+                  </Link>
+                </div>
+              </div>
+            </section>
+          ) : null}
 
           {/* TABLE ACTION REQUESTS (REBUY, ADD-ON & KNOCKOUT BOUNTY) */}
           <section

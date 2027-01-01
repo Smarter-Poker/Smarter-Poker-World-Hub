@@ -17,6 +17,25 @@ export function chicagoRewardDate(at = new Date()) {
   }).format(at);
 }
 
+const DISMISSED = "sp:daily-reward:dismissed:";
+
+/** Closed once is closed until tomorrow, on every page and after a restart. */
+export function dismissReward(userId, date = chicagoRewardDate()) {
+  try {
+    window.localStorage.setItem(DISMISSED + userId, date);
+  } catch {
+    /* Private browsing keeps it for this page only. */
+  }
+}
+
+export function rewardDismissed(userId, date = chicagoRewardDate()) {
+  try {
+    return window.localStorage.getItem(DISMISSED + userId) === date;
+  } catch {
+    return false;
+  }
+}
+
 export function passportAction(method, body = {}) {
   if (method === "GET") return "status";
   if (method !== "POST") return null;
@@ -117,4 +136,49 @@ export function protectionLine(state) {
 
 export function protectCopy(state) {
   return "Protect My Streak, " + diamondsCopy(state.protection.price);
+}
+
+/**
+ * The Club Arena check-in as World Hub shows it. A club member's Diamonds are paid
+ * only by a claim (reward terms version 4, December 30, 2026), and the claim is one
+ * receipt a day wherever it is pressed. Reduced from the Arena lane of
+ * sp_daily_rewards_v1; every number is the server's.
+ */
+export function clubCheckIn(arena) {
+  if (arena?.program !== "daily_v1" || arena.lane !== "arena") return null;
+  if (!arena.claimed && arena.eligible !== true) return null;
+  return {
+    date: arena.date,
+    day: arena.day,
+    claimed: arena.claimed === true,
+    item: (arena.claimed ? arena.receipt?.items : arena.choices)?.[0] || null,
+    diamonds: arena.claimed
+      ? arena.terms?.checkIn?.diamonds || 0
+      : arena.terms?.offer || 0,
+  };
+}
+
+/** Whether today's check-in may still be waiting for a claim, from the Hub's own status. */
+export function mayWaitForClaim(state) {
+  return (
+    state?.program === "daily_v1" &&
+    state.terms?.version > 3 &&
+    !state.terms.checkIn
+  );
+}
+
+/** The Hub's record with the claim's answer in it. Stamps and visits stay the Hub's. */
+export function withClubCheckIn(state, answer) {
+  return {
+    ...state,
+    clubCheckIn: answer.clubCheckIn,
+    terms: answer.terms ?? state?.terms,
+    protection: answer.protection ?? state?.protection,
+  };
+}
+
+/** Today's unclaimed club check-in, or null. */
+export function readyToClaim(state) {
+  const ready = state?.clubCheckIn;
+  return ready && !ready.claimed && ready.item ? ready : null;
 }

@@ -40,9 +40,9 @@ test('twilio-inbound webhook enforces X-Twilio-Signature, writes 21610 receipt o
     assert.match(src, /status\(403\)/, 'must reject unsigned requests with 403');
     assert.match(src, /error_code:\s*21610/, 'must record 21610 receipt so DB trigger suppresses recipient');
     assert.match(src, /<Response><\/Response>|<Response\/>/, 'must reply with empty TwiML so Twilio never sends a demo reply');
-    assert.match(src, /twilio_inbound_sms_dm/, 'must route human SMS replies directly into Smarter.Poker Messenger DM');
-    assert.match(src, /sendSms\(/, 'must forward human SMS replies directly to owner phone');
-    assert.doesNotMatch(src, /Inbound SMS Reply From/, 'must not emit cryptic bell notifications for inbound SMS replies');
+    assert.doesNotMatch(src, /\bsendSms\(/, 'must never forward inbound lead/ad SMS replies to owner phone');
+    assert.doesNotMatch(src, /twilio_inbound_sms_dm/, 'must never forward inbound lead/ad SMS replies into owner Messenger DM');
+    assert.doesNotMatch(src, /Inbound SMS Reply From/, 'must not emit bell notifications for inbound SMS replies');
 
     const token = 'test-auth-token-123';
     const url = smsInboundWebhookUrl();

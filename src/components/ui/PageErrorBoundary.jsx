@@ -18,7 +18,7 @@
 import React from 'react';
 import Router from 'next/router';
 import { reportClientCrash } from '../../lib/reportClientCrash';
-import { isChunkError, canAutoReload } from '../../lib/chunkRecovery';
+import { isChunkError, canAutoReload, tryStaleBundleTdzReload } from '../../lib/chunkRecovery';
 
 /**
  * WHEN A PAGE IS BUILT AGAIN (2026-12-22).
@@ -60,7 +60,7 @@ export function usePageInstanceKey(key, asPath) {
 export default class PageErrorBoundary extends React.Component {
     constructor(props) {
         super(props);
-        this.state = { hasError: false, error: null, errorInfo: null };
+        this.state = { hasError: false, error: null, errorInfo: null, recovering: false };
     }
 
     static getDerivedStateFromError(error) {
@@ -87,7 +87,12 @@ export default class PageErrorBoundary extends React.Component {
         // reaches ChunkLoadRecovery's window listeners.
         try {
             if (isChunkError(error) && canAutoReload() && typeof window !== 'undefined') {
+                this.setState({ recovering: true });
                 setTimeout(() => window.location.reload(), 1200);
+            } else {
+                void tryStaleBundleTdzReload(error, {
+                    onBeforeReload: () => this.setState({ recovering: true }),
+                });
             }
         } catch (_) { console.warn('[PageErrorBoundary] chunk recovery failed:', _?.message || _); }
 
@@ -99,7 +104,7 @@ export default class PageErrorBoundary extends React.Component {
     }
 
     handleRetry = () => {
-        this.setState({ hasError: false, error: null, errorInfo: null });
+        this.setState({ hasError: false, error: null, errorInfo: null, recovering: false });
     };
 
     handleGoHome = () => {
@@ -139,12 +144,13 @@ export default class PageErrorBoundary extends React.Component {
                     </div>
 
                     <div>
-                        <h2 style={{ color: '#ff6b6b', fontSize: 20, margin: '0 0 8px', fontWeight: 700 }}>
-                            This Page Hit A Snag
+                        <h2 style={{ color: this.state.recovering ? '#38bdf8' : '#ff6b6b', fontSize: 20, margin: '0 0 8px', fontWeight: 700 }}>
+                            {this.state.recovering ? 'Updating To Latest Version...' : 'This Page Hit A Snag'}
                         </h2>
                         <p style={{ color: '#8a8d91', fontSize: 14, maxWidth: 420, margin: '0 auto 24px', lineHeight: 1.5 }}>
-                            Something Went Wrong On This Page, But The Rest Of The Site Is Running Normally.
-                            You Can Try Again Or Head Back To The Hub.
+                            {this.state.recovering
+                                ? 'A New Release Just Landed. Refreshing Automatically...'
+                                : 'Something Went Wrong On This Page, But The Rest Of The Site Is Running Normally. You Can Try Again Or Head Back To The Hub.'}
                         </p>
                     </div>
 

@@ -98,5 +98,11 @@ export function sanitizePublicScraperHealth(payload) {
     status: payload?.status || 'unknown',
     checked_at: payload?.checked_at || null,
     scrapers,
+    ...(payload?.collectors ? {
+      collectors: Object.fromEntries(Object.entries(payload.collectors).map(([key, value]) => [key, {
+        status: value?.status || 'unknown',
+        minutes_ago: Number.isFinite(value?.minutes_ago) ? value.minutes_ago : null,
+      }])),
+    } : {}),
   };
 }

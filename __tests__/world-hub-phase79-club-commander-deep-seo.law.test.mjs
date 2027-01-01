@@ -38,7 +38,7 @@ test('Phase 79 Law 1: ping-indexnow.mjs covers all 15+ Club Commander B2B tools,
   }
 });
 
-test('Phase 79 Law 2: Club Commander city, state & global templates emit FAQPage JSON-LD and accurate $49 SoftwareApplication offers', () => {
+test('Phase 79 Law 2: Club Commander city, state & global templates emit FAQPage JSON-LD and accurate $199 SoftwareApplication offers', () => {
   for (const rel of [
     'pages/club-commander/cities/[city].js',
     'pages/club-commander/states/[state].js',
@@ -46,7 +46,7 @@ test('Phase 79 Law 2: Club Commander city, state & global templates emit FAQPage
   ]) {
     const src = readRepoFile(rel);
     assert.ok(src.includes("'@type': 'FAQPage'"), `${rel} must emit FAQPage JSON-LD`);
-    assert.ok(src.includes("price: '49'"), `${rel} must quote accurate $49 SoftwareApplication offer`);
+    assert.ok(src.includes("price: '199'"), `${rel} must quote accurate $199 SoftwareApplication offer`);
   }
 });
 

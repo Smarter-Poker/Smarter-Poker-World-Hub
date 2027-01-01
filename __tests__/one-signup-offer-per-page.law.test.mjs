@@ -225,7 +225,7 @@ test('the offer says what this page can keep for you, and lands where it says', 
   assert.equal(guestOfferForPath('/about').id, 'default');
 });
 
-test('Home Games guests see paid hosting terms and return to the Commander access check', async () => {
+test('Home Games guests are told hosting is free and return to the listing form', async () => {
   for (const width of [390, 1280]) {
     const page = await mountPage('/hub/home-games', { width });
     try {
@@ -236,7 +236,7 @@ test('Home Games guests see paid hosting terms and return to the Commander acces
       const [sheet] = page.sheets;
       assert.equal(sheet.unlockKey, 'home-game-host');
       assert.equal(sheet.redirectPath, '/hub/commander/home-games?host=1');
-      assert.match(sheet.subtitle, /\$1 For The First Month, Then \$49 Monthly/);
+      assert.match(sheet.subtitle, /Listing And Hosting A Home Game Are Free\. No Card Needed\./);
       assert.match(sheet.benefits.join(' '), /Contact The Host Directly/);
     } finally {
       await page.close();

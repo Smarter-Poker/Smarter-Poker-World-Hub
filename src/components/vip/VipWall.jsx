@@ -229,7 +229,7 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
   }
 
   return (
-    <section className={cx(styles.panel, styles.status)} data-vip-wall-state={state} aria-labelledby="vip-wall-status-title"
+    <section className={cx(styles.panel, styles.status)} data-vip-wall-state={state} data-guest-only={state === 'visitor' ? 'offer' : undefined} aria-labelledby="vip-wall-status-title"
       aria-busy={state === 'loading' || undefined}>
       {state !== 'payment_failed' && <a className={styles.showcase} href={manage ? VIP_MANAGE_PATH : '#vip-wall'}
         aria-label={manage ? 'Manage VIP' : 'Explore VIP Benefits'}>

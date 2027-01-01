@@ -669,7 +669,7 @@ export default async function handler(req, res) {
                   success: false,
                   error: 'Home Game pages are created through Club Commander Home Games signup, not the generic Social Pages creator.',
                   code: 'HOME_GAME_WRONG_ENTRY',
-                  redirect: '/commander/register?tier=home_game&from=social_pages&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate'
+                  redirect: '/hub/commander/home-games/create?from=social_pages'
               });
           }
 

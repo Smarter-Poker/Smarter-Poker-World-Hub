@@ -8,6 +8,7 @@ import { LobbyPodAction, LobbyPodField, LobbyPodPanel, PNM_US_STATE_CODES } from
 
 const ENDPOINT = '/api/public/home-games/imported';
 const PAGE_SIZE = 20;
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const listingPath = id => '/hub/home-games/imported/' + encodeURIComponent(id);
 const validId = id => typeof id === 'string' && UUID.test(id);
@@ -85,6 +86,22 @@ function localDate(value, includeTime) {
   });
 }
 
+// A lodge or a senior center may keep its table for members. Its page rarely says so.
+const ASK_FIRST = { senior: 'Ask About Age Or Membership Before You Go', ...Object.fromEntries(['vfw', 'legion', 'elks', 'moose', 'eagles', 'kofc'].map(kind => [kind, 'Ask If Guests Can Play Before You Go'])) };
+const safePage = value => typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/.test(value) ? value : null;
+const phoneLabel = value => { const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(value || ''); return m && `(${m[1]}) ${m[2]}-${m[3]}`; };
+function Organizer({ contact }) {
+  const page = safePage(contact?.url);
+  const phone = phoneLabel(contact?.phone);
+  if (!page && !phone) return null;
+  const link = 'inline-flex min-h-[44px] items-center font-semibold text-sky-300 underline';
+  return <p className="flex flex-wrap items-center gap-x-4">
+    <span>{contact.organizer}</span>
+    {phone && <a className={link} href={'tel:' + contact.phone}>Call {phone}</a>}
+    {page && <a className={link} href={page} target="_blank" rel="noopener noreferrer nofollow">Organizer Page<span className="sr-only"> For {contact.organizer}, Opens In A New Tab</span></a>}
+  </p>;
+}
+
 function ListingCard({ row, detail = false }) {
   const starts = localDate(row.starts_at, true);
   const seen = localDate(row.last_seen_at, false);
@@ -94,6 +111,8 @@ function ListingCard({ row, detail = false }) {
     <h2 className="text-lg font-bold text-white">{row.name}</h2>
     <p>{[row.game_type, row.stakes, row.frequency?.replace(/^./, letter => letter.toUpperCase())].filter(Boolean).join(' · ')}</p>
     {starts && <p>Advertised Start · {starts}</p>}
+    <Organizer contact={row.contact} />
+    {ASK_FIRST[row.contact?.kind] && <p>{ASK_FIRST[row.contact.kind]}</p>}
     {freshness && <p className="text-slate-300" title={'Ad Last Seen ' + seen}>
       {freshness.aging && <strong className="text-white">Needs Confirmation · </strong>}Ad {freshness.label}
     </p>}
@@ -207,10 +226,12 @@ function Directory({ defaultState }) {
   const [invalid, setInvalid] = useState(false);
   const [city, setCity] = useState('');
   const [state, setState] = useState(defaultState);
-  const [filters, setFilters] = useState({ state: defaultState, city: '', offset: 0 });
+  const [day, setDay] = useState('');
+  const [filters, setFilters] = useState({ state: defaultState, city: '', day: '', offset: 0 });
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(filters.offset) });
   if (filters.state) params.set('state', filters.state);
   if (filters.city) params.set('city', filters.city);
+  if (filters.day) params.set('day', filters.day);
   const { reply, refresh } = useListings(params.toString());
   function search(event) {
     event.preventDefault();
@@ -219,11 +240,11 @@ function Directory({ defaultState }) {
       return;
     }
     setInvalid(false);
-    setFilters({ state, city: city.trim(), offset: 0 });
+    setFilters({ state, city: city.trim(), day, offset: 0 });
     refresh();
   }
   return <div className="grid min-w-0 gap-3 text-slate-200">
-    <p className="text-sm">Public Ads Only. Hosts Have Not Confirmed Schedules Or Seats. Search Separately By City And State.</p>
+    <p className="text-sm">Public Ads Only, Including Bar, League And Charity Nights Named As Such. Hosts Have Not Confirmed Schedules Or Seats. Search Separately By City And State.</p>
     <form className="grid min-w-0 gap-3" onSubmit={search}>
       <div className="pnm-lobby-pod__field-row">
         <LobbyPodField label="City" icon="search">
@@ -236,15 +257,21 @@ function Directory({ defaultState }) {
             {PNM_US_STATE_CODES.map(code => <option key={code} value={code}>{code}</option>)}
           </select>
         </LobbyPodField>
+        <LobbyPodField label="Night" icon="filter">
+          <select value={day} onChange={e => setDay(e.target.value)}>
+            <option value="">Any Day</option>
+            {DAYS.map(name => <option key={name}>{name}</option>)}
+          </select>
+        </LobbyPodField>
       </div>
       {invalid && <p role="alert">Enter Just The City Name. Leave Out ZIP Codes And Addresses.</p>}
-      <div className="pnm-lobby-pod__actions"><LobbyPodAction type="submit">Find Unclaimed Games</LobbyPodAction></div>
+      <div className="pnm-lobby-pod__actions"><LobbyPodAction type="submit">Find Games</LobbyPodAction></div>
     </form>
     <SuggestHomeGame defaultState={defaultState} />
     <Status reply={reply} refresh={refresh} />
     {reply?.rows && <>
-      <p role="status">{reply.rows.length ? 'Page ' + (1 + filters.offset / PAGE_SIZE) : 'No Unclaimed Games Found'}
-        {' · '}{[filters.city, filters.state].filter(Boolean).join(', ') || 'All Locations'}</p>
+      <p role="status">{reply.rows.length ? 'Page ' + (1 + filters.offset / PAGE_SIZE) : 'No Games Found Here Yet'}
+        {' · '}{[filters.city, filters.state].filter(Boolean).join(', ') || 'All Locations'}{filters.day && ' · ' + filters.day}</p>
       {reply.rows.map(row => <ListingCard key={row.id} row={row} />)}
     </>}
     <div className="pnm-lobby-pod__actions">
@@ -255,13 +282,13 @@ function Directory({ defaultState }) {
   </div>;
 }
 
-export default function ImportedHomeGames({ defaultState }) {
-  const [open, setOpen] = useState(false);
+export default function ImportedHomeGames({ defaultState, startOpen = false }) {
+  const [open, setOpen] = useState(startOpen);
   const initial = PNM_US_STATE_CODES.includes(defaultState) ? defaultState : '';
   return <LobbyPodPanel>
     <button type="button" className="min-h-[44px] w-full text-left font-bold text-sky-300"
       aria-expanded={open} onClick={() => setOpen(previous => !previous)}>
-      {open ? 'Hide Unclaimed Listings' : 'Browse Unclaimed Home Games'}
+      {open ? 'Hide Public Poker Nights' : 'Browse Public Poker Nights And Home Games'}
     </button>
     {open && <Directory key={initial} defaultState={initial} />}
   </LobbyPodPanel>;

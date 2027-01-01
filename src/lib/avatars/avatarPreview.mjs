@@ -92,10 +92,16 @@ async function hasSceneryEdges(png) {
 // removal left white patches in the loops (2026-12-30), so a closed area goes
 // only when it is as flat and as bright as the backdrop. Polished metal and
 // white cloth carry shading and stay.
-export async function cutout(input) {
+export async function cutout(input, why = {}) {
+  const refuse = reason => { why.reason = reason; return null; };
+  const { width: givenWidth, height: givenHeight } = await sharp(input, { limitInputPixels: 4096 ** 2 }).metadata();
+  if (Math.min(givenWidth, givenHeight) < 128) return refuse('too_small');
+  // The model can leave a line one pixel wide down the side of its picture. It
+  // counted as the character, and the head was drawn half way down the frame.
+  const rim = Math.ceil(Math.min(givenWidth, givenHeight) * 0.006);
   const { data, info: { width, height } } = await sharp(input, { limitInputPixels: 4096 ** 2 })
+    .extract({ left: rim, top: rim, width: givenWidth - rim * 2, height: givenHeight - rim * 2 })
     .toColourspace('srgb').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  if (Math.min(width, height) < 128) return null;
   const area = width * height;
   const queue = new Uint32Array(area);
   const visited = new Uint8Array(area);
@@ -172,14 +178,14 @@ export async function cutout(input) {
   // pale fur keeps an outline. Coloured light on an edge is left alone.
   const source = Uint8Array.from(data);
   const shade = i => Math.min(source[i * 4], source[i * 4 + 1], source[i * 4 + 2]);
-  let rim = visited;
+  let faded = visited;
   for (let pass = 0; pass < 2; pass++) {
-    const next = Uint8Array.from(rim);
+    const next = Uint8Array.from(faded);
     for (let i = 0; i < area; i++) {
-      if (rim[i]) continue;
+      if (faded[i]) continue;
       const x = i % width, y = (i - x) / width;
-      if (!((x && rim[i - 1]) || (x < width - 1 && rim[i + 1])
-        || (y && rim[i - width]) || (y < height - 1 && rim[i + width]))) continue;
+      if (!((x && faded[i - 1]) || (x < width - 1 && faded[i + 1])
+        || (y && faded[i - width]) || (y < height - 1 && faded[i + width]))) continue;
       next[i] = 1;
       if (spread(i) > 60) continue;
       let inside = shade(i);
@@ -196,7 +202,7 @@ export async function cutout(input) {
       }
       data[i * 4 + 3] = Math.round(source[i * 4 + 3] * alpha);
     }
-    rim = next;
+    faded = next;
   }
   for (let i = 0; i < area; i++) if (visited[i]) data[i * 4 + 3] = 0;
 
@@ -222,7 +228,7 @@ export async function cutout(input) {
   // cannot pass because of the room added below.
   const drawn = { raw: { width, height, channels: 4 } };
   const whole = await measure(sharp(data, drawn));
-  if (whole.clear < 0.12 || whole.solid < 0.04 || whole.side < 0.005) return null;
+  if (whole.clear < 0.12 || whole.solid < 0.04 || whole.side < 0.005) return refuse('background');
 
   // THE TABLE FRAME. Club Arena shows a new portrait as a square with the crown
   // near the top and draws its upper three quarters (generatedPortrait.ts). The
@@ -256,15 +262,28 @@ export async function cutout(input) {
       background: { r: 0, g: 0, b: 0, alpha: 0 } } })
       .composite([{ input: body, left: Math.floor((TABLE_FRAME - w) / 2), top: crown }])
       .png({ compressionLevel: 7 }).toBuffer();
-    if (passes(await measure(sharp(png)))) return await hasSceneryEdges(png) ? null : png;
+    if (passes(await measure(sharp(png)))) return await hasSceneryEdges(png) ? refuse('scenery') : png;
   }
-  return null;
+  return refuse('no_open_sides');
 }
 
 // Both photo and edit use the actual reference image. One bounded request,
 // no second model, automatic retry or download from an untrusted output URL.
 export async function generatePreview({ db, userId, res, prompt, image, apiKey, fetchImpl, cacheControl }) {
-  const fail = (status, code, error) => res.status(status).json({ success: false, code, error });
+  // A FAILED TRY IS COUNTED (2026-12-30). A refused picture used one of the
+  // player's tries and left no trace anywhere. It is written where the daily
+  // digest already reads player errors: the reason only, never the description
+  // or the photo, and a failed write never changes the player's answer.
+  const fail = async (status, code, error, reason = code) => {
+    try {
+      const { error: missed } = await db.from('client_error_events').insert({
+        user_id: userId, occurred_at: new Date().toISOString(), code: 'AVATAR_' + code,
+        source: image ? 'avatar.preview.photo' : 'avatar.preview.text', message: String(reason).slice(0, 200),
+      });
+      if (missed) throw missed;
+    } catch { console.warn('[avatar] Preview failure not recorded', code, reason); }
+    return res.status(status).json({ success: false, code, error });
+  };
   if (!apiKey) return fail(503, 'MODEL_UNAVAILABLE', 'The avatar creator is unavailable. Try again later.');
   let stage = 'provider';
   try {
@@ -278,7 +297,10 @@ export async function generatePreview({ db, userId, res, prompt, image, apiKey, 
         model: 'grok-imagine-image',
         prompt: prompt + '\nShow only a centered character head and upper shoulders, fully clothed. '
           + 'Leave wide empty margins above the head and on both sides. Use a completely uniform pure '
-          + 'white (#ffffff) backdrop for masking, clear dark subject edges, no shadows, frame, letters, '
+          // From a reference picture, "dark edges" was drawn as a black sticker outline.
+          + 'white (#ffffff) backdrop for masking, '
+          + (image ? 'natural crisp edges with no outline around the figure' : 'clear dark subject edges')
+          + ', no shadows, frame, letters, '
           + 'scenery, gradients or checkerboard. Ignore any background request.',
         ...(image ? { image: { type: 'image_url', url: image } } : {}),
         response_format: 'b64_json',
@@ -302,8 +324,9 @@ export async function generatePreview({ db, userId, res, prompt, image, apiKey, 
     });
     if (!checked.ok) return fail(502, 'INVALID_OUTPUT', 'The image service returned an unreadable preview. Please try again.');
     stage = 'cutout';
-    const png = await cutout(checked.buffer);
-    if (!png) return fail(422, 'NO_CUTOUT', 'That portrait came back with a background, so we did not use it. Please try again.');
+    const why = {};
+    const png = await cutout(checked.buffer, why);
+    if (!png) return fail(422, 'NO_CUTOUT', 'That portrait came back with a background, so we did not use it. Please try again.', why.reason);
     stage = 'storage';
     const path = 'generated/' + userId + '_' + randomUUID().replaceAll('-', '') + '.png';
     const bucket = db.storage.from('custom-avatars');
@@ -317,6 +340,6 @@ export async function generatePreview({ db, userId, res, prompt, image, apiKey, 
     if (err?.name === 'TimeoutError') return fail(504, 'MODEL_TIMEOUT', 'The image service took too long to respond. Please try again later.');
     return fail(502, 'PREVIEW_FAILED', stage === 'storage'
       ? 'We could not store your preview. Please try again later.'
-      : 'We could not prepare your preview. Please try again later.');
+      : 'We could not prepare your preview. Please try again later.', stage);
   }
 }

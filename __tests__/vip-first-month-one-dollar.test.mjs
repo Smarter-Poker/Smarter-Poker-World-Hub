@@ -116,12 +116,21 @@ test('an account is eligible only when it has never held a Card subscription', a
   assert.equal(await readVipIntroEligibility(none.builder, 'user-1'), true);
   assert.deepEqual(none.calls, [
     ['from', 'vip_subscriptions'],
-    ['select', 'stripe_subscription_id'],
+    ['select', 'stripe_subscription_id, status'],
     ['eq', 'user_id', 'user-1'],
     ['not', 'stripe_subscription_id', 'is', null],
     ['not', 'stripe_subscription_id', 'like', 'diamond_%'],
-    ['limit', 1],
+    ['limit', 20],
   ]);
+
+  const neverPaidOnly = fakeSupabase({
+    data: [
+      { stripe_subscription_id: 'sub_declined_1', status: 'incomplete' },
+      { stripe_subscription_id: 'sub_expired_2', status: 'incomplete_expired' },
+    ],
+    error: null,
+  });
+  assert.equal(await readVipIntroEligibility(neverPaidOnly.builder, 'user-1'), true);
 
   const prior = fakeSupabase({ data: [{ stripe_subscription_id: 'sub_old' }], error: null });
   assert.equal(await readVipIntroEligibility(prior.builder, 'user-1'), false);

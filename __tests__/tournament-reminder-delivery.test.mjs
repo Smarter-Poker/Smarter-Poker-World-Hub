@@ -82,7 +82,7 @@ test('a real empty subscription result is explicitly skipped',async()=>{const f=
     assert.equal((await f.run()).skipped,1);assert.equal(f.row.failure_reason,'no_subscription');});
 // Exercise the real sender and canonical preference gate together. The older
 // reminder used to be mapped while the last call reached the provider unclassified.
-for (const event of ['tournament_reminder_15m', 'tournament_reminder_2m']) {
+for (const event of ['tournament_reminder_15m', 'tournament_reminder_2m', 'tournament_favorite_registered_3m']) {
     for (const [reason, prefs, legacy] of [
         ['type_disabled:tournament_starting', { push_type_prefs: { tournament_starting: false } }, { tournament_reminders: true }],
         ['legacy_disabled:tournament_starting', { push_type_prefs: { tournament_starting: true } }, { tournament_reminders: false }],
@@ -184,4 +184,43 @@ test('unknown database authority is unavailable and never grants dispatch', asyn
     const f = endpointFixture();
     assert.equal((await f.call('POST', 'database-unavailable')).code, 503);
     assert.equal(f.dispatched.length, 0);
+});
+
+test('a starred tournament reminder is a tournament reminder to both senders', () => {
+    // push-dispatch.js and the reminder worker's endpoint both ask this one predicate.
+    const source = readFileSync(new URL('../src/lib/push/tournament-reminder-delivery.js', import.meta.url), 'utf8');
+    const names = source.match(/const REMINDER_EVENTS = new Set\(\[([^\]]+)\]\)/)[1];
+    assert.deepEqual(names.split(',').map((name) => name.trim().replace(/'/g, '')).filter(Boolean),
+        ['tournament_reminder_15m', 'tournament_reminder_2m', 'tournament_favorite_3m', 'tournament_favorite_registered_3m']);
+    assert.match(source, /export const isTournamentReminder = \(row\) => REMINDER_EVENTS\.has\(row\.event\);/);
+});
+
+// A star alone is its own promise: its own switch, a quiet window the player
+// set and their daily cap hold it, and the Tournament Starting switch does not.
+test('a starred-only reminder answers to its own switch, not Tournament Starting', async () => {
+    for (const [reason, prefs] of [
+        ['type_disabled:tournament_favorite', { push_type_prefs: { tournament_favorite: false } }],
+        ['push_disabled', { push_enabled: false }],
+    ]) {
+        const f = fixture();
+        f.row.event = 'tournament_favorite_3m';
+        f.state.prefs = [{ user_id: 'user-1', ...prefs }];
+        const result = await f.run();
+        assert.equal(result.skipped, 1, reason);
+        assert.equal(f.row.failure_reason, reason);
+        assert.equal(f.state.sent.length, 0);
+    }
+    const on = fixture();
+    on.row.event = 'tournament_favorite_3m';
+    on.state.prefs = [{ user_id: 'user-1', push_type_prefs: { tournament_starting: false } }];
+    assert.equal((await on.run()).sent, 1, 'Tournament Starting off does not silence a star');
+});
+
+test('a starred-only reminder obeys a quiet window the player set, and is not held by the default', () => {
+    const at3am = new Date('2026-12-31T09:00:00Z'); // 3 AM Central
+    const own = { quiet_hours_start: 22, quiet_hours_end: 8, quiet_hours_tz: 'America/Chicago' };
+    assert.equal(gate.gateDecision({ prefs: own, legacy: null }, 'tournament_favorite_3m', { now: at3am }).reason, 'quiet_hours');
+    assert.equal(gate.gateDecision({ prefs: own, legacy: null }, 'tournament_favorite_registered_3m', { now: at3am }).allowed, true);
+    assert.equal(gate.gateDecision({ prefs: null, legacy: null }, 'tournament_favorite_3m', { now: at3am }).allowed, true);
+    assert.equal(gate.gateDecision({ prefs: { daily_push_cap: 3 }, legacy: null }, 'tournament_favorite_3m', { now: at3am, sentToday: 3 }).reason, 'daily_cap_reached:3');
 });

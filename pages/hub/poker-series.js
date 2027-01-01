@@ -78,7 +78,7 @@ const TOUR_COLORS = {
     'WPT':     { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626', fill: '#dc2626' },
     'WSOPC':   { bg: 'linear-gradient(135deg, #38bdf8, #14638b)', text: '#000', border: '#38bdf8', fill: '#38bdf8' },
     'MSPT':    { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6', fill: '#3b82f6' },
-    'RGPS':    { bg: 'linear-gradient(135deg, #059669, #047857)', text: '#fff', border: '#10b981', fill: '#10b981' },
+    'RGPS':    { bg: 'linear-gradient(135deg, #055a96, #044878)', text: '#fff', border: '#7dd3fc', fill: '#7dd3fc' },
     'PGT':     { bg: 'linear-gradient(135deg, #2f7fe0, #2184b6)', text: '#fff', border: '#4f9cff', fill: '#4f9cff' },
     'DSE':     { bg: 'linear-gradient(135deg, #0891b2, #0e7490)', text: '#fff', border: '#06b6d4', fill: '#06b6d4' },
     'MPT':     { bg: 'linear-gradient(135deg, #4338ca, #312e81)', text: '#fff', border: '#818cf8', fill: '#818cf8' },
@@ -110,7 +110,7 @@ const SERIES_TYPE_INFO = {
     major:      { label: 'Major', color: '#38bdf8' },
     circuit:    { label: 'Circuit', color: '#3b82f6' },
     high_roller:{ label: 'High Roller', color: '#4f9cff' },
-    regional:   { label: 'Regional', color: '#10b981' },
+    regional:   { label: 'Regional', color: '#7dd3fc' },
     grassroots: { label: 'Grassroots', color: '#38bdf8' },
     charity:    { label: 'Charity', color: '#5aa9ff' },
 };
@@ -239,7 +239,7 @@ function deriveSeriesCategory(seriesName, city) {
  * falls through to a label that reads as if it were still to come.
  */
 const SERIES_STATUS_INK = {
-    live: { color: '#22c55e', fontWeight: 700 },
+    live: { color: '#7dd3fc', fontWeight: 700 },
     upcoming: { color: '#60a5fa', fontWeight: 700 },
     completed: { color: '#9aa8b5', fontWeight: 600 },
     undated: { color: '#9aa8b5', fontWeight: 600 },
@@ -252,6 +252,10 @@ const SERIES_STATUS_INK = {
 // ═══════════════════════════════════════════════
 export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], initialSeriesMeta = null }) {
     const router = useRouter();
+    // Finished series used to sit among the upcoming ones, A to Z: 361 of 423 were over.
+    const seriesAhead = useMemo(() => seriesIndex.filter((entry) => entry.ahead)
+        .sort((a, b) => String(a.start_date || '').localeCompare(String(b.start_date || ''))), [seriesIndex]);
+    const seriesFinished = useMemo(() => seriesIndex.filter((entry) => !entry.ahead), [seriesIndex]);
     const [isMenuOpen, setMenuOpen] = useState(false);
     const [isScrolled, setIsScrolled] = useState(false);
     // ─── Data State ───
@@ -1037,6 +1041,81 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 </div>
 
                         {/* ═══ RESULTS BAR ═══ */}
+                        <section
+                            data-testid="series-online-warmup-capture-bar"
+                            aria-label="Online Series Warmup Tables"
+                            style={{
+                                margin: '12px auto 14px',
+                                maxWidth: '1400px',
+                                width: '100%',
+                                padding: '0 20px',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            <div
+                                style={{
+                                    background: 'linear-gradient(135deg, #09182c 0%, #0d2748 100%)',
+                                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                                    borderRadius: '12px',
+                                    padding: '14px 18px',
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '12px',
+                                }}
+                            >
+                                <div style={{ minWidth: 0 }}>
+                                    <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#f8fafc' }}>
+                                        Preparing For Your Next Live Poker Series? Warm Up Online Right Now
+                                    </div>
+                                    <div style={{ fontSize: '12.5px', color: '#bae6fd', marginTop: '2px' }}>
+                                        Jump Into Instant Online Warmup Tables In Club Arena Or Subscribe To Local Series &amp; Freeroll Alerts.
+                                    </div>
+                                </div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                                    <a
+                                        href="/hub/club-arena/?warmup=1&utm_source=hub_poker_series&utm_medium=warmup_bar&utm_campaign=online_player_warmup"
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            minHeight: '44px',
+                                            padding: '0 16px',
+                                            borderRadius: '9px',
+                                            background: '#1d4ed8',
+                                            border: '1px solid #38bdf8',
+                                            color: '#ffffff',
+                                            fontSize: '13px',
+                                            fontWeight: 800,
+                                            textDecoration: 'none',
+                                        }}
+                                    >
+                                        Play Online Warmup Tables Now
+                                    </a>
+                                    <Link
+                                        href="/start/play-online?utm_source=hub_poker_series&utm_medium=warmup_bar&utm_campaign=series_alerts"
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            minHeight: '44px',
+                                            padding: '0 14px',
+                                            borderRadius: '9px',
+                                            background: 'rgba(15, 23, 42, 0.85)',
+                                            border: '1px solid rgba(56, 189, 248, 0.42)',
+                                            color: '#7dd3fc',
+                                            fontSize: '13px',
+                                            fontWeight: 700,
+                                            textDecoration: 'none',
+                                        }}
+                                    >
+                                        Series &amp; Online Game Alerts
+                                    </Link>
+                                </div>
+                            </div>
+                        </section>
+
                         <div className="tours-results-bar" style={{ margin: '0 auto', maxWidth: '1400px', width: '100%', padding: '0 20px', boxSizing: 'border-box' }}>
                             <div className="tours-results-count">
                                 <strong>{filteredSeries.length}</strong> {filteredSeries.length === 1 ? 'Series' : 'Series Found'}
@@ -1369,11 +1448,12 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                     Every Series In The Directory
                                 </h2>
                                 <p className="series-index-note">
-                                    All {seriesIndex.length} Series Tracked Here, A To Z, Including
-                                    The Ones That Have Finished And The Ones Still Months Away.
+                                    {seriesAhead.length} Running Now Or Coming Up, Soonest First.
                                 </p>
+                                {[seriesAhead, seriesFinished].map((list, finished) => list.length > 0 && <React.Fragment key={finished}>
+                                {finished === 1 && <h3 className="series-index-title">Past And Undated Series ({list.length})</h3>}
                                 <ul className="series-index-list">
-                                    {seriesIndex.map(entry => (
+                                    {list.map(entry => (
                                         <li key={entry.id}>
                                             <Link href={'/hub/series/' + entry.id} className="series-index-link">
                                                 <span className="series-index-name">{entry.name}</span>
@@ -1384,6 +1464,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                         </li>
                                     ))}
                                 </ul>
+                                </React.Fragment>)}
                             </section>
                         )}
 
@@ -1906,8 +1987,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         width: 7px;
                         height: 7px;
                         border-radius: 50%;
-                        background: #4ade80;
-                        box-shadow: 0 0 10px rgba(74, 222, 128, 0.65);
+                        background: #0369a1;
+                        box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
                     }
                     .pnm-source-state--syncing .pnm-source-state__signal {
                         background: #60a5fa;
@@ -1939,7 +2020,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         opacity: 0.62;
                     }
                     .tours-stops-count {
-                        color: #67d58a;
+                        color: #7dd3fc;
                         font-weight: 600;
                         font-size: 13px;
                     }
@@ -2239,8 +2320,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         text-shadow: 0 0 6px rgba(49,168,255,0.5), 0 1px 2px rgba(0,0,0,0.85);
                     }
                     .tour-region-tag--count {
-                        color: #c8ffd2;
-                        text-shadow: 0 0 6px rgba(53,217,90,0.55), 0 1px 2px rgba(0,0,0,0.8);
+                        color: #bae6fd;
+                        text-shadow: 0 0 6px rgba(56,189,248,0.55), 0 1px 2px rgba(0,0,0,0.8);
                     }
                     .tour-region-tag--money {
                         color: #e4e7ec;
@@ -2283,7 +2364,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     }
                     .tour-series-dates {
                         font-size: 12px;
-                        color: #67d58a;
+                        color: #7dd3fc;
                         font-weight: 600;
                         white-space: nowrap;
                     }
@@ -2681,7 +2762,7 @@ function buildSeriesPreview(rows, generatedAt) {
  * cheaper than the alternative of the sitemap inviting a crawler to pages
  * no road leads to.
  */
-function buildSeriesIndex(rows) {
+function buildSeriesIndex(rows, today) {
     const seen = new Set();
     const out = [];
     for (const series of rows) {
@@ -2695,6 +2776,8 @@ function buildSeriesIndex(rows) {
             start_date: series.start_date || null,
             end_date: series.end_date || null,
             where: [series.city, series.state].filter(Boolean).join(', ') || null,
+            // Decided where the page is built, so the phone and the server agree.
+            ahead: String(series.end_date || series.start_date || '') >= today,
         });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -2765,7 +2848,7 @@ export async function getStaticProps() {
 
         const cleaned = allData.map(withCleanCity);
         const initialSeries = buildSeriesPreview(cleaned, generatedAt);
-        const seriesIndex = buildSeriesIndex(cleaned);
+        const seriesIndex = buildSeriesIndex(cleaned, new Date().toISOString().slice(0, 10));
         return {
             props: {
                 initialSeries,

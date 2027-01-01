@@ -79,7 +79,7 @@ export function ConversationList({ onSelectConversation, onClose }: Conversation
             left: '20px',
             right: '20px',
             background: 'rgba(30, 15, 50, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
             zIndex: 10,
@@ -91,13 +91,13 @@ export function ConversationList({ onSelectConversation, onClose }: Conversation
             {/* Header */}
             <div style={{
                 padding: '12px 16px',
-                borderBottom: '1px solid rgba(255, 215, 0, 0.2)',
+                borderBottom: '1px solid rgba(134, 218, 255, 0.2)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between'
             }}>
                 <span style={{
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '13px',
                     fontWeight: 600
                 }}>
@@ -108,7 +108,7 @@ export function ConversationList({ onSelectConversation, onClose }: Conversation
                     style={{
                         background: 'none',
                         border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)',
+                        color: 'rgba(134, 218, 255, 0.6)',
                         cursor: 'pointer',
                         fontSize: '16px'
                     }}
@@ -127,7 +127,7 @@ export function ConversationList({ onSelectConversation, onClose }: Conversation
                     <div style={{
                         padding: '20px',
                         textAlign: 'center',
-                        color: 'rgba(255, 215, 0, 0.5)'
+                        color: 'rgba(134, 218, 255, 0.5)'
                     }}>
                         Loading...
                     </div>
@@ -135,7 +135,7 @@ export function ConversationList({ onSelectConversation, onClose }: Conversation
                     <div style={{
                         padding: '20px',
                         textAlign: 'center',
-                        color: 'rgba(255, 215, 0, 0.5)',
+                        color: 'rgba(134, 218, 255, 0.5)',
                         fontSize: '13px'
                     }}>
                         No Previous Conversations Yet
@@ -148,8 +148,8 @@ export function ConversationList({ onSelectConversation, onClose }: Conversation
                             style={{
                                 width: '100%',
                                 padding: '10px 12px',
-                                background: 'rgba(255, 215, 0, 0.05)',
-                                border: '1px solid rgba(255, 215, 0, 0.1)',
+                                background: 'rgba(134, 218, 255, 0.05)',
+                                border: '1px solid rgba(134, 218, 255, 0.1)',
                                 borderRadius: '8px',
                                 marginBottom: '6px',
                                 cursor: 'pointer',
@@ -161,19 +161,19 @@ export function ConversationList({ onSelectConversation, onClose }: Conversation
                                 transition: 'all 0.15s ease'
                             }}
                             onMouseEnter={(e) => {
-                                e.currentTarget.style.background = 'rgba(255, 215, 0, 0.15)';
-                                e.currentTarget.style.borderColor = 'rgba(255, 215, 0, 0.3)';
+                                e.currentTarget.style.background = 'rgba(134, 218, 255, 0.15)';
+                                e.currentTarget.style.borderColor = 'rgba(134, 218, 255, 0.3)';
                             }}
                             onMouseLeave={(e) => {
-                                e.currentTarget.style.background = 'rgba(255, 215, 0, 0.05)';
-                                e.currentTarget.style.borderColor = 'rgba(255, 215, 0, 0.1)';
+                                e.currentTarget.style.background = 'rgba(134, 218, 255, 0.05)';
+                                e.currentTarget.style.borderColor = 'rgba(134, 218, 255, 0.1)';
                             }}
                         >
                             <div style={{ flex: 1 }}>
                                 <div style={{
                                     fontSize: '13px',
                                     fontWeight: 500,
-                                    color: '#FFD700',
+                                    color: '#86daff',
                                     marginBottom: '2px'
                                 }}>
                                     {conv.title || 'Poker Conversation'}
@@ -186,7 +186,7 @@ export function ConversationList({ onSelectConversation, onClose }: Conversation
                                 </div>
                             </div>
                             <span style={{
-                                color: 'rgba(255, 215, 0, 0.4)',
+                                color: 'rgba(134, 218, 255, 0.4)',
                                 fontSize: '16px'
                             }}>
                                 →

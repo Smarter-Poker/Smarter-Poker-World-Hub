@@ -60,7 +60,9 @@ import LocationEnableModal from '../../src/components/ui/LocationEnableModal';
 
 const VenueMap = dynamic(() => import('../../src/components/poker-near-me/VenueMap'), { ssr: false });
 import { MapErrorBoundary } from '../../src/components/poker-near-me/VenueMap';
+import NearestRooms from '../../src/components/poker-near-me/NearestRooms';
 import HostHomeGameButton from '../../src/components/poker-near-me/HostHomeGameButton';
+import { HOME_GAME_CREATE } from '../../src/lib/home-games/signupIntent.mjs';
 import {
     PokerNearMeConsoleIcon,
     PokerNearMePanelShell,
@@ -70,7 +72,7 @@ import { parsePlace, US_STATES_BY_CODE } from '../../src/lib/home-games/location
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
-import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
+import HomeGameSeoFooterKit, { MoreDetails } from '../../src/components/home-games/HomeGameSeoFooterKit';
 import HomeGameMatchmakerCard from '../../src/components/commander/home-games/HomeGameMatchmakerCard';
 
 const PAGE_SIZE = 12;
@@ -777,7 +779,7 @@ export default function HomeGamesPage() {
         <>
             <SEOHead
                 title="Poker Home Games Near You: Find Or Host One"
-                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Buy-In Necessary."
+                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Invites, Seating, And Results Tracking. No Buy-In Necessary."
                 canonical="/hub/home-games"
                 ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20You&statLabel=DIRECTORY&statValue=HOME%20GAMES"
                 jsonLd={HOME_GAMES_SCHEMA}
@@ -820,13 +822,13 @@ export default function HomeGamesPage() {
                         <PnmImageHeader route="home-games" titleId="home-games-directory-title" />
                     </div>
                     <nav className="hgd-quick" aria-label="Home Game Shortcuts">
-                        <Link href={Number(filters.radius) > 0 ? `/hub/home-games/near-me?radius=${Number(filters.radius)}` : '/hub/home-games/near-me'}><img alt="" src="/images/smarterdesign/pnm/tile-nearme.webp"/>Near Me</Link>
-                        <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/pnm/tile-mapview.webp"/>By State</Link>
-                        <Link href={userId ? '/hub/my-poker-nights' : '/hub/home-games/host-guide'}><img alt="" src={userId ? '/images/smarterdesign/pnm/tile-calendar.webp' : '/images/smarterdesign/pnm/tile-homegames.webp'}/>{userId ? 'My Nights' : 'Host Guide'}</Link>
+                        <Link href={Number(filters.radius) > 0 ? `/hub/home-games/near-me?radius=${Number(filters.radius)}` : '/hub/home-games/near-me'}><img alt="" src="/images/smarterdesign/icons-v3/location.webp"/>Near Me</Link>
+                        <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/icons-v3/globe.webp"/>By State</Link>
+                        <Link href={userId ? '/hub/my-poker-nights' : HOME_GAME_CREATE + '?from=poker_near_me'}><img alt="" src={userId ? '/images/smarterdesign/icons-v3/calendar.webp' : '/images/smarterdesign/icons-v3/home.webp'}/>{userId ? 'My Nights' : 'Host A Game'}</Link>
                     </nav>
                     <header className="pnm-map-directory-header">
                         <div>
-                        <p role="status" aria-live="polite">{loading ? 'Searching' : shownVenues.length + ' Home Game Groups'} · General Location Only. Contact The Host Directly For The Address.</p></div>
+                        <p role="status" aria-live="polite">{loading ? 'Searching' : shownVenues.length + (shownVenues.length === 1 ? ' Home Game Group' : ' Home Game Groups')} · General Location Only. Contact The Host Directly For The Address.</p></div>
                             <form className="hgd-search-well" role="search" onSubmit={handleSearch}>
                                 <PokerNearMeConsoleIcon name="search" />
                                 <input
@@ -1001,7 +1003,7 @@ export default function HomeGamesPage() {
                                 onClear={clearMatches}
                                 onSave={userId ? showSearchAlerts : null}
                             />
-                            <ImportedHomeGames defaultState={filters.selectedState} />
+                            <ImportedHomeGames defaultState={filters.selectedState} startOpen />
                             <HomeGameMatchmakerCard
                                 defaultState={filters.selectedState !== 'all' ? filters.selectedState : ''}
                                 defaultGameType={filters.gameType}
@@ -1128,6 +1130,8 @@ export default function HomeGamesPage() {
                                             <PokerNearMeConsoleIcon name="home" />
                                             <h2>{night.loading?'Checking Game Matches':night.failed?'Some Matches Are Unavailable':'No Home Games Found'}</h2>
                                             <p>{hasFilters?'Try Fewer Filters In The Same Area.':'Try Another Area Or Browse Nearby Venues.'}</p>
+                                            <HostHomeGameButton />
+                                            <NearestRooms origin={userLocation} />
                                             {hasFilters && <button type="button" className="hgd-painted-button hgd-painted-button--secondary" onClick={clearMatches}>
                                                 <span>Clear Search And Filters</span>
                                             </button>}
@@ -1138,9 +1142,8 @@ export default function HomeGamesPage() {
                                                 <span>Saved Searches And Alerts</span>
                                             </button>}
                                             <Link className="hgd-painted-button hgd-painted-button--secondary" href="/hub/poker-near-me/lobby">
-                                                <span>Browse Poker Near Me</span>
+                                                <span>All Of Poker Near Me</span>
                                             </Link>
-                                            <HostHomeGameButton />
                                             {!night.loading && !night.failed && <LookingForGame area={filters.tripCity ? '' : gpsLocationLabel || ''} city={filters.tripCity || ''} state={filters.selectedState} />}
                                         </PokerNearMePanelShell>
                                     ) : (
@@ -1214,117 +1217,131 @@ export default function HomeGamesPage() {
                 />
             </div>
 
-            <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px', display: 'grid', gap: 18 }}>
-                <section
-                    aria-label="Home Game Beginner Crash Course Invite Kit"
-                    style={{
-                        padding: '18px 20px',
-                        background: 'linear-gradient(160deg, #0b192c 0%, #050d1a 100%)',
-                        border: '1px solid rgba(56, 189, 248, 0.34)',
-                        borderRadius: 0,
-                        display: 'grid',
-                        gap: 10,
-                    }}
-                >
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#86DAFF', letterSpacing: '0.03em' }}>
-                        Free Home-Game Host Onboarding Kit · Zero Paywall
-                    </div>
-                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: '#f8fafc' }}>
-                        Hosting First-Time Players Tonight? Send The Free 10-Minute Poker Crash Course
-                    </h2>
-                    <p style={{ margin: 0, fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.55 }}>
-                        Help Invited Friends Learn Hand Rankings, Betting Order, And Table Etiquette Before Game Night Using The Always-Free Smarter.Poker Zero-To-Hero Academy And Playable 6-Max Felt Lab Table.
-                    </p>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                        <Link
-                            href="/hub/poker-academy"
-                            style={{
-                                minHeight: 44,
-                                padding: '0 16px',
-                                background: '#00d4ff',
-                                color: '#06101f',
-                                fontSize: 13,
-                                fontWeight: 900,
-                                textDecoration: 'none',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                            }}
-                        >
-                            Open Free 10-Minute Beginner Crash Course
-                        </Link>
-                        <Link
-                            href="/hub/training/academy/felt-lab"
-                            style={{
-                                minHeight: 44,
-                                padding: '0 16px',
-                                background: 'rgba(56, 189, 248, 0.14)',
-                                border: '1px solid rgba(56, 189, 248, 0.45)',
-                                color: '#bae6fd',
-                                fontSize: 13,
-                                fontWeight: 800,
-                                textDecoration: 'none',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                            }}
-                        >
-                            Practice 5 Free Hands At The Felt Lab
-                        </Link>
-                        <Link
-                            href="/hub/poker-academy/lingo"
-                            style={{
-                                minHeight: 44,
-                                padding: '0 16px',
-                                background: '#06101f',
-                                border: '1px solid rgba(148, 163, 184, 0.3)',
-                                color: '#e2e8f0',
-                                fontSize: 13,
-                                fontWeight: 700,
-                                textDecoration: 'none',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                            }}
-                        >
-                            Bilingual English &amp; Spanish Table Lingo
-                        </Link>
+            {/* A player came for a game: everything below the games is one short host call,
+                and closed panels. The words and links stay in the HTML. */}
+            <div className="hgd-below">
+                <section className="hgd-host-call" aria-labelledby="hgd-host-call-title">
+                    <h2 id="hgd-host-call-title">Host A Home Game</h2>
+                    <p>List Your Game And Players Near You Can Find It And Request A Seat. Your Address Stays Private.</p>
+                    <div>
+                        <HostHomeGameButton />
+                        <Link href="/hub/home-games/host-guide" className="hgd-chip">Read The Host Guide</Link>
                     </div>
                 </section>
 
-                <NextStepSessionChain
-                    heading="Next Steps For Home Game Players & Hosts"
-                    steps={[
-                        { href: '/tools/home-game-director', label: 'Live Home Game Director' },
-                        { href: '/tools/home-game-kit', label: 'Home Game Kit & Seating' },
-                        { href: '/hub/home-games/host-guide', label: 'Host Guide & Zero-Rake Pledge' },
-                        { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Home Games' },
-                    ]}
-                />
+                <MoreDetails title="Home Game Questions And Answers">
+                    <FaqSection faqs={HOME_GAMES_FAQS} />
+                </MoreDetails>
 
-                <SmarterAccountUnlockGate
-                    variant="live-venue-intel"
-                    context="hub-home-games"
-                    title="Request Seats, Save Local Home Games & Host Your Own Poker Night Free"
-                    redirectPath={returnPath}
-                />
+                <MoreDetails title="About The Home Games Directory">
+                    <p>{HOME_GAMES_INTRO}</p>
+                    <p>
+                        <Link href="/hub/home-games/in">Browse Public Home Games By State</Link>
+                        {' · '}
+                        Every Player Gets 500+ Free Diamonds When They Sign Up.
+                    </p>
+                    <SmarterAccountUnlockGate
+                        variant="live-venue-intel"
+                        context="hub-home-games"
+                        title="Request Seats, Save Local Home Games & Host Your Own Poker Night"
+                        redirectPath={returnPath}
+                    />
+                    <HubPageSummary page="home-games" />
+                </MoreDetails>
+
+                <MoreDetails title="New Players: Free 10-Minute Crash Course">
+                    <section
+                        aria-label="Home Game Beginner Crash Course Invite Kit"
+                        style={{
+                            padding: '18px 20px',
+                            background: 'linear-gradient(160deg, #0b192c 0%, #050d1a 100%)',
+                            border: '1px solid rgba(56, 189, 248, 0.34)',
+                            borderRadius: 0,
+                            display: 'grid',
+                            gap: 10,
+                        }}
+                    >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: '#86DAFF', letterSpacing: '0.03em' }}>
+                            Free Home-Game Host Onboarding Kit · Zero Paywall
+                        </div>
+                        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: '#f8fafc' }}>
+                            Hosting First-Time Players Tonight? Send The Free 10-Minute Poker Crash Course
+                        </h2>
+                        <p style={{ margin: 0, fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.55 }}>
+                            Help Invited Friends Learn Hand Rankings, Betting Order, And Table Etiquette Before Game Night Using The Always-Free Smarter.Poker Zero-To-Hero Academy And Playable 6-Max Felt Lab Table.
+                        </p>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                            <Link
+                                href="/hub/poker-academy"
+                                style={{
+                                    minHeight: 44,
+                                    padding: '0 16px',
+                                    background: '#00d4ff',
+                                    color: '#06101f',
+                                    fontSize: 13,
+                                    fontWeight: 900,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Open Free 10-Minute Beginner Crash Course
+                            </Link>
+                            <Link
+                                href="/hub/training/academy/felt-lab"
+                                style={{
+                                    minHeight: 44,
+                                    padding: '0 16px',
+                                    background: 'rgba(56, 189, 248, 0.14)',
+                                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                                    color: '#bae6fd',
+                                    fontSize: 13,
+                                    fontWeight: 800,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Practice 5 Free Hands At The Felt Lab
+                            </Link>
+                            <Link
+                                href="/hub/poker-academy/lingo"
+                                style={{
+                                    minHeight: 44,
+                                    padding: '0 16px',
+                                    background: '#06101f',
+                                    border: '1px solid rgba(148, 163, 184, 0.3)',
+                                    color: '#e2e8f0',
+                                    fontSize: 13,
+                                    fontWeight: 700,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Bilingual English &amp; Spanish Table Lingo
+                            </Link>
+                        </div>
+                    </section>
+                    <NextStepSessionChain
+                        heading="Next Steps For Home Game Players & Hosts"
+                        steps={[
+                            { href: '/tools/home-game-director', label: 'Live Home Game Director' },
+                            { href: '/tools/home-game-kit', label: 'Home Game Kit & Seating' },
+                            { href: '/hub/home-games/host-guide', label: 'Host Guide & Zero-Rake Pledge' },
+                            { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Home Games' },
+                        ]}
+                    />
+                </MoreDetails>
+
                 <HomeGameSeoFooterKit
+                    collapsed
                     canonicalPath="/hub/home-games"
                     title="Poker Home Games Directory & Club Commander Software"
                     slug="hub-home-games"
                     includeUnlockGate={false}
                 />
             </div>
-            <p style={{ maxWidth: 920, margin: '24px auto', padding: '0 16px', color: '#dbe7f3', lineHeight: 1.6 }}>
-                {HOME_GAMES_INTRO}
-            </p>
-            <p style={{ maxWidth: 920, margin: '0 auto 16px', padding: '0 16px' }}>
-                <Link href="/hub/home-games/host-guide">Host A Game</Link>
-                {' · '}
-                Every Player Gets 500+ Free Diamonds When They Sign Up.
-            </p>
-            <p style={{ maxWidth: 920, margin: '0 auto 24px', padding: '0 16px' }}>
-                <Link href="/hub/home-games/in">Browse Public Home Games By State</Link>
-            </p>
-            <FaqSection faqs={HOME_GAMES_FAQS} />
-            <HubPageSummary page="home-games" />
         </>
     );
 }

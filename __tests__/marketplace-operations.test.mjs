@@ -578,3 +578,8 @@ test('Vercel build and scheduled health probe enforce marketplace operations wit
   assert.match(cron, /requireAdminSecret/);
   assert.match(cron, /status\(healthy \? 200 : 503\)/);
 });
+
+test('the applied-migration check never mistakes a schema for a relation, and still requires every public one', () => {
+  const sql = 'CREATE VIEW smarter_private.receipts AS SELECT 1; CREATE TABLE smarter_private.t(a int); DROP TABLE smarter_private.old; CREATE VIEW public.shown AS SELECT 1; CREATE TABLE plain(a int); CREATE TABLE IF NOT EXISTS "quoted"(a int);';
+  assert.deepEqual(declaredObjects(sql).tables.sort(), ['plain', 'quoted', 'shown']);
+});

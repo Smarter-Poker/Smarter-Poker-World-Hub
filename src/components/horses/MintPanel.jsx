@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styles from './shared.module.css';
 import ConfirmDialog from './ConfirmDialog';
 import Pager from './Pager';

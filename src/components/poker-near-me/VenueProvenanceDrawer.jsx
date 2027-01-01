@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { roomProof } from '../../lib/poker-near-me/venueScheduleFreshness.mjs';
 
 function fmtTimestamp(raw) {
   if (!raw) return 'Not Published';
@@ -46,7 +47,7 @@ export default function VenueProvenanceDrawer({ venue, scheduleFreshness = null,
     {
       field: 'Hours, Phone & Address',
       source: venue.is_claimed ? 'Claimed Room Profile' : 'Public Directory Record',
-      updated: fmtTimestamp(venue.last_verified_at || venue.updated_at),
+      updated: roomProof(venue).label,
     },
   ];
 

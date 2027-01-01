@@ -393,6 +393,7 @@ export default async function handler(req, res) {
 
   // Click id attribution receipt: click_id and device_os ride in transaction_id, launched_at is the row time.
   const clickId = newClickId();
+  const opens = inspected.mode === 'store' ? 'store' : opensInTab(inspected) ? 'tab' : 'frame';
   if (provider && offerId) {
     await Promise.all([
       recordOfferwallActivity(supabase, {
@@ -400,7 +401,7 @@ export default async function handler(req, res) {
         provider,
         offerId: rawOfferId(provider, offerId),
         event: 'click',
-        transactionId: buildClickReceipt({ clickId, deviceOs: detectDeviceOs(req.headers?.['user-agent']) }),
+        transactionId: buildClickReceipt({ clickId, deviceOs: detectDeviceOs(req.headers?.['user-agent']), opens }),
       }),
       verdict === 'answers' && noteLaunchWorked(supabase, { provider, offerId }),
     ]);
@@ -428,7 +429,7 @@ export default async function handler(req, res) {
       mode: 'frame',
       frameUrl: clickUrl,
       frameBlocked: frameStaysEmpty(inspected),
-      ...(opensInTab(inspected) ? { openIn: 'tab', tabUrl: clickUrl } : { openIn: 'frame' }),
+      ...(opens === 'tab' ? { openIn: 'tab', tabUrl: clickUrl } : { openIn: 'frame' }),
       hops: inspected.hops || 0,
     });
   }

@@ -43,11 +43,11 @@ export const COMMANDER_HUB = {
     },
     {
       q: 'How Much Does Club Commander Cost?',
-      a: 'Home Game $49, Charity $199, Club $299 A Month. The First Month Of Any Plan Is $1. Players Use It Free.',
+      a: 'Home Games Are Free. Charity Is $199 And Club Is $299 A Month, And The First Month Is $1. Players Use It Free.',
     },
     {
       q: 'Can I Use Club Commander For A Home Game Or Private Club?',
-      a: 'Yes. The Home Game Plan Covers Up To Five Tables. If You Only Need A Listing, Seat Requests And A Clock, Hosting In The Home Games Directory Is Free.',
+      a: 'Yes. The Home Game Plan Covers Up To Five Tables. It Is Free, And So Is Your Listing In The Home Games Directory.',
     },
     {
       q: 'Do I Need Special Hardware To Display Waitlists On A TV?',
@@ -153,7 +153,7 @@ export const COMMANDER_HUB_CARDS = [
     category: 'Feature',
     cardHeading: 'Migrate A Home Game To Club Commander',
     summary:
-      'Move A Weekly Home Game Or Bar League Off Spreadsheets And Group Texts In 3 Steps, With A Free Directory Listing Or The Home Game Plan.',
+      'Move A Weekly Home Game Or Bar League Off Spreadsheets And Group Texts In 3 Steps, With A Free Directory Listing And Free Host Tools.',
   },
   {
     slug: 'vs-blind-valet',

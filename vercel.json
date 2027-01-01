@@ -2342,7 +2342,7 @@
     },
     {
       "path": "/api/cron/signup-probe",
-      "schedule": "0 2 * * *"
+      "schedule": "20 2 * * *"
     },
     {
       "path": "/api/cron/signup-probe-restricted",
@@ -2402,6 +2402,11 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/commander/demo",
+      "destination": "https://commander.smarter.poker/commander/demo",
+      "permanent": false
+    },
     {
       "source": "/portfolio",
       "destination": "/Portfolio",

@@ -6,7 +6,7 @@
 # the service credential and signs them in password-less; the live step
 # (scripts/qualification/homeGamesLive.mjs) holds the publishable key and the
 # two sessions: schedule tomorrow's game, claim Seat 5, read both boards,
-# withdraw, read both boards, cancel. Owner approval: Dan, 2026-12-18.
+# withdraw, read both boards, cancel, then check in to a second game. Owner approval: Dan, 2026-12-18.
 #
 # Triggered by the deployment_status event Vercel's GitHub integration sends,
 # filtered to a successful Production deployment, like live-seo-contract.yml;
@@ -133,6 +133,15 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/home-games-live"
           node .served/qualification/homeGamesLive.mjs "$RUNNER_TEMP/home-games-sessions.json"
+
+      # The database sends these hours or weeks after a game. It plays them for
+      # the same two fixtures and undoes every row, so nothing is kept or sent.
+      - name: Play the review request, demand alert and host invite, then undo them
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          HOME_GAMES_LIVE_REPORT: ${{ runner.temp }}/home-games-live/report.json
+        run: node scripts/ci/home-games-qa-identity.mjs host-loop-canary
 
       - name: Check the private host and member screens on production
         if: env.HOME_GAMES_QA_JOURNEY == '1'

@@ -12,7 +12,7 @@ import { recordWelcomeStep } from '../../src/lib/welcomeProgress.mjs';
 import { useState, useEffect, useRef } from 'react';
 import Head from 'next/head';
 import useSignupReferral from '../../src/components/auth/useSignupReferral';
-import { HOME_GAME_HOST, HOME_GAME_PRICE, homeGameDestination } from '../../src/lib/home-games/signupIntent.mjs';
+import { HOME_GAME_CREATE, HOME_GAME_HOST, HOME_GAME_PRICE, homeGameDestination } from '../../src/lib/home-games/signupIntent.mjs';
 import { linkedSignupReferral } from '../../src/lib/signupReferralEntry.mjs';
 import ExistingAccountDialog from '../../src/components/auth/ExistingAccountDialog';
 import BridgeAuthShell from '../../src/components/landing/BridgeAuthShell';
@@ -75,12 +75,22 @@ import {
 } from '../../src/lib/auth/inAppBrowser.mjs';
 import {
   authSwitchHref,
+  autoJoinInvitedClub,
+  claimInvite,
   clearPendingInvite,
+  fetchPendingJoinPath,
   isSafeRelativePath,
+  normalizeInviteCode,
+  readPendingInvite,
   rememberInvite,
   safeClubArenaPath,
   resolveSignupClubPath,
 } from '../../src/lib/clubInvite';
+import {
+  formatSignedInAccountIdentity,
+  isAuthenticatedNonAnonymousSession,
+  resolveActiveSessionContinueDestination,
+} from '../../src/lib/auth/activeSignupSessionGuard.mjs';
 import { claimPendingCommanderInvite, safePostAuthInvitePath } from '../../src/lib/commanderMemberInvite';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import {
@@ -707,6 +717,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     ? homeGameDestination(signupReturn)
     : null;
   const homeGameIntent = requestedGame && !linkedSignupReferral(router.query) ? requestedGame : null;
+  const wantsToHost = homeGameIntent === HOME_GAME_HOST || !!homeGameIntent?.startsWith(HOME_GAME_CREATE);
   const rawClubReferral = referralEntry?.referral?.kind === 'club' ? referralEntry.referral : null;
   const resolvedOfferFromQuery = normalizeKingsClubAdOffer(
     Array.isArray(router.query?.offer) ? router.query.offer[0] : router.query?.offer,
@@ -743,10 +754,6 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     || clubReferral?.hostUserId
     || (isKingsClubInvite ? '47965354-0e56-43ef-931c-ddaab82af765' : '')
   ).trim();
-  const hostSmsNumber = String(
-    (typeof process !== 'undefined' && process?.env?.NEXT_PUBLIC_CLUB_HOST_SMS_NUMBER)
-    || (isKingsClubInvite ? '+17088863172' : '')
-  ).replace(/[^+0-9]/g, '');
   const copyTimerRef = useRef(null);
   useEffect(() => () => { if (copyTimerRef.current) clearTimeout(copyTimerRef.current); }, []);
   const sendInviteFunnelBeacon = (stepName, providerName) => {
@@ -1007,6 +1014,68 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const [signupClubPath, setSignupClubPath] = useState(null);
   const [existingAccount, setExistingAccount] = useState(false);
   const [recentSignupHint, setRecentSignupHint] = useState(null);
+  const [activeSessionAccount, setActiveSessionAccount] = useState(null);
+  const [activeSessionBusy, setActiveSessionBusy] = useState(false);
+  const selfCreatedAccountRef = useRef(false);
+
+  // Accidental duplicate-account guard (2026-12-31): when a browser opens
+  // /auth/signup while already signed into a non-anonymous session (e.g. 90s
+  // after tapping Continue With Facebook/Google), surface their active account
+  // prominently and refuse silent second-account submission unless they
+  // explicitly sign out first. Uses AbortError-safe ensureAuthReady + getFreshAccessToken.
+  useEffect(() => {
+    if (socialStep || step !== 'info') return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const userObj = typeof ensureAuthReady === 'function'
+          ? await ensureAuthReady(supabase)
+          : null;
+        if (!active || selfCreatedAccountRef.current || !userObj?.id) return;
+        const token = typeof getFreshAccessToken === 'function'
+          ? await getFreshAccessToken().catch(() => null)
+          : getAccessToken();
+        if (!active || selfCreatedAccountRef.current || !token) return;
+        const session = { user: userObj, access_token: token };
+        if (!isAuthenticatedNonAnonymousSession(session)) return;
+        let profileUsername = '';
+        let phoneVerified = false;
+        let profileEmail = '';
+        try {
+          const { data: prof } = await supabase
+            .from('profiles')
+            .select('username, phone_verified, email')
+            .eq('id', userObj.id)
+            .maybeSingle();
+          if (prof) {
+            profileUsername = prof.username || '';
+            phoneVerified = prof.phone_verified === true;
+            profileEmail = prof.email || '';
+          }
+        } catch {
+          /* fallback to auth session metadata if profile query fails */
+        }
+        if (!active || selfCreatedAccountRef.current) return;
+        const identity = formatSignedInAccountIdentity({
+          profileUsername,
+          metadataAlias: userObj.user_metadata?.poker_alias || userObj.user_metadata?.username || '',
+          email: userObj.email || profileEmail || '',
+        });
+        setActiveSessionAccount({
+          userId: userObj.id,
+          handle: identity.handle,
+          email: identity.email,
+          displayIdentity: identity.displayIdentity,
+          phoneVerified,
+          profileDetailsPending: userObj.app_metadata?.signup_profile_details_pending === true,
+          accessToken: token,
+        });
+      } catch {
+        /* non-blocking session check */
+      }
+    })();
+    return () => { active = false; };
+  }, [socialStep, step]);
   useEffect(() => {
     try {
       const hint = readRecentSignupHint(window.localStorage);
@@ -1020,6 +1089,84 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const signInToExistingAccount = () => {
     try { sessionStorage.setItem('login_email_prefill', formData.email.trim().toLowerCase()); } catch { /* storage may be unavailable */ }
     router.push(authSwitchHref('/auth/login', router.query));
+  };
+
+  const handleContinueAsActiveSession = async () => {
+    if (!activeSessionAccount || activeSessionBusy) return;
+    setActiveSessionBusy(true);
+    setError('');
+    try {
+      const fresh = typeof getFreshAccessToken === 'function'
+        ? await getFreshAccessToken().catch(() => null)
+        : null;
+      const token = fresh || activeSessionAccount.accessToken || getAccessToken();
+      const rawInviteParam = Array.isArray(router.query?.invite)
+        ? router.query.invite[0]
+        : (router.query?.invite || (Array.isArray(router.query?.i) ? router.query.i[0] : router.query?.i));
+      const explicitCode = normalizeInviteCode(rawInviteParam || clubReferral?.code);
+      if (explicitCode) rememberInvite(explicitCode);
+      const pendingInv = explicitCode ? { code: explicitCode, firstSeen: Date.now() } : readPendingInvite();
+      let claimedJoinPath = null;
+      if (token && pendingInv?.code && !activeSessionAccount.profileDetailsPending) {
+        try {
+          const claimed = await claimInvite(token, pendingInv);
+          claimedJoinPath = safeClubArenaPath(claimed?.join_path);
+          if (claimed?.success && claimed?.status !== 'blocked' && (claimed?.club?.club_id != null || claimed?.club?.id)) {
+            await autoJoinInvitedClub(token, {
+              clubId: claimed.club.id,
+              clubNumber: claimed.club.club_id,
+              userId: activeSessionAccount.userId,
+            }).catch(() => {});
+          }
+        } catch {
+          /* destination join page retries claim idempotently */
+        }
+      }
+      if (token) {
+        if (typeof claimPendingCommanderInvite === 'function') {
+          await claimPendingCommanderInvite(token).catch(() => null);
+        }
+        void forwardPendingGrowthConversion(token);
+      }
+      const rawPt = Array.isArray(router.query?.pt) ? router.query.pt[0] : router.query?.pt;
+      const promoToken =
+        (typeof cleanPromoTokenShape === 'function' ? cleanPromoTokenShape(rawPt) : null) ||
+        (typeof readPendingPromoSignupToken === 'function' ? readPendingPromoSignupToken() : null);
+      if (promoToken && typeof rememberPromoSignupToken === 'function') {
+        rememberPromoSignupToken(promoToken);
+      }
+      const pendingJoinPath = token ? await fetchPendingJoinPath(token).catch(() => null) : null;
+      const dest = resolveActiveSessionContinueDestination({
+        profileDetailsPending: activeSessionAccount.profileDetailsPending,
+        phoneVerified: activeSessionAccount.phoneVerified,
+        claimedJoinPath,
+        queryRedirect: getSafeRedirect(),
+        pendingJoinPath,
+        clubReferralJoinPath: clubReferral?.joinPath || null,
+        promoToken,
+        inviteCode: explicitCode || pendingInv?.code || null,
+      });
+      if (typeof window !== 'undefined') {
+        window.location.assign(dest);
+      } else {
+        router.push(dest);
+      }
+    } finally {
+      setActiveSessionBusy(false);
+    }
+  };
+
+  const handleSignOutForSeparateAccount = async () => {
+    if (activeSessionBusy) return;
+    setActiveSessionBusy(true);
+    setError('');
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      /* best-effort local sign-out */
+    }
+    setActiveSessionAccount(null);
+    setActiveSessionBusy(false);
   };
 
   // PHONE VERIFICATION MOVED OUT OF SIGNUP (2026-10-07, Dan). The number is
@@ -1579,7 +1726,14 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // strips the user to apex, where the verifier is unreadable, and
   // exchangeCodeForSession fails with "code verifier not found".
   const handleOAuthSignIn = async (provider) => {
-    if (loading || oauthLoading || referralEntry.initializing) return;
+    if (loading || oauthLoading || referralEntry.initializing || (typeof activeSessionBusy !== 'undefined' && activeSessionBusy)) return;
+    if (typeof activeSessionAccount !== 'undefined' && activeSessionAccount && !(typeof socialStep !== 'undefined' && socialStep)) {
+      setError(`You Are Already Signed In As ${activeSessionAccount.displayIdentity}. Tap "Continue As ${activeSessionAccount.displayIdentity}" Above, Or Sign Out First.`);
+      if (typeof document !== 'undefined') {
+        document.getElementById('signup-active-session-guard')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      }
+      return;
+    }
     if (provider === 'google' && typeof iabInfo !== 'undefined' && iabInfo?.googleBlocked) {
       if (typeof sendInviteFunnelBeacon === 'function') sendInviteFunnelBeacon('oauth_blocked_iab', 'google');
       setError(googleBlockedInAppMessage(iabInfo));
@@ -1774,6 +1928,15 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // ─────────────────────────────────────────────────────────────────────────
   const handleSignUp = async (e) => {
     e.preventDefault();
+    const currentActiveSession = typeof activeSessionAccount !== 'undefined' ? activeSessionAccount : null;
+    const isSocialProfileStep = typeof socialStep !== 'undefined' && Boolean(socialStep);
+    if (currentActiveSession && !isSocialProfileStep) {
+      setError(`You Are Already Signed In As ${currentActiveSession.displayIdentity}. Tap "Continue As ${currentActiveSession.displayIdentity}" Above, Or Sign Out First.`);
+      if (typeof document !== 'undefined') {
+        document.getElementById('signup-active-session-guard')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      }
+      return;
+    }
     // [2026-08-04] Guard against double-submit: the HIBP password check
     // below is an up-to-3s network call. Previously `loading` stayed
     // false until AFTER it resolved, so a second click launched a
@@ -1900,6 +2063,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       // Step 1: Create auth user with email/password
       // [2026-08-04] Normalize the email the same way login.js does —
       // "Dan@X.com " and "dan@x.com" must be the same account.
+      selfCreatedAccountRef.current = true;
       const { data: authData, error: signUpError } = await signUpWithRecovery(supabase.auth, {
         email: formData.email.trim().toLowerCase(),
         password: formData.password,
@@ -2419,7 +2583,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   };
   const continueToProfile = async (event) => {
     event.preventDefault();
-    if (loading || continuing || oauthLoading || referralEntry.initializing) return;
+    const isActiveSessionBusy = typeof activeSessionBusy !== 'undefined' && Boolean(activeSessionBusy);
+    const currentActiveSession = typeof activeSessionAccount !== 'undefined' ? activeSessionAccount : null;
+    const isSocialProfileStep = typeof socialStep !== 'undefined' && Boolean(socialStep);
+    if (loading || continuing || oauthLoading || referralEntry.initializing || isActiveSessionBusy) return;
+    if (currentActiveSession && !isSocialProfileStep) {
+      setError(`You Are Already Signed In As ${currentActiveSession.displayIdentity}. Tap "Continue As ${currentActiveSession.displayIdentity}" Above, Or Sign Out First.`);
+      if (typeof document !== 'undefined') {
+        document.getElementById('signup-active-session-guard')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      }
+      return;
+    }
     setStep1Attempted(true);
     setInfoNotice('');
     setFieldBlur({ email: true, password: true });
@@ -2773,28 +2947,15 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                   const hostMessageText = clubPromo
                     ? clubPromo.smsBody(clubCompletion.alias)
                     : `Hey ${hostShortName}, my Smarter.Poker username is ${clubCompletion.alias}!`;
-                  return (
-                    <>
-                      {hostDmRecipientId ? (
-                        <a
-                          className="club-invite-dm-btn"
-                          data-testid="club-invite-dm-btn"
-                          href={`/hub/messenger?recipientId=${encodeURIComponent(hostDmRecipientId)}&recipientName=${encodeURIComponent(hostDisplayName || hostShortName)}&draft=${encodeURIComponent(hostMessageText)}`}
-                        >
-                          Message {hostShortName} On Smarter.Poker
-                        </a>
-                      ) : null}
-                      {hostSmsNumber ? (
-                        <a
-                          className="club-invite-sms-btn"
-                          data-testid="club-invite-sms-btn"
-                          href={`sms:${hostSmsNumber}?&body=${encodeURIComponent(hostMessageText)}`}
-                        >
-                          Text {hostShortName} Directly
-                        </a>
-                      ) : null}
-                    </>
-                  );
+                  return hostDmRecipientId ? (
+                    <a
+                      className="club-invite-dm-btn"
+                      data-testid="club-invite-dm-btn"
+                      href={`/hub/messenger?recipientId=${encodeURIComponent(hostDmRecipientId)}&recipientName=${encodeURIComponent(hostDisplayName || hostShortName)}&draft=${encodeURIComponent(hostMessageText)}`}
+                    >
+                      Message {hostShortName} On Smarter.Poker
+                    </a>
+                  ) : null;
                 })()}
               </div>
             </div>
@@ -2888,6 +3049,81 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           }
           step={formStep}
         >
+          {!socialStep && activeSessionAccount && (
+            <div
+              id="signup-active-session-guard"
+              role="region"
+              aria-label="Already Signed In Account Guard"
+              data-testid="signup-active-session-guard"
+              style={{
+                marginBottom: 16,
+                padding: '15px 16px',
+                borderRadius: 12,
+                background: 'linear-gradient(145deg, rgba(14, 116, 144, 0.28) 0%, rgba(15, 23, 42, 0.96) 100%)',
+                border: '1.5px solid #38bdf8',
+                boxShadow: '0 10px 26px rgba(2, 6, 23, 0.45)',
+                display: 'grid',
+                gap: 10,
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#7dd3fc' }}>
+                Already Signed In
+              </div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: '#ffffff', lineHeight: 1.35 }}>
+                {`Signed In As ${activeSessionAccount.displayIdentity}`}
+              </div>
+              {activeSessionAccount.handle && activeSessionAccount.email && (
+                <div style={{ fontSize: 12.5, color: '#bae6fd', fontWeight: 600 }}>
+                  {activeSessionAccount.email}
+                </div>
+              )}
+              <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1', lineHeight: 1.45 }}>
+                {activeSessionAccount.phoneVerified
+                  ? 'Continue With Your Current Account To Keep Your Club Invite, Chips, And Diamonds In One Place.'
+                  : 'Continue With Your Current Account To Verify Your Phone And Claim Your Free Welcome Rewards.'}
+              </p>
+              <button
+                type="button"
+                data-testid="signup-continue-as-existing"
+                disabled={activeSessionBusy}
+                onClick={handleContinueAsActiveSession}
+                style={{
+                  width: '100%',
+                  minHeight: 46,
+                  padding: '11px 16px',
+                  borderRadius: 9,
+                  border: 0,
+                  background: '#38bdf8',
+                  color: '#06121f',
+                  fontWeight: 800,
+                  fontSize: 14.5,
+                  cursor: activeSessionBusy ? 'wait' : 'pointer',
+                }}
+              >
+                {activeSessionBusy ? 'Continuing...' : `Continue As ${activeSessionAccount.displayIdentity}`}
+              </button>
+              <button
+                type="button"
+                data-testid="signup-signout-for-separate-account"
+                disabled={activeSessionBusy}
+                onClick={handleSignOutForSeparateAccount}
+                style={{
+                  width: '100%',
+                  minHeight: 40,
+                  padding: '8px 12px',
+                  borderRadius: 9,
+                  border: '1px solid rgba(148, 163, 184, 0.45)',
+                  background: 'transparent',
+                  color: '#cbd5e1',
+                  fontWeight: 600,
+                  fontSize: 12.5,
+                  cursor: activeSessionBusy ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Sign Out To Create A Separate Account
+              </button>
+            </div>
+          )}
           {homeGameIntent && rawClubReferral && (
             <p className="bridge-feedback">Your {rawClubReferral.clubName || 'Club'} Referral Remains Linked. You Will Return To Home Games.</p>
           )}
@@ -2936,8 +3172,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             let subline = 'Free To Join. Live Venues, Free Training Levels & KINGS CLUB.';
             if (homeGameIntent) {
               badge = 'Club Commander Home Games';
-              headline = homeGameIntent === HOME_GAME_HOST ? 'Host A Home Game' : 'Continue To Home Games';
-              subline = homeGameIntent === HOME_GAME_HOST ? HOME_GAME_PRICE : 'Maps Show A General Area Only. Contact The Host Directly For The Address.';
+              headline = wantsToHost ? 'Host A Home Game' : 'Continue To Home Games';
+              subline = wantsToHost ? HOME_GAME_PRICE : 'Maps Show A General Area Only. Contact The Host Directly For The Address.';
             } else if (key.includes('kings-club')) {
               badge = 'KINGS CLUB Access';
               headline = 'Join KINGS CLUB Free & Unlock 500 Free Diamonds';

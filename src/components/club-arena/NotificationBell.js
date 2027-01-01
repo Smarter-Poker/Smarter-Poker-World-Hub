@@ -26,7 +26,7 @@ import Link from 'next/link';
 const FB = {
   bg: '#242526', card: '#18191A', text: '#E4E6EB', dim: '#B0B3B8',
   border: '#3E4042', primary: '#1877F2', success: '#31A24C', danger: '#FA383E',
-  gold: '#FFD700',
+  gold: '#86daff',
 };
 
 const ICON_MAP = {

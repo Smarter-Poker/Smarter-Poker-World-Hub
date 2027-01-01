@@ -36,7 +36,7 @@ export const PUBLIC_VENUE_COLUMNS = Object.freeze([
   // contact details may be shown (publicVenuePrivacy.mjs); scrape_status and
   // scrape_confidence break ties between duplicate map pins.
   'source', 'data_quality', 'scrape_status', 'scrape_confidence',
-  'last_verified_at', 'last_scraped', 'last_scraped_at', 'location_integrity_revision',
+  'last_verified_at', 'website_health_status', 'last_scraped', 'last_scraped_at', 'location_integrity_revision',
 ]);
 
 export const PUBLIC_VENUE_SELECT = PUBLIC_VENUE_COLUMNS.join(',');
@@ -48,7 +48,7 @@ export const PUBLIC_VENUE_DERIVED_FIELDS = Object.freeze([
   'is_social_page', 'social_page_id', 'social_page_slug',
   'live_summary', 'address_redacted', 'neighborhood',
   'daily_tournaments', 'daily_tournaments_source', 'schedule_unavailable',
-  'schedule_read_error', 'schedule_freshness', 'venue_news', 'game_schedule',
+  'schedule_read_error', 'schedule_freshness', 'usual_tournaments', 'venue_news', 'game_schedule',
   'next_tournament_preview', 'today_event', 'next_event',
   'today_tournaments', 'next_tournaments', 'is_today',
 ]);

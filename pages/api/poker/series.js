@@ -27,7 +27,7 @@ import rgpsEvents from '../../../data/rgps-2026-events.json';
 import venetianEvents from '../../../data/venetian-2026-events.json';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
-import {
+import { plainTournamentName,
   decodeScrapedTournamentText,
   fetchAllRows,
 } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
@@ -216,7 +216,7 @@ const POKER_EVENTS_FULL_SELECT = [
 function decodeSeriesEventPayload(event) {
   if (!event || typeof event !== 'object') return event;
   const eventName = decodeScrapedTournamentText(event.event_name);
-  const tournamentName = decodeScrapedTournamentText(event.tournament_name);
+  const tournamentName = plainTournamentName(event.tournament_name);
   if (!eventName && !tournamentName) return null;
   return {
     ...event,

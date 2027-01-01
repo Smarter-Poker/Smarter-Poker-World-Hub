@@ -471,15 +471,19 @@ jobs:
           }
 
       - name: Verify lock file integrity
-        # Ensures package.json and package-lock.json are in sync.
         # If someone edited package.json without running npm install, this catches it.
+        # It grepped the words of `npm install --dry-run` until 2026-12-31, so an npm
+        # that failed printed "in sync". `npm ci` refuses a lock that does not match.
+        # The committed files are read, because the npm install fallback above
+        # repairs the copies in the work tree.
         run: |
-          # Check that lock file matches package.json specs
-          if npm install --dry-run --package-lock-only 2>&1 | grep -E "^added|^removed|^changed" | grep -v "^0"; then
-            echo "::warning::package-lock.json may be out of sync with package.json. Run 'npm install' locally and commit the updated lock file."
-          else
-            echo "✅ package-lock.json is in sync with package.json"
+          LOCK_DIR="$(mktemp -d)"
+          for f in package.json package-lock.json .npmrc; do git show "HEAD:$f" > "$LOCK_DIR/$f"; done
+          if ! (cd "$LOCK_DIR" && npm ci --dry-run --ignore-scripts --no-audit --no-fund); then
+            echo "::error::package-lock.json does not match package.json. Run 'npm install' locally and commit the lock file."
+            exit 1
           fi
+          echo "package-lock.json is in sync with package.json"
 
 
       # Playwright browsers were downloaded from scratch on every run - no job

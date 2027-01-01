@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { cleanIcsText } from '../../../src/lib/poker-near-me/calendarExport.mjs';
-import { readVenueTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { plainTournamentName, readVenueTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { parseTimeToMinutes } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { fromPokerSeriesRouteId, toPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 import { formatCommanderStartInZone, fetchCommanderTournamentsForPnm } from '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs';
@@ -93,7 +93,7 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
     const startMin = parseTimeToMinutes(t.start_time);
     const titleParts = [
       t.buy_in ? `$${Number(t.buy_in).toLocaleString('en-US')}` : null,
-      t.tournament_name || t.game_type || 'Daily Tournament',
+      plainTournamentName(t.tournament_name) || t.game_type || 'Daily Tournament',
       t.guaranteed ? `($${Number(t.guaranteed).toLocaleString('en-US')} GTD)` : null,
     ].filter(Boolean);
     const summary = `${venue.name || t.venue_name || 'Poker Room'} - ${titleParts.join(' ')}`;

@@ -496,7 +496,7 @@ test('road-trip form controls sit in painted wells and plates without frames on 
   }
 
   assert.match(styles, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
-  assert.match(styles, /input\[type='date'\]::-webkit-calendar-picker-indicator \{[^}]*icon-calendar\.png/s);
+  assert.match(styles, /input\[type='date'\]::-webkit-calendar-picker-indicator \{[^}]*icons-v3\/calendar\.webp/s);
   assert.match(styles, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
   assert.match(styles, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
   assert.match(styles, /font:\s*600 16px\/1\.2 var\(--font-inter\)/, 'fields stay at 16px so iOS never zooms');
@@ -806,7 +806,11 @@ test('city views keep adjacent logo targets apart until street-level uncluster z
     assert.doesNotMatch(map, /disableClusteringAtZoom:\s*\d/);
     assert.match(map, /(?:>=|<) POKER_MAP_DETAIL_ZOOM/);
   }
-  assert.match(await source('src/styles/worlds/poker-near-me-smarterdesign.css'), /__machine:empty\) \.pnm-map-marker-label \{[^}]*display:flex!important/);
+  // A place with no logo is a pin like the others. Its name drawn as a 140px plate
+  // covered the pins around it, and ignored the rule that hides names when zoomed out.
+  const css = await source('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.match(css, /__machine:empty::before \{[^}]*icons-v\d+\/live-games\.webp/);
+  assert.doesNotMatch(css, /machine:empty\)[^{]*marker-label/);
 });
 
 test('a phone popup leaves the full wrapped attribution visible on open and resize', () => {

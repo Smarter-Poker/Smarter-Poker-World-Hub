@@ -1,3 +1,4 @@
+import { roomLogo } from '../../../src/lib/poker-near-me/roomLogo.mjs';
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
 import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
@@ -46,6 +47,7 @@ import {
   addSearchHistory as addSearchHistoryToDb,
   getSearchHistory as getSearchHistoryFromDb,
 } from '../../../src/services/pokerNearMeSearchHistory';
+import { HowDidItGo } from '../../../src/components/poker-near-me/TournamentTogether';
 import PlayerPlanningPanel from '../../../src/components/poker-near-me/PlayerPlanningPanel';
 import { getAuthUser } from '../../../src/lib/authUtils';
 import { eventBus, busEmit, EventType } from '../../../src/engine/EventBus';
@@ -62,9 +64,11 @@ import toast from '../../../src/stores/toastStore';
 import { TUTORIAL_WILL_OPEN_EVENT } from '../../../src/tutorials';
 import DiscoveryStatusRail from '../../../src/components/poker-near-me/DiscoveryStatusRail';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
+import { ChooseAreaPrompt } from '../../../src/components/poker-near-me/DiscoveryNextSteps';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import { FavLiveToast, TabErrorBoundary } from '../../../src/components/poker-near-me/ControllerRecovery';
 import LazyPanel from '../../../src/components/poker-near-me/LazyPanel';
+import SectionRows from '../../../src/components/poker-near-me/SectionRows';
 import { PokerNearMePanelShell } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 import {
   EVENT_SECTIONS,
@@ -431,8 +435,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // for a moment rather than silently ignored.
   const scrollTargetRef = useRef(null);
   const scrollRetryRef = useRef(null);
+  // A section the player asked for from this page opens here in full, above the rows.
+  const [openedSections, setOpenedSections] = useState({});
   const scrollToSurface = useCallback((key, options) => {
     if (typeof window === 'undefined') return;
+    const primary = primarySectionForSlug(key);
+    if (primary) setOpenedSections((prev) => (prev[primary] ? prev : { ...prev, [primary]: true }));
     if (scrollRetryRef.current) window.clearTimeout(scrollRetryRef.current);
     let attempts = 0;
     const attempt = () => {
@@ -557,6 +565,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   });
   const [rawTours, setTours] = useState([]);
   const [rawSeries, setSeries] = useState([]);
+  // An empty list means nothing was found only once the schedule has answered.
+  const [eventLoad, setEventLoad] = useState({ tours: 'loading', series: 'loading' });
   const [dailyTournaments, setDailyTournaments] = useState([]);
   const [dbStats, setDbStats] = useState({
     total: Number(initialDirectory?.total) || initialVenues.length,
@@ -615,80 +625,19 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   // ─── Batch fetch review stats for venue cards (star ratings) ───
   const [pnmReviewStatsMap, setPnmReviewStatsMap] = useState({});
-  const pnmReviewStatsRef = useRef(pnmReviewStatsMap);
-  pnmReviewStatsRef.current = pnmReviewStatsMap;
-  // PERF FIX: this used to request ONE 50-id chunk per effect run and depend on
-  // pnmReviewStatsMap, so each response re-ran the effect for the next chunk —
-  // up to 10 strictly sequential round trips for a 500-venue list, with star
-  // ratings trickling in over several seconds. The server caps a request at 50
-  // ids (reviews.js), so chunking is required, but the chunks are now issued in
-  // parallel with a small concurrency bound and merged in a single setState.
-  // REQUEST FLOOD FIX (2026-11-28): the previous run was cancelled (and its
-  // answers thrown away) whenever `venues` changed identity mid-flight, and
-  // the next run asked for the same ids again - every venue poll and live
-  // merge restarted the whole rating fan-out. Each id is now requested once
-  // per page session (until it fails), and a response is kept even when the
-  // list changed underneath it; only an unmounted page drops it.
-  const requestedReviewIdsRef = useRef(new Set());
-  const reviewStatsMountedRef = useRef(true);
+  // One request answers for every reviewed room (2026-12-31). It used to ask
+  // about all 520 rooms, 50 at a time: 13 requests on every visit, nearly all of
+  // them about rooms nobody has reviewed.
   useEffect(() => {
-    reviewStatsMountedRef.current = true;
-    return () => {
-      reviewStatsMountedRef.current = false;
-    };
+    let mounted = true;
+    fetch('/api/poker/reviews?stats_only=true')
+      .then((r) => r.json())
+      .then((j) => {
+        if (mounted && j?.success && j.stats) setPnmReviewStatsMap((prev) => ({ ...j.stats, ...prev }));
+      })
+      .catch((e) => console.warn('[App] Review scores could not be read:', e?.message || e));
+    return () => { mounted = false; };
   }, []);
-  useEffect(() => {
-    if (venues.length === 0) return;
-    const requested = requestedReviewIdsRef.current;
-    const missing = [];
-    for (const v of venues) {
-      // Social-page discovery entries use synthetic `sp-*` identifiers while
-      // venue_reviews.venue_id is an integer FK. Keep those identities out of
-      // the ratings request rather than asking Postgres to coerce them.
-      const { id } = v;
-      if (!/^\d+$/.test(String(id))) continue;
-      const key = String(id);
-      if (pnmReviewStatsRef.current[key] || requested.has(key) || missing.includes(key)) continue;
-      missing.push(key);
-    }
-    if (missing.length === 0) return;
-    missing.forEach((id) => requested.add(id));
-
-    const CHUNK = 50;
-    const CONCURRENCY = 4;
-    const chunks = [];
-    for (let i = 0; i < missing.length; i += CHUNK) chunks.push(missing.slice(i, i + CHUNK));
-
-    const runChunk = (ids) =>
-      fetch('/api/poker/reviews?stats_only=true&venue_ids=' + ids.join(','))
-        .then((r) => r.json())
-        .then((j) => (j && j.success && j.stats ? j.stats : null))
-        .catch((e) => {
-          console.warn('[App] Handled promise rejection:', e?.message || e);
-          return null;
-        })
-        .then((stats) => {
-          // A failed chunk may be asked for again by a later venue list.
-          if (!stats) ids.forEach((id) => requested.delete(id));
-          return stats;
-        });
-
-    (async () => {
-      const merged = {};
-      for (let i = 0; i < chunks.length; i += CONCURRENCY) {
-        if (!reviewStatsMountedRef.current) return;
-        const batch = await Promise.all(chunks.slice(i, i + CONCURRENCY).map(runChunk));
-        batch.forEach((stats) => {
-          if (stats) Object.assign(merged, stats);
-        });
-      }
-      if (reviewStatsMountedRef.current && Object.keys(merged).length > 0) {
-        setPnmReviewStatsMap((prev) => ({ ...prev, ...merged }));
-      }
-    })();
-    // Deliberately NOT depending on pnmReviewStatsMap - every missing id is
-    // requested in this single pass, so there is no chunk-chaining re-run.
-  }, [venues]);
 
   // ─── Live Cash Game Data Merger ───
   // Fetches /api/poker/live-tables on mount AND every 15 minutes (matching scraper cadence)
@@ -1964,6 +1913,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   }, [liveGps, userLocation, allVenuesForMap, preferences.geofenceAlerts]);
 
   useEffect(() => {
+    // The Search button lives in the shared navigation (PokerNearMeFamilyNav).
+    const openSearch = (event) => { event.preventDefault(); setShowGlobalSearch(true); };
+    window.addEventListener('pnm:open-search', openSearch);
+    return () => window.removeEventListener('pnm:open-search', openSearch);
+  }, []);
+  useEffect(() => {
     if (router.isReady && router.query.q) {
       setShowGlobalSearch(true);
     }
@@ -2887,10 +2842,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
       if (fetchToursSeqRef.current !== currentSeq) return;
 
-      setTours(json.data || []);
+      if (!Array.isArray(json?.data)) throw new Error('Invalid tour schedule');
+      setTours(json.data);
+      setEventLoad((prev) => ({ ...prev, tours: 'ready' }));
     } catch (e) {
       console.warn('Fetch tours error:', e);
       setTours([]);
+      setEventLoad((prev) => ({ ...prev, tours: 'failed' }));
     }
   };
 
@@ -2921,10 +2879,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
       if (fetchSeriesSeqRef.current !== currentSeq) return;
 
-      setSeries(json.data || []);
+      if (!Array.isArray(json?.data)) throw new Error('Invalid series schedule');
+      setSeries(json.data);
+      setEventLoad((prev) => ({ ...prev, series: 'ready' }));
     } catch (e) {
       console.warn('Fetch series error:', e);
       setSeries([]);
+      setEventLoad((prev) => ({ ...prev, series: 'failed' }));
     }
   };
 
@@ -3434,6 +3395,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     return combined;
   }, [venues, allVenuesWithTours, filters.gameType, filters.stakes, discoveryCenter, filters.radius]);
 
+  // Every list below is limited to an area. With none chosen each is empty by
+  // rule, so it asks for one instead of saying nothing was found.
+  const areaPrompt = (what) => (!discoveryCenter && filters.radius !== 'any'
+    ? <ChooseAreaPrompt what={what} manual={manual} onChoose={manual ? open : requestGpsLocation} />
+    : null);
+
   // Shared VenuesTabPanel JSX — single definition for 3 render paths
   const venuesTabJsx = (
     <VenuesTabPanel
@@ -3462,6 +3429,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       iframeModal={iframeModal}
       setIframeModal={setIframeModal}
       checkinCounts={checkinCounts}
+      areaPrompt={areaPrompt('Poker Rooms')}
     />
   );
 
@@ -3567,6 +3535,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       {preferenceError && <p role="alert" className="pnm-section__hint">{preferenceError}</p>}
       <LazyPanel eager={leadingPrimary === 'saved'} minHeight={260}>
         <TabErrorBoundary>
+          <HowDidItGo />
           <PlayerPlanningPanel userId={userId} />
           <FavoritesTabPanel
             allVenuesForMap={allVenuesForMap}
@@ -3669,6 +3638,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                       pendingDay={dbStats.tournamentsPending && dbStats.tournamentsDay !== filters.selectedDay}
                       unavailable={dbStats.tournamentsUnavailable || dbStats.tournamentsDay !== filters.selectedDay}
                       fetchDailyTournaments={fetchDailyTournaments}
+                      areaPrompt={areaPrompt('Daily Tournaments')}
                     />
                   </LazyPanel>
                 )}
@@ -3683,7 +3653,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               <TabErrorBoundary>
                 <LazyPanel eager={leadingEvent === 'tours'}>
                   <ToursTabPanel
+                    areaPrompt={areaPrompt('Poker Tours')}
                     tours={tours}
+                    everywhere={rawTours}
+                    loadState={eventLoad.tours}
                     filters={filters}
                     setFilters={setFilters}
                     displayCount={displayCount}
@@ -3705,7 +3678,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               <TabErrorBoundary>
                 <LazyPanel eager={leadingEvent === 'series'}>
                   <SeriesTabPanel
+                    areaPrompt={areaPrompt('Poker Series')}
                     series={series}
+                    everywhere={rawSeries}
+                    loadState={eventLoad.series}
                     filters={filters}
                     setFilters={setFilters}
                     displayCount={displayCount}
@@ -3791,6 +3767,22 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     </section>
   );
 
+  const nearest = discoveryCenter ? venueCardList[0] : null;
+  const nearestMiles = Number(nearest?.distance_mi ?? nearest?.distance);
+  const tonight = localRows(dailyTournaments, discoveryCenter, filters.radius).length;
+  const savedCount = Array.isArray(favorites) ? favorites.length : Object.values(favorites || {}).filter(Boolean).length;
+  const sectionFacts = {
+    venues: nearest
+      ? `${venueCardList.length} ${venueCardList.length === 1 ? 'Room' : 'Rooms'} Within ${filters.radius} Mi · Nearest Is ${nearest.name}${Number.isFinite(nearestMiles) ? `, ${nearestMiles.toFixed(1)} Mi` : ''}`
+      : 'Casinos, Card Rooms, Clubs And Home Games',
+    events: discoveryCenter && tonight && !dbStats.tournamentsUnavailable
+      ? `${tonight} ${tonight === 1 ? 'Tournament' : 'Tournaments'} Near You ${filters.selectedDay === getCurrentDay() ? 'Today' : `On ${filters.selectedDay}`} · Tours And Series`
+      : 'Daily Tournaments, Tours, Series And The Calendar',
+    live: 'Cash Games And Stakes At Every Room',
+    map: 'Every Room On One Map',
+    saved: savedCount ? `${savedCount} Saved` : 'Save A Room, Tour Or Series To Find It Here',
+    more: 'Road Trips, Game Alerts, Best Time To Go And Trip Cost',
+  };
   const stackedSections = {
     venues: venuesSection,
     events: eventsSection,
@@ -4085,13 +4077,16 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               <div className="pnm-sd-status">
               {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
               {gpsLoading && !gpsError && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
-              {manual && <button type="button" className="pnm-local-summary" onClick={open}>
-                {discoveryCenter ? 'Change Area' : 'Enter ZIP Or Drop A Pin'} · {filters.radius} Mi
+              {manual && !discoveryCenter && <button type="button" className="pnm-local-summary" onClick={open}>
+                Enter ZIP Or Drop A Pin · {filters.radius} Mi
               </button>}
               {discoveryCenter ? (
-                <div className="pnm-local-summary" role="status">
+                <div className="pnm-local-summary pnm-area-row">
+                  <div role="status">
                   <strong>{liveGps ? 'Live GPS · ' : ''}{gpsLocationLabel || selectedCity?.name || 'Current Location'}</strong>
                   <span>{filters.radius} Mi · {loading ? 'Searching' : venueCardList.length + (venueCardList.length === 1 ? ' Area Venue' : ' Area Venues')}</span>
+                </div>
+                  {manual && <button type="button" className="pnm-area-row__change" onClick={open} aria-label="Change Area">Change</button>}
                 </div>
               ) : manual ? null : filters.radius !== 'any' ? (
                 <button type="button" className="pnm-local-summary" onClick={requestGpsLocation}>
@@ -4404,9 +4399,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     </button>
                   )}
 
-                  {orderedPrimarySections(entrySlug).map((tab) => (
+                  {orderedPrimarySections(entrySlug).filter((tab) => tab.key === leadingPrimary || openedSections[tab.key]).map((tab) => (
                     <React.Fragment key={tab.key}>{stackedSections[tab.key]}</React.Fragment>
                   ))}
+                  <SectionRows
+                    sections={orderedPrimarySections(entrySlug).filter((tab) => tab.key !== leadingPrimary && !openedSections[tab.key])}
+                    facts={sectionFacts}
+                  />
                 </div>
                 {/* end pnm-content */}
               </div>
@@ -4433,6 +4432,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               )}
 
               {serverTabContent.kind === 'directory' && initialVenues.length > 0 && (
+                <details className="pnm-about">
+                <summary>Featured Poker Rooms</summary>
                 <section className="pnm-ssr-directory" aria-labelledby="pnm-ssr-directory-title">
                   <div className="pnm-ssr-directory-heading">
                     <div>
@@ -4453,7 +4454,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                              cannot reach. Every img-src violation left on this route
                              came from this one span. */
                           style={getVenueLogoUrl(venue)
-                            ? { backgroundImage: `url(${JSON.stringify(getVenueLogoUrl(venue)).slice(1, -1)})` }
+                            ? { backgroundImage: `url(${JSON.stringify(roomLogo(getVenueLogoUrl(venue), 256)).slice(1, -1)})` }
                             : undefined}
                           aria-hidden="true"
                         />
@@ -4466,6 +4467,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     ))}
                   </div>
                 </section>
+                </details>
               )}
 
             {/* WHAT THIS TAB IS (AEO phase 3, 2026-09-19).
@@ -4486,7 +4488,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             </div>
 
             {HUB_PAGE_SUMMARIES[`pnm-${canonicalSlug}`] && (
-              <HubPageSummary page={`pnm-${canonicalSlug}`} />
+              <details className="pnm-about">
+                <summary>About This Page</summary>
+                <HubPageSummary page={`pnm-${canonicalSlug}`} />
+              </details>
             )}
           </div>
         </PullToRefresh>

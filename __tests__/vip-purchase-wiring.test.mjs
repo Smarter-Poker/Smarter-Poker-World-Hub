@@ -25,6 +25,11 @@ import {
   shouldAutoRetryVipCheckout,
   waitForCheckoutRetry,
 } from '../src/lib/store/vipCheckoutRetry.mjs';
+import {
+  createCodedCheckoutError,
+  extractStoreCheckoutError,
+  resolveCheckoutFailureReason,
+} from '../src/lib/store/vipCheckoutError.mjs';
 
 const ROOT = process.cwd();
 const STORE = readFileSync(join(ROOT, 'pages/hub/diamond-store.js'), 'utf8');
@@ -127,8 +132,8 @@ test('an existing member is told so before being invited to pay again', () => {
   // 2026-12-17); every other member still gets the already-VIP banner.
   assert.match(
     STORE,
-    /\{vipProduct && isVip && !\(vipTier !== 'lifetime' && vipIntro\.display\) && !vipProduct\.gift && \(/,
-    'isVip must gate that banner'
+    /\{vipProduct && isVip && !\(vipTier !== 'lifetime' && vipIntro\.display\) && !vipProduct\.gift && vipNothingToBuy && \(/,
+    'isVip and the server\'s known "nothing to buy" must gate that banner'
   );
   assert.match(
     STORE,
@@ -179,7 +184,7 @@ test('guest checkout preserves each selected plan through canonical sign-in', ()
   }
   assert.equal(new URL(VIP_NAV.vipSignInHref('https://example.com'), 'https://smarter.poker').searchParams.get('redirect'), '/hub/vip-membership?plan=vip-monthly');
   const cardEntry = STORE.slice(STORE.indexOf('const startStripeCheckout = async'), STORE.indexOf('// Merchandise checkout lives'));
-  assert.match(cardEntry, /router\.push\(vipSignInHref\(plan\.id, vipProduct \? vipProductPath\(vipProduct.plan, vipProduct.gift\) : null\)\)/);
+  assert.match(cardEntry, /router\.push\(\s*vipSignInHref\(\s*plan\.id,\s*vipProduct \? vipProductPath\(vipProduct\.plan, vipProduct\.gift\) : null,/);
 });
 
 test('VIP owns its surface and excludes unrelated marketplace navigation', () => {
@@ -202,8 +207,10 @@ test('VIP owns its surface and excludes unrelated marketplace navigation', () =>
 // Exercise the page's real event handler with isolated provider boundaries.
 // The API/Stripe lifecycle has separate executable marketplace tests; these
 // checks protect the UI-to-request-to-navigation connection reshaped here.
-function checkoutHarness({ signedIn = true, responseOkay = true, responseSequence = null, vipProduct = null, entry = null } = {}) {
+function checkoutHarness({ signedIn = true, responseOkay = true, responseSequence = null, replaceRequestId = null, vipProduct = null, entry = null } = {}) {
   const requests = [], destinations = [], messages = [], events = [];
+  let lookupCalls = 0;
+  let currentRequestId = 'fixed-protected-request';
   const accountId = 'vip-checkout-fixture';
   const processingRef = { current: false };
   let callIndex = 0;
@@ -214,13 +221,19 @@ function checkoutHarness({ signedIn = true, responseOkay = true, responseSequenc
     VIP_CHECKOUT_AUTO_RETRY_DELAY_MS: 1,
     shouldAutoRetryVipCheckout,
     waitForCheckoutRetry,
+    findVipCheckout: () => { lookupCalls += 1; },
     getAuthUser: () => signedIn ? { id: accountId } : null,
     committedStoreAccountId: accountId,
     activeStoreAccountRef: { current: accountId },
     showStoreToast: (...args) => messages.push(args),
     router: { query: { next: '/hub/club-arena/clubs/demo/lobby' }, push: (href) => destinations.push(href) },
     rememberVipOrigin: (owner, session, next, user) => events.push(['origin', owner, session, next, user.id]),
+    readVipNavigationEntry: VIP_NAV.readVipNavigationEntry,
     vipSignInHref: VIP_NAV.vipSignInHref,
+    createCodedCheckoutError,
+    extractStoreCheckoutError,
+    resolveCheckoutFailureReason,
+    setVipEmailVerifyRequired: () => {},
     vipProduct,
     vipProductPath: plan => `/hub/vip-membership/${plan}`,
     lifetimeCheckoutOfferConfirmation: () => ({ kind: 'lifetime-review' }),
@@ -229,7 +242,7 @@ function checkoutHarness({ signedIn = true, responseOkay = true, responseSequenc
     vipCardAbortRef: { current: null },
     setStoreProcessing: (value) => { processingRef.current = value; },
     getVerifiedCheckoutAuthorization: async () => ({ accessToken: 'isolated-test-token' }),
-    getOrCreateCommerceRequestId: () => 'fixed-protected-request',
+    getOrCreateCommerceRequestId: () => currentRequestId,
     captureStoreEvent: (name, properties) => events.push([name, properties]),
     // The Sign Up For VIP surface this tab came from (2026-12-17).
     storedVipSignupEntry: () => entry,
@@ -247,13 +260,18 @@ function checkoutHarness({ signedIn = true, responseOkay = true, responseSequenc
     },
     normalizeVerifiedCheckoutSession: () => ({ sessionId: 'cs_test_session', url: 'https://checkout.stripe.com/c/pay/isolated-fixture' }),
     leaveForCheckout: (href) => { destinations.push(href); return true; },
-    checkoutRequestReplacementRequired: () => false,
-    replaceCommerceRequestId: () => { throw new Error('Must Preserve Protected Request'); },
+    checkoutRequestReplacementRequired: (err) => err?.code === 'CHECKOUT_EXPIRED',
+    replaceCommerceRequestId: replaceRequestId
+      ? (opts) => {
+          currentRequestId = replaceRequestId(opts);
+          return currentRequestId;
+        }
+      : () => { throw new Error('Must Preserve Protected Request'); },
     console: { warn: () => {} },
   };
   const source = STORE.slice(STORE.indexOf('const startStripeCheckout = async'), STORE.indexOf('// Merchandise checkout lives'));
   const handler = new Function(...Object.keys(dependencies), `${source}; return startStripeCheckout;`)(...Object.values(dependencies));
-  return { handler, requests, destinations, messages, processingRef, events };
+  return { handler, requests, destinations, messages, processingRef, events, getLookupCalls: () => lookupCalls };
 }
 
 test('the Sign Up For VIP surface a checkout came from rides on its started event (2026-12-17)', async () => {
@@ -290,7 +308,9 @@ test('guest and failed checkouts never navigate to a payment session', async () 
   const guest = checkoutHarness({ signedIn: false });
   await guest.handler({ id: 'vip-yearly' });
   assert.equal(guest.requests.length, 0);
-  assert.deepEqual(guest.destinations, [VIP_NAV.vipSignInHref('vip-yearly')]);
+  assert.deepEqual(guest.destinations, [
+    VIP_NAV.vipSignInHref('vip-yearly', null, { next: '/hub/club-arena/clubs/demo/lobby' }),
+  ]);
   const failed = checkoutHarness({ responseOkay: false });
   await failed.handler({ id: 'vip-monthly' });
   assert.deepEqual(failed.destinations, []);
@@ -313,13 +333,47 @@ test('transient retryable 503 auto-retries once with the same checkout request i
   assert.equal(recovered.messages.length, 0);
 });
 
+test('409 CHECKOUT_EXPIRED rotates request id and retries once seamlessly without an error toast', async () => {
+  const rotated = checkoutHarness({
+    replaceRequestId: ({ expectedRequestId }) => {
+      assert.equal(expectedRequestId, 'fixed-protected-request');
+      return 'rotated-fresh-request';
+    },
+    responseSequence: [
+      { ok: false, status: 409, body: { success: false, error: { code: 'CHECKOUT_EXPIRED', message: 'Expired.' } } },
+      { ok: true, status: 200, body: { success: true } },
+    ],
+  });
+  await rotated.handler({ id: 'vip-monthly', oneTime: false, interval: 'month' });
+  assert.equal(rotated.requests.length, 2, 'must retry once with rotated request id');
+  assert.equal(rotated.requests[0].headers['X-Checkout-Request-ID'], 'fixed-protected-request');
+  assert.equal(rotated.requests[1].headers['X-Checkout-Request-ID'], 'rotated-fresh-request');
+  assert.equal(rotated.destinations.length, 1);
+  assert.equal(rotated.messages.length, 0);
+});
+
+test('409 SUBSCRIPTION_CHECKOUT_EXISTS triggers findVipCheckout after releasing processingRef so Resume Checkout loads', async () => {
+  const conflict = checkoutHarness({
+    responseSequence: [
+      { ok: false, status: 409, body: { success: false, error: { code: 'SUBSCRIPTION_CHECKOUT_EXISTS', message: 'A VIP subscription checkout is already open for this account.' } } },
+    ],
+  });
+  await conflict.handler({ id: 'vip-monthly', oneTime: false, interval: 'month' });
+  assert.equal(conflict.processingRef.current, false);
+  assert.equal(conflict.getLookupCalls(), 1, 'must invoke findVipCheckout to surface Resume Checkout');
+});
+
 
 test('individual membership guest checkout returns to its exact canonical term', async () => {
   for (const plan of ['monthly', 'yearly', 'lifetime']) {
     const h = checkoutHarness({ signedIn: false, vipProduct: { plan, gift: false } });
     await h.handler({ id: `vip-${plan}`, oneTime: plan === 'lifetime' });
     assert.equal(h.requests.length, 0);
-    assert.deepEqual(h.destinations, [`/auth/login?redirect=${encodeURIComponent(`/hub/vip-membership/${plan}`)}`]);
+    assert.deepEqual(h.destinations, [
+      VIP_NAV.vipSignInHref(`vip-${plan}`, `/hub/vip-membership/${plan}`, {
+        next: '/hub/club-arena/clubs/demo/lobby',
+      }),
+    ]);
   }
 });
 

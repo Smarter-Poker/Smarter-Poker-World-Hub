@@ -15,7 +15,7 @@ const SpectatorView = dynamic(() => import('./SpectatorView'), { ssr: false });
 const T = {
     bg: '#0a0a0a', card: '#18191a', border: '#3E4042',
     text: '#E4E6EB', textSec: '#B0B3B8', textDim: '#65676B',
-    green: '#2ECC71', red: '#E74C3C', gold: '#FFD700',
+    green: '#2ECC71', red: '#E74C3C', gold: '#86daff',
     accent: '#4facfe',
 };
 

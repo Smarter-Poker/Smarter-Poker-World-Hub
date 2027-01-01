@@ -57,7 +57,8 @@ test('it is asked for only when nothing is going on, and never costs the rest of
 });
 
 test('verifying a phone for chips lands on the offered game, never straight in the lobby', () => {
-  assert.equal(chipsLanding(CHIPS_LOBBY_PATH), TAKE_A_SEAT_PATH);
+  assert.equal(chipsLanding('/hub/club-arena/?welcome=chips'), TAKE_A_SEAT_PATH);
+  assert.equal(chipsLanding(CHIPS_LOBBY_PATH), CHIPS_LOBBY_PATH);
   assert.equal(chipsLanding('/hub/club-arena/tournaments/x'), '/hub/club-arena/tournaments/x');
   const page = readFileSync('pages/hub/verify-phone.js', 'utf8');
   assert.doesNotMatch(page, /location\.(?:replace|assign)\([^\n]*'\/hub\/club-arena\/\?welcome=chips'/);

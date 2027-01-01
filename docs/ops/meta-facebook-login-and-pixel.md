@@ -24,8 +24,9 @@ All active Smarter.Poker Meta assets live under the single **Verified** Business
    Use `FACEBOOK_OAUTH_SCOPES` (`'public_profile'`) from `src/lib/auth/inAppBrowser.mjs`. GoTrue appends `email` automatically, producing exact `scope=email public_profile`.
 3. **Never send Meta In-App Browser users into Google OAuth.**
    `detectInAppBrowser()` promotes **Continue With Facebook** above Google inside Facebook/Messenger/Instagram WebViews and guards Google clicks against Google's `403 disallowed_useragent` block.
-4. **Mirror expiring Meta avatars into `avatars/${userId}/oauth-facebook.<ext>`.**
+4. **Mirror expiring Meta avatars into `avatars/${userId}/oauth-facebook.jpg`.**
    `src/lib/auth/mirrorOAuthAvatar.mjs` copies expiring `platform-lookaside.fbsbx.com` URLs into permanent Supabase Storage under the exact folder prefix cleaned up by `pages/api/auth/delete-account.js`.
+   The bytes are decoded and stored as JPEG, whatever type Meta names (it sends `image/avif`). A 404 or an expired link means the player has no photo: they get their own table portrait.
    The session still carries Meta's URL and avatar fallbacks draw it, so the CSP `img-src` in `next.config.js` must keep `https://platform-lookaside.fbsbx.com` and its redirect target `https://*.fbcdn.net`.
 5. **Fail closed on Meta compliance webhooks.**
    `POST /api/auth/facebook-data-deletion` and `POST /api/auth/facebook-deauthorize` verify `signed_request` via constant-time HMAC-SHA256 (`src/lib/meta/signedRequest.mjs`) using `FACEBOOK_APP_SECRET`.

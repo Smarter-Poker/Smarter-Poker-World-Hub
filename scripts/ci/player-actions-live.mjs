@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { removePlayerPhotos } from '../../src/lib/poker-near-me/venuePhotos.mjs';
 import { declineFriendship } from '../../src/lib/friends/declineFriendship.mjs';
 import { AUTH_ORIGIN, mintVipMenuQaSession } from './vip-menu-qa-identity.mjs';
 import { mintHomeGamesQaSession } from './home-games-qa-identity.mjs';
@@ -41,7 +42,75 @@ export async function clearBetween(admin, a, b) {
   ok(await admin.from('user_reports').delete().eq('reporter_id', a).eq('reported_user_id', b), 'user_reports');
 }
 
+// One grey dot, a whole PNG.
+const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const PHOTO_ROOM = 2893;
+
 /** `first` and `second` are { id, token, db }: db is a client that holds only that player's session. */
+/**
+ * THE MONEY DOCUMENTS, READ ONLY (owner, 2026-12-31). Nothing here marks, sends or
+ * changes an invoice. `admin` asks the database the same question the page asks, for
+ * the real people on the newest documents; an outsider and a signed-out caller ask the
+ * published address. No name or amount is printed.
+ */
+export function invoiceChecks({ admin, outsider, fetchImpl = fetch }) {
+  const may = async (user, invoice) => ok(await admin.rpc('fn_accounting_issuer_authority', { p_user: user, p_invoice: invoice }), 'who may mark it paid');
+  const unions = async () => ok(await admin.from('unions').select('id, owner_id, union_clubs(club_id, clubs(owner_id))').not('owner_id', 'is', null), 'unions').filter((u) => u.union_clubs?.length);
+  return [
+    ['Only The Account That Issued An Invoice Can Mark It Paid', async () => {
+      let checked = 0;
+      for (const union of await unions()) {
+        const book = ok(await admin.rpc('fn_invoice_week_book', { p_user: union.owner_id, p_scope: union.id }), 'the week');
+        for (const invoice of book.invoices) {
+          assert.equal(await may(union.owner_id, invoice.invoice_id), true, 'the union cannot mark an invoice it issued');
+          const club = union.union_clubs.find((c) => c.club_id === invoice.club_id)?.clubs?.owner_id;
+          if (!club || ok(await admin.rpc('fn_is_union_overseer', { p_union_id: union.id, p_user_id: club }), 'union staff')) continue;
+          assert.equal(await may(club, invoice.invoice_id), false, 'a club can mark the union\'s invoice paid');
+          checked++;
+        }
+      }
+      const bills = ok(await admin.from('settlement_invoices').select('id, club_id, source_credit_invoice_id').not('source_credit_invoice_id', 'is', null).order('created_at', { ascending: false }).limit(5), 'agent bills');
+      for (const bill of bills) {
+        const [credit] = ok(await admin.from('credit_invoices').select('agent_id').eq('id', bill.source_credit_invoice_id), 'the bill');
+        const [agent] = credit ? ok(await admin.from('agents').select('user_id').eq('id', credit.agent_id), 'the agent') : [];
+        if (!agent?.user_id) continue;
+        assert.equal(await may(agent.user_id, bill.id), false, 'an agent can mark their own bill paid');
+        checked++;
+      }
+      assert.ok(checked > 0, 'no invoice was there to check');
+    }],
+    ['Every Club And Agent Has Its Full Numbers For The Week', async () => {
+      const all = await unions();
+      assert.ok(all.length, 'no union to read');
+      for (const union of all) {
+        const book = ok(await admin.rpc('fn_invoice_week_book', { p_user: union.owner_id, p_scope: union.id }), 'the week');
+        const missing = [...book.invoices.filter((i) => [i.rake, i.win_loss, i.rakeback, i.owed].some((n) => !Number.isFinite(Number(n ?? NaN)))),
+          ...book.statements.filter((s) => [s.rake, s.win_loss, s.rakeback_earned, s.net_kept].some((n) => !Number.isFinite(Number(n ?? NaN))))];
+        assert.equal(missing.length, 0, `${missing.length} documents are missing a number`);
+        assert.ok(book.invoices.length >= 1 && book.statements.length >= 1, 'a week with no invoice or no statement');
+      }
+    }],
+    ['Nobody Outside A Union Can Open Its Money, On The Published Site', async () => {
+      const [union] = await unions();
+      // Anybody may ask for their own history and gets their own rows, so ask for another's.
+      const agentId = union.owner_id;
+      for (const body of [{ action: 'week_book', scopeId: union.id }, { action: 'running_week', scopeId: union.id }, { action: 'history', scopeId: union.id },
+        { action: 'history', scopeId: union.id, agentId }, { action: 'outstanding', clubId: union.union_clubs[0].club_id }, { action: 'balance_board', unionId: union.id }]) {
+        for (const [who, token, want] of [['an outsider', outsider.token, 403], ['a signed-out caller', null, 401]]) {
+          const answer = await fetchImpl(`${SITE}/api/messenger/receivables`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+          // The outstanding list answers everybody with what is theirs, so an outsider's is empty.
+          if (body.action === 'outstanding' && token && answer.status === 200) {
+            const { owed_to_club: owed, club_owes: owes, recently_paid: paid } = await answer.json();
+            assert.deepEqual([owed, owes, paid], [[], [], []], 'an outsider was shown a club\'s invoices');
+            continue;
+          }
+          assert.equal(answer.status, want, `${who} asking ${body.action} got HTTP ${answer.status}`);
+        }
+      }
+    }],
+  ];
+}
+
 export function playerActions({ first, second, fetchImpl = fetch }) {
   const refused = async (query) => { const { error } = await query; return Boolean(error); };
   return [
@@ -91,6 +160,51 @@ export function playerActions({ first, second, fetchImpl = fetch }) {
       ok(await first.db.from('blocked_users').delete().eq('blocker_id', first.id).eq('blocked_id', second.id), 'unblock');
       ok(await second.db.from('social_follows').insert({ follower_id: second.id, following_id: first.id }), 'follow after unblock');
     }],
+    // The published route reaches the database's own club claim as the player. Neither test
+    // player is in a club, so the answer is that refusal, and nothing is written or paid.
+    ['World Hub Reaches The Club Check-In Claim', async () => {
+      const answer = await fetchImpl(`${SITE}/api/rewards/daily-login`, {
+        method: 'POST', headers: { Authorization: `Bearer ${second.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'claim', lane: 'arena', item: 'arena-cobalt', date: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date()) }),
+      });
+      const { error } = await answer.json();
+      assert.deepEqual([answer.status, error], [409, 'club_membership_required'], `the claim answered HTTP ${answer.status} ${error}`);
+    }],
+    // Poker Near Me: ask to be reminded about a real tournament two days out, read it back, cancel it.
+    ['Set A Tournament Reminder And Cancel It', async () => {
+      const ask = async (path, options = {}) => {
+        const answer = await fetchImpl(`${SITE}${path}`, { ...options, headers: { Authorization: `Bearer ${first.token}`, 'Content-Type': 'application/json' } });
+        const body = await answer.json().catch(() => ({}));
+        assert.equal(answer.status, 200, `${options.method || 'GET'} answered HTTP ${answer.status} ${body.error || ''}`);
+        return body;
+      };
+      const later = new Date(Date.now() + 2 * 86400000);
+      const date = later.toISOString().slice(0, 10);
+      const day = later.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+      const { tournaments = [] } = await ask(`/api/poker/daily-tournaments?day=${day}&compact=1`);
+      const event = tournaments.find((row) => row.event_date === date && /^[0-9a-f-]{36}$/i.test(row.id) && /^\d{1,2}:\d\d ?[AP]M$/i.test(row.start_time || ''));
+      assert.ok(event, `no dated tournament is listed for ${date}`);
+      const api = '/api/poker/tournament-alerts?reminder';
+      try {
+        const set = await ask(api, { method: 'POST', body: JSON.stringify({ reminder: event.id }) });
+        assert.ok(set.reminding === true && Date.parse(set.sends_at) > Date.now(), 'the reminder has no time to be sent');
+        assert.ok((await ask(api)).reminders.includes(event.id), 'the reminder was not kept');
+      } finally { await ask(`${api}=${event.id}`, { method: 'DELETE' }); }
+      assert.ok(!(await ask(api)).reminders.includes(event.id), 'the reminder is still there');
+    }],
+    // A photo of a room is kept, waits for the owner, and is shown to nobody. The
+    // run removes it afterwards with its file (removePlayerPhotos).
+    ['Add A Room Photo That Nobody Sees Yet', async () => {
+      const api = `${SITE}/api/poker/venue-photos`;
+      const form = new FormData();
+      form.append('venue_id', String(PHOTO_ROOM)); form.append('photo', new Blob([DOT], { type: 'image/png' }), 'room.png');
+      const sent = await fetchImpl(api, { method: 'POST', headers: { Authorization: `Bearer ${first.token}` }, body: form });
+      const saved = await sent.json().catch(() => ({}));
+      assert.equal(sent.status, 201, `the photo answered HTTP ${sent.status} ${saved.error || ''}`);
+      const seen = await (await fetchImpl(`${api}?venue_id=${PHOTO_ROOM}&check=${saved.id}`)).json();
+      assert.equal(seen.success, true, 'the room photos could not be read');
+      assert.ok(saved.id && !seen.photos.some((photo) => photo.id === saved.id), 'a photo nobody approved is shown');
+    }],
   ];
 }
 
@@ -125,9 +239,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const first = await player((client) => mintVipMenuQaSession({ admin, anon: client }));
   const second = await player((client) => mintHomeGamesQaSession({ admin, anon: client, role: 'player' }));
   await clearBetween(admin, first.id, second.id);
+  await removePlayerPhotos(admin, first.id);
   let report;
-  try { report = await runSteps(playerActions({ first, second })); } finally {
+  try { report = await runSteps([...playerActions({ first, second }), ...invoiceChecks({ admin, outsider: first })]); } finally {
     await clearBetween(admin, first.id, second.id);
+    await removePlayerPhotos(admin, first.id);
     for (const { db } of [first, second]) await db.auth.signOut({ scope: 'local' }).catch(() => {});
   }
   fs.mkdirSync(path.dirname(out), { recursive: true });

@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../../src/components/commander/CommanderDemoCallout';
 import CommanderRoiCalculator from '../../../src/components/commander/CommanderRoiCalculator';
 import ClubCommanderSeoFooterKit from '../../../src/components/commander/ClubCommanderSeoFooterKit';
 import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
@@ -89,7 +90,7 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
   const cityFaqs = [
     {
       q: `How Much Does Club Commander Cost For Poker Rooms In ${market.city}, ${market.stateCode}?`,
-      a: `Club Commander Plans Start At $49 A Month After A $1 First Month With Zero Proprietary Server Purchases Or Per-Table Hardware Fees.`,
+      a: `Club Commander Is Free For Home Games. Plans For Rooms Start At $199 A Month After A $1 First Month With Zero Proprietary Server Purchases Or Per-Table Hardware Fees.`,
     },
     {
       q: `Does Club Commander Require Proprietary Casino Servers In ${market.city}?`,
@@ -111,7 +112,7 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
       url: pageUrl,
       description: market.description,
       featureList: market.highlights,
-      offers: { '@type': 'Offer', price: '49', priceCurrency: 'USD' },
+      offers: { '@type': 'Offer', price: '199', priceCurrency: 'USD' },
     },
     {
       '@context': 'https://schema.org',
@@ -154,6 +155,8 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
           {' / '}
           <span>{market.city}</span>
         </nav>
+
+        <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
@@ -281,7 +284,7 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
         <ClubCommanderSeoFooterKit
           canonicalPath={`/club-commander/cities/${market.slug}`}
           title={`Club Commander Poker Room Software In ${market.city}, ${market.stateCode}`}
-          summary={`Cloud-Based Poker Room Management Software For ${market.city}, ${market.stateCode} Cardrooms: Live Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, And High-Hand Jackpots Starting At $49 A Month After A $1 First Month.`}
+          summary={`Cloud-Based Poker Room Management Software For ${market.city}, ${market.stateCode} Cardrooms: Live Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, And High-Hand Jackpots Starting At $199 A Month After A $1 First Month, And Free For Home Games.`}
           slug={`city-${market.slug}`}
           quickAnswerLabel={`Quick Answer: Poker Room Software In ${market.city}, ${market.stateCode} (2027)`}
         />

@@ -534,7 +534,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer, 
     const { cardIds: recentCardIds, heading: suggestedHeading, recentIds, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
     const gamesFor = section || !isOn('live-games') ? null : avatarUser?.id;
     // The editor needs the player's clubs in every view, even where the strip is not shown.
-    const liveGames = useHubGames(gamesFor ?? (editingShortcuts && isOn('live-games') ? avatarUser?.id : null), shortcuts);
+    const liveGames = useHubGames(gamesFor ?? (editingShortcuts && isOn('live-games') ? avatarUser?.id : null), { ...shortcuts, review: Boolean(gamesFor) && shortcuts.right === 'auto' });
     const liveClubs = new Map<string, any>((liveGames?.clubs ?? []).map((club: any) => ['club:' + club.id, club]));
     const placeOf = (id: string): any => {
         const place = describePlace(id, shortcuts.places);
@@ -817,7 +817,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer, 
             </HubErrorBoundary>
 
 
-            <div className={styles.shell} data-hub-world-shell data-upcoming={!!(nextNight || games)} style={{
+            <div className={styles.shell} data-hub-world-shell data-upcoming={!!(nextNight || games)} data-explaining={explaining || undefined} style={{
                 '--hub-guest-banner-height': `${guestBannerHeight}px`,
                 position: 'fixed',
                 top: 0,

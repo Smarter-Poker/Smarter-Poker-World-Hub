@@ -1,0 +1,58 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Brainerd Lakes Area Poker League | Brainerd\, Baxter\, Nisswa Minnesota - ECPv6.18.7.1//NONSGML v1.0//EN
+X-WR-CALNAME:Brainerd Lakes Area Poker League | Brainerd\, Baxter\, Nisswa Minnesota
+BEGIN:VTIMEZONE
+TZID:Fixture
+BEGIN:STANDARD
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0600
+DTSTART:20261101T070000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270104T180000
+DTEND;TZID=America/Chicago:20270104T220000
+UID:b1
+SUMMARY:Free Texas Hold’em Poker Tournament at Taconite Canteen
+DESCRIPTION:Free Texas Hold'em poker for everyone who likes cards.\nNo fee\, the league runs on donations.
+LOCATION:Taconite Canteen and Event Center\, 240 Curtis Ave\, Ironton\, MN\, 56455\, United States
+ORGANIZER;CN="League Host":MAILTO:host@example.com
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270111T180000
+DTEND;TZID=America/Chicago:20270111T220000
+UID:b2
+SUMMARY:Annual “Zero Ducks Given” Free Texas Hold’em Poker Tournament at Yesterday’s Gone Bar
+DESCRIPTION:Free Texas Hold'em poker for everyone who likes cards.\nNo fee\, the league runs on donations.
+LOCATION:Yesterday’s Gone Bar & Grill\, 219 S. 9th St\, Brainerd\, MN\, 56401\, United States
+ORGANIZER;CN="League Host":MAILTO:host@example.com
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20270123
+DTEND;VALUE=DATE:20270124
+UID:b4
+SUMMARY:First Annual “Rounder Cup Grand Tournament”!
+DESCRIPTION:Qualify by points.
+LOCATION:The Shed\, 12803 Alfalfa Lane\, Pillager\, MN\, 56473\, United States
+ORGANIZER;CN="League Host":MAILTO:host@example.com
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270215T180000
+DTEND;TZID=America/Chicago:20270215T220000
+UID:b5
+SUMMARY:Free Texas Hold’em Poker Tournament at The Woods at B*Merri!
+DESCRIPTION:Free Texas Hold'em poker for everyone who likes cards.\nNo fee\, the league runs on donations.
+LOCATION:The Woods at B*Merri\, 19624 Co Rd 3\, Brainerd\, MN\, 56401\, United States
+ORGANIZER;CN="League Host":MAILTO:host@example.com
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270315T180000
+DTEND;TZID=America/Chicago:20270315T220000
+UID:b7
+SUMMARY:Free Texas Hold’em Poker Tournament at The Woods at B*Merri!
+DESCRIPTION:Free Texas Hold'em poker for everyone who likes cards.\nNo fee\, the league runs on donations.
+LOCATION:The Woods at B*Merri\, 19624 Co Rd 3\, Brainerd\, MN\, 56401\, United States
+ORGANIZER;CN="League Host":MAILTO:host@example.com
+END:VEVENT
+END:VCALENDAR

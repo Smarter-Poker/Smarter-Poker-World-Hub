@@ -103,6 +103,10 @@ export default async function handler(req, res) {
                 Authorization: `Bearer ${SUPABASE_ANON}`,
                 'Content-Type': 'application/json',
             },
+            signal:
+                typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+                    ? AbortSignal.timeout(10_000)
+                    : undefined,
             body: JSON.stringify({
                 email: safeEmail,
                 password,
@@ -115,7 +119,26 @@ export default async function handler(req, res) {
             }),
         });
 
-        const body = await supabaseResp.json().catch(() => ({}));
+        const rawText = await supabaseResp.text();
+        let body = null;
+        let parsedJson = false;
+        if (rawText.trim().length > 0) {
+            try {
+                body = JSON.parse(rawText);
+                parsedJson = Boolean(body && typeof body === 'object');
+            } catch {
+                parsedJson = false;
+            }
+        }
+
+        // Upstream HTML / non-JSON gateway pages (even HTTP 200 interstitials or 403/429 WAF blocks)
+        // never reached GoTrue and must never return a false 200 "Account created" or 400 bad request.
+        if (!parsedJson) {
+            console.warn('[quick-signup] non-JSON auth upstream response:', supabaseResp.status);
+            return res.status(503).json({
+                error: 'Sign-up service temporarily unavailable - please try again in a moment',
+            });
+        }
 
         if (!supabaseResp.ok) {
             // Account-enumeration defense — return generic message regardless
@@ -130,8 +153,15 @@ export default async function handler(req, res) {
             }
             // Other errors — surface generically
             console.warn('[quick-signup] Supabase rejected:', supabaseResp.status, body);
-            return res.status(supabaseResp.status >= 500 ? 502 : 400).json({
+            return res.status(supabaseResp.status >= 500 || supabaseResp.status === 429 ? 503 : 400).json({
                 error: body?.msg || body?.error_description || 'Signup failed',
+            });
+        }
+
+        if (!body?.id && !body?.user?.id) {
+            console.warn('[quick-signup] 2xx response missing created user record');
+            return res.status(503).json({
+                error: 'Sign-up service temporarily unavailable - please try again in a moment',
             });
         }
 

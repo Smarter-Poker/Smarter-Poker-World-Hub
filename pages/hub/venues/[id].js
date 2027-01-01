@@ -5,6 +5,7 @@
  * Fetches venue data from /api/poker/venues?id=X
  */
 
+import { roomLogo } from '../../../src/lib/poker-near-me/roomLogo.mjs';
 import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
@@ -17,7 +18,8 @@ import {
   deriveEventEndDate,
   deriveOfferValidFrom,
 } from '../../../src/lib/seo/eventSchemaHelpers.mjs';
-import { publicVenueShareUrl, redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
+import { isHomeGroupVenue } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { isUnverifiedSelfRegistration, publicVenueShareUrl, redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import { toLeafletLatLng } from '../../../src/lib/poker-near-me/mapPoint.mjs';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -28,6 +30,7 @@ import useHasMounted from '../../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
+import { TournamentReminderButton } from '../../../src/components/poker-near-me/TournamentValueBadges';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-utils';
@@ -45,7 +48,7 @@ import {
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { claimReward } from '../../../src/lib/claimReward';
 import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
-import { captureInboundPnmReferral } from '../../../src/lib/poker-near-me/attribution';
+import { captureInboundPnmReferral, countVenueView } from '../../../src/lib/poker-near-me/attribution';
 import VenueContributions, { VenueScheduleEditor } from '../../../src/components/poker-near-me/VenueContributions';
 import { supabase } from '../../../src/lib/supabase';
 import PinToHubButton from '../../../src/components/hub/PinToHubButton';
@@ -82,13 +85,15 @@ import { isPublishableStreetAddress } from '../../../src/lib/poker-near-me/struc
 import { withVenueRoomAndEventFacts } from '../../../src/lib/poker-near-me/venuePageSchema.mjs';
 import { venueTitle } from '../../../src/lib/seo/venueTitle';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
-import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { scheduleSource } from '../../../src/lib/poker-near-me/scheduleSources.mjs';
-import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
+import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy, roomProof } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure, computeRoomPlaybook } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
-import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
+import { getClockedOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
+import { feedOnlyRows, roomScheduleGroups } from '../../../src/lib/poker-near-me/roomSchedule.mjs';
+import { tournamentPagePath } from '../../../src/lib/poker-near-me/tournamentPage.mjs';
 import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { operatorCalendar } from '../../../src/lib/poker-near-me/operatorCalendar.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
@@ -144,10 +149,6 @@ const VenueOwnerClaimCard = dynamic(
   { ssr: false }
 );
 
-const UnclaimedVenueB2BClaimCard = dynamic(
-  () => import('../../../src/components/growth/UnclaimedVenueB2BClaimCard'),
-  { ssr: false }
-);
 
 const PrintScheduleButton = dynamic(
   () => import('../../../src/components/poker-near-me/PrintScheduleButton'),
@@ -174,6 +175,7 @@ const PeakHoursHeatmap = dynamic(
   { ssr: false }
 );
 
+const VenuePhotos = dynamic(() => import('../../../src/components/poker-near-me/VenuePhotos'), { ssr: false });
 const VenueReviews = dynamic(
   () => import('../../../src/components/poker/VenueReviews'),
   { ssr: false }
@@ -181,6 +183,8 @@ const VenueReviews = dynamic(
 
 // Report A Problem and Player Notes load on demand: the sheet only when a
 // player opens it, the notes after hydration. Neither is in the first load.
+const WasThisRight = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight'), { ssr: false });
+const RoomConfirmed = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight').then((m) => m.RoomConfirmed), { ssr: false });
 const VenueReportProblem = dynamic(
   () => import('../../../src/components/poker-near-me/VenueReportProblem'),
   { ssr: false }
@@ -669,6 +673,9 @@ const PUBLIC_VENUE_FIELDS = [
   'games_offered', 'stakes_cash', 'poker_tables',
   'follower_count', 'social_links', 'timezone',
   'last_scraped', 'last_scraped_at',
+  // What "Open For Poker" is decided from (roomProof). Left out, a checked room
+  // was drawn as not confirmed until the browser had asked again.
+  'last_verified_at', 'website_health_status',
 ];
 
 function pickPublicVenueFields(row) {
@@ -679,6 +686,9 @@ function pickPublicVenueFields(row) {
   // source/data_quality decide whether an unverified self-registration's
   // street address and phone may be shown (publicVenuePrivacy.mjs).
   const redacted = redactPublicVenue({ ...out, source: row.source, data_quality: row.data_quality });
+  // Kept as its own flag: once source is gone nothing downstream can tell, and
+  // the page of an unverified self-registration was indexed until 2026-12-30.
+  if (isUnverifiedSelfRegistration(row)) redacted.is_unlisted = true;
   delete redacted.source;
   delete redacted.data_quality;
   return redacted;
@@ -719,7 +729,9 @@ export async function getServerSideProps({ params, query, req, res }) {
           },
         };
       }
-      if (data && data.is_suppressed) {
+      if (isHomeGroupVenue(data)) {
+        confirmedGone = true;
+      } else if (data && data.is_suppressed) {
         confirmedGone = true;
       } else if (data) {
         // select('*') mirrors the API's own query — an explicit column list
@@ -743,6 +755,8 @@ export async function getServerSideProps({ params, query, req, res }) {
         // column the collector stopped writing (venueScheduleFreshness.mjs).
         // Same derivation as /api/poker/venues so hydration does not change it.
         overrides.schedule_freshness = describeVenueScheduleFreshness(data, qualifiedRows);
+        overrides.usual_tournaments = overrides.schedule_read_error ? []
+          : await readUsualWeeklyTournaments(supabaseServer, data, qualifiedRows.length).catch(() => []);
         // Read authentic non-flagged venue_reviews aggregates for SSR JSON-LD.
         // Fails closed (null / 0) on any error so ratings are never fabricated.
         try {
@@ -888,7 +902,6 @@ const VENUE_HERO_PLATES = {
   poker_club: '/images/pnm-redesign/casino-command-map-v1.webp',
 };
 
-const DAYS_ORDER = ['Daily', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 function formatScheduleOccurrenceDate(value) {
   if (typeof value !== 'string') return null;
@@ -903,6 +916,8 @@ function formatScheduleOccurrenceDate(value) {
   var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return { iso: iso, label: months[month - 1] + ' ' + day + ', ' + year };
 }
+
+const FIRST_SCHEDULE_ROWS = 10;
 
 function scheduleGroupIsToday(day, schedules, today) {
   if (!today) return false;
@@ -922,12 +937,6 @@ function scheduleVenueToday(timezone, now) {
   }
   var part = function (type) { return parts.find(function (item) { return item.type === type; }).value; };
   return { iso: part('year') + '-' + part('month') + '-' + part('day'), day: part('weekday') };
-}
-
-function compareScheduleOccurrences(a, b) {
-  var first = formatScheduleOccurrenceDate(a.event_date), second = formatScheduleOccurrenceDate(b.event_date);
-  var dates = (first ? first.iso : '').localeCompare(second ? second.iso : '');
-  return dates;
 }
 
 function formatTime(timeStr) {
@@ -984,7 +993,7 @@ function formatDateRange(startDate, endDate) {
 function PlayerRatingDisplay({ avgRating, totalReviews, trustScore }) {
   const displayRating = totalReviews > 0 ? avgRating : (trustScore || 0);
   const displayLabel = totalReviews > 0 ? 'Player Rating' : 'Trust Score';
-  const ratingColor = displayRating >= 4 ? '#22c55e' : displayRating >= 3 ? '#38bdf8' : displayRating >= 2 ? '#cbd5e1' : '#ef4444';
+  const ratingColor = displayRating >= 4 ? '#7dd3fc' : displayRating >= 3 ? '#38bdf8' : displayRating >= 2 ? '#cbd5e1' : '#ef4444';
   const stars = [1, 2, 3, 4, 5];
   return (
     <div className="player-rating-display">
@@ -1206,7 +1215,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // require the resolved canonical venue.id, never the raw URL slug.
   const routeId = queryId || venueId;
   const bus = useTrainingBus();
-  const { hasAccess: isVip, guardAction, UpgradePopup } = useFeatureGate('poker_near_me');
+  const { hasAccess: isVip, loading: vipLoading, unverified: vipUnread, guardAction, UpgradePopup } = useFeatureGate('poker_near_me');
 
   // Global Favorite Status (Poker Near Me)
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1233,7 +1242,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // Live Games state
   const [liveGames, setLiveGames] = useState([]);
   const [waitlistSelection, setWaitlistSelection] = useState(null);
-  const [selectedFloorVibes, setSelectedFloorVibes] = useState([]);
   const [showReportGame, setShowReportGame] = useState(false);
   const [reportForm, setReportForm] = useState({
     game_type: 'NL Holdem',
@@ -1312,6 +1320,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // Account-specific permissions, never another user's claim.
   const [claimStatus, setClaimStatus] = useState(null);
   const [venueContributionAccess, setVenueContributionAccess] = useState(null);
+  const [pageViews, setPageViews] = useState(null);
   const canEditVenueGames = venueContributionAccess?.permissions?.can_edit_games === true;
 
   // Map state
@@ -1346,9 +1355,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Tournament Schedule state (scraped tournament listings)
   const [tournamentSchedule, setTournamentSchedule] = useState([]);
+  // A phone starts with the next ten and counts the rest; a computer and print show all.
+  const [allSchedule, setAllSchedule] = useState(false);
   const [tournamentScheduleCheckedAt, setTournamentScheduleCheckedAt] = useState(null);
   // Report A Problem: null when closed, else { field, tournament }.
   const [reportTarget, setReportTarget] = useState(null);
+  const [allGames, setAllGames] = useState(false);
   const closeVenueReport = useCallback(function () { setReportTarget(null); }, []);
   const [tournamentScheduleLoading, setTournamentScheduleLoading] = useState(false);
 
@@ -1420,7 +1432,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         ...(ssrVenueId && ssrVenueId !== String(routeId) ? ['venue:' + ssrVenueId] : []),
       ];
       for (const k of candidateKeys) {
-        const cached = readPnmOfflineCache(k, { allowExpiredWhenOffline: true });
+        const cached = readPnmOfflineCache(k, { allowExpiredWhenOffline: true, allowExpired: Boolean(error) });
         if (cached && cached.data) {
           setOfflineFallback(cached);
           break;
@@ -1443,6 +1455,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     if (!venue?.id && !id) return;
     captureInboundPnmReferral({ surface: 'venue_detail', venueId: venue?.id || id });
   }, [venue?.id, id]);
+
+  // Real openings of this page, told to whoever runs the room or could claim it.
+  useEffect(() => {
+    let here = true;
+    setPageViews(null);
+    if (venue?.id) countVenueView(venue.id).then((views) => { if (here) setPageViews(views); });
+    return () => { here = false; };
+  }, [venue?.id]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -1495,9 +1515,16 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       .then(function (d) { if (d.is_following !== undefined) setIsFollowed(d.is_following); })
       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
   }, [id]);
+  // Null on the server and the first browser render (getClockedOpenStatus).
+  const [openClock, setOpenClock] = useState(null);
+  useEffect(function () {
+    setOpenClock(new Date());
+    const tick = setInterval(function () { setOpenClock(new Date()); }, 60000);
+    return function () { clearInterval(tick); };
+  }, []);
   const openStatus = useMemo(function () {
-    return venue ? getVenueOpenStatus(venue) : null;
-  }, [venue]);
+    return getClockedOpenStatus(venue, openClock);
+  }, [venue, openClock]);
   const locationConflict = venue?.location_quality?.status === 'conflict';
   const trackedVenueRef = useRef(null);
   const [localFollowerCount, setFollowerCount] = useState(null);
@@ -1777,6 +1804,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     fetchActivities();
   }, [id]);
 
+  // The page draws the room it was sent, then reads it again. The second copy is
+  // a new object for the same room: only a home game's own content is a reason to
+  // read its schedules again.
+  var scheduleOwner = venue?.venue_type === 'home_game' ? venue : Boolean(venue);
+
   var fetchGameSchedule = async function () {
     if (venue?.venue_type === 'home_game') {
       // Each table sits on the days the group actually plays (typical_day,
@@ -1804,7 +1836,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   useEffect(function () {
     if (!id || !venue) return;
     fetchGameSchedule();
-  }, [id, venue]);
+  }, [id, scheduleOwner]);
 
   // Fetch daily tournaments
   var fetchTournamentSchedule = async function () {
@@ -1847,7 +1879,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   useEffect(function () {
     if (!id || !venue) return;
     fetchTournamentSchedule();
-  }, [id, venue]);
+  }, [id, scheduleOwner]);
 
   var SCHEDULE_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
   var SCHEDULE_DAY_LABELS = { monday: 'Monday', tuesday: 'Tuesday', wednesday: 'Wednesday', thursday: 'Thursday', friday: 'Friday', saturday: 'Saturday', sunday: 'Sunday' };
@@ -1856,9 +1888,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   var todayScheduleKey = weekdayKeyInZone(new Date(), resolveVenueTimeZone(venue));
 
   // Fetch nearby venues (once we have venue lat/lng)
+  var nearbyPoint = venue && !locationConflict ? toLeafletLatLng(venue.latitude, venue.longitude) : null;
+  var nearbyKey = nearbyPoint ? nearbyPoint.join(',') : '';
   useEffect(function () {
-    var coords = venue && !locationConflict ? toLeafletLatLng(venue.latitude, venue.longitude) : null;
-    if (!coords) return;
+    if (!nearbyKey) return;
+    var coords = nearbyKey.split(',');
     fetch('/api/poker/venues?lat=' + coords[0] + '&lng=' + coords[1] + '&radius=80&limit=6')
       .then(function (r) { return r.json(); })
       .then(function (json) {
@@ -1870,7 +1904,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
       })
       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-  }, [venue, id, locationConflict]);
+  }, [nearbyKey, id]);
 
   // Fetch related series: the running and upcoming series at THIS room.
   // The page used to ask /api/poker/series for its default list, which is
@@ -2204,6 +2238,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   var handleShare = async function () {
     if (!shareUrl) return;
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share({ title: venue?.name || 'Poker Room', url: shareUrl }); return; } catch (error) { if (error?.name === 'AbortError') return; }
+    }
     try {
       await navigator.clipboard.writeText(shareUrl);
       setManualCopyUrl(null);
@@ -2520,7 +2557,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             .then(function(j) { if (j.success) setPopularHours({ hours: j.hours || [], maxCount: j.maxCount || 1, peakHour: j.peakHour || '' }); })
             .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
         }, 500);
-        setTimeout(function () { setCheckinConfirm(false); }, 8000);
+        setTimeout(function () { setCheckinConfirm(false); }, 20000);
       } else {
         throw new Error(json.error || 'Check-in failed');
       }
@@ -2593,21 +2630,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       }
     });
     if (!allSchedules.length) return null;
-    var grouped = {};
-    allSchedules.forEach(function (s) {
-      var day = s.day_of_week || 'Unknown';
-      if (!grouped[day]) grouped[day] = [];
-      grouped[day].push(s);
-    });
-    Object.values(grouped).forEach(function (schedules) { schedules.sort(compareScheduleOccurrences); });
-    var sorted = {};
-    DAYS_ORDER.forEach(function (day) {
-      if (grouped[day]) sorted[day] = grouped[day];
-    });
-    Object.keys(grouped || {}).forEach(function (day) {
-      if (!sorted[day]) sorted[day] = grouped[day];
-    });
-    return sorted;
+    return roomScheduleGroups(allSchedules, tournamentSchedule);
   };
 
   var groupedSchedules = venue ? getGroupedSchedules() : null;
@@ -2633,7 +2656,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   var getWaitTimeColor = function (waitTime) {
     if (waitTime === null || waitTime === undefined) return '#94a3b8';
-    if (waitTime <= 10) return '#22c55e';
+    if (waitTime <= 10) return '#7dd3fc';
     if (waitTime <= 30) return '#00D4FF';
     return '#ef4444';
   };
@@ -2642,7 +2665,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     var styles = {
       update: { bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.25)', color: '#60a5fa' },
       announcement: { bg: 'rgba(0, 212, 255, 0.12)', border: 'rgba(0, 212, 255, 0.25)', color: '#00D4FF' },
-      promotion: { bg: 'rgba(34, 197, 94, 0.12)', border: 'rgba(34, 197, 94, 0.25)', color: '#4ade80' },
+      promotion: { bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.25)', color: '#7dd3fc' },
       result: { bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.25)', color: '#86daff' },
     };
     return styles[type] || styles.update;
@@ -2989,7 +3012,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     /* getVenueLogoUrl prefers the mirrored venue-logos bucket copy.
                        Reading profile_photo_url first, as this did, hotlinked the
                        casino's own server even for venues we had already mirrored. */
-                    src={getVenueLogoUrl(venue)}
+                    src={roomLogo(getVenueLogoUrl(venue), 256)}
                     name={venue.name}
                     size={56}
                     className="venue-profile-identity"
@@ -3010,13 +3033,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           fontWeight: 700,
                           border: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
                             ? '1px solid rgba(248, 113, 113, 0.45)'
-                            : '1px solid rgba(34, 197, 94, 0.45)',
+                            : '1px solid rgba(56, 189, 248, 0.45)',
                           background: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
                             ? 'rgba(127, 29, 29, 0.25)'
-                            : 'rgba(20, 83, 45, 0.35)',
+                            : 'rgba(20, 57, 83, 0.35)',
                           color: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
                             ? '#fca5a5'
-                            : '#86efac',
+                            : '#bae6fd',
                         }}
                       >
                         {openStatus.label}
@@ -3027,10 +3050,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     )}
                     {(venue.is_claimed === true || venueContributionAccess?.is_claimed === true || claimStatus === 'approved') && (
                       <span className="verified-inline-badge">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
-                        Verified
+                        Claimed By The Room
                       </span>
                     )}
                   </div>
@@ -3062,50 +3085,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </div>
 
               <VenuePersonalStatsBadge venue={venue} />
-              <VenueTrustBreakdown venue={venue} promotions={promotions} totalReviews={totalReviews} avgRating={avgRating} />
-              <VenueProvenanceDrawer
-                venue={venue}
-                scheduleFreshness={venue.schedule_freshness}
-                liveUpdatedAt={bravoLiveTables?.last_updated || bravoLiveTables?.scrape_timestamp || null}
-              />
-              <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
               <VenueMembershipRewards venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
               <VenueActiveLeagues venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
-              <VenueFloorRulesSheet venue={venue} />
-              <FloorTruthMicroReport
-                venueId={venue.id}
-                onReportWithReason={(reason) => openVenueReport(reason || 'other', null)}
-              />
-              <div style={{ margin: '10px 0', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                <CasinoFloorModeToggle />
-                {clientAuthUser?.id && venue.commander_enabled && venue.is_active && !['home_group', 'home_game'].includes(venue.venue_type) && /^[1-9]\d{0,11}$/.test(String(venue.id)) && (
-                  <Link href={`/room-live?venue=${encodeURIComponent(venue.id)}`}
-                    className="inline-flex items-center min-h-11 px-4 rounded-lg border border-sky-400 text-sky-100 text-sm font-bold">
-                    Room Camera
-                  </Link>
-                )}
-                {venue?.id && (
-                  <Link
-                    href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(venue.id)}`}
-                    data-testid="venue-compare-room-link"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      minHeight: '44px',
-                      padding: '0 14px',
-                      borderRadius: '8px',
-                      border: '1px solid rgba(56, 189, 248, 0.45)',
-                      background: 'rgba(15, 23, 42, 0.82)',
-                      color: '#e0f2fe',
-                      fontSize: '13px',
-                      fontWeight: 700,
-                      textDecoration: 'none',
-                    }}
-                  >
-                    Compare This Room
-                  </Link>
-                )}
-              </div>
               {(() => {
                 const activeSeries = detectActiveSeriesConflict(venue.id, relatedSeries, new Date(), venueZone);
                 if (!activeSeries) return null;
@@ -3156,7 +3137,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   className={'action-btn stake-alert-btn' + (stakeAlertEnabled ? ' active' : '')}
                   onClick={handleStakeAlert}
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={stakeAlertEnabled ? '#39E9A5' : '#38bdf8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={stakeAlertEnabled ? '#7dd3fc' : '#38bdf8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
@@ -3206,6 +3187,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <input aria-label="Copy Venue Link" readOnly value={shareUrl}
                     onFocus={(event) => event.target.select()} />
                 )}
+              </div>
+              {(() => {
+                const visitorRules = describeVenueVisitorRules(venue);
+                if (!visitorRules) return null;
+                return (
+                  <p className="venue-visitor-rules" role="note" style={{ margin: '10px 0 0', fontSize: '12px', color: 'rgba(226, 232, 240, 0.78)' }}>
+                    <strong>{visitorRules.badge}:</strong> {visitorRules.detail}
+                  </p>
+                );
+              })()}
+              <details className="pnm-about venue-more" data-testid="venue-more">
+                <summary>More About This Room</summary>
+                <VenuePersonalStatsBadge venue={venue} part="tools" />
+                <div className="action-buttons">
                 {socialPageSlug && (
                   <button className="action-btn social-page-btn" onClick={function () { router.push('/hub/social-pages/' + socialPageSlug); }}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -3252,16 +3247,50 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     </>
                   );
                 })()}
+                </div>
+              <VenueTrustBreakdown venue={venue} promotions={promotions} totalReviews={totalReviews} avgRating={avgRating} />
+              <VenueProvenanceDrawer
+                venue={venue}
+                scheduleFreshness={venue.schedule_freshness}
+                liveUpdatedAt={bravoLiveTables?.last_updated || bravoLiveTables?.scrape_timestamp || null}
+              />
+              <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
+              <VenueFloorRulesSheet venue={venue} />
+              <FloorTruthMicroReport
+                venueId={venue.id}
+                onReportWithReason={(reason) => openVenueReport(reason || 'other', null)}
+              />
+              <div style={{ margin: '10px 0', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                <CasinoFloorModeToggle />
+                {clientAuthUser?.id && venue.commander_enabled && venue.is_active && !['home_group', 'home_game'].includes(venue.venue_type) && /^[1-9]\d{0,11}$/.test(String(venue.id)) && (
+                  <Link href={`/room-live?venue=${encodeURIComponent(venue.id)}`}
+                    className="inline-flex items-center min-h-11 px-4 rounded-lg border border-sky-400 text-sky-100 text-sm font-bold">
+                    Room Camera
+                  </Link>
+                )}
+                {venue?.id && (
+                  <Link
+                    href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(venue.id)}`}
+                    data-testid="venue-compare-room-link"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      minHeight: '44px',
+                      padding: '0 14px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(15, 23, 42, 0.82)',
+                      color: '#e0f2fe',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Compare This Room
+                  </Link>
+                )}
               </div>
-              {(() => {
-                const visitorRules = describeVenueVisitorRules(venue);
-                if (!visitorRules) return null;
-                return (
-                  <p className="venue-visitor-rules" role="note" style={{ margin: '10px 0 0', fontSize: '12px', color: 'rgba(226, 232, 240, 0.78)' }}>
-                    <strong>{visitorRules.badge}:</strong> {visitorRules.detail}
-                  </p>
-                );
-              })()}
+              </details>
               {friendNotice && (
                 <div className="venue-action-notice" role="status">
                   <span>{friendNotice}</span>
@@ -3400,25 +3429,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </section>
             )}
 
-            <div style={{ margin: '18px 0', display: 'grid', gap: 18 }}>
-              <SmarterAccountUnlockGate
-                variant="live-venue-intel"
-                context={`venue-${String(id || 'detail')}`}
-                title={`See Live Waitlists, Peak Hours & Seat Alerts At ${venue?.name || 'This Poker Room'} Free`}
-                redirectPath={`/hub/venues/${id || ''}`}
-              />
-              <SmarterConversionCta
-                eyebrow="Free Live Poker Room Companion"
-                title="Check In Live, Track Waitlists & Log Sessions Free"
-                description="Join Smarter.Poker Free To Check In At Live Poker Rooms, Save Favorite Venues, And Track Your Cash Game Profit."
-                primaryLabel="Create Free Account"
-                primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}&src=venue`}
-                secondaryLabel="Sign In"
-                secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}`}
-                highlights={['Free Account', 'Live Room Check-Ins', 'Bankroll Tracker']}
-              />
-            </div>
-
             {/* ============================================ */}
             {/* BRAVO LIVE GAMES BANNER (top of page)        */}
             {/* ============================================ */}
@@ -3506,7 +3516,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       </div>
                       {stamp(live.spreadCheckedAt)}
                     </div>
-                    <div className="bravo-live-games-grid">
+                    <div className="bravo-live-games-grid" data-all={allGames || live.spread.length <= 6}>
                       {live.spread.map(function (g) {
                         var detail = [g.buyin, g.runs].filter(Boolean).join(' · ');
                         return (
@@ -3517,6 +3527,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         );
                       })}
                     </div>
+                    {!allGames && live.spread.length > 6 && <button type="button" className="section-action-btn venue-all-games" onClick={function () { setAllGames(true); }}>Show All {live.spread.length} Games</button>}
                     <p className="bravo-live-source">Source: PokerAtlas Listing. No Live Table Count.</p>
                   </div>
                 )}
@@ -3635,6 +3646,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </dd>
                 </div>
                 <div className="venue-fact">
+                  <dt className="info-label">Open For Poker</dt>
+                  <dd className="info-value" data-room-proof={roomProof(venue).confirmed ? 'confirmed' : 'unconfirmed'}>{roomProof(venue).label}</dd>
+                </div>
+                <div className="venue-fact">
                   <dt className="info-label">External Listing</dt>
                   {calendar ? (
                     <dd className="info-value">
@@ -3654,45 +3669,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               </dl>
             </section>
-
-            {/* Conversational People Also Ask (AEO FAQ Section).
-                AN ACCORDION, ONE OPEN AT A TIME (2026-11-28). Every question
-                starts closed and opening one closes the last. Each toggle is
-                a real <button> with aria-expanded; each answer is rendered
-                into the server HTML with the hidden attribute, so crawlers
-                read the same text the FAQPage JSON-LD carries. */}
-            {venue && (
-              <section className="info-section venue-paa-section" aria-label="Frequently Asked Questions">
-                <h2 className="section-title">Frequently Asked Questions</h2>
-                <div className="venue-faq">
-                  {buildVenuePaaQuestions(venue).map(function (item, qIdx) {
-                    var open = openFaqIndex === qIdx;
-                    var buttonId = 'venue-faq-q-' + qIdx;
-                    var panelId = 'venue-faq-a-' + qIdx;
-                    return (
-                      <div key={qIdx} className="venue-faq__item" data-open={open ? 'true' : 'false'}>
-                        <h3 className="venue-faq__question">
-                          <button
-                            type="button"
-                            id={buttonId}
-                            className="venue-faq__toggle"
-                            aria-expanded={open}
-                            aria-controls={panelId}
-                            onClick={function () { setOpenFaqIndex(open ? null : qIdx); }}
-                          >
-                            <span className="venue-faq__label">{item.question}</span>
-                            <span className="venue-faq__mark" aria-hidden="true" />
-                          </button>
-                        </h3>
-                        <div id={panelId} className="venue-faq__answer" role="region" aria-labelledby={buttonId} hidden={!open}>
-                          <p>{item.answer}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
 
             {/* ============================================ */}
             {/* LIVE CLUB COMMANDER ACTIVE TOURNAMENTS       */}
@@ -3833,7 +3809,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 : [];
               const combinedUpcoming = [
                 ...cmdUpcoming,
-                ...(tournamentSchedule || []).filter((ts) => !cmdUpcoming.some((cu) =>
+                ...feedOnlyRows(groupedSchedules, tournamentSchedule).filter((ts) => !cmdUpcoming.some((cu) =>
                   String(cu.day_of_week).toLowerCase() === String(ts.day_of_week || '').toLowerCase()
                   && normStartTime(cu.start_time) === normStartTime(ts.start_time)
                 )),
@@ -3854,6 +3830,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   {lastCheckedCopy(tournamentScheduleCheckedAt, { timeZone: venueZone }) && (
                     <span className="bravo-live-updated" data-last-checked="true"><time dateTime={tournamentScheduleCheckedAt}>{lastCheckedCopy(tournamentScheduleCheckedAt, { timeZone: venueZone })}</time></span>
                   )}
+                  <RoomConfirmed venueId={id} timeZone={venueZone} />
                 </div>
                 <div className="tournament-schedule-table-wrap" style={{ marginTop: '12px', overflowX: 'auto' }}>
                   <table className="tournament-matrix-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: 0, overflow: 'hidden' }}>
@@ -3876,7 +3853,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                             {t.day_of_week} • {t.start_time}
                           </th>
                           <td style={{ padding: '10px 14px', color: '#ffffff', fontWeight: '600' }}>
-                            {t.tournament_name || 'No Limit Hold\'em Tournament'}
+                            {t.tournament_name || 'Poker Tournament'}
                             <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [t.day_of_week, t.start_time, t.tournament_name].filter(Boolean).join(' ')); }}>
                               Report
                             </button>
@@ -3884,7 +3861,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: '700' }}>
                             {Number(t.buy_in) > 0 ? formatMoney(t.buy_in) : 'TBD'}
                           </td>
-                          <td style={{ padding: '10px 14px', color: t.guaranteed ? '#4ade80' : '#94a3b8', fontWeight: t.guaranteed ? '700' : 'normal' }}>
+                          <td style={{ padding: '10px 14px', color: t.guaranteed ? '#7dd3fc' : '#94a3b8', fontWeight: t.guaranteed ? '700' : 'normal' }}>
                             {t.guaranteed ? `${formatMoney(t.guaranteed)} GTD` : '--'}
                           </td>
                           <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
@@ -3900,6 +3877,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                               Number(t.entries_to_cover) > 0 ? `~${t.entries_to_cover} Entries To Cover` : null,
                             ].filter(Boolean).join(' • ') || '--'}
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '6px' }}>
+                              <TournamentReminderButton key={t.id} tournament={t} timeZone={venueZone}
+                                style={{ minHeight: '32px', padding: '4px 12px', borderRadius: '999px', border: '1px solid #38bdf8', background: 'transparent', fontSize: '12px', fontWeight: '700', color: '#7dd3fc', cursor: 'pointer', textDecoration: 'none' }} />
                               <a
                                 href={`/hub/bankroll-manager?view=log-session&category=tournament${venue?.id ? `&venue_id=${encodeURIComponent(String(venue.id))}` : ''}&venue_name=${encodeURIComponent(venue?.name || '')}${Number(t.buy_in) > 0 ? `&buy_in=${encodeURIComponent(String(t.buy_in))}` : ''}${t.tournament_name ? `&description=${encodeURIComponent(t.tournament_name)}` : ''}`}
                                 style={{ fontSize: '12px', fontWeight: '600', color: '#38bdf8', textDecoration: 'underline' }}
@@ -4047,7 +4026,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>Weekly Events</div>
+                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>{playbook.dated ? 'Events Listed' : 'Weekly Events'}</div>
                         <div style={{ fontSize: '15px', fontWeight: 800, color: '#f8fafc' }}>{playbook.totalEvents}</div>
                       </div>
                       <div>
@@ -4056,8 +4035,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       </div>
                       {playbook.highestGtd > 0 && (
                         <div>
-                          <div style={{ fontSize: '12px', color: '#94a3b8' }}>Top Weekly GTD</div>
-                          <div style={{ fontSize: '15px', fontWeight: 800, color: '#34d399' }}>${playbook.highestGtd.toLocaleString()}</div>
+                          <div style={{ fontSize: '12px', color: '#94a3b8' }}>{playbook.dated ? 'Top GTD' : 'Top Weekly GTD'}</div>
+                          <div style={{ fontSize: '15px', fontWeight: 800, color: '#7dd3fc' }}>${playbook.highestGtd.toLocaleString()}</div>
                         </div>
                       )}
                       {playbook.bestValueDay && (
@@ -4071,6 +4050,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 })()}
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
+                  {lastCheckedCopy(tournamentScheduleCheckedAt, { timeZone: venueZone }) && (
+                    <span className="bravo-live-updated" data-last-checked="true"><time dateTime={tournamentScheduleCheckedAt}>{lastCheckedCopy(tournamentScheduleCheckedAt, { timeZone: venueZone })}</time></span>
+                  )}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                     <button
                       type="button"
@@ -4114,8 +4096,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       </tr>
                     </thead>
                     <tbody>
-                      {Object.entries(groupedSchedules || {}).map(function ([day, schedules]) {
+                      {Object.entries(groupedSchedules || {}).map(function ([day, schedules], groupIndex, groups) {
                         var isToday = scheduleGroupIsToday(day, schedules, scheduleToday);
+                        var before = groups.slice(0, groupIndex).reduce(function (sum, group) { return sum + group[1].length; }, 0);
+                        var dayName = schedules[0]?.day_of_week || day;
                         if (nightlyOnly) {
                           schedules = schedules.filter(function (row) {
                             var st = String(row.start_time || '').toLowerCase();
@@ -4130,10 +4114,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         return schedules.map(function (s, idx) {
                           var scheduleDate = formatScheduleOccurrenceDate(s.event_date);
                           var structGrade = gradeTournamentStructure(s);
+                          var ownPage = tournamentPagePath(s.id);
                           return (
-                            <tr key={`${day}-${idx}`} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: isToday ? 'rgba(0, 212, 255, 0.04)' : 'transparent' }}>
+                            <tr key={`${day}-${idx}`} className={(ownPage ? 'has-page' : '') + (!allSchedule && !nightlyOnly && before + idx >= FIRST_SCHEDULE_ROWS ? ' is-later' : '')} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: isToday ? 'rgba(0, 212, 255, 0.04)' : 'transparent' }}>
                               <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '700', color: isToday ? '#00D4FF' : '#f8fafc' }}>
-                                {day}{isToday ? ' (Today)' : ''}
+                                {dayName}{isToday ? ' (Today)' : ''}
                                 {scheduleDate && <div style={{ fontSize: '12px', fontWeight: 'normal', color: '#94a3b8' }}><time dateTime={scheduleDate.iso}>{scheduleDate.label}</time></div>}
                               </th>
                               <td style={{ padding: '10px 14px', color: '#ffffff', fontWeight: '600' }}>
@@ -4143,7 +4128,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                 {s.buy_in ? formatMoney(s.buy_in) : 'TBD'}
                               </td>
                               <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
-                                {s.game_type ? formatGameType(s.game_type) : 'No Limit Hold\'em'}
+                                {ownPage && <Link className="venue-row-page" href={ownPage}>{s.tournament_name || 'Poker Tournament'}</Link>}
+                                {s.game_type ? formatGameType(s.game_type) : 'Game Not Listed'}
                               </td>
                               <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
                                 {[
@@ -4155,8 +4141,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                   s.rebuy_addon ? `Rebuy/Addon: ${s.rebuy_addon}` : null,
                                   structGrade ? structGrade.label : null,
                                   s.notes,
-                                ].filter(Boolean).join(' • ') || '--'}
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
+                                ].filter(Boolean).join(' • ') || (ownPage ? '' : '--')}
+                                {ownPage && <TournamentReminderButton key={s.id} tournament={s} timeZone={venueZone} className="venue-row-remind" />}
+                                <div className="venue-row-more" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
                                   <a
                                     href={`/hub/bankroll-manager?view=log-session&category=tournament${venue?.id ? `&venue_id=${encodeURIComponent(String(venue.id))}` : ''}&venue_name=${encodeURIComponent(venue?.name || '')}${Number(s.buy_in) > 0 ? `&buy_in=${encodeURIComponent(String(s.buy_in))}` : ''}${(s.tournament_name || s.name) ? `&description=${encodeURIComponent(s.tournament_name || s.name)}` : ''}`}
                                     style={{ fontSize: '12px', fontWeight: '600', color: '#38bdf8', textDecoration: 'underline' }}
@@ -4173,7 +4160,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                       Structure PDF
                                     </a>
                                   )}
-                                  <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [day, formatTime(s.start_time), s.buy_in ? formatMoney(s.buy_in) : null, s.tournament_name || s.name].filter(Boolean).join(' ')); }}>
+                                  <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [dayName, formatTime(s.start_time), s.buy_in ? formatMoney(s.buy_in) : null, s.tournament_name || s.name].filter(Boolean).join(' ')); }}>
                                     Report
                                   </button>
                                 </div>
@@ -4185,6 +4172,38 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     </tbody>
                   </table>
                 </div>
+                {!allSchedule && !nightlyOnly && Object.values(groupedSchedules).flat().length > FIRST_SCHEDULE_ROWS && (
+                  <button type="button" className="section-action-btn venue-schedule-more" onClick={() => setAllSchedule(true)}>
+                    Show All {Object.values(groupedSchedules).flat().length} Tournaments
+                  </button>
+                )}
+              </PokerNearMePanelShell>
+            )}
+
+            {/* Usual weekly games: only for a room with no confirmed date, and
+                never styled or worded as one. */}
+            {(!groupedSchedules || Object.keys(groupedSchedules || {}).length === 0)
+              && Array.isArray(venue.usual_tournaments) && venue.usual_tournaments.length > 0 && (
+              <PokerNearMePanelShell as="section" id="usual-tournaments" className="tournaments-section venue-console-body">
+                <h2 className="section-title" style={{ margin: '0 0 8px' }}>Usual Weekly Tournaments</h2>
+                <p style={{ margin: '0 0 12px', color: '#7dd3fc', fontSize: '14px', fontWeight: 600 }}>
+                  No Date Is Confirmed Yet. Call To Confirm Before You Go.
+                </p>
+                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '8px' }}>
+                  {venue.usual_tournaments.map(function (row) {
+                    return (
+                      <li key={row.day + row.start_time} style={{ padding: '10px 12px', border: '1px dashed rgba(148, 163, 184, 0.5)', borderRadius: '8px' }}>
+                        <strong style={{ display: 'block', color: '#e2e8f0' }}>{'Usually ' + row.day + 's, ' + row.start_time}</strong>
+                        <span style={{ display: 'block', color: '#cbd5e1' }}>
+                          {row.name}{row.buy_in > 0 && !row.name.includes('$') ? ' - ' + formatMoney(row.buy_in) : row.buy_in === 0 ? ' - Free Entry' : ''}
+                        </span>
+                        <span style={{ display: 'block', color: '#94a3b8', fontSize: '12px' }}>
+                          {row.weeks_seen ? 'Listed ' + row.weeks_seen + ' Of The Last 5 Weeks' : "From The Room's Website, Checked " + new Date(row.checked + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               </PokerNearMePanelShell>
             )}
 
@@ -4304,7 +4323,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
                 <div className="waitlist-board">
                   {waitlistData.map(function (wl, colIdx) {
-                    var tabColors = ['#ffffff', '#4CAF50', '#2196F3', '#13a4ec', '#2782b0', '#F44336', '#00BCD4'];
+                    var tabColors = ['#ffffff', '#7dd3fc', '#2196F3', '#13a4ec', '#2782b0', '#F44336', '#00BCD4'];
                     var tabColor = tabColors[colIdx % tabColors.length];
                     var gameLabel = (wl.stakes || '') + ' ' + formatGameType(wl.game_type);
 
@@ -4557,7 +4576,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </button>
                 ) : (
                   <span className="checked-in-badge">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                     Checked In
@@ -4578,7 +4597,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         <div key={p.user_id || i} style={{
                           width: 30, height: 30, borderRadius: '50%',
                           background: p.avatar_url ? 'transparent' : 'rgba(0,212,255,0.2)',
-                          border: whosHere.friends.some(function(f) { return f.user_id === p.user_id; }) ? '2px solid #22c55e' : '2px solid rgba(255,255,255,0.2)',
+                          border: whosHere.friends.some(function(f) { return f.user_id === p.user_id; }) ? '2px solid #7dd3fc' : '2px solid rgba(255,255,255,0.2)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           marginLeft: i > 0 ? -8 : 0, overflow: 'hidden', fontSize: 12, fontWeight: 700,
                           color: '#00D4FF', zIndex: 4 - i, position: 'relative'
@@ -4604,7 +4623,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <div style={{ flex: 1, fontSize: 13, color: '#c8d6e5' }}>
                     <strong style={{ color: '#00D4FF' }}>{whosHere.total}</strong> {whosHere.total === 1 ? 'person' : 'people'} Here Now
                     {whosHere.friends.length > 0 && (
-                      <span style={{ color: '#22c55e', fontWeight: 600 }}>
+                      <span style={{ color: '#7dd3fc', fontWeight: 600 }}>
                         {' '}· {whosHere.friends.length} {whosHere.friends.length === 1 ? 'friend' : 'friends'}
                       </span>
                     )}
@@ -4612,21 +4631,46 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               )}
 
+              {checkinConfirm && <WasThisRight venueId={id} onWrong={function () { setReportTarget({ field: 'other', tournament: null }); }} />}
+
               {/* Check-in Confirmation */}
               {checkinConfirm && (
                 <div className="checkin-confirm-banner" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                     Checked In! Others Can See You&apos;Re Here.
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <button
+                      type="button"
+                      data-review-after-checkin
+                      onClick={function () { setReviewOpenRequest(function (n) { return n + 1; }); openQuietSection('reviews-section'); }}
+                      style={{
+                        background: 'rgba(0,212,255,0.15)', border: '1px solid rgba(0,212,255,0.3)',
+                        borderRadius: 0, padding: '6px 10px', color: '#00D4FF',
+                        fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Rate This Room
+                    </button>
+                    <button
+                      type="button"
+                      onClick={function () { openQuietSection('photos-section'); }}
+                      style={{
+                        background: 'rgba(0,212,255,0.15)', border: '1px solid rgba(0,212,255,0.3)',
+                        borderRadius: 0, padding: '6px 10px', color: '#00D4FF',
+                        fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Add A Photo
+                    </button>
                     <Link
                       href={`/hub/bankroll-manager?view=log-session&category=cash${venue?.id ? `&venue_id=${encodeURIComponent(String(venue.id))}` : ''}&venue_name=${encodeURIComponent(venue?.name || '')}`}
                       style={{
-                        background: 'rgba(16,185,129,0.18)', border: '1px solid rgba(16,185,129,0.4)',
-                        borderRadius: 0, padding: '6px 10px', color: '#6ee7b7',
+                        background: 'rgba(56,189,248,0.18)', border: '1px solid rgba(56,189,248,0.4)',
+                        borderRadius: 0, padding: '6px 10px', color: '#7dd3fc',
                         fontSize: 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap'
                       }}
                     >
@@ -4779,7 +4823,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {venueActivity.days.length > 0 && venueActivity.days.some(function(d) { return d.count > 0; }) && (
               <section style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)', padding: 16, marginBottom: 16 }}>
                 <h3 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
                   7-Day Check-In Activity
                 </h3>
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 80 }}>
@@ -4790,7 +4834,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', fontWeight: 600 }}>{d.count || ''}</span>
                         <div style={{
                           width: '100%', minHeight: 4, height: Math.max(4, pct * 0.7) + 'px',
-                          borderRadius: 3, background: d.count > 0 ? 'linear-gradient(180deg, #22c55e, #16a34a)' : 'rgba(255,255,255,0.05)',
+                          borderRadius: 3, background: d.count > 0 ? 'linear-gradient(180deg, #0369a1, #0369a1)' : 'rgba(255,255,255,0.05)',
                           transition: 'height 0.3s ease'
                         }} />
                         <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{d.dayName}</span>
@@ -4810,8 +4854,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 Popular Times Heatmap
               </h3>
               
-              {!isVip ? (
-                <div style={{ position: 'relative' }}>
+              {/* While the server has not said no, the heatmap shows its own loading line. */}
+              {!isVip && !vipLoading && !vipUnread ? (
+                <div style={{ position: 'relative', minHeight: 220 }}>
                   <div style={{ filter: 'blur(8px)', opacity: 0.5, pointerEvents: 'none' }}>
                     <PeakHoursHeatmap venueId={id} onAvailabilityChange={onPopularTimesAvailability} />
                   </div>
@@ -4895,63 +4940,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
             {/* ============================================ */}
-            {/* VERIFIED-SESSION FLOOR VIBE STRIP            */}
-            {/* ============================================ */}
-            <section
-              aria-label="Verified Session Floor Vibe"
-              data-testid="verified-session-floor-vibe"
-              style={{
-                marginBottom: 16,
-                padding: '12px 14px',
-                borderRadius: 12,
-                background: '#0F172A',
-                border: '1px solid #334155',
-                color: '#F8FAFC',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 800, color: '#F8FAFC' }}>
-                  Verified-Session Floor Vibe
-                </span>
-                <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                  Tap Tags To Filter Or Highlight Room Atmosphere
-                </span>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {['Action', 'Friendly', 'Deep Stacked', 'Fast Waitlist'].map((tag) => {
-                  const active = selectedFloorVibes.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        setSelectedFloorVibes((prev) =>
-                          prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-                        )
-                      }
-                      style={{
-                        padding: '5px 11px',
-                        minHeight: 44,
-                        borderRadius: 999,
-                        border: active ? '1px solid #22C55E' : '1px solid #334155',
-                        background: active ? 'rgba(34, 197, 94, 0.18)' : '#1E293B',
-                        color: active ? '#34D399' : '#CBD5E1',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* ============================================ */}
             {/* REVIEWS & RATINGS SECTION (REPLACED WITH VenueReviews) */}
             {/* ============================================ */}
+            {/^\d+$/.test(String(venue?.id ?? '')) && venue.venue_type !== 'home_game' && <VenuePhotos venueId={venue.id} venueName={venue.name} />}
             <section id={reviewsQuiet ? undefined : 'reviews-section'} hidden={reviewsQuiet || undefined} className="reviews-section">
               <VenueReviews venueId={id} venueName={venue?.name} defaultOpen={showReviewForm} openFormRequest={reviewOpenRequest} onAvailabilityChange={onReviewsAvailability} />
             </section>
@@ -5174,6 +5165,63 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </section>
             )}
 
+            {/* The sign-up invitation comes after the room itself. It used to sit above the games. */}
+            <SmarterAccountUnlockGate
+              variant="live-venue-intel"
+              context={`venue-${String(id || 'detail')}`}
+              title={`See Live Waitlists, Peak Hours & Seat Alerts At ${venue?.name || 'This Poker Room'} Free`}
+              redirectPath={`/hub/venues/${id || ''}`}
+            />
+            <SmarterConversionCta
+              eyebrow="Free Live Poker Room Companion"
+              title="Check In Live, Track Waitlists & Log Sessions Free"
+              description="Join Smarter.Poker Free To Check In, Save Rooms, See Which Friends Are Going, And Track Your Results."
+              primaryLabel="Create Free Account"
+              primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}&src=venue`}
+              secondaryLabel="Sign In"
+              secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}`}
+              highlights={['Free Account', 'Room Alerts', 'Bankroll Tracker']}
+            />
+
+            {/* Conversational People Also Ask (AEO FAQ Section).
+                AN ACCORDION, ONE OPEN AT A TIME (2026-11-28). Every question
+                starts closed and opening one closes the last. Each toggle is
+                a real <button> with aria-expanded; each answer is rendered
+                into the server HTML with the hidden attribute, so crawlers
+                read the same text the FAQPage JSON-LD carries. */}
+            {venue && (
+              <section className="info-section venue-paa-section" aria-label="Frequently Asked Questions">
+                <h2 className="section-title">Frequently Asked Questions</h2>
+                <div className="venue-faq">
+                  {buildVenuePaaQuestions(venue).map(function (item, qIdx) {
+                    var open = openFaqIndex === qIdx;
+                    var buttonId = 'venue-faq-q-' + qIdx;
+                    var panelId = 'venue-faq-a-' + qIdx;
+                    return (
+                      <div key={qIdx} className="venue-faq__item" data-open={open ? 'true' : 'false'}>
+                        <h3 className="venue-faq__question">
+                          <button
+                            type="button"
+                            id={buttonId}
+                            className="venue-faq__toggle"
+                            aria-expanded={open}
+                            aria-controls={panelId}
+                            onClick={function () { setOpenFaqIndex(open ? null : qIdx); }}
+                          >
+                            <span className="venue-faq__label">{item.question}</span>
+                            <span className="venue-faq__mark" aria-hidden="true" />
+                          </button>
+                        </h3>
+                        <div id={panelId} className="venue-faq__answer" role="region" aria-labelledby={buttonId} hidden={!open}>
+                          <p>{item.answer}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             {/* ============================================ */}
             {/* NEARBY VENUES SECTION                         */}
             {/* ============================================ */}
@@ -5223,21 +5271,16 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* CLAIM THIS PAGE SECTION                      */}
             {/* ============================================ */}
-            {venue.venue_type !== 'home_game' && !venue?.is_claimed && !venue?.commander_enabled && venueContributionAccess?.is_claimed !== true && (
-              <UnclaimedVenueB2BClaimCard
-                venueId={venue.id}
-                venueName={venue.name}
-                venueSlug={venue.slug}
-                city={venue.city}
-                state={venue.state}
-                pokerTables={venue.poker_tables}
-              />
-            )}
             {venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
-              <VenueOwnerClaimCard venue={venue} />
+              <VenueOwnerClaimCard venue={venue} views={pageViews} />
             )}
             {venue.venue_type !== 'home_game' && (
               <div id="venue-contributions-section">
+                {pageViews > 0 && Object.values(venueContributionAccess?.permissions || {}).some(Boolean) && (
+                  <p data-testid="manager-venue-views" style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 700, color: '#f8fafc' }}>
+                    Your Page Was Opened {pageViews.toLocaleString('en-US')} Times In The Last 30 Days.
+                  </p>
+                )}
                 <VenueContributions key={id} venue={venue} onAccessChange={function (access) {
                   setVenueContributionAccess(access);
                   setClaimStatus(access?.claim?.status || null);
@@ -5508,6 +5551,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           [data-sp-scroll-shell="docked"]:has(> [data-sp-signup-dock]) .venue-page .venue-mobile-sticky-bar {
             bottom: calc(var(--sp-footer-dock-height) + 72px);
           }
+          /* The footer slides away while reading; the bar takes its place
+             instead of floating over the page. */
+          body:has([data-global-bottom-nav][data-footer-hidden="true"]) [data-sp-scroll-shell="docked"]:not(:has(> [data-sp-signup-dock])) .venue-page .venue-mobile-sticky-bar {
+            bottom: 0;
+            padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+          }
         }
 
         /* Loading State */
@@ -5667,9 +5716,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           font-weight: 700;
           letter-spacing: 0.5px;
-          background: rgba(34, 197, 94, 0.12);
-          border: 1px solid rgba(34, 197, 94, 0.3);
-          color: #22c55e;
+          background: rgba(56, 189, 248, 0.12);
+          border: 1px solid rgba(56, 189, 248, 0.3);
+          color: #7dd3fc;
         }
         .venue-trust {
           display: flex;
@@ -5999,7 +6048,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-style: italic;
         }
         .info-value.has-yes {
-          color: #22c55e;
+          color: #7dd3fc;
         }
         .info-link {
           color: #00D4FF;
@@ -6119,9 +6168,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           border: 1px solid rgba(56, 189, 248, 0.2);
         }
         .detail-chip.guaranteed {
-          background: rgba(34, 197, 94, 0.12);
-          color: #4ade80;
-          border: 1px solid rgba(34, 197, 94, 0.2);
+          background: rgba(56, 189, 248, 0.12);
+          color: #7dd3fc;
+          border: 1px solid rgba(56, 189, 248, 0.2);
         }
         .schedule-notes {
           margin: 6px 0 0;
@@ -6452,7 +6501,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           align-items: center;
           gap: 8px;
           padding: 10px 24px;
-          background: linear-gradient(135deg, #4CAF50, #388E3C);
+          background: linear-gradient(135deg, #0369a1, #0369a1);
           color: #fff;
           font-size: 14px;
           font-weight: 700;
@@ -6463,7 +6512,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .waitlist-join-btn:hover {
           transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+          box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
         }
         .waitlist-powered-by {
           margin-top: 8px;
@@ -6488,9 +6537,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           font-weight: 700;
           letter-spacing: 0.3px;
-          background: rgba(34, 197, 94, 0.12);
-          border: 1px solid rgba(34, 197, 94, 0.25);
-          color: #4ade80;
+          background: rgba(56, 189, 248, 0.12);
+          border: 1px solid rgba(56, 189, 248, 0.25);
+          color: #7dd3fc;
           vertical-align: middle;
         }
         .live-games-grid {
@@ -6572,13 +6621,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           vertical-align: middle;
         }
         .checkin-btn {
-          background: rgba(34, 197, 94, 0.1) !important;
-          border-color: rgba(34, 197, 94, 0.3) !important;
-          color: #4ade80 !important;
+          background: rgba(56, 189, 248, 0.1) !important;
+          border-color: rgba(56, 189, 248, 0.3) !important;
+          color: #7dd3fc !important;
         }
         .checkin-btn:hover {
-          background: rgba(34, 197, 94, 0.2) !important;
-          border-color: #22c55e !important;
+          background: rgba(56, 189, 248, 0.2) !important;
+          border-color: #7dd3fc !important;
         }
         .checked-in-badge {
           display: inline-flex;
@@ -6588,9 +6637,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           border-radius: 0;
           font-size: 13px;
           font-weight: 600;
-          background: rgba(34, 197, 94, 0.1);
-          border: 1px solid rgba(34, 197, 94, 0.25);
-          color: #22c55e;
+          background: rgba(56, 189, 248, 0.1);
+          border: 1px solid rgba(56, 189, 248, 0.25);
+          color: #7dd3fc;
           margin-top: 2px;
           flex-shrink: 0;
         }
@@ -6599,10 +6648,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           align-items: center;
           gap: 8px;
           padding: 12px 16px;
-          background: rgba(34, 197, 94, 0.08);
-          border: 1px solid rgba(34, 197, 94, 0.2);
+          background: rgba(56, 189, 248, 0.08);
+          border: 1px solid rgba(56, 189, 248, 0.2);
           border-radius: 0;
-          color: #4ade80;
+          color: #7dd3fc;
           font-size: 14px;
           font-weight: 500;
           margin-bottom: 16px;
@@ -6940,8 +6989,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           border-radius: 0;
         }
         .claim-verified-card {
-          background: rgba(34, 197, 94, 0.06);
-          border: 1px solid rgba(34, 197, 94, 0.2);
+          background: rgba(56, 189, 248, 0.06);
+          border: 1px solid rgba(56, 189, 248, 0.2);
         }
         .claim-pending-card {
           background: rgba(0, 212, 255, 0.06);
@@ -6958,7 +7007,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           justify-content: center;
         }
         .claim-verified-icon {
-          background: rgba(34, 197, 94, 0.1);
+          background: rgba(56, 189, 248, 0.1);
         }
         .claim-pending-icon {
           background: rgba(0, 212, 255, 0.1);
@@ -6972,7 +7021,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .claim-verified-title {
           font-size: 16px;
           font-weight: 700;
-          color: #22c55e;
+          color: #7dd3fc;
         }
         .claim-pending-title {
           font-size: 16px;
@@ -7100,9 +7149,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           font-weight: 700;
           letter-spacing: 0.3px;
-          background: rgba(74, 222, 128, 0.15);
-          border: 1px solid rgba(74, 222, 128, 0.3);
-          color: #4ade80;
+          background: rgba(56, 189, 248, 0.15);
+          border: 1px solid rgba(56, 189, 248, 0.3);
+          color: #7dd3fc;
         }
         .promo-time {
           font-size: 12px;
@@ -7283,10 +7332,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 0 24px;
         }
         .bravo-live-banner > * {
-          background: linear-gradient(135deg, rgba(34, 197, 94, 0.08) 0%, rgba(0, 212, 255, 0.06) 100%);
-          border: 1px solid rgba(34, 197, 94, 0.25);
+          background: linear-gradient(135deg, rgba(56, 189, 248, 0.08) 0%, rgba(0, 212, 255, 0.06) 100%);
+          border: 1px solid rgba(56, 189, 248, 0.25);
           border-radius: 0;
-          box-shadow: 0 0 24px rgba(34, 197, 94, 0.08), 0 4px 16px rgba(0, 0, 0, 0.3);
+          box-shadow: 0 0 24px rgba(56, 189, 248, 0.08), 0 4px 16px rgba(0, 0, 0, 0.3);
         }
         .bravo-live-banner {
           background: none !important;
@@ -7295,8 +7344,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .bravo-live-header {
           padding: 16px 20px 12px;
-          background: linear-gradient(135deg, rgba(34, 197, 94, 0.10) 0%, rgba(0, 212, 255, 0.06) 100%);
-          border: 1px solid rgba(34, 197, 94, 0.28);
+          background: linear-gradient(135deg, rgba(56, 189, 248, 0.10) 0%, rgba(0, 212, 255, 0.06) 100%);
+          border: 1px solid rgba(56, 189, 248, 0.28);
           border-radius: 0 16px 0 0;
           display: flex;
           align-items: center;
@@ -7313,20 +7362,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           width: 10px;
           height: 10px;
           border-radius: 50%;
-          background: #4ade80;
-          box-shadow: 0 0 12px #4ade80, 0 0 24px rgba(34, 197, 94, 0.4);
+          background: #0369a1;
+          box-shadow: 0 0 12px #7dd3fc, 0 0 24px rgba(56, 189, 248, 0.4);
           animation: bravoPulse 1.5s ease-in-out infinite;
           flex-shrink: 0;
         }
         @keyframes bravoPulse {
-          0% { opacity: 1; transform: scale(1); box-shadow: 0 0 12px #4ade80, 0 0 24px rgba(34, 197, 94, 0.4); }
-          50% { opacity: 0.6; transform: scale(1.2); box-shadow: 0 0 20px #4ade80, 0 0 40px rgba(34, 197, 94, 0.6); }
-          100% { opacity: 1; transform: scale(1); box-shadow: 0 0 12px #4ade80, 0 0 24px rgba(34, 197, 94, 0.4); }
+          0% { opacity: 1; transform: scale(1); box-shadow: 0 0 12px #7dd3fc, 0 0 24px rgba(56, 189, 248, 0.4); }
+          50% { opacity: 0.6; transform: scale(1.2); box-shadow: 0 0 20px #7dd3fc, 0 0 40px rgba(56, 189, 248, 0.6); }
+          100% { opacity: 1; transform: scale(1); box-shadow: 0 0 12px #7dd3fc, 0 0 24px rgba(56, 189, 248, 0.4); }
         }
         .bravo-live-title {
           font-size: 18px;
           font-weight: 800;
-          color: #4ade80;
+          color: #7dd3fc;
           margin: 0;
           letter-spacing: 0.3px;
         }
@@ -7334,8 +7383,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size: 13px;
           font-weight: 700;
           color: #fff;
-          background: rgba(34, 197, 94, 0.2);
-          border: 1px solid rgba(34, 197, 94, 0.35);
+          background: rgba(56, 189, 248, 0.2);
+          border: 1px solid rgba(56, 189, 248, 0.35);
           padding: 4px 12px;
           border-radius: 0;
           letter-spacing: 0.3px;
@@ -7351,19 +7400,19 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           gap: 8px;
           padding: 12px 16px;
           background: rgba(15, 23, 42, 0.4);
-          border-left: 1px solid rgba(34, 197, 94, 0.18);
-          border-right: 1px solid rgba(34, 197, 94, 0.18);
+          border-left: 1px solid rgba(56, 189, 248, 0.18);
+          border-right: 1px solid rgba(56, 189, 248, 0.18);
         }
         .bravo-live-game-card {
           padding: 10px 14px;
-          background: rgba(34, 197, 94, 0.06);
-          border: 1px solid rgba(34, 197, 94, 0.15);
+          background: rgba(56, 189, 248, 0.06);
+          border: 1px solid rgba(56, 189, 248, 0.15);
           border-radius: 0;
           transition: all 0.2s;
         }
         .bravo-live-game-card:hover {
-          background: rgba(34, 197, 94, 0.12);
-          border-color: rgba(34, 197, 94, 0.3);
+          background: rgba(56, 189, 248, 0.12);
+          border-color: rgba(56, 189, 248, 0.3);
           transform: translateY(-1px);
           box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
         }
@@ -7387,7 +7436,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           gap: 4px;
           font-size: 12px;
           font-weight: 600;
-          color: #4ade80;
+          color: #7dd3fc;
         }
         .bravo-game-waiting {
           display: inline-flex;
@@ -7400,7 +7449,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .bravo-live-footer {
           padding: 10px 16px;
           background: rgba(15, 23, 42, 0.3);
-          border: 1px solid rgba(34, 197, 94, 0.18);
+          border: 1px solid rgba(56, 189, 248, 0.18);
           border-top: none;
           border-radius: 0 0 16px 16px;
           display: flex;
@@ -7451,7 +7500,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           width: 8px;
           height: 8px;
           border-radius: 50%;
-          background: rgba(34, 197, 94, 0.5);
+          background: rgba(56, 189, 248, 0.5);
           animation: bravoPulse 1.2s ease-in-out infinite;
         }
 

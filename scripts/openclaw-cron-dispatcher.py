@@ -209,6 +209,7 @@ AUTH_UNPROVEN_LIMIT = 12
 # Public Poker Near Me directory monitor. This deliberately observes the same
 # API and published snapshot a visitor receives; it never refreshes or mutates
 # either source. Samples remain bounded across the dispatcher process lifetime.
+_pnm_collectors_state = {'consec_fail': 0, 'alert_sent': False}
 _pnm_directory_health_state = {
     'consec_fail': 0,
     'alert_sent': False,
@@ -1254,6 +1255,7 @@ ALL_CRONS = [
     ('_internal/workers-healthcheck',             dict(minute='*/5')),      # every 5 min
     ('_internal/auth-drift-watchdog',             dict(minute='*/5')),      # every 5 min — catches a rotation that missed this host
     ('_internal/pnm-directory-health',            dict(minute=35)),         # hourly — live/snapshot parity, age, and latency
+    ('_internal/pnm-collectors',                  dict(minute=26)),         # hourly — the three schedule collectors on the Mac still save data
     ('/api/internal/pnm-integrity-refresh',        dict(hour=5, minute=20)), # daily — elapsed-time freshness + exact anomaly queue
     ('_internal/heartbeat',                       dict(minute='*/15')),     # every 15 min
 ]
@@ -3138,6 +3140,46 @@ def _pnm_directory_health_job():
     _alert_flush(state)
 
 
+def _pnm_collectors_job():
+    """Raise an alert when a Poker Near Me collector stops saving data.
+
+    The collectors run on one Mac. If it sleeps, loses its connection or is
+    switched off it cannot report that itself, and schedules go stale across the
+    site. Two hourly checks in a row must agree before anything is sent.
+    """
+    state = _pnm_collectors_state
+    try:
+        response = requests.get(f'{BASE_URL}/api/poker/scraper-health',
+                                headers={'Accept': 'application/json'}, timeout=30)
+        collectors = response.json().get('collectors')
+        if not isinstance(collectors, dict) or set(collectors) != {'tournaments', 'series', 'tours'}:
+            raise RuntimeError(f'collector status missing (HTTP {response.status_code})')
+        stopped = [
+            f"{name}: {'last worked ' + str(round(entry['minutes_ago'] / 60)) + ' hours ago' if entry.get('minutes_ago') is not None else 'no record'}"
+            for name, entry in sorted(collectors.items()) if entry.get('status') != 'healthy'
+        ]
+    except Exception as exc:
+        # The site not answering is another alert's job. It proves nothing here,
+        # so it neither starts nor clears a streak.
+        log.warning(f'[pnm-collectors] status unreadable: {type(exc).__name__}: {str(exc)[:160]}')
+        _alert_flush(state)
+        return
+    if not stopped:
+        log.info('[pnm-collectors] all three collectors are saving data')
+        if state['alert_sent']:
+            _alert(state, 'Poker Near Me schedule collection is working again.', recovery=True)
+        state['consec_fail'] = 0
+        state['alert_sent'] = False
+    else:
+        log.error('[pnm-collectors] stopped: ' + '; '.join(stopped))
+        state['consec_fail'] += 1
+        if state['consec_fail'] >= 2 and not state['alert_sent']:
+            state['alert_sent'] = _alert(
+                state, 'Poker Near Me schedule collection has stopped - ' + '; '.join(stopped)
+                + '. Check that the Mac that runs the collectors is on and connected.')
+    _alert_flush(state)
+
+
 def _heartbeat_job():
     """Internal cron — logs ALIVE so journalctl scrapers can detect liveness."""
     routed = len(WORKERS_PREFERRED)
@@ -3151,6 +3193,7 @@ _alert_bind('workers-health', _workers_health_state)
 _alert_bind('auth-drift', _auth_drift_state)
 _alert_bind('auth-drift-unproven', _auth_unproven_state)
 _alert_bind('pnm-directory-health', _pnm_directory_health_state)
+_alert_bind('pnm-collectors', _pnm_collectors_state)
 _alert_bind('trivia-nightly-preflight', _trivia_preflight_state)
 
 
@@ -3158,6 +3201,7 @@ INTERNAL_JOBS = {
     '_internal/workers-healthcheck': _workers_healthcheck_job,
     '_internal/auth-drift-watchdog': _auth_drift_watchdog_job,
     '_internal/pnm-directory-health': _pnm_directory_health_job,
+    '_internal/pnm-collectors':      _pnm_collectors_job,
     '_internal/heartbeat':           _heartbeat_job,
 }
 

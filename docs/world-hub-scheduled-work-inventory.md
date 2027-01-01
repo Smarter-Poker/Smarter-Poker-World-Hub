@@ -39,7 +39,7 @@ land as steps inside `club-stats-maintenance` rather than as new routes.
 | Schedule (UTC) | Route | Class | What it does and writes |
 | --- | --- | --- | --- |
 | `*/15 * * * *` | `marketplace-health` | Observer | Reads storefront health, writes telemetry only. |
-| `0 2 * * *` | `signup-probe` | Observer | Synthetic signup; writes its own probe result rows. |
+| `20 2 * * *` | `signup-probe` | Observer | Synthetic signup, through phone and email proof to the free chips' gate (never paid); writes its own probe result rows. |
 | `*/15 * * * *` | `signup-probe-restricted` | Observer | Restricted-region synthetic signup. Writes nothing. |
 | `0 6 * * *` | `trigger-audit` | Observer | `signup_audit_check`. Asserts critical triggers still exist; writes audit rows. |
 | `0 7 * * *` | `email-deliverability-check` | Observer | Nightly email health audit; writes audit rows. |

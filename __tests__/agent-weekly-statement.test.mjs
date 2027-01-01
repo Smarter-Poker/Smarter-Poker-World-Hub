@@ -1,6 +1,7 @@
 // The weekly agent statement reads at a glance on a phone: who, which club,
 // which week, each player's rake and rakeback, the totals, and one bottom line
 // that matches the Monday invoice. Display only; nothing is recomputed.
+import { withInvoiceParts } from './helpers/invoiceParts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,7 +37,7 @@ function compile(path, resolve) {
         fileName: 'fixture.jsx', compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
     const module = { exports: {} };
-    new Function('require', 'module', 'exports', code)(resolve, module, module.exports);
+    new Function('require', 'module', 'exports', code)(withInvoiceParts(resolve), module, module.exports);
     return module.exports;
 }
 const card = () => compile('../src/components/messenger/AgentStatementCard.js', name => name === 'react' ? React

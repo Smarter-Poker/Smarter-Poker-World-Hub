@@ -1,3 +1,4 @@
+import { withInvoiceParts } from './helpers/invoiceParts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -45,7 +46,7 @@ function compiled(path, load) {
         jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022,
     } }).outputText;
     const module = { exports: {} };
-    new Function('require', 'module', 'exports', code)(load, module, module.exports);
+    new Function('require', 'module', 'exports', code)(withInvoiceParts(load), module, module.exports);
     return module.exports.default;
 }
 const Invoice = compiled('../src/components/messenger/AccountingInvoiceCard.js',

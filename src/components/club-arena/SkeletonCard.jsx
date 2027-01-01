@@ -6,7 +6,7 @@
  * Drop-in replacement for any loading spinner.
  */
 
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 
 // Inject shimmer keyframe once globally
 let _shimmerInjected = false;

@@ -28,7 +28,7 @@ const FEATURES_FAQS = [
   {
     question: 'Can Poker Room Managers And Home Game Hosts Use Smarter.Poker?',
     answer:
-      'Yes. Club Commander Is A Paid Monthly Plan With Waitlists, Clocks, Text Alerts And TV Displays For Card Rooms. Hosting In The Home Games Directory Is Free And Includes A Tournament Clock.',
+      'Yes. Club Commander Is A Paid Monthly Plan With Waitlists, Clocks, Text Alerts And TV Displays For Card Rooms. Home Games Are Free And Include A Tournament Clock.',
   },
 ];
 
@@ -87,7 +87,7 @@ export const ALL_FEATURES = [
     slug: 'club-commander',
     title: 'Club Commander Live Poker Room Management',
     badge: 'First Month $1',
-    description: 'Waitlists, Tournament Clocks, TV Displays, Text Alerts And Dealer Rotation For Poker Rooms, In A Browser. Players Use It Free. Home Game $49, Charity $199, Club $299 A Month; First Month $1.',
+    description: 'Waitlists, Tournament Clocks, TV Displays, Text Alerts And Dealer Rotation For Poker Rooms, In A Browser. Players Use It Free. Home Game Free; Charity $199, Club $299 A Month, First Month $1.',
     href: '/features/club-commander',
     appHref: '/hub/commander',
     mdHref: '/features/club-commander.md',
@@ -126,7 +126,7 @@ export const ALL_FEATURES = [
   {
     slug: 'home-poker-games',
     title: 'Home Poker Game Directory & Host Tools',
-    badge: 'Free To Host And Join',
+    badge: 'Free To Join',
     description: 'Find Home Games By City And State, Ask For A Seat, And Host Your Own With A Waitlist And A Tournament Clock. Free For Hosts And Players.',
     href: '/features/home-poker-games',
     appHref: '/hub/home-games',
@@ -148,7 +148,7 @@ export const ALL_FEATURES = [
     title: 'Live Poker Near Me & Cardroom Directory',
     // Read at render time: the page renders ALL_FEATURES inside its room-count read.
     get badge() { return `${currentRoomLabel()} Poker Rooms`; },
-    get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
+    get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, 1,800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
     href: '/features/poker-near-me',
     appHref: '/hub/poker-near-me/lobby',
     mdHref: '/features/poker-near-me.md',

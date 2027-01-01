@@ -412,7 +412,7 @@ test('pages/api/og/club-game.js obeys edge runtime, server-only facts, zero $ / 
     assert.match(og, /readSharedTable\(id\)/);
     assert.match(og, /readSharedLightning\(id\)/);
     assert.match(og, /normalizeGameId\(searchParams\.get\('id'\) \|\| ''\)/);
-    assert.match(og, /club-arena-invite-bg\.jpg/);
+    assert.match(og, /club-arena-share-bg\.jpg/);
     assert.match(og, /fitOgTitle\(/);
     assert.match(og, /fitOgSubtitle\(/);
     assert.match(og, /fitOgFactValue\(/);

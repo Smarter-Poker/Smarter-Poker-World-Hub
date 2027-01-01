@@ -14,6 +14,7 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { canonicalPublicUrl } from '../../../../src/lib/publicOrigin.mjs';
 import { gamesAhead } from '../../../../src/lib/home-games/playerSchedule.mjs';
+import { withHostReliability } from '../../../../src/lib/home-games/hostReliability.mjs';
 import { publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable, publicLocationFilter } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
@@ -91,8 +92,7 @@ export default async function handler(req, res) {
           typical_time,
           frequency,
           member_count,
-          games_hosted,
-          created_at, last_activity_at, visibility_override_until,
+          created_at, last_activity_at, inactivity_hidden_sent_at,
           owner:owner_id (
             id,
             display_name,
@@ -200,14 +200,10 @@ export default async function handler(req, res) {
 
       const upcomingGamesOut = await addPublicHomeGameSeatCounts(getSupabase(), ahead);
 
-      // Get recent game history (count only)
-      const { count: recentGamesCount, error: recentGamesError } = await getSupabase()
-        .from('commander_home_games')
-        .select('*', { count: 'exact', head: true })
-        .eq('group_id', group.id)
-        .eq('status', 'completed')
-        .gte('scheduled_date', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
-      if (recentGamesError) throw recentGamesError;
+      // Proven games only, null when unread. `completed` rows and the stored counter
+      // include games the clock closed without anybody playing (hostReliability.mjs).
+      const [{ games_hosted: gamesHosted, games_last_90_days: gamesLast90Days }] =
+        await withHostReliability(getSupabase(), [{ id: group.id }]);
 
       const publicSlug = linkedPages.find((p) => p?.is_public !== false && !homeListingHidden(p) && typeof p?.slug === 'string')?.slug || null;
 
@@ -236,7 +232,7 @@ export default async function handler(req, res) {
             typical_time: group.typical_time,
             frequency: group.frequency,
             member_count: group.member_count,
-            games_hosted: group.games_hosted,
+            games_hosted: gamesHosted,
             host: group.owner?.display_name || 'Host',
             // host_id enables the owner exception client-side: without it a
             // host viewing their own private group by code was shown
@@ -247,8 +243,8 @@ export default async function handler(req, res) {
           },
           upcoming_games: upcomingGamesOut,
           stats: {
-            games_last_90_days: recentGamesCount || 0,
-            total_games_hosted: group.games_hosted,
+            games_last_90_days: gamesLast90Days,
+            total_games_hosted: gamesHosted,
             total_members: group.member_count
           },
           links: {

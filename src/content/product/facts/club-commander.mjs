@@ -2,18 +2,19 @@ import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../../../lib/commanderPlans.
 
 const usd = (cents) => `$${cents / 100}`;
 const plans = Object.values(COMMANDER_PLANS);
-const LIST = plans.map((plan) => `${plan.name} ${usd(plan.cents)}`).join(', ');
+const paid = plans.filter((plan) => plan.cents > 0);
+const LIST = paid.map((plan) => `${plan.name} ${usd(plan.cents)}`).join(', ');
 const FIRST = `First Month ${usd(FIRST_MONTH_CENTS)}`;
 
 export default Object.freeze({
   id: 'club-commander',
   access: 'paid',
   name: 'Club Commander Live Poker Room Management',
-  price: `${LIST} A Month; ${FIRST}`,
-  priceRange: `${usd(Math.min(...plans.map((p) => p.cents)))} To ${usd(Math.max(...plans.map((p) => p.cents)))} A Month`,
+  price: `Home Game Free; ${LIST} A Month, ${FIRST}`,
+  priceRange: `Free For Home Games; ${usd(Math.min(...paid.map((p) => p.cents)))} To ${usd(Math.max(...paid.map((p) => p.cents)))} A Month For Rooms`,
   summary: 'Waitlists, Tournament Clocks, TV Displays, Text Alerts And Dealer Rotation For Poker Rooms, In A Browser. Players Use It Free.',
-  answer: `Club Commander Is A Monthly Plan: ${LIST}. The First Month Of Any Plan Is ${usd(FIRST_MONTH_CENTS)}. Players Use It Free.`,
-  homeGameAnswer: `Yes. The Home Game Plan Covers Up To Five Tables For ${usd(COMMANDER_PLANS.home_game.cents)} A Month, With The First Month At ${usd(FIRST_MONTH_CENTS)}. If You Only Need A Listing, Seat Requests And A Clock, Hosting In The Home Games Directory Is Free.`,
+  answer: `Club Commander Is Free For Home Games. Rooms Pay Monthly: ${LIST}. The First Month Is ${usd(FIRST_MONTH_CENTS)}. Players Use It Free.`,
+  homeGameAnswer: 'Yes. Home Games Of Up To Five Tables Are Free, With No Card, And So Is Your Listing In The Home Games Directory.',
   features: Object.freeze([
     { title: 'Digital Waitlists', description: 'Players Join Online, At The Kiosk Or At The Desk. The Floor Calls A Seat From A Tablet.' },
     { title: 'TV Displays', description: 'Show Tables, Waitlists And Tournament Clocks On Any Smart TV With A Browser. Included With The Charity And Club Plans.' },

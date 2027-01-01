@@ -325,7 +325,7 @@ export const AI_FANOUT_WAVE1_GUIDES = {
         name: 'Smarter.Poker',
         bestFor: 'Best Complete Poker Ecosystem (Clubs, Live Home Games, Training & Tools)',
         verdict: 'Unifies Online Private Clubs, Live Local Home Game Hosting, Free Daily Tournaments, GTO Training, And 52 Calculators Under One Free Account.',
-        pros: ['Private Play-Credit Clubs That Are Free To Create, Plus A Free Home Game Directory', 'Integrated Home Game Director, Blind Structures, And Payout Calculators', 'Includes Zero-To-Hero Poker Academy And 100+ GTO Training Drills'],
+        pros: ['Private Play-Credit Clubs That Are Free To Create, Plus A Home Game Directory', 'Integrated Home Game Director, Blind Structures, And Payout Calculators', 'Includes Zero-To-Hero Poker Academy And 100+ GTO Training Drills'],
         cons: ['Focused On Core Poker Formats (NLH/PLO) Rather Than Novelty Mixed Variants'],
       },
       {

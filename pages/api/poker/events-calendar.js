@@ -29,6 +29,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import {
   decodeScrapedTournamentText,
+  plainTournamentName,
   fetchAllRows,
   isRecurringScheduleRow,
   isServableDailyTournamentRow,
@@ -40,6 +41,7 @@ import {
   isServableSeriesParentEvidence,
   toPokerSeriesRouteId,
 } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+import { isGroupPubliclyVisible } from '../../../src/lib/home-games/locationUtils.js';
 import { listedHomeGameTournaments, homeGameTournamentZone } from '../../../src/lib/poker-near-me/dailyTournamentServing.mjs';
 import { gameStart } from '../../../src/lib/home-games/playerSchedule.mjs';
 import { publicDistanceToGroup } from '../../../src/lib/home-games/geoPrivacy';
@@ -509,8 +511,7 @@ async function handler(req, res) {
       .select(`id, title, game_type, stakes, buyin_min, buyin_max, scheduled_date, start_time,
                max_players, rsvp_yes, status, format, starting_stack, structure, timezone, rsvps_closed, rsvp_closes_at,
                group:commander_home_groups!inner ( id, club_code, name, city, state, latitude, longitude,
-                 profile_photo_url, timezone, is_private, is_active, last_activity_at, created_at,
-                 visibility_override_until )`)
+                 profile_photo_url, timezone, is_private, is_active, inactivity_hidden_sent_at )`)
       .eq('format', 'tournament')
       .in('status', ['scheduled', 'confirmed', 'in_progress'])
       .gte('scheduled_date', rangeStartKey)
@@ -597,7 +598,7 @@ async function handler(req, res) {
         if (dtRows) {
           for (const t of dtRows) {
             if (!isServableDailyTournamentRow(t)) continue;
-            const tName = decodeScrapedTournamentText(t.tournament_name) || '';
+            const tName = plainTournamentName(t.tournament_name) || '';
             const dailyVenueName = decodeScrapedTournamentText(t.venue_name) || '';
             if (!tName || !dailyVenueName
               || tName.startsWith('@') || tName.startsWith('{') || tName.startsWith('[')) continue;
@@ -1008,13 +1009,12 @@ async function handler(req, res) {
     // ──────────────────────────────────────────────────────────────
     // SOURCE 4: Home Games (public tournament-format games)
     // Same privacy contract as /api/public/home-games/discover: public,
-    // active groups only; 45-day activity cutoff; scheduled/confirmed games;
+    // active, listed groups only; scheduled/confirmed games;
     // grid-protected coordinates and whole-mile public distances.
     // ──────────────────────────────────────────────────────────────
     let homeEvents = [];
     if (includeHome) {
       try {
-        const HG_INACTIVITY_MS = 45 * 24 * 60 * 60 * 1000;
         if (prefetchedHomeResult?.__threw) throw prefetchedHomeResult.__threw;
         const homeResult = prefetchedHomeResult;
         const hgRows = homeResult.error || homeResult.truncated ? [] : homeResult.rows;
@@ -1030,7 +1030,7 @@ async function handler(req, res) {
             // The calendar can show a running game. Only a future game can open requests.
             if (hg.status !== 'in_progress' && !(starts > nowMs)) continue;
             const g = hg.group;
-            if (!g || g.is_private || !g.is_active) continue;
+            if (!g || g.is_private || !g.is_active || !isGroupPubliclyVisible(g)) continue;
             const homeEventName = decodeScrapedTournamentText(
               hg.title || 'Home Game Tournament',
             );
@@ -1038,11 +1038,6 @@ async function handler(req, res) {
               g.name || 'Private Home Game',
             );
             if (!homeEventName || !homeVenueName) continue;
-            const lastActive = Math.max(
-              g.last_activity_at ? Date.parse(g.last_activity_at) : 0,
-              g.created_at ? Date.parse(g.created_at) : 0);
-            const overrideMs = g.visibility_override_until ? Date.parse(g.visibility_override_until) : 0;
-            if (nowMs - lastActive > HG_INACTIVITY_MS && overrideMs < nowMs) continue;
 
             if (safeState && (g.state || '').toUpperCase() !== safeState.toUpperCase()) continue;
             if (safeCity && !(g.city || '').toLowerCase().includes(safeCity.toLowerCase())) continue;

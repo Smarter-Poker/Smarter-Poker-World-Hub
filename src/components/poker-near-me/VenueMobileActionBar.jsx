@@ -76,7 +76,8 @@ export default function VenueMobileActionBar({
         </button>
       )}
 
-      <style jsx>{`
+      {/* Global: a scoped rule never reaches the Link, which drew as bare text. */}
+      <style jsx global>{`
         .venue-mobile-sticky-bar {
           display: none;
         }
@@ -87,10 +88,9 @@ export default function VenueMobileActionBar({
             right: 0;
             bottom: 0;
             z-index: 95;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: center;
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
             gap: 6px;
             padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
             background: rgba(10, 15, 28, 0.96);
@@ -98,22 +98,24 @@ export default function VenueMobileActionBar({
             backdrop-filter: blur(12px);
           }
           .venue-mobile-sticky-btn {
-            flex: 1 1 auto;
+            min-width: 0;
             min-height: 44px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            padding: 8px 10px;
+            padding: 4px;
             border-radius: 10px;
             border: 1px solid rgba(148, 163, 184, 0.28);
             background: rgba(30, 41, 59, 0.85);
             color: #f8fafc;
-            font-size: 13px;
+            font-family: inherit;
+            /* Wins over the page's larger control text, which ran out of the button. */
+            font-size: clamp(11px, 3.3vw, 13px) !important;
             font-weight: 600;
+            line-height: 1.15;
             text-decoration: none;
             text-align: center;
             cursor: pointer;
-            white-space: nowrap;
           }
           .venue-mobile-sticky-btn--primary {
             background: #2563eb;

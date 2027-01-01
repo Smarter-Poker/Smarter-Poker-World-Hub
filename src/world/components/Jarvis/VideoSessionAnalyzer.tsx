@@ -77,7 +77,7 @@ Please analyze:
             case 'good': return '#4CAF50';
             case 'bad': return '#f44336';
             case 'question': return '#2196F3';
-            case 'review': return '#FF9800';
+            case 'review': return '#86daff';
         }
     };
 
@@ -93,7 +93,7 @@ Please analyze:
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '380px',
@@ -106,13 +106,13 @@ Please analyze:
                 alignItems: 'center',
                 marginBottom: '12px'
             }}>
-                <h4 style={{ margin: 0, color: '#FFD700', fontSize: '14px', fontWeight: 600 }}>
+                <h4 style={{ margin: 0, color: '#86daff', fontSize: '14px', fontWeight: 600 }}>
                     🎬 Video Session Analyzer
                 </h4>
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -132,8 +132,8 @@ Please analyze:
                         placeholder="1:23:45"
                         style={{
                             width: '80px', padding: '6px',
-                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 215, 0, 0.2)',
-                            borderRadius: '4px', color: '#FFD700', fontSize: '11px', textAlign: 'center'
+                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(134, 218, 255, 0.2)',
+                            borderRadius: '4px', color: '#86daff', fontSize: '11px', textAlign: 'center'
                         }}
                     />
                     <select
@@ -141,7 +141,7 @@ Please analyze:
                         onChange={e => setNewMoment({ ...newMoment, category: e.target.value as VideoMoment['category'] })}
                         style={{
                             padding: '6px', flex: 1,
-                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 215, 0, 0.2)',
+                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px', color: getCategoryColor(newMoment.category), fontSize: '11px'
                         }}
                     >
@@ -160,15 +160,15 @@ Please analyze:
                         placeholder="What Happened In This Hand?"
                         style={{
                             flex: 1, padding: '6px 10px',
-                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 215, 0, 0.2)',
+                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px', color: '#fff', fontSize: '10px'
                         }}
                     />
                     <button
                         onClick={addMoment}
                         style={{
-                            padding: '6px 14px', background: 'rgba(255, 215, 0, 0.2)',
-                            border: 'none', borderRadius: '4px', color: '#FFD700',
+                            padding: '6px 14px', background: 'rgba(134, 218, 255, 0.2)',
+                            border: 'none', borderRadius: '4px', color: '#86daff',
                             fontSize: '11px', cursor: 'pointer'
                         }}
                     >
@@ -230,7 +230,7 @@ Please analyze:
                                 <div style={{
                                     fontSize: '10px',
                                     fontWeight: 600,
-                                    color: '#FFD700'
+                                    color: '#86daff'
                                 }}>
                                     {moment.timestamp}
                                 </div>
@@ -287,7 +287,7 @@ Please analyze:
                 style={{
                     width: '100%', padding: '12px',
                     background: moments.length > 0
-                        ? 'linear-gradient(135deg, #FFD700, #FFA500)'
+                        ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
                         : 'rgba(255, 255, 255, 0.1)',
                     border: 'none', borderRadius: '8px',
                     color: moments.length > 0 ? '#000' : 'rgba(255, 255, 255, 0.3)',

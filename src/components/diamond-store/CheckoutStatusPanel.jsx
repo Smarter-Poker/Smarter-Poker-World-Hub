@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { VipClubClaim } from '../vip/VipClubClaim';
 
 import styles from './CheckoutStatusPanel.module.css';
@@ -7,7 +8,20 @@ import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
 import { checkoutReceiptHref } from '../../lib/store/checkoutReconciliation';
 import { formatUsdCents } from '../../lib/store/formatStoreMoney.mjs';
 
+import { CUSTOM_AVATAR_CREATION_OPEN } from '../../content/product/passes.mjs';
 import { VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
+
+// The creator opens over the receipt, never on another page, and it asks the
+// server for access itself. A shopper who never opens it never downloads it.
+const AvatarCreator = dynamic(() => import('../avatars/AvatarSelectorModal'), { ssr: false });
+
+/** A receipt the server verified for this shopper's own VIP, delivered now. */
+export function offersVipAvatar(state, open = CUSTOM_AVATAR_CREATION_OPEN) {
+  if (!open) return false;
+  const receipt = state?.receipt;
+  if (receipt?.orderSource !== 'vip') return false; // Monthly and Lifetime.
+  return receipt.vipSignup ? !!receipt.vipSignup.vipThrough : state.status === 'complete';
+}
 
 const COPY = {
   refunded: {
@@ -43,7 +57,7 @@ const COPY = {
   canceled: {
     eyebrow: 'Checkout Closed',
     title: 'You Left Checkout',
-    body: 'If You Saw A Charge, Check Your Order History Before Trying Again.',
+    body: 'No Charge Was Made Unless Shown In Your Order History. If Your Bank Declined The Card Check, You Can Try Again Anytime With Apple Pay, Google Pay, Cash App Pay, Or Another Card.',
     mark: 'Closed',
   },
   failed: {
@@ -74,6 +88,7 @@ function amountLabel(receipt) {
 }
 export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
   const panelRef = useRef(null);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     if (!state?.status) return undefined;
@@ -124,7 +139,7 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
             {vip && <>
               <div><dt>VIP Access</dt><dd>{vip.vipThrough ? 'Through ' + vipDate(vip.vipThrough) : 'Unconfirmed'}</dd></div>
               <div><dt>Diamonds</dt><dd>{vip.diamonds ? '+' + vip.diamonds : 'Unconfirmed'}</dd></div>
-              <div><dt>Promo Chips</dt><dd>{vip.chips ? '+' + vip.chips : 'Unconfirmed'}</dd></div>
+              <div><dt>Promo Chips</dt><dd>{vip.chips ? '+' + vip.chips : vip.action === 'phone' ? 'Waiting On Phone Verification (+25 Ready)' : vip.action === 'club' ? 'Waiting On Club Join (+25 Ready)' : 'Unconfirmed'}</dd></div>
               {vip.club && <div><dt>Club</dt><dd data-user-content="true">{vip.club}</dd></div>}
               {vip.renewsAt && <div><dt>Next Charge</dt><dd>$20 On {vipDate(vip.renewsAt)}</dd></div>}
             </>}
@@ -158,8 +173,13 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
         )}
         {state.status !== 'verifying' && (
           <div className={styles.actions}>
-            {vip?.action === 'phone' && <Link href="/hub/verify-phone?choice=phone" className={styles.primaryAction}>Verify Phone</Link>}
+            {vip?.action === 'phone' && <Link href="/hub/verify-phone?choice=phone" className={styles.primaryAction}>Verify Phone To Claim 25 Chips</Link>}
             {vip?.action === 'club' && <VipClubClaim accountId={receipt.accountId} className={styles.primaryAction} />}
+            {offersVipAvatar(state) && (
+              <button type="button" className={styles.primaryAction} onClick={() => setCreating(true)}>
+                Create Your VIP Avatar
+              </button>
+            )}
             {vip?.vipThrough && <Link href="/hub/vip-membership/manage" className={styles.secondaryAction}>Manage VIP</Link>}
             {['complete', 'review'].includes(state.status) && receiptHref && (
               <Link href={receiptHref} className={styles.primaryAction}>
@@ -183,6 +203,7 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
           </div>
         )}
       </div>
+      {creating && <AvatarCreator isOpen startCreating onClose={() => setCreating(false)} />}
       {state.status !== 'verifying' && (
         <button
           type="button"

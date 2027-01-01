@@ -342,7 +342,7 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
       }}>
         <div style={{ padding: '18px 18px 12px', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <div style={{ flex: 1 }}>
-            <div style={{ color: '#fbbf24', fontSize: 12, fontWeight: 800, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+            <div style={{ color: '#86daff', fontSize: 12, fontWeight: 800, letterSpacing: 1.2, textTransform: 'uppercase' }}>
               Poker Hand Builder
             </div>
             <h2 style={{ margin: '4px 0 2px', fontSize: 22 }}>Add Real Cards To Your Post</h2>
@@ -373,8 +373,8 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
                 padding: 10,
                 textAlign: 'left',
                 borderRadius: 12,
-                border: zone === area.id ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.12)',
-                background: zone === area.id ? 'rgba(245,158,11,0.10)' : 'rgba(255,255,255,0.04)',
+                border: zone === area.id ? '2px solid #86daff' : '1px solid rgba(255,255,255,0.12)',
+                background: zone === area.id ? 'rgba(134,218,255,0.10)' : 'rgba(255,255,255,0.04)',
                 color: '#fff',
               }}
             >
@@ -405,7 +405,7 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
                 <span aria-live="polite" style={{ color: '#94a3b8' }}>{area.count}/{area.limit}</span>
               </button>
               {area.id === 'board' && (
-                <div aria-live="polite" style={{ color: '#fbbf24', fontSize: 10, fontWeight: 800, marginBottom: 5 }}>
+                <div aria-live="polite" style={{ color: '#86daff', fontSize: 10, fontWeight: 800, marginBottom: 5 }}>
                   {boardPrompt}
                 </div>
               )}
@@ -425,7 +425,7 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
                     key={`empty-${index}`}
                     role="img"
                     aria-label={`Empty ${BOARD_STREETS[index]} slot`}
-                    style={{ flexShrink: 0, width: 34, height: 48, margin: '0 5px', boxSizing: 'border-box', borderRadius: 4, border: '1px dashed #f59e0b' }}
+                    style={{ flexShrink: 0, width: 34, height: 48, margin: '0 5px', boxSizing: 'border-box', borderRadius: 4, border: '1px dashed #86daff' }}
                   />
                 )) : (
                   <span style={{ color: '#64748b', fontSize: 12 }}>Tap Cards Below To Add Them Here</span>
@@ -480,7 +480,7 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
         </section>
 
         <section aria-labelledby="poker-card-presets-title" style={{ margin: '0 18px 14px', padding: 12, borderRadius: 12, border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.04)' }}>
-          <div id="poker-card-presets-title" style={{ color: '#fbbf24', fontSize: 12, fontWeight: 800, letterSpacing: 0.7, textTransform: 'uppercase' }}>
+          <div id="poker-card-presets-title" style={{ color: '#86daff', fontSize: 12, fontWeight: 800, letterSpacing: 0.7, textTransform: 'uppercase' }}>
             Saved Hands And Boards
           </div>
           {!accountId ? (
@@ -528,7 +528,7 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
                         type="button"
                         onClick={() => applyPreset(preset)}
                         aria-label={`Use ${preset.name} preset`}
-                        style={{ flex: '1 1 130px', minWidth: 0, minHeight: 44, padding: '8px 10px', border: '1px solid rgba(245,158,11,0.42)', borderRadius: 8, background: 'rgba(245,158,11,0.10)', color: '#fff', fontWeight: 800, textAlign: 'left', cursor: 'pointer' }}
+                        style={{ flex: '1 1 130px', minWidth: 0, minHeight: 44, padding: '8px 10px', border: '1px solid rgba(134,218,255,0.42)', borderRadius: 8, background: 'rgba(134,218,255,0.10)', color: '#fff', fontWeight: 800, textAlign: 'left', cursor: 'pointer' }}
                       >
                         {preset.name}
                       </button>
@@ -560,7 +560,7 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
         </section>
 
         <div style={{ padding: '0 12px 10px' }}>
-          <div style={{ color: '#fbbf24', fontSize: 11, fontWeight: 800, margin: '0 6px 6px' }}>
+          <div style={{ color: '#86daff', fontSize: 11, fontWeight: 800, margin: '0 6px 6px' }}>
             Quick Rank: Hold A, K, Q, J, 1, Or 9 Through 2. 1 Means 10.
           </div>
           <div
@@ -590,8 +590,8 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
                     minHeight: 44,
                     padding: 0,
                     borderRadius: 10,
-                    border: active ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.18)',
-                    background: pressing ? 'rgba(245,158,11,0.28)' : active ? 'rgba(245,158,11,0.16)' : 'rgba(255,255,255,0.06)',
+                    border: active ? '2px solid #86daff' : '1px solid rgba(255,255,255,0.18)',
+                    background: pressing ? 'rgba(134,218,255,0.28)' : active ? 'rgba(134,218,255,0.16)' : 'rgba(255,255,255,0.06)',
                     color: '#fff',
                     fontSize: 16,
                     fontWeight: 900,
@@ -619,7 +619,7 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
               gap: 5,
               padding: '9px 8px',
               borderRadius: 12,
-              border: '1px solid rgba(245,158,11,0.48)',
+              border: '1px solid rgba(134,218,255,0.48)',
               background: 'rgba(2,6,23,0.82)',
               boxShadow: '0 12px 28px rgba(0,0,0,0.34)',
             }}
@@ -696,7 +696,7 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
 
         <div style={{ padding: '12px 18px 18px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           {insertHint && (
-            <p id="poker-card-picker-insert-hint" style={{ flexBasis: '100%', margin: 0, color: '#fbbf24', fontSize: 12, fontWeight: 700 }}>
+            <p id="poker-card-picker-insert-hint" style={{ flexBasis: '100%', margin: 0, color: '#86daff', fontSize: 12, fontWeight: 700 }}>
               {insertHint}
             </p>
           )}
@@ -713,7 +713,7 @@ export default function PokerCardPicker({ accountId = null, initialMarkup = '', 
             onClick={() => canInsert && onInsert(insertion)}
             aria-disabled={!canInsert}
             aria-describedby={insertHint ? 'poker-card-picker-insert-hint' : undefined}
-            style={{ flex: 1, minWidth: 44, minHeight: 44, padding: '11px 18px', borderRadius: 9, border: 0, background: canInsert ? 'linear-gradient(135deg, #f59e0b, #dc7b08)' : '#334155', color: '#fff', fontWeight: 800, cursor: canInsert ? 'pointer' : 'not-allowed' }}
+            style={{ flex: 1, minWidth: 44, minHeight: 44, padding: '11px 18px', borderRadius: 9, border: 0, background: canInsert ? 'linear-gradient(135deg, #0866ff, #0b57d0)' : '#334155', color: '#fff', fontWeight: 800, cursor: canInsert ? 'pointer' : 'not-allowed' }}
           >
             Add Cards To Post
           </button>

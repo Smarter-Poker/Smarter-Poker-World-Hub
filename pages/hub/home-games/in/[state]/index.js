@@ -12,7 +12,6 @@
 //   - Breadcrumbs + neighbor-state suggestions for internal linking
 
 import { serviceRoleKeyOrNull } from '../../../../../src/lib/server/serviceRoleKey';
-import { handleCommanderLinkClick } from '../../../../../src/lib/commander/openClubCommander';
 import Head from 'next/head';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
@@ -128,7 +127,7 @@ async function countVisibleGamesByState(supabase, codes) {
     nPages.map(p => p.linked_entity_id).filter(Boolean),
     (ids) => supabase
       .from('commander_home_groups')
-      .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+      .select('id, is_active, is_private, inactivity_hidden_sent_at')
       .in('id', ids),
     { chunkSize: GROUP_ID_CHUNK },
   );
@@ -237,7 +236,7 @@ export async function getServerSideProps({ params, req, res, query }) {
         // __NEXT_DATA__ in the HTML, so selecting them published raw home
         // coordinates on a page built specifically to be crawled and cached.
         // Do not re-add them.
-        .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+        .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, is_active, is_private, inactivity_hidden_sent_at')
         .in('id', ids),
       { chunkSize: GROUP_ID_CHUNK },
     );
@@ -452,13 +451,13 @@ export default function HomeGamesByState({
     ? `The Poker Home Games Directory For ${stateName} Is Temporarily Unavailable. Please Try Again Shortly.`
     : games.length > 0
     ? `Browse ${games.length} Active Poker Home Game${games.length === 1 ? '' : 's'} In ${stateName}. Find Weekly Cash Games, Tournaments, And Friendly Home Games Across ${cities.length} ${cities.length === 1 ? 'City' : 'Cities'}.`
-    : `Be The First To Host A Poker Home Game In ${stateName}. List Your Game 100% Free And Get Discovered By Local Players.`;
+    : `Be The First To Host A Poker Home Game In ${stateName}. List Your Game And Get Discovered By Local Players.`;
 
   const canonical = `https://smarter.poker/hub/home-games/in/${stateSlug}`;
   const stateFaqs = [
     {
       question: `How Do I Find A Private Poker Home Game In ${stateName}?`,
-      answer: `Browse The Publicly Listed Poker Home Games In ${stateName} Above, Select Any Local Club Card To View Its Stakes And Schedule, And Submit An RSVP Seat Request Directly To The Verified Host.`,
+      answer: `Browse The Publicly Listed Poker Home Games In ${stateName} Above, Select Any Local Club Card To View Its Stakes And Schedule, And Submit An RSVP Seat Request Directly To The Host.`,
     },
     {
       question: `Are Host Residential Addresses In ${stateName} Kept Private?`,
@@ -466,7 +465,7 @@ export default function HomeGamesByState({
     },
     {
       question: `What Free Tools Can Home Game Hosts In ${stateName} Use?`,
-      answer: `Hosts In ${stateName} Can List Their Club Free On Smarter.Poker And Use Our Free Tournament Blind Structure Calculator (https://smarter.poker/tools/blind-structure-calculator) And Multi-Way Side Pot Calculator (https://smarter.poker/tools/side-pot-calculator) At The Table.`,
+      answer: `Hosts In ${stateName} Can List Their Club On Smarter.Poker And Use Our Free Tournament Blind Structure Calculator (https://smarter.poker/tools/blind-structure-calculator) And Multi-Way Side Pot Calculator (https://smarter.poker/tools/side-pot-calculator) At The Table.`,
     },
   ];
 
@@ -580,7 +579,7 @@ export default function HomeGamesByState({
                   name: `How Do I Find A Private Poker Home Game In ${stateName}?`,
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: `Browse The Publicly Listed Poker Home Games In ${stateName} Above, Select Any Local Club Card To View Its Stakes And Schedule, And Submit An RSVP Seat Request Directly To The Verified Host.`,
+                    text: `Browse The Publicly Listed Poker Home Games In ${stateName} Above, Select Any Local Club Card To View Its Stakes And Schedule, And Submit An RSVP Seat Request Directly To The Host.`,
                   },
                 },
                 {
@@ -596,7 +595,7 @@ export default function HomeGamesByState({
                   name: `What Free Tools Can Home Game Hosts In ${stateName} Use?`,
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: `Hosts In ${stateName} Can List Their Club Free On Smarter.Poker And Use Our Free Tournament Blind Structure Calculator (https://smarter.poker/tools/blind-structure-calculator) And Multi-Way Side Pot Calculator (https://smarter.poker/tools/side-pot-calculator) At The Table.`,
+                    text: `Hosts In ${stateName} Can List Their Club On Smarter.Poker And Use Our Free Tournament Blind Structure Calculator (https://smarter.poker/tools/blind-structure-calculator) And Multi-Way Side Pot Calculator (https://smarter.poker/tools/side-pot-calculator) At The Table.`,
                   },
                 },
               ],
@@ -642,7 +641,7 @@ export default function HomeGamesByState({
               ) : (
                 <>
                   No Public Home Games Have Been Listed In {stateName} Yet. If You Host A Home Game,{' '}
-                  List Yours Now - It Is 100% Free.
+                  List Yours Now, Free.
                 </>
               )}
             </p>
@@ -650,12 +649,11 @@ export default function HomeGamesByState({
               data-testid="state-home-games-direct-answer"
               className="mt-3 text-sm text-[#cbd5e1] max-w-3xl bg-[#0f223d]/70 border border-[#38bdf8]/25 rounded-lg px-4 py-3 leading-relaxed"
             >
-              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Verified, Zero-Rake Social Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Payout Calculators, And Printable QR Posters Or Upgrade To Club Commander ($49/Mo After $1 First Month).
+              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Publicly Listed Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Payout Calculators, And Printable QR Posters Or Upgrade To Club Commander (Free).
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
-                href={`https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate`}
-                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                href="/hub/commander/home-games/create?from=club_commander"
                 className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#0C55C0] hover:bg-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Host In {stateName} →
@@ -820,7 +818,7 @@ export default function HomeGamesByState({
             canonicalPath={`/hub/home-games/in/${stateSlug}`}
             title={`Poker Home Games In ${stateName}`}
             slug={`state-${stateSlug}`}
-            summary={`Find Local Poker Home Games In ${stateName} On Smarter.Poker Free For Hosts And Players With Zero Rake. Hosts And Recurring ${stateName} Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
+            summary={`Find Local Poker Home Games In ${stateName} On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring ${stateName} Poker Leagues Can Use Club Commander Home Game Software Free For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
           />
         </div>
       </main>

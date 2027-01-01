@@ -5,16 +5,16 @@
  * Stripe's answers about Commander subscriptions come back through the store
  * webhook, which hands them to Commander (forwardCommanderBillingEvent).
  *
- * Prices (owner decision, 2026-12-07): Home Game $49/month, Charity
- * $199/month, Club $299/month, and the first month of any plan is $1.
- * The $1 month is a one-time coupon worth (price - $1) on the first invoice.
+ * Prices live in commanderPlans.mjs. The $1 first month is a one-time coupon
+ * worth (price - $1) on the first invoice. Home games are free, so nothing here
+ * ever makes a price, a coupon or a checkout for them.
  *
  * Every Stripe object is found by a stable key before it is created, so
  * ensuring the catalog twice never makes a second product, price or coupon.
  * A price change is a NEW lookup key (the amount is part of it); Stripe
  * prices are immutable and an old subscriber keeps the price they signed up at.
  */
-import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from './commanderPlans.mjs';
+import { COMMANDER_PLANS, FIRST_MONTH_CENTS, PAID_PLANS } from './commanderPlans.mjs';
 
 export { COMMANDER_PLANS, FIRST_MONTH_CENTS };
 export const COMMANDER_APP = 'club_commander';
@@ -22,12 +22,12 @@ export const COMMANDER_MEMBER_PLAN_APP = 'club_commander_member_plan';
 const COMMANDER_ORIGIN = 'https://commander.smarter.poker';
 
 export function priceLookupKey(tier) {
-    const plan = COMMANDER_PLANS[tier];
+    const plan = PAID_PLANS[tier];
     return plan ? `commander_${tier}_monthly_${plan.cents}` : null;
 }
 
 export function firstMonthCouponId(tier) {
-    const plan = COMMANDER_PLANS[tier];
+    const plan = PAID_PLANS[tier];
     return plan ? `commander-first-month-${tier.replace(/_/g, '-')}-${plan.cents - FIRST_MONTH_CENTS}` : null;
 }
 
@@ -44,7 +44,7 @@ export async function getStripe(env = process.env) {
 
 /** The plan's monthly price, created on first use. Returns the Stripe price id. */
 export async function ensurePlanPrice(stripe, tier) {
-    const plan = COMMANDER_PLANS[tier];
+    const plan = PAID_PLANS[tier];
     if (!plan) throw new Error(`unknown plan ${tier}`);
     const lookupKey = priceLookupKey(tier);
     const found = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
@@ -80,7 +80,7 @@ export async function ensurePlanPrice(stripe, tier) {
 
 /** The one-time coupon that makes the first month $1. Returns its id. */
 export async function ensureFirstMonthCoupon(stripe, tier) {
-    const plan = COMMANDER_PLANS[tier];
+    const plan = PAID_PLANS[tier];
     const id = firstMonthCouponId(tier);
     try {
         const c = await stripe.coupons.retrieve(id);
@@ -147,7 +147,8 @@ function sanitizeReturnUrl(raw, { requireSessionPlaceholder = false } = {}) {
 export async function createCommanderCheckout(stripe, input) {
     const tier = String(input?.tier || '');
     const venueId = Number(input?.venueId);
-    if (!COMMANDER_PLANS[tier]) return { error: 'Unknown Plan' };
+    if (COMMANDER_PLANS[tier]?.cents === 0) return { error: 'Home Games Are Free' };
+    if (!PAID_PLANS[tier]) return { error: 'Unknown Plan' };
     if (!Number.isInteger(venueId) || venueId <= 0) return { error: 'Room Required' };
     const price = await ensurePlanPrice(stripe, tier);
     const meta = { app: COMMANDER_APP, venue_id: String(venueId), tier };

@@ -103,8 +103,7 @@ test('9:16 night recap SVG escapes XML & redacts addresses, Tonight Sheet format
   assert.ok(sheet.includes('Pizza: Alex'));
 
   assert.equal(Object.keys(HG_LOCALES).sort().join(','), 'en,es,pt');
-  assert.ok(tHomeGame('es', 'socialBadge').includes('$0 Rake'));
-  assert.ok(tHomeGame('pt', 'socialBadge').includes('$0 Rake'));
+  assert.equal(tHomeGame('es', 'releaseSeat'), HG_LOCALES.es.releaseSeat);
 
   const store = createOfflineNightStore('test_key');
   await store.save('g1', { sideGames: ['bounty'] });

@@ -15,15 +15,16 @@
  *   { action: 'portal', customer_id }
  *       -> { ok, url }       Stripe's billing page (card, invoices, cancel)
  *   { action: 'catalog' }
- *       -> { ok, prices }    makes sure the three plans exist, returns ids
+ *       -> { ok, prices }    makes sure the paid plans exist, returns ids
  * Prices live in src/lib/commanderBilling.mjs.
  */
 import { verifyRelayTicket, RELAY_PURPOSE_BILLING } from '../../../src/lib/relayTicket.js';
 import {
-    COMMANDER_PLANS, getStripe, ensurePlanPrice, ensureFirstMonthCoupon,
+    getStripe, ensurePlanPrice, ensureFirstMonthCoupon,
     createCommanderCheckout, readCommanderCheckout, createCommanderPortal,
     createMemberPlanCheckout, readMemberPlanCheckout,
 } from '../../../src/lib/commanderBilling.mjs';
+import { PAID_PLANS } from '../../../src/lib/commanderPlans.mjs';
 
 export const config = { maxDuration: 30 };
 
@@ -65,7 +66,7 @@ export default async function handler(req, res) {
             }
             case 'catalog': {
                 const prices = {};
-                for (const tier of Object.keys(COMMANDER_PLANS)) {
+                for (const tier of Object.keys(PAID_PLANS)) {
                     prices[tier] = { price: await ensurePlanPrice(stripe, tier), first_month_coupon: await ensureFirstMonthCoupon(stripe, tier) };
                 }
                 return res.status(200).json({ ok: true, prices });

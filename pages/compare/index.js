@@ -72,7 +72,7 @@ const COMPARE_FAQS = [
   {
     question: 'How Does Smarter.Poker Live Poker Room Directory Compare To PokerAtlas?',
     // Read at render time: the page renders these FAQs inside its room-count read.
-    get answer() { return `Smarter.Poker features an extensive directory of ${currentRoomLabel()} poker venues and 800+ weekly tournament records, free to browse and free for a room to be listed. Rooms that run Club Commander, a paid plan, also take waitlist sign-ups and send text alerts.`; },
+    get answer() { return `Smarter.Poker features an extensive directory of ${currentRoomLabel()} poker venues and 1,800+ weekly tournament records, free to browse and free for a room to be listed. Rooms that run Club Commander, a paid plan, also take waitlist sign-ups and send text alerts.`; },
   },
   {
     question: 'How Does Smarter.Poker Bankroll Manager Compare To Pokerbase And Poker Bankroll Tracker?',
@@ -768,12 +768,12 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Card Room Management Suite</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Club Commander, From $49 A Month After A $1 First Month</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Club Commander: Free For Home Games, From $199 A Month For Rooms</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>PokerAtlas: {pokeratlas.facts.roomPrice.value}. Bravo: {bravo.facts.roomPrice.value}.</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Daily Tournament Database</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>800+ Listed Weekly Tournaments</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>1,800+ Listed Weekly Tournaments</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>PokerAtlas: {pokeratlas.facts.coverage.value}. Bravo: {bravo.facts.coverage.value}.</td>
                 </tr>
               </tbody>

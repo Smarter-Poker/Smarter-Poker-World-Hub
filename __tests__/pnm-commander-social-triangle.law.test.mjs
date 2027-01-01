@@ -390,7 +390,7 @@ test('fetchCommanderLiveBridge merges Commander floors & public home games with 
       { id: 77, name: 'The Lodge Card Club', slug: 'lodge-card-club', city: 'Round Rock', state: 'TX', latitude: 30.51, longitude: -97.68, venue_type: 'poker_club', commander_enabled: true, is_active: true, is_suppressed: false },
     ],
     commander_home_groups: [
-      { id: 'hg-grp-1', name: 'Austin Underground Home Game', city: 'Austin', state: 'TX', latitude: 30.26715, longitude: -97.74306, default_game_type: 'NLH', default_stakes: '1/2', is_active: true, is_private: false },
+      { id: 'hg-grp-1', name: 'Austin Underground Home Game', city: 'Austin', state: 'TX', latitude: 30.26715, longitude: -97.74306, default_game_type: 'NLH', default_stakes: '1/2', is_active: true, is_private: false, inactivity_hidden_sent_at: null },
     ],
   });
 
@@ -418,7 +418,7 @@ test('/api/social/calendar-ics emits valid RFC 5545 calendar data and never leak
       { id: 'hg-ev-9', group_id: 'hg-grp-9', title: 'Saturday Deepstack', scheduled_date: '2026-12-12', start_time: '19:30', game_type: 'NLH', stakes: '1/3', max_players: 9, status: 'confirmed' },
     ],
     commander_home_groups: [
-      { id: 'hg-grp-9', name: 'Oak Park Poker', city: 'Oak Park', state: 'IL', timezone: 'America/Chicago', is_active: true, is_private: false, default_game_type: 'NLH', default_stakes: '1/3', address: '999 Secret Street', gate_code: '#1234' },
+      { id: 'hg-grp-9', name: 'Oak Park Poker', city: 'Oak Park', state: 'IL', timezone: 'America/Chicago', is_active: true, is_private: false, inactivity_hidden_sent_at: null, default_game_type: 'NLH', default_stakes: '1/3', address: '999 Secret Street', gate_code: '#1234' },
     ],
   });
   const { module } = loadSurface('pages/api/social/calendar-ics.js', {
@@ -589,9 +589,8 @@ test('cross-surface wiring contracts across LiveClubFloorPanel, ClubWaitlistModa
   const venueDetail = maskComments(read('pages/hub/venues/[id].js'));
   assert.match(venueDetail, /<LiveClubFloorPanel/);
   assert.match(venueDetail, /<ClubWaitlistModal/);
-  assert.match(venueDetail, /Verified-Session Floor Vibe/);
-  assert.match(venueDetail, /Deep Stacked/);
-  assert.match(venueDetail, /Fast Waitlist/);
+  // The Floor Vibe strip is gone (2027-01-01): its four tags changed nothing and were saved nowhere.
+  assert.doesNotMatch(venueDetail, /Floor Vibe/);
 
   const embedBoard = maskComments(read('pages/embed/club/[slug].js'));
   assert.match(embedBoard, /\/api\/social\/pages\/games/);
@@ -642,7 +641,7 @@ test('zero prohibited yellow, gold, amber, purple, violet, lavender, pink, or ma
 
 test('live listings honor paused, unreadable and conflicting publication decisions, never half a point',async()=>{
   const page={linked_entity_type:'home_group',linked_entity_id:'g',is_public:true,slug:'room'};
-  const rows={commander_home_groups:[{id:'g',is_private:false,is_active:true,name:'Room',latitude:40.1234,longitude:null,created_at:new Date().toISOString()}],
+  const rows={commander_home_groups:[{id:'g',is_private:false,is_active:true,inactivity_hidden_sent_at:null,name:'Room',latitude:40.1234,longitude:null,created_at:new Date().toISOString()}],
     commander_home_games:[{id:'game',group_id:'g',status:'confirmed',scheduled_date:new Date(Date.now()+86400000).toISOString().slice(0,10),start_time:'19:00'}],
     social_pages:[page]};
   const db=makeMockSupabase(rows);

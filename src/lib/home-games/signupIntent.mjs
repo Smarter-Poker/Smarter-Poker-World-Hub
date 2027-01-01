@@ -1,7 +1,7 @@
-import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../commanderPlans.mjs';
-
 export const HOME_GAME_HOST = '/hub/commander/home-games?host=1';
-export const HOME_GAME_PRICE = `Free Player Account. Club Commander Hosting Costs $${FIRST_MONTH_CENTS / 100} For The First Month, Then $${COMMANDER_PLANS.home_game.cents / 100} Monthly.`;
+export const HOME_GAME_CREATE = '/hub/commander/home-games/create';
+// Home games are free (owner decision, 2026-12-31): no plan, no card, no trial.
+export const HOME_GAME_PRICE = 'Free Player Account. Listing And Hosting A Home Game Are Free. No Card Needed.';
 export const HOME_GAME_BENEFITS = [
     'Schedule Games And Manage RSVPs',
     'Show Only A General Area On The Map',
@@ -16,27 +16,9 @@ export function homeGameDestination(path) {
         ? new URLSearchParams(path.slice(path.indexOf('?') + 1)).get('next')
         : path;
     if (target === HOME_GAME_HOST || target === '/hub/commander/home-games?join=1') return target;
+    // The listing form keeps what a Host link filled in (city, game, stakes).
+    if (/^\/hub\/commander\/home-games\/create\?[\w=&%.+$-]{1,300}$/.test(target)) return target;
     return /^\/hub\/(?:commander\/)?home-games(?:\/[a-zA-Z0-9_-]+)?\/?$/.test(target) ? target : null;
 }
 
-export const HOME_GAME_OFFER = 'New Plans · $' + FIRST_MONTH_CENTS / 100 +
-  ' First Month, Then $' + COMMANDER_PLANS.home_game.cents / 100 + '/Month';
-
-// A failed read is not evidence that an existing host needs a subscription.
-// The API keeps its legacy 200 envelope for the World Hub carousel.
-export async function checkCommanderAccess(accessToken, request=fetch) {
-  if (!accessToken) return false;
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),10000);
-  try {
-    const response=await request('/api/check-access',{
-      headers:{Authorization:'Bearer '+accessToken},credentials:'same-origin',
-      cache:'no-store',signal:controller.signal,
-    });
-    if(!response.ok) return null;
-    const data=await response.json();
-    if(data?.confirmed!==true || typeof data.hasAccess!=='boolean') return null;
-    return data.hasAccess;
-  } catch { return null; }
-  finally { clearTimeout(timer); }
-}
+export const HOME_GAME_OFFER = 'Free. No Card Needed.';

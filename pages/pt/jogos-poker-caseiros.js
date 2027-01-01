@@ -9,7 +9,7 @@ import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain'
 const PAGE_URL = 'https://smarter.poker/pt/jogos-poker-caseiros';
 const PAGE_TITLE = 'Jogos De Poker Caseiros E Software Para Ligas | Smarter.Poker';
 const PAGE_DESC =
-  'Organize Jogos De Poker Caseiros Gratis Com Relogio De Blinds, Lista De Espera E Club Commander Home Games ($49 Por Mes Apos $1 No Primeiro Mes).';
+  'Organize Jogos De Poker Caseiros Gratis Com Relogio De Blinds, Lista De Espera E Club Commander Home Games (Gratis).';
 
 const PT_FAQS = [
   {
@@ -18,7 +18,7 @@ const PT_FAQS = [
   },
   {
     q: 'O Que O Club Commander Oferece Para Ligas E Jogos Caseiros?',
-    a: 'O Club Commander ($49 Por Mes Apos $1 No Primeiro Mes; Gratis Para Jogadores) Oferece Relogio De Blinds Na Smart TV, Check-In Por QR Code, Lista De Espera Automatica E Ranking De Temporada.',
+    a: 'O Club Commander (Gratis Para Anfitrioes E Jogadores) Oferece Relogio De Blinds Na Smart TV, Check-In Por QR Code, Lista De Espera Automatica E Ranking De Temporada.',
   },
 ];
 
@@ -37,7 +37,7 @@ export async function getServerSideProps({ req, res, query }) {
       '- Diretorio De Jogos Caseiros: https://smarter.poker/hub/home-games',
       '- Relogio De Blinds Gratis: https://smarter.poker/tools/home-game-director',
       '- Calculadora De Fichas: https://smarter.poker/tools/home-game-kit',
-      '- Club Commander Home Games ($49 Por Mes Apos $1 No Primeiro Mes): https://smarter.poker/club-commander/home-game-and-league-software',
+      '- Club Commander Home Games (Gratis): https://smarter.poker/club-commander/home-game-and-league-software',
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -118,7 +118,7 @@ export default function PtHomeGamesPage() {
           </h1>
           <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.6, color: '#cbd5e1', maxWidth: 820 }}>
             Organize Sua Mesa Semanal Ou Liga De Poker Caseiro Com Ferramentas Gratis No Navegador: Relogio De Torneios,
-            Calculadora De Fichas, Modelos Imprimiveis E Software Club Commander Home Games ($49 Por Mes Apos $1 No Primeiro Mes).
+            Calculadora De Fichas, Modelos Imprimiveis E Software Club Commander Home Games (Gratis).
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link href="/hub/home-games" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#0284c7', color: '#fff', fontWeight: 800, fontSize: 14, textDecoration: 'none' }}>

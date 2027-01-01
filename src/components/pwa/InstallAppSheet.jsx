@@ -277,5 +277,5 @@ const S = {
         ...promptSecondary,
         width: '100%', marginTop: 10,
     },
-    note: { marginTop: 12, fontSize: 13, color: '#FCD34D', lineHeight: 1.45 },
+    note: { marginTop: 12, fontSize: 13, color: '#86daff', lineHeight: 1.45 },
 };

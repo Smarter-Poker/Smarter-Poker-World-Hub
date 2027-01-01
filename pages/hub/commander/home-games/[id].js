@@ -1013,7 +1013,7 @@ export default function HomeGameDetailPage() {
                 onToggle={e=>setOpenCard(e.currentTarget.open ? cardKey : '')}>
                 <summary className="min-h-[44px] cursor-pointer py-3 font-bold">My Membership Card</summary>
                 <div className="flex flex-wrap items-center gap-3">
-                  <img alt="" src={card.profiles?.avatar_url || '/images/smarterdesign/pnm/tile-homegames.webp'}
+                  <img alt="" src={card.profiles?.avatar_url || '/images/smarterdesign/icons-v3/home.webp'}
                     width={56} height={56} className="h-14 w-14 rounded-full object-cover" referrerPolicy="no-referrer" />
                   <div className="min-w-0 break-words"><strong>{card.profiles?.display_name || 'Member'}</strong>
                     <p>{group.name}</p><p className="text-[#86DAFF]">Approved Member</p></div>

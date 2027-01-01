@@ -61,11 +61,13 @@ export function mapRpcError(err) {
       return { status: 409, error: errName, message: 'The Host Has Declined This Membership Request.' };
     case 'PUBLIC_HOME_GAME_NOT_FOUND':
       return { status: 404, error: errName, message: 'Home Game Not Found.' };
-    case 'GROUP_NOT_FOUND':
-    case 'GAME_NOT_FOUND':
-    case 'TABLE_NOT_FOUND':
-    case 'MEMBER_NOT_FOUND':
-    case 'RESERVATION_NOT_FOUND': return { status: 404, error: errName, message: raw };
+    // The database also gives this answer to a player and host who blocked each
+    // other. It must read exactly like a room that does not exist.
+    case 'GROUP_NOT_FOUND': return { status: 404, error: errName, message: 'Home Game Not Found.' };
+    case 'GAME_NOT_FOUND': return { status: 404, error: errName, message: 'This Game Is No Longer Available.' };
+    case 'TABLE_NOT_FOUND': return { status: 404, error: errName, message: 'This Table Is No Longer Available.' };
+    case 'MEMBER_NOT_FOUND': return { status: 404, error: errName, message: 'This Player Is No Longer Available.' };
+    case 'RESERVATION_NOT_FOUND': return { status: 404, error: errName, message: 'That Reservation Is No Longer Available.' };
     // Table/RSVP state errors, each with a human sentence — the UI toasts
     // e.message verbatim, so a bare domain code here reads as a fault.
     // NOTE: no bare fall-through into a message that only fits one case; an

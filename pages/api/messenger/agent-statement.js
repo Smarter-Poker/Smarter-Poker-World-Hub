@@ -1,7 +1,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { validStatementRequest } from '../../../src/lib/statementDisplay.mjs';
+import { statementForWire, validStatementRequest } from '../../../src/lib/statementDisplay.mjs';
 
 // Weekly agent statement for any closed week. Read-only: every figure comes
 // from the Monday run's stored book and invoice; the database decides who may
@@ -16,8 +16,8 @@ export default async function handler(req, res) {
         client ||= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
         const { user } = await getServerUserWithFallback(req, client);
         if (!user) return res.status(401).json({ success: false, error: 'Sign in required' });
-        const { clubId, agentId, weekStart } = req.body || {};
-        if (!validStatementRequest({ clubId, agentId, weekStart })) return res.status(400).json({ success: false, error: 'Invalid statement request' });
+        const { clubId, agentId, weekStart, membersOf = null, full = false, linesFrom = null } = req.body || {};
+        if (!validStatementRequest({ clubId, agentId, weekStart, membersOf, full, linesFrom })) return res.status(400).json({ success: false, error: 'Invalid statement request' });
         const { data, error } = await client.rpc('fn_agent_weekly_statement', {
             p_user: user.id, p_agent: agentId, p_club: clubId, p_week_start: new Date(weekStart).toISOString(),
         });
@@ -26,7 +26,9 @@ export default async function handler(req, res) {
             return res.status(status).json({ success: false, error: status === 403 ? 'This statement is not available to you' : status === 400 ? 'Invalid statement request' : 'Statement service unavailable. Please retry.' });
         }
         if (data?.success !== true) throw new Error('Invalid statement response');
-        return res.status(200).json(data);
+        // A big downline is hundreds of people. The card gets the sub agent rows
+        // and loads one branch when it is opened; a download asks for everyone.
+        return res.status(200).json(statementForWire(data, { membersOf, full, linesFrom }));
     } catch (e) {
         console.warn('[messenger/agent-statement]', e.message);
         return res.status(503).json({ success: false, error: 'Statement service unavailable. Please retry.' });

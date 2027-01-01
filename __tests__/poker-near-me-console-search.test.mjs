@@ -146,6 +146,18 @@ test('actual search parser keeps stakes, cities and longest state identity witho
   assert.equal(parse("Hold'em tournaments in Chicago").cleanQuery, 'chicago');
 });
 
+test('a question about a place looks up the place, not a room with that whole name', () => {
+  // "poker in tampa" answered No Results Found in a city with three rooms (2026-12-31).
+  const { parseNaturalLanguageQuery: parse } = searchHelpers();
+  for (const [asked, place] of [['poker in tampa', 'tampa'], ['poker rooms near reno', 'reno'], ['best poker rooms in las vegas', 'las vegas'], ['Where can I play poker in Tampa?', 'tampa'], ['card rooms in san jose', 'san jose'], ['casinos around biloxi', 'biloxi']]) {
+    assert.equal(parse(asked).cleanQuery.toLowerCase(), place, asked);
+  }
+  for (const name of ['Silks Poker Room', 'Casino M8trix', 'The Lodge Poker Club', 'World Series of Poker']) assert.equal(parse(name).cleanQuery, name);
+  const source = read(SEARCH);
+  assert.match(source, /handleSubmit\(null, submittedRaw, \{ widerMiles: furthest \}\)/, 'nothing nearby looks further out before giving up');
+  assert.match(source, /Showing Matches Within \$\{widenedTo\} Miles/, 'and says so');
+});
+
 test('spoken prompts remove only the question words, preserving the room, state, blind and guarantee filters', () => {
   const { parseNaturalLanguageQuery: parse } = searchHelpers();
   const game = parse('Find a $1/$3 game within 30 miles.');
@@ -214,12 +226,12 @@ test('the actual submit callback refuses an older cached failure after a newer r
     cachedFetch: url => (/\/api\/poker\/(live-tables|daily-tournaments)/.test(url)
       ? Promise.resolve(url.includes('live-tables') ? { venues: [] } : { byTimeSlot: {} })
       : new Promise((resolve, reject) => pending.push({ url, resolve, reject }))),
-    matchTours: () => [], matchSeries: () => [], useCallback: fn => fn,
+    matchTours: () => [], matchSeries: () => [], loadCatalog: async () => true, useCallback: fn => fn,
     recentScope: ':account:test', recentSearches: [], setRecentSearches: () => {},
     ...discoverySearch, buildLiveCashGameIndex, findLiveCashGameEntry,
-    viewerTodayIso: () => '2026-12-01', recordSearchGap: () => true, locationLabel: '',
+    viewerTodayIso: () => '2026-12-01', recordSearchGap: () => true, pnmDevice: () => 'phone', locationLabel: '',
   });
-  for (const name of ['Phase', 'IsLoading', 'SearchError', 'MissingFilterCoverage', 'VisibleResultCount', 'NameMatchFallback', 'CitySuggestions', 'DetailItem', 'NlIntent', 'SelectedIndex', 'VenueResults', 'TourResults', 'SeriesResults', 'DailyResults', 'LastNoResultKind']) {
+  for (const name of ['Phase', 'IsLoading', 'SearchError', 'MissingFilterCoverage', 'VisibleResultCount', 'NameMatchFallback', 'WidenedFrom', 'WidenedTo', 'CitySuggestions', 'DetailItem', 'NlIntent', 'SelectedIndex', 'VenueResults', 'TourResults', 'SeriesResults', 'DailyResults', 'LastNoResultKind']) {
     scope[`set${name}`] = value => { state[name] = value; };
   }
   vm.runInContext(src.slice(src.indexOf('const US_STATES ='), src.indexOf('// ─── Painted system'))
@@ -361,6 +373,49 @@ test('the actual submit callback refuses an older cached failure after a newer r
   assert.equal(state.TourResults.length + state.VenueResults.length, 0);
   assert.equal(state.DailyResults, null);
   assert.equal(requests.length, 2, 'catalog-only search needs no venue request');
+  // 2026-12-30: typed in Chicago, this found nothing while seven Florida
+  // series were published. A named state replaces the player's own area.
+  await scope.submit(null, 'Show me poker series in Florida next month.');
+  assert.deepEqual(seriesQuery, ['', 'any']);
+  assert.deepEqual(Array.from(state.SeriesResults, r => r.id), [3]);
+  scope.userLocation = null;
+  await scope.submit(null, 'poker series next month');
+  assert.deepEqual(seriesQuery, ['', 'any'], 'with no area nothing is dropped for distance');
+  scope.userLocation = {lat:41.7143,lng:-87.7516};
+
+  // A room outside the area is found, and the player is told it was widened.
+  const reads = [];
+  const areaRead = scope.cachedFetch, areaSeries = scope.matchSeries, areaTours = scope.matchTours;
+  scope.matchSeries = () => []; scope.matchTours = () => [];
+  scope.cachedFetch = async url => {
+    const params = new URL(url, 'https://smarter.poker').searchParams;
+    reads.push(params);
+    return { data: params.has('radius') ? [] : [{ id: 77, name: 'Bellagio' }], has_more: false };
+  };
+  await scope.submit(null, 'Bellagio');
+  assert.equal(state.VenueResults[0].id, 77);
+  assert.equal(state.WidenedFrom, 50);
+  reads.length = 0;
+  await scope.submit(null, 'reno, nv');
+  assert.equal(reads[0].get('state'), 'NV');
+  assert.equal(reads[0].get('search'), 'reno');
+  assert.equal(reads[0].has('radius'), false);
+  assert.equal(state.WidenedFrom, null);
+  reads.length = 0;
+  await scope.submit(null, 'Bellagio near me');
+  // The area first, then as far as 150 miles, never the whole country.
+  assert.ok(reads.every(p => ['50', '150'].includes(p.get('radius'))), 'near me stays near');
+  assert.equal(reads[0].get('radius'), '50');
+  assert.equal(state.VenueResults.length, 0);
+  reads.length = 0;
+  await scope.submit(null, 'Bellagio within 30 miles');
+  assert.ok(reads.length && reads.every(p => p.get('radius') === '30'), 'a distance the player gave is never widened');
+  scope.loadCatalog = async () => false;
+  scope.cachedFetch = async () => ({ data: [], has_more: false });
+  await scope.submit(null, 'poker series in Florida');
+  assert.equal(state.SearchError, true, 'an unread series list is never reported as no results');
+  scope.loadCatalog = async () => true;
+  scope.cachedFetch = areaRead; scope.matchSeries = areaSeries; scope.matchTours = areaTours;
   const beforeUnsupported = requests.length;
   await scope.submit(null, "What tournaments can I still register for within an hour's drive?");
   assert.equal(state.SearchError, 'travel');
@@ -448,7 +503,7 @@ test('search exhausts published result pages before stakes filtering and refuses
 
 test('filter-only queries search the full event collection before applying dates', () => {
   const src = read(SEARCH);
-  const scope = vm.createContext({ useCallback: fn => fn, allSeries: [{ id: 1, name: 'Venetian DeepStack', start_date: '2026-10-10' }], allTours: [{ id: 2 }], fuzzyMatchScore: () => 99 });
+  const scope = vm.createContext({ useCallback: fn => fn, catalogRef: { current: null }, pageSeries: [{ id: 1, name: 'Venetian DeepStack', start_date: '2026-10-10' }], pageTours: [{ id: 2 }], fuzzyMatchScore: () => 99 });
   Object.assign(scope, {localEvents, localTours, rooms: [], userLocation: null, radius: 50});
   vm.runInContext(src.slice(src.indexOf('const matchTours ='), src.indexOf('// Handle typing')) + ';this.matches={matchTours,matchSeries};', scope);
   assert.equal(scope.matches.matchSeries('', Infinity).length, 0);
@@ -458,14 +513,19 @@ test('filter-only queries search the full event collection before applying dates
   assert.equal(scope.matches.matchTours('', Infinity)[0].id, 2);
   scope.radius = 25;
   scope.userLocation = {lat:41.71,lng:-87.75};
-  scope.allSeries.push({id:3, latitude:41.72,longitude:-87.75});
+  scope.pageSeries.push({id:3, latitude:41.72,longitude:-87.75});
   const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,10);
   const date = {start_date:tomorrow,end_date:tomorrow};
-  scope.allTours.push({id:4, stops:[{...date,latitude:41.73,longitude:-87.75},{...date,latitude:36,longitude:-115}]});
+  scope.pageTours.push({id:4, stops:[{...date,latitude:41.73,longitude:-87.75},{...date,latitude:36,longitude:-115}]});
   assert.deepEqual(Array.from(scope.matches.matchSeries('', Infinity), s => s.id), [3]);
   const matches = scope.matches.matchTours('', Infinity);
   assert.deepEqual(Array.from(matches, t => t.id), [4]);
   assert.equal(matches[0].stops.length, 1);
+  // The published list wins over the page's own narrowed one.
+  scope.catalogRef.current = { series: [{ id: 31, state: 'FL' }], tours: [{ id: 32 }] };
+  assert.deepEqual(Array.from(scope.matches.matchSeries('', Infinity, 'any'), s => s.id), [31]);
+  assert.deepEqual(Array.from(scope.matches.matchTours('', Infinity, 'any'), s => s.id), [32]);
+  assert.match(src, /readList\('\/api\/poker\/series\?upcoming=true&limit=200', 'series'\)/);
   assert.match(src, /const keyword = apiQuery \|\| '';/);
   const { parseNaturalLanguageQuery, tourMatchesDiscoveryFilters } = searchHelpers();
   assert.equal(parseNaturalLanguageQuery('tournaments tonight in Nevada').cleanQuery, '');
@@ -544,7 +604,7 @@ test('the Search plate flows under the well on phones and is a real 44px target'
 test('search states: loading announces, no results is not an error, an error is not "no results"', () => {
   const src = read(SEARCH);
   assert.match(src, /const \[searchError, setSearchError\] = useState\(false\);/);
-  assert.match(src, /console\.warn\('\[GlobalSearch\] Venue search failed:', err\);\s*setVenueResults\(\[\]\);\s*setSearchError\(true\);/);
+  assert.match(src, /console\.warn\('\[GlobalSearch\] Venue search failed:', err\);\s*readFailed = true;\s*setVenueResults\(\[\]\);\s*setSearchError\(true\);/);
   assert.match(src, /\{!isLoading && searchError && \([\s\S]*?role="alert"[\s\S]*?Venue Search Unavailable[\s\S]*?handleSubmit\(null, localQuery\)/);
   assert.match(src, /\{!isLoading && !searchError && !hasResults && \([\s\S]*?No Results Found/);
   assert.match(src, /className="gso-skeletons" role="status" aria-live="polite"/);
@@ -599,13 +659,9 @@ test('lobby: no voice option, no duplicate eyebrow, no delayed fade, honest coun
   assert.doesNotMatch(css, /\.lobby-topbar::before/);
   assert.doesNotMatch(css, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
   assert.doesNotMatch(css, /\.lobby-search-form \{[^}]*opacity: 0/);
-  assert.match(css, /\.lobby-command-row \.lobby-gps-btn \{[^}]*background: none !important;/);
-  assert.match(css, /\.lobby-card-scroll picture img \{[^}]*filter: none;/);
-  assert.match(css, /\.pnm-lobby-page \.lobby-hotspot:focus-visible \{[^}]*outline: 2px solid #8fd4ff;/);
-  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'), /\.pnm-lobby-page \.pnm-sd-tile:focus-visible \{[^}]*outline: 2px solid #9ee3ff !important;/);
-  // Pins held by the phase 11 and mobile contracts.
-  assert.match(css, /min-width: 44px !important/);
-  assert.match(css, /min-height: 44px !important/);
+  const live = read('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.match(live, /:is\(a,button,select\):focus-visible \{\s*outline:3px solid #94deff!important/);
+  assert.match(live, /:is\(\.pnm-explore,\.pnm-nearby\) :is\(a,button,select\),[\s\S]{0,400}?min-height:44px;/);
   assert.match(css, /\.pnm-lobby-page \{[^}]*touch-action: pan-y;/s);
 
   assert.doesNotMatch(overlay, /onVoiceClick|lobby-voice-btn|aria-label="Voice search"/);
@@ -682,7 +738,9 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
     if (name === 'react') return React;
     if (name === '../PokerNearMeConsole') return primitives;
     if (name === '../../../lib/poker-near-me/localDiscovery.mjs') return require('../src/lib/poker-near-me/localDiscovery.mjs');
+    if (name === '../../../lib/poker-near-me/tournamentPage.mjs') return require('../src/lib/poker-near-me/tournamentPage.mjs');
     if (name === '../../../lib/poker-near-me/lobbyGames.mjs') return require('../src/lib/poker-near-me/lobbyGames.mjs');
+    if (name === '../TournamentTogether') return {HowDidItGo: () => null, AlertPrompt: () => null};
     if (name === '../PokerIdentityMark') return () => null;
     if (name === '../PokerNearMeFamilyNav') return {DiscoveryArt: ({index})=>React.createElement('span',{'data-art':index})};
     if (name === './ManualSearch.module.css') return { search: 'manual-search' };

@@ -37,7 +37,6 @@ import Head from 'next/head';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
 import Link from 'next/link';
-import { handleCommanderLinkClick } from '../../../src/lib/commander/openClubCommander';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PokerNearMeConsole, {
   PokerNearMePanelShell,
@@ -169,7 +168,7 @@ export async function getServerSideProps({ res }) {
     const groupIds = pageResult.rows.map((p) => p.linked_entity_id).filter(Boolean);
     const groupResult = await fetchHomeGameGroupsInChunks(groupIds, (ids) => supabase
       .from('commander_home_groups')
-      .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+      .select('id, is_active, is_private, inactivity_hidden_sent_at')
       .in('id', ids));
     if (groupResult.error || !groupResult.complete) return failEmpty();
     const groupMap = Object.fromEntries(groupResult.rows.map((g) => [String(g.id), g]));
@@ -437,7 +436,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
           home-games BreadcrumbList nominates as the "Home Games" node. */}
       <SEOHead
         title="Home Games Near Me"
-        description="Find Local Poker Home Games Near You On Smarter.Poker: Public Cash Games And Tournaments By State And City With Host Schedules. Free To Browse And Host."
+        description="Find Local Poker Home Games Near You On Smarter.Poker: Public Cash Games And Tournaments By State And City With Host Schedules. Free To Browse."
         canonical="/hub/home-games/near-me"
         ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20Me&statLabel=NEAR%20ME&statValue=HOME%20GAMES"
         jsonLd={NEAR_ME_SCHEMA}
@@ -468,8 +467,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             <span>Home Games</span>
           </Link>
           <Link
-            href="https://commander.smarter.poker/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-            onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+            href="/hub/commander/home-games/create?from=poker_near_me"
             className={`${homeGameStyles.paintedAction} ${homeGameStyles.paintedActionPrimary} ${homeGameStyles.topbarAction}`}
           >
             Host A Game
@@ -678,8 +676,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                 {isNearbyMode ? 'Try Expanding Your Radius, Or Start A Game Yourself.' : 'Try A Different State Or City.'}
               </p>
               <Link
-                href="https://commander.smarter.poker/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                href="/hub/commander/home-games/create?from=poker_near_me"
                 className={`${homeGameStyles.paintedAction} ${homeGameStyles.paintedActionPrimary} ${homeGameStyles.emptyAction}`}
               >
                 Host A Home Game
@@ -869,7 +866,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             canonicalPath="/hub/home-games/near-me"
             title="Poker Home Games Near Me"
             slug="near-me"
-            summary="Discover Active Poker Home Games Near You On Smarter.Poker Free For Hosts And Players With Zero Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
+            summary="Discover Active Poker Home Games Near You On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring Leagues Can Use Club Commander Home Game Software Free For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
           />
         </div>
       </main>

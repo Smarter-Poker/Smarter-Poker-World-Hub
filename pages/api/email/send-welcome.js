@@ -43,12 +43,14 @@ export default async function handler(req, res) {
   // live on 2026-12-07, so the email said every plan was free.
   const monthly = (tierKey) => `$${COMMANDER_PLANS[tierKey].cents / 100}/month`;
   const tierInfo = {
-    home_game: { name: 'Home Game', price: monthly('home_game'), tables: '5', staff: '3', sms: '100' },
+    home_game: { name: 'Home Game', price: 'Free', tables: '5', staff: '3', sms: '100' },
     charity:   { name: 'Charity',   price: monthly('charity'), tables: '15', staff: '10', sms: '500' },
     club:      { name: 'Club',      price: monthly('club'), tables: 'Unlimited', staff: 'Unlimited', sms: 'Unlimited' },
   };
 
   const plan = tierInfo[tier] || tierInfo.charity;
+  const free = COMMANDER_PLANS[tier]?.cents === 0;
+  const intro = free ? 'It is free: no card and no trial.' : `Your first month is <strong>$${FIRST_MONTH_CENTS / 100}</strong>.`;
 
 
   const emailHtml = `
@@ -83,7 +85,7 @@ export default async function handler(req, res) {
               </p>
               
               <p style="font-size: 16px; color: #3f3f46; line-height: 1.6; margin: 0 0 24px 0;">
-                Congratulations! Your <strong>${clubName}</strong> account has been created. Your first month is <strong>$${FIRST_MONTH_CENTS / 100}</strong>.
+                Congratulations! Your <strong>${clubName}</strong> account has been created. ${intro}
               </p>
               
               <!-- Plan Info Box -->
@@ -105,7 +107,7 @@ export default async function handler(req, res) {
                         <td style="padding: 4px 0; color: #18181b; font-size: 14px; text-align: right; font-weight: 600;">${plan.sms}/month</td>
                       </tr>
                       <tr>
-                        <td style="padding: 8px 0 0 0; color: #52525b; font-size: 14px;">After The First Month</td>
+                        <td style="padding: 8px 0 0 0; color: #52525b; font-size: 14px;">${free ? 'Price' : 'After The First Month'}</td>
                         <td style="padding: 8px 0 0 0; color: #7c3aed; font-size: 14px; text-align: right; font-weight: 700;">${plan.price}</td>
                       </tr>
                     </table>

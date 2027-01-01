@@ -22,7 +22,7 @@ function database({ searches = [], groups = [], games = [], rsvps = [], members 
       baselined: true, lat: null, lng: null, checkedAt: null, claim: null, alertedAt: null, ...s })),
     tables: {
       commander_home_groups: groups.map((g) => ({ is_active: true, is_private: false, state: 'IL', city: 'Joliet', member_count: 5,
-        created_at: new Date().toISOString(), last_activity_at: new Date().toISOString(), timezone: 'America/Chicago', requires_approval: true, owner_id: 'host', ...g })),
+        created_at: new Date().toISOString(), last_activity_at: new Date().toISOString(), timezone: 'America/Chicago', requires_approval: true, owner_id: 'host', inactivity_hidden_sent_at: null, ...g })),
       social_pages: groups.map((g) => ({ linked_entity_type: 'home_group', linked_entity_id: String(g.id), slug: g.slug ?? 'page-' + g.id, is_public: true })),
       commander_home_games: games.map((e) => ({ status: 'scheduled', start_time: '19:00:00', timezone: 'America/Chicago', max_players: 9, ...e })),
       commander_home_rsvps: rsvps,
@@ -35,7 +35,7 @@ function database({ searches = [], groups = [], games = [], rsvps = [], members 
     eq(key, v) { this.filters.push((row) => row[key] === v); return this; }
     in(key, values) { this.filters.push((row) => values.map(String).includes(String(row[key]))); return this; }
     gte(key, v) { if (key === 'scheduled_date') this.filters.push((row) => row[key] >= v); return this; }
-    lte() { return this; } not() { return this; } or() { return this; } order() { return this; } ilike() { return this; }
+    lte() { return this; } not() { return this; } is() { return this; } or() { return this; } order() { return this; } ilike() { return this; }
     range(start, end) { this.start = start; this.end = end; return this; }
     then(resolve, reject) {
       if (state.failTable === this.table) return Promise.resolve({ data: null, error: { message: 'Sensitive Database Detail' } }).then(resolve, reject);
@@ -298,7 +298,7 @@ test('the sweep rides the existing minute dispatcher, isolated, with no schedule
   const dispatch = read('pages/api/cron/push-dispatch.js');
   assert.match(dispatch, /import \{ sweepSavedSearchAlerts \} from '\.\.\/\.\.\/\.\.\/src\/lib\/home-games\/savedSearchAlerts\.mjs';/);
   assert.match(dispatch, /sweepSavedSearchAlerts\(supabase\)\.catch\(\(\) => \(\{ failed: 1 \}\)\)/, 'a rejection can never reach the dispatcher');
-  assert.match(dispatch, /\[stats\.homeEmails, stats\.joinEmails, stats\.homeSavedSearches\] = await Promise\.all\(\[/);
+  assert.match(dispatch, /\[stats\.homeEmails, stats\.joinEmails, stats\.homeSavedSearches, stats\.hostNotices\] = await Promise\.all\(\[/);
   const sweepSource = read('src/lib/home-games/savedSearchAlerts.mjs');
   assert.doesNotMatch(sweepSource, /\bfetch\s*\(|https?:\/\//, 'the server never calls its own HTTP endpoint');
   assert.match(sweepSource, /import \{ discoverHomeGames \} from '\.\/discoverServer\.mjs';/);

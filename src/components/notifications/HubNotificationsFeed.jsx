@@ -96,6 +96,7 @@ import { withOwnerAlertHeadline } from '../../lib/notifications/operationalCopy.
 import { ACTIVE_OPERATIONAL_ALERT_REFRESH_MS, unresolvedOwnerOperationalAlertIds } from '../../lib/notifications/operationalResolution.mjs';
 import { isOwnerId } from '../../lib/notifications/ownerOperationalClassifier.mjs';
 import JoinNoticeActions from './JoinNoticeActions';
+import KeepListing from '../home-games/KeepListing';
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
@@ -1928,6 +1929,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                     return { icon: <UserCheck size={s} color={clr} />, bg: '#0096ff' };
                                 if (t === 'home_game_rsvp_confirmed' || t === 'home_game_rsvp_approved')
                                     return { icon: <UserCheck size={s} color={clr} />, bg: '#22C55E' };
+                                if (t === 'home_local_demand' || t === 'home_host_invite')
+                                    return { icon: <Users size={s} color={clr} />, bg: '#0096ff' };
+                                if (t === 'home_game_review_prompt' || t === 'home_group_stale_warning')
+                                    return { icon: <Spade size={s} color={clr} />, bg: '#0096ff' };
                                 if (t === 'home_game_cancelled')
                                     return { icon: <Bell size={s} color={clr} />, bg: '#FA383E' };
                                 if (t === 'home_game_host_broadcast' || t === 'home_game_reminder')
@@ -2325,6 +2330,12 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                                         />
                                                     </JoinDetails>
                                                 )
+                                            )}
+
+                                            {/* A quiet listing is kept with one tap (KeepListing.jsx). */}
+                                            {(n.type === 'home_group_stale_warning' || n.type === 'home_group_hidden') && n.data?.action === 'keep_listing'
+                                                && !dismissed && !offline && !loadError && (
+                                                <KeepListing groupId={n.data.group_id} inline onKept={() => markAsRead(n.id)} />
                                             )}
 
                                             {/* Accept/Decline buttons for friend requests */}

@@ -10,7 +10,6 @@ import { useRequireAuth, getAccessToken } from '../../../src/lib/authUtils';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
 import { supabase } from '../../../src/lib/supabase';
-import { resolveCommanderHref } from '../../../src/lib/commander/openClubCommander';
 import { PAGE_SLUG_CHECK, pacedTimeout } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 const C = {
@@ -286,7 +285,7 @@ export default function CreateSocialPage() {
                                             // canonical Club Commander Home Games signup, not the
                                             // generic social-pages creator.
                                             if (tmpl.cat === 'home game') {
-                                                window.location.href = resolveCommanderHref('/commander/register?tier=home_game&from=social_pages&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate');
+                                                window.location.href = '/hub/commander/home-games/create?from=social_pages';
                                                 return;
                                             }
                                             update('page_type', tmpl.type);
@@ -331,7 +330,7 @@ export default function CreateSocialPage() {
                                             // ports (Social Pages / Poker Near Me / Club Commander)
                                             // must funnel through the same canonical signup screen.
                                             if (pt.key === 'home_game') {
-                                                window.location.href = resolveCommanderHref('/commander/register?tier=home_game&from=social_pages&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate');
+                                                window.location.href = '/hub/commander/home-games/create?from=social_pages';
                                                 return;
                                             }
                                             update('page_type', pt.key);

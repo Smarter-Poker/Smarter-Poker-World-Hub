@@ -64,13 +64,13 @@ test('Manage opens the existing card page from it, and Settings shows it in plac
   assert.ok(manage.indexOf('<VipPaymentBanner') < manage.indexOf('<VipLead'), 'straight under the page title');
   const settings = read('pages/hub/settings.js');
   assert.match(settings, /payment_failed && <VipPaymentBanner \/>/);
-  assert.match(settings, /\) : !billingVipSub\?\.payment_failed && \(\s*<VipUpgradePrompt/);
+  assert.match(settings, /\) : vipResolved && !billingVipSub\?\.payment_failed && \(\s*<VipUpgradePrompt/);
   assert.match(read('src/components/vip/VipWall.jsx'), /line = `\$\{VIP_PAYMENT_FAILED_COPY\.accessOff\}/);
 });
 
 test('the notification: the amount, that access is off until the charge clears, and the card', () => {
   assert.equal(failed('in_1').message,
-    'Your $20 VIP Renewal Did Not Go Through. VIP Access From Your Card Is Off Until The Charge Clears. Update Your Card To Get VIP Back, With This Month\'s 20 Promo Chips And 500 Diamonds.');
+    'Your $20 VIP Renewal Did Not Go Through. VIP Access From Your Card Is Off Until The Charge Clears. Update Your Card To Get VIP Back, With This Month\'s 25 Promo Chips And 500 Diamonds.');
   assert.ok(failed('in_1').email.text.includes(copy.accessOff));
 });
 

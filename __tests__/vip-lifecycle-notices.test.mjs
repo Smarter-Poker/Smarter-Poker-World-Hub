@@ -235,7 +235,7 @@ test('the first-renewal reminder says the amount, the date, cancel anytime and t
   });
   assert.equal(notice.type, VIP_NOTICE_TYPES.firstRenewalReminder);
   assert.equal(notice.dedupeKey, `vip_first_renewal_reminder:${SUBSCRIPTION_ID}:${PERIOD_END}`);
-  assert.equal(notice.message, `$20 On ${RENEWAL_DATE}. Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP. Cancel Anytime.`);
+  assert.equal(notice.message, `$20 On ${RENEWAL_DATE}. Includes 25 Promo Chips, 500 Diamonds And A Month Of VIP. Cancel Anytime.`);
   assert.ok(notice.email.text.includes(VIP_YEARLY_PITCH));
   assert.equal(
     VIP_YEARLY_PITCH,
@@ -493,7 +493,7 @@ function loadWiring({ outcome, ledgerRow = null, ledgerError = null, retrieved =
         calls.rpcs.push({ name, args });
         if (rpcAnswer) return rpcAnswer(name, args);
         return { data: args.p_kind === 'signup'
-          ? signupGrant : { success: true, status: 'awarded', diamonds: 500, amount: 20 }, error: null };
+          ? signupGrant : { success: true, status: 'awarded', diamonds: 500, amount: 25 }, error: null };
       },
       from(table) {
         assert.equal(table, 'vip_subscriptions');
@@ -580,7 +580,7 @@ test('a regular renewal, a full-price signup and an unprojected subscription sen
   assert.equal(renewal.calls.delivered.length, 1);
   assert.equal(renewal.calls.delivered[0].notice.type, 'vip_renewal_reward');
   assert.equal(renewal.calls.rpcs[0].args.p_kind, 'renewal');
-  // ...but a paid renewal earns its 20 promo chips (Dan, 2026-12-14).
+  // ...but a paid renewal earns its 25 promo chips (Dan, 2026-12-14).
   assert.deepEqual(renewal.calls.rpcs.map((call) => call.name), ['fn_sp_settle_vip_paid_invoice']);
 
   const fullPrice = loadWiring({
@@ -589,7 +589,7 @@ test('a regular renewal, a full-price signup and an unprojected subscription sen
   await fullPrice.handleInvoicePaymentSucceeded(firstInvoice({ amount_paid: 2000 }));
   // It is not the $1 signup. It is a $20 charge, and earns what every $20 earns.
   assert.deepEqual(fullPrice.calls.rpcs.map((call) => call.args.p_kind), ['renewal']);
-  assert.deepEqual(fullPrice.calls.delivered.map((call) => call.notice.title), ['VIP Started: +20 Promo Chips & +500 Diamonds']);
+  assert.deepEqual(fullPrice.calls.delivered.map((call) => call.notice.title), ['VIP Started: +25 Promo Chips & +500 Diamonds']);
 
   const ignored = loadWiring({ outcome: undefined });
   await ignored.handleInvoicePaymentSucceeded(firstInvoice());

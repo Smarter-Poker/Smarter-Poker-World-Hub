@@ -390,6 +390,7 @@ export const STATIC_PAGES = [
   { path: '/club-commander/badges', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/compare', priority: '0.9', changefreq: 'weekly' },
   { path: '/club-commander/startup-cost-calculator', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/poker-room-roi-calculator', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/hardware-guide', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/qr-posters', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/api-docs', priority: '0.85', changefreq: 'weekly' },
@@ -1039,7 +1040,7 @@ export async function buildHomeGameUrls() {
       const { data: groups } = await supabase
         .from('commander_home_groups')
         .select(
-          'id, is_active, is_private, last_activity_at, created_at, visibility_override_until'
+          'id, is_active, is_private, inactivity_hidden_sent_at'
         )
         .in('id', groupIds.slice(i, i + CHUNK));
       for (const g of groups || []) {

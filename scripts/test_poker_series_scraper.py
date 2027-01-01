@@ -11,7 +11,7 @@ import os
 import re
 import sys
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -1267,6 +1267,27 @@ class PrivateDiscoveryTests(unittest.TestCase):
                              ('href="/rooms/wynn-room','href="https://invalid.example/rooms/wynn-room'),
                              ("wynn-room","new-room"),("</html>","")]:
             self.assertIsNone(scraper.pokeryeti_rooms(page.replace(before,after)))
+
+    def test_a_parked_name_returns_when_another_directory_lists_it(self):
+        import pnm_review_sources as sources
+        link = scraper.CHIPGUIDE_ROOM + "TXDANC"
+        rows = [{**r,"page_hash":"b"*64} for r in scraper.pokeryeti_rooms(self.yeti_fixture())]
+        parked = (datetime.now(timezone.utc).date().isoformat(), rows[1]["venue_name"], rows[1]["city"], rows[1]["state"], link)
+        first = {**rows[1],"source_url":link,"listing_url":scraper.CHIPGUIDE_STATE+"TX"}
+        status = "SELECT status,source_url FROM candidates WHERE name='New Poker Club'"
+        with (mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours,self.rooms,self.tours]),
+              mock.patch.object(sources,"HELD_ROOMS",())):
+            review = scraper.SeriesDiscoveryReview(False,self.path)
+            review.catalog = scraper._review_catalog()
+            review._store([first],directory=True)
+            self.assertEqual(self.read(status),[("pending",link)])
+            with mock.patch.object(sources,"HELD_ROOMS",(parked,)):
+                review = scraper.SeriesDiscoveryReview(False,self.path)
+                review.catalog = scraper._review_catalog()
+                review._store([first],directory=True)
+                self.assertEqual(self.read(status),[("matched",link)])
+                review._store(rows,directory=True)
+                self.assertEqual(self.read(status),[("pending",rows[1]["source_url"])])
 
     def test_secondary_directory_preserves_source_identity_and_retired_aliases(self):
         rooms = self.rooms + [{"name":"Players Casino","state":"NV","city":"Reno","is_active":False}]
@@ -2526,7 +2547,7 @@ class ReviewSourceTests(unittest.TestCase):
 
     def test_a_room_the_operator_denies_stays_out_until_the_decision_lapses(self):
         from datetime import date, timedelta
-        from pnm_review_sources import REJECTED_ROOMS, REJECTION_DAYS, lapsed_rejections, reviewed_keys
+        from pnm_review_sources import HELD_ROOMS, REJECTED_ROOMS, REJECTION_DAYS, lapsed_rejections, reviewed_keys
         reviewed = date.fromisoformat(REJECTED_ROOMS[0][0])
         key = ("https://pokeryeti.com/rooms/muckleshoot-casino-poker-room",
                *map(scraper._review_key, ("Muckleshoot Casino Resort", "Auburn", "WA")))
@@ -2540,8 +2561,23 @@ class ReviewSourceTests(unittest.TestCase):
         # A decision may name any source page in full; both kinds are held.
         held = {k[0] for k in reviewed_keys([], scraper._review_key, reviewed)}
         self.assertIn("https://chipguide.themogh.org/cg_chip2.php?id=CASFB", held)
-        self.assertEqual(len(held), len(REJECTED_ROOMS))
+        self.assertEqual(len(held), len(REJECTED_ROOMS) + len(HELD_ROOMS))
         self.assertTrue(all(url.count("https://") == 1 for url in held))
+
+    def test_an_unproven_name_is_parked_and_always_comes_back(self):
+        from datetime import date, timedelta
+        from pnm_review_sources import HELD_DAYS, HELD_ROOMS, held_keys, lapsed_rejections, reviewed_keys
+        reviewed = date.fromisoformat(HELD_ROOMS[0][0])
+        for _, name, city, state, url in HELD_ROOMS:
+            self.assertRegex(url, r"^https://")
+            key = (url, *map(scraper._review_key, (name, city, state)))
+            for days, parked in ((0, True), (HELD_DAYS, True), (HELD_DAYS + 1, False)):
+                day = reviewed + timedelta(days=days)
+                self.assertEqual(key in reviewed_keys([], scraper._review_key, day), parked)
+                self.assertEqual(key in lapsed_rejections(scraper._review_key, day), not parked)
+            other = ("https://pokeryeti.com/rooms/another-source", *key[1:])
+            self.assertNotIn(other, held_keys(scraper._review_key, reviewed))
+        self.assertEqual(len({r[1:4] for r in HELD_ROOMS}), len(HELD_ROOMS))
 
     def test_a_travelling_host_is_one_operator_in_every_town(self):
         from pnm_review_sources import reviewed_keys

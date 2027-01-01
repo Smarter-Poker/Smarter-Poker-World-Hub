@@ -128,3 +128,41 @@ export function waitForCheckoutRetry(delayMs = VIP_CHECKOUT_AUTO_RETRY_DELAY_MS,
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
   });
 }
+
+/**
+ * Read-only pre-Stripe cap check against the durable `rate_limit_buckets`
+ * table for the current fixed UTC window (same window math as
+ * `check_rate_limit_strict`). Runs BEFORE `stripe.checkout.sessions.create` so
+ * accounts already at cap are refused without calling Stripe, while transient
+ * Stripe 5xx/timeouts never burn a slot because incrementing happens only after
+ * Stripe returns a live session.
+ *
+ *   'allowed'      every bucket is strictly below its cap
+ *   'limited'      at least one bucket is already at or above its cap
+ *   'unavailable'  the limiter could not be read; fail closed
+ */
+export async function checkVipIntroCheckoutAllowance(
+  supabase,
+  buckets,
+  nowMs = Date.now()
+) {
+  if (!supabase || !Array.isArray(buckets) || buckets.length === 0) return 'unavailable';
+  const nowSec = Math.floor((Number.isFinite(nowMs) ? nowMs : Date.now()) / 1000);
+  try {
+    for (const bucket of buckets) {
+      const win = Math.max(1, Math.trunc(Number(bucket.windowSeconds) || DEFAULT_RATE_LIMIT_WINDOW_SECONDS));
+      const windowStartIso = new Date(Math.floor(nowSec / win) * win * 1000).toISOString();
+      const { data, error } = await supabase
+        .from('rate_limit_buckets')
+        .select('request_count')
+        .eq('bucket_key', bucket.key)
+        .eq('window_start', windowStartIso)
+        .maybeSingle();
+      if (error) return 'unavailable';
+      if (Number(data?.request_count || 0) >= bucket.max) return 'limited';
+    }
+    return 'allowed';
+  } catch (_error) {
+    return 'unavailable';
+  }
+}

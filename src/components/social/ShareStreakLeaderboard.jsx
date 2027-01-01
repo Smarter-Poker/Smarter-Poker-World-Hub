@@ -40,7 +40,7 @@ async function getSupabase() {
 }
 
 const TIER_CONFIG = {
-    legend: { label: 'Legend', color: '#f59e0b', min: 30, multiplier: '2.0×' },
+    legend: { label: 'Legend', color: '#22d3ee', min: 30, multiplier: '2.0×' },
     master:  { label: 'Master',  color: '#818cf8', min: 14, multiplier: '1.75×' },
     expert:  { label: 'Expert',  color: '#34d399', min: 7,  multiplier: '1.5×'  },
     streak:  { label: 'Streak',  color: '#60a5fa', min: 3,  multiplier: '1.2×'  },
@@ -225,7 +225,7 @@ export default function ShareStreakLeaderboard({ currentUserId }) {
                                 {/* Rank */}
                                 <div style={{
                                     width: 24, textAlign: 'center', fontSize: 13, fontWeight: 700,
-                                    color: i === 0 ? '#f59e0b' : i === 1 ? '#9ca3af' : i === 2 ? '#b45309' : C.textSec,
+                                    color: i === 0 ? '#86daff' : i === 1 ? '#9ca3af' : i === 2 ? '#b45309' : C.textSec,
                                     flexShrink: 0,
                                 }}>
                                     {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}
@@ -266,7 +266,7 @@ export default function ShareStreakLeaderboard({ currentUserId }) {
                                     {entry.totalDiamonds > 0 && (
                                         <div style={{ fontSize: 11, color: '#818cf8', fontWeight: 600 }}>💎{entry.totalDiamonds}</div>
                                     )}
-                                    <div style={{ fontSize: 10, color: '#f59e0b', fontWeight: 600 }}>⚡{tier.multiplier}</div>
+                                    <div style={{ fontSize: 10, color: '#86daff', fontWeight: 600 }}>⚡{tier.multiplier}</div>
                                 </div>
                             </div>
                         );

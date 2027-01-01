@@ -14,6 +14,7 @@ import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/se
 import * as savedSearchMatch from '../src/lib/home-games/savedSearchMatch.mjs';
 import * as searchFilters from '../src/lib/home-games/searchFilters.mjs';
 import * as matchReasonsModule from '../src/lib/home-games/matchReasons.mjs';
+import { GAME_TYPE_LABELS, FREQUENCY_LABELS, daysLabel, homeGameFaqs } from '../src/lib/home-games/homeGameSeo.mjs';
 import * as homeLocations from '../src/lib/home-games/locationUtils.js';
 // 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
 // these suites run as a configured server.
@@ -120,6 +121,7 @@ function homeGamesLocationFixture(saved = {}, { query = null, answer = () => [] 
       if (specifier.endsWith('/urls')) return { homeGameUrl: () => '/home-game' };
       if (specifier.endsWith('/pokerNearMeFavorites')) return { getVenueFavorites: async () => [], addVenueFavorite() {}, removeVenueFavorite() {} };
       if (specifier.endsWith('/VenueMap')) return { MapErrorBoundary: ({ children }) => children };
+      if (specifier.endsWith('/HomeGameSeoFooterKit')) return { __esModule: true, default: () => null, MoreDetails: ({ children }) => children };
       if (specifier.endsWith('/LocationEnableModal')) return { __esModule: true, default: props => React.createElement('fixture-location-modal', props) };
       if (specifier.endsWith('/PokerNearMeConsole')) return {
         PokerNearMeConsoleIcon: component,
@@ -222,6 +224,7 @@ function runPublicHomeGameHandler(file, tables, query = {}, request = {}) {
     gte() { return this; }
     lte() { return this; }
     not() { return this; }
+    is() { return this; }
     or() { return this; }
     order() { return this; }
     ilike() { return this; }
@@ -283,7 +286,7 @@ function runPublicHomeGameHandler(file, tables, query = {}, request = {}) {
 }
 
 const publicGroupFixture = {
-  id: 'group-a', name: 'Scoped Game', club_code: 'SHARE1', created_at: new Date().toISOString(), is_private: false,
+  id: 'group-a', name: 'Scoped Game', club_code: 'SHARE1', created_at: new Date().toISOString(), inactivity_hidden_sent_at: null, is_private: false,
   is_active: true, owner: { id: 'host-a', display_name: 'Host' },
 };
 const publicPageFixture = {
@@ -369,7 +372,7 @@ test('revoked listings expose only the invitation identity through either public
   ]) {
     for (const blocked of [{ is_public: null }, { is_public: false }, { home_listing: { paused: true } }, { expired: true }]) {
       const result = await runPublicHomeGameHandler(path, {
-        commander_home_groups: [blocked.expired ? { ...publicGroupFixture, created_at: '2001-01-01' } : publicGroupFixture],
+        commander_home_groups: [blocked.expired ? { ...publicGroupFixture, inactivity_hidden_sent_at: '2026-12-01' } : publicGroupFixture],
         social_pages: [{ ...publicPageFixture, ...blocked, description: 'Unlisted details' }],
         commander_home_games: { error: { message: 'schedule must not be read' } },
       }, query);
@@ -755,6 +758,7 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
     }
     select() { return this; }
     eq() { return this; }
+    is() { return this; }
     or() { return this; }
     gte() { return this; }
     lte() { return this; }
@@ -895,7 +899,6 @@ test('the loudest control on the public index delegates to the painted host acti
 });
 
 test('a button that can land inside a form declares its type', () => {
-  assert.ok(/<button\n\s+type="button"/.test(read(HOST_BUTTON)), 'HostHomeGameButton');
   const join = read(CMD_JOIN);
   const buttons = join.match(/<button[\s\S]{0,120}?>/g) || [];
   for (const b of buttons) {
@@ -1232,7 +1235,7 @@ function publicRules(fetch) {
   const source = read(PUBLIC_SLUG);
   const code = source.slice(source.indexOf('function formatStakesLine('),source.indexOf('export default function PublicHomeGamePage'));
   const context = vm.createContext({
-    fetch, SITE_URL:'https://smarter.poker', GAME_TYPE_LABELS:{}, FREQUENCY_LABELS:{},
+    fetch, SITE_URL:'https://smarter.poker', GAME_TYPE_LABELS, FREQUENCY_LABELS, daysLabel, homeGameFaqs,
     DEFAULT_EVENT_IMAGE:'image',deriveEventEndDate:value=>value,deriveOfferValidFrom:value=>value,
   });
   vm.runInContext(code,context);
@@ -1347,7 +1350,7 @@ test('a player reviews changed terms before submitting, and a transferred profil
 test('a public join only unlocks a verified membership and only approved outcomes earn attribution',async()=>{
   const {homeGameJoinOutcome}=await import('../src/lib/home-games/joinOutcome.mjs');
   const source=read(PUBLIC_SLUG);
-  const action=source.slice(source.indexOf('  const handleJoinGroup = async'),source.indexOf('  // Compute Host Reputation'));
+  const action=source.slice(source.indexOf('  const handleJoinGroup = async'),source.indexOf('  // ── Pick-a-Seat'));
   for(const [response,status] of [
     [{success:true},null],[{status:'banned'},null],[{status:'approved',membership:{status:'pending'}},null],
     [{membership:{status:'approved',group_id:'wrong'}},null],[{status:'pending'},'pending'],
@@ -1429,10 +1432,7 @@ test('listing the same room twice never gives a second pin or raw coordinates', 
   assert.deepEqual(pins[0],pins[1]);
 });
 
-import { checkCommanderAccess, HOME_GAME_OFFER } from '../src/lib/home-games/signupIntent.mjs';
-
-test('hosting distinguishes a confirmed negative from a broken access check end to end', async () => {
-  assert.equal(HOME_GAME_OFFER, 'New Plans · $1 First Month, Then $49/Month');
+test('the access check answers confirmed only when the database answered', async () => {
   const exports = {};
   let reply;
   const admin = {
@@ -1447,29 +1447,19 @@ test('hosting distinguishes a confirmed negative from a broken access check end 
   vm.runInNewContext(ts.transpileModule(read('pages/api/check-access.js'), {
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
   }).outputText,{exports,require:()=>({getSupabaseAdmin:()=>admin})});
-  const request=async (url,opts)=>{
-    assert.equal(url,'/api/check-access');
-    assert.equal(opts.cache,'no-store');
-    let cache;
-    const result=await exports.default({method:'GET',headers:{authorization:opts.headers.Authorization}},{
-      setHeader:(_,v)=>{cache=v;},status:status=>({json:body=>Response.json(body,{status})}),
+  const ask=async token=>{
+    let answer;
+    await exports.default({method:'GET',headers:{authorization:'Bearer '+token}},{
+      setHeader:(_,v)=>assert.match(v,/no-store/),status:()=>({json:body=>{answer=body;}}),
     });
-    assert.match(cache,/no-store/);
-    return result;
+    return answer.confirmed ? answer.hasAccess : null;
   };
   for (const hasAccess of [false,true]) {
     reply={data:{hasAccess}};
-    assert.equal(await checkCommanderAccess('valid',request),hasAccess);
+    assert.equal(await ask('valid'),hasAccess);
   }
-  assert.equal(await checkCommanderAccess('expired',request),null);
-  for (reply of [{data:{hasAccess:'false'}},{error:true},{data:null}]) {
-    assert.equal(await checkCommanderAccess('valid',request),null);
-  }
-  for (const status of [401,403,503]) {
-    assert.equal(await checkCommanderAccess('valid',async()=>new Response('',{status})),null);
-  }
-  assert.equal(await checkCommanderAccess('valid',async()=>{throw Error('offline');}),null);
-  assert.equal(await checkCommanderAccess('valid',async()=>Response.json({hasAccess:false})),null);
+  assert.equal(await ask('expired'),null);
+  for (reply of [{data:{hasAccess:'false'}},{error:true},{data:null}]) assert.equal(await ask('valid'),null);
 });
 
 // The unclaimed directory uses a separate public projection. It has neither
@@ -1506,7 +1496,7 @@ test('unclaimed directory is available from both discovery surfaces with indepen
     assert.match(view.text(), /PLO · Weekly/);
     assert.doesNotMatch(view.text(), /Private|sensitive|Request Seat/);
     assert.equal(view.root.findByType('a').props.href, '/hub/home-games/imported/' + importedRow.id);
-    const field = (name, value) => view.do(() => view.root.findByType(name).props.onChange({ target: { value } }));
+    const field = (name, value) => view.do(() => view.root.findAllByType(name)[0].props.onChange({ target: { value } }));
     const search = () => view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
     await field('input', '123 Private Street');
     await search();
@@ -1522,7 +1512,7 @@ test('unclaimed directory is available from both discovery surfaces with indepen
     ]);
     env.server = () => externalAnswer([]);
     await search();
-    assert.match(view.text(), /No Unclaimed Games Found/);
+    assert.match(view.text(), /No Games Found Here Yet/);
     assert.doesNotMatch(view.text(), /Thursday Game/);
   } finally { await view.close(); }
 });

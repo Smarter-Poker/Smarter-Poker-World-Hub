@@ -12,6 +12,7 @@
  * Answers { ok: true, messageId, sid, status } or { ok: false, error, ... }.
  */
 import { verifyRelayTicket, RELAY_PURPOSE_SMS } from '../../../src/lib/relayTicket.js';
+import { isProtectedOwnerPhone } from '../../../src/lib/sms/smsSafety.mjs';
 import secretKeyModule from '../../../src/lib/supabaseSecretKey.js';
 
 const { resolveSupabaseSecretKey } = secretKeyModule;
@@ -223,41 +224,48 @@ export function createCommanderSmsHandler({ fetchImpl, getSupabaseFn, env } = {}
             });
         }
 
+        const isOwnerDestination = isProtectedOwnerPhone({
+            phone: parsed.message.to,
+            env: runtimeEnv,
+        });
+
         // TCPA inbound STOP opt-out check in newsletter_subscribers (sms:<E.164>, is_active = false).
-        try {
-            const { data: optOutRows, error: optOutErr } = await sb
-                .from('newsletter_subscribers')
-                .select('id')
-                .eq('email', `sms:${parsed.message.to}`)
-                .eq('is_active', false)
-                .limit(1);
-            if (optOutErr || !Array.isArray(optOutRows)) {
-                console.warn(
-                    '[commander-sms] opt-out check failed:',
-                    optOutErr?.code || optOutErr?.name || 'invalid_opt_out_response',
-                );
+        if (!isOwnerDestination) {
+            try {
+                const { data: optOutRows, error: optOutErr } = await sb
+                    .from('newsletter_subscribers')
+                    .select('id')
+                    .eq('email', `sms:${parsed.message.to}`)
+                    .eq('is_active', false)
+                    .limit(1);
+                if (optOutErr || !Array.isArray(optOutRows)) {
+                    console.warn(
+                        '[commander-sms] opt-out check failed:',
+                        optOutErr?.code || optOutErr?.name || 'invalid_opt_out_response',
+                    );
+                    return res.status(503).json({
+                        ok: false,
+                        reason: 'opt_out_check_unavailable',
+                        error: 'SMS Opt-Out Check Unavailable',
+                    });
+                }
+                if (optOutRows.length > 0) {
+                    return res.status(422).json({
+                        ok: false,
+                        suppressed: true,
+                        optedOut: true,
+                        reason: 'sms_opted_out',
+                        error: 'Recipient Opted Out Of SMS',
+                    });
+                }
+            } catch (err) {
+                console.warn('[commander-sms] opt-out check threw:', err?.code || err?.name || 'Error');
                 return res.status(503).json({
                     ok: false,
                     reason: 'opt_out_check_unavailable',
                     error: 'SMS Opt-Out Check Unavailable',
                 });
             }
-            if (optOutRows.length > 0) {
-                return res.status(422).json({
-                    ok: false,
-                    suppressed: true,
-                    optedOut: true,
-                    reason: 'sms_opted_out',
-                    error: 'Recipient Opted Out Of SMS',
-                });
-            }
-        } catch (err) {
-            console.warn('[commander-sms] opt-out check threw:', err?.code || err?.name || 'Error');
-            return res.status(503).json({
-                ok: false,
-                reason: 'opt_out_check_unavailable',
-                error: 'SMS Opt-Out Check Unavailable',
-            });
         }
 
         const sid = trim(runtimeEnv.TWILIO_ACCOUNT_SID);
@@ -333,7 +341,7 @@ export function createCommanderSmsHandler({ fetchImpl, getSupabaseFn, env } = {}
             console.warn('[commander-sms] twilio refused:', { status: r.status, code: data?.code ?? null });
 
             if (SUPPRESSED_TWILIO_CODES.has(twilioCode)) {
-                if (twilioCode === 21610) {
+                if (twilioCode === 21610 && !isOwnerDestination) {
                     // Best-effort record synchronous Twilio STOP/block refusal so future sends block locally.
                     try {
                         const { error: persistErr } = await sb

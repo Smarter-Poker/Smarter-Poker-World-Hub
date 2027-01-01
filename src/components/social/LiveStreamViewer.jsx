@@ -981,7 +981,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
     connectionQuality === 'excellent' || connectionQuality === 'good'
       ? '#42B72A'
       : connectionQuality === 'poor'
-        ? '#FFA500'
+        ? '#86daff'
         : '#FA383E';
 
   return (
@@ -1967,10 +1967,10 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
               background: 'rgba(0,0,0,0.7)',
               borderRadius: 10,
               padding: '8px 12px',
-              border: '1px solid rgba(255,215,0,0.3)',
+              border: '1px solid rgba(134,218,255,0.3)',
             }}
           >
-            <div style={{ color: '#FFD700', fontSize: 11, fontWeight: 700, marginBottom: 4 }}>
+            <div style={{ color: '#86daff', fontSize: 11, fontWeight: 700, marginBottom: 4 }}>
               PINNED
             </div>
             <span style={{ color: '#00CFFF', fontWeight: 700, fontSize: 12, marginRight: 6 }}>
@@ -2207,7 +2207,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
                 style={{
                   fontSize: 11,
                   fontWeight: 800,
-                  color: '#FFD700',
+                  color: '#86daff',
                   textTransform: 'uppercase',
                   letterSpacing: 1,
                 }}

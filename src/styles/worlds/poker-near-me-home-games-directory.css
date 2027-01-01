@@ -30,17 +30,39 @@ body.world-poker-near-me .hgd-directory {
     max(clamp(12px, 2.8vw, 42px), env(safe-area-inset-left, 0px));
 }
 
-body.world-poker-near-me .hgd-hero-stage {
-  width: min(100%, 1000px);
-  margin: 0 auto clamp(20px, 3vw, 34px);
+/* The folded panels follow the directory, so its room for the bottom bar moves below them. */
+body.world-poker-near-me .pnm-map-directory.hgd-directory[data-pnm-secondary-foundation] {
+  padding-bottom: 16px;
 }
 
-body.world-poker-near-me .hgd-hero {
-  width: 100%;
+/* The safety notice reads across the row; sharing it stretched Join Group to 306px tall. */
+body.world-poker-near-me .hgs-cta-row > aside {
+  grid-column: 1 / -1;
+  flex: 1 0 100%;
 }
 
-body.world-poker-near-me .hgd-hero :is(.pnc__eyebrow, .pnc__title, .pnc__subtitle, .pnc__pill) {
-  text-transform: none;
+body.world-poker-near-me .hgd-below {
+  box-sizing: border-box;
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  padding: 0 16px 88px;
+}
+
+body.world-poker-near-me .hgd-host-call {
+  display: grid;
+  gap: 10px;
+  color: #dbe7f3;
+}
+
+body.world-poker-near-me .hgd-host-call :is(h2, p) {
+  margin: 0;
+}
+
+body.world-poker-near-me .hgd-host-call > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
 }
 
 body.world-poker-near-me .hgd-layout {
@@ -626,7 +648,7 @@ body.world-poker-near-me .hgd-page .location-enable-modal__header > div > div:fi
   height: 48px !important;
   border: 0 !important;
   border-radius: 0 !important;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-location.png') center / contain no-repeat !important;
+  background: transparent url('/images/smarterdesign/icons-v3/location.webp') center / contain no-repeat !important;
   animation: none !important;
 }
 
@@ -653,7 +675,7 @@ body.world-poker-near-me .hgd-page .location-enable-modal__close {
   border: 0 !important;
   border-radius: 0 !important;
   color: transparent !important;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-close.png') center / contain no-repeat !important;
+  background: transparent url('/images/smarterdesign/icons-v3/close.webp') center / contain no-repeat !important;
   font-size: 0 !important;
 }
 

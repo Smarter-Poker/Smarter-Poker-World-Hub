@@ -140,7 +140,7 @@ export default async function handler(req, res) {
       // A home-group card links with the group's own id.
       const { data: grp, error: groupError } = await sb
         .from('commander_home_groups')
-        .select('id, name, city, state, timezone, is_active, is_private, default_game_type, default_stakes, created_at, last_activity_at, visibility_override_until')
+        .select('id, name, city, state, timezone, is_active, is_private, default_game_type, default_stakes, inactivity_hidden_sent_at')
         .eq('id', event ? event.group_id : id)
         .maybeSingle();
       if (groupError && groupError.code !== '22P02') throw groupError;
@@ -190,9 +190,18 @@ export default async function handler(req, res) {
       if (tourney.venue_id) {
         const { data: vRow } = await sb
           .from('poker_venues')
-          .select('id, name, city, state, venue_type')
+          .select('id, name, city, state, venue_type, is_active, is_suppressed, retired_at, commander_enabled')
           .eq('id', tourney.venue_id)
           .maybeSingle();
+        if (
+          vRow &&
+          (vRow.is_active === false ||
+            vRow.is_suppressed === true ||
+            vRow.retired_at != null ||
+            vRow.commander_enabled === false)
+        ) {
+          return res.status(404).json({ success: false, error: 'Tournament not found' });
+        }
         venue = vRow;
       }
       const place = [venue?.name, venue?.city, venue?.state].filter(Boolean).join(', ');

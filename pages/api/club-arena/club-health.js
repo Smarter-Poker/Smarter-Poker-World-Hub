@@ -201,7 +201,7 @@ export default async function handler(req, res) {
               let status = 'healthy';
               let color = 'green';
               if (composite < 50) { status = 'critical'; color = 'red'; }
-              else if (composite < 80) { status = 'warning'; color = 'yellow'; }
+              else if (composite < 80) { status = 'warning'; color = 'blue'; }
 
               // Trend arrow based on rake trend
               let trend = 'stable';

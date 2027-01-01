@@ -451,6 +451,20 @@ const withPWA = require('@ducanh2912/next-pwa').default({
           expiration: { maxEntries: 128, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
         },
       },
+      // Poker Near Me opens with no signal (2027-01-01): a casino floor is where a phone has
+      // none. The network always answers when it can be reached, with no timeout, so a stored
+      // page is only ever seen offline, where there is no newer build to clash with. These
+      // pages hold nothing about the signed-in player.
+      {
+        urlPattern: ({ url, request, sameOrigin }) => sameOrigin && request.destination === 'document' &&
+          /^\/hub\/(?:poker-near-me|venues|daily-tournaments|events-calendar)(?:\/|$)/.test(url.pathname),
+        handler: 'NetworkFirst',
+        options: {
+          cacheName: 'pnm-offline-pages-v1',
+          matchOptions: { ignoreSearch: true, ignoreVary: true },
+          expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 7 },
+        },
+      },
       // Dan-fix/mobile-white-screen: HTML → NetworkOnly. Cached HTML can
       // reference page-JS chunks that no longer exist after a deploy → blank page.
       {
@@ -909,6 +923,15 @@ const nextConfig = {
     }
 
     if (!dev && !isServer) {
+      // The browser compiler reads no cache pack either (2027-01-01). Vercel
+      // killed this worker at 8 GB again on a colour change, from a restored
+      // cache (dpl_E1fqGmfg7jfj6Waf4mhhTxYX5zv2). What the restored pack costs
+      // depends on which deployment wrote it, so no check on a pull request
+      // sees it. Measured on main 1775148b warm from ed7b3e94: compile peak
+      // 5,281 -> 4,525 MB, and the build was no slower (373 -> 335 s). Runs
+      // 53105433365 and 53105454597. A cap of 16 modules at once changed
+      // nothing (5,339 MB, run 53105452898).
+      config.cache = false;
       const AcademyReaderManifest = require('./src/lib/build/academyReaderManifest');
       config.plugins.push(new AcademyReaderManifest(buildId));
     }
@@ -2163,6 +2186,16 @@ const nextConfig = {
       // no smarter.poker address may say horses). Old bookmarks and links already
       // sent in messages keep working; the query string is carried over.
       { source: '/horses/:path*', destination: '/admin/:path*', permanent: true },
+      // Chips arrived: a game they can buy, not a lobby where most cost more than they
+      // hold (src/lib/firstStops.mjs). A club to join, the email notice and the lobby
+      // itself keep their own address.
+      {
+        source: '/hub/club-arena{/}?',
+        has: [{ type: 'query', key: 'welcome', value: 'chips' }],
+        missing: ['lobby', 'join', 'emailVerified'].map((key) => ({ type: 'query', key })),
+        destination: '/hub/take-a-seat',
+        permanent: false,
+      },
       // Pages merged into a page that answers the same search, and their .md twins
       ...buildMergedPageRedirects(),
       // Legacy Club Arena "Analyze with Jarvis" links point at /hub/jarvis;
@@ -5051,6 +5084,30 @@ const nextConfig = {
         {
           source: '/tools/showdown-calculator',
           destination: '/tools/who-wins-calculator',
+        },
+        {
+          source: '/tools/poker-room-roi-calculator',
+          destination: '/club-commander/poker-room-roi-calculator',
+        },
+        {
+          source: '/tools/poker-room-roi-calculator.md',
+          destination: '/club-commander/poker-room-roi-calculator?format=md',
+        },
+        {
+          source: '/preview/:slug',
+          destination: '/club-commander/demo?preview=:slug',
+        },
+        {
+          source: '/partners',
+          destination: '/partner/join',
+        },
+        {
+          source: '/charity-poker/:state',
+          destination: '/guides/charity-poker-by-state/:state',
+        },
+        {
+          source: '/home-games/:city',
+          destination: '/start/home-game?city=:city',
         },
         {
           source: '/api/commander/home-games/groups/:id/posts',

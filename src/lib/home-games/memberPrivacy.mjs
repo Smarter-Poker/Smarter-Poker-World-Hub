@@ -7,6 +7,8 @@ export function locationProblem(...texts) {
     : null;
 }
 
+/** The text with each match of the street address rule replaced, so a city named after it can still be read. */
+export const withoutStreetAddress=(text,mark)=>text.replace(new RegExp(residential.source,'gi'),mark);
 
 function sensitiveLocation(text) {
   // Decode escaped segments independently. A literal percent in "25% off"

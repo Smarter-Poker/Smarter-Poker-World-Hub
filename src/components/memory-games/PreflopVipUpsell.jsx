@@ -44,8 +44,10 @@ import {
   vipKitStyles as vipKit,
   VipPhoneOfferGate,
 } from '../vip/VipKit';
+import VipVerifyEmailButton from '../vip/VipVerifyEmailButton';
 import { VIP_INTRO_OFFER } from '../../lib/store/vipIntroOffer.mjs';
 import { leaveForCheckout } from '../../lib/store/leaveForCheckout.mjs';
+import { extractStoreCheckoutError } from '../../lib/store/vipCheckoutError.mjs';
 import { VIP_MEMBERSHIP } from '../../data/diamondStoreData';
 
 export default function PreflopVipUpsell({
@@ -130,6 +132,7 @@ export default function PreflopVipUpsell({
               'Content-Type': 'application/json',
               'X-Checkout-Request-ID': checkoutRequestId,
               'X-VIP-Terms': VIP_MONTHLY_VERSION,
+              'X-VIP-Allow-Same-Intent-Resume': '1',
               Authorization: `Bearer ${authorization.accessToken}`,
             },
             signal: requestController.signal,
@@ -153,11 +156,7 @@ export default function PreflopVipUpsell({
         result = await response.json().catch(() => null);
       }
       if (!response.ok || !result?.success) {
-        const checkoutError = new Error(
-          result?.error?.message || `Request Failed (${response.status})`
-        );
-        checkoutError.code = result?.error?.code || null;
-        throw checkoutError;
+        throw extractStoreCheckoutError(response, result);
       }
 
       const checkoutSession = normalizeVerifiedCheckoutSession(
@@ -201,6 +200,7 @@ export default function PreflopVipUpsell({
         return;
       }
       if (!requestController.signal.aborted && [
+        'SUBSCRIPTION_CHECKOUT_EXISTS',
         'VIP_INTRO_CHANGE_PAYMENT',
         'VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE',
       ].includes(error?.code)) {
@@ -252,6 +252,12 @@ export default function PreflopVipUpsell({
                 : 'regular'
           )}
         />
+        {vipIntro.reason === VIP_INTRO_VERIFY_REASON && userId && (
+          <VipVerifyEmailButton
+            accountId={userId}
+            onVerified={() => vipIntro.refresh()}
+          />
+        )}
         <VipCta
           onClick={() => {
             haptic('light');

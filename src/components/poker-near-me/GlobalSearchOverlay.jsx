@@ -1,6 +1,7 @@
 import { formatVenueHours } from '../../lib/poker-near-me/venueHours.mjs';
 import { localTours, localEvents, savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 /**
  * GlobalSearchOverlay.jsx — v3
  *
@@ -40,6 +41,7 @@ import {
 import { buildLiveCashGameIndex, findLiveCashGameEntry } from '../../lib/poker-near-me/liveCashGameData';
 import { viewerTodayIso } from '../../lib/poker-near-me/pnmToday.mjs';
 import { recordSearchGap } from '../../services/pokerNearMeSearchGaps';
+import { pnmDevice } from '../../lib/poker-near-me/attribution';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
 import { VENUE_SEARCH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
@@ -252,6 +254,10 @@ async function collectSearchVenuePages(first, url, readPage, isCurrent) {
 
 // Strip conversational framing before looking for state abbreviations. In
 // particular, a dictated SHOW ME must not redirect the request to Maine.
+// "poker in tampa", "best poker rooms near reno": a question about a place, not the
+// name of a room. Looked up whole, it matched nothing in a city with three rooms.
+const PLACE_QUESTION = /^(?:best\s+)?(?:live\s+)?(?:(?:poker|card)\s*(?:rooms?|clubs?|games?|houses?|places?)?|casinos?|rooms?|places?\s+to\s+play(?:\s+poker)?)\s+(?=(?:in|near|around)\s+(?!me\b)\S)/i;
+
 function searchPhrase(raw) {
   return String(raw || '').trim()
     .replace(/[?!.]+$/, '')
@@ -299,6 +305,8 @@ function parseNaturalLanguageQuery(raw) {
     return {...parsed, miles:Math.min(parsed.miles ?? Infinity, Number(distance[1])), isNaturalLanguage:true};
   }
 
+  const placeQuestion = q.match(PLACE_QUESTION);
+  if (placeQuestion) result.isNaturalLanguage = true;
   // Only a category at the start of the query has this meaning. Preserve
   // named events such as World Series of Poker as literal search terms.
   const collection = q.match(/^(?:poker\s+)?(series|tours)\b/);
@@ -349,6 +357,11 @@ function parseNaturalLanguageQuery(raw) {
   // "poker in vegas" -> IN (Indiana), "me"/"or"/"ok"/"hi"/"la"/"de"/"pa" likewise.
   // A token now only counts as a state code when it either follows a locative preposition
   // ("in IL", "near NV") or is UPPERCASE in the user's raw (un-lowercased) query.
+  // "reno, nv": a two-letter code after a comma is a state in any letter case.
+  const cityState = !result.stateCode && q.match(/,\s*([a-z]{2})$/);
+  if (cityState && STATE_ABBREVS.includes(cityState[1].toUpperCase())) {
+    result.stateCode = cityState[1].toUpperCase(); result.location = result.stateCode; result.isNaturalLanguage = true;
+  }
   if (!result.stateCode) {
     const candidates = [];
     const locative = /\b(?:in|near|around|at)\s+([a-z]{2})\b/g;
@@ -368,6 +381,7 @@ function parseNaturalLanguageQuery(raw) {
   // Build a clean keyword-only query for the API (strip NL words)
   if (result.isNaturalLanguage) {
     let clean = (result.buyIn ? q.replace(result.buyIn.matched, ' ') : q)
+      .replace(placeQuestion ? placeQuestion[0] : '', '')
       .replace(/\b(?:on\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g, '')
       .replace(/\b(?:running now|live (?:cash )?games?|poker near me|mtt)\b/g, '')
       .replace(/\bbuy[\s-]?ins?\b|\bdaily\b/g, '')
@@ -382,7 +396,7 @@ function parseNaturalLanguageQuery(raw) {
     // Remove the state name from the clean query too (it gets passed as a separate filter)
     if (collection) clean = clean.replace(collection[0], '').trim();
     if (result.location) clean = clean.replace(new RegExp(`\\b${result.location}\\b`, 'gi'), '').trim();
-    result.cleanQuery = clean;
+    result.cleanQuery = clean.replace(/^[\s,]+|[\s,]+$/g, '');
   }
 
   return result;
@@ -603,7 +617,7 @@ function LogoHolder({ src, icon, text, size = 'result' }) {
   if (!src || failed) return null;
   return (
     <span className={`gso-holder gso-holder--${size}`} aria-hidden="true">
-      <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+      <img src={roomLogo(src)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
     </span>
   );
 }
@@ -702,7 +716,7 @@ function SearchSkeletons() {
 export default function GlobalSearchOverlay({
   isOpen, onClose,
   searchQuery, onSearchChange,
-  allTours = [], allSeries = [],
+  allTours: pageTours = [], allSeries: pageSeries = [],
   searchHistory = [], onHistorySelect, accountId,
   cachedFetch, trackSearchEvent,
   locationLabel = '', center, radius = 50, rooms = [],
@@ -730,11 +744,16 @@ export default function GlobalSearchOverlay({
   const [missingFilterCoverage, setMissingFilterCoverage] = useState(0);
   const [visibleResultCount, setVisibleResultCount] = useState(20);
   const [nameMatchFallback, setNameMatchFallback] = useState(false);
+  // The radius that held nothing when the search was widened to everywhere.
+  const [widenedFrom, setWidenedFrom] = useState(null);
+  const [widenedTo, setWidenedTo] = useState(null);
   const debounceRef = useRef(null);
   // [BUG FIX] AbortController ref — cancels stale in-flight venue suggestion fetches
   const abortControllerRef = useRef(null);
   // Monotonic submit counter — only the newest submit may clear the loading flag
   const submitSeqRef = useRef(0);
+  const catalogRef = useRef(null);
+  const catalogReadRef = useRef(null);
   const savedSearchRef = useRef(null);
   // A11Y: dialog element (focus trap) + the control that had focus before opening
   const dialogRef = useRef(null);
@@ -956,8 +975,35 @@ export default function GlobalSearchOverlay({
     };
   }, [isOpen]);
 
+  // The search reads the published series and tours itself. Each page keeps its
+  // own list for its own panel: one is cut to the player's radius, the other is
+  // filtered by the typed sentence, so both hid series that exist (2026-12-30).
+  const loadCatalog = useCallback(() => {
+    if (catalogRef.current) return Promise.resolve(true);
+    if (!catalogReadRef.current) {
+      const readList = async (url, key) => {
+        const payload = cachedFetch ? await cachedFetch(url) : await fetch(url).then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json();
+        });
+        const rows = payload?.data || payload?.[key];
+        if (payload?.success === false || !Array.isArray(rows)) throw new Error('Catalog Unavailable');
+        return rows;
+      };
+      catalogReadRef.current = Promise.all([
+        readList('/api/poker/series?upcoming=true&limit=200', 'series'),
+        readList('/api/poker/tours?include_series=true', 'tours'),
+      ]).then(([series, tours]) => { catalogRef.current = { series, tours }; return true; })
+        .catch((error) => { console.warn('[GlobalSearch] Series and tours could not be read:', error); return false; })
+        .finally(() => { catalogReadRef.current = null; });
+    }
+    return catalogReadRef.current;
+  }, [cachedFetch]);
+  useEffect(() => { if (isOpen) loadCatalog(); }, [isOpen, loadCatalog]);
+
   // In-memory fuzzy match tours
   const matchTours = useCallback((q, limit = 8, miles = radius) => {
+    const allTours = catalogRef.current?.tours || pageTours;
     const candidates = localTours(allTours, userLocation, miles, rooms);
     if (!q.trim()) return candidates.slice(0, limit);
     return candidates
@@ -974,10 +1020,11 @@ export default function GlobalSearchOverlay({
       .sort((a, b) => a.score - b.score)
       .map(t => t.item)
       .slice(0, limit);
-  }, [allTours, userLocation, radius, rooms]);
+  }, [pageTours, userLocation, radius, rooms]);
 
   // In-memory fuzzy match series
   const matchSeries = useCallback((q, limit = 8, miles = radius) => {
+    const allSeries = catalogRef.current?.series || pageSeries;
     const candidates = localEvents(allSeries, userLocation, miles, rooms);
     if (!q.trim()) return candidates.slice(0, limit);
     return candidates
@@ -995,7 +1042,7 @@ export default function GlobalSearchOverlay({
       .sort((a, b) => a.score - b.score)
       .map(s => s.item)
       .slice(0, limit);
-  }, [allSeries, userLocation, radius, rooms]);
+  }, [pageSeries, userLocation, radius, rooms]);
 
   // Handle typing — live suggestions for ALL types
   const handleInputChange = useCallback((e) => {
@@ -1009,6 +1056,7 @@ export default function GlobalSearchOverlay({
     setMissingFilterCoverage(0);
     setVisibleResultCount(20);
     setNameMatchFallback(false);
+    setWidenedFrom(null);
     savedSearchRef.current = null;
     const typedUrl = new URL(window.location.href);
     typedUrl.searchParams.delete('pnm_planning');
@@ -1037,8 +1085,9 @@ export default function GlobalSearchOverlay({
     setCitySuggestions(POPULAR_CITIES.filter(c => c.toLowerCase().includes(lower)).slice(0, 4));
 
     // Immediate: in-memory tours + series
-    setTourResults(matchTours(val.trim()));
-    setSeriesResults(matchSeries(val.trim()));
+    const typedMiles = userLocation ? radius : 'any';
+    setTourResults(matchTours(val.trim(), 8, typedMiles));
+    setSeriesResults(matchSeries(val.trim(), 8, typedMiles));
 
     // Debounced: venue API for live suggestions
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -1076,7 +1125,7 @@ export default function GlobalSearchOverlay({
   }, [onSearchChange, matchTours, matchSeries, cachedFetch, userLocation, radius]);
 
   // Full search on submit — supports natural language queries and popular room nicknames
-  const handleSubmit = useCallback(async (e, overrideQuery) => {
+  const handleSubmit = useCallback(async (e, overrideQuery, { everywhere = false, widerMiles = null } = {}) => {
     e?.preventDefault?.();
     const submittedRaw = (overrideQuery ?? localQuery).trim();
     const nicknameResolved = typeof resolveNicknameQuery === 'function'
@@ -1092,6 +1141,7 @@ export default function GlobalSearchOverlay({
     setMissingFilterCoverage(0);
     setVisibleResultCount(20);
     setNameMatchFallback(false);
+    setWidenedFrom(null);
     setDailyResults(null);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     // BUG FIX: an aborted search used to `return` from inside the try block, skipping
@@ -1209,10 +1259,13 @@ export default function GlobalSearchOverlay({
     }
     setNlIntent(null);
     setSelectedIndex(-1);
-    // A text request can narrow, but never expand, the player's selected area.
+    // A distance or "near me" narrows the player's selected area and never
+    // expands it. A named state replaces it: "series in Florida" typed in
+    // Chicago is a question about Florida (2026-12-30: it found nothing while
+    // seven Florida series were published).
     const hasCenter = Number.isFinite(userLocation?.lat) && Number.isFinite(userLocation?.lng)
       && !!(userLocation.lat || userLocation.lng);
-    const searchRadius = intent.miles == null ? radius : Math.min(Number(radius) || 150,intent.miles,150);
+    const searchRadius = intent.miles == null ? (widerMiles || radius) : Math.min(Number(radius) || 150,intent.miles,150);
     if ((/\bnear\s+me\b/i.test(submittedRaw) && (!hasCenter || (intent.miles == null && !Number.isFinite(Number(radius)))))
         || (intent.miles != null && (!hasCenter || !Number.isInteger(intent.miles) || intent.miles > 150 || searchRadius < 1 || !Number.isInteger(searchRadius)))) {
       setVenueResults([]); setSeriesResults([]); setTourResults([]); setIsLoading(false);
@@ -1220,6 +1273,11 @@ export default function GlobalSearchOverlay({
       return;
     }
     if (intent.miles != null) intent.miles = searchRadius;
+    const boundToArea = /\bnear\s+me\b/i.test(submittedRaw) || intent.miles != null;
+    const area = hasCenter && !everywhere && (boundToArea || !intent.stateCode) ? userLocation : null;
+    // With no area there is nothing to measure from, so no catalog row may be
+    // dropped for being "too far": that hid every series from a new visitor.
+    const areaMiles = area ? searchRadius : 'any';
     const category = saved?.filters.type && saved.filters.type !== 'all' ? saved.filters.type : intent.category || 'all';
     const apiQuery = intent.cleanQuery ?? rawQuery;
 
@@ -1238,6 +1296,7 @@ export default function GlobalSearchOverlay({
     };
     // Local tallies for the zero-result record (state updates are async).
     let venueCount = 0;
+    let readFailed = false;
     const constrainEvents = !!(intent.stakes || intent.liveOnly || intent.buyIn || intent.minGuaranteed
       || intent.startsAfter != null || GAME_TYPE_PATTERNS[intent.gameType] || intent.gameType === 'cash'
       || intent.openNow || intent.evening || intent.open24h || intent.openAfterMinutes != null);
@@ -1254,10 +1313,10 @@ export default function GlobalSearchOverlay({
     if (saved?.filters.type === 'home-games') params.set('type', 'home_game');
     // The venues API supports tournaments=true — honour a "tournaments" intent server-side
     if (intent.tournament) { params.set('tournaments', 'true'); applied.tournament = true; if (intent.gameType === 'tournament') applied.gameType = true; }
-    if (hasCenter) {
-      params.set('lat', userLocation.lat);
-      params.set('lng', userLocation.lng);
-            params.set('radius', String(searchRadius));
+    if (area) {
+      params.set('lat', area.lat);
+      params.set('lng', area.lng);
+      params.set('radius', String(searchRadius));
     }
     const venueUrl = `/api/poker/venues?${params.toString()}`;
 
@@ -1381,6 +1440,7 @@ export default function GlobalSearchOverlay({
       if (!isCurrentSubmit()) return;
       if (err?.name !== 'AbortError') {
         console.warn('[GlobalSearch] Venue search failed:', err);
+        readFailed = true;
         setVenueResults([]);
         setSearchError(true);
       } else {
@@ -1390,12 +1450,14 @@ export default function GlobalSearchOverlay({
       }
     }
 
+    const catalogRead = constrainEvents || category === 'venues' || category === 'home-games' || await loadCatalog();
+
     if (!isCurrentSubmit()) return;
 
     // For tours/series, filter-only queries are not literal event names.
     const range = timeWindowRange(intent.timeWindow);
     const keyword = apiQuery || '';
-    let matchedSeries = constrainEvents ? [] : matchSeries(keyword, Infinity, searchRadius);
+    let matchedSeries = constrainEvents ? [] : matchSeries(keyword, Infinity, areaMiles);
     if (intent.stateCode) matchedSeries = matchedSeries.filter(s => s.state === intent.stateCode);
     if (range) {
       matchedSeries = matchedSeries.filter(s => overlapsWindow(s, range));
@@ -1403,7 +1465,7 @@ export default function GlobalSearchOverlay({
     }
 
     if (saved?.location?.city) matchedSeries = matchedSeries.filter((item) => String(item.city || '').toLowerCase() === saved.location.city.toLowerCase());
-    const matchedTours = !constrainEvents && ['all', 'tours'].includes(category) ? matchTours(keyword, Infinity, searchRadius).filter(t => tourMatchesDiscoveryFilters(t, intent.stateCode, range) && (!saved?.location?.city || String(t.city || '').toLowerCase() === saved.location.city.toLowerCase())) : [];
+    const matchedTours = !constrainEvents && ['all', 'tours'].includes(category) ? matchTours(keyword, Infinity, areaMiles).filter(t => tourMatchesDiscoveryFilters(t, intent.stateCode, range) && (!saved?.location?.city || String(t.city || '').toLowerCase() === saved.location.city.toLowerCase())) : [];
     setTourResults(matchedTours);
     setSeriesResults(['all', 'series', 'tournaments'].includes(category) ? matchedSeries : []);
     // Scope each date to the room IDs returned for the same query, including
@@ -1416,9 +1478,9 @@ export default function GlobalSearchOverlay({
         try {
           const readDaily = async (date) => {
             const qs = new URLSearchParams({ exact_date: date, limit: '999', compact: '1' });
-            if (userLocation) {
-              qs.set('lat', userLocation.lat);
-              qs.set('lng', userLocation.lng);
+            if (area) {
+              qs.set('lat', area.lat);
+              qs.set('lng', area.lng);
               qs.set('radius', searchRadius);
             }
             if (intent.stateCode) qs.set('state', intent.stateCode);
@@ -1461,12 +1523,34 @@ export default function GlobalSearchOverlay({
           if (GAME_TYPE_PATTERNS[intent.gameType]) applied.gameType = true;
         } catch (dailyError) {
           if (!isCurrentSubmit()) return;
+          readFailed = true;
           if (dailyError?.name !== 'AbortError') setDailyResults({ matches: [], unknown: 0, dates, error: true });
         }
       }
     }
 
     const seriesCount = ['all', 'series', 'tournaments'].includes(category) ? matchedSeries.length : 0;
+    // A room, tour or city the player named can be outside their area. Look
+    // everywhere before answering "No Results Found", and say that we did.
+    if (area && !boundToArea && !saved && !readFailed && catalogRead && apiQuery.trim()
+        && venueCount + seriesCount + matchedTours.length + dailyCount === 0) {
+      await handleSubmit(null, submittedRaw, { everywhere: true });
+      return;
+    }
+    // "tournaments tonight under 100" names no place to look elsewhere for, so look
+    // further out before saying there is nothing, and say how far.
+    const furthest = 150;
+    if (area && !widerMiles && intent.miles == null && !saved && !readFailed && catalogRead && Number(radius) < furthest
+        && venueCount + seriesCount + matchedTours.length + dailyCount === 0) {
+      await handleSubmit(null, submittedRaw, { widerMiles: furthest });
+      return;
+    }
+    // An unread list is not an empty one: offer Try Again, and record no gap.
+    if (!catalogRead && venueCount + seriesCount + matchedTours.length + dailyCount === 0) {
+      setSearchError(true); setIsLoading(false);
+      return;
+    }
+    if ((everywhere || widerMiles) && venueCount + seriesCount + matchedTours.length + dailyCount > 0) { setWidenedFrom(Number(radius) || null); setWidenedTo(widerMiles); }
     setNlIntent(intent.isNaturalLanguage && (intent.category || intent.miles != null || applied.stateCode || applied.timeWindow || applied.gameType || applied.stakes || applied.buyIn || applied.minGuaranteed || applied.evening || applied.openNow || applied.open24h || applied.openAfterMinutes || applied.sortBy || applied.dailyWindow)
       ? { ...intent, applied }
       : null);
@@ -1509,6 +1593,7 @@ export default function GlobalSearchOverlay({
           query_bucket: rawQuery.slice(0, 64),
           state_code: intent.stateCode || null,
           result_count: totalMatches,
+          device: pnmDevice(),
         }),
       }).catch(() => {});
     }
@@ -1523,7 +1608,7 @@ export default function GlobalSearchOverlay({
       window.dispatchEvent(new Event('pnm_recent_searches_updated'));
     } catch { /* Private browsing can restrict storage. Keep this session's list. */ }
 
-  }, [localQuery, cachedFetch, matchTours, matchSeries, userLocation, locationLabel, radius, recentScope, recentSearches]);
+  }, [localQuery, cachedFetch, matchTours, matchSeries, loadCatalog, userLocation, locationLabel, radius, recentScope, recentSearches]);
 
   const handleSuggestionClick = useCallback((s) => {
     setLocalQuery(s); onSearchChange?.(s); handleSubmit(null, s);
@@ -1927,6 +2012,10 @@ export default function GlobalSearchOverlay({
                 <p className="gso-empty__copy" role="status">Closest Published Venue And City Name Matches. Confirm The Venue Before Planning Your Visit.</p>
               )}
 
+              {!isLoading && !searchError && widenedFrom && hasResults && (
+                <p className="gso-empty__copy" role="status" data-testid="gso-widened">Nothing Matched Within {widenedFrom} Miles. {widenedTo ? `Showing Matches Within ${widenedTo} Miles.` : 'Showing Matches Everywhere.'}</p>
+              )}
+
               {isLoading && <SearchSkeletons />}
 
               {/* A failed venue request is not an empty directory: say so, and
@@ -1964,7 +2053,7 @@ export default function GlobalSearchOverlay({
                   <p className="gso-empty__title">No Results Found</p>
                   <p className="gso-empty__copy">Try A Different City, Venue Name, Or Tour. We Log Searches That Find Nothing So We Know Where To Add Coverage.</p>
                   {(() => {
-                    const didYouMean = suggestDidYouMean(localQuery, POPULAR_CITIES.map((c) => c.label), 3);
+                    const didYouMean = suggestDidYouMean(localQuery, POPULAR_CITIES, 3);
                     if (!didYouMean.length) return null;
                     return (
                       <div className="gso-did-you-mean" data-testid="gso-did-you-mean">

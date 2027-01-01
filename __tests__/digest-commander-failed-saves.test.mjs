@@ -31,8 +31,8 @@ test('failed Commander saves are counted for the day and grouped by write', asyn
     assert.deepEqual(r.top[0], { label: 'close-day:commander_seats.update', count: 2 });
     assert.deepEqual(sb.calls[0], ['from', 'commander_system_log']);
     assert.deepEqual(sb.calls[1], ['eq', 'action', 'write_failed']);
-    assert.deepEqual(sb.calls[2], ['gte', 'created_at', '2026-12-06T00:00:00.000Z']);
-    assert.deepEqual(sb.calls[3], ['lt', 'created_at', '2026-12-07T00:00:00.000Z']);
+    assert.deepEqual(sb.calls[2], ['gte', 'created_at', '2026-12-06T06:00:00.000Z']);
+    assert.deepEqual(sb.calls[3], ['lt', 'created_at', '2026-12-07T06:00:00.000Z']);
 });
 
 test('a query error is reported, never thrown, and never raises an attention item', async () => {

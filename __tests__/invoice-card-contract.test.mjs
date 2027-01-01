@@ -92,6 +92,6 @@ describe('Cross-client invoice card contract (World Hub Messenger <-> fn_messeng
         assert.ok(src.includes('Promo Credit:'));
         assert.ok(src.includes('Carried Over:'));
         assert.ok(src.includes('Copy Summary'));
-        assert.ok(src.includes('Print / Save'));
+        assert.ok(src.includes('<DocumentActions theme={C} load={() => invoiceDocument(row)} />') && readFileSync('src/components/messenger/DocumentActions.jsx', 'utf8').includes('Print / Save PDF'));
     });
 });

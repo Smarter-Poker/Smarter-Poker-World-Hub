@@ -6,7 +6,11 @@ import {
   VIP_INTRO_CHECKOUT_LIMITS,
 } from '../src/lib/store/vipIntroOffer.mjs';
 import {
+  vipIntroCheckoutBuckets,
+} from '../src/lib/store/vipIntroEligibility.js';
+import {
   VIP_CHECKOUT_AUTO_RETRY_DELAY_MS,
+  checkVipIntroCheckoutAllowance,
   createStripeCheckoutSessionWithIdempotencyRecovery,
   formatVipIntroCheckoutLimitMessage,
   isConcurrentStripeReplayError,
@@ -238,4 +242,69 @@ test('LAW: both VIP checkout UI surfaces auto-retry transient failures once with
     assert.match(src, /shouldAutoRetryVipCheckout\(/, `${name} must guard transient auto-retry`);
     assert.match(src, /waitForCheckoutRetry\(/, `${name} must use abort-aware retry delay`);
   }
+  assert.match(storePage, /error\?\.code === 'CHECKOUT_EXPIRED'[\s\S]{0,120}shouldRetryExpired = true/, 'diamond-store must rotate in catch and auto-retry once on CHECKOUT_EXPIRED');
+  assert.match(storePage, /SUBSCRIPTION_CHECKOUT_EXISTS[\s\S]{0,120}shouldLookupOpenCheckout = true/, 'diamond-store must trigger findVipCheckout on SUBSCRIPTION_CHECKOUT_EXISTS');
+  assert.match(preflopUpsell, /'SUBSCRIPTION_CHECKOUT_EXISTS'[\s\S]{0,160}router\.push\('\/hub\/vip-membership'\)/, 'PreflopVipUpsell must route to /hub/vip-membership on SUBSCRIPTION_CHECKOUT_EXISTS');
+});
+
+test('checkVipIntroCheckoutAllowance reads current UTC window read-only and fails closed', async () => {
+  const mkClient = ({ counts = {}, error = null, throws = false } = {}) => ({
+    from: (table) => {
+      assert.equal(table, 'rate_limit_buckets');
+      return {
+        select: () => ({
+          eq: (_kCol, key) => ({
+            eq: (_wCol, windowStart) => ({
+              maybeSingle: async () => {
+                assert.equal(windowStart, '2026-12-31T00:00:00.000Z');
+                if (throws) throw new Error('network');
+                if (error) return { data: null, error };
+                return {
+                  data: Object.prototype.hasOwnProperty.call(counts, key)
+                    ? { request_count: counts[key] }
+                    : null,
+                  error: null,
+                };
+              },
+            }),
+          }),
+        }),
+      };
+    },
+  });
+  const nowMs = Date.parse('2026-12-31T15:20:00Z');
+  const buckets = vipIntroCheckoutBuckets('u-1', { headers: { 'x-real-ip': '198.51.100.7' } });
+  const userKey = 'store:vip-intro-checkout-v3:user:u-1';
+
+  assert.equal(await checkVipIntroCheckoutAllowance(mkClient({}), buckets, nowMs), 'allowed');
+  assert.equal(
+    await checkVipIntroCheckoutAllowance(mkClient({ counts: { [userKey]: 4 } }), buckets, nowMs),
+    'allowed'
+  );
+  assert.equal(
+    await checkVipIntroCheckoutAllowance(mkClient({ counts: { [userKey]: 5 } }), buckets, nowMs),
+    'limited'
+  );
+  assert.equal(
+    await checkVipIntroCheckoutAllowance(mkClient({ error: new Error('db down') }), buckets, nowMs),
+    'unavailable'
+  );
+  assert.equal(
+    await checkVipIntroCheckoutAllowance(mkClient({ throws: true }), buckets, nowMs),
+    'unavailable'
+  );
+  assert.equal(await checkVipIntroCheckoutAllowance(null, buckets, nowMs), 'unavailable');
+});
+
+test('LAW: inline VipVerifyEmailButton is wired into both VIP surfaces on VIP_INTRO_VERIFY_REASON', async () => {
+  const [btnSrc, storePage, preflopUpsell] = await Promise.all([
+    read('src/components/vip/VipVerifyEmailButton.jsx'),
+    read('pages/hub/diamond-store.js'),
+    read('src/components/memory-games/PreflopVipUpsell.jsx'),
+  ]);
+  assert.match(btnSrc, /\/api\/email\/send-verification/);
+  assert.match(btnSrc, /Authorization:\s*`Bearer \$\{auth\.accessToken\}`/);
+  assert.match(btnSrc, /body\.alreadyVerified === true[\s\S]{0,120}onVerified\?\.\(\)/);
+  assert.match(storePage, /<VipVerifyEmailButton[\s\S]{0,140}onVerified=\{\(\) => vipIntro\.refresh\(\)\}/);
+  assert.match(preflopUpsell, /<VipVerifyEmailButton[\s\S]{0,140}onVerified=\{\(\) => vipIntro\.refresh\(\)\}/);
 });

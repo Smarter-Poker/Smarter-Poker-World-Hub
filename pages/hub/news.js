@@ -3141,7 +3141,7 @@ function NewsHub() {
                         flex-shrink: 0;
                     }
                     .rank.rank-medal.medal-1 {
-                        background: linear-gradient(135deg, #86daff, #d97706);
+                        background: linear-gradient(135deg, #86daff, #0c55c0);
                         color: #1a1c1e;
                     }
                     .rank.rank-medal.medal-2 {
@@ -3149,7 +3149,7 @@ function NewsHub() {
                         color: #1a1c1e;
                     }
                     .rank.rank-medal.medal-3 {
-                        background: linear-gradient(135deg, #d97706, #92400e);
+                        background: linear-gradient(135deg, #0c55c0, #07377e);
                         color: #fff;
                     }
 

@@ -4,7 +4,7 @@
   "version": "2.2.0",
   "package_version": "1.0.8",
   "title": "Smarter.Poker Quantitative Poker & Live Venue MCP Server",
-  "description": "Zero-auth Model Context Protocol (MCP) server v2.2.0 providing 90 deterministic poker equity, Malmuth-Harville ICM, pairwise Bubble Factor Matrix, Multiway All-In EV, Live Mystery Bounty Pool EV, River Bluff-Catch EV, Multi-Street Barrel EV, Heads-Up Push/Fold Nash, Blind vs Blind Pot Odds & Approximate Chart, Bankroll Shot-Taking Plan, 15 Poker Math Formulas, 8 MTT Stages, 12 Leak Cures, 15 HUD Stat Benchmarks, 15 Debunked Myths, 10 Travel Corridors, Multi-Spot Batch Solver, tournament chop, Flop Board Texture, PLO Straight Wrap Outs, Late-Reg ICM EV, Winrate Confidence Intervals, Poker Trip Budget, Multi-Street Geometric Bet Sizing, Live Table Selection Scorer, MTT Session ABI Planner, 8 Player Archetype Exploits, 12 Canonical Board Texture Guides, 10 International Poker Destination Guides, Harrington M-Ratio, Satellite Bubble Factor, Straddle & Bomb Pot EV, Bad Beat Jackpot EV, Cash Session Planner, 7-Card Showdown Resolver, Hand History Formatter, GTO 169-hand preflop range, 25 canonical hand-vs-hand matchups, 9 table position guides, 51 US state & DC poker law guides, 51 US state & DC charity poker fundraiser guides, Home Game Knockout & Bounty Payout Calculator, Multi-Table QR Check-In Seat Rebalancer, Free Bar & Pub Poker League Season Planner, Public Charity & Bar Poker Events Directory Search, Poker League Season Standings & Iframe Embed Kit, Public Poker Leagues & Regional Circuits Discovery, Recurring Poker Game-Night Organizer Kit Generator, Poker Club Migration & Local Demand Planner, IRS 501(c)(3) Charity Gala Nonprofit Benchmarks Planner, 10 major poker series strategy guides, US poker tax, tournament staking markup, live rake vs time-collection, 30 TDA floor rulings, 15 game variants, 12 regional market guides, and North American live poker room intelligence tools across 52 interactive calculators and 44 streamer bot commands.",
+  "description": "Zero-auth Model Context Protocol (MCP) server v2.2.0 providing 91 deterministic poker equity, Malmuth-Harville ICM, pairwise Bubble Factor Matrix, Multiway All-In EV, Live Mystery Bounty Pool EV, River Bluff-Catch EV, Multi-Street Barrel EV, Heads-Up Push/Fold Nash, Blind vs Blind Pot Odds & Approximate Chart, Bankroll Shot-Taking Plan, 15 Poker Math Formulas, 8 MTT Stages, 12 Leak Cures, 15 HUD Stat Benchmarks, 15 Debunked Myths, 10 Travel Corridors, Multi-Spot Batch Solver, tournament chop, Flop Board Texture, PLO Straight Wrap Outs, Late-Reg ICM EV, Winrate Confidence Intervals, Poker Trip Budget, Multi-Street Geometric Bet Sizing, Live Table Selection Scorer, MTT Session ABI Planner, 8 Player Archetype Exploits, 12 Canonical Board Texture Guides, 10 International Poker Destination Guides, Harrington M-Ratio, Satellite Bubble Factor, Straddle & Bomb Pot EV, Bad Beat Jackpot EV, Cash Session Planner, 7-Card Showdown Resolver, Hand History Formatter, GTO 169-hand preflop range, 25 canonical hand-vs-hand matchups, 9 table position guides, 51 US state & DC poker law guides, 51 US state & DC charity poker fundraiser guides, Home Game Knockout & Bounty Payout Calculator, Multi-Table QR Check-In Seat Rebalancer, Free Bar & Pub Poker League Season Planner, Public Charity & Bar Poker Events Directory Search, Poker League Season Standings & Iframe Embed Kit, Public Poker Leagues & Regional Circuits Discovery, Recurring Poker Game-Night Organizer Kit Generator, Poker Club Migration & Local Demand Planner, IRS 501(c)(3) Charity Gala Nonprofit Benchmarks Planner, Poker Room Software ROI & Club JAQK Live Floor Calculator, 10 major poker series strategy guides, US poker tax, tournament staking markup, live rake vs time-collection, 30 TDA floor rulings, 15 game variants, 12 regional market guides, and North American live poker room intelligence tools across 52 interactive calculators and 44 streamer bot commands.",
   "homepage": "https://smarter.poker",
   "documentationUrl": "https://smarter.poker/llms.txt",
   "fullContextUrl": "https://smarter.poker/llms-full.txt",
@@ -45,13 +45,13 @@
     "tools": true,
     "prompts": true,
     "resources": true,
-    "toolsCount": 90,
+    "toolsCount": 91,
     "promptsCount": 14,
     "resourceTemplatesCount": 24,
     "interactiveCalculatorsCount": 52,
     "streamerBotCommandsCount": 44
   },
-  "tools_count": 90,
+  "tools_count": 91,
   "prompts_count": 14,
   "resource_templates_count": 24,
   "tools": [
@@ -144,7 +144,8 @@
     "discover_public_poker_leagues_and_circuits",
     "generate_recurring_game_night_kit",
     "plan_poker_club_migration_and_local_demand",
-    "plan_charity_gala_with_nonprofit_benchmarks"
+    "plan_charity_gala_with_nonprofit_benchmarks",
+    "calculate_poker_room_software_roi_and_demo"
   ],
   "supported_tool_aliases": [
     "calculate_poker_tax_w2g",

@@ -8,6 +8,7 @@ import PokerNearMeIntentPage, { SparseIntentPage } from '../../../../../../src/c
 import { resolveStateSlug } from '../../../../../../src/lib/poker-near-me/locationPages';
 import {
   STATE_TOURNAMENT_INTENTS,
+  intentWindowWords,
   roomCount,
   stateTournamentPagePath,
   tournamentPageQualifies,
@@ -15,12 +16,11 @@ import {
   tournamentsForIntent,
 } from '../../../../../../src/lib/poker-near-me/intentPages.mjs';
 import {
-  budgetWindowDates,
   fetchIntentRows,
   intentRelatedLinks,
   publicTournamentRow,
   requestOrigin,
-  weekendWindowDates,
+  intentWindowDates,
 } from '../../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 
 export async function getServerSideProps({ params, req, res, query }) {
@@ -31,7 +31,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   if (`/hub/poker-near-me/in/${params.state}/tournaments/${intent}` !== canonicalPath) {
     return { redirect: { destination: canonicalPath, permanent: true } };
   }
-  const dates = intent === 'under-100' ? budgetWindowDates() : weekendWindowDates();
+  const dates = intentWindowDates(intent);
   if (dates.length === 0) return { notFound: true };
   const origin = requestOrigin(req);
   const { complete, rows } = await fetchIntentRows({ origin, dates, state: state.code, budgetOnly: intent === 'under-100' });
@@ -85,7 +85,7 @@ export default function StateTournamentIntentPage({ sparse, state, intent, tourn
   if (sparse) return <SparseIntentPage state={state} />;
   const title = tournamentPageTitle(intent, state.name);
   const rooms = roomCount(tournaments);
-  const window = intent === 'under-100' ? 'In The Next Seven Days' : 'This Friday To Sunday';
+  const window = intentWindowWords(intent);
   return (
     <PokerNearMeIntentPage
       title={title}

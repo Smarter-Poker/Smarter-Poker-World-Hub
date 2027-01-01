@@ -40,7 +40,7 @@ export const TIER_STYLE: Record<Tier, { text: string; chip: string; glow: string
   ELITE: { text: "text-[var(--neon-cyan)]", chip: "text-[var(--neon-cyan)] bg-[#1a2332] border-[var(--neon-cyan)] shadow-[var(--glow-cyan)]", glow: "shadow-[var(--glow-cyan)]" },
   STRONG: { text: "text-emerald-400", chip: "text-emerald-400 bg-[#1a2332] border-emerald-500/50 shadow-[0_0_8px_rgba(52,211,153,0.3)]", glow: "" },
   LEAN: { text: "text-sky-400", chip: "text-sky-400 bg-[#0d1117] border-sky-600/50", glow: "" },
-  THIN: { text: "text-amber-500", chip: "text-amber-500 bg-[#0d1117] border-amber-600/50", glow: "" },
+  THIN: { text: "text-red-300", chip: "text-red-300 bg-[#0d1117] border-red-600/50", glow: "" },
   PASS: { text: "text-slate-400", chip: "text-slate-400 bg-[#0a0a15] border-[#3d4f5f]", glow: "" },
 };
 
