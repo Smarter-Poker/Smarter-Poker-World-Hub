@@ -1,4 +1,4 @@
--- 20270101083000_own_phone_and_number_is_never_flagged_in_the_hub.sql
+-- 20270101101858_own_phone_and_number_is_never_flagged_in_the_hub.sql
 -- TIER: 3 (promo chips). AUTHOR: claude.
 -- AFFECTS: the bodies of public.fn_claim_kings_club_ad_offer and
 -- public.trivia_free_entry_identity_v1 only. No table, row or grant changes.
@@ -14,6 +14,11 @@
 -- HOW: both read the one definition Club Arena installed in 20270101074500 and
 -- 20270101081500 (its repository owns smarter_private.fn_ca_*). Duplicate phone
 -- and duplicate email are still refused.
+--
+-- INSTALLED 2027-01-01 04:18 Chicago as 20270101101858: the two edits were applied to
+-- the pinned live bodies, and the install required the results to equal the bodies
+-- below (prosrc md5 7f03acd036eef7e451acf239906e4863 and
+-- b91f40a64fe94a38341afb33cee936e4).
 BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='10s';
