@@ -124,7 +124,7 @@ Compare this to a standard ${compareTo} range and tell me:
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '450px',
@@ -139,7 +139,7 @@ Compare this to a standard ${compareTo} range and tell me:
             }}>
                 <h4 style={{
                     margin: 0,
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '14px',
                     fontWeight: 600
                 }}>
@@ -151,7 +151,7 @@ Compare this to a standard ${compareTo} range and tell me:
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: 'rgba(255, 215, 0, 0.6)',
+                            color: 'rgba(134, 218, 255, 0.6)',
                             fontSize: '18px',
                             cursor: 'pointer'
                         }}
@@ -169,11 +169,11 @@ Compare this to a standard ${compareTo} range and tell me:
                 flexWrap: 'wrap',
                 alignItems: 'center'
             }}>
-                <span style={{ fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)' }}>Mode:</span>
+                <span style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)' }}>Mode:</span>
                 {[
                     { id: 'add', label: '➕ Add', color: '#4CAF50' },
                     { id: 'remove', label: '➖ Remove', color: '#f44336' },
-                    { id: 'mixed', label: '🔄 Cycle', color: '#FFD700' }
+                    { id: 'mixed', label: '🔄 Cycle', color: '#86daff' }
                 ].map(mode => (
                     <button
                         key={mode.id}
@@ -182,8 +182,8 @@ Compare this to a standard ${compareTo} range and tell me:
                             padding: '4px 8px',
                             background: brushMode === mode.id
                                 ? `${mode.color}30`
-                                : 'rgba(255, 215, 0, 0.05)',
-                            border: `1px solid ${brushMode === mode.id ? mode.color : 'rgba(255, 215, 0, 0.2)'}`,
+                                : 'rgba(134, 218, 255, 0.05)',
+                            border: `1px solid ${brushMode === mode.id ? mode.color : 'rgba(134, 218, 255, 0.2)'}`,
                             borderRadius: '4px',
                             color: brushMode === mode.id ? mode.color : 'rgba(255, 255, 255, 0.6)',
                             fontSize: '10px',
@@ -196,7 +196,7 @@ Compare this to a standard ${compareTo} range and tell me:
 
                 {brushMode === 'add' && (
                     <>
-                        <span style={{ fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)', marginLeft: '8px' }}>
+                        <span style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)', marginLeft: '8px' }}>
                             Freq:
                         </span>
                         {[0.25, 0.5, 0.75, 1].map(f => (
@@ -206,11 +206,11 @@ Compare this to a standard ${compareTo} range and tell me:
                                 style={{
                                     padding: '4px 6px',
                                     background: brushFrequency === f
-                                        ? 'rgba(255, 215, 0, 0.3)'
-                                        : 'rgba(255, 215, 0, 0.05)',
-                                    border: `1px solid ${brushFrequency === f ? '#FFD700' : 'rgba(255, 215, 0, 0.2)'}`,
+                                        ? 'rgba(134, 218, 255, 0.3)'
+                                        : 'rgba(134, 218, 255, 0.05)',
+                                    border: `1px solid ${brushFrequency === f ? '#86daff' : 'rgba(134, 218, 255, 0.2)'}`,
                                     borderRadius: '4px',
-                                    color: brushFrequency === f ? '#FFD700' : 'rgba(255, 255, 255, 0.6)',
+                                    color: brushFrequency === f ? '#86daff' : 'rgba(255, 255, 255, 0.6)',
                                     fontSize: '9px',
                                     cursor: 'pointer'
                                 }}
@@ -224,16 +224,16 @@ Compare this to a standard ${compareTo} range and tell me:
 
             {/* Compare To Select */}
             <div style={{ marginBottom: '12px' }}>
-                <span style={{ fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)' }}>Compare To: </span>
+                <span style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)' }}>Compare To: </span>
                 <select
                     value={compareTo}
                     onChange={(e) => setCompareTo(e.target.value)}
                     style={{
                         padding: '4px 8px',
-                        background: 'rgba(255, 215, 0, 0.1)',
-                        border: '1px solid rgba(255, 215, 0, 0.3)',
+                        background: 'rgba(134, 218, 255, 0.1)',
+                        border: '1px solid rgba(134, 218, 255, 0.3)',
                         borderRadius: '4px',
-                        color: '#FFD700',
+                        color: '#86daff',
                         fontSize: '10px',
                         cursor: 'pointer'
                     }}
@@ -262,11 +262,11 @@ Compare this to a standard ${compareTo} range and tell me:
 
                         // Color based on custom range
                         const getColor = (freq: number): string => {
-                            if (freq >= 1) return 'rgba(255, 215, 0, 0.9)';
-                            if (freq >= 0.7) return 'rgba(255, 215, 0, 0.6)';
-                            if (freq >= 0.5) return 'rgba(255, 215, 0, 0.4)';
-                            if (freq >= 0.25) return 'rgba(255, 215, 0, 0.2)';
-                            if (freq > 0) return 'rgba(255, 215, 0, 0.1)';
+                            if (freq >= 1) return 'rgba(134, 218, 255, 0.9)';
+                            if (freq >= 0.7) return 'rgba(134, 218, 255, 0.6)';
+                            if (freq >= 0.5) return 'rgba(134, 218, 255, 0.4)';
+                            if (freq >= 0.25) return 'rgba(134, 218, 255, 0.2)';
+                            if (freq > 0) return 'rgba(134, 218, 255, 0.1)';
                             return 'transparent';
                         };
 
@@ -298,7 +298,7 @@ Compare this to a standard ${compareTo} range and tell me:
                                     border: type === 'suited'
                                         ? '1px solid rgba(100, 200, 255, 0.3)'
                                         : type === 'pair'
-                                            ? '1px solid rgba(255, 215, 0, 0.4)'
+                                            ? '1px solid rgba(134, 218, 255, 0.4)'
                                             : '1px solid rgba(255, 255, 255, 0.1)',
                                     borderRadius: '2px',
                                     cursor: 'pointer',
@@ -330,16 +330,16 @@ Compare this to a standard ${compareTo} range and tell me:
                 display: 'flex',
                 justifyContent: 'space-between',
                 padding: '8px 12px',
-                background: 'rgba(255, 215, 0, 0.1)',
+                background: 'rgba(134, 218, 255, 0.1)',
                 borderRadius: '6px',
                 fontSize: '11px',
                 marginBottom: '12px'
             }}>
                 <span style={{ color: 'rgba(255, 255, 255, 0.7)' }}>
-                    Combos: <strong style={{ color: '#FFD700' }}>{totalCombos}</strong>
+                    Combos: <strong style={{ color: '#86daff' }}>{totalCombos}</strong>
                 </span>
                 <span style={{ color: 'rgba(255, 255, 255, 0.7)' }}>
-                    Frequency: <strong style={{ color: '#FFD700' }}>{percentage}%</strong>
+                    Frequency: <strong style={{ color: '#86daff' }}>{percentage}%</strong>
                 </span>
             </div>
 
@@ -405,8 +405,8 @@ Compare this to a standard ${compareTo} range and tell me:
                         flex: 1,
                         padding: '10px',
                         background: Object.keys(customRange || {}).length > 0
-                            ? 'linear-gradient(135deg, #FFD700, #FFA500)'
-                            : 'rgba(255, 215, 0, 0.2)',
+                            ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
+                            : 'rgba(134, 218, 255, 0.2)',
                         border: 'none',
                         borderRadius: '8px',
                         color: Object.keys(customRange || {}).length > 0 ? '#000' : 'rgba(255, 255, 255, 0.3)',
@@ -424,7 +424,7 @@ Compare this to a standard ${compareTo} range and tell me:
                 <div style={{
                     padding: '12px',
                     background: 'rgba(34, 197, 94, 0.1)',
-                    border: `1px solid ${gradeResult.score >= 80 ? 'rgba(34, 197, 94, 0.4)' : gradeResult.score >= 60 ? 'rgba(245, 158, 11, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`,
+                    border: `1px solid ${gradeResult.score >= 80 ? 'rgba(34, 197, 94, 0.4)' : gradeResult.score >= 60 ? 'rgba(134, 218, 255, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`,
                     borderRadius: '8px',
                     marginBottom: '8px'
                 }}>
@@ -433,7 +433,7 @@ Compare this to a standard ${compareTo} range and tell me:
                         <span style={{
                             fontSize: '20px',
                             fontWeight: 800,
-                            color: gradeResult.score >= 80 ? '#22c55e' : gradeResult.score >= 60 ? '#f59e0b' : '#ef4444'
+                            color: gradeResult.score >= 80 ? '#22c55e' : gradeResult.score >= 60 ? '#86daff' : '#ef4444'
                         }}>
                             {Math.round(gradeResult.score)}%
                         </span>
@@ -443,7 +443,7 @@ Compare this to a standard ${compareTo} range and tell me:
                             {Object.entries(gradeResult.categoryBreakdown || {}).map(([cat, data]: [string, any]) => (
                                 <span key={cat} style={{
                                     padding: '2px 6px',
-                                    background: data.score >= 80 ? 'rgba(34, 197, 94, 0.2)' : data.score >= 60 ? 'rgba(245, 158, 11, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+                                    background: data.score >= 80 ? 'rgba(34, 197, 94, 0.2)' : data.score >= 60 ? 'rgba(134, 218, 255, 0.2)' : 'rgba(239, 68, 68, 0.2)',
                                     borderRadius: '4px',
                                     fontSize: '9px',
                                     color: 'rgba(255, 255, 255, 0.8)'

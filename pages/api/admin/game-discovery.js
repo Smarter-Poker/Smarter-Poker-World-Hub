@@ -2,6 +2,7 @@ import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import {
+  addHostSent,
   expiredListings,
   isId,
   refreshSource,
@@ -114,6 +115,9 @@ async function handler(req, res) {
       const row = sourceInput(req.body, actor);
       if (!row) return fail(400, 'Check Source Permission, Area And Time Zone');
       await one(db.from('pnm_game_sources').insert(row).select('id').maybeSingle());
+    } else if (action === 'addHostSent') {
+      const added = await addHostSent(db, req.body, actor);
+      if (added.error) return fail(400, added.error);
     } else if (!isId(id)) return fail(400, 'Invalid ID');
     else if (action === 'collect' || action === 'preview') {
       const source = await one(

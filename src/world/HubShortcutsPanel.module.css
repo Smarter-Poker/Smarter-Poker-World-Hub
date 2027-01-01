@@ -17,6 +17,6 @@
 .search { margin: 0 0 10px !important; }
 dialog .search input { padding-left: 12px; }
 .initial { display: grid !important; place-items: center; width: 42px; height: 42px; background: #0c3a78; color: #fff; font-size: 20px !important; }
-.problem { margin: 0; color: #ffd48a; font-size: 15px; }
+.problem { margin: 0; color: #ff8a93; font-size: 15px; }
 .problem:empty { display: none; }
 @media (min-width: 700px) { .boxes { grid-template-columns: 1fr 1fr; } }

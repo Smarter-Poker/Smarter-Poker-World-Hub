@@ -1489,7 +1489,7 @@ export default function QuickSpotDrill({
                     )}
                     {levelChange === 'down' && (
                         <div style={{
-                            background: T.warnSoft, border: '1px solid rgba(255,198,109,0.4)', borderRadius: R.sm,
+                            background: T.warnSoft, border: '1px solid rgba(134,218,255,0.4)', borderRadius: R.sm,
                             padding: S.md, fontSize: F.bodySm, fontWeight: 700, color: T.warn, textAlign: 'center',
                         }}>
                             Dropped To Level {level} · Easier Spots Next Run.

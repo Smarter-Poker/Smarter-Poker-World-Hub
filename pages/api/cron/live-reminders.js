@@ -1313,9 +1313,14 @@ async function jaqkDemoHeartbeatHandler(req, res) {
           recordedAt,
           durationMs,
           venueId: summary?.venueId || 1996,
-          runningCashGames: Number(summary?.runningCashGames || 0),
+          runningCashGames: Number(summary?.runningCashGamesCount ?? summary?.runningCashGames ?? 0),
           waitlistCount: Number(summary?.waitlistCount || 0),
-          tournamentsMaintained: Number(summary?.tournamentsMaintained || 0),
+          tournamentsMaintained: Number(
+            summary?.tournamentsMaintained ??
+              (Number(summary?.registrationTournamentsCount || 0) +
+                Number(summary?.completedTodayCount || 0) +
+                (summary?.runningTournamentLevel ? 1 : 0))
+          ),
         },
       });
     }

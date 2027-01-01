@@ -1969,7 +1969,7 @@ function LeakDetail({
             <button
               type="button"
               className="pa-btn"
-              style={{ ...btn('secondary', { block: true }), color: T.warn, borderColor: 'rgba(255,198,109,0.45)' }}
+              style={{ ...btn('secondary', { block: true }), color: T.warn, borderColor: 'rgba(134,218,255,0.45)' }}
               onClick={() => onTrainDrills(leak)}
             >
               {exactTrainingGame ? 'Open Exact Training Game' : 'Browse Related Training'}
@@ -4079,7 +4079,7 @@ export default function LeakFinderPage() {
                       margin: `0 ${S.md}px ${S.md}px`,
                       borderColor: detectionSummary.type === 'error'
                         ? 'rgba(255,107,122,0.5)'
-                        : detectionSummary.type === 'success' ? 'rgba(77,224,165,0.5)' : 'rgba(255,198,109,0.5)',
+                        : detectionSummary.type === 'success' ? 'rgba(77,224,165,0.5)' : 'rgba(134,218,255,0.5)',
                       color: detectionSummary.type === 'error'
                         ? T.danger
                         : detectionSummary.type === 'success' ? T.success : T.warn,

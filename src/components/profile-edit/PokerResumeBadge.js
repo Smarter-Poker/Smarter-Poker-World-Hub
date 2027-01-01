@@ -9,17 +9,17 @@ function PokerResumeBadge({ hendonData, onRefresh, isRefreshing, syncStatus }) {
         <div style={{
             background: 'linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0d0d2e 100%)',
             borderRadius: 16, padding: 24, color: 'white', marginTop: 16,
-            border: '1px solid rgba(255, 215, 0, 0.3)',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 215, 0, 0.1)'
+            border: '1px solid rgba(134, 218, 255, 0.3)',
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(134, 218, 255, 0.1)'
         }}>
             {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <div style={{
                         width: 48, height: 48, borderRadius: '50%',
-                        background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                        background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 24, boxShadow: '0 2px 10px rgba(255, 215, 0, 0.4)'
+                        fontSize: 24, boxShadow: '0 2px 10px rgba(134, 218, 255, 0.4)'
                     }}>🏆</div>
                     <div>
                         <div style={{ fontWeight: 700, fontSize: 20, letterSpacing: 0.5 }}>POKER RESUME</div>
@@ -46,7 +46,7 @@ function PokerResumeBadge({ hendonData, onRefresh, isRefreshing, syncStatus }) {
                             background: 'rgba(255,255,255,0.05)', borderRadius: 12, padding: 16, textAlign: 'center',
                             border: '1px solid rgba(255,255,255,0.1)'
                         }}>
-                            <div style={{ fontSize: 32, fontWeight: 800, color: C.gold, textShadow: '0 0 10px rgba(255, 215, 0, 0.3)' }}>
+                            <div style={{ fontSize: 32, fontWeight: 800, color: '#86daff', textShadow: '0 0 10px rgba(134, 218, 255, 0.3)' }}>
                                 {hendonData.total_cashes?.toLocaleString() || '-'}
                             </div>
                             <div style={{ fontSize: 12, opacity: 0.6, marginTop: 4, textTransform: 'uppercase', letterSpacing: 1 }}>Cashes</div>
@@ -97,7 +97,7 @@ function PokerResumeBadge({ hendonData, onRefresh, isRefreshing, syncStatus }) {
                     {isRefreshing ? (
                         <>
                             <div style={{ fontSize: 48, marginBottom: 12, animation: 'spin 1s linear infinite' }}>🔄</div>
-                            <div style={{ fontSize: 16, fontWeight: 600, color: C.gold, marginBottom: 8 }}>
+                            <div style={{ fontSize: 16, fontWeight: 600, color: '#86daff', marginBottom: 8 }}>
                                 Fetching Your Tournament Stats...
                             </div>
                             <div style={{ fontSize: 13, opacity: 0.6 }}>

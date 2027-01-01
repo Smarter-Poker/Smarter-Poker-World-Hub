@@ -21,9 +21,22 @@ export function describeAuthPage(response, text) {
 
 /** Fetch for a sign-in check's own client: an HTML answer fails with its evidence. */
 export async function fetchNamingAuthPages(input, init) {
-  const response = await fetch(input, init);
+  const nextInit =
+    init?.signal || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function'
+      ? init
+      : { ...init, signal: AbortSignal.timeout(10_000) };
+  const response = await fetch(input, nextInit);
   const url = typeof input === 'string' ? input : input?.url || String(input);
   if (!url.includes('/auth/v1/')) return response;
-  if (!/text\/html/i.test(response.headers.get('content-type') || '')) return response;
-  throw new Error(describeAuthPage(response, await response.text()));
+  const contentType = response.headers.get('content-type') || '';
+  if (/text\/html/i.test(contentType)) {
+    throw new Error(describeAuthPage(response, await response.text()));
+  }
+  if (!/application\/json/i.test(contentType) && typeof response.clone === 'function') {
+    const peek = await response.clone().text().catch(() => '');
+    if (/^\s*<(?:!doctype|html)\b/i.test(peek)) {
+      throw new Error(describeAuthPage(response, peek));
+    }
+  }
+  return response;
 }

@@ -2174,6 +2174,12 @@
     },
     "pages/api/notifications/favorite-reminder-options.js": {
       "{ max: 60, windowMs: 60_000, scope: 'favorite-reminder-options' }": "Sized for one signed-in player on notification settings: one read when the settings card opens and one save per tap on a reminder choice; typed cap { max: 60, windowMs: 60_000, scope: 'favorite-reminder-options' }; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/venue-photos.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one staff member looking at waiting photos and pressing Show It or Turn It Down by hand; generic 120 reads and 30 writes a minute"
+    },
+    "pages/api/poker/venue-photos.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person opening room pages by hand (one read a page) and adding a photo by hand; generic 120 reads and 30 writes a minute"
     }
   }
 }

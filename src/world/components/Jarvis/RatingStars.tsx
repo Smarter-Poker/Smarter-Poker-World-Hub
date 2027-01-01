@@ -20,7 +20,7 @@ export function RatingStars({ rating, onRate }: RatingStarsProps) {
         }}>
             <span style={{
                 fontSize: '10px',
-                color: 'rgba(255, 215, 0, 0.5)',
+                color: 'rgba(134, 218, 255, 0.5)',
                 marginRight: '6px'
             }}>
                 Rate:
@@ -38,8 +38,8 @@ export function RatingStars({ rating, onRate }: RatingStarsProps) {
                         padding: '2px',
                         fontSize: '14px',
                         color: star <= (hoverRating || rating)
-                            ? '#FFD700'
-                            : 'rgba(255, 215, 0, 0.3)',
+                            ? '#86daff'
+                            : 'rgba(134, 218, 255, 0.3)',
                         transition: 'color 0.15s ease, transform 0.15s ease',
                         transform: star <= hoverRating ? 'scale(1.2)' : 'scale(1)'
                     }}

@@ -34,12 +34,12 @@ export default function CardDeckPreferenceSection({ profile, updateField }) {
                                     style={{
                                         cursor: 'pointer',
                                         borderRadius: 8,
-                                        border: profile.card_back_preference === deck ? '3px solid #FFD700' : `2px solid ${C.border}`,
+                                        border: profile.card_back_preference === deck ? '3px solid #0866ff' : `2px solid ${C.border}`,
                                         padding: 8,
                                         textAlign: 'center',
                                         transition: 'all 0.2s ease',
-                                        background: profile.card_back_preference === deck ? 'rgba(255, 215, 0, 0.1)' : 'transparent',
-                                        boxShadow: profile.card_back_preference === deck ? '0 0 15px rgba(255, 215, 0, 0.3)' : 'none',
+                                        background: profile.card_back_preference === deck ? 'rgba(8, 102, 255, 0.1)' : 'transparent',
+                                        boxShadow: profile.card_back_preference === deck ? '0 0 15px rgba(8, 102, 255, 0.3)' : 'none',
                                         position: 'relative'
                                     }}
                                 >

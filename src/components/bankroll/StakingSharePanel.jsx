@@ -214,7 +214,7 @@ const styles = {
   },
   title: { margin: 0, fontSize: 15, fontWeight: 700, color: '#edf6ff' },
   hint: { margin: 0, fontSize: 12, lineHeight: 1.5, color: '#a5b7cc' },
-  warn: { margin: 0, fontSize: 12, color: '#fcd34d' },
+  warn: { margin: 0, fontSize: 12, color: '#86daff' },
   createBtn: {
     minHeight: 44, borderRadius: 8, border: '1px solid rgba(148, 231, 255, 0.5)',
     background: 'rgba(55, 127, 194, 0.35)', color: '#edf6ff', fontSize: 14, fontWeight: 600, cursor: 'pointer',

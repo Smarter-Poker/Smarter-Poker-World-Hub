@@ -104,8 +104,8 @@ body.world-club-arena {
 }
 
 .ca-card-gold {
-    background: linear-gradient(135deg, #242526 0%, rgba(247, 197, 42, 0.08) 100%) !important;
-    border-color: rgba(247, 197, 42, 0.15) !important;
+    background: linear-gradient(135deg, #242526 0%, rgba(134, 218, 255, 0.08) 100%) !important;
+    border-color: rgba(134, 218, 255, 0.15) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -224,9 +224,9 @@ body.world-club-arena {
 }
 
 .ca-trust-medium {
-    background: rgba(247, 197, 42, 0.15);
-    color: #fbbf24;
-    border: 1px solid rgba(247, 197, 42, 0.3);
+    background: rgba(134, 218, 255, 0.15);
+    color: #86daff;
+    border: 1px solid rgba(134, 218, 255, 0.3);
 }
 
 .ca-trust-low {
@@ -465,7 +465,7 @@ body.world-club-arena {
     align-items: center;
     gap: 4px;
     font-size: 10px;
-    color: #fbbf24;
+    color: #86daff;
     font-weight: 600;
     animation: ca-optimistic-pulse 1.2s ease-in-out infinite;
 }

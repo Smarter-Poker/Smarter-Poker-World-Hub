@@ -415,9 +415,9 @@ export default function GoldenTemplateTable({
                                                 </div>
                                                 <div style={{
                                                     fontSize: 14,
-                                                    color: '#c4960a',
+                                                    color: '#5fa8d3',
                                                     marginTop: 6,
-                                                    textShadow: '0 0 10px rgba(196,150,10,0.3)',
+                                                    textShadow: '0 0 10px rgba(134,218,255,0.3)',
                                                 }}>
                                                     Smarter.Poker
                                                 </div>

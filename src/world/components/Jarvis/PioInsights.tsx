@@ -77,7 +77,7 @@ Explain:
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '380px',
@@ -93,7 +93,7 @@ Explain:
                 <div>
                     <h4 style={{
                         margin: 0,
-                        color: '#FFD700',
+                        color: '#86daff',
                         fontSize: '14px',
                         fontWeight: 600
                     }}>
@@ -110,14 +110,14 @@ Explain:
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
 
             {/* Query Type */}
             <div style={{ marginBottom: '12px' }}>
-                <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)' }}>
+                <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)' }}>
                     Query Type:
                 </p>
                 <div style={{ display: 'flex', gap: '6px' }}>
@@ -133,13 +133,13 @@ Explain:
                                 flex: 1,
                                 padding: '8px 6px',
                                 background: queryType === type.id
-                                    ? 'rgba(255, 215, 0, 0.2)'
+                                    ? 'rgba(134, 218, 255, 0.2)'
                                     : 'rgba(255, 255, 255, 0.05)',
                                 border: queryType === type.id
-                                    ? '1px solid rgba(255, 215, 0, 0.4)'
+                                    ? '1px solid rgba(134, 218, 255, 0.4)'
                                     : '1px solid rgba(255, 255, 255, 0.1)',
                                 borderRadius: '6px',
-                                color: queryType === type.id ? '#FFD700' : 'rgba(255, 255, 255, 0.6)',
+                                color: queryType === type.id ? '#86daff' : 'rgba(255, 255, 255, 0.6)',
                                 fontSize: '10px',
                                 fontWeight: 600,
                                 cursor: 'pointer',
@@ -160,7 +160,7 @@ Explain:
                 marginBottom: '12px'
             }}>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Your Position</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Your Position</label>
                     <select
                         value={spot.position}
                         onChange={e => setSpot(s => ({ ...s, position: e.target.value }))}
@@ -168,9 +168,9 @@ Explain:
                             width: '100%',
                             padding: '8px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '6px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '12px'
                         }}
                     >
@@ -180,7 +180,7 @@ Explain:
                     </select>
                 </div>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Vs Position</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Vs Position</label>
                     <select
                         value={spot.vsPosition}
                         onChange={e => setSpot(s => ({ ...s, vsPosition: e.target.value }))}
@@ -188,9 +188,9 @@ Explain:
                             width: '100%',
                             padding: '8px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '6px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '12px'
                         }}
                     >
@@ -200,7 +200,7 @@ Explain:
                     </select>
                 </div>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Action/Spot</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Action/Spot</label>
                     <select
                         value={spot.action}
                         onChange={e => setSpot(s => ({ ...s, action: e.target.value }))}
@@ -208,9 +208,9 @@ Explain:
                             width: '100%',
                             padding: '8px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '6px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '12px'
                         }}
                     >
@@ -220,7 +220,7 @@ Explain:
                     </select>
                 </div>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Stack Depth</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Stack Depth</label>
                     <select
                         value={spot.stack}
                         onChange={e => setSpot(s => ({ ...s, stack: e.target.value }))}
@@ -228,9 +228,9 @@ Explain:
                             width: '100%',
                             padding: '8px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '6px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '12px'
                         }}
                     >
@@ -244,7 +244,7 @@ Explain:
             {/* Optional Board */}
             {(queryType === 'frequency' || queryType === 'sizing') && (
                 <div style={{ marginBottom: '12px' }}>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>
                         Board (Optional For Postflop)
                     </label>
                     <input
@@ -255,7 +255,7 @@ Explain:
                             width: '100%',
                             padding: '8px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '6px',
                             color: '#fff',
                             fontSize: '12px',
@@ -278,7 +278,7 @@ Explain:
                     color: 'rgba(255, 255, 255, 0.6)',
                     lineHeight: 1.4
                 }}>
-                    <strong style={{ color: '#FFD700' }}>Query: </strong>
+                    <strong style={{ color: '#86daff' }}>Query: </strong>
                     {spot.position} {spot.action} Vs {spot.vsPosition} @ {spot.stack}
                     {spot.board && ` on ${spot.board}`}
                 </p>
@@ -290,7 +290,7 @@ Explain:
                 style={{
                     width: '100%',
                     padding: '12px',
-                    background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                    background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                     border: 'none',
                     borderRadius: '8px',
                     color: '#000',

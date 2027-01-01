@@ -496,6 +496,8 @@ jobs:
           __tests__/an-approved-letter-goes-once-in-his-words.law.test.mjs
           __tests__/a-venue-says-how-we-know-it-is-open.law.test.mjs
           __tests__/a-room-contact-is-read-again.law.test.mjs
+          __tests__/a-room-photo-waits-for-a-yes.law.test.mjs
+          __tests__/a-host-reply-becomes-a-listing.law.test.mjs
           __tests__/home-game-discovery-imports.test.mjs
           __tests__/home-game-discovery-engine.test.mjs
           __tests__/pnm-discovery-search-alerts-planner.test.mjs

@@ -40,7 +40,7 @@ const POKER_EMOJIS = [
       <svg viewBox="0 0 48 48" width="100%" height="100%">
         <rect x="10" y="6" width="28" height="36" rx="4" fill="#1a237e" stroke="#FFD700" strokeWidth="2"/>
         <rect x="14" y="10" width="20" height="28" rx="2" fill="#283593"/>
-        <text x="24" y="30" textAnchor="middle" fill="#FFD700" fontSize="18" fontWeight="bold" fontFamily="serif">A</text>
+        <text x="24" y="30" textAnchor="middle" fill="#f4f8ff" fontSize="18" fontWeight="bold" fontFamily="serif">A</text>
         <text x="16" y="18" fill="#ff1744" fontSize="10" fontFamily="serif">♠</text>
         <path d="M36,6 L42,12" stroke="#4FC3F7" strokeWidth="2" opacity="0.6"/>
         <path d="M36,42 L42,36" stroke="#4FC3F7" strokeWidth="2" opacity="0.6"/>
@@ -100,7 +100,7 @@ const POKER_EMOJIS = [
         <circle cx="17" cy="19" r="1.5" fill="#ff1744"/>
         <circle cx="31" cy="19" r="1.5" fill="#ff1744"/>
         <path d="M18,30 L20,28 L22,30 L24,28 L26,30 L28,28 L30,30" fill="none" stroke="#90A4AE" strokeWidth="2"/>
-        <text x="24" y="46" textAnchor="middle" fill="#FFD700" fontSize="8" fontWeight="bold">GG</text>
+        <text x="24" y="46" textAnchor="middle" fill="#f4f8ff" fontSize="8" fontWeight="bold">GG</text>
       </svg>
     ),
   },
@@ -235,7 +235,7 @@ export function FloatingReaction({ emoji, seatPosition, onComplete }) {
         top: seatPosition?.y || '50%',
         width: 48, height: 48,
         pointerEvents: 'none', zIndex: 200,
-        filter: 'drop-shadow(0 0 8px rgba(255,215,0,0.5))',
+        filter: 'drop-shadow(0 0 8px rgba(134,218,255,0.5))',
       }}
     >
       {emoji.svg}
@@ -316,7 +316,7 @@ export function AnalyticsSidebar({ hands, onClose }) {
           <StatBox label="Net P&L" value={stats.totalPnl} color={stats.totalPnl >= 0 ? '#4CAF50' : '#ff4d4f'} prefix={stats.totalPnl >= 0 ? '+' : ''} />
           <StatBox label="Win Rate" value={`${stats.winRate}%`} color="#4FC3F7" />
           <StatBox label="Hands" value={stats.totalHands} color="#B0B3B8" />
-          <StatBox label="SD%" value={`${stats.showdownPct}%`} color="#FFD700" />
+          <StatBox label="SD%" value={`${stats.showdownPct}%`} color="#86daff" />
         </div>
 
         {/* Mini P&L Chart */}
@@ -366,8 +366,8 @@ function StatBox({ label, value, color, prefix = '', small }) {
 const NOTE_COLORS = [
   { id: 'fish', label: 'Fish', color: '#4CAF50', icon: '●' },
   { id: 'shark', label: 'Shark', color: '#f44336', icon: '●' },
-  { id: 'tight', label: 'Tight', color: '#FFD600', icon: '●' },
-  { id: 'lag', label: 'LAG', color: '#FF9800', icon: '●' },
+  { id: 'tight', label: 'Tight', color: '#86daff', icon: '●' },
+  { id: 'lag', label: 'LAG', color: '#bdd0e2', icon: '●' },
   { id: 'whale', label: 'Whale', color: '#2196F3', icon: '●' },
 ];
 
@@ -654,7 +654,7 @@ export function ReconnectionOverlay({ disconnectedAt, onForceReconnect }) {
         Disconnected {elapsed}s Ago
       </div>
       {autoSitOut && (
-        <div style={{ color: '#FFD600', fontSize: 11, fontWeight: 600 }}>
+        <div style={{ color: '#86daff', fontSize: 11, fontWeight: 600 }}>
           You Have Been Automatically Sat Out.
         </div>
       )}
@@ -717,7 +717,7 @@ export function ReportHandButton({ supabase, handId }) {
 
 export function ConnectionQualityHUD({ connected, latency }) {
   const quality = !connected ? 'offline' : (latency || 0) < 100 ? 'good' : (latency || 0) < 300 ? 'fair' : 'poor';
-  const color = { good: '#4CAF50', fair: '#FFD600', poor: '#ff4d4f', offline: '#666' }[quality];
+  const color = { good: '#4CAF50', fair: '#86daff', poor: '#ff4d4f', offline: '#666' }[quality];
 
   return (
     <div style={{

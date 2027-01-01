@@ -316,7 +316,7 @@ async function handler(req, res) {
                 try {
                     const q = adm
                         .from('sms_otp_send_log')
-                        .select('outcome, provider_error_code')
+                        .select('outcome, provider_error_code, twilio_sid')
                         .gte('created_at', cutoff7dIso)
                         .limit(1000);
                     return safePromise(q, { data: [] });
@@ -328,7 +328,7 @@ async function handler(req, res) {
                 try {
                     const q = adm
                         .from('sms_delivery_receipts')
-                        .select('status, error_code')
+                        .select('sid, status, error_code')
                         .gte('created_at', cutoff7dIso)
                         .limit(1000);
                     return safePromise(q, { data: [] });

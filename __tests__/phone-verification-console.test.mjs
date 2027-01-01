@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../src/components/gates/VerificationConsole.jsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
 const exports = {};
-vm.runInNewContext(compiled, { exports, require: (name) => name.endsWith('.css') ? new Proxy({}, { get: (_, key) => String(key) }) : name === 'next/link' ? 'a' : name.endsWith('phoneVerification.mjs') ? phoneVerification : name.endsWith('decemberSignupChips.mjs') ? { isDecemberSignup } : require(name) });
+vm.runInNewContext(compiled, { exports, require: (name) => name.endsWith('.css') ? new Proxy({}, { get: (_, key) => String(key) }) : name === 'next/link' ? 'a' : name.endsWith('phoneVerification.mjs') ? phoneVerification : name.endsWith('decemberSignupChips.mjs') ? { isDecemberSignup } : name.endsWith('VerifyRewardScene') ? { __esModule: true, default: 'scene', verifySceneStyles: {} } : require(name) });
 const Console = exports.default;
 function nodes(node) { return [node, ...[node?.props?.children].flat(Infinity).filter(Boolean).flatMap(nodes)]; }
 function fixture(overrides = {}) {
@@ -68,7 +68,9 @@ test('an already verified account does not claim unobserved VIP or diamond grant
 test('confirmation toast reports only actual grants and preserves a partial package message', () => {
   const text = f => f.all.map(n => typeof n === 'string' || typeof n === 'number' ? n : '').join(' ').replace(/\s+/g, ' ');
   const granted = fixture({stage:'done', bonusDiamonds:25, doneLead:'Your Phone Number Is Verified.', continueLabel:'Continue To The Club'});
-  assert.match(text(granted), /500 Phone Verification Diamonds Added/);
+  // The headline over the artwork is the receipt for the phone's own Diamonds.
+  const headline = granted.find(n => n?.type === 'scene').props;
+  assert.deepEqual([headline.amount, headline.unit, headline.title], ['500', 'Diamonds', 'Added To Your Account']);
   // Phone verification grants no VIP since 2026-12-17 (Dan): the toast never says so.
   assert.doesNotMatch(text(granted), /VIP Activated/);
   assert.match(text(granted), /25 Verification Diamonds Added/);

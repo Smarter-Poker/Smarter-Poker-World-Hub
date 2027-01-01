@@ -247,7 +247,7 @@ export function OfflineBadge({ isVisible }: OfflineBadgeProps) {
             left: '50%',
             transform: 'translateX(-50%)',
             padding: '8px 16px',
-            background: 'rgba(245, 158, 11, 0.9)',
+            background: 'rgba(134, 218, 255, 0.9)',
             borderRadius: '20px',
             fontSize: '12px',
             fontWeight: 600,

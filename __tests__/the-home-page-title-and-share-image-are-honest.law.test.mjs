@@ -161,8 +161,8 @@ test('Poker Near Me reserves square control space before the four-by-four artwor
   assert.match(art, /inline-size:\s*36px/);
   assert.match(art, /aspect-ratio:\s*1;/);
   assert.match(art, /background-size:\s*400% 400%/);
-  assert.match(art, /\/images\/pnm-redesign\/controls\.webp/);
-  const pixels = webpSize(fs.readFileSync(path.join(ROOT, 'public/images/pnm-redesign/controls.webp')));
+  assert.match(art, /\/images\/pnm-redesign\/controls-v2\.webp/);
+  const pixels = webpSize(fs.readFileSync(path.join(ROOT, 'public/images/pnm-redesign/controls-v2.webp')));
   assert.equal(pixels.width, pixels.height);
   assert.ok(pixels.width >= 4 * 36 * 3);
 });

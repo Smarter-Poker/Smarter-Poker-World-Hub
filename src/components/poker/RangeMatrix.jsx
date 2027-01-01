@@ -122,7 +122,7 @@ const RangeMatrix = React.memo(function RangeMatrix({
         }
       } else {
         fill = isPair
-          ? 'rgba(251,191,36,0.08)'
+          ? 'rgba(134,218,255,0.08)'
           : isSuited
             ? 'rgba(74,222,128,0.05)'
             : 'rgba(255,255,255,0.025)';

@@ -116,7 +116,7 @@ export default function ExternalSolverImport({ onClose, onImport }) {
 
                     {preview.warnings.length > 0 && (
                         <div style={{
-                            background: T.warnSoft, border: '1px solid rgba(255,198,109,0.4)',
+                            background: T.warnSoft, border: '1px solid rgba(134,218,255,0.4)',
                             borderRadius: R.sm, padding: S.md,
                         }}>
                             <div style={{ fontSize: F.bodySm, fontWeight: 700, color: T.warn, marginBottom: S.xs }}>

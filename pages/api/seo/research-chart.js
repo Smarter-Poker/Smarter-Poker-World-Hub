@@ -206,7 +206,7 @@ export function buildResearchChartSvg(report) {
   <rect width="${width}" height="${height}" rx="12" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="2"/>
 
   <!-- Header Bar -->
-  <text x="28" y="34" fill="#f59e0b" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11.5" font-weight="800" letter-spacing="1.1">SMARTER.POKER RESEARCH CHART • PUBLISHED ${escapeXml(pubDate)} • UPDATED ${escapeXml(modDate)}</text>
+  <text x="28" y="34" fill="#86daff" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11.5" font-weight="800" letter-spacing="1.1">SMARTER.POKER RESEARCH CHART • PUBLISHED ${escapeXml(pubDate)} • UPDATED ${escapeXml(modDate)}</text>
   <rect x="644" y="16" width="208" height="24" rx="12" fill="#06281e" stroke="#10b981" stroke-width="1"/>
   <text x="748" y="32" text-anchor="middle" fill="#34d399" font-family="JetBrains Mono, monospace, sans-serif" font-size="10.5" font-weight="700">DOI: ${escapeXml(doiText)}</text>
 

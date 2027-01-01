@@ -509,8 +509,8 @@ const MessageBubble = ({ message, isOwn, showAvatar, user, onAction }) => (
                 <button onClick={() => onAction?.('edit', message)} title="Edit">Edit</button>
                 <button onClick={() => onAction?.('priority', message)} title="Set Priority">Flag</button>
                 {!message.isOwn && <button onClick={() => onAction?.('translate', message)} title="Translate">Translate</button>}
-                <button onClick={() => onAction?.('remind', message)} title="Remind Me Later" style={{ color: '#ffd700', fontSize: 10 }}>⏰</button>
-                <button onClick={() => onAction?.('report', message)} title="Report" style={{ color: '#ff9800', fontSize: 10 }}>Report</button>
+                <button onClick={() => onAction?.('remind', message)} title="Remind Me Later" style={{ color: '#86daff', fontSize: 10 }}>⏰</button>
+                <button onClick={() => onAction?.('report', message)} title="Report" style={{ color: '#ff8a93', fontSize: 10 }}>Report</button>
                 <button onClick={() => onAction?.('delete', message)} title="Delete" style={{ color: '#ff4444' }}>Del</button>
                 {LABEL_CATEGORIES.map(cat => (
                     <button key={cat} onClick={() => onAction?.('label', message, cat)} title={`Label: ${cat}`} style={{ fontSize: 10, padding: '2px 4px' }}>
@@ -1715,7 +1715,7 @@ export const ChatWindow = ({
                     {/* P14-8: Archive/Export toggle */}
                     <button className="header-btn" onClick={() => setShowArchiveExport(!showArchiveExport)} title="Archive/Export" style={{ color: showArchiveExport ? '#2D88FF' : undefined }}>💾</button>
                     {/* P18-6: Auto-Away toggle */}
-                    <button className="header-btn" onClick={() => setShowAutoAwaySettings(!showAutoAwaySettings)} title="Auto-Away" style={{ color: svc.autoAwayConfig?.enabled ? '#ffd700' : (showAutoAwaySettings ? '#2D88FF' : undefined) }}>🌙</button>
+                    <button className="header-btn" onClick={() => setShowAutoAwaySettings(!showAutoAwaySettings)} title="Auto-Away" style={{ color: svc.autoAwayConfig?.enabled ? '#86daff' : (showAutoAwaySettings ? '#2D88FF' : undefined) }}>🌙</button>
                     {/* P18-4: Label picker toggle */}
                     <button className="header-btn" onClick={() => setShowLabelPicker(!showLabelPicker)} title="Labels" style={{ color: showLabelPicker ? '#2D88FF' : undefined }}>🏷️</button>
                     {/* P18-10: Backup/Restore toggle */}
@@ -1733,9 +1733,9 @@ export const ChatWindow = ({
                     {/* P20-10: Export Formats */}
                     <button className="header-btn" onClick={() => setShowExportPicker(!showExportPicker)} title="Export Chat" style={{ color: showExportPicker ? '#2D88FF' : undefined }}>💾</button>
                     {/* P20-6: Multi-Select Forward */}
-                    <button className="header-btn" onClick={() => { setMultiSelectMode(!multiSelectMode); if (multiSelectMode) setSelectedMessageIds([]); }} title={multiSelectMode ? 'Cancel Select' : 'Select Messages'} style={{ color: multiSelectMode ? '#ffd700' : undefined }}>☑️</button>
+                    <button className="header-btn" onClick={() => { setMultiSelectMode(!multiSelectMode); if (multiSelectMode) setSelectedMessageIds([]); }} title={multiSelectMode ? 'Cancel Select' : 'Select Messages'} style={{ color: multiSelectMode ? '#86daff' : undefined }}>☑️</button>
                     {/* P21-2: Reminders */}
-                    <button className="header-btn" onClick={() => setShowRemindersPanel(!showRemindersPanel)} title="Reminders" style={{ color: showRemindersPanel ? '#ffd700' : undefined }}>⏰</button>
+                    <button className="header-btn" onClick={() => setShowRemindersPanel(!showRemindersPanel)} title="Reminders" style={{ color: showRemindersPanel ? '#86daff' : undefined }}>⏰</button>
                     {/* P21-3: Format Toolbar */}
                     <button className="header-btn" onClick={() => setShowFormatToolbar(!showFormatToolbar)} title="Format Guide" style={{ color: showFormatToolbar ? '#8ab4f8' : undefined }}>✏️</button>
                     {/* P15-5: Block User toggle */}
@@ -1866,7 +1866,7 @@ export const ChatWindow = ({
                     {/* Accent color */}
                     <div style={{ fontSize: 10, color: '#888', marginBottom: 4 }}>Accent Color</div>
                     <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-                        {['#2D88FF', '#00e676', '#ff6b6b', '#ffd700', '#aa66cc', '#ff8a65'].map(c => (
+                        {['#2D88FF', '#00e676', '#ff6b6b', '#86daff', '#aa66cc', '#ff8a65'].map(c => (
                             <button key={c} onClick={() => svc.setConversationTheme({ ...svc.conversationTheme, accentColor: c })} style={{ width: 28, height: 28, borderRadius: '50%', background: c, border: svc.conversationTheme?.accentColor === c ? '3px solid #fff' : '2px solid rgba(255,255,255,0.2)', cursor: 'pointer' }} />
                         ))}
                     </div>
@@ -2049,7 +2049,7 @@ export const ChatWindow = ({
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                         <button style={{ background: '#0088ff', color: 'white', border: 'none', borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 11 }}>Add Member</button>
                         <button style={{ background: '#E41E3F', color: 'white', border: 'none', borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 11 }}>Remove Member</button>
-                        <button style={{ background: '#ff9800', color: 'white', border: 'none', borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 11 }}>Assign Moderator</button>
+                        <button style={{ background: '#0866ff', color: 'white', border: 'none', borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 11 }}>Assign Moderator</button>
                         <button style={{ background: '#4caf50', color: 'white', border: 'none', borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 11 }}>Set Group Name</button>
                         <button style={{ background: '#9c27b0', color: 'white', border: 'none', borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 11 }}>Set Group Avatar</button>
                         <button style={{ background: '#607d8b', color: 'white', border: 'none', borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 11 }}>Manage Permissions</button>
@@ -2062,7 +2062,7 @@ export const ChatWindow = ({
 
             {/* P5-6: Edit Modal */}
             {editingMsg && (
-                <div style={{ padding: '6px 8px', background: '#fff9e6', borderBottom: '1px solid #ffd700', fontSize: 11 }}>
+                <div style={{ padding: '6px 8px', background: '#eaf3ff', borderBottom: '1px solid #0866ff', fontSize: 11 }}>
                     <strong>✏️ Editing Message</strong>
                     <input type="text" value={editText} onChange={e => setEditText(e.target.value)} onKeyPress={handleKeyPress} style={{ width: '100%', border: '1px solid #ddd', borderRadius: 6, padding: '4px 8px', fontSize: 12, marginTop: 4, boxSizing: 'border-box' }} autoFocus />
                     <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
@@ -2255,7 +2255,7 @@ export const ChatWindow = ({
                             <option value="scam">Scam / Fraud</option>
                             <option value="other">Other</option>
                         </select>
-                        <button disabled={!reportReason} onClick={async () => { await svc.reportMessage(showReportModal, reportReason); setShowReportModal(null); if (typeof window !== 'undefined') window.alert('Message reported. Thank you.'); }} style={{ display: 'block', width: '100%', padding: '10px 12px', borderRadius: 10, border: 'none', background: reportReason ? '#ff9800' : 'rgba(255,255,255,0.05)', color: reportReason ? '#fff' : '#999', cursor: reportReason ? 'pointer' : 'not-allowed', fontSize: 13, fontWeight: 600 }}>🚩 Submit Report</button>
+                        <button disabled={!reportReason} onClick={async () => { await svc.reportMessage(showReportModal, reportReason); setShowReportModal(null); if (typeof window !== 'undefined') window.alert('Message reported. Thank you.'); }} style={{ display: 'block', width: '100%', padding: '10px 12px', borderRadius: 10, border: 'none', background: reportReason ? '#86daff' : 'rgba(255,255,255,0.05)', color: reportReason ? '#fff' : '#999', cursor: reportReason ? 'pointer' : 'not-allowed', fontSize: 13, fontWeight: 600 }}>🚩 Submit Report</button>
                     </div>
                 </div>
             )}
@@ -2442,7 +2442,7 @@ export const ChatWindow = ({
 
             {/* P19-9: Spam Detection Warning Toast */}
             {spamWarning && (
-                <div style={{ padding: '6px 12px', background: spamWarning.severity === 'blocked' ? 'rgba(228,30,63,0.2)' : 'rgba(255,215,0,0.15)', borderRadius: 8, margin: '0 8px 6px', fontSize: 11, color: spamWarning.severity === 'blocked' ? '#ff4444' : '#ffd700', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div style={{ padding: '6px 12px', background: spamWarning.severity === 'blocked' ? 'rgba(228,30,63,0.2)' : 'rgba(134,218,255,0.15)', borderRadius: 8, margin: '0 8px 6px', fontSize: 11, color: spamWarning.severity === 'blocked' ? '#ff4444' : '#86daff', display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span>{spamWarning.severity === 'blocked' ? '🚫' : '⚠️'}</span>
                     <span style={{ flex: 1 }}>{spamWarning.reason}</span>
                     <button onClick={() => setSpamWarning(null)} style={{ background: 'none', border: 'none', color: '#999', cursor: 'pointer', fontSize: 12 }}>✕</button>
@@ -2551,7 +2551,7 @@ export const ChatWindow = ({
                     <span style={{ fontSize: 11, color: '#e4e6eb', fontWeight: 'bold' }}>💾 Export As:</span>
                     <button onClick={() => { svc.exportConversationFormatted('txt'); setShowExportPicker(false); }} style={{ background: 'rgba(45,136,255,0.15)', border: '1px solid rgba(45,136,255,0.3)', borderRadius: 6, padding: '3px 10px', fontSize: 10, color: '#8ab4f8', cursor: 'pointer' }}>📄 Plain Text</button>
                     <button onClick={() => { svc.exportConversationFormatted('html'); setShowExportPicker(false); }} style={{ background: 'rgba(0,230,118,0.15)', border: '1px solid rgba(0,230,118,0.3)', borderRadius: 6, padding: '3px 10px', fontSize: 10, color: '#00e676', cursor: 'pointer' }}>🌐 HTML</button>
-                    <button onClick={() => { svc.exportConversationFormatted('csv'); setShowExportPicker(false); }} style={{ background: 'rgba(255,215,0,0.15)', border: '1px solid rgba(255,215,0,0.3)', borderRadius: 6, padding: '3px 10px', fontSize: 10, color: '#ffd700', cursor: 'pointer' }}>📊 CSV</button>
+                    <button onClick={() => { svc.exportConversationFormatted('csv'); setShowExportPicker(false); }} style={{ background: 'rgba(134,218,255,0.15)', border: '1px solid rgba(134,218,255,0.3)', borderRadius: 6, padding: '3px 10px', fontSize: 10, color: '#86daff', cursor: 'pointer' }}>📊 CSV</button>
                     <button onClick={() => setShowExportPicker(false)} style={{ background: 'none', border: 'none', color: '#999', cursor: 'pointer', fontSize: 12, marginLeft: 'auto' }}>✕</button>
                 </div>
             )}
@@ -2642,7 +2642,7 @@ export const ChatWindow = ({
                     {(svc.messageReminders || []).map((r, i) => (
                         <div key={i} style={{ padding: '6px 8px', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 11, color: '#ccc', display: 'flex', alignItems: 'center', gap: 6 }}>
                             <div style={{ flex: 1 }}>
-                                <div style={{ fontSize: 9, color: '#ffd700' }}>🔔 {new Date(r.remind_at).toLocaleString()}</div>
+                                <div style={{ fontSize: 9, color: '#86daff' }}>🔔 {new Date(r.remind_at).toLocaleString()}</div>
                                 <div>{r.message_preview}</div>
                             </div>
                             <button onClick={() => svc.dismissReminder(r.id)} style={{ background: 'none', border: 'none', color: '#ff6b6b', cursor: 'pointer', fontSize: 10 }}>✕</button>
@@ -2665,7 +2665,7 @@ export const ChatWindow = ({
 
             {/* P21-6: @smarter.poker mention detection badge */}
             {inputText && (inputText.toLowerCase().includes('@smarter.poker') || inputText.toLowerCase().includes('@smarterpoker')) && (
-                <div style={{ padding: '3px 12px', margin: '0 8px 4px', borderRadius: 6, background: 'rgba(255,215,0,0.1)', border: '1px solid rgba(255,215,0,0.3)', fontSize: 10, color: '#ffd700', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div style={{ padding: '3px 12px', margin: '0 8px 4px', borderRadius: 6, background: 'rgba(134,218,255,0.1)', border: '1px solid rgba(134,218,255,0.3)', fontSize: 10, color: '#86daff', display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontSize: 12 }}>🔗</span>
                     <span>This Message Will Be Linked To <strong>Smarter.Poker Admin Panel</strong></span>
                 </div>
@@ -3001,14 +3001,14 @@ export const ChatWindow = ({
                 }
 
                 .label-badge {
-                    background: #ffd700;
+                    background: #86daff;
                     color: black;
                     padding: 2px 4px;
                     border-radius: 4px;
                     font-weight: 600;
                 }
 
-                .label-badge.action-required { background: #ff9800; color: white; }
+                .label-badge.action-required { background: #e41e3f; color: white; }
                 .label-badge.tournament-info { background: #4caf50; color: white; }
                 .label-badge.payment { background: #9c27b0; color: white; }
 

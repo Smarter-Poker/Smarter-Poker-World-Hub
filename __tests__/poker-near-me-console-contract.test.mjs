@@ -151,11 +151,11 @@ function componentSizes(mask, width, height) {
 
 test('every control icon exists in the frameless #SmarterDesign set', () => {
   const css = read('src/styles/worlds/poker-near-me-console.css');
-  const icons = [...css.matchAll(/\.pnc-icon--([a-z-]+) \{ background-image: url\('\/images\/smarterdesign\/icons-v2\/([a-z-]+)\.webp'\); \}/g)];
+  const icons = [...css.matchAll(/\.pnc-icon--([a-z-]+) \{ background-image: url\('\/images\/smarterdesign\/icons-v3\/([a-z-]+)\.webp'\); \}/g)];
   assert.equal(icons.length, 24);
   for (const [, name, file] of icons) {
     assert.equal(name, file);
-    assert.ok(existsSync(fileURLToPath(new URL(`public/images/smarterdesign/icons-v2/${file}.webp`, root))), file);
+    assert.ok(existsSync(fileURLToPath(new URL(`public/images/smarterdesign/icons-v3/${file}.webp`, root))), file);
   }
 });
 
@@ -213,7 +213,7 @@ test('console components keep master slices separate and live values in DOM zone
   assert.doesNotMatch(css, /aspect-ratio:\s*1000 \/ (?:348|72|277)/, 'no slice keeps the painted master geometry');
   assert.match(css, /\.pnc\[data-pnm-console='painted-chassis-v1'\] \{[^}]*chrome-readout\.webp/);
   // Artwork stays: every pictogram is still a painted icon holder.
-  assert.match(css, /\.pnc-icon--search \{ background-image: url\('\/images\/smarterdesign\/icons-v2\/search\.webp'\); \}/);
+  assert.match(css, /\.pnc-icon--search \{ background-image: url\('\/images\/smarterdesign\/icons-v3\/search\.webp'\); \}/);
 });
 
 test('final Poker Near Me console layers load after legacy visual compatibility layers', () => {
@@ -243,7 +243,7 @@ test('Poker Near Me hamburger drawer uses complete painted controls without gene
   assert.match(menu, /data-pnm-console=.*painted-command-drawer-v1/);
   assert.match(menu, /sp-command-item-icon--\$\{pokerNearMeCommandIcon/);
   assert.doesNotMatch(menu, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
-  for (const asset of ['icons-v2/menu.webp', 'icons-v2/edit.webp', 'icons-v2/close.webp', 'chrome-row.webp', 'chrome-active-v2.webp']) {
+  for (const asset of ['icons-v3/menu.webp', 'icons-v3/edit.webp', 'icons-v3/close.webp', 'chrome-row.webp', 'chrome-active-v2.webp']) {
     assert.match(css, new RegExp(asset.replace('.', '\\.')));
   }
   assert.match(css, /min-height:\s*44px/);

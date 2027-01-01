@@ -407,8 +407,8 @@ export default function CityDailyTournamentsPage({
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    background: gameFilter === g ? '#f59e0b' : '#1e293b',
-                    color: gameFilter === g ? '#451a03' : '#e2e8f0',
+                    background: gameFilter === g ? '#86daff' : '#1e293b',
+                    color: gameFilter === g ? '#071321' : '#e2e8f0',
                     border: '1px solid #334155',
                   }}
                 >

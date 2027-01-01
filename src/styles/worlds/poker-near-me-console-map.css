@@ -413,7 +413,7 @@ body.world-poker-near-me .pnm-map-surface .pnm-painted-user-location {
   display: block;
   width: 40px;
   height: 40px;
-  background: transparent url('/images/smarterdesign/icons-v2/location.webp') center / contain no-repeat !important;
+  background: transparent url('/images/smarterdesign/icons-v3/location.webp') center / contain no-repeat !important;
 }
 
 /* Leaflet contributes positioning only; the dossier supplies all visible art. */
@@ -447,7 +447,7 @@ body.world-poker-near-me .pnm-map-surface .pnm-popup .leaflet-popup-close-button
   border: 0 !important;
   border-radius: 0 !important;
   background-color: transparent !important;
-  background-image: url('/images/smarterdesign/icons-v2/close.webp') !important;
+  background-image: url('/images/smarterdesign/icons-v3/close.webp') !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
   background-size: contain !important;
@@ -802,7 +802,7 @@ body.world-poker-near-me .pnm-map-surface .pnm-painted-marker__saved {
   display: block;
   width: 26px;
   height: 26px;
-  background: transparent url('/images/smarterdesign/icons-v2/saved.webp') center / contain no-repeat;
+  background: transparent url('/images/smarterdesign/icons-v3/saved.webp') center / contain no-repeat;
   pointer-events: none;
 }
 
@@ -848,7 +848,7 @@ body.world-poker-near-me .pnm-map-dossier__location-machine {
   display: block;
   width: 44px;
   height: 44px;
-  background: transparent url('/images/smarterdesign/icons-v2/location.webp') center / contain no-repeat;
+  background: transparent url('/images/smarterdesign/icons-v3/location.webp') center / contain no-repeat;
 }
 
 /* Leaflet's default divIcon box never shows through a painted marker. */
@@ -864,7 +864,7 @@ body.world-poker-near-me .pnm-painted-picker-pin {
   display: block;
   width: 44px;
   height: 44px;
-  background: transparent url('/images/smarterdesign/icons-v2/location.webp') center bottom / contain no-repeat;
+  background: transparent url('/images/smarterdesign/icons-v3/location.webp') center bottom / contain no-repeat;
 }
 
 /* Compact legend and live readout: one continuous edge, no nested frames. */
@@ -1164,7 +1164,7 @@ body.world-poker-near-me .road-trip-planner .rtp-well > input[type='date']::-web
   margin: 0;
   padding: 0;
   opacity: 1;
-  background: transparent url('/images/smarterdesign/icons-v2/calendar.webp') center / contain no-repeat;
+  background: transparent url('/images/smarterdesign/icons-v3/calendar.webp') center / contain no-repeat;
   cursor: pointer;
 }
 

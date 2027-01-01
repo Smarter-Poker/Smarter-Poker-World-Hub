@@ -205,7 +205,7 @@ export default function SmarterPokerLeakQuiz() {
                   style={{
                     marginTop: 8,
                     fontSize: 12.5,
-                    color: picked ? '#6ee7b7' : '#fcd34d',
+                    color: picked ? '#6ee7b7' : '#86daff',
                     lineHeight: 1.45,
                   }}
                 >

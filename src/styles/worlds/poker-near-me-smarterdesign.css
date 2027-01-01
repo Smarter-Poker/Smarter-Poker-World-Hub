@@ -625,7 +625,7 @@ body :is(.hgs-seat-modal,.hgd-main,.home-game-code-page) :is(input,select,textar
   flex:none;
   inline-size:36px;
   aspect-ratio:1;
-  background:url('/images/pnm-redesign/controls.webp') no-repeat;
+  background:url('/images/pnm-redesign/controls-v2.webp') no-repeat;
   background-size:400% 400%;
   filter:drop-shadow(0 4px 4px #0009);
 }
@@ -1112,7 +1112,7 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
     display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;color:white!important;font:700 16px/1.2 var(--pnm-type);
   }
   body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) > summary::before {
-    content:"";flex:none;width:32px;height:32px;background:url('/images/smarterdesign/icons-v2/filter.webp') center/contain no-repeat;filter:drop-shadow(0 3px 3px #0009);
+    content:"";flex:none;width:32px;height:32px;background:url('/images/smarterdesign/icons-v3/filter.webp') center/contain no-repeat;filter:drop-shadow(0 3px 3px #0009);
   }
   body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) > summary::-webkit-details-marker {display:none}
   body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) > summary::after {content:"";margin-left:auto;width:8px;height:8px;border:solid #bbe5ff;border-width:0 2px 2px 0;transform:rotate(45deg)}
@@ -1145,7 +1145,7 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
   body.world-poker-near-me [aria-labelledby="pnm-location-compare-heading"] h3::before,
   body.world-poker-near-me :is([data-testid="rake-cost-calculator"],[data-testid="poker-passport-card"],[data-testid="road-trip-corridor-planner"]) h3::before {
     content:"";flex:none;display:inline-block;width:44px;height:44px;
-    background:url('/images/pnm-redesign/controls.webp') var(--art,100% 66.667%) / 400% 400% no-repeat;
+    background:url('/images/pnm-redesign/controls-v2.webp') var(--art,100% 66.667%) / 400% 400% no-repeat;
     filter:drop-shadow(0 3px 3px #0009);
   }
   body.world-poker-near-me :is([aria-labelledby="pnm-location-compare-heading"],[data-testid="rake-cost-calculator"],[data-testid="poker-passport-card"],[data-testid="road-trip-corridor-planner"]) h3 {display:flex;align-items:center;gap:12px;line-height:1.2}
