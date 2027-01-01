@@ -38,7 +38,7 @@ import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { sendBulkEmail, sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { notify } from '../../../src/lib/notify';
 import { createPromoLimit } from '../../../src/lib/promoCampaigns/promoLimit.mjs';
-import { runVipFollowups, runVipSignupNudges, runVipSignupSweep } from '../../../src/lib/promoCampaigns/vipSignupNudge.mjs';
+import { runVipSignupNudges, runVipSignupFollowupNudges, runVipSignupSweep } from '../../../src/lib/promoCampaigns/vipSignupNudge.mjs';
 import { runChipsWaitingEmail } from '../../../src/lib/promoCampaigns/chipsWaitingEmail.mjs';
 import { runVerifyForChips } from '../../../src/lib/promoCampaigns/verifyForChips.mjs';
 import { resolveVipIntroOffer } from '../../../src/lib/store/vipIntroEligibility';
@@ -102,13 +102,13 @@ async function offerVipToNewMembers(sb, req) {
         const gate = createPromoLimit(sb, { sendEmail: sendBulkEmail, sendSms, notify });
         const tools = { push: gate.push, sendEmail: gate.sendEmail, notify, resolveOffer: resolveVipIntroOffer, deadline: Date.now() + 28_000 };
         const joined = await runVipSignupNudges(sb, tools);
+        const followup = await runVipSignupFollowupNudges(sb, tools);
         const everyone = await runVipSignupSweep(sb, tools);
-        const followups = await runVipFollowups(sb, tools);
-        const failed = joined.failed + (everyone?.failed || 0) + (followups?.failed || 0);
+        const failed = joined.failed + (followup?.failed || 0) + (everyone?.failed || 0);
         if (failed || gate.summary.errors.length) {
             reportApiError(new Error(`vip signup nudge: ${failed} failed; ${gate.summary.errors.join('; ') || 'see the log'}`), req);
         }
-        return { joined, everyone, followups };
+        return { joined, followup, everyone };
     } catch (err) {
         console.error('[vip-signup-nudge]', err?.message || err);
         try { reportApiError(err, req); } catch (_e) { /* reporting must not stop the messages */ }

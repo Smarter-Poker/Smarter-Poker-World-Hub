@@ -72,7 +72,7 @@ test('the cron dispatches scheduled messages, then the VIP offer, and never call
         : name.includes('promoLimit') ? synthetic({ createPromoLimit: () => ({ push() {}, sendEmail() {}, summary: { errors: [] } }) })
         : name.includes('chipsWaitingEmail') ? synthetic({ runChipsWaitingEmail: async () => null })
         : name.includes('verifyForChips') ? synthetic({ runVerifyForChips: async () => ({ told: 0, failed: 0 }) })
-        : name.includes('vipSignupNudge') ? synthetic({ runVipSignupNudges: async () => nudge(), runVipSignupSweep: async () => null, runVipFollowups: async () => null })
+        : name.includes('vipSignupNudge') ? synthetic({ runVipSignupNudges: async () => nudge(), runVipSignupFollowupNudges: async () => offered, runVipSignupSweep: async () => null })
         : name.includes('vipIntroEligibility') ? synthetic({ resolveVipIntroOffer() {} })
         : name.endsWith('/notify') ? synthetic({ notify() {} }) : synthetic({ reportApiError() {} }));
     await module.evaluate();
@@ -91,7 +91,7 @@ test('the cron dispatches scheduled messages, then the VIP offer, and never call
     const failure = { data: null, error: { message: 'Scheduled Queue Unavailable' } };
     const rejected = () => Promise.reject(new Error('Transport Unavailable'));
     for (const [scheduledResult, status, body] of [
-        [okScheduled, 200, { ...sent, verifyForChips: { told: 0, failed: 0 }, chipsWaiting: { first: null, again: null }, vipNudges: { joined: offered, everyone: null, followups: null } }],
+        [okScheduled, 200, { ...sent, verifyForChips: { told: 0, failed: 0 }, chipsWaiting: { first: null, again: null }, vipNudges: { joined: offered, followup: offered, everyone: null } }],
         [failure, 500, { success: false, error: 'Scheduled Queue Unavailable' }],
         [new Error('Synchronous Transport Failure'), 500, { success: false, error: 'Internal server error' }],
         [rejected, 500, { success: false, error: 'Internal server error' }],

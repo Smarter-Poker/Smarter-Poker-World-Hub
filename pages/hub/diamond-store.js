@@ -1029,10 +1029,10 @@ export default function DiamondStorePage({
     try { window.sessionStorage.setItem('sp-vip-entry', vipEntryFromUrl); } catch (_) { /* private mode */ }
   }, [vipEntryFromUrl]);
   // Which of the nudge's message, email and phone alert brought this player (once a channel, on the receipt).
-  const nudgeVia = /^vip_nudge_(message|email|push)$/.exec(vipEntryFromUrl || '')?.[1] || null;
+  const nudgeVia = /^vip_nudge_(?:48h_)?(message|email|push)$/.exec(vipEntryFromUrl || '')?.[1] || null;
   useEffect(() => {
     if (!nudgeVia || !user?.id) return;
-    authedFetch('/api/notifications/notice-visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ via: nudgeVia }) })
+    authedFetch('/api/notifications/notice-visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ via: nudgeVia, reminder: /^vip_nudge_48h_/.test(vipEntryFromUrl || '') }) })
       .catch(() => { /* counting a visit never gets in the player's way */ });
   }, [nudgeVia, user?.id]);
   useEffect(() => {

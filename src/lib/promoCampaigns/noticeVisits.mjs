@@ -10,7 +10,7 @@ const CODE_IN_LINK = /\/go\/c\/([0-9a-f]{12})(?:[/?#]|$)/i;
 /** Where /go/c sends each notice that is not about one club's chips. */
 export const NOTICE_PAGES = Object.freeze({
     vip_signup_20m: (via) => `/hub/vip-membership/monthly?entry=vip_nudge_${via || 'message'}`,
-    vip_followup_5d: (via) => `/hub/vip-membership/monthly?entry=vip_nudge_${via || 'message'}`,
+    vip_signup_48h: (via) => `/hub/vip-membership/monthly?entry=vip_nudge_48h_${via || 'message'}`,
     chips_waiting: () => '/hub/verify-phone',
     chips_waiting_again: () => '/hub/verify-phone',
 });
@@ -35,9 +35,9 @@ export async function recordClickedLink(sb, url) {
 }
 
 /** This player opened the VIP page from the nudge. False when they had none. */
-export async function recordOwnNoticeVisit(sb, userId, via) {
+export async function recordOwnNoticeVisit(sb, userId, via, stage = 'vip_signup_20m') {
     const { data, error } = await sb.from('low_chip_notices').select('code')
-        .eq('user_id', userId).in('stage', ['vip_signup_20m', 'vip_followup_5d']).order('created_at', { ascending: false }).limit(1);
+        .eq('user_id', userId).eq('stage', stage).order('created_at', { ascending: false }).limit(1);
     if (error) throw new Error(`low_chip_notices: ${error.message}`);
     if (!data?.[0]?.code) return false;
     const visit = await sb.rpc('fn_low_chips_visit', { p_code: data[0].code, p_via: via === 'message' ? null : via });

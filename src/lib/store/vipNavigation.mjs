@@ -2,7 +2,22 @@ import { safeHubReturnPath } from './phoneWelcomeOfferTerms.mjs';
 import { readVipSignupEntry } from './vipMenuOffer.mjs';
 
 const VIP_PLAN_IDS = new Set(['vip-monthly', 'vip-yearly', 'vip-lifetime']);
-const VIP_NUDGE_ENTRIES = new Set(['vip_nudge_message', 'vip_nudge_email', 'vip_nudge_push']);
+const VIP_NUDGE_ENTRIES = new Set([
+  'vip_nudge_message',
+  'vip_nudge_email',
+  'vip_nudge_push',
+  'vip_nudge_48h_message',
+  'vip_nudge_48h_push',
+  'vip_nudge_48h_email',
+  'vip_checkout_recovery',
+]);
+export const VIP_NAVIGATION_ENTRIES = Object.freeze([
+  'wh_menu',
+  'ca_menu',
+  'wh_home',
+  'ca_lobby',
+  ...VIP_NUDGE_ENTRIES,
+]);
 
 export function readVipNavigationEntry(value) {
   const standard = readVipSignupEntry(value);

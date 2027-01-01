@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import {
     CHIPS_WAITING_AGAIN, CHIPS_WAITING_EVERY_SIGNUP, chipsStillOwed, chipsWaitingEmail, chipsWaitingKey, runChipsWaitingEmail,
 } from '../src/lib/promoCampaigns/chipsWaitingEmail.mjs';
-import { VIP_FOLLOWUP, runVipFollowups, vipFollowupKey, vipNudgeEmail } from '../src/lib/promoCampaigns/vipSignupNudge.mjs';
+import { runVipSignupFollowupNudges, runVipSignupNudges, vipFollowupKey } from '../src/lib/promoCampaigns/vipSignupNudge.mjs';
 import { classifyMessage, createPromoLimit, rangPhone } from '../src/lib/promoCampaigns/promoLimit.mjs';
 import { NOTICE_PAGES, TRACKED_STAGES, noticePage, recordClickedLink, recordOwnNoticeVisit } from '../src/lib/promoCampaigns/noticeVisits.mjs';
 import { attachedEmailConfirmed } from '../src/lib/auth/noEmailSignup.mjs';
@@ -147,44 +147,42 @@ test('the database decides who is paid, so the two tests must read the same fact
     assert.equal(chipsStillOwed({ ...early, offers: [{ offer_type: 'chips25', status: 'pending' }] }), true);
 });
 
-test('the reminders Dan has not read are off, and off means nothing is read or sent', async () => {
+test('the reminder Dan has not read is off, and off means nothing is read or sent', async () => {
     assert.equal(CHIPS_WAITING_AGAIN.live, false);
-    assert.equal(VIP_FOLLOWUP.live, false);
     const silent = { from: () => assert.fail('read while off'), rpc: () => assert.fail('sent while off') };
     assert.equal(await runChipsWaitingEmail(silent, { again: true, now: NOON }), null);
-    assert.equal(await runVipFollowups(silent, { now: NOON }), null);
 });
 
-test('switched on, each reminder goes once, after its wait, and not to a player who finished', async () => {
+test('switched on, the chips reminder goes once, after its wait, and not to a player who finished', async () => {
     const told = (n, days, stage) => ({ user_id: id(n), stage, created_at: at(days) });
     const w = world([player(5), player(6), player(7, { profile: { phone_verified: true } })], { low_chip_notices: [told(5, 5, 'chips_waiting'), told(6, 1, 'chips_waiting'), told(7, 5, 'chips_waiting')] });
     const first = await run(w, { again: true, live: true });
     assert.deepEqual(first.mails.map((m) => m.to[0]), ['player5@gmail.com']);
     assert.equal(first.mails[0].subject, 'Your 25 Free Chips Are Still Waiting');
     assert.equal((await run(w, { again: true, live: true })).mails.length, 0);
+});
 
-    const v = world([player(5), player(6), player(7)], {
-        low_chip_notices: [told(5, 6, 'vip_signup_20m'), told(6, 1, 'vip_signup_20m'), told(7, 6, 'vip_signup_20m')],
-        vip_subscriptions: [{ user_id: id(7), stripe_subscription_id: 'sub_1' }],
-    });
-    const mails = []; const bells = [];
-    const gate = createPromoLimit(v.sb, { now: () => new Date(NOON), sendEmail: async (mail) => { mails.push(mail); return { ok: true }; } });
-    const tools = { push: gate.push, sendEmail: gate.sendEmail, notify: async (_sb, bell) => { bells.push(bell); return { ok: true, push: { sent: false, accepted: 0 } }; }, resolveOffer: async () => ({ eligible: true }), now: NOON, plan: { ...VIP_FOLLOWUP, live: true } };
-    const out = await runVipFollowups(v.sb, tools);
-    assert.equal(out.emailed, 1);
-    assert.equal(out.phones, 0, 'a bell is not counted as a phone');
-    assert.deepEqual(mails.map((m) => m.to[0]), ['player5@gmail.com']);
-    assert.match(bells[0].url, /^\/go\/c\/abcdef012345\?via=push$/);
-    assert.equal((await runVipFollowups(v.sb, tools)).due, 0);
+test('the VIP nudge and its 48 hour reminder go through the code that counts the visit', async () => {
+    for (const [runNudge, hours, entry, now] of [[runVipSignupNudges, 0.5, 'vip_nudge', NOON], [runVipSignupFollowupNudges, 50, 'vip_nudge_48h', NOON]]) {
+        const joined = new Date(NOON - hours * 3_600_000).toISOString();
+        const w = world([player(5)], { club_members: [{ user_id: id(5), club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', role: 'player', is_active: true, status: 'active', joined_at: joined }], clubs: [{ id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', owner_id: id(99) }], messenger_blocked: [], social_messages: [] });
+        const mails = []; const bells = [];
+        const gate = createPromoLimit(w.sb, { now: () => new Date(now), sendEmail: async (mail) => { mails.push(mail); return { ok: true }; } });
+        const out = await runNudge(w.sb, { push: gate.push, sendEmail: gate.sendEmail, notify: async (_sb, bell) => { bells.push(bell); return { ok: true, push: { sent: false, accepted: 0 } }; }, resolveOffer: async () => ({ eligible: true }), now });
+        assert.equal(out.emailed, 1, entry);
+        assert.equal(out.phones, 0, 'a bell is not counted as a phone');
+        assert.equal(bells[0].url, '/go/c/abcdef012345?via=push');
+        assert.match(mails[0].html, /\/go\/c\/abcdef012345\?via=email/);
+        assert.match(mails[0].text, /\/go\/c\/abcdef012345\?via=email/);
+        assert.doesNotMatch(mails[0].html + mails[0].text, /entry=vip_nudge/, 'no second, uncounted link');
+    }
 });
 
 test('every new message is classified, has its own receipt, and its link is counted', async () => {
     assert.deepEqual(classifyMessage(chipsWaitingKey(id(1))), { kind: 'timed', stage: 'chips_waiting' });
     assert.deepEqual(classifyMessage(chipsWaitingKey(id(1), true)), { kind: 'timed', stage: 'chips_waiting_again' });
-    assert.deepEqual(classifyMessage(vipFollowupKey(id(1))), { kind: 'timed', stage: 'vip_followup_5d' });
-    for (const stage of TRACKED_STAGES) assert.match(NOTICE_PAGES[stage]('email'), /^\/hub\/(verify-phone|vip-membership\/monthly\?entry=vip_nudge_email)$/);
-    assert.match(vipNudgeEmail('a', { code: 'abcdef012345' }).html, /\/go\/c\/abcdef012345\?via=email/);
-    assert.match(vipNudgeEmail('a').html, /entry=vip_nudge_email/, 'a code that cannot be read costs the count, never the link');
+    assert.deepEqual(classifyMessage(vipFollowupKey(id(1))), { kind: 'promo', stage: 'vip_signup_48h' });
+    for (const stage of TRACKED_STAGES) assert.match(NOTICE_PAGES[stage]('email'), /^\/hub\/(verify-phone|vip-membership\/monthly\?entry=vip_nudge_(48h_)?email)$/);
 
     const { sb } = world([], { low_chip_notices: [{ user_id: id(1), stage: 'vip_signup_20m', code: 'abcdef012345', created_at: at(1) }] });
     assert.equal(await noticePage(sb, 'abcdef012345', 'email'), '/hub/vip-membership/monthly?entry=vip_nudge_email');
@@ -204,7 +202,6 @@ test('"sent" on a push receipt is never read as a phone that rang', () => {
 test('the minute job sends it, and the page that asks for a missing email goes on by itself', () => {
     const job = read('pages/api/messenger/dispatch-scheduled.js');
     assert.match(job, /await emailWhoseChipsWait\(/);
-    assert.match(job, /await runVipFollowups\(/);
     assert.equal(attachedEmailConfirmed({ email: 'a@b.co', email_confirmed_at: at(0) }), true);
     assert.equal(attachedEmailConfirmed({ email: 'a@b.co' }), false);
     assert.equal(attachedEmailConfirmed({ new_email: 'a@b.co' }), false);

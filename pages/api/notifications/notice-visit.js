@@ -1,5 +1,5 @@
 /**
- * POST /api/notifications/notice-visit  { via: 'message' | 'email' | 'push' }
+ * POST /api/notifications/notice-visit  { via: 'message' | 'email' | 'push', reminder?: true }
  *
  * A signed-in player opened the $1 VIP page from its nudge. It is remembered on
  * the nudge's own receipt (low_chip_notices.opened, fn_low_chips_visit), once a
@@ -29,7 +29,7 @@ export default async function handler(req, res) {
         if (!user) return res.status(401).json({ success: false, error: 'Sign In Required' });
         const via = req.body?.via;
         if (!['message', 'email', 'push'].includes(via)) return res.status(400).json({ success: false, error: 'Unknown Channel' });
-        return res.status(200).json({ success: true, recorded: await recordOwnNoticeVisit(sb, user.id, via) });
+        return res.status(200).json({ success: true, recorded: await recordOwnNoticeVisit(sb, user.id, via, req.body?.reminder === true ? 'vip_signup_48h' : 'vip_signup_20m') });
     } catch (err) {
         try { reportApiError(err, req); } catch (_e) { /* reporting never changes the answer */ }
         return res.status(500).json({ success: false, error: 'Not Recorded' });

@@ -4,7 +4,7 @@ import { TRACKED_STAGES } from '../../lib/promoCampaigns/noticeVisits.mjs';
 const NAMES = {
     first_play: 'Free Chips, Never Played', out: 'Out Of Chips', low: 'Low On Chips', promo: 'Free Chips Unplayed 7 Days',
     welcome_back: 'Welcome Back Reminder', announcement: 'Announcement', club_invite: 'KINGS CLUB Invite', finish_signup: 'Finish Signup',
-    vip_signup_20m: '$1 VIP Nudge', vip_followup_5d: '$1 VIP Reminder', chips_waiting: '25 Free Chips Waiting', chips_waiting_again: '25 Free Chips, Reminder', verify_for_chips: 'Facebook, Verify For Chips',
+    vip_signup_20m: '$1 VIP Nudge', vip_signup_48h: '$1 VIP Reminder', chips_waiting: '25 Free Chips Waiting', chips_waiting_again: '25 Free Chips, Reminder', verify_for_chips: 'Facebook, Verify For Chips',
     join_club: 'Join A Club', ad_offer_first_hand: 'Ad Offer, First Hand', ad_offer_waiting: 'Ad Offer, Chips Waiting', ad_offer_reload: 'Ad Offer, Reload',
 };
 const CHANNELS = { any: 'All Channels', email: 'Email', sms: 'Text', bell: 'Bell', push: 'Phone Alert' };
