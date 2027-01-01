@@ -685,3 +685,28 @@ test('long posted hours wrap inside the room card', async ({ page, context, base
     return { inside: hours.right <= card.getBoundingClientRect().right, lines: hours.height > 20 };
   })).toEqual({ inside: true, lines: true });
 });
+
+test('a tournament on a later day sits under Coming Up, never under tonight', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: VENUES[2].latitude, longitude: VENUES[2].longitude });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const zone = 'America/Los_Angeles';
+  const on = (days: number) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(Date.now() + days * 86_400_000);
+  const here = { ...TOURNAMENTS[2], venue_id: VENUES[2].id, latitude: VENUES[2].latitude, longitude: VENUES[2].longitude, timezone: zone, venue_timezone: zone, start_time: '11:59 PM' };
+  const list = [
+    { ...here, id: 9101, tournament_name: 'Fixture Tonight', event_date: on(0) },
+    { ...here, id: 9102, tournament_name: 'Fixture Another Day', event_date: on(2) },
+  ];
+  await page.route('**/api/poker/daily-tournaments?*', (route) => route.fulfill({ json: { success: true, meta: { degraded: false }, tournaments: list, data: list } }));
+  await page.goto('/hub/poker-near-me/lobby', { waitUntil: 'load' });
+  const later = page.locator('a.pnm-pick', { hasText: 'Fixture Another Day' });
+  await expect(async () => {
+    const find = page.locator('button.pnm-feature');
+    if (await find.isVisible()) await find.click({ timeout: 2000 });
+    await expect(later).toBeVisible({ timeout: 4000 });
+  }).toPass({ timeout: 40_000 });
+  const order = await page.locator('.pnm-nearby').evaluate((el) => [...el.querySelectorAll('h2, a.pnm-pick strong')].map((item) => item.textContent!.trim()));
+  const from = order.findIndex((text) => /^Playing (Tonight|Today)/.test(text));
+  expect(order.slice(from + 1, from + 4)).toEqual([expect.stringContaining('Fixture Tonight'), 'Coming Up', expect.stringContaining('Fixture Another Day')]);
+});

@@ -27,3 +27,4 @@ Each line: what a player saw, why, and the test that fails if it comes back.
 | A white pencil icon covered the Refresh button on live games | It floated over the page, where nothing reserves room for it | `e2e/pnm-smarterdesign-render.spec.ts` |
 | Long opening hours ran off the edge of a room's card | The line was written for "Daily 10am-4am" and never allowed to wrap | `e2e/pnm-smarterdesign-render.spec.ts` |
 | A room with about 1 table was also called "Empty" | The busy meter measured tables against the size of the room, so one table in a big room rounded to nothing | `__tests__/pnm-a-room-with-a-table-is-not-empty.law.test.mjs` |
+| A tournament starting tomorrow was listed under "Playing Tonight" | The heading was chosen from the first listing and covered every listing under it | `e2e/pnm-smarterdesign-render.spec.ts` |
