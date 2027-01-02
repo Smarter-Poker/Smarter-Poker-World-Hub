@@ -953,3 +953,63 @@ test('every control on the full screen map is its full size, on top, and can be 
     expect(await page.locator('.venue-map-legend').evaluate((key) => key.scrollWidth - key.clientWidth), 'no label in the key is cut off').toBeLessThanOrEqual(1);
   }
 });
+
+// Both are only for the people who run a claimed room, so nobody on this team sees them by
+// opening the page: three of 520 rooms were claimed when this was written (2027-01-02).
+test('the people who run a room see its week and confirm its details in one tap', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, true);
+  let confirmed: Record<string, unknown> | null = null;
+  await page.route('**/api/poker/venue-contributions**', (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') { confirmed = request.postDataJSON(); return route.fulfill({ json: { success: true } }); }
+    if (request.url().includes('report=week')) return route.fulfill({ json: { success: true, week: { from: '2027-01-04', to: '2027-01-10', views: [1240, 980], saves: [12, 7], checkins: [3, 0], reports: [2, 1], reviews: [1, 0] } } });
+    return route.fulfill({ json: { success: true, access: { venue_id: Number(FIXTURE_VENUE_ID), is_claimed: true, permissions: { can_edit_games: true, can_view_analytics: true }, claim: null } } });
+  });
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  await page.waitForTimeout(3000);
+  for (let down = 0; down < 30 && !(await page.getByTestId('confirm-room').count()); down += 1) { await page.evaluate(() => window.scrollBy(0, 600)); await page.waitForTimeout(250); }
+  const week = page.getByTestId('room-week');
+  await expect(week).toContainText('Your Room This Week');
+  await expect(week).toContainText('1,240');
+  await expect(week).toContainText('980 The Week Before');
+  const ask = page.getByTestId('confirm-room');
+  await expect(ask).toContainText('Are These Details Still Right?');
+  const yes = ask.getByRole('button', { name: 'Yes, All Right' });
+  expect((await yes.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await yes.click();
+  await expect(ask).toContainText('Your Room Was Checked Today');
+  expect(confirmed).toEqual({ kind: 'confirm', venue_id: Number(FIXTURE_VENUE_ID) });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test('the day after a trip the lobby asks how it went, once, and opens the session form for that room', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, true);
+  await page.addInitScript(() => { if (!sessionStorage.getItem('went')) { sessionStorage.setItem('went', '1'); localStorage.setItem('pnm_heading_to', JSON.stringify({ id: '1823', name: 'Test Room & Casino', at: Date.now() - 20 * 3600000 })); } });
+  await page.goto('/hub/poker-near-me/lobby', { waitUntil: 'load' });
+  const ask = page.getByTestId('session-ask');
+  await expect(ask).toContainText('How Did It Go At Test Room & Casino?', { timeout: 30_000 });
+  await expect(ask.getByRole('link', { name: 'Log My Session' })).toHaveAttribute('href', '/hub/bankroll-manager?view=log-session&category=cash&venue_id=1823&venue_name=Test%20Room%20%26%20Casino');
+  await ask.getByRole('button', { name: 'I Did Not Play' }).click();
+  await expect(ask).toBeHidden();
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(3000);
+  await expect(ask, 'answered once is answered').toHaveCount(0);
+});
+
+test('a room page asks once whether the player found what they needed, and a room has one alert button', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, true);
+  await page.route('**/api/poker/venues?id=' + FIXTURE_VENUE_ID, (route) => route.fulfill({ json: { success: true, data: { ...VENUES[0], hours: '24/7', last_verified_at: '2027-01-01T18:00:00Z' } } }));
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  await page.waitForTimeout(3000);
+  for (let down = 0; down < 30 && !(await page.getByTestId('found-it').count()); down += 1) { await page.evaluate(() => window.scrollBy(0, 600)); await page.waitForTimeout(250); }
+  const ask = page.getByTestId('found-it');
+  await ask.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(ask).toContainText('What Was Missing?');
+  await ask.getByRole('button', { name: 'The Stakes' }).click();
+  await expect(ask).toContainText('Thanks. That Helps Us Fix It.');
+  await expect(page.getByRole('button', { name: /^(Follow|Tell Me When A Game Is On|Game Alerts On)/ })).toHaveCount(1);
+  await expect(page.getByTestId('facts-checked')).toContainText('Hours, Phone And Stakes');
+});
