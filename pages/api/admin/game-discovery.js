@@ -206,7 +206,7 @@ async function handler(req, res) {
     return res.status(200).json({ success: true });
   } catch (error) {
     console.warn('[game-discovery]', error?.code || 'Unavailable');
-    const reason = sourceFailure(error);
+    const reason = /^The Nightly Job Is Still Running/.test(error?.message || '') ? error.message : sourceFailure(error);
     return fail(
       409,
       reason || 'Operation Unconfirmed. Refresh And Check Source, Ownership Or Current Status.'

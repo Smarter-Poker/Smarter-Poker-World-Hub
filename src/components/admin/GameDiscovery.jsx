@@ -185,7 +185,7 @@ export default function GameDiscovery() {
         {scorecard ? 'Refresh Scorecard' : 'Show Scorecard And Nightly Changes'}
       </button>
       {scorecard && <GameScorecard card={scorecard} busy={busy} night={night} onShow={(day) => run({ action: 'showNight', day })} onUndo={(day) => {
-        if (window.confirm('Put Back Every Listing The Nightly Job Changed On ' + day + '? Games It Added Go To Review.')) run({ action: 'undoNight', day });
+        if (window.confirm('Put Back Every Listing The Nightly Job Changed On ' + day + '? Games It Added Go To Review, And Dates It Marked No Game Are Open Again.')) run({ action: 'undoNight', day });
       }} />}
       <form
         onSubmit={(event) => {

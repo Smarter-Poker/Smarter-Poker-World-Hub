@@ -52,7 +52,7 @@ test('one night of changes is put back word by word, and nothing a person did si
       update public.pnm_game_imports set expires_at = '2027-04-01', last_seen_at = '2027-01-02' where id = '${id(3)}';
       update public.pnm_game_contacts set phone = '+13125550199' where listing_id = '${id(4)}';
       update public.pnm_game_imports set name = 'League At Bar 5, Monday 3:00 PM' where id = '${id(5)}';
-      insert into public.pnm_game_imports(id, name, city, state, status, reviewed_by, reviewed_at, last_seen_at, expires_at) values ('${id(7)}', 'League At Bar 7, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', null, now(), '2027-04-01');
+      insert into public.pnm_game_imports(id, name, city, state, status, reviewed_by, reviewed_at, last_seen_at, expires_at, first_seen_at) values ('${id(7)}', 'League At Bar 7, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', null, now(), '2027-04-01', now());
       insert into public.pnm_game_contacts(listing_id, phone) values ('${id(7)}', '+13125550142');`);
     assert.equal(asService(`select public.pnm_game_nightly_finish('2027-01-02')`), '6', 'the bar nobody changed leaves no row');
 
@@ -92,6 +92,9 @@ test('one night of changes is put back word by word, and nothing a person did si
       insert into public.pnm_game_imports(id, name, city, state, status, reviewed_by, first_seen_at) values ('${id(8)}', 'League At Bar 8, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', now())`);
     const night = (date) => JSON.parse(asService('select public.pnm_game_scorecard()')).nightly.find((row) => row.day === date);
     assert.equal(night('2027-01-04').cut_off, true, 'staff see a night that was cut off');
+    for (const call of [`undo('2027-01-04')`, `begin('2027-01-04')`, `begin('2027-01-05')`]) assert.throws(() => asService('select public.pnm_game_nightly_' + call), /Still Running/, 'a run that may be alive is left alone');
+    const died = (day) => asService(`update public.pnm_game_nightly set begun_at = begun_at - interval '7 minutes' where day = '${day}' and after is null; update public.pnm_game_imports set first_seen_at = first_seen_at - interval '7 minutes' where first_seen_at > now() - interval '7 minutes'`);
+    died('2027-01-04');
     assert.deepEqual(JSON.parse(asService(`select public.pnm_game_nightly_undo('2027-01-04')`)), { kept: 0, hidden: 1, put_back: 1 });
     assert.deepEqual([one('name', 6), one('status', 8)], ['League At Bar 6, Monday 7:00 PM', 'review']);
 
@@ -102,6 +105,23 @@ test('one night of changes is put back word by word, and nothing a person did si
       select public.pnm_game_nightly_begin('2027-01-06'); update public.pnm_game_imports set expires_at = '2027-07-06' where id = '${id(3)}'; select public.pnm_game_nightly_finish('2027-01-06')`);
     asService(`select public.pnm_game_nightly_undo('2027-01-05')`);
     assert.deepEqual([one('name', 6), one('phone', 6), one('status', 9), one('expires_at::date', 3)], ['League At Bar 6, Monday 7:00 PM', '+13125550177', 'published', '2027-07-06']);
+
+    // Cut off, then run again the same day: what the first run added is still its own. A person's yes since is not.
+    const add = (n, status = 'review') => `insert into public.pnm_game_imports(id, name, city, state, status, reviewed_by, first_seen_at) values ('${id(n)}', 'League At Bar ${n}, Monday 7:00 PM', 'Town', 'TX', '${status}', ${status === 'review' ? 'null' : `'${id(80)}'`}, now());`;
+    const yes = (n) => `update public.pnm_game_imports set status = 'published', reviewed_by = '${id(81)}', reviewed_at = now() where id = '${id(n)}';`;
+    asService(`update public.pnm_game_imports set first_seen_at = '2026-12-01', status = 'review', reviewed_at = null, reviewed_by = null where id = '${id(8)}'; select public.pnm_game_nightly_begin('2027-01-08'); ${add(10, 'published')} ${add(11)}
+      update public.pnm_game_imports set name = 'League At Bar 2, Monday 1:00 PM' where id = '${id(2)}'; update public.pnm_game_contacts set other_phone = '+13125550100' where listing_id = '${id(3)}'`);
+    died('2027-01-08');
+    asService(`${yes(8)} ${yes(11)} select public.pnm_game_nightly_begin('2027-01-08')`);
+    assert.equal(asService(`select public.pnm_game_nightly_finish('2027-01-08')`), '3');
+    assert.throws(() => asService(`select public.pnm_game_nightly_finish('2027-01-08')`), /never begun/, 'a night ends once');
+    // Between two finished runs staff correct one address. The second run moves another bar and calls a date off.
+    asService(`update public.pnm_game_contacts set address = '2 Right St, Town, TX 75001' where listing_id = '${id(2)}'; select public.pnm_game_nightly_begin('2027-01-08');
+      update public.pnm_game_imports set name = 'League At Bar 1, Monday 1:00 PM' where id = '${id(1)}'; insert into public.pnm_game_closures values ('${id(1)}', '2027-01-11', now()), ('${id(2)}', '2027-01-11', '2027-01-01'); select public.pnm_game_nightly_finish('2027-01-08')`);
+    assert.deepEqual(JSON.parse(asService(`select public.pnm_game_nightly_undo('2027-01-08')`)), { kept: 0, hidden: 1, put_back: 3 });
+    assert.deepEqual([one('name', 1), one('name', 2), one('address', 2), one('status', 8), one('status', 10), one('status', 11), one('coalesce(other_phone, 0::text)', 3)],
+      ['League At Bar 1, Monday 7:00 PM', 'League At Bar 2, Monday 7:00 PM', '2 Right St, Town, TX 75001', 'published', 'review', 'published', '0']);
+    assert.equal(sql(`select string_agg(right(listing_id::text, 1), '') from public.pnm_game_closures`), '2', 'only the dates that run called off are open again');
 
     assert.throws(() => asService(`select public.pnm_game_nightly_finish('2027-01-07')`), /never begun/);
     asService(`select public.pnm_game_nightly_begin('2027-01-20')`);
