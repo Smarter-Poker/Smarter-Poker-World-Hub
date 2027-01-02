@@ -46,6 +46,13 @@ async function handler(req, res) {
       if (req.query.view === 'coverage') {
         return res.status(200).json({ success: true, coverage: await discoveryCoverage(db) });
       }
+      if (req.query.view === 'scorecard') {
+        return res.status(200).json({ success: true, scorecard: await read(db.rpc('pnm_game_scorecard')) });
+      }
+      if (req.query.view === 'night') {
+        if (!/^\d{4}-\d\d-\d\d$/.test(req.query.day || '')) return fail(400, 'Choose A Night');
+        return res.status(200).json({ success: true, changes: await read(db.rpc('pnm_game_nightly_changes', { p_day: req.query.day })) });
+      }
       const [sources, listings, requests, metrics, expired, suggestions] = await Promise.all([
         read(
           db
@@ -106,6 +113,12 @@ async function handler(req, res) {
         ...(await searchStatus(db)),
         history: await searchHistory(db).catch(() => null),
       });
+    }
+    if (action === 'undoNight') {
+      const day = String(req.body.day || '');
+      if (!/^\d{4}-\d\d-\d\d$/.test(day)) return fail(400, 'Choose A Night');
+      const done = await read(db.rpc('pnm_game_nightly_undo', { p_day: day }));
+      return res.status(200).json({ success: true, undone: done, scorecard: await read(db.rpc('pnm_game_scorecard')) });
     }
     if (action === 'searchMetro') {
       const search = await searchMetro(db, actor, req.body);
@@ -193,7 +206,7 @@ async function handler(req, res) {
     return res.status(200).json({ success: true });
   } catch (error) {
     console.warn('[game-discovery]', error?.code || 'Unavailable');
-    const reason = sourceFailure(error);
+    const reason = /^The Nightly Job Is Still Running/.test(error?.message || '') ? error.message : sourceFailure(error);
     return fail(
       409,
       reason || 'Operation Unconfirmed. Refresh And Check Source, Ownership Or Current Status.'

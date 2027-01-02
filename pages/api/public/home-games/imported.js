@@ -2,14 +2,21 @@ import { getServiceSupabase } from '../../../../src/lib/apiSupabase';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import {
+  countGap,
   countTap,
+  goToGame,
   isId,
+  mySettings,
+  myTownAlert,
   nightCalendar,
   publicFilters,
   publicImports,
   requestInput,
   savedGames,
   saveGames,
+  saveSettings,
+  townAlert,
+  visitGame,
   voteOnGame,
 } from '../../../../src/lib/home-games/importServer.mjs';
 
@@ -28,9 +35,10 @@ export default async function handler(req, res) {
     if (req.method === 'GET' && req.query.saved !== '1') {
       const filters = publicFilters(req.query);
       if (!filters) return fail(400, 'Check Search Filters');
-      return res
-        .status(200)
-        .json({ success: true, ...(await publicImports(getServiceSupabase(), filters)) });
+      const db = getServiceSupabase();
+      const found = await publicImports(db, filters);
+      await countGap(db, filters, found.total).catch(() => null);
+      return res.status(200).json({ success: true, ...found });
     }
     if (!['GET', 'POST'].includes(req.method)) return fail(405, 'Method Not Allowed');
     const { action } = req.body || {};
@@ -44,9 +52,14 @@ export default async function handler(req, res) {
     if (auth?.unavailable) return fail(503, 'Try Again Later');
     if (!auth?.user?.id) return fail(401, 'Sign In');
     const user = auth.user.id;
-    if (req.method === 'GET') return res.status(200).json({ success: true, ...(await savedGames(db, user)) });
-    if (['vote', 'save', 'unsave'].includes(action)) {
-      const done = action === 'vote' ? await voteOnGame(db, { id: req.body.id, vote: req.body.vote, user })
+    if (req.method === 'GET') return res.status(200).json({ success: true, ...(await savedGames(db, user)), alert: await myTownAlert(db, user).catch(() => null), ...(await mySettings(db, user).catch(() => null)) });
+    if (['vote', 'save', 'unsave', 'visit', 'alert', 'unalert', 'going', 'notgoing', 'settings'].includes(action)) {
+      const { id, vote, tables, prize, again, city, state, weekly, new_games: newGames, remind, ask_after } = req.body;
+      const done = action === 'vote' ? await voteOnGame(db, { id, vote, user })
+        : action === 'visit' ? await visitGame(db, { id, tables, prize, again, user })
+        : action.endsWith('alert') ? await townAlert(db, { on: action === 'alert', city, state, weekly, newGames, user })
+        : action.endsWith('going') ? await goToGame(db, { id, on: action === 'going', user })
+        : action === 'settings' ? await saveSettings(db, { remind, ask_after, user })
         : await saveGames(db, { ids: req.body.ids, on: action === 'save', user });
       if (done.missing) return fail(404, 'Listing Unavailable');
       return done.error ? fail(400, done.error) : res.status(200).json({ success: true, ...done });

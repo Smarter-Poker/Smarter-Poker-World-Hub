@@ -9764,6 +9764,29 @@
         "user_id"
       ]
     },
+    "pnm_game_area_alerts": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "created_at",
+        "lat",
+        "lng",
+        "new_games",
+        "state",
+        "told_through",
+        "user_id",
+        "weekly",
+        "weekly_on"
+      ]
+    },
+    "pnm_game_closures": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "listing_id",
+        "off_on",
+        "seen_at"
+      ]
+    },
     "pnm_game_contacts": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -9781,6 +9804,24 @@
         "phone",
         "phone_checked_on",
         "proof_url"
+      ]
+    },
+    "pnm_game_gaps": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "day",
+        "searches",
+        "state"
+      ]
+    },
+    "pnm_game_going": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "listing_id",
+        "on_date",
+        "user_id"
       ]
     },
     "pnm_game_history": {
@@ -9808,6 +9849,7 @@
         "id",
         "last_seen_at",
         "name",
+        "published_at",
         "reviewed_at",
         "reviewed_by",
         "source_id",
@@ -9815,6 +9857,26 @@
         "starts_at",
         "state",
         "status"
+      ]
+    },
+    "pnm_game_nightly": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "after",
+        "before",
+        "begun_at",
+        "cut_off",
+        "day",
+        "listing_id",
+        "undone_at"
+      ]
+    },
+    "pnm_game_player_settings": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "ask_after",
+        "remind",
+        "user_id"
       ]
     },
     "pnm_game_requests": {
@@ -9835,6 +9897,7 @@
     "pnm_game_saves": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "asked_on",
         "listing_id",
         "reminded_on",
         "saved_at",
@@ -9874,6 +9937,14 @@
         "url"
       ]
     },
+    "pnm_game_start_hints": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "first_seen",
+        "listing_id",
+        "start"
+      ]
+    },
     "pnm_game_taps": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -9893,6 +9964,22 @@
         "state"
       ]
     },
+    "pnm_game_visits": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "again",
+        "created_at",
+        "id",
+        "listing_id",
+        "photo_reviewed_by",
+        "photo_status",
+        "photo_url",
+        "prize",
+        "table_count",
+        "user_id",
+        "went_on"
+      ]
+    },
     "pnm_game_votes": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -9900,6 +9987,16 @@
         "user_id",
         "vote",
         "voted_at"
+      ]
+    },
+    "pnm_league_reads": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "failing_since",
+        "nights",
+        "organizer",
+        "read_at",
+        "tried_at"
       ]
     },
     "pnm_player_plan_operations": {

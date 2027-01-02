@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { removePlayerPhotos } from '../../src/lib/poker-near-me/venuePhotos.mjs';
+import { decidePhoto, removePlayerPhotos } from '../../src/lib/poker-near-me/venuePhotos.mjs';
 import { declineFriendship } from '../../src/lib/friends/declineFriendship.mjs';
 import { AUTH_ORIGIN, mintVipMenuQaSession } from './vip-menu-qa-identity.mjs';
 import { mintHomeGamesQaSession } from './home-games-qa-identity.mjs';
@@ -245,6 +245,47 @@ export function playerActions({ first, second, fetchImpl = fetch }) {
   ];
 }
 
+/**
+ * I WENT, AND A PHOTO OF THE NIGHT. I Went also says the game is running, which keeps a real
+ * listing up for longer, so this needs the service client: it takes the answer away and puts
+ * the listing's own end date back. The night asked about is one no player has answered on.
+ */
+export function wentCheck({ admin, first, fetchImpl = fetch }) {
+  const auth = { Authorization: `Bearer ${first.token}` };
+  const api = `${SITE}/api/public/home-games/imported`, photos = `${SITE}/api/poker/venue-photos`;
+  const read = async (url, init) => { const answer = await fetchImpl(url, init); return [answer.status, await answer.json().catch(() => ({}))]; };
+  return [['Say I Went, Add A Photo, And Have It Turned Down', async () => {
+    const [, { listings = [] }] = await read(`${api}?bars=1&limit=50`);
+    const night = listings.find((row) => row.contact?.kind !== 'home_group' && row.starts && !row.votes && !row.went);
+    assert.ok(night, 'no public poker night without an answer is listed');
+    const ends = async () => ok(await admin.from('pnm_game_imports').select('expires_at').eq('id', night.id).maybeSingle(), 'the listing').expires_at;
+    const visits = async () => ok(await admin.from('pnm_game_visits').select('id, went_on, table_count, prize, again, photo_url, photo_status').eq('listing_id', night.id).eq('user_id', first.id), 'visits');
+    const before = await ends();
+    try {
+      const [status, went] = await read(api, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'visit', id: night.id, tables: 3, prize: 'points', again: true }) });
+      assert.equal(status, 200, `I Went answered HTTP ${status} ${went.error || ''}`);
+      const [kept] = await visits();
+      assert.deepEqual([kept?.went_on, kept?.table_count, kept?.prize, kept?.again], [went.went_on, 3, 'points', true], 'the answer was not kept');
+      const form = new FormData();
+      form.append('listing_id', night.id); form.append('photo', new Blob([DOT], { type: 'image/png' }), 'night.png');
+      const [sent, photo] = await read(photos, { method: 'POST', headers: auth, body: form });
+      assert.equal(sent, 201, `the photo answered HTTP ${sent} ${photo.error || ''}`);
+      const [waiting] = await visits();
+      assert.equal(waiting.photo_status, 'review', 'the photo is not waiting for a yes');
+      const shown = async () => { const [code, seen] = await read(`${photos}?listing_id=${night.id}&check=${photo.id}-${Date.now()}`); assert.equal(code, 200, 'the photos could not be read'); return seen.photos.some((one) => one.id === photo.id); };
+      assert.equal(await shown(), false, 'a photo nobody approved is shown');
+      const decided = await decidePhoto(admin, { id: photo.id, decision: 'rejected', url: waiting.photo_url, game: true }, first.id);
+      assert.equal(decided.id, photo.id, `the photo could not be turned down: ${decided.error || ''}`);
+      assert.equal((await visits())[0].photo_status, 'hidden', 'a photo turned down is not hidden');
+    } finally {
+      for (const table of ['pnm_game_visits', 'pnm_game_votes']) ok(await admin.from(table).delete().eq('listing_id', night.id).eq('user_id', first.id), table);
+      const after = await ends();
+      if (after !== before) ok(await admin.from('pnm_game_imports').update({ expires_at: before }).eq('id', night.id).eq('expires_at', after), 'the end date');
+    }
+    assert.deepEqual([(await visits()).length, await ends()], [0, before], 'the check left something behind');
+  }]];
+}
+
 /** Every step runs even when an earlier one fails, so one report names them all. */
 export async function runSteps(steps) {
   const specs = [];
@@ -280,7 +321,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   await removePlayerPhotos(admin, first.id);
   await clearPhotoCount(admin, first.id);
   let report;
-  try { report = await runSteps([...playerActions({ first, second }), ...invoiceChecks({ admin, outsider: first })]); } finally {
+  try { report = await runSteps([...playerActions({ first, second }), ...wentCheck({ admin, first }), ...invoiceChecks({ admin, outsider: first })]); } finally {
     await clearBetween(admin, first.id, second.id);
     await clearNights(admin, first.id);
     await removePlayerPhotos(admin, first.id);

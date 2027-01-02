@@ -4,7 +4,9 @@ import { compressImage } from '../../lib/socialHelpers';
 import styles from './VenuePhotos.module.css';
 
 /** What a room looks like, from players. A new photo is checked by staff before anybody sees it. */
-export default function VenuePhotos({ venueId, venueName }) {
+export default function VenuePhotos({ venueId, listingId, venueName }) {
+  const field = listingId ? 'listing_id' : 'venue_id';
+  const place = listingId || venueId;
   const [photos, setPhotos] = useState([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
@@ -15,10 +17,10 @@ export default function VenuePhotos({ venueId, venueName }) {
   useEffect(() => {
     let live = true;
     setPhotos([]); setNote(null);
-    fetch(`/api/poker/venue-photos?venue_id=${encodeURIComponent(venueId)}`)
+    fetch(`/api/poker/venue-photos?${field}=${encodeURIComponent(place)}`)
       .then((r) => r.json()).then((j) => { if (live && Array.isArray(j?.photos)) setPhotos(j.photos); }).catch(() => {});
     return () => { live = false; };
-  }, [venueId]);
+  }, [field, place]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -38,7 +40,7 @@ export default function VenuePhotos({ venueId, venueName }) {
     try {
       const photo = await compressImage(picked, 1600, 0.85);
       const body = new FormData();
-      body.append('venue_id', String(venueId)); body.append('photo', photo);
+      body.append(field, String(place)); body.append('photo', photo);
       const answer = await fetch('/api/poker/venue-photos', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
       const json = await answer.json().catch(() => null);
       if (!answer.ok || !json?.success) throw new Error(json?.error || 'Your Photo Was Not Saved. Try Again.');
@@ -49,9 +51,9 @@ export default function VenuePhotos({ venueId, venueName }) {
   }
 
   return (
-    <section className={styles.photos} id="photos-section" aria-label="Room Photos">
+    <section className={styles.photos} id="photos-section" aria-label={listingId ? 'Poker Night Photos' : 'Room Photos'}>
       <div className={styles.head}>
-        <h2>Room Photos</h2>
+        <h2>{listingId ? 'Poker Night Photos' : 'Room Photos'}</h2>
         <button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Saving…' : 'Add A Photo'}</button>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={add} aria-label="Choose A Room Photo" />
       </div>

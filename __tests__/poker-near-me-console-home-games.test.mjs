@@ -1534,7 +1534,7 @@ test('the public directory opens on the games a player can reach, nearest first,
     assert.ok(view.root.findAllByType('a').some((a) => a.props.href === 'mailto:info@league.example'));
     assert.match(view.text(), /Email The League info@league\.example/);
     assert.ok(view.root.findAllByType('span').some((span) => span.props['data-preserve-case'] === 'true' && span.props.children === 'info@league.example'), 'an address keeps its own letters');
-    await view.do(() => view.root.findByProps({ type: 'checkbox' }).props.onChange({ target: { checked: true } }));
+    await view.do(() => view.root.findAllByProps({ type: 'checkbox' })[0].props.onChange({ target: { checked: true } }));
     await view.do(() => view.root.findAllByType('form')[0].props.onSubmit({ preventDefault() {} }));
     assert.match(env.requests.at(-1).url, /&all=1&/);
   } finally { await view.close(); }
@@ -1744,5 +1744,21 @@ test('a bar shows its next night first, whose phone rings, directions, and one-t
     assert.deepEqual(sent(), [{ action: 'vote', id, vote: 'running' }, { action: 'save', ids: [id, 'n2'] }, { action: 'tap', id, kind: 'call' }]);
     assert.match(view.text(), /We Will Remind You The Morning It Meets/);
     assert.equal(ui.setupHref(night), '/hub/commander/home-games/create?from=listing&name=FPN+At+Demma&city=Austin&state=TX&days=friday.monday&time=19.00');
+  } finally { await view.close(); }
+});
+
+test('a player says they are going, went, and which alerts they want, with every answer a tap', async () => {
+  const bar = { ...importedRow, title: 'League At Bar', when: 'Tonight 7:00 PM', starts: '2027-01-04T19:00:00-06:00', going: 2, off: '', nights: [{ id: importedRow.id, when: 'Tonight 7:00 PM', name: 'Monday 7:00 PM' }],
+    went: { players: 2, tables: 3, prize: 'gift', again: 2, asked: 2 }, contact: { organizer: 'League', kind: 'bar', phone: '+17085550142', url: 'https://x.example/' } };
+  const { env, ui } = importedFixture(() => ({ ...externalAnswer([bar]), settings: { remind: true, ask_after: true }, going: [], alert: null }));
+  const find = (view, name) => view.root.findAllByType('button').find(button => words(button) === name);
+  const sent = action => env.requests.filter(request => request.body?.action === action).map(request => request.body);
+  let view = await mountImported(ui.ImportedListing, { id: importedRow.id, userId: 'ana' }, env);
+  try {
+    for (const line of [/2 Players Are Going/, /2 Players Say They Went · About 3 Tables · Prize: Gift Cards · 2 Of 2 Would Go Again/]) assert.match(view.text(), line);
+    await view.do(() => find(view, 'I Am Going').props.onClick());
+    assert.equal(sent('going')[0].id, importedRow.id);
+    await view.do(() => view.root.findAllByType('form')[0].props.onSubmit({ preventDefault() {} }));
+    assert.deepEqual(Object.keys(sent('visit')[0]).sort(), ['action', 'again', 'id', 'prize', 'tables']);
   } finally { await view.close(); }
 });

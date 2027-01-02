@@ -22,9 +22,9 @@ export default function VenuePhotoReview() {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => ask().then((j) => { setPhotos(Array.isArray(j.photos) ? j.photos : []); setProblem(null); }, setProblem), []);
   useEffect(() => { load(); }, [load]);
-  async function decide(id, decision) {
+  async function decide({ id, url, listingId }, decision) {
     setBusy(true); setProblem(null);
-    try { await ask({ id, decision }); setPhotos((list) => list.filter((p) => p.id !== id)); } catch (error) { setProblem(error); } finally { setBusy(false); }
+    try { await ask({ id, decision, ...(listingId && { game: true, url }) }); setPhotos((list) => list.filter((p) => p.id !== id)); } catch (error) { setProblem(error); } finally { setBusy(false); }
   }
   return (
     <section id="photos" className={styles.panel}>
@@ -35,9 +35,9 @@ export default function VenuePhotoReview() {
         {photos?.map((p) => (
           <article key={p.id}>
             <a href={p.url} target="_blank" rel="noopener noreferrer"><img src={p.url} alt={`Waiting Photo Of ${p.room}`} loading="lazy" /></a>
-            <p><Link href={`/hub/venues/${p.venueId}`}>{p.room}</Link>{p.by && ` · @${p.by}`}</p>
-            <div><button type="button" className={styles.yes} disabled={busy} onClick={() => decide(p.id, 'approved')}>Show It</button>
-              <button type="button" disabled={busy} onClick={() => decide(p.id, 'rejected')}>Turn It Down</button></div>
+            <p><Link href={p.listingId ? `/hub/home-games/imported/${p.listingId}` : `/hub/venues/${p.venueId}`}>{p.room}</Link>{p.by && ` · @${p.by}`}</p>
+            <div><button type="button" className={styles.yes} disabled={busy} onClick={() => decide(p, 'approved')}>Show It</button>
+              <button type="button" disabled={busy} onClick={() => decide(p, 'rejected')}>Turn It Down</button></div>
           </article>
         ))}
       </div>

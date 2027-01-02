@@ -42,6 +42,7 @@ async function handler(req, res) {
   }
 
   const started = Date.now();
+  let publicGames;
   try {
     const result = await syncVenueIntegrityState(getSupabase());
     if (result.source_rows !== result.synced_rows) {
@@ -62,7 +63,7 @@ async function handler(req, res) {
     // The public game round waits on other websites, and so does the contact schedule below,
     // which may take two minutes of this job's five. They wait side by side: one after the
     // other ran to the cutoff, and a job cut off there loses the claim check and its report.
-    const publicGames = refreshPublicGames(getSupabase(), { until: started + PUBLIC_GAMES_MS });
+    publicGames = refreshPublicGames(getSupabase(), { until: started + PUBLIC_GAMES_MS });
     // A website that refuses collection is an ordinary outcome, not a job
     // failure. Only an unreadable schedule makes this run unhealthy.
     let contacts;
@@ -98,6 +99,8 @@ async function handler(req, res) {
     });
   } catch (error) {
     console.warn('[pnm-integrity-refresh] failed:', error?.message || error);
+    // Answering now would stop the public games half way, with no record of what they changed.
+    await publicGames?.catch(() => null);
     return res.status(500).json({ ok: false, error: 'Venue integrity refresh failed' });
   }
 }

@@ -365,6 +365,28 @@ export async function findPublicGameTrouble(admin, now = Date.now()) {
   if (lost > listed / 4) return `${lost} public poker nights left the directory in 14 days and ${listed} are left`;
   if (ending > listed / 3) return `${ending} of ${listed} public poker nights end within 7 days unless they are confirmed`;
   if (!confirmed) return 'no public poker night was confirmed in 4 days: the daily schedule check is not working';
+  // One league of twenty that stops answering moves none of the totals above, and its games end a month later.
+  const { data: silent, error } = await admin.from('pnm_league_reads').select('organizer,failing_since').lt('failing_since', at(-3)).order('failing_since').limit(50);
+  if (error) throw new Error(`the league readings could not be read: ${error.message}`);
+  if (silent.length) return `the schedule page of ${silent.map((row) => `${row.organizer} (since ${row.failing_since.slice(0, 10)})`).join(', ')} has not been readable for 3 days`;
+  return null;
+}
+
+/** Opens what a player opens: the public list, one bar's page and its calendar file. Read only, signed out. */
+export async function findPublicPageTrouble(read = fetch, site = 'https://smarter.poker') {
+  const open = async (path) => {
+    const answer = await read(site + path, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'SmarterPoker-LiveCheck/1.0' } });
+    return { ok: answer.ok, status: answer.status, text: await answer.text() };
+  };
+  const list = await open('/api/public/home-games/imported?bars=1&limit=20');
+  if (!list.ok) return `the public poker nights answer ${list.status} to a signed out player`;
+  const bar = JSON.parse(list.text).listings.find((row) => row.starts && row.contact?.kind !== 'home_group');
+  if (!bar) return 'no public poker night near the top of the list has a next date';
+  const file = await open('/api/public/home-games/imported?calendar=' + bar.id);
+  if (!file.ok || !/^BEGIN:VCALENDAR\r\n[\s\S]*\r\nDTSTART;TZID=[\s\S]*END:VCALENDAR\r\n$/.test(file.text)) return `the calendar file of ${bar.title} is broken (${file.status})`;
+  const page = await open('/hub/home-games/imported/' + bar.id);
+  const word = /[A-Za-z0-9]+/.exec(bar.title)[0];
+  if (!page.ok || !new RegExp('<title[^>]*>[^<]*' + word).test(page.text)) return `a shared link to ${bar.title} does not show its name (${page.status})`;
   return null;
 }
 
@@ -406,7 +428,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     } else if (command === 'host-loop-canary') {
       const check = async () => {
         const shown = await findPublicTestClubs(admin);
-        const trouble = await findPublicGameTrouble(admin);
+        const trouble = await findPublicGameTrouble(admin) || await findPublicPageTrouble();
         if (trouble) return { ok: false, failure: trouble };
         return shown.length ? { ok: false, failure: `a test club is public: ${shown.join(', ')}` } : runHostLoopCanary(admin);
       };
