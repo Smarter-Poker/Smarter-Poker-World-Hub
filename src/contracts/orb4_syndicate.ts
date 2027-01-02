@@ -572,18 +572,28 @@ export function validateManageAgent(body: unknown) {
 export const UnionApplicationApplySchema = z.object({
     action: z.literal('apply'),
     clubId: UUID,
+    // The union the owner is looking at. Left out of this schema, it was dropped, and
+    // every application went to Midway.
+    unionId: UUID.optional(),
     message: z.string().max(500).optional(),
 });
 
 export const UnionApplicationStatusSchema = z.object({
     action: z.literal('status'),
     clubId: UUID,
+    unionId: UUID.optional(),
+});
+export const UnionWithdrawSchema = z.object({
+    action: z.literal('withdraw'),
+    clubId: UUID,
+    unionId: UUID,
+    what: z.enum(['application', 'leave']),
 });
 
 export const UnionApplicationListSchema = z.object({
     action: z.literal('list'),
     unionId: UUID.optional(),
-    statusFilter: z.enum(['pending', 'approved', 'rejected', 'all']).optional(),
+    statusFilter: z.enum(['pending', 'approved', 'rejected', 'withdrawn', 'all']).optional(),
 });
 
 export const UnionApplicationReviewSchema = z.object({
@@ -613,6 +623,7 @@ export function validateUnionApplication(body: unknown) {
     switch (action) {
         case 'apply': return validatePayload(UnionApplicationApplySchema, body);
         case 'status': return validatePayload(UnionApplicationStatusSchema, body);
+        case 'withdraw': return validatePayload(UnionWithdrawSchema, body);
         case 'list': return validatePayload(UnionApplicationListSchema, body);
         case 'approve': case 'reject':
             return validatePayload(UnionApplicationReviewSchema, body);
