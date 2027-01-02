@@ -501,27 +501,14 @@ export default function GtoNewsPage() {
         </TrainingPageHead>
 
         <div className={s.page}>
-          {/* Sample-content notice — only when the live feed came back empty.
-              The list below is fixed example material, so say so plainly
-              instead of letting it read as current news. */}
-          {usingSample && (
-            <p role="note" className={s.note}>
-              <strong className={s.ice}>Sample Content: </strong>
-              {feedError
-                ? 'Live Strategy Articles Could Not Be Loaded Right Now.'
-                : 'No Live Strategy Articles Are Available Right Now.'}{' '}
-              The Tips Below Are Fixed Examples For Reference - Not Current News.
-            </p>
-          )}
-
           {/* Daily Tip Banner */}
-          {dailyTip && (
+          {(dailyTip || showLoading) && (
             <section className={`sd-panel ${s.panel}`} aria-labelledby="gto-news-tip-title">
               <p id="gto-news-tip-title" className={s.eyebrow} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <LightbulbIcon size={14} />
                 {usingSample ? 'Sample Tip' : 'Tip Of The Day'}
               </p>
-              <p className={s.subTitle}>{dailyTip.title}</p>
+              <p className={s.subTitle}>{dailyTip ? dailyTip.title : 'Loading Strategy Articles...'}</p>
             </section>
           )}
 
@@ -569,6 +556,19 @@ export default function GtoNewsPage() {
               <div className={s.fill} style={{ width: `${readPct}%`, transition: 'width 0.3s' }} />
             </div>
           </section>
+
+          {/* Sample-content notice — only when the live feed came back empty.
+              The list below is fixed example material, so say so plainly
+              instead of letting it read as current news. */}
+          {usingSample && (
+            <p role="note" className={s.note}>
+              <strong className={s.ice}>Sample Content: </strong>
+              {feedError
+                ? 'Live Strategy Articles Could Not Be Loaded Right Now.'
+                : 'No Live Strategy Articles Are Available Right Now.'}{' '}
+              The Tips Below Are Fixed Examples For Reference - Not Current News.
+            </p>
+          )}
 
           {/* Articles */}
           {showLoading && (
