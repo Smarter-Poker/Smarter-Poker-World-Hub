@@ -114,7 +114,6 @@ export default function LeagueStandingsClient({
   initialCircuitCode = '',
   initialQualifyingSpots = 9,
   initialStandings = [],
-  initialListingOrigin = '',
   initialOnlineWarmupClubUrl = '',
 }) {
   const router = useRouter();
@@ -140,15 +139,7 @@ export default function LeagueStandingsClient({
   const [copiedSocialPost, setCopiedSocialPost] = useState(false);
   const [copiedRankRowKey, setCopiedRankRowKey] = useState('');
   const [selectedPlayerName, setSelectedPlayerName] = useState('');
-  const [listingOrigin, setListingOrigin] = useState(initialListingOrigin || '');
   const [onlineWarmupClubUrl, setOnlineWarmupClubUrl] = useState(initialOnlineWarmupClubUrl || '');
-  const [claimModalOpen, setClaimModalOpen] = useState(false);
-  const [claimHostName, setClaimHostName] = useState('');
-  const [claimEmail, setClaimEmail] = useState('');
-  const [claimPhone, setClaimPhone] = useState('');
-  const [claimBusy, setClaimBusy] = useState(false);
-  const [claimErr, setClaimErr] = useState('');
-  const [claimResult, setClaimResult] = useState(null);
 
   const rawQueryCode =
     typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
@@ -204,11 +195,6 @@ export default function LeagueStandingsClient({
           body.championshipDate || body.championship_date || meta.championship_date || '';
         if (typeof incomingChampDate === 'string' && incomingChampDate.trim()) {
           setChampionshipDate(incomingChampDate.trim());
-        }
-        const incomingOrigin =
-          body.listingOrigin || body.clock?.listing_origin || meta.listing_origin || '';
-        if (typeof incomingOrigin === 'string' && incomingOrigin.trim()) {
-          setListingOrigin(incomingOrigin.trim());
         }
         const incomingWarmup =
           body.onlineWarmupClubUrl || body.clock?.online_warmup_club_url || meta.online_warmup_club_url || '';
@@ -415,50 +401,6 @@ export default function LeagueStandingsClient({
     `https://smarter.poker/hub/club-arena/?warmup=1&auto=1&table=${encodeURIComponent(
       activeCode
     )}&title=${encodeURIComponent(leagueTitle)}`;
-
-  const handleClaimUnclaimedLeague = async (e) => {
-    e.preventDefault();
-    if (!activeCode || claimBusy) return;
-    if (!claimEmail.trim() && !claimPhone.trim()) {
-      setClaimErr('Enter Your League Director Email Or Mobile Number To Claim Controls.');
-      return;
-    }
-    setClaimBusy(true);
-    setClaimErr('');
-    try {
-      const res = await fetch('/api/growth/clock-sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'claim_unclaimed_listing',
-          code: activeCode,
-          tableCode: activeCode,
-          displayName: claimHostName.trim() || undefined,
-          email: claimEmail.trim(),
-          phone: claimPhone.trim(),
-          smsOptIn: true,
-        }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body?.ok) {
-        setClaimErr(body?.error || 'Could Not Claim League Controls. Verify Contact Details.');
-        return;
-      }
-      if (typeof window !== 'undefined' && body.captureToken) {
-        try {
-          window.localStorage.setItem(`sp_host_token_${activeCode}`, body.captureToken);
-        } catch {
-          /* ignore */
-        }
-      }
-      setClaimResult({ tableCode: activeCode });
-      setListingOrigin('organizer_claimed');
-    } catch {
-      setClaimErr('Network Error Claiming League Controls.');
-    } finally {
-      setClaimBusy(false);
-    }
-  };
 
   return (
     <div style={{ minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }}>
@@ -693,146 +635,7 @@ export default function LeagueStandingsClient({
           >
             {`Playoff Cutline: Top ${safeCutline}${championshipDate ? ` · Finale ${championshipDate}` : ''}`}
           </span>
-
-          {listingOrigin === 'public_unclaimed' ? (
-            <span
-              data-testid="unclaimed-public-league-badge"
-              style={{
-                padding: '5px 12px',
-                borderRadius: '999px',
-                background: 'rgba(56, 189, 248, 0.18)',
-                border: '1.5px solid #38bdf8',
-                color: '#f8fafc',
-                fontSize: '12px',
-                fontWeight: 900,
-              }}
-            >
-              Unclaimed Public Event Listing
-            </span>
-          ) : null}
         </div>
-
-        {listingOrigin === 'public_unclaimed' ? (
-          <div
-            data-testid="claim-unclaimed-league-banner"
-            style={{
-              marginBottom: '16px',
-              background: '#0c192e',
-              border: '1.5px solid #38bdf8',
-              borderRadius: '16px',
-              padding: '16px 18px',
-              display: 'grid',
-              gap: '12px',
-            }}
-          >
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <div>
-                <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
-                  Unclaimed Public Event Listing
-                </div>
-                <div style={{ fontSize: '16.5px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
-                  Are You The Event Organizer? Claim Live TV Clock &amp; RSVP Controls
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setClaimModalOpen((v) => !v)}
-                style={{
-                  minHeight: '44px',
-                  padding: '0 16px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: '#38bdf8',
-                  color: '#060d1a',
-                  fontWeight: 900,
-                  fontSize: '13.5px',
-                  cursor: 'pointer',
-                }}
-              >
-                {claimModalOpen ? 'Close Organizer Claim' : 'Are You The Event Organizer? Claim Live TV Clock & RSVP Controls'}
-              </button>
-            </div>
-
-            {claimModalOpen ? (
-              <form
-                onSubmit={handleClaimUnclaimedLeague}
-                role="dialog"
-                aria-label="Claim Live League TV Clock And Standings Controls"
-                style={{
-                  background: '#060d1a',
-                  border: '1px solid rgba(56, 189, 248, 0.38)',
-                  borderRadius: '12px',
-                  padding: '14px',
-                  display: 'grid',
-                  gap: '10px',
-                }}
-              >
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
-                  <input
-                    type="text"
-                    value={claimHostName}
-                    onChange={(e) => setClaimHostName(e.target.value)}
-                    placeholder="League Director Name"
-                    aria-label="League Director Name"
-                    style={{ minHeight: '44px', borderRadius: '9px', border: '1px solid rgba(148,184,224,0.3)', background: '#081121', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
-                  />
-                  <input
-                    type="email"
-                    value={claimEmail}
-                    onChange={(e) => setClaimEmail(e.target.value)}
-                    placeholder="Organizer Email Address"
-                    aria-label="Organizer Email Address"
-                    style={{ minHeight: '44px', borderRadius: '9px', border: '1px solid rgba(148,184,224,0.3)', background: '#081121', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
-                  />
-                  <input
-                    type="tel"
-                    value={claimPhone}
-                    onChange={(e) => setClaimPhone(e.target.value)}
-                    placeholder="Mobile Number For Host Remote"
-                    aria-label="Mobile Number For Host Remote"
-                    style={{ minHeight: '44px', borderRadius: '9px', border: '1px solid rgba(148,184,224,0.3)', background: '#081121', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={claimBusy}
-                    style={{ minHeight: '44px', borderRadius: '9px', border: 'none', background: '#1d4ed8', color: '#f8fafc', fontWeight: 900, fontSize: '13.5px', cursor: claimBusy ? 'wait' : 'pointer' }}
-                  >
-                    {claimBusy ? 'Claiming Controls...' : 'Unlock League TV Clock & Standings'}
-                  </button>
-                </div>
-                {claimErr ? <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>{claimErr}</div> : null}
-              </form>
-            ) : null}
-          </div>
-        ) : null}
-
-        {claimResult ? (
-          <div
-            role="status"
-            style={{
-              marginBottom: '16px',
-              padding: '14px 16px',
-              borderRadius: '14px',
-              background: 'rgba(56, 189, 248, 0.16)',
-              border: '1.5px solid #38bdf8',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '10px',
-            }}
-          >
-            <span style={{ fontSize: '14px', fontWeight: 900, color: '#f8fafc' }}>
-              {`League Director Controls Claimed For ${claimResult.tableCode}!`}
-            </span>
-            <Link
-              href={`/tv/${encodeURIComponent(claimResult.tableCode)}`}
-              style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 16px', borderRadius: '10px', background: '#38bdf8', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', textDecoration: 'none' }}
-            >
-              Launch 4K TV Clock
-            </Link>
-          </div>
-        ) : null}
 
         <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 4.6vw, 40px)', fontWeight: 900 }}>
           {leagueTitle}

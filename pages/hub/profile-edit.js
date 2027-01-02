@@ -307,7 +307,8 @@ export default function ProfilePage() {
 
         // Auto-save debounce: save after 5 seconds of inactivity (only if dirty)
         if (autoSaveRef.current) clearTimeout(autoSaveRef.current);
-        autoSaveRef.current = setTimeout(() => {
+        // A birthday can be set once, so it waits for the player to press Save.
+        if (field !== 'birthday') autoSaveRef.current = setTimeout(() => {
             // Re-check isDirty at fire time — profile/originalProfile may have changed
             const saveBtn = document.querySelector('[data-save-btn]');
             if (saveBtn && !saveBtn.disabled && saveBtn.textContent.includes('Unsaved')) saveBtn.click();
@@ -929,7 +930,7 @@ export default function ProfilePage() {
                     <CardDeckPreferenceSection profile={profile} updateField={updateField} />
 
                     {/* Poker Info */}
-                    <PokerInfoSection profile={profile} updateField={updateField} />
+                    <PokerInfoSection profile={profile} savedBirthday={originalProfile?.birthday} updateField={updateField} />
 
                     {/* HendonMob Integration / Poker Resume */}
                     <PokerResumeSection profile={profile} updateField={updateField} saving={saving} setProfile={setProfile} setMessage={setMessage} />

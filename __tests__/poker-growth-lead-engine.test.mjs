@@ -5739,7 +5739,7 @@ test('Phase 17 Master Suite: Entity-Domain Precision, Scanner-Only Click Isolati
   assert.match(roiUi17, /record_roi_calculation/);
 
   const charityUi17 = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/CharityEventClient.jsx'), 'utf8');
-  assert.match(charityUi17, /charity-unclaimed-pre-rsvp-card/);
+  assert.doesNotMatch(charityUi17, /charity-unclaimed-pre-rsvp-card/);
 
   const adminUi17 = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'), 'utf8');
   assert.match(adminUi17, /auto-outreach-modeled-roi-badge/);
