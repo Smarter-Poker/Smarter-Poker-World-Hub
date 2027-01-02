@@ -121,7 +121,7 @@ test('LAW: funnel_health queries authoritative award/review/freeze state and kin
 
   const payoutSrc = readRepo('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
   assert.match(payoutSrc, /status === 'declined' \|\| status === 'review_denied' \|\| status === 'chip_dumping_disqualified'/);
-  assert.match(payoutSrc, /\['auto_issued', 'already_claimed', 'declined'\]/);
+  assert.match(payoutSrc, /\.eq\('status', 'declined'\)/);
   assert.match(payoutSrc, /5b\. Reconcile pending club_invite_ticket_queue rows/);
   assert.match(payoutSrc, /sp_signup_welcome_back_awards/);
   assert.match(payoutSrc, /ca_signup_bonus_reviews/);

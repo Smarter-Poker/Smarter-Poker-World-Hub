@@ -1445,43 +1445,29 @@ export async function runKingsClubAdOfferSweep(
   }
 
   // 5. Zero-drift queue & offer reconciliation
-  // (auto_issued, already_claimed, declined -> club_invite_ticket_queue;
-  //  sp_signup_welcome_back_awards & ca_signup_bonus_reviews -> club_invite_promo_offers & club_invite_ticket_queue)
+  // (auto_issued & already_claimed -> club_invite_ticket_queue;
+  //  declined offers, sp_signup_welcome_back_awards & ca_signup_bonus_reviews -> club_invite_ticket_queue)
   // Updates drifted rows AND backfills missing queue rows for ad-matched players who
   // arrived without /i/ZG9YGMZ so /admin/signup-health always shows 100% of settled offers.
   try {
-    const { data: settledOffers } = await supabase
+    const { data: issuedOffers } = await supabase
       .from('club_invite_promo_offers')
       .select('user_id, club_id, invite_code, offer_type, status, ticket_id, transaction_id, expires_at, claimed_at, utm_campaign')
-      .in('status', ['auto_issued', 'already_claimed', 'declined'])
+      .in('status', ['auto_issued', 'already_claimed'])
       .order('updated_at', { ascending: false })
       .limit(100);
-    if (Array.isArray(settledOffers) && settledOffers.length > 0) {
-      const settledUids = [...new Set(settledOffers.map((r) => r.user_id).filter(Boolean))];
+    if (Array.isArray(issuedOffers) && issuedOffers.length > 0) {
+      const issuedUids = [...new Set(issuedOffers.map((r) => r.user_id).filter(Boolean))];
       const { data: existingQ } = await supabase
         .from('club_invite_ticket_queue')
         .select('id, user_id, ticket_status, auto_payout_status')
-        .in('user_id', settledUids.slice(0, 100))
+        .in('user_id', issuedUids.slice(0, 100))
         .limit(100);
       const qByUid = new Map((existingQ || []).map((q) => [q.user_id, q]));
-      const byUid = new Map(settledOffers.map((o) => [o.user_id, o]));
+      const byUid = new Map(issuedOffers.map((o) => [o.user_id, o]));
       for (const q of existingQ || []) {
         const o = byUid.get(q.user_id);
         if (!o) continue;
-        if (o.status === 'declined') {
-          if (q.ticket_status === 'declined' && q.auto_payout_status === 'declined') continue;
-          const { error: decErr } = await supabase
-            .from('club_invite_ticket_queue')
-            .update({
-              ticket_status: 'declined',
-              offer_type: o.offer_type,
-              auto_payout_status: 'declined',
-              updated_at: nowIso,
-            })
-            .eq('id', q.id);
-          if (!decErr) out.queueReconciledCount += 1;
-          continue;
-        }
         const targetAutoStatus = o.status === 'already_claimed' ? 'already_claimed' : 'auto_issued';
         if (q.ticket_status === 'issued' && q.auto_payout_status === targetAutoStatus) continue;
         const { error: recErr } = await supabase
@@ -1498,7 +1484,7 @@ export async function runKingsClubAdOfferSweep(
           .eq('id', q.id);
         if (!recErr) out.queueReconciledCount += 1;
       }
-      const missingOffers = settledOffers.filter((o) => o?.user_id && o.status === 'auto_issued' && !qByUid.has(o.user_id));
+      const missingOffers = issuedOffers.filter((o) => o?.user_id && o.status === 'auto_issued' && !qByUid.has(o.user_id));
       if (missingOffers.length > 0) {
         const missUids = missingOffers.map((o) => o.user_id).slice(0, 50);
         const { data: missProfs } = await supabase
@@ -1546,7 +1532,7 @@ export async function runKingsClubAdOfferSweep(
       .limit(100);
     if (Array.isArray(pendingQueueRows) && pendingQueueRows.length > 0) {
       const pqUids = [...new Set(pendingQueueRows.map((q) => q.user_id).filter(Boolean))].slice(0, 100);
-      const [{ data: pqAwards }, { data: pqDenials }] = await Promise.all([
+      const [{ data: pqAwards }, { data: pqDenials }, { data: pqDeclinedOffers }] = await Promise.all([
         supabase
           .from('sp_signup_welcome_back_awards')
           .select('user_id, awarded_at, transaction_id')
@@ -1557,9 +1543,17 @@ export async function runKingsClubAdOfferSweep(
           .select('user_id')
           .eq('decision', 'denied')
           .in('user_id', pqUids.slice(0, 100)),
+        supabase
+          .from('club_invite_promo_offers')
+          .select('user_id, offer_type')
+          .eq('status', 'declined')
+          .in('user_id', pqUids.slice(0, 100)),
       ]);
       const awardByUid = new Map((pqAwards || []).map((a) => [a.user_id, a]));
-      const deniedSet = new Set((pqDenials || []).map((r) => r.user_id));
+      const deniedSet = new Set([
+        ...(pqDenials || []).map((r) => r.user_id),
+        ...(pqDeclinedOffers || []).map((r) => r.user_id),
+      ]);
       for (const q of pendingQueueRows) {
         const aw = awardByUid.get(q.user_id);
         if (aw) {
