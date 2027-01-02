@@ -286,7 +286,7 @@ export default async function handler(req, res) {
         }
 
         // Default: simple friends list (includes is_vip for R8-I8 VIP badge in wallet transfer)
-        const friends = await resolveFriendIds(allFriendIds, 'id, display_name, username, avatar_url, is_vip');
+        const friends = await resolveFriendIds(allFriendIds, 'id, display_name, username, avatar_url, is_vip, player_number');
         return res.status(200).json({ success: true, data: { friends } });
 
       } catch (error) {
