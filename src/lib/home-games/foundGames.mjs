@@ -266,7 +266,7 @@ export async function addFoundGame(db, input, actor, now = new Date()) {
 }
 
 const visible = (html) => html.replace(/<(script|style)\b[\s\S]*?(?:<\/\1>|$)/gi, ' ').replace(/<[^<>]*>/g, ' ')
-  .replace(/&#(\d{2,5});/g, (_, code) => (code < 32 ? ' ' : String.fromCharCode(code))).replace(/&#x27;|&rsquo;|’/gi, "'").replace(/[\u200b-\u200d\ufeff]/g, '');
+  .replace(/&#(\d{2,5});/g, (_, code) => (code < 32 ? ' ' : String.fromCharCode(code))).replace(/&#x([\da-f]{2,4});/gi, (_, code) => (parseInt(code, 16) < 32 ? ' ' : String.fromCharCode(parseInt(code, 16)))).replace(/&rsquo;|[‘’]/gi, "'").replace(/[\u200b-\u200d\ufeff]/g, '');
 const PLAIN = /^(?:the|a|an|at|of|and|bar|grill|pub|club|sports|restaurant|lounge|tavern|league|free|poker|network|post|lodge|american|center|senior)$/i;
 // Free Poker Network draws its week in the browser from data inside the page, so the words a
 // reader sees name no day. 115 good nights would have ended on January 31, 2027 over that.
