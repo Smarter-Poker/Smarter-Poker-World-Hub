@@ -3,6 +3,7 @@ import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { calculateHomeGamePlan } from '../../src/lib/growth/pokerLeadEngine.mjs';
+import { isHeadlineListingCode, onlyShownCharityListings } from '../../src/lib/growth/publicCharityListings.mjs';
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const PUBLIC_CLOCK_COLUMNS =
@@ -105,6 +106,7 @@ export async function getServerSideProps({ params, query }) {
 
   try {
     const adm = createClient(supabaseUrl);
+    if (await isHeadlineListingCode(adm, rawCode)) return { notFound: true };
     const [
       { data: charityRows, error: charErr },
       { data: hostLeadRows, error: hostErr },
@@ -112,14 +114,14 @@ export async function getServerSideProps({ params, query }) {
       { count: confirmedCount, error: confErr },
       { count: waitlistCount, error: waitErr },
     ] = await Promise.all([
-      adm
-        .from('growth_charity_events')
-        .select(
-          'slug, table_code, organization_name, event_title, city, state, cobrand_vendor_name, blind_structure, rsvp_player_count, expected_players, prize_mode, sponsor_slots'
-        )
-        .eq('table_code', initialCode)
-        .eq('is_public', true)
-        .limit(1),
+      onlyShownCharityListings(
+        adm
+          .from('growth_charity_events')
+          .select(
+            'slug, table_code, organization_name, event_title, city, state, cobrand_vendor_name, blind_structure, rsvp_player_count, expected_players, prize_mode, sponsor_slots'
+          )
+          .eq('table_code', initialCode)
+      ).limit(1),
       // Privacy law: NEVER select city, state, email, or phone_e164 from growth_captured_leads on a public route.
       adm
         .from('growth_captured_leads')

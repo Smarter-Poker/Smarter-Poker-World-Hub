@@ -6,6 +6,7 @@ import {
   STATE_CHARITY_GUIDES,
   getStateCharityGuide,
 } from '../../../lib/growth/stateCharityGuides.mjs';
+import { formatStatedDollars, statedDollars } from '../../../lib/growth/publicCharityListings.mjs';
 
 const EVENT_TYPE_TABS = [
   { key: 'all', label: 'All Events' },
@@ -946,24 +947,20 @@ export default function CharityDirectoryClient({
                             padding: '10px',
                           }}
                         >
-                          <div>
-                            <div style={{ fontSize: '11px', color: '#94a3b8' }}>Goal</div>
-                            <div style={{ fontSize: '15px', fontWeight: 900, color: '#38bdf8' }}>
-                              {`$${Number(ev.target_raise_dollars || 5000).toLocaleString()}`}
-                            </div>
-                          </div>
-                          <div>
-                            <div style={{ fontSize: '11px', color: '#94a3b8' }}>Donor Seat</div>
-                            <div style={{ fontSize: '15px', fontWeight: 800, color: '#f8fafc' }}>
-                              {`$${Number(ev.suggested_buyin_dollars || 100).toLocaleString()}`}
-                            </div>
-                          </div>
-                          <div>
-                            <div style={{ fontSize: '11px', color: '#94a3b8' }}>Table Sponsor</div>
-                            <div style={{ fontSize: '15px', fontWeight: 800, color: '#38bdf8' }}>
-                              {`$${Number(ev.table_sponsor_dollars || 300).toLocaleString()}`}
-                            </div>
-                          </div>
+                          {[
+                            ['Goal', ev.target_raise_dollars, '#38bdf8'],
+                            ['Donor Seat', ev.suggested_buyin_dollars, '#f8fafc'],
+                            ['Table Sponsor', ev.table_sponsor_dollars, '#38bdf8'],
+                          ]
+                            .filter(([, amount]) => statedDollars(amount))
+                            .map(([label, amount, color]) => (
+                              <div key={label}>
+                                <div style={{ fontSize: '11px', color: '#94a3b8' }}>{label}</div>
+                                <div style={{ fontSize: '15px', fontWeight: 900, color }}>
+                                  {formatStatedDollars(amount)}
+                                </div>
+                              </div>
+                            ))}
                         </div>
                       </div>
 

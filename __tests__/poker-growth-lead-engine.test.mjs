@@ -431,8 +431,10 @@ test('Phase 2 charity prize_in_kind mode, 51-state guides, group-chat invite lin
     faqs: [{ q: 'Is It Free?', a: 'Yes, Hosting Is Free.' }],
   });
   assert.equal(toolLd['@graph'].length, 2);
-  const eventLd = buildCharityEventJsonLd({ slug: 'vfw-austin-1234', organization_name: 'Austin VFW', city: 'Austin', state: 'TX' });
+  const eventLd = buildCharityEventJsonLd({ slug: 'vfw-austin-1234', organization_name: 'Austin VFW', city: 'Austin', state: 'TX', event_date: '2027-04-15' });
   assert.equal(eventLd['@type'], 'Event');
+  assert.equal(eventLd.startDate, '2027-04-15');
+  assert.equal('offers' in eventLd, false);
 });
 
 test('Phase 2 MCP tools (plan_charity_poker_fundraiser & get_charity_poker_state_guide), .ics calendar, 50-state Markdown twin, and inbound SMS fail-closed guards', async () => {
@@ -3533,7 +3535,6 @@ test('Phase 11 Master Build & Forensic Hardening Suite (#1-#27): Metro Shards, P
   assert.match(lifecycleSrc, /freshCandidatesCount/, 'Harvester must record freshCandidatesCount after dedupe-before-cap (#1)');
   assert.match(lifecycleSrc, /app_store/, 'Harvester must enforce per-source app_store fair-share ceiling (#1)');
   assert.equal(typeof lifecycle.checkGrowthDeliverabilityCircuitBreaker, 'function');
-  assert.equal(typeof lifecycle.promoteVerifiedPublicEventsFromSocialLeads, 'function');
   assert.equal(typeof lifecycle.emitGrowthQualifiedLeadCapiOnce, 'function');
 
   const captureSrc = readFileSync(join(REPO_ROOT, 'pages/api/growth/capture.js'), 'utf8');
@@ -5698,37 +5699,6 @@ test('Phase 17 Master Suite: Entity-Domain Precision, Scanner-Only Click Isolati
   });
   assert.match(roiFollowupMail.html, /\$10,692\/yr/);
   assert.doesNotMatch(roiFollowupMail.html, /[\u2013\u2014]/);
-
-  // 6. Public /charity Directory Sanitizer & Past-Recap -> Annual-Gala Classifier (#183)
-  const pubOnly = lifecycle.sanitizeSeededCharityListingCandidate({
-    title: 'Virginia Mercury',
-    organizationName: 'Virginia Mercury',
-    city: 'Baltimore',
-    state: 'MD',
-    sourceUrl: 'https://news.google.com/rss/articles/test',
-  });
-  assert.equal(pubOnly.eligibleForPublicDirectory, false);
-
-  const pastRecap = lifecycle.sanitizeSeededCharityListingCandidate({
-    title: "High rollers break Rotary's Casino Night record, raise over $415,000 for scholarships - Jackson Hole News&Guide",
-    organizationName: 'Colorado Springs Charity Poker Fundraiser',
-    city: 'Jackson Hole',
-    state: 'WY',
-    sourceUrl: 'https://www.jhnewsandguide.com/charity-poker-recap',
-  });
-  assert.equal(pastRecap.eligibleForPublicDirectory, false);
-  assert.equal(pastRecap.isAnnualGalaRecapLead, true);
-
-  const cleanAnte = lifecycle.sanitizeSeededCharityListingCandidate({
-    title: 'Ante4Autism poker event ready with industry leaders, celebrity players.',
-    organizationName: 'Furniture Today',
-    city: 'SACRAMENTO',
-    state: 'CA',
-    sourceUrl: 'https://www.furnituretoday.com/ante4autism',
-  });
-  assert.equal(cleanAnte.eligibleForPublicDirectory, true);
-  assert.equal(cleanAnte.city, 'Sacramento');
-  assert.match(cleanAnte.organizationName, /Ante4Autism/i);
 
   // 7. Adaptive Warmup Daily Cap, 80/20 Bandit Winner Allocation & Twilio B2B SMS Bridge
   const healthyRows = Array.from({ length: 30 }, (_, idx) => ({

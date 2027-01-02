@@ -3,6 +3,7 @@ import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { onlyShownCharityListings } from '../../src/lib/growth/publicCharityListings.mjs';
 
 const LocalPokerNightsEmbedClient = dynamic(
   () => import('../../src/components/growth/LocalPokerNightsEmbedClient'),
@@ -108,10 +109,11 @@ export async function getServerSideProps({ req, res, query }) {
     try {
       const adm = createClient(supabaseUrl);
       const [charityRes, leagueRes] = await Promise.all([
-        adm
-          .from('growth_charity_events')
-          .select('slug, table_code, organization_name, event_title, cobrand_vendor_name, city, state, event_date, is_public')
-          .eq('is_public', true)
+        onlyShownCharityListings(
+          adm
+            .from('growth_charity_events')
+            .select('slug, table_code, organization_name, event_title, cobrand_vendor_name, city, state, event_date, is_public')
+        )
           .order('event_date', { ascending: true, nullsFirst: false })
           .limit(40),
         adm

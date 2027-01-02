@@ -44,6 +44,7 @@ import {
 import * as growthLifecycleMod from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { vapidConfig } from '../../../src/lib/push/web-push.js';
 import { validatePushEndpoint, validatePushKeys } from '../../../src/lib/push/push-endpoint.js';
+import { isHeadlineListingCode, onlyShownCharityListings } from '../../../src/lib/growth/publicCharityListings.mjs';
 
 const { broadcastTableWebPush } = growthLifecycleMod;
 
@@ -525,6 +526,12 @@ export default async function handler(req, res) {
       return res.status(503).json({ error: 'Database Service Unavailable' });
     }
 
+    // A headline our harvester saved is not a table anyone can join, sponsor or watch.
+    const headlineCode = req.method === 'GET' ? req.query?.code : req.body?.tableCode || req.body?.code;
+    if (headlineCode && (await isHeadlineListingCode(adm, headlineCode))) {
+      return res.status(404).json({ error: 'Table Not Found.' });
+    }
+
     if (req.method === 'GET') {
       const code = String(req.query.code || '').trim().toUpperCase();
       if (!CODE_RE.test(code)) {
@@ -538,12 +545,12 @@ export default async function handler(req, res) {
         { count: confirmedCount, error: confErr },
         { count: waitlistCount, error: waitErr },
       ] = await Promise.all([
-        adm
-          .from('growth_charity_events')
-          .select('slug, table_code, organization_name, event_title, city, state, cobrand_vendor_name, online_warmup_enabled, blind_structure, rsvp_player_count, expected_players, prize_mode, sponsor_slots')
-          .eq('table_code', code)
-          .eq('is_public', true)
-          .maybeSingle(),
+        onlyShownCharityListings(
+          adm
+            .from('growth_charity_events')
+            .select('slug, table_code, organization_name, event_title, city, state, cobrand_vendor_name, online_warmup_enabled, blind_structure, rsvp_player_count, expected_players, prize_mode, sponsor_slots')
+            .eq('table_code', code)
+        ).maybeSingle(),
         // NEVER select city, state, email, or phone_e164 from growth_captured_leads on a public route.
         adm
           .from('growth_captured_leads')

@@ -154,7 +154,6 @@ export function buildCommanderDiscoverySchema({
       || rec.start_date
       || rec.season_start
       || rec.startDate
-      || rec.created_at
       || null;
     const rawEnd = rec.end_date || rec.season_end || rec.endDate || null;
 

@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
+import { isHeadlineListingCode } from '../../src/lib/growth/publicCharityListings.mjs';
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const SYNTHETIC_PROBE_RE =
@@ -103,6 +104,7 @@ export async function getServerSideProps({ req, res, params, query }) {
   if (supabaseUrl && hasServerKey && CODE_RE.test(rawCode)) {
     try {
       const adm = createClient(supabaseUrl);
+      if (await isHeadlineListingCode(adm, rawCode)) return { notFound: true };
       const clockCols = 'table_code, event_title, cobrand_vendor_name, vertical, total_entrants, rebuy_count, podium_winners, payout_structure, circuit_code, qualifying_spots';
       const baseCols = 'league_code, circuit_code, player_key, season_label, display_name, games_played, wins_count, podiums_count, bounties_won, season_points';
       const legacyBaseCols = 'league_code, season_label, display_name, games_played, wins_count, podiums_count, bounties_won, season_points';

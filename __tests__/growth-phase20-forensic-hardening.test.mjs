@@ -1352,18 +1352,9 @@ test('#224 & #225: cron telemetry parity, resolveBookedSetupCallTargetMs explici
   assert.equal(janAnnivOnNyeCt.eventMonth, 1);
   assert.equal(janAnnivOnNyeCt.nextAnniversaryRemindAt, '2026-12-31');
 
-  // buildCharityEventJsonLd undated fallback uses current year's upcoming 03-15 (not +1 year 2028!)
-  const jan2027Ld = pokerLeadEngine.buildCharityEventJsonLd(
-    { slug: 'winter-gala', organization_name: 'Rotary' },
-    new Date('2027-01-15T18:00:00Z')
-  );
-  assert.equal(jan2027Ld.startDate, '2027-03-15');
-
-  const apr2027Ld = pokerLeadEngine.buildCharityEventJsonLd(
-    { slug: 'spring-gala', organization_name: 'Rotary' },
-    new Date('2027-04-02T18:00:00Z')
-  );
-  assert.equal(apr2027Ld.startDate, '2028-03-15');
+  // An event nobody dated is not told to Google at all. This test used to pin a made-up March 15
+  // (an-unclaimed-listing-states-only-what-is-known.law.test.mjs).
+  assert.equal(pokerLeadEngine.buildCharityEventJsonLd({ slug: 'winter-gala', organization_name: 'Rotary' }), null);
 
   // Dynamic publishedYear on pages/club-commander/{index.js,[slug].js}
   assert.doesNotMatch(read('pages/club-commander/index.js'), /publishedYear="2026"/);

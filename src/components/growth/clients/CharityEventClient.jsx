@@ -8,6 +8,7 @@ import {
   buildPoweredByOrganizerUrl,
   normalizeGrowthLang,
 } from '../../../lib/growth/pokerLeadEngine.mjs';
+import { formatStatedDollars, statedDollars } from '../../../lib/growth/publicCharityListings.mjs';
 import { renderQrSvgString } from '../../../lib/growth/qrSvg.mjs';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/i;
@@ -348,8 +349,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
   const activeSlug = eventData?.slug || slug || 'charity-poker';
   const ogTitleParam = eventData?.event_title || 'Charity Poker Fundraiser';
   const ogOrgParam = eventData?.organization_name || '501(c)(3) Nonprofit';
-  const ogGoalParam = Number(eventData?.target_raise_dollars || 5000);
-  const ogImageUrl = `https://smarter.poker/api/og/charity-event?slug=${encodeURIComponent(activeSlug)}&title=${encodeURIComponent(ogTitleParam)}&org=${encodeURIComponent(ogOrgParam)}&goal=${encodeURIComponent(String(ogGoalParam))}`;
+  const ogImageUrl = `https://smarter.poker/api/og/charity-event?slug=${encodeURIComponent(activeSlug)}&title=${encodeURIComponent(ogTitleParam)}&org=${encodeURIComponent(ogOrgParam)}`;
   const calendarIcsHref = `/api/calendar/charity-event.ics?slug=${encodeURIComponent(activeSlug)}`;
   const metaDescription = eventData?.organization_name
     ? `Reserve Your Donor Player Seat Or Sponsor An Official Poker Table For ${eventData.event_title || 'This Charity Poker Night'} Benefiting ${eventData.organization_name} On Smarter.Poker.`
@@ -378,8 +378,15 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
 
   const unsponsoredCount = Math.max(0, totalTables - sponsorByTable.size);
 
+  const sponsorPriceLabel = formatStatedDollars(eventData?.table_sponsor_dollars);
+  const sponsorPriceSuffix = sponsorPriceLabel ? ` (${sponsorPriceLabel})` : '';
+
+  // Progress is measured against what the organizer stated. Without all three figures there is none.
   const fundraisingProgress = useMemo(() => {
-    const buyinUsd = Number(eventData?.suggested_buyin_dollars || 100);
+    const buyinUsd = statedDollars(eventData?.suggested_buyin_dollars);
+    const sponsorTierUsd = statedDollars(eventData?.table_sponsor_dollars);
+    const targetGoal = statedDollars(eventData?.target_raise_dollars);
+    if (!buyinUsd || !sponsorTierUsd || !targetGoal) return null;
     const retainRatio =
       eventData?.prize_mode === 'prize_in_kind'
         ? 1
@@ -393,15 +400,8 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
       Number(eventData?.sponsor_pledge_count || 0),
       sponsorByTable.size
     );
-    const sponsorTierUsd = Number(eventData?.table_sponsor_dollars || 250);
     const estimatedRaised =
       confirmedRsvps * netPerPlayerEstimate + sponsorCount * sponsorTierUsd;
-    const defaultGoal = Math.max(
-      2500,
-      Number(eventData?.expected_players || 54) * netPerPlayerEstimate +
-        totalTables * sponsorTierUsd
-    );
-    const targetGoal = Math.max(100, Number(eventData?.target_raise_dollars || defaultGoal));
     const pct = Math.min(100, Math.max(0, Math.round((estimatedRaised / targetGoal) * 100)));
     return {
       netPerPlayerEstimate,
@@ -412,7 +412,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
       targetGoal,
       pct,
     };
-  }, [eventData, liveClockMetrics.seatsTaken, sponsorByTable.size, totalTables]);
+  }, [eventData, liveClockMetrics.seatsTaken, sponsorByTable.size]);
 
   const handleExportSponsorsCsv = async (e) => {
     if (e) e.preventDefault();
@@ -1621,6 +1621,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
               ) : null}
 
               {/* LIVE FUNDRAISING PROGRESS THERMOMETER */}
+              {fundraisingProgress ? (
               <section
                 aria-label="Live Fundraising Progress Thermometer"
                 data-testid="charity-fundraising-thermometer"
@@ -1717,6 +1718,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                   </span>
                 </div>
               </section>
+              ) : null}
 
               {/* LIVE RSVP & SPONSOR COUNTERS */}
               <section
@@ -1759,6 +1761,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                   </div>
                 </div>
 
+                {statedDollars(eventData.suggested_buyin_dollars) ? (
                 <div
                   style={{
                     background: '#111827',
@@ -1771,10 +1774,12 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     Suggested Player Donation
                   </div>
                   <div style={{ fontSize: '28px', fontWeight: 900, marginTop: '4px' }}>
-                    {`$${Number(eventData.suggested_buyin_dollars || 100).toLocaleString()}`}
+                    {formatStatedDollars(eventData.suggested_buyin_dollars)}
                   </div>
                 </div>
+                ) : null}
 
+                {statedDollars(eventData.table_sponsor_dollars) ? (
                 <div
                   style={{
                     background: '#111827',
@@ -1787,9 +1792,10 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                     Official Table Sponsorship
                   </div>
                   <div style={{ fontSize: '28px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
-                    {`$${Number(eventData.table_sponsor_dollars || 250).toLocaleString()}`}
+                    {formatStatedDollars(eventData.table_sponsor_dollars)}
                   </div>
                 </div>
+                ) : null}
               </section>
 
               {/* LIVE TABLE-SPONSOR SHOWCASE GRID */}
@@ -1840,7 +1846,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       cursor: 'pointer',
                     }}
                   >
-                    {`Sponsor Table #${firstUnsponsoredTable} ($${Number(eventData.table_sponsor_dollars || 250).toLocaleString()})`}
+                    {`Sponsor Table #${firstUnsponsoredTable}${sponsorPriceSuffix}`}
                   </button>
                 </div>
 
@@ -1899,7 +1905,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                           AVAILABLE TO SPONSOR
                         </div>
                         <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#cbd5e1', marginTop: '3px' }}>
-                          {`Claim Table #${tNum} ($${Number(eventData.table_sponsor_dollars || 250).toLocaleString()})`}
+                          {`Claim Table #${tNum}${sponsorPriceSuffix}`}
                         </div>
                       </button>
                     );
@@ -2077,7 +2083,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
 
                       <h2 style={{ margin: '0 0 8px', fontSize: '21px', fontWeight: 900 }}>
                         {pledgeType === 'table_sponsor'
-                          ? `Sponsor Table #${selectedTableNumber} ($${Number(eventData.table_sponsor_dollars || 250).toLocaleString()})`
+                          ? `Sponsor Table #${selectedTableNumber}${sponsorPriceSuffix}`
                           : 'Reserve Your Charity Tournament Player Seat'}
                       </h2>
 

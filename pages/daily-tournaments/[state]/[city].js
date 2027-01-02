@@ -238,12 +238,10 @@ export default function CityDailyTournamentsPage({
               addressCountry: 'US',
             },
           },
-          offers: {
-            '@type': 'Offer',
-            price: t.buyIn || 0,
-            priceCurrency: 'USD',
-            url: canonicalUrl,
-          },
+          // No buy-in on file is not a free tournament.
+          ...(t.buyIn > 0
+            ? { offers: { '@type': 'Offer', price: t.buyIn, priceCurrency: 'USD', url: canonicalUrl } }
+            : {}),
         },
       })),
     },

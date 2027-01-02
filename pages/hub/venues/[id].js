@@ -471,7 +471,8 @@ export function buildVenueJsonLd(venue, canonical, image, ratingStats) {
           if (period === 'AM' && hour === 12) hour = 0;
           eventStart = `${dateStr}T${String(hour).padStart(2, '0')}:${minute}:00`;
         } else {
-          eventStart = `${dateStr}T12:00:00`;
+          // The day is stated, the hour is not.
+          eventStart = dateStr;
         }
         const buyInPhrase = !isNaN(buyInVal) && buyInVal > 0 ? ` ($${buyInVal.toLocaleString('en-US')} Buy-In)` : '';
         const venueImageUrl = (venueNode.image && typeof venueNode.image === 'object' ? venueNode.image.url : venueNode.image) || DEFAULT_EVENT_IMAGE;

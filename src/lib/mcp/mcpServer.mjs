@@ -140,6 +140,7 @@ import {
 import { CHARITY_COMPLIANCE_DISCLAIMER, STATE_CHARITY_GUIDES, getStateCharityGuide } from '../growth/stateCharityGuides.mjs';
 import { serviceRoleKeyOrNull } from '../server/serviceRoleKey.js';
 import { createClient as createSupabaseReadClient } from '@supabase/supabase-js';
+import { onlyShownCharityListings } from '../growth/publicCharityListings.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -9819,12 +9820,11 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           const seenTableCodes = new Set();
 
           try {
-            let query = client
+            let query = onlyShownCharityListings(client
               .from('growth_charity_events')
               .select(
                 'slug, table_code, organization_name, event_title, city, state, event_date, event_month, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, prize_mode, rsvp_player_count, sponsor_pledge_count, is_public'
-              )
-              .eq('is_public', true);
+              ));
 
             if (matchedGuide) {
               // in-list: bounded 4 static state identifier variants from STATE_CHARITY_GUIDES
@@ -11124,7 +11124,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             .select(
               'slug, table_code, organization_name, event_title, city, state, event_date, event_month, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, prize_mode, rsvp_player_count, sponsor_pledge_count, cobrand_vendor_name, is_public'
             );
-          if (typeof cQuery.eq === 'function') cQuery = cQuery.eq('is_public', true);
+          if (typeof cQuery.eq === 'function') cQuery = onlyShownCharityListings(cQuery);
           if (matchedStateGuide && typeof cQuery.in === 'function') {
             const stateVariants = [
               matchedStateGuide.code,
