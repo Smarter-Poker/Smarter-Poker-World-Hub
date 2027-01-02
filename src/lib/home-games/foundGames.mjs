@@ -458,13 +458,15 @@ function feedNight({ bar, day, date, at, city, state, timezone, phone, ...place 
     ...(place.detail && { detail: place.detail }), ...(place.street && !place.zip && { street: text(place.street) }), timezone: zipClock(state, place.zip) || (TWO_CLOCKS.test(state) && OFFSETS[timezone] ? OFFSETS[timezone] : US_STATE_TIME_ZONES[state]) }];
 }
 const dayOf = (date) => DAYS[(new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7];
-/** A page that prints its week under the names of the days, as [day, line, the two lines after it]. */
+/** A page that prints its week under the names of the days, as [day, line, the four lines after it on that day]. */
 function underDays(html) {
+  const heading = (line) => DAYS.find((day) => RegExp(`^${day}s?:?$`).test(line));
   let day = null;
   return lines(html).flatMap((line, i, all) => {
-    const head = /^(\w+?day)s?:?$/.exec(line)?.[1];
-    if (DAYS.includes(head)) { day = head; return []; }
-    return day ? [[day, line, ...all.slice(i + 1, i + 3)]] : [];
+    if (heading(line)) { day = heading(line); return []; }
+    const after = all.slice(i + 1, i + 5);
+    const end = after.findIndex(heading);
+    return day ? [[day, line, ...(end < 0 ? after : after.slice(0, end))]] : [];
   });
 }
 const nextOn = (now, day) => Array.from({ length: 7 }, (_, i) => new Date(now + i * DATE).toISOString().slice(0, 10)).find((date) => dayOf(date) === day);
@@ -508,7 +510,8 @@ export const LEAGUE_FEEDS = Object.freeze({
     } },
   'Global Poker Federation': { page: 'https://www.gpf.poker/events/calendar', format: 'json',
     urls: (now) => ['https://www.gpf.poker/v1/game/list/0/0/0/' + [1, 8].map((days) => new Date(now + days * DATE).toISOString().slice(0, 10)).join('/')],
-    nights: (body) => JSON.parse(body).rows.filter((row) => !row.canceled && row.eventType === 1).flatMap((row) => feedNight({ bar: row.venueName, day: dayOf(row.gameAt.slice(0, 10)), date: row.gameAt.slice(0, 10),
+    // Its own site names 1 a weekly night and 5 an Omaha one. The others are satellites and finals.
+    nights: (body) => JSON.parse(body).rows.filter((row) => !row.canceled && [1, 5].includes(row.eventType)).flatMap((row) => feedNight({ bar: row.venueName, day: dayOf(row.gameAt.slice(0, 10)), date: row.gameAt.slice(0, 10),
       at: row.gameAt.slice(11, 16), city: row.venueCity, state: stateCode(text(row.venueState)), street: row.venueAddress })) },
   'Shenanigans Events': { page: 'https://www.shenanigansevents.com/events', format: 'html',
     urls: () => ['https://www.shenanigansevents.com/events'],

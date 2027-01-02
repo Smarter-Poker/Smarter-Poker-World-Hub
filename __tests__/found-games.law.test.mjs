@@ -637,8 +637,11 @@ test('the four leagues whose nights could not be checked are read the way each p
     [['Sunday', "Gentleman Jim's", 'Vallejo', '1:00 PM', '1324 Lincoln Rd E'], ['Friday', "Sporty's Lounge", 'Fairfield', '6:30 PM', '833 Texas Street']]);
   assert.deepEqual(bars('MAD Poker', "<p>Monday &#8203;</p><p>The Ranger Tavern , game starts at 7:0 0 . 9520 N. Lombard, Portland, OR</p><p>Jo Dealer, Director 503-555-0142</p><p>Brightwood Tavern , game starts at 6:30 . 63010 E Brightwood Br Rd, Brightwood, OR</p><p>Jo Dealer, Director 503-555-0142 ON HOLD UNTIL NEW OWNERSHIP IS COMPLETE</p><p>Tuesday</p><p>Gator's Pub , g ame starts at 1:00 . 11475 Pacific Hwy, Tigard, OR</p>").map((night) => night.slice(0, 3)),
     [['Monday', 'The Ranger Tavern', 'Portland'], ['Tuesday', "Gator's Pub", 'Tigard']], 'a night on hold is not confirmed');
-  const mlp = '<h5><strong>Mondays</strong></h5><p dir="ltr"><strong>Smitty\'s Bar</strong><br>209 S Gex St. <br>LaPlata, MO<br>660-555-0142 <br>6:00 &amp; 8:00 </p><h5>Tuesdays</h5><p>Fulton Bowling Lanes<br>530 Commons Drive<br>Fulton, MO 64251<br>6:30 PM</p>';
-  assert.deepEqual(bars('Missouri Legends Poker League', mlp).map((night) => night.slice(0, 3)), [['Monday', "Smitty's Bar", 'LaPlata'], ['Tuesday', 'Fulton Bowling Lanes', 'Fulton']]);
+  const mlp = '<h5><strong>Mondays</strong></h5><p dir="ltr"><strong>Smitty\'s Bar</strong><br>209 S Gex St. <br>LaPlata, MO<br>660-555-0142 <br>6:00 &amp; 8:00 </p><h5>Tuesdays</h5><p>Fulton Bowling Lanes<br>530 Commons Drive<br>Fulton, MO 64251<br>6:30 PM</p><h5>Thursdays</h5><p>Fraternal Order of Eagles<br>Aerie #2669<br>1408 N. Morley<br>Moberly, MO 65070</p>';
+  const legends = LEAGUE_FEEDS['Missouri Legends Poker League'].nights(mlp, '', now);
+  for (const [bar, city, day] of [["Smitty's Bar", 'LaPlata', 'Monday'], ['Fulton Bowling Lanes', 'Fulton', 'Tuesday'], ['Fraternal Order of Eagles Aerie #2669', 'Moberly', 'Thursday']]) {
+    for (const other of ['Monday', 'Tuesday', 'Thursday']) assert.equal(onSchedule(legends, { name: `Missouri Legends Poker League At ${bar}, ${other} 6:30 PM`, city, state: 'MO' }), other === day, bar + ' on ' + other);
+  }
 
   const end = '2027-01-31T00:00:00.000Z';
   const held = (organizer, name, city, state, over) => ({ id: name, name, city, state, source_id: 's', status: 'published', expires_at: end, 'pnm_game_contacts.organizer': organizer, pnm_game_contacts: { organizer, address: 'x', phone: null, ...over }, pnm_game_sources: { url: 'https://league.example/x', created_by: ACTOR, state, timezone: US_STATE_TIME_ZONES[state] } });
