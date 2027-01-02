@@ -24,6 +24,9 @@ const checks = [...new Set(gate.match(/node scripts\/ci\/check-[a-z0-9-]+\.mjs/g
 const shards = Array.from({ length: 4 }, (_, n) => files.filter((_file, index) => index % 4 === n));
 const jobs = [
   ['npx', 'tsc', '--noEmit', '-p', '.'], ...checks,
+  // Every column the code names is in the list the release keeps. A new column stopped a release
+  // on 2027-01-02 because nothing here looked.
+  ['node', '--test', 'scripts/ci/test-world-hub-schema-contract.mjs'],
   ...shards.map((list) => ['node', '--experimental-vm-modules', '--test', ...list]),
   // The release runs its tests in shared processes, where one test's leftovers reach the next.
   // Three tests that passed alone stopped a release there on 2027-01-02.
