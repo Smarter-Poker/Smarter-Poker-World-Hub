@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, zoneOf, LEAGUE_FEEDS, LEAGUE_OFFICES, LEAGUE_SCHEDULES, tidyBar, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
+import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, zoneOf, LEAGUE_FEEDS, LEAGUE_OFFICES, LEAGUE_SCHEDULES, streetWithZip, tidyBar, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
+import { US_STATE_TIME_ZONES } from '../src/lib/poker-near-me/pnmToday.mjs';
 import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure } from '../src/lib/home-games/importServer.mjs';
 import { knownTowns, leagueSlug, milesToTown, publicGameLeagues, publicGameTowns } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
@@ -268,11 +269,14 @@ test('every listed town can be placed, and a town is matched by its whole name',
 });
 
 test('an organizer with a logo shows it, from a file on this site', () => {
-  const organizers = new Set(JSON.parse(read('docs/home-games/public-games-2027-01-01.json')).map((row) => row.o));
+  const organizers = new Set([...JSON.parse(read('docs/home-games/public-games-2027-01-01.json')).map((row) => row.o),
+    ...['more-leagues', 'twelve-leagues'].flatMap((file) => JSON.parse(read(`docs/home-games/${file}-2027-01-01.json`)).games).map((row) => row.contact.organizer)]);
   const shown = new Set([...organizers].map(organizerLogo).filter((cell) => cell !== null));
   assert.equal(shown.size, ORGANIZER_LOGOS.length, 'every saved logo belongs to a listed organizer');
-  assert.ok(ORGANIZER_LOGOS.length <= 30, 'the picture holds six rows of five: a new name needs a new cell');
-  assert.match(read('src/components/poker-near-me/NearestRooms.jsx'), /cell > 29[\s\S]*'500% 600%'[\s\S]*Math\.floor\(cell \/ 5\) \* 20/, 'the page cuts the same six rows');
+  assert.ok(ORGANIZER_LOGOS.length <= 50, 'the picture holds ten rows of five: a new name needs a new cell');
+  assert.match(read('src/components/poker-near-me/NearestRooms.jsx'), /cell > 49[\s\S]*'500% 1000%'[\s\S]*Math\.floor\(cell \/ 5\) \* 100 \/ 9/, 'the page cuts the same ten rows');
+  const picture = readFileSync(new URL('../public/images/home-games/organizer-logos.webp', import.meta.url));
+  assert.deepEqual([picture.readUInt16LE(26) & 0x3fff, picture.readUInt16LE(28) & 0x3fff], [960, 1200], 'and the picture really has ten rows of 120');
   assert.ok(existsSync(new URL('../public/images/home-games/organizer-logos.webp', import.meta.url)));
   assert.equal(organizerLogo('Free Poker Network'), 6);
   assert.equal(organizerLogo('Rock N Roll (RnR) Poker League'), organizerLogo('Rock N Roll Poker League'));
@@ -579,7 +583,7 @@ test('a league that prints its whole week with every bar\'s phone is read every 
   assert.deepEqual(stax.map((night) => [night.venue, night.city, night.state, night.day, night.date, night.time, night.timezone, night.detail]), [['Buffalo Wild Wings - Kissimmee', 'Kissimmee', 'FL', 'Friday', '2027-01-01', '7:00 PM', 'America/New_York', 'https://www.highstaxpoker.net/venue/463'],
     ['Goat Lips Chew & Brewhouse', 'Pensacola', 'FL', 'Friday', '2027-01-01', '6:30 PM', 'America/Chicago', 'https://www.highstaxpoker.net/venue/33']], 'Pensacola is an hour behind, and a night that is off this week waits');
   assert.ok(!/Dealer|Nick/.test(JSON.stringify(stax)), 'a dealer is not the contact of a bar');
-  for (const [organizer, { page, urls }] of Object.entries(LEAGUE_FEEDS)) { const hosts = new Set([page, ...urls(NOW.getTime())].map((url) => new URL(url).origin)); assert.equal(hosts.size, 1, organizer); assert.match([...hosts][0], /^https:/); }
+  for (const [organizer, { page, urls }] of Object.entries(LEAGUE_FEEDS)) { const hosts = new Set([page, ...urls(NOW.getTime())].map((url) => new URL(url).origin)); assert.equal(hosts.size, 1, organizer); assert.equal(LEAGUE_FEEDS[organizer].keepOnly === true, [...hosts][0].startsWith('http:'), organizer + ': a page that is not secure may only keep a night'); }
 
   const source = { url: 'https://worldtavernpoker.com/upcomingevents?findagame=7', created_by: ACTOR, state: 'NC', timezone: 'America/New_York' };
   const end = '2027-01-31T00:00:00.000Z', old = '2026-12-01T00:00:00.000Z';
@@ -620,6 +624,43 @@ test('a new bar whose league prints its street on another page is opened once, a
   assert.deepEqual([db.tables.pnm_game_contacts[0].phone, db.tables.pnm_game_contacts[0].address, db.tables.pnm_game_sources[0].url], ['+16785032385', '138 Powers Ferry Rd, Marietta, GA 30067', 'https://interstatepokerclub.com/LocationDetail.php?locid=2']);
   const stax = LEAGUE_FEEDS['High Stax Poker'].place('<a class="address-link" data-address="108 Bartram Oaks Walk Ste 101, Fruit Cove, FL 32259">x</a>');
   assert.deepEqual(stax, { street: '108 Bartram Oaks Walk Ste 101', city: 'Fruit Cove', state: 'FL', zip: '32259' });
+});
+
+test('the four leagues whose nights could not be checked are read the way each prints its week', async () => {
+  const now = NOW.getTime();
+  const bars = (organizer, body) => LEAGUE_FEEDS[organizer].nights(body, '', now).map((night) => [night.day, night.venue, night.city, night.time, night.street]);
+  const row = (over) => ({ gameAt: '2027-01-02 14:00:00', canceled: 0, eventType: 1, venueName: 'Corner Tap', venueAddress: '12 Main St', venueCity: 'Largo', venueState: 'FL', hostName: 'Jo Dealer', ...over });
+  const gpf = JSON.stringify({ rows: [row(), row({ canceled: 1 }), row({ eventType: 2 })] });
+  assert.deepEqual(bars('Global Poker Federation', gpf), [['Saturday', 'Corner Tap', 'Largo', '2:00 PM', '12 Main St']], 'a cancelled night waits');
+  assert.ok(!/Dealer/.test(JSON.stringify(LEAGUE_FEEDS['Global Poker Federation'].nights(gpf))));
+  assert.deepEqual(bars('Shenanigans Events', "<p>Sundays</p><p>&#8203; Gentleman Jim's @ 1pm</p><p>1324 Lincoln Rd E, Vallejo, CA</p><p>Fridays</p><p>Sporty's Lounge @ 6:30pm</p><p>(Formerly known as Harry's)</p><p>833 Texas Street, Fairfield, CA</p>"),
+    [['Sunday', "Gentleman Jim's", 'Vallejo', '1:00 PM', '1324 Lincoln Rd E'], ['Friday', "Sporty's Lounge", 'Fairfield', '6:30 PM', '833 Texas Street']]);
+  assert.deepEqual(bars('MAD Poker', "<p>Monday &#8203;</p><p>The Ranger Tavern , game starts at 7:0 0 . 9520 N. Lombard, Portland, OR</p><p>Jo Dealer, Director 503-555-0142</p><p>Brightwood Tavern , game starts at 6:30 . 63010 E Brightwood Br Rd, Brightwood, OR</p><p>Jo Dealer, Director 503-555-0142 ON HOLD UNTIL NEW OWNERSHIP IS COMPLETE</p><p>Tuesday</p><p>Gator's Pub , g ame starts at 1:00 . 11475 Pacific Hwy, Tigard, OR</p>").map((night) => night.slice(0, 3)),
+    [['Monday', 'The Ranger Tavern', 'Portland'], ['Tuesday', "Gator's Pub", 'Tigard']], 'a night on hold is not confirmed');
+  const mlp = '<h5><strong>Mondays</strong></h5><p dir="ltr"><strong>Smitty\'s Bar</strong><br>209 S Gex St. <br>LaPlata, MO<br>660-555-0142 <br>6:00 &amp; 8:00 </p><h5>Tuesdays</h5><p>Fulton Bowling Lanes<br>530 Commons Drive<br>Fulton, MO 64251<br>6:30 PM</p>';
+  assert.deepEqual(bars('Missouri Legends Poker League', mlp).map((night) => night.slice(0, 3)), [['Monday', "Smitty's Bar", 'LaPlata'], ['Tuesday', 'Fulton Bowling Lanes', 'Fulton']]);
+
+  const end = '2027-01-31T00:00:00.000Z';
+  const held = (organizer, name, city, state, over) => ({ id: name, name, city, state, source_id: 's', status: 'published', expires_at: end, 'pnm_game_contacts.organizer': organizer, pnm_game_contacts: { organizer, address: 'x', phone: null, ...over }, pnm_game_sources: { url: 'https://league.example/x', created_by: ACTOR, state, timezone: US_STATE_TIME_ZONES[state] } });
+  const only = (organizer) => ({ [organizer]: LEAGUE_FEEDS[organizer] });
+  const http = memory({ pnm_game_sources: [], pnm_game_contacts: [], pnm_game_imports: [held('Missouri Legends Poker League', "Missouri Legends Poker League At Smitty's Bar, Monday 6:00 PM", 'LaPlata', 'MO')] });
+  assert.deepEqual(await confirmLeagueNights(http, { now, schedules: {}, feeds: only('Missouri Legends Poker League'), readFeed: async () => mlp, zipOf: async () => { throw Error('never asked'); } }), { confirmed: 1, unread: 0, found: 0, published: 0 }, 'a page that is not secure keeps a night and adds none');
+
+  const added = memory({ pnm_game_sources: [], pnm_game_contacts: [], pnm_game_imports: [held('Global Poker Federation', 'Global Poker Federation At Old Tap, Monday 7:00 PM', 'Largo', 'FL')] });
+  const counts = await confirmLeagueNights(added, { now, schedules: {}, feeds: only('Global Poker Federation'), readFeed: async () => gpf, lookUp: async () => [27.9, -82.7], zipOf: async ({ street, city, state }) => `${street}, ${city}, ${state} 33770` });
+  assert.deepEqual([counts.found, added.tables.pnm_game_contacts[0]?.address], [1, '12 Main St, Largo, FL 33770'], 'a street without its ZIP is completed by the Census');
+  const census = (matchedAddress) => async () => ({ ok: true, json: async () => ({ result: { addressMatches: [{ matchedAddress }] } }) });
+  assert.equal(await streetWithZip({ street: '12 Main St', city: 'Largo', state: 'FL' }, census('12 MAIN ST, LARGO, FL, 33770')), '12 Main St, Largo, FL 33770');
+  assert.equal(await streetWithZip({ street: '12 Main St', city: 'Largo', state: 'FL' }, census('12 MAIN ST, LARGO, MD, 20774')), null, 'never another state');
+
+  const typo = memory({ pnm_game_sources: [], pnm_game_contacts: [], pnm_game_imports: [held('World Tavern Poker', 'World Tavern Poker At Mill Brewing, Monday 7:00 PM', 'Woodbridge', 'NJ', { phone: '+17325550142' })] });
+  const wtp = (tavernPhone) => JSON.stringify({ data: [{ tavernName: 'Mill Brewing', city: 'Woodbridge', address: '8 Main St', zipcode: '28078', tavernPhone, timezone: 'Eastern Standard Time', tournamentDate: '2027-01-04T00:00:00', tournamentList: [{ tournamentDateTime: '2027-01-04T19:00:00' }] }] });
+  const read = async (phone) => (await confirmLeagueNights(typo, { now, schedules: {}, feeds: { 'World Tavern Poker': { ...LEAGUE_FEEDS['World Tavern Poker'], urls: () => ['https://worldtavernpoker.com/1'] } }, readFeed: async () => wtp(phone), lookUp: async () => null })).confirmed;
+  assert.deepEqual([await read('(732) 555-0142'), await read('(704) 555-0199')], [1, 0], "the bar's own number and day settle a mistyped ZIP, and nothing less does");
+});
+
+test('a name printed with a coded apostrophe or dash is still the same bar', () => {
+  assert.equal(stillAdvertised('<h1>Pub Poker</h1><p>Wednesday: Zee&#8217;s Tavern &#8211; 7:00 PM</p>', "Pub Poker Championship At Zee's Tavern, Wednesday 7:00 PM"), true);
 });
 
 test('one bar cannot be listed twice for one night by a host and a league', async () => {
