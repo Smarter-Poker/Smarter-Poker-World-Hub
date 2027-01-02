@@ -366,6 +366,9 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
+  const { pokerRoomsPathFor } = await import('../../../../../src/lib/poker-near-me/locationPages');
+  const roomsHref = await pokerRoomsPathFor(code);
+
   return {
     props: {
       stateCode: code,
@@ -375,6 +378,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       publicCount,
       cities,
       neighborStates,
+      roomsHref,
       directoryUnavailable: false,
     },
   };
@@ -498,6 +502,7 @@ function StatePage({
   cities,
   neighborStates = [],
   directoryUnavailable = false,
+  roomsHref = null,
 }) {
   const total = games.length + publicCount;
   // AEO phase 3 (2026-09-18): this hung " - Cash Games & Tournaments" off
@@ -722,12 +727,14 @@ function StatePage({
               >
                 Host In {stateName} →
               </Link>
-              <Link
-                href={`/hub/poker-near-me/in/${stateSlug}`}
-                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
-              >
-                Live Poker Rooms In {stateName} →
-              </Link>
+              {roomsHref && (
+                <Link
+                  href={roomsHref}
+                  className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
+                >
+                  Live Poker Rooms In {stateName} →
+                </Link>
+              )}
               <Link
                 href={`/daily-tournaments/${String(stateName || '').toLowerCase().replace(/\s+/g, '-')}`}
                 data-testid="state-home-games-geo-crosslinks"

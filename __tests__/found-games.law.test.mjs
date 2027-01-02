@@ -952,6 +952,6 @@ test('the bar poker list is as wide as the phone on Home Games Near Me', () => {
 test('the live phone check does not call a request it cut off itself a crash', () => {
   const source = readFileSync(new URL('../scripts/qualification/pokerNearMeLive.mjs', import.meta.url), 'utf8');
   const cutOff = Function('return ' + /const cutOff = (.+);/.exec(source)[1])();
-  for (const said of ['/smarter.poker/api/health due to access control checks.', 'https://smarter.poker/api/poker/follow?page_type=venue&page_id=3096 due to access control checks.']) assert.match(said, cutOff);
+  for (const said of ['/smarter.poker/api/health due to access control checks.', 'https://smarter.poker/api/poker/follow?page_type=venue&page_id=3096 due to access control checks.', '/pixel-config.reddit.com/pixels/a2_x/config due to access control checks.']) assert.match(said, cutOff);
   for (const said of ['https://elsewhere.example/api due to access control checks.', 'https://elsewhere.example/?u=/smarter.poker due to access control checks.', "undefined is not an object (evaluating 'a.b')", 'Load failed']) assert.doesNotMatch(said, cutOff);
 });

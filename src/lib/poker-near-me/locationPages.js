@@ -9,6 +9,7 @@ import { createClient } from '../supabaseServerClient';
 import { fetchVenueDirectoryResilient } from './venueDirectoryServer';
 import directorySnapshotData from '../../../data/poker-venue-directory-snapshot.json';
 import { hostedImageUrl } from './hostedVenueImage.mjs';
+import { findMajorMetro, majorMetroRooms } from '../seo/majorMetroPages.mjs';
 import { NEARBY_ROOM_MAX_MILES, nearbyRoomsForCity } from './nearbyRooms.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
@@ -274,4 +275,31 @@ export function venueLocationCanonical(stateCode, city) {
   if (!stateCode) return `${SITE_ORIGIN}/hub/poker-near-me/in`;
   const base = `${SITE_ORIGIN}/hub/poker-near-me/in/${stateCodeToSlug(stateCode)}`;
   return city ? `${base}/${cityTitleToSlug(city)}` : base;
+}
+
+/**
+ * The address of the poker rooms page for a town, or for its state when no town is given, and null
+ * when that page would answer 404 because it lists no rooms (or nobody can say). Any page that links
+ * to one from a record of its own (a series, a home game) asks here: the same dead link was fixed on
+ * the series pages in November 2026 and found on the home game pages in January 2027.
+ */
+export async function pokerRoomsPathFor(stateCode, city) {
+  const state = resolveStateSlug(String(stateCode || '').trim());
+  if (!state) return null;
+  const wanted = city ? cityTitleToSlug(city) : '';
+  if (city && !wanted) return null;
+  try {
+    const result = await fetchPokerVenueLocation({ state: state.code });
+    const rooms = result?.venues || [];
+    if (!wanted) return rooms.length ? `/hub/poker-near-me/in/${state.slug}` : null;
+    const path = `/hub/poker-near-me/in/${state.slug}/${wanted}`;
+    if (rooms.some((room) => cityTitleToSlug(room.city) === wanted)) return path;
+    // A big city with no room of its own has a page when there are rooms around it.
+    const metro = findMajorMetro(state.code, wanted);
+    if (!metro) return null;
+    const national = await fetchPokerVenueLocation({});
+    return majorMetroRooms(metro, national?.venues || []).length ? path : null;
+  } catch {
+    return null;
+  }
 }
