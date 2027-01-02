@@ -1180,6 +1180,10 @@ export default function DailyTournaments() {
         return `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
     }
 
+    // Shown on All Filters, so a filter that is behind it is never a surprise.
+    const filtersOn = [selectedState, selectedType, selectedBuyin.min !== null || selectedBuyin.max !== null, selectedGameType !== 'all', minGuaranteed,
+        sortBy !== 'start_time', lateRegOpenOnly, tonightOnly, formatFilter !== 'all', gradeFilter !== 'all', timeSlotFilter !== 'all', valueOnly].filter(Boolean).length;
+
     function handleCalendarDateClick(dateStr) {
         setViewerNow(new Date());
         const d = new Date(dateStr + 'T12:00:00');
@@ -1393,7 +1397,7 @@ export default function DailyTournaments() {
                 <div className="pnm-top-filters">
                     <div className="filters-dropdown-group" data-all={allFilters}>
                         <button type="button" className="pnm-filter-select pnm-filter-toggle dt-all-filters" aria-expanded={allFilters} onClick={() => setAllFilters((v) => !v)}>
-                            {allFilters ? 'Fewer Filters' : 'All Filters'}
+                            {allFilters ? 'Fewer Filters' : 'All Filters'}{filtersOn > 0 && ` \u00b7 ${filtersOn}`}
                         </button>
                         <label htmlFor="dt-state-filter" className="dt-sr-only">State</label>
                         <select id="dt-state-filter" className="pnm-filter-select" value={selectedState ? selectedState.abbr : ''} onChange={(e) => {

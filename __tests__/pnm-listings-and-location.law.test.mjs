@@ -17,7 +17,7 @@ function db({ rows = [], value = null, count = 0 }) {
   return { wrote, from: (table) => {
     const query = { select: (_, options) => { query.head = options?.head; return query; }, eq: () => query, gte: () => query, order: () => query,
       range: async (from, to) => ({ data: rows.slice(from, to + 1), error: null }),
-      maybeSingle: async () => ({ data: value ? { value } : null, error: null }),
+      maybeSingle: async () => ({ data: value ? { value, updated_at: savedAt } : null, error: null }),
       upsert: async (row) => { wrote.push([table, row]); return { error: null }; },
       then: (ok, no) => Promise.resolve({ count, error: null }).then(ok, no) };
     return query;
@@ -33,7 +33,11 @@ test('the copy is taken once a day, and a thin read never replaces a good one', 
   const thin = db({ rows: day.slice(0, ENOUGH.games - 1) });
   assert.equal((await keepListings(thin, { nowMs: at })).kept, 0);
   assert.equal(thin.wrote.length, 0);
-  assert.deepEqual(await keepListings(null, { nowMs: at + 3600_000 }), { skipped: true });
+  // An hour later today's copy is there; the next day's run, or the first hour after a missed one, takes another.
+  assert.deepEqual(await keepListings(db({ rows: day, value: copy }), { nowMs: at + 3600_000 }), { skipped: true });
+  assert.deepEqual(await keepListings(db({ rows: day, value: copy }), { nowMs: at + 24 * 3600_000 }), { kept: 1200 });
+  assert.deepEqual(await keepListings(db({ rows: day, value: copy }), { nowMs: at + 29 * 3600_000 }), { kept: 1200 });
+  assert.deepEqual(await keepListings(null, { nowMs: at + 10 * 60_000 }), { skipped: true });
 });
 
 test('a quiet source keeps every room estimated, and a live one is never mixed with old rows', async () => {

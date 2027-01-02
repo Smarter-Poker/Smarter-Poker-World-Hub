@@ -537,8 +537,7 @@ body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.p
   outline:3px solid #94deff!important;
   outline-offset:2px;
 }
-body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.pnm-section,.pnc,.pnm-sd-panel-page) :is(a[aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.active,button:active,a:active),
-body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > button[aria-label="Explore Poker"] {
+body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.pnm-section,.pnc,.pnm-sd-panel-page) :is(a[aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.active,button:active,a:active) {
   background:var(--discovery-blue)!important;
   border-color:#7bcfff!important;
 }
@@ -1508,15 +1507,13 @@ body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true
 }
 
 
-/* Daily Tournaments on a phone: buy-in, game, distance, area and Still Enterable Today; the
-   other ten controls are behind All Filters. */
-.dt-all-filters {display:none!important}
+/* Daily Tournaments: one row of filters, and the rest behind All Filters. */
+.dt-all-filters.dt-all-filters {display:flex!important;align-items:center;order:9}
+.filters-dropdown-group[data-all="false"] > :is(#dt-state-filter,#dt-type-filter,#dt-gtd-filter,#dt-sort-filter,#dt-time-slot-filter,#dt-grade-filter,
+  [data-testid="late-reg-open-filter-btn"],[data-testid="daily-value-filter-btn"],[data-testid="daily-export-csv-btn"],[data-testid="daily-compare-top3-link"],
+  [data-testid="daily-webcal-subscribe-link"],[data-testid="daily-save-radar-btn"],.pnm-print-schedule-btn,[aria-label="Tournament Format"],.dt-plan-note) {display:none!important}
 @media screen and (max-width:640px) {
-  .dt-all-filters.dt-all-filters {display:flex!important;align-items:center;order:9}
-  .filters-dropdown-group[data-all="false"] > :is(#dt-state-filter,#dt-type-filter,#dt-gtd-filter,#dt-sort-filter,#dt-time-slot-filter,#dt-grade-filter,
-    [data-testid="late-reg-open-filter-btn"],[data-testid="daily-value-filter-btn"],[data-testid="daily-export-csv-btn"],[data-testid="daily-compare-top3-link"],
-    #dt-game-filter,#dt-distance-filter,[data-testid="playing-tonight-filter-btn"],[data-testid="daily-save-radar-btn"],.pnm-clear-btn,
-    [data-testid="daily-webcal-subscribe-link"],.pnm-print-schedule-btn,[aria-label="Tournament Format"],.dt-plan-note) {display:none!important}
+  .filters-dropdown-group[data-all="false"] > :is(#dt-game-filter,#dt-distance-filter,[data-testid="playing-tonight-filter-btn"],.pnm-clear-btn) {display:none!important}
 }
 
 @media screen and (max-width:640px) {
