@@ -47,6 +47,7 @@ import {
 import { operatorRows } from '../../../src/lib/poker-near-me/operatorRows.server.mjs';
 import { fetchCommanderLiveBridge } from '../../../src/lib/poker-near-me/commanderBridge.mjs';
 import { withSavedListings } from '../../../src/lib/poker-near-me/listingsBackup.mjs';
+import { PICK_DAYS, roomsThatMiss } from '../../../src/lib/poker-near-me/pickAnswers.mjs';
 import { LEARN_DAYS, learnedScales } from '../../../src/lib/poker-near-me/learnedTables.mjs';
 import { SHUT_WORDS, estimateBasis, usualTablesThroughTheDay, usualWeek, withUsualTables } from '../../../src/lib/poker-near-me/usualTables.mjs';
 
@@ -180,6 +181,15 @@ async function recentPlayerReports(supabase, now) {
   await shut;
   playerReports = { at: now, rows: error ? playerReports.rows : data || [] };
   return playerReports.rows;
+}
+// Rooms where the players we sent found no game. Unreadable answers keep the last list and never hide a room on their own.
+let missing = { at: 0, rooms: new Set() };
+async function roomsPlayersMissed(supabase, now) {
+  if (now - missing.at < 5 * 60 * 1000) return missing.rooms;
+  const { data, error } = await supabase.from('pnm_pick_answers').select('venue_id, user_id, was_running, created_at')
+    .gte('answered_on', new Date(now - PICK_DAYS * 86400000).toISOString().slice(0, 10)).order('created_at', { ascending: false }).limit(1000);
+  missing = { at: now, rooms: error ? missing.rooms : roomsThatMiss(data) };
+  return missing.rooms;
 }
 const withLearned = (scales) => (row) => {
   const room = resolveSnapshotMetaForLiveVenue(row);
@@ -992,6 +1002,8 @@ export default async function handler(req, res) {
           estimate_basis: estimateBasis(v.games || [], withLearned(learned)(v)) }
         : v));
     }
+    const missed = countsOnlyMode || compactMode ? new Set() : await roomsPlayersMissed(supabase, now).catch(() => new Set());
+    if (missed.size) outputVenues = outputVenues.map((v) => (missed.has(String(v.venue_id)) ? { ...v, often_no_game: true } : v));
     if (countsOnlyMode) {
       outputVenues = outputVenues.map((v) => {
         const knownLive = Boolean(v.live_count_known);

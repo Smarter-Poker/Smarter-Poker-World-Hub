@@ -1291,7 +1291,8 @@ function LiveGamesFeed({
                 'estimated' | 'catalog'). It was captured into globalStats.dataMode and then never
                 rendered, so modelled table counts were presented to users as a live
                 scrape. Surface it. */}
-            {(globalStats.dataMode === 'estimated' || globalStats.dataMode === 'mixed') && !selectedVenue && (
+            {/* Before the counts arrive too: it used to push the whole list down when they did. */}
+            {[null, 'estimated', 'mixed'].includes(globalStats.dataMode) && !selectedVenue && (
                 <div style={{
                     margin: '0 16px 12px', padding: '10px 16px', borderRadius: 10,
                     background: LGF_ADVISORY.well, border: `1px solid ${LGF_ADVISORY.edge}`,
@@ -1302,7 +1303,7 @@ function LiveGamesFeed({
                     </svg>
                     <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 12, fontWeight: 700, color: LGF_ADVISORY.ink }}>
-                            {globalStats.dataMode === 'estimated' ? 'About How Many Tables Are Going' : 'Some Table Counts Are Estimated'}
+                            {globalStats.dataMode !== 'mixed' ? 'About How Many Tables Are Going' : 'Some Table Counts Are Estimated'}
                         </div>
                         <div style={{ fontSize: 12, color: LGF_ADVISORY.inkSoft, marginTop: 1 }}>
                             {USUAL_TABLES_NOTE}. Call The Room Before You Go.

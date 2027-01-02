@@ -218,6 +218,42 @@ await step('The bar poker list fills the phone on every page that holds it', asy
   return `${seen.join(', ')}px wide`;
 });
 
+// On 2027-01-02 a redesign passed every step above and its pages jumped while they loaded. Chrome's engine
+// says how far; the limits are about twice what a slow phone gets on a normal day.
+if (!process.env.PNM_LIVE_ENGINE) {
+  const chrome = await chromium.launch();
+  for (const [name, path, area, slowest] of [
+    ['The front page', '/hub/poker-near-me/lobby', false, 12000], ['The front page, for a player who came back', '/hub/poker-near-me/lobby', true, 14000],
+    ['A room page', '/hub/venues/3096', false, 12000], ['Daily Tournaments', '/hub/daily-tournaments', true, 12000],
+    ['Live Games', '/hub/poker-near-me/live-games', false, 14000], ['The map', '/hub/poker-near-me/map', false, 16000],
+  ]) {
+    await step(`${name} loads in time and does not jump`, async () => {
+      const phone = await chrome.newContext({ ...devices['Pixel 7'] });
+      try {
+        const tab = await phone.newPage();
+        const wire = await phone.newCDPSession(tab);
+        await wire.send('Network.enable');
+        await wire.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 204800, uploadThroughput: 84375 });
+        await wire.send('Emulation.setCPUThrottlingRate', { rate: 3 });
+        await tab.addInitScript((saved) => {
+          if (saved) localStorage.setItem('pnm_manual_area_v1', saved);
+          Object.assign(window, { pnmMoved: 0, pnmMain: 0, pnmWhat: [] });
+          new PerformanceObserver((list) => { for (const entry of list.getEntries()) { if (!entry.hadRecentInput) { window.pnmMoved += entry.value; window.pnmWhat.push(`${entry.value.toFixed(2)} ${entry.sources[0]?.node?.className || ''}`.slice(0, 50)); } } }).observe({ type: 'layout-shift', buffered: true });
+          new PerformanceObserver((list) => { window.pnmMain = list.getEntries().at(-1).startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
+        }, area ? JSON.stringify({ ...AREA, time: Date.now() - 1000 }) : '');
+        const opened = await tab.goto(base + path, { waitUntil: 'load', timeout: 90000 });
+        need(opened?.ok(), `answered ${opened?.status()}`);
+        await tab.waitForTimeout(8000);
+        const { moved, main, what } = await tab.evaluate(() => ({ moved: window.pnmMoved, main: Math.round(window.pnmMain), what: window.pnmWhat }));
+        need(moved < 0.1, `it moved ${moved.toFixed(2)}, and 0.1 is the limit: ${what.join(', ')}`);
+        need(main > 0 && main < slowest, `its main part took ${(main / 1000).toFixed(1)} seconds, and ${slowest / 1000} is the limit`);
+        return `moved ${moved.toFixed(3)}, main part in ${(main / 1000).toFixed(1)}s`;
+      } finally { await phone.close(); }
+    });
+  }
+  await chrome.close();
+}
+
 await browser.close();
 const failed = steps.find((s) => !s.ok);
 if (report) fs.writeFileSync(report, JSON.stringify({ steps, failure: failed ? `${failed.name}: ${failed.error}` : null }, null, 2));

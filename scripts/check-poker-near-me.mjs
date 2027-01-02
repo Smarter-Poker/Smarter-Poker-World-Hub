@@ -3,9 +3,10 @@
  * On 2027-01-01 five pushes each lost twenty minutes to a rule that one command would have
  * found: an unimported name, Title Case, a guide review, a page budget, an unpinned function.
  *
- *   npm run check:pnm
+ *   npm run check:pnm             everything, before a push
+ *   npm run check:pnm -- --quick  while working: types, and the tests that name a file you changed
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 
@@ -35,7 +36,17 @@ const jobs = [
     '--test-skip-pattern=stays tonight at|a change that breaks a rule is refused', `__tests__/${file}`]),
 ];
 
-const failed = [];
+const quick = process.argv.includes('--quick');
+if (quick) {
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).split('\n').filter(Boolean);
+  const changed = [...new Set([...git('diff', '--name-only', 'origin/main'), ...git('ls-files', '--others', '--exclude-standard')])];
+  const names = changed.map((file) => file.split('/').pop().replace(/\.[a-z]+$/, '')).filter((name) => name.length > 4 && name !== 'index');
+  const near = files.filter((file) => changed.includes(file) || names.some((name) => text[file.slice('__tests__/'.length)].includes(name)));
+  jobs.splice(0, jobs.length, ['npx', 'tsc', '--noEmit', '-p', '.'], ...Array.from({ length: 3 }, (_, n) => near.filter((_file, index) => index % 3 === n)).filter((list) => list.length).map((list) => ['node', '--experimental-vm-modules', '--test', ...list]));
+  files.splice(0, files.length, ...near);
+}
+
+let failed = [];
 const run = (job) => new Promise((done) => {
   const child = spawn(job[0], job.slice(1), { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SHARED_RUN_PARTS: '4', TMPDIR: fs.realpathSync(os.tmpdir()) } });
   let output = '';
@@ -44,12 +55,18 @@ const run = (job) => new Promise((done) => {
   const timer = setTimeout(() => { output += '\nSTOPPED AFTER FIVE MINUTES. This is not a pass.'; child.kill(); }, 300000);
   child.on('close', (code) => {
     clearTimeout(timer);
-    if (code !== 0) failed.push({ name: job.slice(0, 5).join(' ').slice(0, 110), output });
+    if (code !== 0) failed.push({ job, name: job.slice(0, 5).join(' ').slice(0, 110), output });
     done();
   });
 });
 const queue = [...jobs];
 await Promise.all(Array.from({ length: Math.max(2, Math.min(6, os.cpus().length - 2)) }, async () => { while (queue.length) await run(queue.shift()); }));
+// A busy machine fails tests that hold themselves to a clock (twice on 2027-01-02). Whatever failed in
+// the crowd is run once more with the machine to itself, and only what fails again is a failure.
+const crowded = failed;
+failed = [];
+for (const { job } of crowded) await run(job);
+if (crowded.length > failed.length) console.log(`${crowded.length - failed.length} passed only when run alone: this machine is busy.`);
 for (const { name, output } of failed) {
   const lines = output.split('\n');
   const named = [...new Set(lines.filter((line) => /^\s*✖ (?!failing tests)|^not ok|AssertionError/.test(line)))];

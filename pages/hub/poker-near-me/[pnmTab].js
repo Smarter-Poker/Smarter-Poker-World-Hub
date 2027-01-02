@@ -29,6 +29,7 @@ import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccount
 import { useRouter } from 'next/router';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
+import Head from 'next/head';
 import { getVenueLogoUrl } from '../../../src/components/poker-near-me/pnm-utils.js';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
@@ -198,8 +199,19 @@ const SeasonalCalendar = dynamic(
 );
 const LiveGamesFeed = dynamic(() => import('../../../src/components/poker-near-me/LiveGamesFeed'), {
   ssr: false,
-  loading: () => <PanelSkeleton height={320} />,
+  // As tall as the screen: a shorter one showed the links under the list, then pushed them away.
+  loading: () => <PanelSkeleton height="90svh" />,
 });
+
+// A map needs three downloads, and each used to be asked for by the one before it. On the map's own
+// address they are asked for together, as soon as this page's code runs (2027-01-02).
+if (typeof window !== 'undefined' && /\/poker-near-me\/map\/?$/.test(window.location.pathname)) {
+  Promise.all([
+    import('../../../src/components/poker-near-me/MapTabPanel'),
+    import('../../../src/components/poker-near-me/VenueMap'),
+    import('../../../src/lib/poker-near-me/mapRuntime').then((map) => map.loadPokerMapRuntime()),
+  ]).catch(() => { /* The panel asks again and shows its own message. */ });
+}
 
 import {
   cachedFetch,
@@ -3995,6 +4007,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         jsonLd={pageJsonLd}
       />
 
+      {canonicalSlug === 'map' && <Head><link rel="preconnect" href="https://server.arcgisonline.com" key="map-tiles" /></Head>}
+
       <SkipToMainLink targetId="main-content" />
 
       <HubPageShell
@@ -4125,20 +4139,20 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               />}
               </div>
               {(directorySource !== 'supabase' || !directoryProgress.complete) && (
-                <div className="pnm-directory-source" role="status" aria-live="polite" data-directory-source={directorySource}>
+                <div className={directorySource === 'supabase' ? 'gso-visually-hidden' : 'pnm-directory-source'} role="status" aria-live="polite" data-directory-source={directorySource}>
                   <span>
                     {directorySource === 'supabase'
-                      ? `Loading live venue registry - ${directoryProgress.loaded} rooms ready.`
+                      ? `Loading Rooms. ${directoryProgress.loaded} Ready.`
                       : directorySource === 'unavailable'
-                      ? 'The venue registry is temporarily unavailable.'
+                      ? 'The Room List Is Not Available Right Now.'
                       : directorySource === 'partial_live'
-                        ? `Live registry refresh stopped after ${directoryProgress.loaded} rooms. Existing results remain available.`
+                        ? `Only ${directoryProgress.loaded} Rooms Loaded. The Rest Could Not Be Reached.`
                       : directorySource === 'browser_cache'
-                        ? 'Live registry refresh is unavailable. Showing your most recent verified directory cache.'
-                        : `Live registry refresh is unavailable. Showing the published venue snapshot${snapshotGeneratedLabel ? ` from ${snapshotGeneratedLabel}` : ''}.`}
+                        ? 'No Connection. Showing The Rooms Saved On This Phone.'
+                        : `No Connection. Showing Our Saved Room List${snapshotGeneratedLabel ? ` From ${snapshotGeneratedLabel}` : ''}.`}
                   </span>
                   {directorySource !== 'supabase' && (
-                    <button type="button" onClick={() => router.reload()}>Retry Live Registry</button>
+                    <button type="button" onClick={() => router.reload()}>Try Again</button>
                   )}
                 </div>
               )}

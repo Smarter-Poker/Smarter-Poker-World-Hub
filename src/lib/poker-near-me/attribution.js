@@ -45,6 +45,11 @@ const ALLOWED_ATTRIBUTION_EVENTS = new Set([
   'found_it',
   'not_found',
   'missing',
+  // Was our pick right (ArrivalAsk.jsx), and who was asked along (PlanToPlay.jsx).
+  'pick_right',
+  'pick_wrong',
+  'plan_made',
+  'plan_joined',
 ]);
 
 const SIGNS_OF_LIFE = ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown'];

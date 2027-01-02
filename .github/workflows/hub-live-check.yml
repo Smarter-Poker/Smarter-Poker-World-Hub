@@ -419,7 +419,15 @@ jobs:
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts
 
-      - run: npx playwright install --with-deps webkit
+      # Safari's engine uses the pages; only Chrome's can say how far they move while loading.
+      - run: npx playwright install --with-deps webkit chromium
+
+      # Every table count rests on one source. This is the day it goes quiet, on the real saved copy. Read only.
+      - name: Rehearse the day the game listings stop
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        timeout-minutes: 3
+        run: node scripts/qualification/pnmOutageDrill.mjs "$RUNNER_TEMP/pnm-live.json"
 
       # A page can be slow once. Two failures in a row are a real one.
       - name: Use Poker Near Me as a player would

@@ -37,6 +37,14 @@ export function rememberMyGame(choices) {
   const {kind, stakes, game, cap} = lobbyPreferences(choices, null);
   try { window.localStorage.setItem(MY_GAME_KEY, JSON.stringify({kind, stakes, game, cap})); } catch { /* Storage is optional. */ }
 }
+/** Has this player ever been asked what they play? One tap answers it for good, whatever the answer. */
+const ASKED_KEY = 'pnm:my-game-asked:v1';
+export function askedMyGame() {
+  try { return window.localStorage.getItem(ASKED_KEY) === '1'; } catch { return true; }
+}
+export function nowAskedMyGame() {
+  try { window.localStorage.setItem(ASKED_KEY, '1'); } catch { /* Asked again next time. */ }
+}
 export function readMyGame() {
   try { return lobbyPreferences(JSON.parse(window.localStorage.getItem(MY_GAME_KEY)), null); } catch { return defaultLobbyChoices; }
 }

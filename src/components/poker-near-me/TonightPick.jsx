@@ -5,7 +5,12 @@ import { rememberHeading } from '../../lib/poker-near-me/arrivalAsk.mjs';
 import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 import styles from './TonightPick.module.css';
 
-export default function TonightPick({ picks, choices, evening, checking, radius, onChangeGame, changing }) {
+const GAMES = [
+  ['$1/$3 Cash', { kind: 'CASH', game: 'NLH', stakes: 'LOW' }], ['$2/$5 Cash', { kind: 'CASH', game: 'NLH', stakes: 'MID' }],
+  ['Tournaments', { kind: 'TOURNAMENT' }], ['PLO', { kind: 'CASH', game: 'PLO' }], ['A Bit Of Everything', {}],
+];
+
+export default function TonightPick({ picks, choices, evening, checking, radius, onChangeGame, changing, onSayGame }) {
   const [first, ...rest] = picks;
   const place = first && { ...first.row, id: first.room, name: first.name };
   return (
@@ -20,10 +25,15 @@ export default function TonightPick({ picks, choices, evening, checking, radius,
           <ul>{first.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
           <div className={styles.go}>
             <a data-main="true" href={buildVenueNavigationLinks(place).googleMaps} target="_blank" rel="noopener noreferrer"
-              onClick={() => { rememberHeading(place); trackPnmAttribution('directions_click', { surface: 'tonight_pick', venueId: first.room, target: 'google_maps' }); }}>Get Directions</a>
+              onClick={() => { rememberHeading(place, Date.now(), undefined, true); trackPnmAttribution('directions_click', { surface: 'tonight_pick', venueId: first.room, target: 'google_maps' }); }}>Get Directions</a>
             <a href={first.href}>See The Room</a>
           </div>
         </div>
+        {onSayGame && <div className={styles.say} role="group" aria-labelledby="what-you-play" data-testid="what-you-play">
+          <h3 id="what-you-play">What Do You Play?</h3>
+          <p>One Tap, And Every Page Here Starts With Your Game.</p>
+          <div>{GAMES.map(([label, game]) => <button type="button" key={label} onClick={() => onSayGame(game)}>{label}</button>)}</div>
+        </div>}
         {rest.length > 0 && <div className={styles.rest}>
           <h3>If Not There</h3>
           {rest.map((pick) => <a key={pick.key} href={pick.href}>

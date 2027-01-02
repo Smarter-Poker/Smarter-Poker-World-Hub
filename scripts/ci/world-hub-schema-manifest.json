@@ -10000,6 +10000,35 @@
         "tried_at"
       ]
     },
+    "pnm_pick_answers": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "answered_on",
+        "created_at",
+        "user_id",
+        "venue_id",
+        "was_running"
+      ]
+    },
+    "pnm_plan_players": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "plan_id",
+        "user_id"
+      ]
+    },
+    "pnm_plans_to_play": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "game",
+        "id",
+        "play_on",
+        "user_id",
+        "venue_id"
+      ]
+    },
     "pnm_player_plan_operations": {
       "source": "live-supabase-gen-types",
       "columns": [

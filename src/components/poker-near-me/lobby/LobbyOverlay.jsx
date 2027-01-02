@@ -2,7 +2,7 @@ import { tournamentPagePath } from '../../../lib/poker-near-me/tournamentPage.mj
 import styles from './ManualSearch.module.css';
 import React from 'react';
 import { localRows, milesFrom } from '../../../lib/poker-near-me/localDiscovery.mjs';
-import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritizeCash, cashPicks, playingToday, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, rememberMyGame, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
+import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritizeCash, cashPicks, playingToday, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, rememberMyGame, askedMyGame, nowAskedMyGame, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
 import { bestEntry } from '../../../lib/poker-near-me/worthTheDrive.mjs';
 import { atMyStakes, tonightPicks } from '../../../lib/poker-near-me/tonightPick.mjs';
 import TonightPick from '../TonightPick';
@@ -95,10 +95,14 @@ export default function LobbyOverlay({
       setStorageError(false);
     } catch { setStorageError(true); }
   }
+  // Asked once, only of somebody who has never said. Changing the filters answers it too.
+  const [asking, setAsking] = React.useState(false);
+  React.useEffect(() => { setAsking(!askedMyGame()); }, []);
+  const active = Object.keys(defaultLobbyChoices).filter(key=>choices[key] !== defaultLobbyChoices[key]).length;
+  React.useEffect(() => { if (asking && active) { nowAskedMyGame(); setAsking(false); } }, [asking, active]);
   const [expanded, setExpanded] = React.useState(false);
   const [moreCash, setMoreCash] = React.useState(false);
   const [moreStarts, setMoreStarts] = React.useState(false);
-  const active = Object.keys(defaultLobbyChoices).filter(key=>choices[key] !== defaultLobbyChoices[key]).length;
   function changeChoice(key, value) {
     setChoices({...choices,[key]:value});
   }
@@ -132,7 +136,10 @@ export default function LobbyOverlay({
   const expandTo = [10,25,50,100,150].find(value => value > Number(radius));
   const venues = eligible.filter(room=>(!choices.live && choices.game==='ALL' && choices.stakes==='ANY') || matchingRooms.has(room)).filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const shortcuts = [['livegames','Cash',0],['calendar','Tournaments',1],['nearme','Venues',2]];
-  if (!areaReady) return <div className={styles.loading} role="status" data-area-loading="true">Loading Nearby Poker…</div>;
+  if (!areaReady) return <div className={`pnm-nearby ${styles.waiting}`} data-area-loading="true">
+    {/* What a first visit gets, in the same place and with the same picture, so the page's largest part is in its first paint. */}
+    <div className={`pnm-feature ${styles.search}`} role="status"><strong>Find Nearby Poker</strong>Checking Your Area…</div>
+  </div>;
   return (
     <div className="pnm-nearby" data-area-loading={center && waiting ? 'true' : undefined}>
       <div className="pnm-location-bar">
@@ -165,7 +172,8 @@ export default function LobbyOverlay({
       </button> : <>
         {previewAt && <p role="status" className={styles.preview}>Saved Listings · {new Date(previewAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} · {roomsError || status === 'error' ? 'Offline Copy' : 'Refreshing'}</p>}
         <TonightPick picks={answers} choices={choices} evening={evening} radius={radius} changing={expanded}
-          checking={waiting || roomsLoading || status === 'loading'} onChangeGame={()=>setExpanded(v=>!v)}/>
+          checking={waiting || roomsLoading || status === 'loading'} onChangeGame={()=>setExpanded(v=>!v)}
+          onSayGame={asking ? (game) => { nowAskedMyGame(); setAsking(false); setChoices({...defaultLobbyChoices, ...game}); } : undefined}/>
       <section className={styles.filters} id="nearby-game-filters" hidden={!expanded} aria-label="My Game">
         <label>I Play
           <select value={choices.kind} onChange={e=>changeChoice('kind',e.target.value)}>
