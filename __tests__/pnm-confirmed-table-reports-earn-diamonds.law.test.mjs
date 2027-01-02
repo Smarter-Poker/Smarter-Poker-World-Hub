@@ -18,10 +18,10 @@ test('agreement is another player, the same game, the same hour and nearly the s
   }
 });
 
-function database(others, ages) {
+function database(others, ages, together = { count: 0, error: null }) {
   const paid = [];
-  const chain = (data) => { const step = new Proxy({}, { get: (_t, key) => key === 'then' ? (done) => done({ data, error: null }) : () => step }); return step; };
-  return { paid, supabase: { from: (table) => chain(table === 'live_games' ? others : Object.entries(ages).map(([id, days]) => ({ id, created_at: new Date(now - days * 86400000).toISOString() }))) },
+  const chain = (data, more = { error: null }) => { const step = new Proxy({}, { get: (_t, key) => key === 'then' ? (done) => done({ data, ...more }) : () => step }); return step; };
+  return { paid, supabase: { from: (table) => table === 'diamond_transactions' ? chain(null, together) : chain(table === 'live_games' ? others : Object.entries(ages).map(([id, days]) => ({ id, created_at: new Date(now - days * 86400000).toISOString() }))) },
     award: async (_db, call) => { paid.push(call); return { ok: true, data: { success: true, awarded: 10 } }; } };
 }
 
@@ -37,6 +37,18 @@ test('no agreement, or an account made today, pays nobody, and a failure never l
     assert.deepEqual(db.paid, []);
   }
   assert.equal(await rewardAgreement({ supabase: { from: () => { throw new Error('down'); } }, mine, now }), 0);
+});
+
+test('the same two players are paid together three times in thirty days, no more', async () => {
+  const ages = { me: 9, you: 9 };
+  const third = database([report('you', 3)], ages, { count: 2, error: null });
+  assert.equal(await rewardAgreement({ ...third, mine, now }), 10);
+  assert.deepEqual(third.paid.map((call) => [call.p_user_id, call.p_metadata.agreed_with]), [['me', 'you'], ['you', 'me']], 'each payment names the other player, which is what is counted');
+  for (const together of [{ count: 3, error: null }, { count: null, error: { message: 'down' } }]) {
+    const db = database([report('you', 3)], ages, together);
+    assert.equal(await rewardAgreement({ ...db, mine, now }), 0);
+    assert.deepEqual(db.paid, []);
+  }
 });
 
 test('the route pays, the player is told, and the amount is the catalog one', () => {

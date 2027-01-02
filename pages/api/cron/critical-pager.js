@@ -32,7 +32,7 @@ import { esc } from '../../../src/lib/dailyDigest/render.mjs';
 import { watchHetznerSilence } from '../../../src/lib/ops/hetznerSilence.mjs';
 import { messageOwner } from '../../../src/lib/ops/ownerMessenger.mjs';
 import { watchTextChannel } from '../../../src/lib/ops/textChannel.mjs';
-import { watchPokerNearMe } from '../../../src/lib/ops/pokerNearMeWatch.mjs';
+import { watchPokerNearMe, watchRoomFacts } from '../../../src/lib/ops/pokerNearMeWatch.mjs';
 import { watchScheduledJobs } from '../../../src/lib/ops/scheduledJobWatch.mjs';
 import { watchCommanderSaves } from '../../../src/lib/ops/commanderSaveWatch.mjs';
 import commanderEvaluateGameAlerts from '../internal/commander-evaluate-game-alerts';
@@ -166,6 +166,7 @@ async function handler(req, res) {
     // Every quarter hour: does Poker Near Me still answer with rooms, tables and tournaments?
     let pokerNearMe;
     try { pokerNearMe = await watchPokerNearMe(sb); } catch (err) { pokerNearMe = { error: err?.message || String(err) }; }
+    try { const facts = await watchRoomFacts(sb); if (!facts.skipped) pokerNearMe = { ...pokerNearMe, facts }; } catch (err) { pokerNearMe = { ...pokerNearMe, facts: { error: err?.message || String(err) } }; }
 
     let commanderSaves;
     try { commanderSaves = await watchCommanderSaves(sb); } catch (err) { commanderSaves = { error: err?.message || String(err) }; }

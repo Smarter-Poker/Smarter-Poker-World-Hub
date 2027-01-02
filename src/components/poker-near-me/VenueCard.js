@@ -336,7 +336,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
     const modeledCashGames = isModeledCashGameData(venue?.live_data);
     const catalogCashGames = venue?.live_data?.data_mode === 'catalog';
     const unavailableCashGames = venue?.live_data?.live_count_known === false && !catalogCashGames;
-    const publishedCashGameLabel = cashGameCountLabel(venue?.live_data);
+    const publishedCashGameLabel = cashGameCountLabel(venue?.live_data, venue?.hours);
     // Provenance of the published count, in cashGameCountLabel's own precedence.
     // Only an observed live count earns the green signal; modeled, mixed,
     // catalog-only and unavailable counts print in their own honest inks.

@@ -2,6 +2,7 @@ import React, { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { buildVenueNavigationLinks } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
+import { rememberHeading } from '../../lib/poker-near-me/arrivalAsk.mjs';
 import { acceptGuestOffer } from '../seo/GuestConversionBar';
 import { getActiveGuestOffer, guestOfferForPath, subscribeGuestOffers } from '../../lib/seo/guestOffers.mjs';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
@@ -45,7 +46,7 @@ export default function VenueMobileActionBar({
           target="_blank"
           rel="noopener noreferrer"
           className="venue-mobile-sticky-btn venue-mobile-sticky-btn--primary"
-          onClick={() => trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'google_maps' })}
+          onClick={() => { rememberHeading(venue); trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'google_maps' }); }}
         >
           Directions
         </a>
@@ -57,7 +58,7 @@ export default function VenueMobileActionBar({
           rel="noopener noreferrer"
           className="venue-mobile-sticky-btn"
           aria-label="Request Ride To Room"
-          onClick={() => trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: navLinks.uber ? 'uber' : 'lyft' })}
+          onClick={() => { rememberHeading(venue); trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: navLinks.uber ? 'uber' : 'lyft' }); }}
         >
           {navLinks.uber ? 'Uber' : 'Lyft'}
         </a>

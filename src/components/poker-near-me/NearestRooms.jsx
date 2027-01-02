@@ -5,8 +5,9 @@ import { getVenueLogoUrl } from './pnm-utils';
 import { coarsePoint } from '../../lib/home-games/savedSearchMatch.mjs';
 import { nearbyRoomsFromAnchor } from '../../lib/poker-near-me/nearbyRooms.mjs';
 
-/** How the nightly collector and our own notes say a room is shut. */
-export const ROOM_IS_SHUT = /temporarily closed|reported closed|not open yet|permanently closed/i;
+import { ROOM_IS_SHUT } from '../../lib/poker-near-me/usualTables.mjs';
+
+export { ROOM_IS_SHUT };
 
 /** The three card rooms closest to a player, leaving out one (the closed room they came from) and any that is shut. */
 export default function NearestRooms({ origin, without = null, title = 'Closest Poker Rooms' }) {

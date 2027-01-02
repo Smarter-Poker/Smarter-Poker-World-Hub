@@ -789,3 +789,129 @@ test('the map says You Are Here, over the rooms, and a tap still reaches the roo
   await page.mouse.click(box.x + box.width / 2, box.y + 8);
   await expect(page.locator('.venue-popup')).toContainText(VENUES[1].name);
 });
+
+// What a player does on a phone, start to finish. Every step here has broken for a real
+// player before; each had its own test and nothing walked from one to the next.
+test('the phone walk-through: open the map, tap a room, wait, leave, come back, get directions, say how busy it is', async ({ page, context, baseURL }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.addInitScript((here) => {
+    localStorage.setItem('pnm_location_mode', 'manual');
+    localStorage.setItem('pnm_location_enabled', '1');
+    localStorage.setItem('pnm_last_location', JSON.stringify(here));
+    (window as any).__opened = [];
+    window.open = ((url: string) => { (window as any).__opened.push(String(url)); return null; }) as any;
+  }, { lat: VENUES[2].latitude, lng: VENUES[2].longitude, source: 'manual' });
+  await page.goto('/hub/poker-near-me/venues', { waitUntil: 'load' });
+  const map = page.locator('.pnm-leaflet-map').first();
+  await map.scrollIntoViewIfNeeded();
+  await expect(map).toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
+  await expect(map.locator('.pnm-you-are-here')).toHaveText('You Are Here');
+  // A room by name: which pin comes first differs by browser, and one of them is a series.
+  const pin = map.locator('.leaflet-marker-icon[title="Fixture Desert Card Club"]');
+  const name = (await pin.getAttribute('title'))!;
+  await pin.click();
+  const card = page.locator('.venue-popup');
+  await expect(card).toContainText(name);
+
+  // The phone is put away for a minute and picked up again: the card is still there.
+  await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); });
+  await page.waitForTimeout(3000);
+  await expect(card).toContainText(name);
+
+  // The room opens over the map, and closing it puts the player back where they were.
+  const details = card.locator('.fsp-trigger');
+  const room = (await details.getAttribute('data-url'))!.match(/venues\/(\d+)/)![1];
+  await details.click();
+  const sheet = page.getByRole('dialog', { name });
+  await expect(sheet).toBeVisible({ timeout: 30_000 });
+  await expect(sheet.frameLocator('iframe').locator('h1').first()).toContainText(name, { timeout: 60_000 });
+  await sheet.getByRole('button', { name: /close/i }).first().click();
+  await expect(sheet).toHaveCount(0);
+  await expect(map).toHaveAttribute('data-map-ready', 'true');
+
+  // Gone to the room's own page, and back, and there again.
+  await page.goto(`/hub/venues/${room}`, { waitUntil: 'load' });
+  await expect(page.locator('h1').first()).toContainText(name, { timeout: 30_000 });
+  await page.goBack();
+  await expect(page.locator('.pnm-leaflet-map').first()).toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
+  await page.goForward();
+  await expect(page.locator('h1').first()).toContainText(name, { timeout: 30_000 });
+
+  const directions = page.getByRole('button', { name: /directions/i }).or(page.getByRole('link', { name: /directions/i })).first();
+  await expect(directions).toBeVisible({ timeout: 30_000 });
+  await page.route(/maps\.(apple|google)\.com|google\.com\/maps/, (route) => route.fulfill({ status: 204, body: '' }));
+  await directions.click({ noWaitAfter: true });
+  const heading = () => page.evaluate(() => localStorage.getItem('pnm_heading_to'));
+  await expect.poll(heading, { timeout: 10_000 }).toContain(room);
+
+  // Half an hour later, at the table, the lobby asks one question about that room.
+  await page.evaluate(() => {
+    const going = JSON.parse(localStorage.getItem('pnm_heading_to')!);
+    for (const key of Object.keys(going)) if (typeof going[key] === 'number' && going[key] > 1e12) going[key] -= 30 * 60 * 1000;
+    localStorage.setItem('pnm_heading_to', JSON.stringify(going));
+  });
+  await page.goto('/hub/poker-near-me/lobby', { waitUntil: 'load' });
+  const ask = page.locator('[data-testid="arrival-ask"]');
+  await expect(ask).toContainText(name, { timeout: 30_000 });
+  for (const tap of await ask.locator('a, button').all()) expect((await tap.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await ask.getByRole('link').first().click();
+  await expect(page).toHaveURL(new RegExp(`/hub/venues/${room}\\?ask=tables`), { timeout: 30_000 });
+});
+
+test('a phone may show where it is when asked, and only on this map', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: Number(VENUES[1].latitude), longitude: Number(VENUES[1].longitude) });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const sent: string[] = [];
+  page.on('request', (request) => { sent.push(request.url() + (request.postData() || '')); });
+  await page.goto('/hub/poker-near-me/map', { waitUntil: 'load' });
+  const button = page.getByRole('button', { name: 'Show Where I Am' });
+  if (!(await button.isVisible().catch(() => false))) await page.getByRole('button', { name: /full screen|expand/i }).first().click();
+  await expect(button).toBeVisible({ timeout: 30_000 });
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const before = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  sent.length = 0;
+  await button.click();
+  await expect(page.locator('.pnm-you-are-here').first()).toHaveText('You Are Here', { timeout: 30_000 });
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).toBe(before);
+  const here = String(VENUES[1].latitude);
+  expect(sent.filter((line) => line.includes(here) && !/tile/.test(line))).toEqual([]);
+});
+
+// Seen once on an iPhone on a day of many releases: Details closed the full screen map and no
+// room opened. The sheet was its own download. Nothing may need downloading at that tap.
+test('from the full screen map Details opens the room even when no more code can be downloaded', async ({ page, context, baseURL }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.addInitScript((here) => {
+    localStorage.setItem('pnm_location_mode', 'manual');
+    localStorage.setItem('pnm_location_enabled', '1');
+    localStorage.setItem('pnm_last_location', JSON.stringify(here));
+  }, { lat: VENUES[2].latitude, lng: VENUES[2].longitude, source: 'manual' });
+  await page.goto('/hub/poker-near-me/venues', { waitUntil: 'load' });
+  const map = page.locator('.pnm-leaflet-map').first();
+  await map.scrollIntoViewIfNeeded();
+  await expect(map).toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
+  await page.getByRole('button', { name: /full screen/i }).first().click();
+  const pin = map.locator('.leaflet-marker-icon[title="Fixture Desert Card Club"]');
+  await expect(pin).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { (window as any).__samePage = true; });
+  const refused: string[] = [];
+  await page.route(/\/_next\/static\/.*\.js/, (route) => {
+    if (route.request().frame() !== page.mainFrame()) return route.fallback();
+    refused.push(route.request().url());
+    return route.abort();
+  });
+  await pin.click();
+  await page.locator('.venue-popup .fsp-trigger').click();
+  await expect(page.getByRole('dialog', { name: 'Fixture Desert Card Club' })).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(2000); // a failed download reloads the page after 1.2 seconds
+  expect(await page.evaluate(() => (window as any).__samePage), `page reloaded after ${refused.join(', ')}`).toBe(true);
+  await expect(page.getByRole('dialog', { name: 'Fixture Desert Card Club' })).toBeVisible();
+});

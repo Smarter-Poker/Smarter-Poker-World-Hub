@@ -279,7 +279,8 @@ test('Round 3 ecosystem bridges, aliases, and Past Editions stay wired in source
   assert.match(tripPlanner, /\/api\/poker\/calendar-feed\?venue_ids=/);
 
   const venuePage = read('pages/hub/venues/[id].js');
-  assert.match(venuePage, /Start Cash Session/);
+  assert.match(read('src/components/poker-near-me/VenueWarmupAndSessionCard.jsx'), /Start Cash Session/);
+  assert.doesNotMatch(venuePage, /Start Cash Session/, 'one button, not two');
   assert.match(venuePage, /Subscribe Schedule \(ICS\)/);
   assert.match(venuePage, /describeVenueVisitorRules/);
   assert.match(venuePage, /writePnmOfflineCache/);

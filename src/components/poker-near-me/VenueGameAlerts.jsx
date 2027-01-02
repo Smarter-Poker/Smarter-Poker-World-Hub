@@ -166,7 +166,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setFeedback({ type: 'success', msg: 'Game Preference Saved. Background Game-Start Delivery Is Not Available.' });
+        setFeedback({ type: 'success', msg: 'Game Alert Saved. We Will Tell You When Two Players There Confirm This Game Is On.' });
         setShowCreate(false);
         setSelectedVenue('');
         setSelectedGame('');
@@ -246,7 +246,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
           {showCreate ? 'Cancel' : 'New Alert'}
         </button>
       </div>
-      <p role="status" style={{ color: '#b9c8d7', fontSize: 14, lineHeight: 1.6 }}>Saved Game Preferences Are Not Background Subscriptions. Game-Start Delivery Is Not Available. Current Context Below Is Labelled Observed Or Estimated.</p>
+      <p role="status" style={{ color: '#b9c8d7', fontSize: 14, lineHeight: 1.6 }}>You Are Told Only When Two Players In The Room Confirm Your Game, Never From An Estimate. The Games Below Say Whether They Were Seen Or Estimated.</p>
 
       {/* Feedback toast */}
       {feedback && (
@@ -303,8 +303,8 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
           textAlign: 'center', padding: 24, color: '#64748b', fontSize: 14,
         }}>
           {userId 
-            ? 'No Saved Game Preferences. Background Game-Start Delivery Is Not Available.'
-            : 'Sign In To Save Game Preferences. Background Game-Start Delivery Is Not Available.'}
+            ? 'No Game Alerts Yet. Pick A Room And A Game, And We Will Tell You When Two Players There Confirm It Is On.'
+            : 'Sign In To Be Told When A Game You Play Is On.'}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -265,3 +265,48 @@ export function isVenueOpenAtMinutes(venue, targetMinutes, now = new Date()) {
   return !!(parsed.is24Hours || parsed.carried ||
     (targetMinutes >= parsed.openMin && (parsed.overnight || targetMinutes < parsed.closeMin)));
 }
+
+const EARLY_MORNING = 8 * 60;
+const clockAt = (text) => {
+  const at = String(text || '').match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i);
+  return at ? parseClockMinutes(at[1], at[2], at[3]) : null;
+};
+
+/**
+ * Surely shut, from hours that leave out a closing time: "Daily opens 7pm (call for closing)"
+ * says nothing about 2 AM, but the room is not running at noon. True only when the listing
+ * says so; an unknown closing time keeps the benefit of the doubt until 8 AM. It never says
+ * a room is open, so the open or closed label stays as strict as it was.
+ */
+export function surelyShut(venue, now = new Date()) {
+  const clock = getLocalClock(venue?.timezone, now);
+  const text = String(venue?.hours || '').replace(/\([^)]*\)/g, '').replace(/,?\s*may stay open later/i, '').trim();
+  if (!clock || !text || venue.hours_weekday || venue.hours_weekend) return false;
+  const week = Array(7).fill(null);
+  for (const part of text.split(/[,;]/)) {
+    const match = part.trim().match(/^(daily|[a-z]{3}(?:\s*[-\u2013/]\s*[a-z]{3})*)\s+(.+)$/i);
+    if (!match) return false;
+    const days = /^daily$/i.test(match[1]) ? [0, 1, 2, 3, 4, 5, 6] : match[1].toLowerCase().split(/\s*[-\u2013/]\s*/).map((day) => DAY_NAMES.indexOf(day));
+    if (days.includes(-1)) return false;
+    if (/[-\u2013]/.test(match[1])) {
+      const [start, end] = days;
+      days.length = 0;
+      for (let i = 0; i <= (end - start + 7) % 7; i++) days.push((start + i) % 7);
+    }
+    const hours = match[2].trim();
+    const range = parseVenueHoursRange(hours);
+    const opens = clockAt(hours.match(/^(?:opens?\s+)?(\d{1,2}(?::\d{2})?\s*[ap]m)(?:\s+to close|\s+until .*)?$/i)?.[1]);
+    const said = range || (opens === null ? null : { openMin: opens, closeMin: null });
+    if (!said) return false;
+    for (const day of days) { if (week[day]) return false; week[day] = said; }
+  }
+  const today = week[clock.dayIdx];
+  const yesterday = week[(clock.dayIdx + 6) % 7];
+  if (!today || !yesterday || today.is24Hours) return false;
+  const begun = !today.closed && clock.minutes >= today.openMin;
+  if (begun) return today.closeMin !== null && !today.overnight && clock.minutes >= today.closeMin;
+  if (yesterday.closed) return true;
+  if (yesterday.is24Hours) return clock.minutes >= EARLY_MORNING;
+  if (yesterday.closeMin === null) return clock.minutes >= EARLY_MORNING;
+  return !yesterday.overnight || clock.minutes >= yesterday.closeMin;
+}

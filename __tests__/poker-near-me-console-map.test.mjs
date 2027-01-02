@@ -548,17 +548,7 @@ test('saved rooms, legend and tour status tell the truth without drawn chrome', 
   assert.match(saved.options.html, /pnm-painted-marker--saved[\s\S]*data-pnm-saved="true"[\s\S]*pnm-painted-marker__saved/);
   assert.doesNotMatch(saved.options.html, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
 
-  assert.deepEqual(
-    POKER_MAP_LEGEND_ITEMS.map((item) => [item.type, item.color]),
-    [
-      ['casino', POKER_VENUE_TYPE_COLORS.casino.fill],
-      ['poker_club', POKER_VENUE_TYPE_COLORS.poker_club.fill],
-      ['tour_stop', POKER_VENUE_TYPE_COLORS.tour_stop.fill],
-      ['charity', POKER_VENUE_TYPE_COLORS.charity.fill],
-      ['bar_game', POKER_VENUE_TYPE_COLORS.bar_game.fill],
-      ['home_game', POKER_VENUE_TYPE_COLORS.home_game.fill],
-    ],
-  );
+  assert.deepEqual(POKER_MAP_LEGEND_ITEMS.map((item) => item.type), ['you', 'room', 'saved', 'group'], 'the key names what is drawn: rooms wear logos, not colors');
 
   const running = buildPokerTourPopupHtml({ tour_code: 'WPT', tour_name: 'World Poker Tour', is_running: true });
   assert.match(running, />In Progress</);

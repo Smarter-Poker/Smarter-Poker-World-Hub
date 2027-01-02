@@ -5,7 +5,7 @@
  */
 const LOOKING = new Set(['lobby', 'venues', 'map', 'live-games', 'daily-tournaments', 'events-calendar', 'series', 'tours', 'locations', 'saved', 'more', 'roadtrip', 'compare', 'alerts']);
 const A_GAME = new Set(['venue-page', 'tournament', 'series-page', 'tour-page']);
-const GOING = new Set(['directions_click', 'call_waitlist', 'waitlist_join_click', 'tournament_prereg_click', 'calendar_subscribe', 'reminder_set', 'going_set', 'checkin_done']);
+const GOING = new Set(['directions_click', 'call_waitlist', 'call_click', 'website_click', 'waitlist_join_click', 'tournament_prereg_click', 'calendar_subscribe', 'reminder_set', 'going_set', 'checkin_done']);
 const COMING_BACK = new Set(['room_saved', 'alert_saved', 'review_sent', 'tables_reported', 'bankroll_prefill']);
 
 export function whereTheyStop(rows) {

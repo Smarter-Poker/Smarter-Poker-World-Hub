@@ -261,9 +261,15 @@ export function isModeledCashGameData(liveData) {
     || (finiteCount(liveData?.tables_running_simulated) > 0 && finiteCount(liveData?.tables_running_observed) === 0);
 }
 
-export function cashGameCountLabel(liveData) {
+/** Charity and travelling rooms run on event days only; their hours say so. A count is not unknown there, there is none to know. */
+export function runsOnEventDays(hours) {
+  return /\bevent (?:days?|weekends?|dates?)\b|\bcharity event\b|\bevents? only\b|\bvary by (?:host|event)|\(confirm host and date\)/i.test(String(hours || ''));
+}
+
+export function cashGameCountLabel(liveData, hours = '') {
   if (!liveData) return null;
   if (liveData.data_mode === 'catalog') {
+    if (runsOnEventDays(hours)) return 'Runs On Event Days';
     return 'Games Listed, Live Count Unknown';
   }
   // A count that is missing is not a count of zero.

@@ -15,6 +15,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
+import { ROOM_FACTS, ROOM_TYPES, roomsDue } from '../../../src/lib/poker-near-me/roomsDue.mjs';
 import { answerStaffReview, readStaffReview } from '../../../src/lib/home-games/staffReview.mjs';
 import {cameraHealth} from '../../../src/lib/home-games/cameraHealth.mjs';
 
@@ -145,7 +146,9 @@ async function handler(req, res) {
       .limit(limit);
     if (error) throw error;
     const usage = await adm.rpc('pnm_usage_report', { p_days: days });
-    return res.status(200).json({ success: true, days, generatedAt: new Date().toISOString(), gaps: data || [], usage: usage.error ? null : usage.data });
+    // in-list: bounded to four room types
+    const facts = await adm.from('poker_venues').select(ROOM_FACTS).eq('is_active', true).in('venue_type', ROOM_TYPES).limit(1000);
+    return res.status(200).json({ success: true, days, generatedAt: new Date().toISOString(), gaps: data || [], usage: usage.error ? null : usage.data, due: facts.error ? null : roomsDue(facts.data) });
   } catch (error) {
     try { reportApiError(error, req); } catch (_) { /* reporting is best effort */ }
     return res.status(500).json({ success: false, error: 'Report unavailable' });

@@ -188,7 +188,12 @@ try {
         }
 
         // Both players are paid when this agrees with another player's report; a report stands either way.
-        const diamonds = await rewardAgreement({ supabase: getSupabase(), award: safeAward, mine: { ...insertData, venue_id: venueIdNum }, now });
+        const diamonds = await rewardAgreement({ supabase: getSupabase(), award: safeAward, mine: { ...insertData, venue_id: venueIdNum }, now,
+          onAgreed: async (reporters) => {
+            // Loaded only when a game is confirmed: no other report needs the notification gateway.
+            const [{ tellPlayersGameIsOn }, { notify }] = await Promise.all([import('../../../src/lib/poker-near-me/gameOnAlerts.mjs'), import('../../../src/lib/notify')]);
+            return tellPlayersGameIsOn({ supabase: getSupabase(), notify, report: { ...insertData, venue_id: venueIdNum }, reporters });
+          } });
         return res.status(201).json({ success: true, game: data, diamonds });
       }
 

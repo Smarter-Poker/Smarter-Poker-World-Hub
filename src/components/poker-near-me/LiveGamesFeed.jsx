@@ -18,6 +18,7 @@ import {
     buildVenueDirectoryIdentityIndex,
     expireCachedLiveCashGameMap,
     findVenueDirectoryEntry,
+    runsOnEventDays,
 } from '../../lib/poker-near-me/liveCashGameData';
 
 // ─── HTML entity decoder (handles &amp; &lt; &gt; &quot; &#39; etc.) ───
@@ -981,7 +982,7 @@ function LiveGamesFeed({
                             the running badge; catalog rows keep the count unknown. */}
                         {isCatalog ? (
                             <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(170,184,196,0.1)', color: '#d8e4ec', border: '1px solid rgba(170,184,196,0.28)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                Games Listed, Live Count Unknown
+                                {runsOnEventDays(v.hours) ? 'Runs On Event Days' : 'Games Listed, Live Count Unknown'}
                             </span>
                         ) : v._hasPublishedActivity && isModelled ? (
                             /* Modelled counts: no pulsing "live" dot, no "Running" claim. */
@@ -1404,14 +1405,6 @@ function LiveGamesFeed({
                                 </button>
                             )}
 
-                            {/* Color Coded Map Legend for Venues */}
-                            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16, padding: '0 4px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ffffff', boxShadow: '0 0 6px rgba(255,255,255,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Casino</span></div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#0369a1', boxShadow: '0 0 6px rgba(56,189,248,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Poker Club</span></div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#3b82f6', boxShadow: '0 0 6px rgba(59,130,246,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Charity</span></div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#94a3b8', boxShadow: '0 0 6px rgba(148,163,184,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Home Game</span></div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 6px rgba(239,68,68,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Poker Tour</span></div>
-                            </div>
                             </>
                         )}
 

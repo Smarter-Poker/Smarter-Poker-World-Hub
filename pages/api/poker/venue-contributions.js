@@ -27,6 +27,17 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, access });
     }
     const body = contributionBody(req);
+    if (body.kind === 'confirm') {
+      // The room's own manager says hours, phone and stakes are right: that is a check like any other.
+      const id = contributionId(body.venue_id);
+      const access = await contributionAccess(session, id);
+      if (access?.permissions?.can_edit_games !== true) return res.status(403).json({ success: false, error: 'Only The Room Can Confirm Its Details.' });
+      const at = new Date().toISOString();
+      const { data, error } = await session.service.from('poker_venues').update({ last_verified_at: at }).eq('id', id).eq('is_active', true).select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) return res.status(404).json({ success: false, error: 'Venue not found' });
+      return res.status(200).json({ success: true, confirmed_at: at });
+    }
     operationId = contributionUuid(body.operation_id);
     const venueId = contributionId(body.venue_id);
     if (!['claim', 'correction'].includes(body.kind)) throw contributionInvalid('Invalid contribution kind');

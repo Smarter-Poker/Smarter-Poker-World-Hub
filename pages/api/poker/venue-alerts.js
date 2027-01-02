@@ -90,7 +90,7 @@ export default async function handler(req, res) {
       if (existingError) throw existingError;
       
       if (existing) {
-        return res.status(200).json({ message: 'Game Preference Saved. Background Game-Start Delivery Is Not Available.', delivery_status: 'preference_only', alert: existing });
+        return res.status(200).json({ message: 'Game Alert Saved. We Will Tell You When Two Players There Confirm This Game Is On.', delivery_status: 'when_players_confirm', alert: existing });
       }
       
       const { data, error } = await supabase
@@ -108,7 +108,7 @@ export default async function handler(req, res) {
       
       if (error) throw error;
       if (!data) throw new Error('Game preference persistence could not be confirmed');
-      return res.status(201).json({ message: 'Game Preference Saved. Background Game-Start Delivery Is Not Available.', delivery_status: 'preference_only', alert: data });
+      return res.status(201).json({ message: 'Game Alert Saved. We Will Tell You When Two Players There Confirm This Game Is On.', delivery_status: 'when_players_confirm', alert: data });
     }
     
     if (req.method === 'DELETE') {

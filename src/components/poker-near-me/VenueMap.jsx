@@ -866,6 +866,26 @@ export default function VenueMap({
     setPendingBounds(null);
     onSearchBounds?.(null);
   };
+  // Where the phone really is, only when asked, only on this map: it moves the pin and is
+  // never saved, sent or used to search. The area a player chose stays as it is.
+  const [locating, setLocating] = useState('');
+  const showWhereIAm = () => {
+    const geo = typeof navigator === 'undefined' ? null : navigator.geolocation;
+    if (!geo) { setLocating('This Phone Does Not Share Its Location Here.'); return; }
+    setLocating('Finding You\u2026');
+    geo.getCurrentPosition(({ coords }) => {
+      const spot = toLeafletLatLng(coords.latitude, coords.longitude);
+      const map = mapInstanceRef.current;
+      if (!spot || !map) { setLocating('Your Location Could Not Be Read.'); return; }
+      setLocating('');
+      if (userMarkerRef.current) userMarkerRef.current.setLatLng(spot);
+      else {
+        userMarkerRef.current = window.L.marker(spot, { icon: createPokerUserLocationIcon(window.L), zIndexOffset: 2000, keyboard: true, title: 'You Are Here', alt: 'Your location map marker' }).addTo(map);
+      }
+      map.setView(spot, Math.max(map.getZoom(), 11), { animate: false });
+    }, (error) => setLocating(error?.code === 1 ? 'Location Is Off For This App. Your ZIP Still Works.' : 'No Location Signal. Your ZIP Still Works.'),
+    { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+  };
   recenterRef.current = viewCenter && Number(radiusMiles) > 0 ? recenter : null;
 
   // ═══ DYNAMIC RADIUS ZOOM + VISUAL CIRCLE — Adjust map zoom and show radius overlay ═══
@@ -926,10 +946,6 @@ export default function VenueMap({
     }
   }, [mapReady, rememberView, viewLat, viewLng, radiusMiles]);
 
-  // The key prints each type name in the exact ink its map labels and
-  // dossiers use. A page that forces one uniform venue colour gets that
-  // colour in its key too, so the legend never describes colours the map
-  // is not showing.
   // Tone belongs to the street tiles only. Venue art, attribution and the
   // user's camera remain intact when switching between night and daylight.
   useEffect(() => {
@@ -941,11 +957,6 @@ export default function VenueMap({
     }
   }, [mapReady, daylight]);
 
-  const legendItems = POKER_MAP_LEGEND_ITEMS.map((item) => (
-    normalizedUniformColor && item.type !== 'tour_stop'
-      ? { ...item, color: normalizedUniformColor }
-      : item
-  ));
 
   return (
     <MapSurfaceFrame
@@ -1028,7 +1039,7 @@ export default function VenueMap({
             role="button"
             tabIndex={0}
             aria-expanded={!legendCollapsed}
-            aria-label="Toggle venue type legend"
+            aria-label="Map Key"
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
                 e.preventDefault();
@@ -1038,15 +1049,21 @@ export default function VenueMap({
             }}
             onClick={(e) => { e.stopPropagation(); setLegendCollapsed(!legendCollapsed); }}>
             <div className="venue-map-legend__body">
-            <div className="venue-map-legend-title">{legendCollapsed ? 'Legend' : 'Venue Types'}</div>
-            {!legendCollapsed && legendItems.map(item => (
+            <div className="venue-map-legend-title">Map Key</div>
+            {!legendCollapsed && POKER_MAP_LEGEND_ITEMS.map(item => (
               <div key={item.type} className="venue-map-legend-item">
-                <span className="venue-map-legend-label" style={{ color: item.color }}>{item.label}</span>
+                <span className={`pnm-map-key pnm-map-key--${item.type}`} aria-hidden="true">{item.type === 'group' ? '3' : ''}</span>
+                <span className="venue-map-legend-label">{item.label}</span>
               </div>
             ))}
             </div>
           </div>
         )}
+
+        {mapReady && !homeGameDirectory && (
+          <button type="button" className="pnm-where-i-am" onClick={(e) => { e.stopPropagation(); showWhereIAm(); }}>Show Where I Am</button>
+        )}
+        {locating && <p role="status" className="pnm-where-i-am__note">{locating}</p>}
 
         <MapCoverageReadout
           onFitAll={homeGameDirectory && mapReady && viewportCount < visibleCount ? fitHomeGames : undefined}
