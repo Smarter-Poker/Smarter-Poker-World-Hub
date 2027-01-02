@@ -1412,9 +1412,10 @@ export function buildLeagueDetailJsonLd({ id, league, standings = [], events = [
   const fullName = season ? `${name} (${season})` : name;
   const pageUrl = `https://smarter.poker/hub/commander/leagues/${encodeURIComponent(safeId)}`;
   const ogUrl = `https://smarter.poker/api/og/league/${encodeURIComponent(safeId)}`;
-  const startDate = toIsoDateOrNull(league.season_start) || '2026-01-01';
+  // A season nobody dated, or a league night without a day, is not an event we tell Google about.
+  const startDate = toIsoDateOrNull(league.season_start);
   const rawEnd = toIsoDateOrNull(league.season_end);
-  const endDate = rawEnd && rawEnd >= startDate ? rawEnd : startDate;
+  const endDate = startDate && rawEnd && rawEnd >= startDate ? rawEnd : startDate;
   const description = cleanCopyText(
     league.description,
     `Official Standings, Points Formula, And Event Schedule For ${fullName} On Club Commander.`
@@ -1459,10 +1460,11 @@ export function buildLeagueDetailJsonLd({ id, league, standings = [], events = [
     };
   }
 
-  const allEvents = Array.isArray(events) ? events.slice(0, 12) : [];
+  const dayOf = (ev) => toIsoDateOrNull(ev?.scheduled_start || ev?.date);
+  const allEvents = (Array.isArray(events) ? events : []).filter(dayOf).slice(0, 12);
   if (allEvents.length > 0) {
     eventSeries.subEvent = allEvents.map((ev) => {
-      const evStart = toIsoDateOrNull(ev.scheduled_start || ev.date) || startDate;
+      const evStart = dayOf(ev);
       return {
         '@type': 'Event',
         name: cleanCopyText(ev.name, 'League Event'),
@@ -1501,7 +1503,7 @@ export function buildLeagueDetailJsonLd({ id, league, standings = [], events = [
     }),
   };
 
-  return [eventSeries, standingsList];
+  return [...(startDate ? [eventSeries] : []), standingsList];
 }
 
 /**
