@@ -7,7 +7,7 @@
  * fn_offerwall_release_due_holds credits each row once, under a row lock.
  */
 import { HOLD_DAYS, HOLD_THRESHOLD_DIAMONDS, holdDaysFor } from './holdPolicy.mjs';
-import { taskTitle, tellPlayerPaid } from './postbackInbox.mjs';
+import { tellPlayerPaid } from './postbackInbox.mjs';
 import { reportSettlement } from './settlementAlert.mjs';
 import { payFeaturedDayBonus } from './featuredOfferOfTheDay.mjs';
 
@@ -52,9 +52,8 @@ export async function releaseDueHolds(supabase, { userId = null } = {}, { report
     await report(subject, { ok: true, status: 'credited' });
     for (const row of data.released || []) {
       answer.released.push({ userId: player, ...row });
-      const title = await taskTitle(supabase, { provider: row.provider, offerId: row.offer_id });
       await tellPlayerPaid(supabase, {
-        userId: player, title, diamonds: row.diamonds, provider: row.provider, transactionId: row.transaction_id,
+        userId: player, diamonds: row.diamonds, provider: row.provider, transactionId: row.transaction_id,
       }, notify);
       try {
         await payFeaturedDayBonus(supabase, {

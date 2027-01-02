@@ -16,7 +16,7 @@ import { gateDecision, loadGateContext } from '../push/push-gate.js';
 import { buildUserOfferHistory, extractPaidMilestonesByOffer, normalizeCatalogOfferRows } from './feed/aggregate.mjs';
 import { stageOf } from './guidance.mjs';
 import { STAGE_STATUSES } from './playerRows.mjs';
-import { microTaskLink, taskWords } from './sendToPhone.mjs';
+import { microTaskLink, namesPartnerPrize, taskWords } from './sendToPhone.mjs';
 import { whatToDo } from './whatToDo.mjs';
 import { deadlineAtMs, deadlineReminderDue, timeLeftWords } from './offerDeadline.mjs';
 
@@ -43,6 +43,9 @@ export function chicagoDayAndHour(now) {
   return { day: `${part.year}-${part.month}-${part.day}`, hour: Number(part.hour) };
 }
 
+/** Said when the partner's own step promises a prize (sendToPhone.mjs). */
+const SEE_NEXT_STEP = 'Open Your Micro Task To See The Next Step.';
+
 const diamondWords = (amount) => `${amount.toLocaleString('en-US')} Diamond${amount === 1 ? '' : 's'}`;
 
 /** The words for one started task, or null when nothing true can be said. */
@@ -57,11 +60,11 @@ export function reminderWords(offer, paidTokens = new Set()) {
   const next = milestones.length ? steps.map((step) => PAYS_RE.exec(step)).find(Boolean) : null;
   if (next) {
     const inTask = next[1].toLowerCase().includes(name.toLowerCase()) ? next[1] : `${next[1]} In ${name}`;
-    return { title: `You Are 1 Step From ${next[2]}`, body: `${inTask}.` };
+    return { title: `You Are 1 Step From ${next[2]}`, body: namesPartnerPrize(inTask) ? SEE_NEXT_STEP : `${inTask}.` };
   }
   const reward = Math.floor(Number(offer.payoutDiamonds) || 0);
   if (milestones.length || reward < 1 || !steps.length) return null;
-  return { title: `Finish Your Task For ${diamondWords(reward)}`, body: `${name}: ${steps.at(-1)}.` };
+  return { title: `Finish Your Task For ${diamondWords(reward)}`, body: namesPartnerPrize(steps.at(-1)) ? SEE_NEXT_STEP : `${name}: ${steps.at(-1)}.` };
 }
 
 /** The task to remind this player of, or null. `sent` maps a task to how often it was used. */
