@@ -3916,6 +3916,13 @@ const nextConfig = {
           has: [{ type: 'query', key: 'club_id', value: '(?:kings-club|shark-club|25450|a41434bb-8d0c-400a-8f0d-e8b3d65afed4)' }],
           destination: 'https://ca-static.smarter.poker/clubs/kings-club/index.html',
         },
+        /* The arena's public app pages (2027-01-01). Each has a file with its own title and words; a
+           signed-in player sees nothing of it before the app starts. After the KINGS CLUB shares above,
+           which answer /stats?club=... first. */
+        {
+          source: '/hub/club-arena/:page(features|play|tournaments|leaderboard|hand-history|stats|vip|rewards|cashier|search|clubs-list|community|smarter-hud|achievements|challenges|promotions|rakeback|bonuses|bankroll-challenge)',
+          destination: 'https://ca-static.smarter.poker/:page/index.html',
+        },
         { source: '/hub/club-arena', destination: 'https://ca-static.smarter.poker/index.html' },
         { source: '/hub/club-arena/:path*', destination: 'https://ca-static.smarter.poker/:path*' },
         /* AD CREATIVES ARE SAME-ORIGIN (2026-09-03). A club owner's advert
