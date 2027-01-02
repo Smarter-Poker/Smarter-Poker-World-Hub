@@ -52,6 +52,7 @@ async function createOtpTestHarness({
     tables = {},
     authUsers = {},
     onVipSignupChips = null,
+    failures = {},
 } = {}) {
     const stack = await loadSmsStack();
     const limiter = strictLimiter();
@@ -74,6 +75,7 @@ async function createOtpTestHarness({
             tables: sharedTables,
             rpc: { check_rate_limit_strict: limiter },
             authUsers: { ...authUsers },
+            failures,
         });
         // Ensure auth.getUser resolves the active caller while auth.admin.getUserById sees all users.
         dbsByUser[uid].auth.getUser = async () => ({
@@ -533,6 +535,32 @@ describe('4. Post-OTP Duplicate-Phone Self-Resolution & Pre-Bonus Device Sightin
             const answer = await resolveExistingVerifiedPhoneOwner(db([table]), who);
             assert.equal(answer.dbError?.code, '42501', `${table} refused must stop the verification`);
             assert.equal('ownerId' in answer, false);
+        }
+    });
+
+    it('a phone check that cannot be read says Try Again, and the same code then works', async () => {
+        for (const unreadable of ['ca_signup_promo_verified_phones', 'profiles']) {
+            const phone = '+13125550147';
+            const failures = {};
+            const harness = await createOtpTestHarness({
+                failures,
+                authUsers: { [PLAYER_NY]: { id: PLAYER_NY, email: 'ny@gmail.com', user_metadata: {}, app_metadata: {} } },
+                tables: {
+                    profiles: [{ id: PLAYER_NY, username: 'ny', email: 'ny@gmail.com', phone: null, phone_verified: false, created_at: '2026-12-31T12:00:00Z' }],
+                },
+            });
+            await harness.sendOtp(PLAYER_NY, { phone, countryCode: '+1' }, { 'x-real-ip': '76.38.140.6' });
+            const body = { phone, countryCode: '+1', code: harness.lastCodeTo(phone) };
+            failures[unreadable] = 'permission denied';
+            const refused = await harness.verifyOtp(PLAYER_NY, body, { 'x-real-ip': '76.38.140.6' });
+            assert.ok(refused.statusCode >= 500, `${unreadable}: ${refused.statusCode}`);
+            assert.match(refused.body.error, /try again/i);
+            assert.equal(harness.tables.profiles[0].phone_verified, false);
+            delete failures[unreadable];
+            const passed = await harness.verifyOtp(PLAYER_NY, body, { 'x-real-ip': '76.38.140.6' });
+            assert.equal(passed.statusCode, 200, `${unreadable}: ${JSON.stringify(passed.body)}`);
+            const again = await harness.verifyOtp(PLAYER_NY, body, { 'x-real-ip': '76.38.140.6' });
+            assert.equal(again.statusCode, 400, 'a code that verified the number works once');
         }
     });
 

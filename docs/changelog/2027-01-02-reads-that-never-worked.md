@@ -20,6 +20,8 @@ refusal for "no such event". It was written that way on December 30.
 `arena_phone_bindings`, which refuses the server, and treated the refusal as "nobody has it" (64 times in a day).
 **Damage.** None. Every number in that table is also in `ca_signup_promo_verified_phones`, which was asked next (472 of 472).
 **Fix.** It asks that one table, and a read that fails stops the verification with Try Again, as the first check already did.
+**Found on the way.** That Try Again could not work. The code was used up before the check, and Twilio approves a code
+once, so the same code typed again was answered "expired". The proven code is now kept until the check has answered.
 
 ## What keeps them from coming back
 
