@@ -98,6 +98,7 @@ export default function NearYouPage() {
                         <h2 style={{ fontSize: 22 }}>Near {shown.city}</h2>
                         {shown.nearby ? (
                             <>
+                                <NearbyList title="Bar And League Poker Nights" rows={shown.nearby.barNights || []} href={(row) => `/hub/home-games/imported/${row.id}`} label={(row) => [row.name, row.when].filter(Boolean).join(', ')} />
                                 <NearbyList title="Poker Rooms" rows={shown.nearby.venues} href={(row) => `/hub/venues/${row.id}`} label={(row) => row.name} />
                                 <NearbyList title="Room Tournaments" rows={shown.nearby.tournaments} href={(row) => `/hub/venues/${row.venue_id}`} label={(row) => [row.tournament_name || 'Tournament', row.venue_name, [row.day_of_week, row.start_time].filter(Boolean).join(' ')].filter(Boolean).join(', ')} />
                                 <NearbyList title="Public Home Games" rows={shown.nearby.homeGames} href={(row) => `/hub/home-games/${encodeURIComponent(row.slug)}`} label={(row) => row.name} />

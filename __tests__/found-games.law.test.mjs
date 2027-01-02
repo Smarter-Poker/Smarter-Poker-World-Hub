@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, zoneOf, LEAGUE_FEEDS, LEAGUE_OFFICES, LEAGUE_SCHEDULES, streetWithZip, tidyBar, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone, calledOff, offLabel } from '../src/lib/home-games/foundGames.mjs';
 import { US_STATE_TIME_ZONES } from '../src/lib/poker-near-me/pnmToday.mjs';
-import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure , nightCalendar, countGap } from '../src/lib/home-games/importServer.mjs';
+import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure , nightCalendar, countGap, pokerTonight } from '../src/lib/home-games/importServer.mjs';
 import { knownTowns, leagueSlug, milesToTown, publicGameLeagues, publicGameTowns } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
 import { weekRows } from '../src/lib/dailyDigest/homeGames.mjs';
@@ -112,7 +112,7 @@ function memory(tables) {
       gt: (k, v) => { tests.push((row) => row[k] > v); return q; }, lt: (k, v) => { tests.push((row) => row[k] < v); return q; },
       not: (k, _is, v) => { tests.push((row) => row[k] !== v); return q; }, range: (a, b) => q.limit(b - a + 1), delete: () => { mode = 'delete'; return q; }, upsert: (row, { onConflict }) => { mode = 'upsert'; patch = { row, keys: onConflict.split(',') }; return q; },
       // Only "column.is.null,column.lt.value" is asked of it.
-      or: (rule) => { const column = rule.split('.')[0]; const limit = rule.split('.lt.')[1]; tests.push((row) => row[column] === null || row[column] < limit); return q; },
+      or: (rule, { referencedTable } = {}) => { if (referencedTable) return q; const column = rule.split('.')[0]; const limit = rule.split('.lt.')[1]; tests.push((row) => row[column] === null || row[column] < limit); return q; },
       maybeSingle: async () => ({ data: act()[0] || null, error: null }), then: (done) => done({ data: act(), error: null }) };
     return q;
   } };
@@ -860,4 +860,15 @@ test('a town searched and found empty is counted, and nothing else is', async ()
   await countGap(db, search, 0);
   for (const [over, total] of [[{}, 3], [{ offset: 20 }, 0], [{ day: 'Friday' }, 0], [{ city: '' }, 0], [{}, null]]) await countGap(db, { ...search, ...over }, total);
   assert.deepEqual(calls, [['pnm_game_gap', { p_state: 'OK', p_city: 'tulsa' }]]);
+});
+
+test('the World Hub offers one game near home that starts in the next six hours', async () => {
+  const at = (id, name, city, contact = {}) => ({ id, name, city, state: 'FL', status: 'published', frequency: 'weekly', 'pnm_game_sources.enabled': true, expires_at: '2027-02-01T00:00:00.000Z', pnm_game_sources: { state: 'FL', timezone: 'America/New_York' }, pnm_game_contacts: { kind: 'bar', organizer: 'League', phone: '+17275550142', ...contact } });
+  const db = memory({ pnm_game_towns: [{ state: 'FL', city: 'Largo', lat: 27.91, lng: -82.79 }, { state: 'FL', city: 'Miami', lat: 25.76, lng: -80.19 }],
+    pnm_game_imports: [at('far', 'League At Far Bar, Monday 7:00 PM', 'Miami'), at('host', 'Private Host Poker, Monday 7:00 PM', 'Largo', { kind: 'home_group', phone: null }), at('near', 'League At Near Bar, Monday 7:00 PM', 'Largo'), at('later', 'League At Later Bar, Tuesday 7:00 PM', 'Largo')] });
+  const ask = (time, town = { city: 'largo', state: 'FL' }) => pokerTonight(db, town, new Date(time));
+  assert.deepEqual(await ask('2027-01-04T19:00:00Z'), { id: 'near', name: 'League At Near Bar', clock: '7:00 PM', miles: 0 });
+  assert.equal(await ask('2027-01-04T14:00:00Z'), null, 'not at nine in the morning');
+  assert.equal(await ask('2027-01-05T01:00:00Z'), null, 'not once it has started');
+  for (const town of [{ city: 'Nowhere', state: 'FL' }, { city: 'Largo', state: 'Florida' }, { city: null, state: 'FL' }]) assert.equal(await ask('2027-01-04T19:00:00Z', town), null);
 });

@@ -361,6 +361,28 @@ export async function publicImports(db, filters, now = new Date()) {
   };
 }
 
+const NEAR = 25;
+const AHEAD = 6 * 3600000;
+const asked = new Map();
+/**
+ * The nearest public game that starts in the next six hours within 25 miles of a town, or null.
+ * The World Hub asks each minute for every player, so a town's answer is kept ten minutes.
+ */
+export async function pokerTonight(db, { city, state }, now = new Date()) {
+  if (!city || !/^[A-Z]{2}$/.test(state || '')) return null;
+  const key = state + '|' + city.toLowerCase();
+  const kept = asked.get(key);
+  let bars = kept && now.getTime() - kept.at < 600000 && now.getTime() >= kept.at ? kept.bars : null;
+  if (!bars) {
+    const town = Object.entries((await knownTowns(db))[state] || {}).find(([name]) => name.toLowerCase() === city.toLowerCase())?.[1];
+    bars = town ? (await publicImports(db, { from: { lat: town[0], lng: town[1] }, radius: NEAR, bars: true, offset: 0, limit: 20 }, now)).listings : [];
+    if (asked.size > 500) asked.clear();
+    asked.set(key, { at: now.getTime(), bars });
+  }
+  const bar = bars.find((row) => { const ahead = Date.parse(row.starts) - now.getTime(); return ahead > 0 && ahead < AHEAD && row.contact?.kind !== 'home_group'; });
+  return bar ? { id: bar.id, name: bar.title, clock: bar.when.replace(/^\D+/, ''), miles: bar.miles } : null;
+}
+
 /** One town's public bars, by the town's address on the site ("st-louis"), its written name, and how many nights they hold. */
 export async function publicGamesInTown(db, state, slug, now = new Date()) {
   const { listings } = await publicImports(db, { state, bars: true, offset: 0, limit: PAGE }, now);
