@@ -11,7 +11,7 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { cleanCityName, cleanRegion } from '../../../src/lib/growth/cityWelcome.mjs';
-import { publicImports } from '../../../src/lib/home-games/importServer.mjs';
+import { nightsNearTown } from '../../../src/lib/home-games/importServer.mjs';
 import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import { nextTournamentsAt, requestOrigin } from '../../../src/lib/poker-near-me/intentPagesServer.mjs';
 import { roomsAround } from '../../../src/lib/poker-near-me/tonightNearTown.mjs';
@@ -50,7 +50,7 @@ async function nearby(supabase, city, state, origin) {
     if (state) gamesQuery = gamesQuery.ilike('state', state);
     const [venues, games, bars] = await Promise.all([venuesQuery, gamesQuery,
         // An extra: the rooms are still worth showing when this cannot be read.
-        publicImports(supabase, { city, state: state || undefined, bars: true, offset: 0, limit: SHOWN }).catch(() => null)]);
+        nightsNearTown(supabase, { city, state: state || undefined, limit: SHOWN }).catch(() => [])]);
     if (venues.error) throw venues.error;
     if (games.error) throw games.error;
 
@@ -64,7 +64,7 @@ async function nearby(supabase, city, state, origin) {
         venues: rooms.map(({ id, name, miles }) => ({ id, name, ...(Number.isInteger(miles) && { miles }) })),
         homeGames: (games.data || []).filter((game) => game.slug).map(({ id, name, slug }) => ({ id, name, slug })),
         tournaments,
-        barNights: (bars?.listings || []).map(({ id, title, when }) => ({ id, name: title, when })),
+        barNights: bars.map(({ id, title, when, miles }) => ({ id, name: title, when, miles: miles ?? null })),
     };
 }
 

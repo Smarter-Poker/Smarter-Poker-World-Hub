@@ -250,6 +250,8 @@ gJoinHint|Clubcode? Hier starten
 gEvent|Nächstes Event
 gTonight|Poker heute
 gMiles|{0} mi weit
+gTown|Wo spielst du?
+gTownHint|Spiele in der Nähe
 gReview|Bewertung schreiben
 gReviewHint|Wie findest du uns?
 gPage|Seite öffnen

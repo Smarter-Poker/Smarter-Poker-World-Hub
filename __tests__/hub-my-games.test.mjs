@@ -242,13 +242,13 @@ test('a pin change drops stale activity and same-millisecond refreshes keep the 
     .replace(/^import .*$/gm,'').replace('export function','function');
   let state, cleanup, again, deps;
   const requests = [];
-  const hook = Function('useState','useEffect','document','window','getAuthUserId','getAccessToken','fetch','GAMES_STALE','Date',code+'; return useHubGames')(
+  const hook = Function('useState','useEffect','document','window','getAuthUserId','getAccessToken','fetch','GAMES_STALE','Date','sharedArea',code+'; return useHubGames')(
     () => [state, next => { state = next; }],
     (run,keys) => { if (JSON.stringify(keys) !== deps) { cleanup?.(); deps = JSON.stringify(keys); cleanup = run(); } },
     {hidden:false,addEventListener(){},removeEventListener(){}},
     {setInterval(){},clearInterval(){},addEventListener(_,fn){again=fn;},removeEventListener(){}},
-    ()=>'a', ()=>'token', url=>new Promise(resolve=>requests.push({url, finish:body=>resolve({ok:true,json:async()=>body})})),
-    'stale',{now:()=>100000});
+    ()=>'a', ()=>'token', (url,{headers})=>new Promise(resolve=>requests.push({url, near:headers['X-Hub-Near'], finish:body=>resolve({ok:true,json:async()=>body})})),
+    'stale',{now:()=>100000},user=>user === 'a' ? '27.91,-82.79' : null);
   const pin = left => hook('a',{left:'club:'+left});
   pin('one');
   requests[0].finish('one');
@@ -263,5 +263,6 @@ test('a pin change drops stale activity and same-millisecond refreshes keep the 
   await new Promise(setImmediate);
   assert.equal(pin('two'),'fresh');
   assert.equal(hook('b',{}),null);
+  assert.deepEqual(requests.map(one => one.near), ['27.91,-82.79', '27.91,-82.79', '27.91,-82.79', undefined], 'a shared area travels in a header, never the address');
   cleanup();
 });

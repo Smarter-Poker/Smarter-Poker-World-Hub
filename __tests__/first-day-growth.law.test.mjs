@@ -10,6 +10,10 @@ import { FIRST_LANDING_COOKIE, FIRST_TOUCH_COOKIE, FIRST_TOUCH_KEY, firstTouchMe
 import { classifySignupChannel } from '../src/lib/acquisition/attributionSummary.mjs';
 import { CHIPS_LOBBY_PATH, TAKE_A_SEAT_PATH, chipsLanding } from '../src/lib/firstStops.mjs';
 import { gamesStrip } from '../src/lib/hub/myGames.mjs';
+import { townQuestionDue, townQuestionShown } from '../src/lib/growth/cityWelcome.mjs';
+import { areaPoint } from '../src/lib/home-games/importServer.mjs';
+import { sharedArea } from '../src/lib/home-games/openSeatsNearby.mjs';
+import { savedDiscovery } from '../src/lib/poker-near-me/localDiscovery.mjs';
 import { REVIEW_PRODUCTS } from '../src/lib/reviews/productReviews.mjs';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -125,6 +129,100 @@ test('a game near home tonight is offered when nothing needs the player, and the
   assert.equal(gamesStrip({ ...near, seat: { id: 't' } }, morning).side, undefined);
   assert.equal(gamesStrip({ ...near, pokerTonight: undefined }, morning).side.title, 'Next Event');
   for (const language of ['de', 'es', 'fr', 'pt']) assert.match(read(`src/lib/hub/translations/${language}.mjs`), /\ngTonight\|.{1,19}\ngMiles\|/);
+});
+
+const noTown = { club, nextEvent: event, askTown: true };
+test('a player with no town is asked for it below everything urgent, and over the next event only when due', () => {
+  const box = { href: '/hub/near-you', title: 'Pick Your Town', counted: 'poker-near-me', detail: 'See Games Near You', town: true };
+  assert.deepEqual(gamesStrip(noTown, morning, { askTown: true }).side, box);
+  assert.equal(gamesStrip(noTown, morning).side.title, 'Next Event', 'the event is back on the next visit that day');
+  assert.deepEqual(gamesStrip({ ...noTown, nextEvent: undefined }, morning).side, box, 'always asked where the box would be empty');
+  assert.deepEqual(gamesStrip({ askTown: true }, morning).side, box, 'a player with no club too');
+  for (const answer of [false, undefined, 'x']) assert.equal(gamesStrip({ ...noTown, askTown: answer }, morning, { askTown: true }).side.title, 'Next Event', 'answered or skipped');
+  const first = (more) => gamesStrip({ ...noTown, ...more }, morning, { askTown: true });
+  assert.equal(first({ requests: { toMe: 2, clubId: 'c1' } }).side.title, 'Cash Out Requests');
+  assert.equal(first({ entered: { id: 'm', startsAt: event.startsAt } }).side.title, 'Your Tournament');
+  assert.equal(first({ reviewInvite: 'private-poker-clubs' }).side.title, 'Write A Review');
+  assert.equal(first({ seat: { id: 't' } }).side, undefined);
+  assert.equal(gamesStrip(noTown, morning, { askTown: true, right: 'none' }).side, undefined, 'a player who chose nothing there gets nothing');
+  for (const language of ['de', 'es', 'fr', 'pt']) assert.match(read(`src/lib/hub/translations/${language}.mjs`), /\ngTown\|.{1,19}\ngTownHint\|.{1,19}\n/, language);
+});
+
+test('the question takes the place of an event on one visit a day, and the day is spent where it is drawn', () => {
+  const win = browser();
+  assert.equal(townQuestionDue(win, morning), true);
+  townQuestionShown(win, morning);
+  assert.equal(townQuestionDue(win, new Date(2026, 11, 31, 23, 0)), false);
+  assert.equal(townQuestionDue(win, new Date(2027, 0, 1, 0, 5)), true);
+  assert.equal(townQuestionDue(browser({ storage: 'missing' }), morning), false, 'a device that cannot remember is not asked over an event every time');
+  assert.match(read('src/world/HubGames.jsx'), /useEffect\(\(\) => \{ if \(town\) townQuestionShown\(\); \}, \[town\]\)/);
+  assert.match(read('src/world/WorldHub.tsx'), /useState\(\(\) => townQuestionDue\(\)\)[\s\S]{0,400}language: display\.language, askTown,/);
+});
+
+test('the Hub sends the area the player already shared, to about a mile, and nothing when location is off', () => {
+  const fresh = { lat: 27.909123, lng: -82.787456, time: Date.now() - 1000 };
+  const device = (saved, { phone = false } = {}) => {
+    const win = browser();
+    win.navigator = { userAgent: phone ? 'iPhone' : 'X11' };
+    for (const [key, value] of Object.entries(saved)) win.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    return win;
+  };
+  const both = (saved, options) => {
+    const win = device(saved, options);
+    const kept = ['window', 'localStorage'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+    for (const [key, value] of [['window', win], ['localStorage', win.localStorage]]) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+    try { return [sharedArea('me', win), savedDiscovery() !== null]; } finally {
+      for (const [key, had] of kept) { if (had) Object.defineProperty(globalThis, key, had); else delete globalThis[key]; }
+    }
+  };
+  const picked = { ...fresh, source: 'zip', label: '33770', time: 1, account: 'me' };
+  assert.deepEqual(both({ 'sp-user-gps': fresh }), ['27.91,-82.79', true]);
+  assert.deepEqual(both({ 'sp-user-gps': { ...fresh, time: Date.now() - 90000000 } }), [null, false], 'yesterday is not where they are');
+  assert.deepEqual(both({ 'sp-user-gps': fresh }, { phone: true }), [null, false], 'a phone uses only an area its player picked');
+  assert.deepEqual(both({ pnm_manual_area_v1: picked }, { phone: true }), ['27.91,-82.79', true]);
+  assert.deepEqual(both({}), [null, false]);
+  assert.equal(sharedArea('me', device({ 'sp-user-gps': fresh, pnm_location_enabled: '0' })), null);
+  assert.equal(sharedArea('me', device({ pnm_manual_area_v1: picked, pnm_location_enabled: '0' }, { phone: true })), null);
+  assert.equal(sharedArea('somebody-else', device({ pnm_manual_area_v1: picked }, { phone: true })), null);
+  for (const broken of ['{', 'null', '{"lat":"x"}']) assert.equal(sharedArea('me', device({ 'sp-user-gps': broken })), null);
+  assert.equal(sharedArea('me', browser({ storage: 'missing' })), null);
+  assert.doesNotMatch(read('src/hooks/useHubGames.js') + read('src/lib/home-games/openSeatsNearby.mjs'), /geolocation|getCurrentPosition/, 'the Hub never asks for it');
+});
+
+test('the server uses a shared area first, then the saved town, and asks only a player it knows has neither', async () => {
+  const ask = async ({ near, profile = { data: null }, welcome = { data: null }, tonight = async () => null }) => {
+    const places = []; const tables = []; const logged = [];
+    const answers = { profiles: profile, growth_city_welcome: welcome };
+    const db = {
+      rpc: async (name) => ({ data: name === 'hub_my_games' ? { club: null } : null }),
+      from: (table) => { tables.push(table); const q = { select: () => q, eq: () => q, maybeSingle: async () => answers[table] }; return q; },
+    };
+    const res = response(); res.end = () => {};
+    const log = (...words) => logged.push(words);
+    const route = await loadModule('pages/api/hub/my-games.js', {
+      serverAuth: { getServerUserWithFallback: async () => ({ user: { id: randomUUID(), role: 'authenticated' } }) },
+      apiSupabase: { getServiceSupabase: () => db }, apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
+      importServer: { areaPoint, pokerTonight: async (_, place) => { places.push({ ...place }); return tonight(); } },
+      intentPagesServer: { requestOrigin: () => 'https://smarter.poker' }, tonightNearTown: { roomTournamentTonight: async () => null },
+    }, createRouteContext({ console: { log, warn: log, error: log } }));
+    await route.namespace.default({ method: 'GET', headers: near ? { 'x-hub-near': near } : {}, query: {} }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(logged, []);
+    return { places, tables, body: res.body };
+  };
+  const game = { id: 'g', name: 'League At Bar', clock: '7:00 PM', miles: 3 };
+  const largo = { data: { city: 'Largo', state: 'Florida' } };
+  const shared = await ask({ near: '41.72,-87.75', profile: largo, tonight: async () => game });
+  assert.deepEqual([shared.places, shared.tables, shared.body.pokerTonight], [[{ lat: 41.72, lng: -87.75 }], [], game]);
+  assert.doesNotMatch(JSON.stringify(shared.body), /41\.72|87\.75|Largo/, 'neither place is sent back');
+  const quiet = await ask({ near: '41.72,-87.75' });
+  assert.deepEqual([quiet.body.pokerTonight, quiet.body.askTown], [undefined, undefined], 'a shared area needs no town');
+  for (const near of ['41.720512,-87.747931', '95,10', 'x']) assert.deepEqual((await ask({ near, profile: largo })).places, [{ city: 'Largo', state: 'FL' }], 'refused: ' + near);
+  const empty = { data: { city: null, state: null } };
+  assert.equal((await ask({ profile: empty })).body.askTown, true);
+  for (const welcome of [{ data: { skipped_at: '2027-01-01' } }, { data: { saved_at: '2027-01-01' } }, { error: {} }]) assert.equal((await ask({ profile: empty, welcome })).body.askTown, undefined, JSON.stringify(welcome));
+  for (const profile of [largo, { error: {} }, { data: null }, { data: { city: 'Paris', state: null } }]) assert.equal((await ask({ profile })).body.askTown, undefined, JSON.stringify(profile));
+  assert.equal((await ask({ profile: largo, tonight: async () => { throw new Error('down'); } })).body.pokerTonight, undefined);
 });
 
 test('a day is spent on the question only when the Hub can show it', async () => {

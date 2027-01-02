@@ -46,7 +46,8 @@ test('the Hub offers a card room tournament within six hours and twenty-five mil
   assert.equal(await ask('Testville', item(400), later(11)), null, 'tomorrow is not tonight');
   assert.equal((await ask('Testville', item(180), later(22))).clock, '7:00 PM');
   assert.equal(await ask('Nowhere', item(180)), null);
-  assert.match(source('pages/api/hub/my-games.js'), /return room \|\| bar;/);
+  assert.deepEqual((await roomsAround(db, { lat: 42.9, lng: -88 })).map((one) => one.id), [2], 'a shared area is used as it is');
+  assert.match(source('pages/api/hub/my-games.js'), /pokerTonight: room \|\| bar/);
 });
 
 test('the city page, the Hub and the town page all ask the same function', () => {

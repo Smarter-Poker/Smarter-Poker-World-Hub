@@ -2,7 +2,7 @@
 import { applyRateLimit } from '../../../src/lib/apiRateLimit.js';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
-import { pokerTonight } from '../../../src/lib/home-games/importServer.mjs';
+import { areaPoint, pokerTonight } from '../../../src/lib/home-games/importServer.mjs';
 import { requestOrigin } from '../../../src/lib/poker-near-me/intentPagesServer.mjs';
 import { roomTournamentTonight } from '../../../src/lib/poker-near-me/tonightNearTown.mjs';
 import { cleanCityName, cleanRegion } from '../../../src/lib/growth/cityWelcome.mjs';
@@ -38,13 +38,22 @@ async function clubActivity(db, id) {
   return result;
 }
 
-/** Poker near the player's own saved town tonight: a card room's tournament, else a bar's game. An extra: without it the answer stands. */
-async function gameNearHome(db, user, origin) {
-  const { data } = await db.from('profiles').select('city,state').eq('id', user).maybeSingle();
-  if (!data?.city || !data?.state) return null;
-  const town = { city: cleanCityName(data.city), state: cleanRegion(data.state) };
-  const [room, bar] = await Promise.all([roomTournamentTonight(db, { ...town, origin }).catch(() => null), pokerTonight(db, town).catch(() => null)]);
-  return room || bar;
+/**
+ * Poker tonight, a card room's tournament or else a bar's game, near the area the player's device shared, or else their own saved town.
+ * With neither, whether to ask for the town: never after an answer or a skip, and never when
+ * either could not be read. An extra: without it the answer stands. The area is used and dropped.
+ */
+async function nearby(db, user, area, origin) {
+  const tonight = async place => {
+    const [room, bar] = await Promise.all([roomTournamentTonight(db, { ...place, origin }).catch(() => null), pokerTonight(db, place).catch(() => null)]);
+    return room || bar ? { pokerTonight: room || bar } : {};
+  };
+  if (area) return tonight(area);
+  const { data, error } = await db.from('profiles').select('city,state').eq('id', user).maybeSingle();
+  if (error || !data) return {};
+  if (data.city?.trim()) return data.state ? tonight({ city: cleanCityName(data.city), state: cleanRegion(data.state) }) : {};
+  const answer = await db.from('growth_city_welcome').select('saved_at,skipped_at').eq('user_id', user).maybeSingle();
+  return answer.error || answer.data?.saved_at || answer.data?.skipped_at ? {} : { askTown: true };
 }
 
 export default async function handler(req, res) {
@@ -74,7 +83,7 @@ export default async function handler(req, res) {
     }
     const shown = clubs.filter(club => club.id === data.club?.id ||
       club.id === req.query?.left || club.id === req.query?.right);
-    const tonight = gameNearHome(db, session.user.id, requestOrigin(req)).catch(() => null);
+    const near = nearby(db, session.user.id, areaPoint(req.headers?.['x-hub-near']), requestOrigin(req)).catch(() => ({}));
     const activity = Promise.all(shown.map(async ({ id }) =>
       [id, await clubActivity(db, id).catch(() => ({}))]));
     // The older RPC's open seats and Free Buy belong to the last-played club.
@@ -95,8 +104,7 @@ export default async function handler(req, res) {
       if (typeof invite?.data === 'string') data.reviewInvite = invite.data;
     }
     data.live = Object.fromEntries(await activity);
-    const near = await tonight;
-    if (near) data.pokerTonight = near;
+    Object.assign(data, await near);
     return res.status(200).json(data);
   } catch {
     return res.status(503).end();

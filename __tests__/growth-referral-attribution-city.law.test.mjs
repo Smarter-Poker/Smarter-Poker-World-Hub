@@ -219,3 +219,16 @@ test('a shared position is rounded before it leaves, is not saved, and a refusal
     assert.equal(down.status, 502);
     assert.doesNotMatch(read('pages/hub/near-you.js'), /[?&]lat=/, 'a position never goes in an address');
 });
+
+// 2027-01-02: the World Hub sends every player with no town here, whatever the age of their account,
+// and offers games within 25 miles. This page listed the one town only, so it could say "none" over them.
+test('the city page shows tonight first within 25 miles, can be skipped, and leads back to the Hub', () => {
+    const route = read('pages/api/growth/home-city.js');
+    assert.match(route, /nightsNearTown\(supabase, \{ city, state: state \|\| undefined, limit: SHOWN \}\)\.catch\(\(\) => \[\]\)/);
+    const page = read('pages/hub/near-you.js');
+    assert.doesNotMatch(page, /cityWelcomeAccount|created_at/, 'an older account may use it');
+    assert.ok(page.indexOf('title="Bar And League Poker Nights"') < page.indexOf('title="Poker Rooms"'));
+    assert.match(page, /homeCity\(\{ skip: true \}\);\s*await router\.replace\('\/hub'\)/);
+    assert.match(page, /role="status">Your Town Is Saved\. <Link href="\/hub"/);
+    assert.match(page, /id="city-state".* required /, 'a town with no state finds no game, and the question is not asked twice');
+});
