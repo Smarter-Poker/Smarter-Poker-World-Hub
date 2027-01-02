@@ -19,6 +19,7 @@ import { bindMapViewport, scopedMapRows } from '../../lib/poker-near-me/mapViewp
 import { mapPoint, toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import React, { useRef, useState, useEffect, useId, useMemo, useCallback } from 'react';
 import { haversineMiles, radiusToZoom } from './pnm-utils';
+import { mountUsMapArt, US_NIGHT_TILES } from '../../lib/poker-near-me/usMapArt.mjs';
 import MapPreferenceChooser from './MapPreferenceChooser';
 import MapCoverageReadout from './MapCoverageReadout';
 import MapSurfaceFrame from './MapSurfaceFrame';
@@ -187,6 +188,8 @@ export default function VenueMap({
   daylight = false,
   rememberView = false,
   homeGameDirectory = false,
+  // The rendered country with nothing around it: the discovery maps.
+  usOnly = false,
 }) {
   // A state-only location has no coordinates: it filters the list, it is never a pin.
   const userLocation = mapPoint(requestedUserLocation);
@@ -194,7 +197,8 @@ export default function VenueMap({
   const normalizedUniformColor = typeof uniformColor === 'string' && /^#[0-9a-f]{6}$/i.test(uniformColor.trim())
     ? uniformColor.trim()
     : null;
-  const [legendCollapsed, setLegendCollapsed] = useState(false);
+  // Open, the key covers California; on the country map it starts as one small button.
+  const [legendCollapsed, setLegendCollapsed] = useState(usOnly);
   const [visibleCount, setVisibleCount] = useState(0);
   const [viewportCount, setViewportCount] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(0);
@@ -220,6 +224,7 @@ export default function VenueMap({
   }, []);
   const mapInstanceRef = useRef(null);
   const mapSessionRef = useRef(null);
+  const countryRef = useRef(null);
   const clusterGroupRef = useRef(null);
   const tourLayerRef = useRef(null); // ← Tour stops NEVER cluster
   const circlesGroupRef = useRef(null);
@@ -262,6 +267,7 @@ export default function VenueMap({
         .map((venue) => toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng))
         .filter(Boolean);
       const settled = settleFullScreenMap(map, points, { moved: cameraMovedRef.current && !isTouchMap() });
+      if (settled === 'rooms') countryRef.current?.frameIfNational(points);
       // Framing the rooms is ours, not the player's, so it is not remembered as a move.
       if (settled === 'rooms') map.fire('pnm:reset-view');
     } else if (map && wasExpandedRef.current && (isTouchMap() || !cameraMovedRef.current)) {
@@ -469,7 +475,9 @@ export default function VenueMap({
         console.warn('Could not load US overlays:', err);
       }
     };
-    loadOverlays();
+    if (usOnly) {
+      countryRef.current = mountUsMapArt({ L, map, container, daylight, opening: narrow ? openingBounds(Intl.DateTimeFormat().resolvedOptions().timeZone) : null, isLive: () => mountedRef.current && mapSessionRef.current === session });
+    } else loadOverlays();
 
     // ═══ VENUE MARKERS — Cluster group (populated by separate useEffect) ═══
     // If the optional cluster plugin cannot initialize, preserve a functional plain map.
@@ -587,6 +595,7 @@ export default function VenueMap({
       keyboardSyncFrameRef.current = 0;
       mapSessionRef.current?.destroy();
       mapSessionRef.current = null;
+      countryRef.current = null;
       mapInstanceRef.current = null;
       clusterGroupRef.current = null;
       circlesGroupRef.current = null;
@@ -778,7 +787,9 @@ export default function VenueMap({
         const resultBounds = L.latLngBounds(framePoints);
         // Every room in the country, Alaska and Puerto Rico included, is not a view a phone can use.
         const nationwide = !homeGameDirectory && !userLatLng && resultBounds.getEast() - resultBounds.getWest() > 45;
-        if (nationwide) {
+        if (countryRef.current?.frameIfNational(framePoints)) {
+          // The country map frames itself: the player's side of it on a phone, all of it elsewhere.
+        } else if (nationwide) {
           const phone = mapInstanceRef.current.getSize().x < 600;
           mapInstanceRef.current.fitBounds(phone ? openingBounds(Intl.DateTimeFormat().resolvedOptions().timeZone) : US_BOUNDS, { padding: [4, 4], maxZoom: 6 });
         } else if (resultBounds.isValid()) {
@@ -916,7 +927,8 @@ export default function VenueMap({
         L.latLng(24.396308, -125.0),
         L.latLng(49.384358, -66.93457)
       );
-      map.fitBounds(usBounds, { padding: [20, 20], maxZoom: 6, animate: true, duration: 0.8 });
+      if (countryRef.current) countryRef.current.frameNation();
+      else map.fitBounds(usBounds, { padding: [20, 20], maxZoom: 6, animate: true, duration: 0.8 });
       return;
     }
     const center = centerLocation || userLocation;
@@ -960,9 +972,10 @@ export default function VenueMap({
     const map = mapInstanceRef.current;
     for (const key of ['tilePane', 'pnmReferencePane']) {
       const pane = map?.getPane?.(key);
-      if (pane) pane.style.filter = daylight ? 'invert(1) contrast(1.08)' : '';
+      if (pane) pane.style.filter = daylight ? 'invert(1) contrast(1.08)' : usOnly ? US_NIGHT_TILES : '';
     }
-  }, [mapReady, daylight]);
+    countryRef.current?.setDay(daylight);
+  }, [mapReady, daylight, usOnly]);
 
 
   return (

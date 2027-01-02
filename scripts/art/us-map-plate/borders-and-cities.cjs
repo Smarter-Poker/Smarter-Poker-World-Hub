@@ -1,0 +1,28 @@
+const fs=require('fs'),t=require('topojson-client');
+const topo=JSON.parse(fs.readFileSync('node_modules/us-atlas/states-10m.json'));
+const g=topo.objects.states; g.geometries=g.geometries.filter(s=>!['02','15','60','66','69','72','78'].includes(s.id));
+const R=v=>Math.round(v*1000);
+// delta-packed thousandths of a degree
+const pack=line=>{let px=0,py=0;const o=[];for(const[x,y]of line){const X=R(x),Y=R(y);if(o.length&&X===px&&Y===py)continue;o.push(X-px,Y-py);px=X;py=Y}return o};
+const lines=m=>m.coordinates.map(pack).filter(l=>l.length>=4);
+const inner=t.mesh(topo,g,(a,b)=>a!==b), outer=t.mesh(topo,g,(a,b)=>a===b);
+const nation=t.merge(topo,g.geometries);
+fs.writeFileSync('states.geojson',JSON.stringify(t.feature(topo,g)));
+fs.writeFileSync('nation.geojson',JSON.stringify(nation));
+const area=r=>{let a=0;for(let i=1;i<r.length;i++)a+=r[i-1][0]*r[i][1]-r[i][0]*r[i-1][1];return Math.abs(a/2)};
+const land=nation.coordinates.filter(p=>area(p[0])>1e-4).map(p=>pack(p[0]));
+const all=require('all-the-cities').filter(c=>c.country==='US'&&!['AK','HI','PR'].includes(c.adminCode)&&/^PPL(A\d?|C)?$/.test(c.featureCode));
+const skip=/^(Brooklyn|Queens|Manhattan|The Bronx|Staten Island|Borough|.*(township|Township|County|Census|District).*)$/;
+const list=all.filter(c=>!skip.test(c.name)).sort((a,b)=>b.population-a.population);
+const per={},seen=new Set(),out=[];
+list.forEach((c,i)=>{per[c.adminCode]=(per[c.adminCode]||0)+1;const k=c.name+c.adminCode;if(seen.has(k))return;
+ if(i<2600||per[c.adminCode]<=30||/^(Atlantic City|Deadwood|Laughlin|Reno|Biloxi|Tunica|Mesquite)$/.test(c.name)){seen.add(k);out.push([c.name.replace(/^New York City$/,'New York').replace(/^Washington, D\.?C\.?$/,'Washington'),c.loc.coordinates[1],c.loc.coordinates[0],c.population])}});
+const boost={Boise:4e5,Billings:4e5,Fargo:4e5,'Sioux Falls':4e5,Cheyenne:4e5,'Little Rock':4e5,Charleston:4e5,Spokane:4e5,Biloxi:4e5,'Des Moines':4e5,Birmingham:4e5,Savannah:4e5,Buffalo:4.1e5,Bismarck:3.5e5,Burlington:3e5,'Rapid City':3e5,Shreveport:3.5e5,Amarillo:3e5,'Las Vegas':4e6,'Atlantic City':2e5,'Reno':5e5,'Denver':2e6,'Miami':3e6,'Atlanta':2.5e6,'Washington':2e6,'Boston':2e6,'Detroit':1.5e6,'Seattle':2e6,'Minneapolis':1.5e6,'St. Louis':1.5e6,'New Orleans':1.5e6,'San Francisco':2.5e6,'Tampa':1.4e6,'Kansas City':1.2e6,'Salt Lake City':1.3e6,'Cleveland':1.1e6,'Pittsburgh':1e6};
+const used=new Set();
+out.forEach(c=>{if(boost[c[0]]&&!used.has(c[0])){used.add(c[0]);c[3]=Math.max(c[3],boost[c[0]])}});
+out.sort((a,b)=>b[3]-a[3]);
+fs.writeFileSync('cities.json',JSON.stringify(out));
+const near=JSON.parse(fs.readFileSync('near.json'));const doc={inner:lines(inner),outer:lines(outer),foreign:near.foreign.map(pack),near:near.near.map(pack).filter(l=>l.length>=4),cities:out.map(c=>[c[0],R(c[1]),R(c[2])])};
+fs.writeFileSync(process.env.OUT+'/public/data/us-poker-map.json',JSON.stringify(doc));
+fs.writeFileSync(process.env.OUT+'/public/data/us-poker-map-near.json',JSON.stringify({foreign:near.foreign.map(pack),near:near.near.map(pack).filter(l=>l.length>=4)}));
+console.log(JSON.stringify(doc).length,out.length,out.slice(0,60).map(c=>c[0]).join(', '),land.length);
