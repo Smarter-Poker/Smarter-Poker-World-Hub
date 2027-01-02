@@ -1257,13 +1257,15 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
     // after the dialog opened
     const recipient = confirmTransfer ? confirmTransfer.recipient : transferRecipient;
     if (!recipient || (!confirmTransfer && !transferAmount)) return;
-    const amount = confirmTransfer ? confirmTransfer.amount : parseInt(transferAmount, 10);
+    // Digits only: "1e3" used to pass the whole-number check and send 1.
+    const typedAmount = String(transferAmount).trim();
+    const amount = confirmTransfer
+      ? confirmTransfer.amount
+      : /^\d+$/.test(typedAmount)
+        ? Number(typedAmount)
+        : NaN;
     if (!Number.isSafeInteger(amount) || amount < 1) {
-      setTransferError('Enter A Positive Whole Diamond Amount');
-      return;
-    }
-    if (!confirmTransfer && !Number.isInteger(Number(transferAmount))) {
-      setTransferError('Transfer amount must be a whole number');
+      setTransferError('Enter A Whole Number Of Diamonds');
       return;
     }
     if (amount > (balance ?? 0)) {
