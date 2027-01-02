@@ -54,7 +54,6 @@ export async function getServerSideProps({ req, res, params, query }) {
   let initialState = '';
   let initialStartDate = '';
   let initialOrganizerName = '';
-  let initialListingOrigin = '';
   let initialOnlineWarmupClubUrl = '';
   let isSyntheticLeague = isSyntheticProbeToken(initialCode);
 
@@ -97,7 +96,6 @@ export async function getServerSideProps({ req, res, params, query }) {
           initialState = String(clockRow.league_state || meta.league_state || '').trim().toUpperCase();
           initialStartDate = String(clockRow.championship_date || meta.championship_date || '').slice(0, 10);
           initialOrganizerName = String(clockRow.cobrand_vendor_name || initialLeagueTitle).trim();
-          initialListingOrigin = String(clockRow.listing_origin || meta.listing_origin || '').trim();
           initialOnlineWarmupClubUrl = String(clockRow.online_warmup_club_url || meta.online_warmup_club_url || '').trim();
         }
       }
@@ -144,11 +142,11 @@ export async function getServerSideProps({ req, res, params, query }) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     }
   }
-  return { props: { initialCode, initialLeagueTitle, initialSeasonLabel, initialCircuitCode, initialQualifyingSpots, initialStandings, initialCity, initialState, initialStartDate, initialOrganizerName, initialListingOrigin, initialOnlineWarmupClubUrl } };
+  return { props: { initialCode, initialLeagueTitle, initialSeasonLabel, initialCircuitCode, initialQualifyingSpots, initialStandings, initialCity, initialState, initialStartDate, initialOrganizerName, initialOnlineWarmupClubUrl } };
 }
 
 export default function LeagueSeasonLeaderboardPage({
-  initialCode = 'BL-SEASON', initialLeagueTitle = 'Poker Season Points & Standings', initialSeasonLabel = '2027 Season 1', initialCircuitCode = '', initialQualifyingSpots = 9, initialStandings = [], initialCity = '', initialState = '', initialStartDate = '', initialOrganizerName = '', initialListingOrigin = '', initialOnlineWarmupClubUrl = '',
+  initialCode = 'BL-SEASON', initialLeagueTitle = 'Poker Season Points & Standings', initialSeasonLabel = '2027 Season 1', initialCircuitCode = '', initialQualifyingSpots = 9, initialStandings = [], initialCity = '', initialState = '', initialStartDate = '', initialOrganizerName = '', initialOnlineWarmupClubUrl = '',
 }) {
   const canonicalUrl = `https://smarter.poker/league/${encodeURIComponent(initialCode)}`;
   const ogTitle = `${initialLeagueTitle} (${initialCode}) | Smarter.Poker Standings`;
@@ -202,7 +200,7 @@ export default function LeagueSeasonLeaderboardPage({
         <LeagueStandingsClient
           initialCode={initialCode} initialLeagueTitle={initialLeagueTitle} initialSeasonLabel={initialSeasonLabel}
           initialCircuitCode={initialCircuitCode} initialQualifyingSpots={initialQualifyingSpots} initialStandings={initialStandings}
-          initialListingOrigin={initialListingOrigin} initialOnlineWarmupClubUrl={initialOnlineWarmupClubUrl}
+          initialOnlineWarmupClubUrl={initialOnlineWarmupClubUrl}
         />
         <FaqSection faqs={LEAGUE_FAQS} />
       </div>

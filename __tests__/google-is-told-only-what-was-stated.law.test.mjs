@@ -39,7 +39,9 @@ test('no buy-in on file is not a free tournament', () => {
   assert.equal(offer({}), undefined);
   assert.equal(offer({ buyin_amount: 0 }).price, 0);
   assert.equal(offer({ buyin_amount: 50, buyin_fee: 10 }).price, 60);
-  assert.doesNotMatch(read('pages/daily-tournaments/[state]/[city].js'), /price: t\.buyIn \|\| 0/);
+  const city = read('pages/daily-tournaments/[state]/[city].js');
+  assert.match(city, /buyInStated: t\.buy_in != null/);
+  assert.match(city, /\.\.\.\(t\.buyInStated\s*\? \{ offers: \{ '@type': 'Offer', price: t\.buyIn,/, 'a freeroll keeps its stated 0');
 });
 
 test('the daily freerolls never read as over', () => {

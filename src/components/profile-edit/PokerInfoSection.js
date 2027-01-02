@@ -1,5 +1,5 @@
 import React from 'react';
-import { getDaysInMonth } from './utils';
+import { birthdayInWords, getDaysInMonth, isWholeBirthday } from './utils';
 import HomeCasinoSelector from './HomeCasinoSelector';
 import FavoriteHandPicker from '../profile/FavoriteHandPicker';
 import dynamic from 'next/dynamic';
@@ -8,7 +8,7 @@ const CollapsibleSection = dynamic(() => import('./CollapsibleSection'), { ssr: 
 const ProfileField = dynamic(() => import('./ProfileField'), { ssr: false });
 const PokerResumeBadge = dynamic(() => import('./PokerResumeBadge'), { ssr: false });
 
-export default function PokerInfoSection({ profile, updateField }) {
+export default function PokerInfoSection({ profile, savedBirthday, updateField }) {
     return (
 <CollapsibleSection id="sec-poker" title="Poker Info" icon="♠️">
                         <ProfileField label="Favorite Game" value={profile.favorite_game} onChange={updateField('favorite_game')} placeholder="No Limit Hold'em" icon="" />
@@ -16,6 +16,11 @@ export default function PokerInfoSection({ profile, updateField }) {
                         {/* Birthday — Dropdown Selectors */}
                         <div style={{ marginTop: 16 }}>
                             <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: C.textSec, marginBottom: 6 }}>🎂 Birthday</label>
+                            {isWholeBirthday(savedBirthday) ? (
+                                <div data-testid="saved-birthday" style={{ padding: 12, fontSize: 15, borderRadius: 8, border: `1px solid ${C.border}`, background: '#ffffff', color: '#000000' }}>
+                                    {birthdayInWords(savedBirthday)}
+                                </div>
+                            ) : (
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <select
                                     value={profile.birthday ? profile.birthday.split('-')[1] : ''}
@@ -83,7 +88,7 @@ export default function PokerInfoSection({ profile, updateField }) {
                                 >
                                     <option value="">Year</option>
                                     {Array.from({ length: 80 }, (_, i) => {
-                                        const yr = new Date().getFullYear() - 16 - i;
+                                        const yr = new Date().getFullYear() - 18 - i;
                                         return <option key={yr} value={String(yr)}>{yr}</option>;
                                     })}
                                 </select>
@@ -93,6 +98,12 @@ export default function PokerInfoSection({ profile, updateField }) {
                                     </div>
                                 )}
                             </div>
+                            )}
+                            {!isWholeBirthday(savedBirthday) && (
+                                <div style={{ fontSize: 12, color: C.textSec, marginTop: 4 }}>
+                                    Choose Carefully And Press Save. A Birthday Can Be Set Once.
+                                </div>
+                            )}
                             <div style={{ fontSize: 11, color: C.textSec, marginTop: 4, opacity: 0.7 }}>
                                 Earn 300 Diamonds On Your Birthday (Accounts Must Be 60+ Days Old)
                             </div>

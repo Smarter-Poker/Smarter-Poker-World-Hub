@@ -122,6 +122,7 @@ export async function getServerSideProps({ params, res }) {
           day: t.day_of_week || 'Daily',
           time: t.start_time || 'TBD',
           buyIn: Number(t.buy_in) || 0,
+          buyInStated: t.buy_in != null,
           guaranteed: Number(t.guaranteed) || 0,
           gameType: t.game_type || 'NLH',
           sourceUrl: t.source_url || null,
@@ -238,8 +239,8 @@ export default function CityDailyTournamentsPage({
               addressCountry: 'US',
             },
           },
-          // No buy-in on file is not a free tournament.
-          ...(t.buyIn > 0
+          // A freeroll's 0 is a stated price. No buy-in on file is not a free tournament.
+          ...(t.buyInStated
             ? { offers: { '@type': 'Offer', price: t.buyIn, priceCurrency: 'USD', url: canonicalUrl } }
             : {}),
         },

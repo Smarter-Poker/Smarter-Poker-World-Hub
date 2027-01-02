@@ -66,7 +66,7 @@ test('nobody can reserve, sponsor or take over a headline', async () => {
     { ...who, action: 'express_charity_player_pre_rsvp' }, { ...who, action: 'claim_unclaimed_listing' },
   ]) {
     const { res, db } = await call('pages/api/growth/charity-event.js', { method: 'POST', body });
-    assert.equal(res.statusCode, 404, `${body.action || 'reserve'}: ${JSON.stringify(res.body)}`);
+    assert.equal(res.statusCode, body.action === 'claim_unclaimed_listing' ? 410 : 404, `${body.action || 'reserve'}: ${JSON.stringify(res.body)}`);
     assert.equal(db.calls.writes.length, 0, `${body.action || 'reserve'} wrote something`);
   }
 });

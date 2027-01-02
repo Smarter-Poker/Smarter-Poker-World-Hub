@@ -1,4 +1,4 @@
-import { getProfileJwt, compressImage } from './utils';
+import { getProfileJwt, compressImage, isUnder18, isWholeBirthday } from './utils';
 import { ensureAuthReady, getAccessToken, getAuthUser, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { MAX_UPLOAD_SIZE, DISPLAY_NAME_MAX_LENGTH } from './constants';
 import { busEmit } from '../../../src/engine/EventBus';
@@ -445,6 +445,10 @@ const handleSave = async () => {
             setMessage(`Error: Display name must be ${DISPLAY_NAME_MAX_LENGTH} characters or fewer.`);
             return;
         }
+        if (!isWholeBirthday(originalProfile?.birthday) && isWholeBirthday(profile.birthday) && isUnder18(profile.birthday)) {
+            setMessage('Error: Players Must Be 18 Or Older. Please Check The Birthday You Chose.');
+            return;
+        }
         setSaving(true);
         setMessage('');
         setSavePhase('Validating');
@@ -487,17 +491,11 @@ const handleSave = async () => {
             favorite_hand_plo: profile.favorite_hand_plo || '',
             home_casino: profile.home_casino,
             birth_year: profile.birth_year ? parseInt(profile.birth_year, 10) || null : null,
-            birthday: (() => {
-                const b = profile.birthday;
-                if (!b) return null;
-                const parts = b.split('-');
-                // Only save if all 3 parts (year, month, day) are present, non-empty, and numeric
-                if (parts.length === 3 && parts[0] && parts[1] && parts[2] &&
-                    /^\d{4}$/.test(parts[0]) && /^\d{1,2}$/.test(parts[1]) && /^\d{1,2}$/.test(parts[2])) {
-                    return b;
-                }
-                return null;
-            })(),
+            // A birthday is stated once. With one on file it is not part of a save at all, so a
+            // change to anything else on this page can never be refused because of it.
+            ...(isWholeBirthday(originalProfile?.birthday) || !isWholeBirthday(profile.birthday)
+                ? {}
+                : { birthday: profile.birthday }),
             avatar_url: profile.avatar_url,
             cover_photo_url: profile.cover_photo_url,
             cover_photo_position: profile.cover_photo_position || '50% 50%',
