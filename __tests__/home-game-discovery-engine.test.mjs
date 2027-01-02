@@ -398,6 +398,18 @@ test('the staff route reads every section, refuses an unacknowledged duplicate a
   assert.deepEqual([db.tables.pnm_game_sources[1].enabled, db.tables.pnm_game_sources[1].failed], [false, false]);
 });
 
+test('Remove Logo takes one organizer off every bar it runs, leaves the others, and can be undone', async () => {
+  const contact = (n, organizer) => ({ listing_id: uuid(n), organizer, logo_hidden: false });
+  const db = database({ pnm_game_contacts: [contact(40, 'Corner League'), contact(41, 'Corner League'), contact(42, 'Other League')] });
+  const hidden = () => db.tables.pnm_game_contacts.map(row => row.logo_hidden);
+  assert.equal((await admin(db, { action: 'hideLogo', id: uuid(41) })).code, 200);
+  assert.deepEqual(hidden(), [true, true, false]);
+  assert.equal((await admin(db, { action: 'showLogo', id: uuid(40) })).code, 200);
+  assert.deepEqual(hidden(), [false, false, false]);
+  assert.notEqual((await admin(db, { action: 'hideLogo', id: uuid(49) })).code, 200, 'an unknown listing is refused');
+  assert.deepEqual(hidden(), [false, false, false]);
+});
+
 test('the public suggestion route needs a signed-in player and answers a repeat plainly', async () => {
   const db = database({ live_help_tickets: [] });
   const send = (signedIn, body = idea) => route('pages/api/public/home-games/suggest.js', db, { method: 'POST', signedIn, body, headers: { authorization: 'Bearer x' } });
