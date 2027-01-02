@@ -33,6 +33,7 @@ import {
   hashHostPin,
   hashProgressiveCaptureToken,
   issueProgressiveCaptureToken,
+  keyForSavedContact,
   verifyHostPin,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
@@ -575,7 +576,7 @@ export default async function handler(req, res) {
         Math.max(50, Number(ev.table_sponsor_dollars || 250));
       const websiteUrl = body.websiteUrl ? sanitizeHttpUrl(body.websiteUrl, 240) : null;
       const applicantContactKey = `table:${ev.table_code}:sponsor_applicant:${spContact.contactKey}`;
-      const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(
+      const { tokenHash } = issueProgressiveCaptureToken(
         applicantContactKey,
         'charities'
       );
@@ -696,7 +697,6 @@ export default async function handler(req, res) {
         pledgeId,
         tableCode: ev.table_code,
         slug: ev.slug,
-        captureToken,
         pledge: publicPledge,
         sponsorSlots: sanitizePublicSponsorSlots(nextSlots),
       });
@@ -954,7 +954,6 @@ export default async function handler(req, res) {
     const scopedContactKey = isSponsor
       ? `table:${ev.table_code}:sponsor:${tableNumber}:${contact.contactKey}`
       : `table:${ev.table_code}:${contact.contactKey}`;
-    const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(scopedContactKey, vertical);
 
     const [
       { data: existingLead, error: exErr },
@@ -963,7 +962,7 @@ export default async function handler(req, res) {
     ] = await Promise.all([
       adm
         .from('growth_captured_leads')
-        .select('id, table_code, role_type, seat_status, receipt_sent_at')
+        .select('id, table_code, role_type, seat_status, receipt_sent_at, display_name, organization_name, capture_token_hash')
         .eq('vertical', vertical)
         .eq('contact_key', scopedContactKey)
         .maybeSingle(),
@@ -986,6 +985,12 @@ export default async function handler(req, res) {
     if (exErr) {
       return res.status(500).json({ error: 'Unable To Check Existing Registration.' });
     }
+    const { holdsKey, captureToken, tokenHash } = keyForSavedContact({
+      contactKey: scopedContactKey,
+      vertical,
+      existing: existingLead,
+      presentedToken: body.captureToken,
+    });
 
     const resolvedMaxSeats = Math.max(
       2,
@@ -1090,8 +1095,8 @@ export default async function handler(req, res) {
           email: contact.email,
           phone_e164: contact.phoneE164,
           contact_key: scopedContactKey,
-          display_name: contactName,
-          organization_name: businessName || ev.organization_name,
+          display_name: holdsKey ? contactName : existingLead.display_name,
+          organization_name: holdsKey ? businessName || ev.organization_name : existingLead.organization_name,
           city: ev.city,
           state: ev.state,
           sms_opt_in: Boolean(body.smsOptIn),
@@ -1199,7 +1204,7 @@ export default async function handler(req, res) {
       ok: true,
       pledgeType: isSponsor ? 'table_sponsor' : 'player_rsvp',
       seatStatus: savedLead.seat_status || seatStatus,
-      captureToken,
+      ...(holdsKey ? { captureToken } : { alreadyRegistered: true }),
       assignedTableNumber: savedLead.assigned_table_number ?? assignedTableNumber,
       assignedSeatNumber: savedLead.assigned_seat_number ?? assignedSeatNumber,
       rsvpPlayerCount,

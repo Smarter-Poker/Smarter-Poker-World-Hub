@@ -1481,7 +1481,7 @@ export default async function handler(req, res) {
           (charRow ? 'charities' : inferVerticalFromTableCode(cleanCode, 'home_games'))
       );
       const applicantKey = `table:${cleanCode}:sponsor_applicant:${spContact.contactKey}`;
-      const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(applicantKey, dbVert);
+      const { tokenHash } = issueProgressiveCaptureToken(applicantKey, dbVert);
 
       const { data: savedRows, error: saveErr } = await adm
         .from('growth_captured_leads')
@@ -1604,7 +1604,6 @@ export default async function handler(req, res) {
         status: 'pending',
         pledgeId,
         tableCode: cleanCode,
-        captureToken,
         pledge: sanitizePublicPendingPledges([pendingEntry])[0],
         pendingSponsorPledges: sanitizePublicPendingPledges(nextPending),
       });

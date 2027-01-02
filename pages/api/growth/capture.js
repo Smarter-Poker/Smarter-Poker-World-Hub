@@ -70,6 +70,7 @@ import {
   hashHostPin,
   hashProgressiveCaptureToken,
   issueProgressiveCaptureToken,
+  keyForSavedContact,
   verifyEventCloneToken,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
@@ -4865,7 +4866,7 @@ export default async function handler(req, res) {
     const { data: existingLead, error: exErr } = await adm
       .from('growth_captured_leads')
       .select(
-        'id, table_code, step_completed, invite_count, seat_status, display_name, organization_name, email, phone_e164, sms_opt_in, receipt_sent_at, converted_user_id, converted_at, dealer_referral_code, vendor_rfp_requested, vendor_rfp_matched_at, tool_config'
+        'id, table_code, capture_token_hash, step_completed, invite_count, seat_status, display_name, organization_name, email, phone_e164, sms_opt_in, receipt_sent_at, converted_user_id, converted_at, dealer_referral_code, vendor_rfp_requested, vendor_rfp_matched_at, tool_config'
       )
       .eq('vertical', dbVertical)
       .eq('contact_key', effectiveContactKey)
@@ -4897,11 +4898,12 @@ export default async function handler(req, res) {
     };
 
     // Host Session Takeover Guard: an unauthenticated Step-1 submission matching an already-configured
-    // Step-2 or PIN-protected host NEVER rotates capture_token_hash or overwrites host settings.
+    // Step-2 or PIN-protected host, or one an account already owns, NEVER rotates capture_token_hash or overwrites host settings.
     const existingHasHostProtection =
       Boolean(existingLead) &&
       !parentTableCode &&
       (Number(existingLead.step_completed) === 2 ||
+        Boolean(existingLead.converted_user_id) ||
         Boolean(existingLead.tool_config?.clockMetadata?.host_pin_hash) ||
         Boolean(existingLead.tool_config?.hostPinHash));
     const isAuthenticatedOwnerOfLead = Boolean(
@@ -4942,10 +4944,13 @@ export default async function handler(req, res) {
     }
 
     const tableCode = existingLead?.table_code || generateTableCode(logicalVertical);
-    const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(
-      effectiveContactKey,
-      dbVertical
-    );
+    // A guest's seat keeps the key of the phone that took it; a host who stopped after Step 1 gets a new one.
+    const { holdsKey, captureToken, tokenHash } = keyForSavedContact({
+      contactKey: effectiveContactKey,
+      vertical: dbVertical,
+      existing: parentTableCode ? existingLead : null,
+      presentedToken: incomingCaptureToken,
+    });
     const incomingSourceTool =
       typeof incomingStep1Tc.sourceTool === 'string'
         ? incomingStep1Tc.sourceTool.trim().toLowerCase()
@@ -5293,7 +5298,7 @@ export default async function handler(req, res) {
       email: contact.email,
       phone_e164: contact.phoneE164,
       contact_key: effectiveContactKey,
-      display_name: cleanDisplayName,
+      display_name: holdsKey ? cleanDisplayName : existingLead.display_name,
       organization_name: orgName,
       city,
       state,
@@ -5478,10 +5483,9 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       ok: true,
-      leadId: savedLead.id,
+      ...(holdsKey ? { leadId: savedLead.id, captureToken } : { alreadyCheckedIn: true }),
       tableCode: savedLead.table_code,
       vertical: logicalVertical,
-      captureToken,
       stepCompleted: savedLead.step_completed,
       inviteCount: savedLead.invite_count || 0,
       seatStatus: savedLead.seat_status || seatStatus,
