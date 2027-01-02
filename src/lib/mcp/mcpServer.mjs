@@ -10142,7 +10142,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
               playerKey: row.player_key || `player-${idx + 1}`,
               displayName: row.display_name || `Player ${idx + 1}`,
               playerName: row.display_name || `Player ${idx + 1}`,
-              seasonLabel: row.season_label || '2027 Season 1',
+              seasonLabel: row.season_label || null,
               seasonPoints: Number(row.season_points ?? 0),
               totalPoints: Number(row.season_points ?? 0),
               gamesPlayed: Number(row.games_played ?? 0),
@@ -10160,7 +10160,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         standings = [];
       }
 
-      const seasonLabel = standings[0]?.seasonLabel || '2027 Season 1';
+      const seasonLabel = standings[0]?.seasonLabel || null;
       const pointsScalePreview = BAR_LEAGUE_POINTS_SCALE.map((basePoints, idx) => {
         const place = idx + 1;
         const calc = calculateLeaguePoints({

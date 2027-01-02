@@ -57,7 +57,7 @@ export async function getServerSideProps({ res, query }) {
       const legacyBaseCols = 'league_code, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points';
       let standingsRes = await adm
         .from('growth_league_standings')
-        .select(`${baseCols}, claimed_at`)
+        .select(baseCols)
         .or(`league_code.eq.${initialCode},circuit_code.eq.${initialCode}`)
         .order('season_points', { ascending: false })
         .order('wins_count', { ascending: false })
@@ -91,7 +91,6 @@ export async function getServerSideProps({ res, query }) {
           wins: Number(r.wins_count || 0),
           podiums: Number(r.podiums_count || 0),
           bounties: Number(r.bounties_won || 0),
-          isClaimed: Boolean(r.claimed_at),
         }));
       }
     } catch {

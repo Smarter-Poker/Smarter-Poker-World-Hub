@@ -78,7 +78,7 @@ async function fetchPublicPodiumDataByCode(rawCode) {
     )}&select=table_code,event_title,podium_winners,total_entrants,qualifying_spots,circuit_code,cobrand_vendor_name&limit=1`;
     const standingsEndpoint = `${baseUrl}/rest/v1/growth_league_standings?league_code=eq.${encodeURIComponent(
       code
-    )}&select=player_key,display_name,season_label,season_points,wins_count,podiums_count,bounties_won,games_played,claimed_at&order=season_points.desc,wins_count.desc,podiums_count.desc&limit=200`;
+    )}&select=player_key,display_name,season_label,season_points,wins_count,podiums_count,bounties_won,games_played&order=season_points.desc,wins_count.desc,podiums_count.desc&limit=200`;
 
     const [clockResp, standingsResp] = await Promise.all([
       fetch(clockEndpoint, { method: 'GET', headers, signal }).catch(() => null),
@@ -112,7 +112,6 @@ async function fetchPublicPodiumDataByCode(rawCode) {
       podiums_count: Number(r.podiums_count || 0),
       bounties_won: Number(r.bounties_won || 0),
       games_played: Number(r.games_played || 0),
-      isClaimed: Boolean(r.isClaimed || r.claimed_at),
       inPlayoffPosition: Boolean(r.inPlayoffPosition),
       pointsToCutline: Number(r.pointsToCutline || 0),
     }));
@@ -195,7 +194,7 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
     const code = cleanCardText(get('code'), 'BL-SEASON', 24).toUpperCase();
     const title = cleanCardText(
       get('title') || dbHydration?.title,
-      'Smarter.Poker Verified League',
+      'Smarter.Poker League',
       64
     );
     const rawPlayerInput = get('player') || get('name');
@@ -220,16 +219,9 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
         : 0;
     const season = cleanCardText(
       get('season') || matchedRow?.season_label || dbHydration?.seasonLabel,
-      '2027 Season 1',
+      '',
       32
     );
-    let isVerified = false;
-    if (hasExplicitParam('verified')) {
-      const rawVerified = String(get('verified')).trim().toLowerCase();
-      isVerified = rawVerified === '1' || rawVerified === 'true';
-    } else {
-      isVerified = matchedRow ? Boolean(matchedRow.isClaimed) : false;
-    }
     const scanDisplayPath = `Smarter.Poker/table-scan/${code}`;
     const scanTargetUrl = `https://smarter.poker/table-scan/${encodeURIComponent(code)}`;
 
@@ -246,9 +238,8 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
       rank,
       points,
       season,
-      isVerified,
       matchedStanding: Boolean(matchedRow),
-      verifiedLabel: isVerified ? 'VERIFIED LEAGUE PLAYER' : 'LEAGUE PLAYER PASS',
+      passLabel: 'LEAGUE PLAYER PASS',
       rankHeadline: rank !== null ? `RANK #${rank}` : 'CHECKED-IN PLAYER',
       pointsHeadline: `${points} PTS`,
       scanDisplayPath,
@@ -313,13 +304,6 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
       .toUpperCase()
       .replace(/[^A-Z0-9-]/g, '');
     const circuit = rawCircuit.length >= 4 ? rawCircuit : '';
-    let isVerified = false;
-    if (hasExplicitParam('verified')) {
-      const rawVerified = String(get('verified')).trim().toLowerCase();
-      isVerified = rawVerified === '1' || rawVerified === 'true';
-    } else {
-      isVerified = matchedRow ? Boolean(matchedRow.isClaimed) : false;
-    }
     const inPlayoffPosition = rank !== null && rank <= cutline;
     const playoffBadgeLabel =
       rank === null
@@ -344,7 +328,6 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
       bounties,
       cutline,
       circuit,
-      isVerified,
       matchedStanding: Boolean(matchedRow),
       inPlayoffPosition,
       badgeLabel: circuit ? `CIRCUIT ${circuit}` : 'SEASON RANK CARD',
@@ -413,8 +396,8 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
     season,
     badgeLabel: isLeague ? 'SEASON STANDINGS' : 'OFFICIAL PODIUM',
     subHeadline: isLeague
-      ? `${players} Ranked Players | ${season} Points Leaderboard`
-      : `${players} Entrants | Verified Tournament Clock Finish`,
+      ? [`${players} Ranked Players`, `${season} Points Leaderboard`.trim()].join(' | ')
+      : `${players} Entrants | Tournament Clock Finish`,
     firstLabel: isLeague ? '1ST IN SEASON POINTS' : '1ST PLACE CHAMPION',
     firstPill: isLeague ? '#1 LEADER' : '#1 WINNER',
     secondLabel: isLeague ? '2ND IN SEASON POINTS' : '2ND PLACE RUNNER-UP',
@@ -447,7 +430,7 @@ export default async function handler(req) {
     const model = buildPodiumCardModel(searchParams, dbHydration);
 
     if (model.isVipPass) {
-      const badgeColor = model.isVerified ? '#f4f8ff' : '#38bdf8';
+      const badgeColor = '#38bdf8';
       let qrSvgEl = null;
       try {
         const matrix = buildQrMatrix(model.scanTargetUrl);
@@ -565,7 +548,7 @@ export default async function handler(req) {
                 letterSpacing: 1.5,
                 textTransform: 'uppercase',
               },
-              model.verifiedLabel
+              model.passLabel
             )
           ),
           box(
@@ -588,7 +571,7 @@ export default async function handler(req) {
                   letterSpacing: 1.8,
                   textTransform: 'uppercase',
                 },
-                `${model.season} | PASS CODE ${model.code}`
+                [model.season, `PASS CODE ${model.code}`].filter(Boolean).join(' | ')
               ),
               box(
                 {
@@ -666,7 +649,7 @@ export default async function handler(req) {
             ),
             box(
               { fontSize: 18, fontWeight: 700, color: '#38bdf8' },
-              'Verified Season Standings & Live Pocket Blind Clock'
+              'Season Standings & Live Pocket Blind Clock'
             )
           )
         ),

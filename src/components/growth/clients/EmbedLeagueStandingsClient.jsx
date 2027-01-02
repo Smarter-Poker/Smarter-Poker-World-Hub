@@ -26,9 +26,6 @@ function normalizeRows(rawRows) {
       podiums: Number(row?.podiums ?? row?.podiums_count ?? 0),
       bounties: Number(row?.bounties ?? row?.bounties_won ?? 0),
       gamesPlayed: Number(row?.gamesPlayed ?? row?.games_played ?? 1),
-      isClaimed: Boolean(
-        row?.isClaimed || row?.is_claimed || row?.claimedAt || row?.claimed_at
-      ),
     };
   });
   list.sort((a, b) => b.seasonPoints - a.seasonPoints || b.wins - a.wins);
@@ -486,22 +483,6 @@ export default function EmbedLeagueStandingsClient({
                             <span style={{ textDecoration: 'underline', textDecorationColor: 'rgba(56, 189, 248, 0.45)' }}>
                               {row.playerName}
                             </span>
-                            {row.isClaimed ? (
-                              <span
-                                style={{
-                                  display: 'inline-block',
-                                  padding: '1px 7px',
-                                  borderRadius: '999px',
-                                  fontSize: '10px',
-                                  fontWeight: 900,
-                                  background: 'rgba(56, 189, 248, 0.2)',
-                                  border: '1px solid #38bdf8',
-                                  color: '#38bdf8',
-                                }}
-                              >
-                                Verified Claimed Profile
-                              </span>
-                            ) : null}
                           </div>
                         </td>
                         <td style={{ padding: '9px 12px' }}>
@@ -592,21 +573,6 @@ export default function EmbedLeagueStandingsClient({
                 >
                   {`Rank #${selectedPlayer.rank}`}
                 </span>
-                {selectedPlayer.isClaimed ? (
-                  <span
-                    style={{
-                      padding: '3px 9px',
-                      borderRadius: '999px',
-                      background: 'rgba(56, 189, 248, 0.2)',
-                      border: '1px solid #38bdf8',
-                      color: '#38bdf8',
-                      fontSize: '11px',
-                      fontWeight: 900,
-                    }}
-                  >
-                    Verified Claimed Profile
-                  </span>
-                ) : null}
               </div>
               <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: 900, color: '#f8fafc' }}>
                 {`${selectedPlayer.displayName} - Season Career Profile`}

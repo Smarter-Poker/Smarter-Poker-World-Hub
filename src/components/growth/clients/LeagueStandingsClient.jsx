@@ -38,9 +38,6 @@ function normalizeStandingsRows(rawRows) {
         row?.bounties ?? row?.bounties_won ?? row?.knockoutBounties ?? row?.knockout_bounties ?? 0
       ),
       gamesPlayed: Number(row?.gamesPlayed ?? row?.games_played ?? row?.sessions ?? 1),
-      isClaimed: Boolean(
-        row?.isClaimed || row?.is_claimed || row?.claimedAt || row?.claimed_at
-      ),
     };
   });
   mapped.sort((a, b) => b.seasonPoints - a.seasonPoints || b.wins - a.wins);
@@ -70,8 +67,8 @@ function buildFallbackSocialPost({
   const scopeTag = circuitCode ? `${leagueTitle} (${circuitCode})` : `${leagueTitle} (${leagueCode})`;
   const topRows = standings.slice(0, 10);
   const lines = [
-    `**${scopeTag} - ${seasonLabel} Top-10 Standings**`,
-    `Playoff Cutline: Top ${qualifyingSpots} Qualify For Season Championship`,
+    `**${[scopeTag, seasonLabel].filter(Boolean).join(' - ')} Top-10 Standings**`,
+    ...(qualifyingSpots ? [`Playoff Cutline: Top ${qualifyingSpots} Qualify For Season Championship`] : []),
     '',
     ...topRows.map(
       (r) =>
@@ -87,8 +84,9 @@ function buildFallbackStandingsCsv(standings, qualifyingSpots, cutlinePoints) {
   const header =
     'Rank,Player,Season Points,Wins,Podiums,Knockout Bounties,Games Played,Playoff Status';
   const rows = standings.map((r) => {
-    const status =
-      r.rank <= qualifyingSpots
+    const status = !qualifyingSpots
+      ? ''
+      : r.rank <= qualifyingSpots
         ? 'Playoff Lock'
         : `+${Math.max(1, cutlinePoints - r.seasonPoints)} Pts To Cutline`;
     return [
@@ -110,9 +108,9 @@ function buildFallbackStandingsCsv(standings, qualifyingSpots, cutlinePoints) {
 export default function LeagueStandingsClient({
   initialCode = 'BL-SEASON',
   initialLeagueTitle = 'Poker Season Points & Standings',
-  initialSeasonLabel = '2027 Season 1',
+  initialSeasonLabel = '',
   initialCircuitCode = '',
-  initialQualifyingSpots = 9,
+  initialQualifyingSpots = null,
   initialStandings = [],
   initialOnlineWarmupClubUrl = '',
 }) {
@@ -124,10 +122,10 @@ export default function LeagueStandingsClient({
   const [leagueTitle, setLeagueTitle] = useState(
     initialLeagueTitle || 'Poker Season Points & Standings'
   );
-  const [seasonLabel, setSeasonLabel] = useState(initialSeasonLabel || '2027 Season 1');
+  const [seasonLabel, setSeasonLabel] = useState(initialSeasonLabel || '');
   const [circuitCode, setCircuitCode] = useState(initialCircuitCode || '');
   const [qualifyingSpots, setQualifyingSpots] = useState(
-    Number(initialQualifyingSpots) > 0 ? Number(initialQualifyingSpots) : 9
+    Number(initialQualifyingSpots) > 0 ? Number(initialQualifyingSpots) : null
   );
   const [championshipDate, setChampionshipDate] = useState('');
   const [rollupMode, setRollupMode] = useState('venue');
@@ -220,9 +218,10 @@ export default function LeagueStandingsClient({
     void loadLeaderboard(activeCode, rollupMode);
   }, [activeCode, rollupMode, loadLeaderboard]);
 
-  const safeCutline = Math.max(1, Number(qualifyingSpots) || 9);
+  // null: this league has no cutline on file, so nothing about one is shown.
+  const safeCutline = Number(qualifyingSpots) > 0 ? Number(qualifyingSpots) : null;
   const cutlinePoints = useMemo(() => {
-    if (standings.length === 0) return 0;
+    if (standings.length === 0 || !safeCutline) return 0;
     const idx = Math.min(standings.length - 1, safeCutline - 1);
     return Number(standings[idx]?.seasonPoints || 0);
   }, [standings, safeCutline]);
@@ -273,7 +272,7 @@ export default function LeagueStandingsClient({
           : leagueTitle
       )}&player=${encodeURIComponent(row.playerName)}&rank=${row.rank}&total=${
         standings.length
-      }&points=${row.seasonPoints}&wins=${row.wins}&bounties=${row.bounties}&cutline=${safeCutline}`,
+      }&points=${row.seasonPoints}&wins=${row.wins}&bounties=${row.bounties}${safeCutline ? `&cutline=${safeCutline}` : ''}`,
     [activeCode, rollupMode, circuitCode, leagueTitle, standings.length, safeCutline]
   );
 
@@ -283,12 +282,11 @@ export default function LeagueStandingsClient({
         rollupMode === 'circuit' && circuitCode
           ? `Regional Circuit Standings (${circuitCode})`
           : leagueTitle;
-      const effectiveSeason = seasonLabel || '2027 Season 1';
       return `/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(activeCode)}&title=${encodeURIComponent(
         effectiveTitle
-      )}&season=${encodeURIComponent(effectiveSeason)}&player=${encodeURIComponent(
+      )}&season=${encodeURIComponent(seasonLabel)}&player=${encodeURIComponent(
         row.displayName
-      )}&rank=${row.rank}&points=${row.seasonPoints}&verified=${row.isClaimed ? '1' : '0'}`;
+      )}&rank=${row.rank}&points=${row.seasonPoints}`;
     },
     [activeCode, rollupMode, circuitCode, leagueTitle, seasonLabel]
   );
@@ -622,6 +620,7 @@ export default function LeagueStandingsClient({
               {`CIRCUIT: ${circuitCode}`}
             </span>
           ) : null}
+          {safeCutline || championshipDate ? (
           <span
             style={{
               padding: '5px 12px',
@@ -633,8 +632,9 @@ export default function LeagueStandingsClient({
               fontWeight: 900,
             }}
           >
-            {`Playoff Cutline: Top ${safeCutline}${championshipDate ? ` · Finale ${championshipDate}` : ''}`}
+            {[safeCutline && `Playoff Cutline: Top ${safeCutline}`, championshipDate && `Finale ${championshipDate}`].filter(Boolean).join(' · ')}
           </span>
+          ) : null}
         </div>
 
         <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 4.6vw, 40px)', fontWeight: 900 }}>
@@ -724,6 +724,7 @@ export default function LeagueStandingsClient({
           </div>
         </div>
 
+        {safeCutline ? (
         <div
           style={{
             background: '#081121',
@@ -739,6 +740,7 @@ export default function LeagueStandingsClient({
             {`Top ${safeCutline} (${cutlinePoints} Pts)`}
           </div>
         </div>
+        ) : null}
 
         <div
           style={{
@@ -928,8 +930,9 @@ export default function LeagueStandingsClient({
                     selectedPlayer.playerName === row.playerName &&
                     selectedPlayer.rank === row.rank;
                   const showCutlineAfter =
-                    row.rank === safeCutline ||
-                    (standings.length < safeCutline && idx === standings.length - 1);
+                    Boolean(safeCutline) &&
+                    (row.rank === safeCutline ||
+                      (standings.length < safeCutline && idx === standings.length - 1));
 
                   return (
                     <React.Fragment key={rowKey}>
@@ -968,25 +971,10 @@ export default function LeagueStandingsClient({
                             <span style={{ textDecoration: 'underline', textDecorationColor: 'rgba(56, 189, 248, 0.45)' }}>
                               {row.playerName}
                             </span>
-                            {row.isClaimed ? (
-                              <span
-                                style={{
-                                  display: 'inline-block',
-                                  padding: '2px 8px',
-                                  borderRadius: '999px',
-                                  fontSize: '10.5px',
-                                  fontWeight: 900,
-                                  background: 'rgba(56, 189, 248, 0.2)',
-                                  border: '1px solid #38bdf8',
-                                  color: '#38bdf8',
-                                }}
-                              >
-                                Verified Claimed Profile
-                              </span>
-                            ) : null}
                           </div>
                         </td>
                         <td style={{ padding: '12px 14px' }}>
+                          {safeCutline ? (
                           <span
                             style={{
                               display: 'inline-block',
@@ -1006,6 +994,7 @@ export default function LeagueStandingsClient({
                           >
                             {isQualified ? 'Playoff Lock' : `+${ptsGap} Pts To Cutline`}
                           </span>
+                          ) : null}
                         </td>
                         <td
                           style={{
@@ -1152,35 +1141,6 @@ export default function LeagueStandingsClient({
                   >
                     {`Rank #${selectedPlayer.rank} Of ${standings.length}`}
                   </span>
-                  {selectedPlayer.isClaimed ? (
-                    <span
-                      style={{
-                        padding: '4px 10px',
-                        borderRadius: '999px',
-                        background: 'rgba(56, 189, 248, 0.2)',
-                        border: '1px solid #38bdf8',
-                        color: '#38bdf8',
-                        fontSize: '11.5px',
-                        fontWeight: 900,
-                      }}
-                    >
-                      Verified Claimed Profile
-                    </span>
-                  ) : (
-                    <span
-                      style={{
-                        padding: '4px 10px',
-                        borderRadius: '999px',
-                        background: 'rgba(56, 189, 248, 0.14)',
-                        border: '1px solid rgba(56, 189, 248, 0.4)',
-                        color: '#38bdf8',
-                        fontSize: '11.5px',
-                        fontWeight: 800,
-                      }}
-                    >
-                      Unclaimed Season Profile
-                    </span>
-                  )}
                 </div>
                 <h3 style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: '#f8fafc' }}>
                   {`${selectedPlayer.displayName} - Player Season Career Profile`}
@@ -1243,6 +1203,7 @@ export default function LeagueStandingsClient({
                   {selectedPlayer.bounties}
                 </div>
               </div>
+              {safeCutline ? (
               <div style={{ background: '#081121', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '12px', padding: '12px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
                   {`Cutline Delta (Top ${safeCutline})`}
@@ -1253,6 +1214,7 @@ export default function LeagueStandingsClient({
                     : `+${Math.max(1, cutlinePoints - selectedPlayer.seasonPoints)} Pts To Cutline`}
                 </div>
               </div>
+              ) : null}
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
