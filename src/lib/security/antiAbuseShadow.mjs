@@ -601,9 +601,9 @@ export function extractLoginProviders(authUser) {
 }
 
 /**
- * Post-OTP duplicate-phone owner check across `profiles`, `arena_phone_bindings`,
- * and `ca_signup_promo_verified_phones`.
- * Fails closed (`{ dbError }`) if the authoritative `profiles` check errors.
+ * Post-OTP duplicate-phone owner check across `profiles` and
+ * `ca_signup_promo_verified_phones`.
+ * Fails closed (`{ dbError }`) when either cannot be read.
  */
 export async function resolveExistingVerifiedPhoneOwner(supabase, { cleanPhone, authedUserId } = {}) {
     const { data: duplicateProfiles, error: dupError } = await supabase
@@ -628,44 +628,49 @@ export async function resolveExistingVerifiedPhoneOwner(supabase, { cleanPhone, 
     const phoneHash = computeSignupPhoneBindingHash(cleanPhone);
     if (!phoneHash) return { ownerId: null };
 
-    for (const table of ['arena_phone_bindings', 'ca_signup_promo_verified_phones']) {
-        try {
-            const { data: rows, error } = await supabase
-                .from(table)
-                .select('user_id')
-                .eq('phone_hash', phoneHash)
-                .neq('user_id', authedUserId)
-                .limit(1);
-            if (error || !Array.isArray(rows) || !rows[0]?.user_id) continue;
-            const candidateId = rows[0].user_id;
-            const { data: ownerProfile } = await supabase
-                .from('profiles')
-                .select('id, username, phone, phone_verified')
-                .eq('id', candidateId)
-                .maybeSingle();
-            if (ownerProfile?.id) {
-                // Skip if the owner later rebound their profile to a different verified phone number.
-                if (ownerProfile.phone_verified === true && ownerProfile.phone && ownerProfile.phone !== cleanPhone) {
-                    continue;
-                }
-                return {
-                    ownerId: ownerProfile.id,
-                    ownerUsername: ownerProfile.username || null,
-                    source: table,
-                };
-            }
-            if (typeof supabase.auth?.admin?.getUserById === 'function') {
-                const { data: authRec } = await supabase.auth.admin.getUserById(candidateId);
-                if (authRec?.user?.id) {
-                    return {
-                        ownerId: authRec.user.id,
-                        ownerUsername: authRec.user.user_metadata?.poker_alias || null,
-                        source: table,
-                    };
-                }
-            }
-        } catch {
-            /* best-effort secondary binding lookup */
+    // One table, the one this server may read. It holds every binding
+    // arena_phone_bindings holds, and that table refuses the service role: until
+    // 2027-01-02 it was asked first on every verification, was refused every
+    // time, and the refusal was read as "nobody has this number".
+    const table = 'ca_signup_promo_verified_phones';
+    const { data: rows, error } = await supabase
+        .from(table)
+        .select('user_id')
+        .eq('phone_hash', phoneHash)
+        .neq('user_id', authedUserId)
+        .limit(1);
+    // Could not tell is not "no owner": fail closed, as the profiles check does.
+    if (error || !Array.isArray(rows)) {
+        return { dbError: error || new Error(`${table} gave no answer`) };
+    }
+    const candidateId = rows[0]?.user_id;
+    if (!candidateId) return { ownerId: null };
+
+    const { data: ownerProfile, error: ownerError } = await supabase
+        .from('profiles')
+        .select('id, username, phone, phone_verified')
+        .eq('id', candidateId)
+        .maybeSingle();
+    if (ownerError) return { dbError: ownerError };
+    if (ownerProfile?.id) {
+        // The owner later verified a different number: this one is free again.
+        if (ownerProfile.phone_verified === true && ownerProfile.phone && ownerProfile.phone !== cleanPhone) {
+            return { ownerId: null };
+        }
+        return {
+            ownerId: ownerProfile.id,
+            ownerUsername: ownerProfile.username || null,
+            source: table,
+        };
+    }
+    if (typeof supabase.auth?.admin?.getUserById === 'function') {
+        const { data: authRec } = await supabase.auth.admin.getUserById(candidateId);
+        if (authRec?.user?.id) {
+            return {
+                ownerId: authRec.user.id,
+                ownerUsername: authRec.user.user_metadata?.poker_alias || null,
+                source: table,
+            };
         }
     }
 

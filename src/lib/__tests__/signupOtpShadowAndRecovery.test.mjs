@@ -52,6 +52,7 @@ async function createOtpTestHarness({
     tables = {},
     authUsers = {},
     onVipSignupChips = null,
+    failures = {},
 } = {}) {
     const stack = await loadSmsStack();
     const limiter = strictLimiter();
@@ -62,7 +63,6 @@ async function createOtpTestHarness({
         user_mfa_factors: [],
         ca_signup_bonus_reviews: [],
         ca_signup_promo_identity_claims: [],
-        arena_phone_bindings: [],
         ca_signup_promo_verified_phones: [],
         anti_cheat_device_sightings: [],
         ...tables,
@@ -75,6 +75,7 @@ async function createOtpTestHarness({
             tables: sharedTables,
             rpc: { check_rate_limit_strict: limiter },
             authUsers: { ...authUsers },
+            failures,
         });
         // Ensure auth.getUser resolves the active caller while auth.admin.getUserById sees all users.
         dbsByUser[uid].auth.getUser = async () => ({
@@ -471,7 +472,7 @@ describe('4. Post-OTP Duplicate-Phone Self-Resolution & Pre-Bonus Device Sightin
         });
     });
 
-    it('also detects phone bindings in arena_phone_bindings / ca_signup_promo_verified_phones after valid OTP', async () => {
+    it('also detects phone bindings in ca_signup_promo_verified_phones after valid OTP', async () => {
         const phone = '+13125559876';
         const bindingHash = computeSignupPhoneBindingHash(phone);
         const harness = await createOtpTestHarness({
@@ -494,7 +495,7 @@ describe('4. Post-OTP Duplicate-Phone Self-Resolution & Pre-Bonus Device Sightin
                     { id: PLAYER_EXISTING, username: 'CadeP99', phone: null, phone_verified: true, created_at: '2026-12-20T00:00:00Z' },
                     { id: PLAYER_DUP, username: 'CadeDup', phone: null, phone_verified: false, created_at: '2026-12-31T00:00:00Z' },
                 ],
-                arena_phone_bindings: [{ user_id: PLAYER_EXISTING, phone_hash: bindingHash }],
+                ca_signup_promo_verified_phones: [{ user_id: PLAYER_EXISTING, phone_hash: bindingHash }],
             },
         });
 
@@ -511,6 +512,56 @@ describe('4. Post-OTP Duplicate-Phone Self-Resolution & Pre-Bonus Device Sightin
             maskedEmail: 'c***e@gmail.com',
             providers: ['google', 'email'],
         });
+    });
+
+    it('asks only the table the server may read, and a refused read is never "nobody has this number"', async () => {
+        const { resolveExistingVerifiedPhoneOwner } = await import('../security/antiAbuseShadow.mjs');
+        const asked = [];
+        // Production on 2027-01-02: the service role has no grant on arena_phone_bindings.
+        const db = (refused) => ({
+            from(table) {
+                asked.push(table);
+                const result = refused.includes(table)
+                    ? { data: null, error: { code: '42501', message: `permission denied for table ${table}` } }
+                    : { data: [], error: null };
+                const query = { select: () => query, eq: () => query, neq: () => query, limit: async () => result, maybeSingle: async () => result };
+                return query;
+            },
+        });
+        const who = { cleanPhone: '+13125559876', authedUserId: PLAYER_DUP };
+        assert.deepEqual(await resolveExistingVerifiedPhoneOwner(db(['arena_phone_bindings']), who), { ownerId: null });
+        assert.deepEqual(asked, ['profiles', 'ca_signup_promo_verified_phones']);
+        for (const table of ['profiles', 'ca_signup_promo_verified_phones']) {
+            const answer = await resolveExistingVerifiedPhoneOwner(db([table]), who);
+            assert.equal(answer.dbError?.code, '42501', `${table} refused must stop the verification`);
+            assert.equal('ownerId' in answer, false);
+        }
+    });
+
+    it('a phone check that cannot be read says Try Again, and the same code then works', async () => {
+        for (const unreadable of ['ca_signup_promo_verified_phones', 'profiles']) {
+            const phone = '+13125550147';
+            const failures = {};
+            const harness = await createOtpTestHarness({
+                failures,
+                authUsers: { [PLAYER_NY]: { id: PLAYER_NY, email: 'ny@gmail.com', user_metadata: {}, app_metadata: {} } },
+                tables: {
+                    profiles: [{ id: PLAYER_NY, username: 'ny', email: 'ny@gmail.com', phone: null, phone_verified: false, created_at: '2026-12-31T12:00:00Z' }],
+                },
+            });
+            await harness.sendOtp(PLAYER_NY, { phone, countryCode: '+1' }, { 'x-real-ip': '76.38.140.6' });
+            const body = { phone, countryCode: '+1', code: harness.lastCodeTo(phone) };
+            failures[unreadable] = 'permission denied';
+            const refused = await harness.verifyOtp(PLAYER_NY, body, { 'x-real-ip': '76.38.140.6' });
+            assert.ok(refused.statusCode >= 500, `${unreadable}: ${refused.statusCode}`);
+            assert.match(refused.body.error, /try again/i);
+            assert.equal(harness.tables.profiles[0].phone_verified, false);
+            delete failures[unreadable];
+            const passed = await harness.verifyOtp(PLAYER_NY, body, { 'x-real-ip': '76.38.140.6' });
+            assert.equal(passed.statusCode, 200, `${unreadable}: ${JSON.stringify(passed.body)}`);
+            const again = await harness.verifyOtp(PLAYER_NY, body, { 'x-real-ip': '76.38.140.6' });
+            assert.equal(again.statusCode, 400, 'a code that verified the number works once');
+        }
     });
 
     it('records anti_cheat_device_sightings BEFORE fn_ca_signup_bonus (requestVipSignupChips) runs, and never stores node/127.0.0.1', async () => {

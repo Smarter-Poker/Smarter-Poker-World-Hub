@@ -458,9 +458,8 @@ export default async function handler(req, res) {
               });
           }
 
-          // ── ✅ Success — delete the OTP row ──────────────────────────────
-          const { error: err_sms_otp_codes_kisnd } = await supabase.from('sms_otp_codes').delete().eq('id', storedOtp.id);
-          if (err_sms_otp_codes_kisnd) console.warn('[Supabase] Silent mutation failed in sms_otp_codes:', err_sms_otp_codes_kisnd.message);
+          // The code is right. Its row is deleted below, once the one question that
+          // can still say "could not tell" has been answered.
 
 
           // ═══════════════════════════════════════════════════════════════
@@ -485,11 +484,21 @@ export default async function handler(req, res) {
               // Fail CLOSED. A DB hiccup must not become a free pass around the
               // one control standing between us and mass account farming.
               console.warn('[verify-otp] Duplicate-phone check failed:', dupCheck.dbError.message);
+              // And it must not cost the player their code (2027-01-02): Twilio
+              // approves a code once, so the same code typed again was answered
+              // "expired". The code they just proved is kept here until it expires.
+              const { error: keepErr } = await supabase.from('sms_otp_codes')
+                  .update({ code: trimmedCode, attempts: newAttempts - 1 }).eq('id', storedOtp.id).eq('attempts', newAttempts);
+              if (keepErr) console.warn('[verify-otp] proven code not kept:', keepErr.message);
               return res.status(503).json({
                   success: false,
-                  error: 'Unable to verify phone number right now. Please try again.'
+                  error: 'Your Code Is Right, But This Number Could Not Be Checked Just Now. Please Try Again.'
               });
           }
+
+          // ── ✅ Success — delete the OTP row ──────────────────────────────
+          const { error: err_sms_otp_codes_kisnd } = await supabase.from('sms_otp_codes').delete().eq('id', storedOtp.id);
+          if (err_sms_otp_codes_kisnd) console.warn('[Supabase] Silent mutation failed in sms_otp_codes:', err_sms_otp_codes_kisnd.message);
 
           if (dupCheck.ownerId) {
               console.warn(
