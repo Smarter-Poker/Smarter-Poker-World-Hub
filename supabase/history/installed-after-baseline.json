@@ -4087,6 +4087,12 @@
       "sha256": "69bf2b06568d8ccd265e5ac72d8437a89eea3c7ce5b669d3e8072273b585a16f",
       "installedVersion": "20270102062813",
       "installedName": "chicago_table_reports_earn_more_for_six_weeks"
+    },
+    {
+      "path": "supabase/migrations/20270102102750_the_weekly_message_comes_thursday_afternoon.sql",
+      "sha256": "9154b6f86b9232263b42771566c13ecdf31686366bacbcda979baa00071b7d5e",
+      "installedVersion": "20270102102750",
+      "installedName": "the_weekly_message_comes_thursday_afternoon"
     }
   ]
 }
