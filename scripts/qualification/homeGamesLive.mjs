@@ -22,7 +22,10 @@
  *   9. the host schedules a second game an hour from now, the player says yes
  *      and taps I'm Here (check-in opens two hours before a game), both boards
  *      show it once, only the host can take it back, and the host cancels;
- *  10. the player reads their own Ready To Host card.
+ *  10. the player reads their own Ready To Host card;
+ *  11. on one public bar night the player saves it, says I'm Going, asks for a town's
+ *      news and turns both messages off, sees each come back, and takes all of it back.
+ *      It never says I Went: that would tell real players a game was running.
  * The review request, demand alert and host invite are sent by the database
  * hours or weeks after a game, so the next workflow step plays those
  * (home-games-qa-identity.mjs host-loop-canary) and undoes every row.
@@ -86,6 +89,45 @@ async function call(session, method, route, body) {
   let json;
   try { json = JSON.parse(text); } catch { json = { raw: text.slice(0, 200) }; }
   return { status: res.status, json };
+}
+
+const PUBLIC_NIGHTS = '/api/public/home-games/imported';
+/** A player's own buttons on one public bar night, each read back from the server and then undone. */
+export async function playPublicNight(player, ask = call) {
+  const say = async (body, status = 200) => {
+    const { status: got, json } = await ask(player, 'POST', PUBLIC_NIGHTS, body);
+    assert.equal(got, status, `${body.action}: ${json?.error || got}`);
+    return json;
+  };
+  const mine = async () => {
+    const { status, json } = await ask(player, 'GET', PUBLIC_NIGHTS + '?saved=1');
+    assert.equal(status, 200, 'the player cannot read their own saved games');
+    return json;
+  };
+  const { json: list } = await ask(player, 'GET', PUBLIC_NIGHTS + '?state=FL&bars=1&limit=20');
+  const night = (list?.listings || []).find((row) => row.starts && !row.off);
+  assert.ok(night, 'no public Florida night has a next date');
+  const before = await mine();
+  const has = (answer) => (answer.going || []).some(([id]) => id === night.id);
+  try {
+    await say({ action: 'save', ids: [night.id] });
+    const going = await say({ action: 'going', id: night.id });
+    assert.ok(going.going === true && going.players >= 1 && going.on_date === night.starts.slice(0, 10), 'Going did not come back with its night');
+    await say({ action: 'alert', city: 'Largo', state: 'FL', new_games: true, weekly: true });
+    await say({ action: 'settings', remind: false, ask_after: false });
+    const kept = await mine();
+    assert.ok(has(kept), 'the player\'s own Going was not kept');
+    assert.ok(kept.alert?.city === 'Largo' && kept.alert.new_games === true && kept.alert.weekly === true, 'the town alert was not kept');
+    assert.deepEqual(kept.settings, { remind: false, ask_after: false }, 'the message switches were not kept');
+    assert.ok((kept.listings || []).some((row) => row.id === night.id), 'the saved game was not kept');
+    await say({ action: 'visit', id: night.id, prize: 'nothing we know' }, 400);
+  } finally {
+    await Promise.all([say({ action: 'notgoing', id: night.id }), say({ action: 'unalert' }), say({ action: 'unsave', ids: [night.id] }),
+      say({ action: 'settings', remind: before.settings?.remind ?? true, ask_after: before.settings?.ask_after ?? true })]);
+  }
+  const after = await mine();
+  assert.ok(!has(after) && !after.alert && !(after.listings || []).some((row) => row.id === night.id), 'something the player took back is still there');
+  return { night: night.id };
 }
 
 export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, log = () => {}, sleepMs = 1000 }) {
@@ -358,6 +400,10 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
         assert.equal(refused.status, 403, 'ordinary member must not verify');
       });
     } catch (error) { failure = error; }
+  }
+  if (!failure) {
+    try { await step('a player saves a public bar night, says Going, sets a town alert, and takes it all back', () => playPublicNight(player)); }
+    catch (error) { failure = error; }
   }
   return { ok: !failure, gameId, cancelled, steps, failure: failure ? String(failure.message || failure) : null };
 }

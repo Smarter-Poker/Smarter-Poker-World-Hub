@@ -71,7 +71,8 @@ test('helpers read the board and pick a future date', () => {
   assert.equal(tomorrowInChicago(new Date('2026-12-18T07:30:00Z')), '2026-12-19');
 });
 
-function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true, swept = true, room = {}, staffReportLeak=false, staffLeak = false, arrival = {} } = {}) {
+function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true, swept = true, room = {}, staffReportLeak=false, staffLeak = false, arrival = {}, sticky = '' } = {}) {
+  const nights = { saved: false, going: false, alert: null, settings: { remind: true, ask_after: true } };
   let night = null; // the second game: null, then { said, here }
   const calls = [];
   let search = null;
@@ -102,6 +103,19 @@ function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true,
       return init.headers.Authorization.endsWith('host') && body.code === 'A'.repeat(32) ? reply(200,{success:true,membershipId:'m'}) : reply(403,{});
     }
     if (route === '/api/live/room-camera') return reply(200, { host: init.headers.Authorization.endsWith('host'), live: false });
+    if (route.startsWith('/api/public/home-games/imported')) {
+      const row = { id: 'bar-1', starts: '2027-01-11T19:00:00-05:00' };
+      assert.ok(init.headers.Authorization.endsWith('player'));
+      if (init.method === 'GET') return reply(200, route.endsWith('?saved=1') ? { listings: nights.saved ? [row] : [], going: nights.going ? [['bar-1', '2027-01-11']] : [], alert: nights.alert, settings: nights.settings } : { listings: [{ id: 'off', starts: row.starts, off: 'No Game Tonight' }, row] });
+      const body = JSON.parse(init.body);
+      if (body.action === sticky) return reply(200, {});
+      if (body.action === 'visit') return reply(400, {});
+      if (body.action === 'save' || body.action === 'unsave') nights.saved = body.action === 'save';
+      if (body.action.endsWith('going')) nights.going = body.action === 'going';
+      if (body.action.endsWith('alert')) nights.alert = body.action === 'alert' ? { city: body.city, new_games: body.new_games, weekly: body.weekly } : null;
+      if (body.action === 'settings') nights.settings = { remind: body.remind, ask_after: body.ask_after };
+      return reply(200, { going: nights.going, players: 1, on_date: '2027-01-11' });
+    }
     return reply(404, {});
   };
   const createClient = (_url, _key, opts) => ({
@@ -160,7 +174,7 @@ function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true,
     },
   });
   const sessions = { host: { access_token: 'host' }, player: { access_token: 'player' }, groupId: 'group-1' };
-  return { calls, createClient, sessions };
+  return { calls, createClient, sessions, nights };
 }
 
 test('a full night passes and cancels the game', async () => {
@@ -169,7 +183,7 @@ test('a full night passes and cancels the game', async () => {
   assert.equal(report.ok, true, JSON.stringify(report));
   assert.equal(report.cancelled, true);
   assert.ok(h.calls.includes('DELETE /api/commander/home-games/events/game-1'));
-  assert.deepEqual(h.calls.slice(-5), [
+  assert.deepEqual(h.calls.filter((one) => !one.includes('/imported')).slice(-5), [
     'hg_remove_saved_search', 'GET /api/commander/home-games/groups/group-1',
     ...Array(3).fill('POST /api/home-games/membership-proof'),
   ]);
@@ -452,4 +466,21 @@ test('a test club left public fails the live check by name', async () => {
   assert.deepEqual(await findPublicTestClubs(db({ poker_venues: { data: [] } })), []);
   await assert.rejects(findPublicTestClubs(db({ poker_venues: { data: null, error: { message: 'down' } } })), /could not be read: down/);
   assert.match(readFileSync(new URL('../scripts/ci/home-games-qa-identity.mjs', import.meta.url), 'utf8'), /a test club is public: [\s\S]{0,80}runHostLoopCanary\(admin\)/);
+});
+
+test('the public bar night leaves nothing behind, never says I Went, and fails on an answer that was not kept', async () => {
+  const clean = { saved: false, going: false, alert: null, settings: { remind: true, ask_after: true } };
+  const play = async (options) => { const h = harness(options); return [await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon', sleepMs: 1 }), h]; };
+  const [good, h] = await play();
+  assert.equal(good.ok, true, JSON.stringify(good));
+  assert.deepEqual(h.nights, clean);
+  for (const sticky of ['alert', 'settings', 'save']) {
+    const [bad, left] = await play({ sticky });
+    assert.match(bad.failure, /was not kept|were not kept/);
+    assert.deepEqual(left.nights, clean, 'and it still takes back the rest');
+  }
+  for (const sticky of ['notgoing', 'unalert', 'unsave']) assert.match((await play({ sticky }))[0].failure, /still there/);
+  const script = readFileSync(new URL('../scripts/qualification/homeGamesLive.mjs', import.meta.url), 'utf8');
+  assert.equal(script.match(/action: 'visit'/g).length, 1, 'the one visit it sends is one the server must refuse');
+  assert.doesNotMatch(script, /action: 'vote'/);
 });
