@@ -260,14 +260,70 @@ export function extractMigrationTables(migrationsDir, { afterTimestamp = null } 
   return { created, added, dropped };
 }
 
+/** What a PostgREST address may carry that is not a column. */
+const REST_PARAMS = new Set(['select', 'order', 'limit', 'offset', 'or', 'and', 'not', 'on_conflict', 'columns']);
+
+/** The rest of an address literal from `at`, with every `${...}` written as `*`. */
+function addressText(src, at) {
+  let out = '';
+  for (let i = at; i < src.length; i += 1) {
+    if (src[i] === '$' && src[i + 1] === '{') {
+      let depth = 0;
+      for (i += 1; i < src.length; i += 1) {
+        if (src[i] === '{') depth += 1;
+        else if (src[i] === '}' && (depth -= 1) === 0) break;
+      }
+      out += '*';
+    } else if (/['"`\s]/.test(src[i])) break;
+    else out += src[i];
+  }
+  return out;
+}
+
+/**
+ * The tables and columns an address names by hand: `/rest/v1/<table>?select=a,b&c=eq.1`.
+ *
+ * 2027-01-02: only `.from()` was read, so the event flyer asked growth_live_clocks
+ * for `small_blind` and `big_blind`, which it has never had. The database refused the
+ * whole read, the refusal was taken for "no such table code", and every home game
+ * flyer was drawn with the standard title instead of its own.
+ */
+export function restAddressReads(clean) {
+  const reads = [];
+  for (const m of clean.matchAll(/\/rest\/v1\/([a-z_][a-z0-9_]*)(?=[?'"`])/g)) {
+    const end = m.index + m[0].length;
+    const columns = new Set();
+    if (clean[end] === '?') {
+      for (const pair of addressText(clean, end + 1).split('&')) {
+        const [key, value = ''] = [pair.split('=')[0], pair.slice(pair.indexOf('=') + 1)];
+        if (key === 'select') selectColumns(`'${value}'`).forEach((c) => columns.add(c));
+        else if (key === 'order') value.split(',').forEach((c) => columns.add(c.split('.')[0]));
+        else if (key === 'or' || key === 'and') orColumns(`'${value.replace(/^\(|\)$/g, '')}'`).forEach((c) => columns.add(c));
+        else if (!REST_PARAMS.has(key)) columns.add(key);
+      }
+    }
+    reads.push({ index: m.index, table: m[1], columns: [...columns].filter((c) => IDENT.test(c)) });
+  }
+  return reads;
+}
+
 /**
  * Scan one source file against a Map<table, Set<column>>.
  */
 export function scanSourceForViolations(src, relPath, tableColumnsMap, allowlist = new Set(), { reportUnknownTables = false } = {}) {
-  if (!src.includes('.from(')) return [];
+  if (!src.includes('.from(') && !src.includes('/rest/v1/')) return [];
   const clean = stripJsComments(src);
   const lineOf = lineIndex(clean);
   const violations = [];
+
+  for (const { index, table, columns } of restAddressReads(clean)) {
+    const cols = tableColumnsMap.get(table);
+    const missing = cols ? columns.filter((c) => !cols.has(c)) : reportUnknownTables ? ['*'] : [];
+    for (const column of missing) {
+      const key = `${table}.${column}`;
+      if (!allowlist.has(key)) violations.push({ file: relPath, line: lineOf(index), method: 'address', table, column, key });
+    }
+  }
 
   for (const { end, receiver, isStorage, table } of fromCalls(clean)) {
     if (isStorage || receiver === 'storage') continue;

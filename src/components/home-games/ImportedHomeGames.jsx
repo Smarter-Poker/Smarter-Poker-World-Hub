@@ -5,6 +5,7 @@ import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
 import SuggestHomeGame from './SuggestHomeGame';
 import VenuePhotos from '../poker-near-me/VenuePhotos';
 import { OrganizerMark } from '../poker-near-me/NearestRooms';
+import { isAutomatedBrowser } from '../../lib/poker-near-me/attribution';
 import { coarsePoint } from '../../lib/home-games/savedSearchMatch.mjs';
 import { importFreshness } from '../../lib/home-games/importFreshness.mjs';
 import { LobbyPodAction, LobbyPodField, LobbyPodPanel, PNM_US_STATE_CODES } from '../poker-near-me/lobby/LobbyPodConsole';
@@ -97,6 +98,8 @@ const ACT = 'inline-flex min-h-[44px] items-center font-semibold text-sky-300 un
 
 /** Tells us a listing was useful. Who tapped is never sent, and a lost count never stops a call. */
 function tap(id, kind) {
+  // Our own checks open these pages all day, and the scorecard counts players.
+  if (isAutomatedBrowser()) return;
   fetch(ENDPOINT, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'tap', id, kind }) }).catch(() => {});
 }
 

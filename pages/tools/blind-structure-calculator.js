@@ -9,7 +9,7 @@
  * House style: Title Case, zero em dashes.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
@@ -72,6 +72,12 @@ export default function BlindStructureCalculatorPage({
   const [startingStack, setStartingStack] = useState(initialStartingStack);
   const [levelMinutes, setLevelMinutes] = useState(initialLevelMinutes);
   const [anteFormat, setAnteFormat] = useState(initialAnteFormat);
+  const captureMountedRef = useRef(Date.now() - 2500);
+  const [organizerEmail, setOrganizerEmail] = useState('');
+  const [organizerVertical, setOrganizerVertical] = useState('poker_clubs');
+  const [captureBusy, setCaptureBusy] = useState(false);
+  const [captureFeedback, setCaptureFeedback] = useState(null);
+  const [capturedTableCode, setCapturedTableCode] = useState('');
 
   useSolvedSpotUrlSync(
     {
@@ -151,6 +157,12 @@ export default function BlindStructureCalculatorPage({
       description: pageDesc,
       applicationCategory: 'GameApplication',
       applicationSubCategory: 'Poker Tournament Clock & Blind Structure Generator',
+      featureList: [
+        'Geometric Blind Progression Fitted To Target Tournament Hours',
+        'Big Blind Ante Orbit Cost & Total Big Blinds In Play Calculator',
+        'Physical Starting Chip Stack Breakdown & Colour-Up Break Timing',
+        '1-Click 4K Lobby TV Tournament Clock & Live Club JAQK Floor Handoff',
+      ],
       trail: [
         ['Hub', '/hub'],
         ['Poker Tools', '/tools'],
@@ -177,6 +189,61 @@ export default function BlindStructureCalculatorPage({
       },
     });
   }, [pageDesc]);
+
+  const handleOrganizerCaptureSubmit = async (e) => {
+    e.preventDefault();
+    if (captureBusy) return;
+    const cleanEmail = organizerEmail.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setCaptureFeedback({ type: 'error', text: 'Enter A Valid Organizer Email To Receive This Blind Structure.' });
+      return;
+    }
+    setCaptureBusy(true);
+    setCaptureFeedback(null);
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          vertical: organizerVertical,
+          elapsedMs: Math.max(1800, Date.now() - captureMountedRef.current),
+          honeypot: '',
+          landingPath: canonicalPath,
+          toolConfig: {
+            sourceTool: 'blind-structure-calculator',
+            players: metrics.safePlayers,
+            startingStack: metrics.safeStack,
+            levelMinutes: metrics.safeMins,
+            targetHours: metrics.safeHours,
+            finishLevel: metrics.finishLevel,
+          },
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.ok) {
+        setCaptureFeedback({
+          type: 'error',
+          text: json?.error || 'Unable To Email Blind Structure Right Now. Please Try Again.',
+        });
+        return;
+      }
+      if (json.tableCode) setCapturedTableCode(String(json.tableCode));
+      setCaptureFeedback({
+        type: 'ok',
+        text: json.tableCode
+          ? `Blind Structure Saved To Table ${json.tableCode}. Check Your Inbox Or Launch Your 4K Lobby TV Clock Below.`
+          : 'Blind Structure Sent To Your Inbox.',
+      });
+    } catch {
+      setCaptureFeedback({
+        type: 'error',
+        text: 'Network Error Saving Blind Structure. Please Try Again.',
+      });
+    } finally {
+      setCaptureBusy(false);
+    }
+  };
 
   const directAnswer = (
     <p className="sd-tool-lead">
@@ -390,6 +457,88 @@ export default function BlindStructureCalculatorPage({
           summaryText={`${metrics.safePlayers} Entries (${metrics.safeStack.toLocaleString('en-US')} Stack, ${metrics.safeMins}-Min Levels): Est Finish At Level ${metrics.finishLevel} (About ${(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs)`}
           redirectPath={canonicalPath}
         />
+
+        <section
+          className="sd-panel sd-tool-panel"
+          aria-label="Organizer Live Tournament Clock Conversion Bar"
+          data-testid="organizer-tool-conversion-bar"
+        >
+          <h2 className="sd-section-title">
+            Email Me This Structure, Launch On 4K Lobby TV, Or Test Live 24/7 Club JAQK
+          </h2>
+          <p className="sd-tool-readout">
+            Send This {metrics.safePlayers}-Entry ({metrics.safeStack.toLocaleString('en-US')} Stack) Schedule To Your Inbox And Run Live Synced Blinds On Any Smart TV With Zero App Download.
+          </p>
+
+          <form onSubmit={handleOrganizerCaptureSubmit}>
+            <div className="sd-tool-fields">
+              <label className="sd-field">
+                <span className="sd-field-label">Organizer Email Address</span>
+                <input
+                  className="sd-input"
+                  type="email"
+                  required
+                  value={organizerEmail}
+                  onChange={(e) => setOrganizerEmail(e.target.value)}
+                  placeholder="td@yourpokerroom.com"
+                />
+              </label>
+              <label className="sd-field">
+                <span className="sd-field-label">Organizer Format</span>
+                <select
+                  className="sd-select"
+                  value={organizerVertical}
+                  onChange={(e) => setOrganizerVertical(e.target.value)}
+                >
+                  <option value="poker_clubs">Poker Room / Card Club</option>
+                  <option value="home_games">Home Poker Game</option>
+                  <option value="charities">Nonprofit Charity Gala</option>
+                  <option value="bar_leagues">Bar / Pub Poker League</option>
+                </select>
+              </label>
+            </div>
+            <div className="sd-tool-actions">
+              <button
+                type="submit"
+                className="sd-button sd-primary"
+                disabled={captureBusy}
+              >
+                {captureBusy ? 'Sending Structure...' : 'Email Me This Structure'}
+              </button>
+            </div>
+          </form>
+
+          {captureFeedback ? (
+            <p role="status" className="sd-tool-note">
+              {captureFeedback.text}
+            </p>
+          ) : null}
+
+          <div className="sd-tool-links">
+            <Link
+              href={
+                capturedTableCode
+                  ? `/tv/${encodeURIComponent(capturedTableCode)}`
+                  : `/start/home-game?players=${metrics.safePlayers}&stack=${metrics.safeStack}&mins=${metrics.safeMins}`
+              }
+              className="sd-button sd-primary"
+            >
+              Launch On 4K Lobby TV
+            </Link>
+            <a
+              href="https://commander.smarter.poker/commander/tournaments?demo=jaqk&fast=1&role=td"
+              className="sd-button"
+            >
+              Test Full 24/7 Live Club JAQK Room
+            </a>
+            <Link href="/start/home-game" className="sd-button">
+              Free Home Game TV Clock Kit
+            </Link>
+            <Link href="/start/charity-poker" className="sd-button">
+              Charity Poker Gala Kit
+            </Link>
+          </div>
+        </section>
         <SmarterAccountUnlockGate
           variant="calculator-pro"
           context="tools-blind-structure-calculator"

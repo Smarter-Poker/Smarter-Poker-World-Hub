@@ -72,11 +72,14 @@ import {
 import { decideLetters, listLetters } from '../../../src/lib/growth/outreachLetters.server.mjs';
 import { loadCommanderDemoReport } from '../../../src/lib/growth/commanderDemoRequest.server.mjs';
 import {
+  backfillUnqueuedPokerVenues,
   buildClosedLoopRoiLeaderboard,
   computeClosedLoopMrrAttribution,
   computeWhaleSlaEscalations,
   loadUnifiedFirstPartyB2BPipeline,
+  previewOutreachDraftBatch,
   promoteVerifiedPublicEventsFromSocialLeads,
+  recoverStrandedOwnerApprovalDrafts,
   runAutonomousLeadOutreachAndFollowups,
   runAutonomousMultiSourceLeadScraper,
   runHourlyPublicLeadHarvesterAndDigest,
@@ -3061,6 +3064,60 @@ async function handler(req, res) {
         if (!mfaGate.ok) return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
         const result = await decideLetters(adm, body, gate.userId);
         return res.status(result.ok ? 200 : 400).json(result);
+      }
+
+      if (body.action === 'recover_stranded_outreach_drafts') {
+        const dryRun = Boolean(body.dryRun);
+        if (!dryRun) {
+          const mfaGate = await ensureWriteSecondFactor(req, gate);
+          if (!mfaGate.ok) {
+            return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+          }
+        }
+        const rawLimit = Number(body.limit || 200);
+        const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(500, Math.round(rawLimit))) : 200;
+        const recovery = await recoverStrandedOwnerApprovalDrafts(adm, {
+          limit,
+          dryRun,
+          nowIso: new Date().toISOString(),
+        });
+        return res.status(recovery.ok ? 200 : 500).json({
+          ...recovery,
+          action: 'recover_stranded_outreach_drafts',
+        });
+      }
+
+      if (body.action === 'preview_outreach_draft_batch') {
+        const ids = Array.isArray(body.ids) ? body.ids : [];
+        const preview = await previewOutreachDraftBatch(adm, {
+          ids,
+          touchStep: body.touchStep ?? null,
+        });
+        return res.status(preview.ok ? 200 : 400).json({
+          ...preview,
+          action: 'preview_outreach_draft_batch',
+        });
+      }
+
+      if (body.action === 'run_venue_contact_backfill') {
+        const dryRun = Boolean(body.dryRun);
+        if (!dryRun) {
+          const mfaGate = await ensureWriteSecondFactor(req, gate);
+          if (!mfaGate.ok) {
+            return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+          }
+        }
+        const rawMax = Number(body.maxVenues || 25);
+        const maxVenues = Number.isFinite(rawMax) ? Math.max(1, Math.min(50, Math.round(rawMax))) : 25;
+        const backfill = await backfillUnqueuedPokerVenues(adm, {
+          maxVenues,
+          dryRun,
+          nowIso: new Date().toISOString(),
+        });
+        return res.status(backfill.ok ? 200 : 500).json({
+          ...backfill,
+          action: 'run_venue_contact_backfill',
+        });
       }
 
       if (body.action === 'export_captured_csv') {

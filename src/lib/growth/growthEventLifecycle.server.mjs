@@ -35,7 +35,9 @@ import {
   BLOCKED_DEPARTMENT_EMAIL_LOCAL_PARTS,
   GENERIC_SINGLE_TOKEN_VENUE_WORDS,
   PARKED_OR_SINKHOLE_MX_PATTERNS,
+  PHASE24_VENUE_BACKFILL_EXTRACTOR_VERSION,
   SPORTS_MEDIA_AND_GAMBLING_AFFILIATE_DOMAINS,
+  backfillUnqueuedPokerVenues,
   buildScrapedEmailDomEvidence,
   classifyVenueDirectoryHygiene,
   crawlHarvestedLeadsForDirectContacts,
@@ -148,8 +150,10 @@ export {
   GENERIC_SINGLE_TOKEN_VENUE_WORDS,
   OFFLINE_SMS_KEYWORD_VERTICALS,
   PARKED_OR_SINKHOLE_MX_PATTERNS,
+  PHASE24_VENUE_BACKFILL_EXTRACTOR_VERSION,
   SPORTS_MEDIA_AND_GAMBLING_AFFILIATE_DOMAINS,
   US_POKER_METRO_ROTATION_SHARDS,
+  backfillUnqueuedPokerVenues,
   buildClubArenaWarmupUrl,
   buildPersonalizedProspectJaqkUrl,
   buildPersonalizedStartAssetPath,
@@ -3009,11 +3013,21 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       ? ` | 24h Closing: ${closingVelocity.humanClicksCount} Click(s), ${closingVelocity.demosExploredCount} Demo(s), ${closingVelocity.roiModeledCount} ROI Model(s), ${closingVelocity.ownerProposalsCount} Proposal(s), ${closingVelocity.trialsProvisionedCount} Trial(s)`
       : '';
 
-  const digestCrmPath = `/admin/growth-leads?tab=${newInboundCount > 0 ? 'captured' : 'outreach'}`;
+  const digestCrmPath = `/admin/growth-leads?tab=${newInboundCount > 0 ? 'captured' : 'auto_outreach&view=awaiting_review'}`;
   const crmUrl = buildPublicUrl(digestCrmPath);
+  const awaitingReviewUrl = buildPublicUrl('/admin/growth-leads?tab=auto_outreach&view=awaiting_review');
+  const hotJaqkOutreachVisitors = await loadAttributedJaqkDigestPriorityProspects(supabase, {
+    sinceIso: sinceDigest24hIso,
+  });
+  const hotJaqkDigestHtml = renderHotJaqkDigestPriorityHtml(hotJaqkOutreachVisitors, awaitingReviewUrl);
+  const hotJaqkDigestTextLines = renderHotJaqkDigestPriorityText(hotJaqkOutreachVisitors, awaitingReviewUrl);
   const handraiserNote =
     jaqkDemoHandraisersCount > 0
       ? `, ${jaqkDemoHandraisersCount} Club JAQK In-Demo Clone Hand-Raiser(s)`
+      : '';
+  const hotJaqkBodyNote =
+    hotJaqkOutreachVisitors.length > 0
+      ? ` [#1 Hot Priority: ${hotJaqkOutreachVisitors.length} Attributed Club JAQK Prospect(s)] `
       : '';
   const notifyRes = await deliverOwnerNotification(
     supabase,
@@ -3021,8 +3035,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       userId: OWNER_USER_ID,
       type: 'system',
       title: `${slotTitlePrefix}: ${newInboundCount} Inbound Funnel Lead${newInboundCount === 1 ? '' : 's'} & ${newScrapedContactsCount} Scraped Venue Contact${newScrapedContactsCount === 1 ? '' : 's'}`,
-      body: `${newInboundCount} Inbound Funnel Lead(s)${handraiserNote}, ${newScrapedContactsCount} Scraped Venue Contact(s), ${trueUndigestedSocialCount} Public Intent Thread(s), ${highDemandRooms.length} High-Demand Unclaimed Room(s)${autoEmailedNote}${velocityDigestNote}.`,
-      url: digestCrmPath,
+      body: `${hotJaqkBodyNote}${newInboundCount} Inbound Funnel Lead(s)${handraiserNote}, ${newScrapedContactsCount} Scraped Venue Contact(s), ${trueUndigestedSocialCount} Public Intent Thread(s), ${highDemandRooms.length} High-Demand Unclaimed Room(s)${autoEmailedNote}${velocityDigestNote}.`,
+      url: hotJaqkOutreachVisitors.length > 0 ? '/admin/growth-leads?tab=auto_outreach&view=awaiting_review' : digestCrmPath,
       tag: `growth-lead-digest-${effectiveSlotKey}-${batchHash}`,
       data: {
         source: 'growth-scheduled-lead-digest',
@@ -3030,6 +3044,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
         newInboundCount,
         newScrapedContactsCount,
         jaqkDemoHandraisersCount,
+        hotJaqkProspectsCount: hotJaqkOutreachVisitors.length,
+        awaitingReviewUrl,
         topProspectOrganization,
         topProspectJaqkDemoUrl,
         undigestedCaptured: trueUndigestedCapturedCount,
@@ -3113,10 +3129,11 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       `<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">${escapeHtml(slotTitlePrefix.toUpperCase())} (8 AM / 12 PM / 5 PM CT)</div>`,
       `<h1 style="font-size:20px;margin:10px 0 14px;color:#f8fafc;">${newInboundCount} Inbound Funnel Leads &amp; ${newScrapedContactsCount} Scraped Venue Contacts</h1>`,
       scorecardHtml,
+      hotJaqkDigestHtml,
       `<h2 style="font-size:15px;color:#5cc8fb;margin:16px 0 8px;">Inbound Funnel Leads (${newInboundCount})</h2>${inboundRowsHtml || '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px;">Zero new human inbound funnel leads in this window.</p>'}`,
       `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Scraped Venue Contacts (${newScrapedContactsCount})</h2>${scrapedRowsHtml || '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px;">Zero new background scraped venue contacts in this window.</p>'}`,
       socialRowsHtml ? `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Public Intent Threads (${trueUndigestedSocialCount})</h2>${socialRowsHtml}` : '',
-      `<p style="margin:16px 0;"><a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Open Growth Leads Command Center</a></p>`,
+      `<p style="margin:16px 0;"><a href="${escapeHtml(awaitingReviewUrl)}" style="display:inline-block;padding:10px 18px;background:#00d4ff;color:#0b1220;font-weight:800;font-size:14px;text-decoration:none;margin-right:10px;">Review &amp; Approve Verified Drafts</a><a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#131e32;color:#f8fafc;border:1px solid #38bdf8;font-weight:700;font-size:14px;text-decoration:none;">Open Growth Leads Command Center</a></p>`,
       '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
       `Scheduled 3x/Day Lead Digest (8:00 AM, 12:00 PM &amp; 5:00 PM CT - Sent Only When New Undigested Leads Exist). <a href="${escapeHtml(crmUrl)}" style="color:#38bdf8;">Manage In Growth Leads CRM</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
       '</p>',
@@ -3128,6 +3145,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       `Inbound Funnel Leads: ${newInboundCount} | Scraped Venue Contacts: ${newScrapedContactsCount} | Public Intent Threads: ${trueUndigestedSocialCount} (${renderedCount} Total)`,
       `24h Autonomous Outreach Machine: ${Number(autonomousScorecard.websitesCrawled || 0)} Sites Crawled | ${Number(autonomousScorecard.emailsExtracted || 0)} Emails Extracted | ${Number(autonomousScorecard.autoEmailsSent || 0)} Auto-Sent | ${Number(autonomousScorecard.inboundReplies || 0)} Replies`,
       `24h Closing Velocity: ${closingVelocity.humanClicksCount} Human Clicks | ${closingVelocity.demosExploredCount} Demos Explored | ${closingVelocity.roiModeledCount} ROI Modeled | ${closingVelocity.ownerProposalsCount} Owner Proposals | ${closingVelocity.trialsProvisionedCount} Trials Provisioned`,
+      `Review & Approve Verified Outreach Drafts: ${awaitingReviewUrl}`,
+      ...hotJaqkDigestTextLines,
       '',
       `INBOUND FUNNEL LEADS (${newInboundCount}):`,
       ...emailedInbound.map(({ projected: c }) => {
@@ -7076,11 +7095,15 @@ export async function notifyOwnerOnInboundGrowthReply(
     }
 
     if (matchedQueueRows.length > 0 && replyIntent !== 'unsubscribe' && replyIntent !== 'auto_reply') {
+      const persistedIntent =
+        typeof replyEntry?.canonicalIntent === 'string' && replyEntry.canonicalIntent.trim()
+          ? replyEntry.canonicalIntent.trim()
+          : replyIntent;
       const fullQueuePatch = {
         outreach_status: 'replied',
         replied_at: effectiveNowIso,
         next_touch_after: null,
-        reply_intent: replyIntent,
+        reply_intent: persistedIntent,
         smart_reply_draft: smartReplyDraft || null,
         ...(referredEmail ? { referred_email: referredEmail } : {}),
         updated_at: effectiveNowIso,
@@ -8332,6 +8355,12 @@ export async function runGrowthEventLifecycle(
         fetchImpl,
       }).catch(() => ({ ok: false, sent4hCount: 0, sent24hCount: 0, sentViralCount: 0 }));
 
+  // Phase 24 Item 7: Recover any valid owner_approval_required drafts previously stranded in `skipped`
+  const strandedDraftRecovery = await recoverStrandedOwnerApprovalDrafts(supabase, {
+    dryRun,
+    nowIso,
+  }).catch(() => ({ ok: false, scannedCount: 0, recoveredCount: 0, disqualifiedCount: 0 }));
+
   // Phase 12/15: Zero-human-intervention Touch-1, Day-4 Touch-2 & +10d Touch-3 outreach dispatch
   const autonomousOutreach = skipAutonomousOutreach
     ? null
@@ -8478,6 +8507,8 @@ export async function runGrowthEventLifecycle(
     dormantReactivationsSent,
     activationAutopilot,
     trialRetentionAutopilot,
+    strandedDraftRecovery,
+    recoveredStrandedDraftsCount: Number(strandedDraftRecovery?.recoveredCount || 0),
     setupCallRemindersSent: Number(setupCallReminders?.remindersSentCount || 0),
     ...(preMarketSelfTest ? { preMarketSelfTest } : {}),
     ...(weeklyExecutiveScorecard ? { weeklyExecutiveScorecard } : {}),
@@ -12490,12 +12521,32 @@ export async function runAutonomousLeadOutreachAndFollowups(
           {
             touchNumber,
             unsubUrl,
-            featuredTournamentLabel: venuePers?.featuredTournamentLabel || null,
-            cashStakesLabel: venuePers?.cashStakesLabel || null,
-            pokerTables: venuePers?.pokerTables ?? row?.metadata?.pokerTables ?? null,
-            localPlayerDemandCount: localDemand >= 3 ? localDemand : 0,
-            demoSurfacesExplored: row.demo_surfaces_explored || [],
-            subjectVariant: chosenSubjectVariant,
+            featuredTournamentLabel:
+              row?.metadata?.approvedRenderContext?.featuredTournamentLabel !== undefined
+                ? row.metadata.approvedRenderContext.featuredTournamentLabel
+                : venuePers?.featuredTournamentLabel || null,
+            cashStakesLabel:
+              row?.metadata?.approvedRenderContext?.cashStakesLabel !== undefined
+                ? row.metadata.approvedRenderContext.cashStakesLabel
+                : venuePers?.cashStakesLabel || null,
+            pokerTables:
+              row?.metadata?.approvedRenderContext?.pokerTables !== undefined
+                ? row.metadata.approvedRenderContext.pokerTables
+                : venuePers?.pokerTables ?? row?.metadata?.pokerTables ?? null,
+            localPlayerDemandCount:
+              row?.metadata?.approvedRenderContext?.localPlayerDemandCount !== undefined
+                ? row.metadata.approvedRenderContext.localPlayerDemandCount
+                : localDemand >= 3
+                  ? localDemand
+                  : 0,
+            demoSurfacesExplored:
+              Array.isArray(row?.metadata?.approvedRenderContext?.demoSurfacesExplored)
+                ? row.metadata.approvedRenderContext.demoSurfacesExplored
+                : row.demo_surfaces_explored || [],
+            subjectVariant:
+              row?.metadata?.approvedRenderContext?.subjectVariant !== undefined
+                ? row.metadata.approvedRenderContext.subjectVariant
+                : chosenSubjectVariant,
             referenceDate: refDate,
           }
         );
@@ -14471,8 +14522,14 @@ export async function maybeTriggerScheduledOwnerDigestFromEvents(
   ].join('|');
   const batchHash = createHash('sha256').update(batchIdsSig).digest('hex').slice(0, 12);
   const slotTitlePrefix = digestSlot.label ? `${digestSlot.label} Lead Digest` : 'Lead Digest';
-  const digestCrmPath = `/admin/growth-leads?tab=${newInboundCount > 0 ? 'captured' : 'outreach'}`;
+  const digestCrmPath = `/admin/growth-leads?tab=${newInboundCount > 0 ? 'captured' : 'auto_outreach&view=awaiting_review'}`;
   const crmUrl = buildPublicUrl(digestCrmPath);
+  const awaitingReviewUrl = buildPublicUrl('/admin/growth-leads?tab=auto_outreach&view=awaiting_review');
+  const hotJaqkOutreachVisitors = await loadAttributedJaqkDigestPriorityProspects(supabase, {
+    sinceIso: since24hIso,
+  });
+  const hotJaqkDigestHtml = renderHotJaqkDigestPriorityHtml(hotJaqkOutreachVisitors, awaitingReviewUrl);
+  const hotJaqkDigestTextLines = renderHotJaqkDigestPriorityText(hotJaqkOutreachVisitors, awaitingReviewUrl);
   const autoEmailedNote =
     Number(autonomousOutreach?.touch1SentCount || 0) > 0
       ? `, ${Number(autonomousOutreach.touch1SentCount)} Auto-Contacted`
@@ -14481,6 +14538,10 @@ export async function maybeTriggerScheduledOwnerDigestFromEvents(
     jaqkDemoHandraisersCount > 0
       ? `, ${jaqkDemoHandraisersCount} Club JAQK In-Demo Clone Hand-Raiser(s)`
       : '';
+  const hotJaqkBodyNote =
+    hotJaqkOutreachVisitors.length > 0
+      ? `[#1 Hot Priority: ${hotJaqkOutreachVisitors.length} Attributed Club JAQK Prospect(s)] `
+      : '';
 
   const notifyRes = await deliverOwnerNotification(
     supabase,
@@ -14488,8 +14549,8 @@ export async function maybeTriggerScheduledOwnerDigestFromEvents(
       userId: OWNER_USER_ID,
       type: 'system',
       title: `${slotTitlePrefix}: ${newInboundCount} Inbound Funnel Lead${newInboundCount === 1 ? '' : 's'} & ${newScrapedContactsCount} Scraped Venue Contact${newScrapedContactsCount === 1 ? '' : 's'}`,
-      body: `${newInboundCount} Inbound Funnel Lead(s)${eventsHandraiserNote}, ${newScrapedContactsCount} Scraped Venue Contact(s), ${trueSocialCount} Public Intent Thread(s)${autoEmailedNote}${velocityDigestNote}.`,
-      url: digestCrmPath,
+      body: `${hotJaqkBodyNote}${newInboundCount} Inbound Funnel Lead(s)${eventsHandraiserNote}, ${newScrapedContactsCount} Scraped Venue Contact(s), ${trueSocialCount} Public Intent Thread(s)${autoEmailedNote}${velocityDigestNote}.`,
+      url: hotJaqkOutreachVisitors.length > 0 ? '/admin/growth-leads?tab=auto_outreach&view=awaiting_review' : digestCrmPath,
       tag: `growth-lead-digest-${effectiveSlotKey}-${batchHash}`,
       data: {
         source: 'growth-scheduled-lead-digest',
@@ -14497,6 +14558,8 @@ export async function maybeTriggerScheduledOwnerDigestFromEvents(
         newInboundCount,
         newScrapedContactsCount,
         jaqkDemoHandraisersCount,
+        hotJaqkProspectsCount: hotJaqkOutreachVisitors.length,
+        awaitingReviewUrl,
         topProspectOrganization,
         topProspectJaqkDemoUrl,
         undigestedCaptured: trueCapturedCount,
@@ -14579,10 +14642,11 @@ export async function maybeTriggerScheduledOwnerDigestFromEvents(
       `<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">${escapeHtml(slotTitlePrefix.toUpperCase())} (8 AM / 12 PM / 5 PM CT)</div>`,
       `<h1 style="font-size:20px;margin:10px 0 14px;color:#f8fafc;">${newInboundCount} Inbound Funnel Leads &amp; ${newScrapedContactsCount} Scraped Venue Contacts</h1>`,
       scorecardHtml,
+      hotJaqkDigestHtml,
       `<h2 style="font-size:15px;color:#5cc8fb;margin:16px 0 8px;">Inbound Funnel Leads (${newInboundCount})</h2>${inboundRowsHtml || '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px;">Zero new human inbound funnel leads in this window.</p>'}`,
       `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Scraped Venue Contacts (${newScrapedContactsCount})</h2>${scrapedRowsHtml || '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px;">Zero new background scraped venue contacts in this window.</p>'}`,
       socialRowsHtml ? `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Public Intent Threads (${trueSocialCount})</h2>${socialRowsHtml}` : '',
-      `<p style="margin:16px 0;"><a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Open Growth Leads Command Center</a></p>`,
+      `<p style="margin:16px 0;"><a href="${escapeHtml(awaitingReviewUrl)}" style="display:inline-block;padding:10px 18px;background:#00d4ff;color:#0b1220;font-weight:800;font-size:14px;text-decoration:none;margin-right:10px;">Review &amp; Approve Verified Drafts</a><a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#131e32;color:#f8fafc;border:1px solid #38bdf8;font-weight:700;font-size:14px;text-decoration:none;">Open Growth Leads Command Center</a></p>`,
       '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
       `Scheduled 3x/Day Lead Digest (8:00 AM, 12:00 PM &amp; 5:00 PM CT - Sent Only When New Undigested Leads Exist). <a href="${escapeHtml(crmUrl)}" style="color:#38bdf8;">Manage In Growth Leads CRM</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
       '</p>',
@@ -14594,6 +14658,8 @@ export async function maybeTriggerScheduledOwnerDigestFromEvents(
       `Inbound Funnel Leads: ${newInboundCount} | Scraped Venue Contacts: ${newScrapedContactsCount} | Public Intent Threads: ${trueSocialCount}`,
       `24h Autonomous Outreach Machine: ${Number(autonomousScorecard.websitesCrawled || 0)} Sites Crawled | ${Number(autonomousScorecard.emailsExtracted || 0)} Emails Extracted | ${Number(autonomousScorecard.autoEmailsSent || 0)} Auto-Sent | ${Number(autonomousScorecard.inboundReplies || 0)} Replies`,
       `24h Closing Velocity: ${closingVelocity.humanClicksCount} Human Clicks | ${closingVelocity.demosExploredCount} Demos Explored | ${closingVelocity.roiModeledCount} ROI Modeled | ${closingVelocity.ownerProposalsCount} Owner Proposals | ${closingVelocity.trialsProvisionedCount} Trials Provisioned`,
+      `Review & Approve Verified Outreach Drafts: ${awaitingReviewUrl}`,
+      ...hotJaqkDigestTextLines,
       '',
       `INBOUND FUNNEL LEADS (${newInboundCount}):`,
       ...emailedInbound.map(({ projected: c }) => {
@@ -17368,5 +17434,596 @@ export async function runGrowthPreMarketSelfTest(
     failedChecksCount,
     syntheticResidueCount: writesAttempted,
     checks,
+  };
+}
+
+// ============================================================================
+// PHASE 24: Stranded Owner-Approval Draft Recovery, Bulk Draft Preview &
+// Fingerprint-Locked Approval Stamping, and #1 Hot Priority JAQK Digest Pinning
+// ============================================================================
+
+const CLOSED_OR_PARKED_HYGIENE_STATUSES = new Set([
+  'permanently_closed',
+  'suspect_parked',
+  'dead_domain',
+  'dead_or_parked',
+  'healed_off_topic',
+]);
+
+/**
+ * Loads attributed `ao_...` outreach prospects who launched or explored the live
+ * Club JAQK floor (`demo_launched_at` or `demo_surfaces_explored.length > 0`)
+ * for pinning to the #1 Hot Priority section of the 8am/12pm/5pm CT digest.
+ */
+export async function loadAttributedJaqkDigestPriorityProspects(
+  supabase,
+  { sinceIso = null, limit = 12 } = {}
+) {
+  if (!supabase || typeof supabase.from !== 'function') return [];
+  try {
+    let q = supabase
+      .from('growth_auto_outreach_queue')
+      .select(
+        'id, tracking_token, prospect_email, organization_name, prospect_name, city, state, vertical, outreach_status, demo_launched_at, demo_surfaces_explored, last_error, metadata'
+      );
+    if (typeof q?.limit === 'function') q = q.limit(200);
+    const res = await Promise.resolve(q).catch(() => ({ data: [], error: null }));
+    const rows = !res?.error && Array.isArray(res?.data) ? res.data : [];
+    const matched = rows.filter((r) => {
+      if (!r || typeof r !== 'object') return false;
+      const tok = String(r.tracking_token || '').trim();
+      if (!tok.startsWith('ao_')) return false;
+      const st = String(r.outreach_status || '').trim().toLowerCase();
+      if (['unsubscribed', 'bounced', 'skipped'].includes(st)) return false;
+      const surfaces = Array.isArray(r.demo_surfaces_explored)
+        ? r.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
+        : [];
+      const hasJaqkVisit = Boolean(r.demo_launched_at) || surfaces.length > 0;
+      if (!hasJaqkVisit) return false;
+      if (sinceIso && r.demo_launched_at && String(r.demo_launched_at) < String(sinceIso) && surfaces.length === 0) {
+        return false;
+      }
+      return true;
+    });
+    matched.sort((a, b) => {
+      const aSurf = Array.isArray(a.demo_surfaces_explored) ? a.demo_surfaces_explored.length : 0;
+      const bSurf = Array.isArray(b.demo_surfaces_explored) ? b.demo_surfaces_explored.length : 0;
+      if (bSurf !== aSurf) return bSurf - aSurf;
+      return String(b.demo_launched_at || '').localeCompare(String(a.demo_launched_at || ''));
+    });
+    return matched.slice(0, Math.max(1, Math.min(25, Number(limit) || 12)));
+  } catch {
+    return [];
+  }
+}
+
+function renderHotJaqkDigestPriorityHtml(rows, awaitingReviewUrl) {
+  if (!Array.isArray(rows) || rows.length === 0) return '';
+  const cards = rows
+    .map((r) => {
+      const org = sanitizeDashes(r.organization_name || r.prospect_name || r.prospect_email || 'Poker Room');
+      const loc = [r.city, r.state].filter(Boolean).join(', ');
+      const surfaces = Array.isArray(r.demo_surfaces_explored)
+        ? r.demo_surfaces_explored.filter(Boolean)
+        : [];
+      const surfaceDesc =
+        surfaces.length > 0
+          ? `${surfaces.length} JAQK Screen(s): ${describeExploredCommanderSurfaces(surfaces).join(', ') || surfaces.join(', ')}`
+          : 'Launched Live Club JAQK Floor';
+      return [
+        '<div style="background:#0b1220;border:1.5px solid #00d4ff;padding:12px 14px;margin-bottom:8px;">',
+        `<div style="font-size:14px;font-weight:900;color:#f8fafc;">[#1 HOT JAQK VISITOR] ${escapeHtml(org)}${loc ? ` (${escapeHtml(loc)})` : ''}</div>`,
+        `<div style="font-size:12px;color:#cbd5e1;margin:4px 0 6px;">${escapeHtml(r.prospect_email || '')} | ${escapeHtml(surfaceDesc)}</div>`,
+        `<a href="${escapeHtml(awaitingReviewUrl)}" style="color:#00d4ff;font-size:12px;font-weight:800;">Open In Approval Queue -&gt;</a>`,
+        '</div>',
+      ].join('');
+    })
+    .join('');
+  return [
+    '<div style="background:#131e32;border:1.5px solid #00d4ff;padding:14px;margin:0 0 16px;">',
+    `<div style="font-size:12px;font-weight:900;letter-spacing:1.2px;color:#00d4ff;text-transform:uppercase;margin-bottom:8px;">#1 Hot Priority: Attributed Club JAQK Demo Visitors (${rows.length})</div>`,
+    cards,
+    `<div style="margin-top:6px;"><a href="${escapeHtml(awaitingReviewUrl)}" style="color:#38bdf8;font-size:12px;font-weight:800;">Approve Pending Follow-Ups &amp; Tier A+ Drafts (${escapeHtml(awaitingReviewUrl)})</a></div>`,
+    '</div>',
+  ].join('');
+}
+
+function renderHotJaqkDigestPriorityText(rows, awaitingReviewUrl) {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+  return [
+    '',
+    `#1 HOT PRIORITY - ATTRIBUTED CLUB JAQK DEMO VISITORS (${rows.length}):`,
+    ...rows.map((r) => {
+      const org = sanitizeDashes(r.organization_name || r.prospect_name || r.prospect_email || 'Poker Room');
+      const loc = [r.city, r.state].filter(Boolean).join(', ');
+      const surfaces = Array.isArray(r.demo_surfaces_explored) ? r.demo_surfaces_explored.filter(Boolean) : [];
+      return `- [JAQK HOT] ${org}${loc ? ` (${loc})` : ''} | ${r.prospect_email || ''} | Screens: ${surfaces.length || 1} | Review: ${awaitingReviewUrl}`;
+    }),
+  ];
+}
+
+function evaluateStrandedOutreachDraftDisqualification(row, venueStateMap = null) {
+  if (!row || typeof row !== 'object') return 'disqualified_missing_row';
+  const meta =
+    row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+      ? row.metadata
+      : {};
+
+  // 1. Closed / parked / suppressed room hygiene
+  const hygieneStatus = String(
+    meta.directoryHygieneStatus ||
+      meta.directoryHygiene?.status ||
+      meta.websiteHealthStatus ||
+      ''
+  )
+    .trim()
+    .toLowerCase();
+  if (
+    meta.excludeFromOutreach === true ||
+    meta.directoryHygiene?.excludeFromOutreach === true ||
+    CLOSED_OR_PARKED_HYGIENE_STATUSES.has(hygieneStatus)
+  ) {
+    return 'disqualified_closed_or_parked_room';
+  }
+  const vid = Number(row.venue_id);
+  if (Number.isFinite(vid) && vid > 0 && venueStateMap instanceof Map && venueStateMap.has(vid)) {
+    const vInfo = venueStateMap.get(vid);
+    if (
+      vInfo.is_active === false ||
+      vInfo.is_suppressed === true ||
+      CLOSED_OR_PARKED_HYGIENE_STATUSES.has(String(vInfo.website_health_status || '').toLowerCase())
+    ) {
+      return 'disqualified_closed_or_parked_room';
+    }
+  }
+
+  // 2. Email format & synthetic/internal check
+  const cleanEmail = String(row.prospect_email || '').trim().toLowerCase();
+  const atIdx = cleanEmail.indexOf('@');
+  if (!cleanEmail || atIdx <= 0 || atIdx === cleanEmail.length - 1) {
+    return 'disqualified_invalid_email';
+  }
+  if (
+    isSyntheticOrInternalLeadContact({
+      email: cleanEmail,
+      displayName: row.prospect_name,
+      organizationName: row.organization_name,
+      ownerUserId: OWNER_USER_ID,
+    })
+  ) {
+    return 'disqualified_synthetic_or_internal';
+  }
+
+  // 3. Non-decision-maker department prefixes (privacy@, hr@, careers@, abuse@, noreply@, reservations@, press@, etc.)
+  const localPart = cleanEmail.slice(0, atIdx);
+  const emailDomain = cleanEmail.slice(atIdx + 1);
+  if (isBlockedDepartmentEmailLocalPart(localPart)) {
+    return 'disqualified_department_mailbox';
+  }
+  const sourceMethod = String(meta.extractionMethod || 'mailto').trim() || 'mailto';
+  if (!isEligibleScrapedOutreachEmail(cleanEmail, { sourceMethod })) {
+    return 'disqualified_department_mailbox';
+  }
+
+  // 4. PR agencies, sports portals, aggregators, and non-prospect domains
+  if (
+    autonomousLeadScraperMod.EXTERNAL_PR_AND_AD_AGENCY_DOMAINS?.has?.(emailDomain) ||
+    isBlockedSportsMediaOrAffiliateDomain(cleanEmail) ||
+    (row.website_url && isBlockedSportsMediaOrAffiliateDomain(row.website_url)) ||
+    (row.recipient_domain && isBlockedSportsMediaOrAffiliateDomain(row.recipient_domain)) ||
+    (row.website_url && isNewsOrAggregatorUrl(row.website_url)) ||
+    isDisqualifiedProspectBeforeSend({ ...row, prospect_email: cleanEmail })
+  ) {
+    return 'disqualified_non_prospect_domain';
+  }
+
+  // 5. Proved website + strict attribution + single-generic-word entity/domain disambiguation
+  if (!websiteWasProved(row)) {
+    return 'disqualified_unproved_website';
+  }
+  const siteUrl = String(row.website_url || row.source_url || '').trim();
+  const orgName = String(row.organization_name || row.prospect_name || '').trim();
+  const combinedOrg = [orgName, meta.hostVenueName].filter(Boolean).join(' ').trim();
+  if (
+    !siteUrl ||
+    !isAttributableOutreachEmail(cleanEmail, {
+      websiteUrl: siteUrl,
+      organizationName: combinedOrg,
+      sourceMethod,
+    })
+  ) {
+    return 'disqualified_entity_domain_mismatch';
+  }
+
+  if (orgName && siteUrl) {
+    const snippetText = String(meta.domEvidenceSnippet || meta.domEvidence?.snippet || meta.evidenceSnippet || '');
+    const titleHint = String(meta.pageTitle || '');
+    if (
+      !verifyEntityMatchesDiscoveredDomain(orgName, siteUrl, {
+        title: titleHint,
+        pageText: snippetText,
+        city: row.city || '',
+      })
+    ) {
+      return 'disqualified_single_word_domain_mismatch';
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Recovers valid `growth_auto_outreach_queue` drafts that were previously stranded
+ * in `outreach_status = 'skipped'` with `last_error = 'owner_approval_required'` (Phase 24 Item 7).
+ *  - Re-validates every row against strict entity/domain disambiguation, department-mailbox
+ *    filtering, PR-agency / sports-portal blocklists, and closed/parked room hygiene.
+ *  - Permanently disqualifies bad rows (`last_error = 'disqualified_*'`).
+ *  - Restores valid prospect drafts to `outreach_status = 'queued'` (with
+ *    `last_error = 'owner_approval_required'`) so they surface in the Approval Draft Queue.
+ */
+export async function recoverStrandedOwnerApprovalDrafts(
+  supabase,
+  { limit = 200, nowIso = new Date().toISOString(), dryRun = false } = {}
+) {
+  if (!supabase || typeof supabase.from !== 'function') {
+    return {
+      ok: false,
+      dryRun: Boolean(dryRun),
+      scannedCount: 0,
+      recoveredCount: 0,
+      disqualifiedCount: 0,
+      unsubscribedCount: 0,
+      recoveredIds: [],
+      disqualified: [],
+    };
+  }
+
+  const safeLimit = Math.max(1, Math.min(500, Number(limit) || 200));
+  let res = null;
+  try {
+    res = await supabase
+      .from('growth_auto_outreach_queue')
+      .select(
+        'id, dedupe_key, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, source_url, website_url, venue_id, city, state, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, last_error, recipient_domain, metadata'
+      )
+      .eq('outreach_status', 'skipped')
+      .eq('last_error', 'owner_approval_required')
+      .limit(safeLimit);
+  } catch {
+    res = null;
+  }
+
+  const rows = !res?.error && Array.isArray(res?.data) ? res.data : [];
+  if (rows.length === 0) {
+    return {
+      ok: true,
+      dryRun: Boolean(dryRun),
+      scannedCount: 0,
+      recoveredCount: 0,
+      disqualifiedCount: 0,
+      unsubscribedCount: 0,
+      recoveredIds: [],
+      disqualified: [],
+    };
+  }
+
+  // Batch-read linked `poker_venues` health/suppression flags when present
+  const venueIds = [
+    ...new Set(
+      rows
+        .map((r) => Number(r?.venue_id))
+        .filter((n) => Number.isFinite(n) && n > 0)
+    ),
+  ].slice(0, 100);
+  const venueStateMap = new Map();
+  if (venueIds.length > 0) {
+    try {
+      // in-list: bounded max 100 venue IDs for stranded draft hygiene verification
+      const vRes = await supabase
+        .from('poker_venues')
+        .select('id, is_active, is_suppressed, website_health_status')
+        .in('id', venueIds.slice(0, 100));
+      if (!vRes?.error && Array.isArray(vRes?.data)) {
+        for (const v of vRes.data) {
+          if (v?.id != null) venueStateMap.set(Number(v.id), v);
+        }
+      }
+    } catch {
+      /* graceful fallback on lightweight mocks */
+    }
+  }
+
+  let recoveredCount = 0;
+  let disqualifiedCount = 0;
+  let unsubscribedCount = 0;
+  const recoveredIds = [];
+  const disqualified = [];
+
+  for (const row of rows) {
+    if (!row?.id) continue;
+    const cleanEmail = String(row.prospect_email || '').trim().toLowerCase();
+    const disqReason = evaluateStrandedOutreachDraftDisqualification(row, venueStateMap);
+    if (disqReason) {
+      disqualifiedCount += 1;
+      disqualified.push({ id: row.id, email: cleanEmail || null, reason: disqReason });
+      if (!dryRun) {
+        await Promise.resolve(
+          supabase
+            .from('growth_auto_outreach_queue')
+            .update({
+              outreach_status: 'skipped',
+              last_error: disqReason,
+              next_touch_after: null,
+              updated_at: nowIso,
+            })
+            .eq('id', row.id)
+            .select('id')
+        ).catch(() => null);
+      }
+      continue;
+    }
+
+    const optOut = await readColdOutreachOptOut(supabase, cleanEmail, row.prospect_phone || null);
+    const suppressed = optOut === true || (await isContactSuppressed(supabase, cleanEmail, row.prospect_phone || null));
+    if (suppressed) {
+      unsubscribedCount += 1;
+      disqualified.push({ id: row.id, email: cleanEmail, reason: 'disqualified_suppressed' });
+      if (!dryRun) {
+        await Promise.resolve(
+          supabase
+            .from('growth_auto_outreach_queue')
+            .update({
+              outreach_status: 'unsubscribed',
+              last_error: 'disqualified_suppressed',
+              next_touch_after: null,
+              updated_at: nowIso,
+            })
+            .eq('id', row.id)
+            .select('id')
+        ).catch(() => null);
+      }
+      continue;
+    }
+
+    const restoredStatus = row.touch2_sent_at
+      ? 'touch2_sent'
+      : row.touch1_sent_at
+        ? 'touch1_sent'
+        : 'queued';
+
+    recoveredCount += 1;
+    recoveredIds.push(row.id);
+    if (!dryRun) {
+      await Promise.resolve(
+        supabase
+          .from('growth_auto_outreach_queue')
+          .update({
+            outreach_status: restoredStatus,
+            last_error: 'owner_approval_required',
+            updated_at: nowIso,
+          })
+          .eq('id', row.id)
+          .select('id')
+      ).catch(() => null);
+    }
+  }
+
+  return {
+    ok: true,
+    dryRun: Boolean(dryRun),
+    scannedCount: rows.length,
+    recoveredCount,
+    disqualifiedCount,
+    unsubscribedCount,
+    recoveredIds,
+    disqualified,
+  };
+}
+
+function resolvePendingTouchStepForDraftRow(row, explicitTouchStep = null) {
+  if (explicitTouchStep !== null && explicitTouchStep !== undefined && explicitTouchStep !== '') {
+    if (explicitTouchStep === 1 || explicitTouchStep === '1') return 1;
+    if (explicitTouchStep === 2 || explicitTouchStep === '2') return 2;
+    if (explicitTouchStep === 3 || explicitTouchStep === '3') return 3;
+    const cleanStep = String(explicitTouchStep).trim();
+    if (
+      [
+        'behavioral_demo_followup',
+        'post_demo_followup',
+        'clicked_followup',
+        'resurrection_60d',
+      ].includes(cleanStep)
+    ) {
+      return cleanStep;
+    }
+  }
+  const st = String(row?.outreach_status || 'queued').trim().toLowerCase();
+  const surfaces = Array.isArray(row?.demo_surfaces_explored)
+    ? row.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
+    : [];
+  if (
+    !row?.demo_followup_sent_at &&
+    surfaces.length >= 3 &&
+    row?.touch1_sent_at
+  ) {
+    return 'behavioral_demo_followup';
+  }
+  if (!row?.demo_followup_sent_at && row?.demo_launched_at && row?.touch1_sent_at) {
+    return 'post_demo_followup';
+  }
+  if (st === 'touch2_sent' || Number(row?.touch_count) === 2) return 3;
+  if (st === 'touch1_sent' || Number(row?.touch_count) === 1) return 2;
+  return 1;
+}
+
+async function renderDeterministicOutreachDraftsForRows(
+  supabase,
+  rows,
+  { touchStep = null, referenceDate = new Date() } = {}
+) {
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const venueIds = [
+    ...new Set(
+      rows
+        .map((r) => Number(r?.venue_id))
+        .filter((n) => Number.isInteger(n) && n > 0)
+    ),
+  ].slice(0, 50);
+  const demandLocRows = rows.filter(
+    (r) =>
+      (r?.city || r?.state) &&
+      ['poker_clubs', 'bar_leagues', 'casino_vendors'].includes(
+        String(r?.vertical || 'poker_clubs').trim().toLowerCase()
+      )
+  );
+  const [venuePersonalizationMap, metroDemandMap] = await Promise.all([
+    venueIds.length > 0
+      ? loadVenueTournamentAndStakesPersonalization(supabase, venueIds).catch(() => new Map())
+      : Promise.resolve(new Map()),
+    demandLocRows.length > 0
+      ? loadMetroPlayerDemandCounts(supabase, demandLocRows).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  const renderedItems = [];
+  for (const row of rows) {
+    if (!row?.id) continue;
+    const cleanEmail = String(row.prospect_email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) continue;
+    const resolvedStep = resolvePendingTouchStepForDraftRow(row, touchStep);
+    const meta =
+      row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+        ? row.metadata
+        : {};
+
+    if (resolvedStep === 'behavioral_demo_followup') {
+      const behav = buildBehavioralDemoFollowupEmail(
+        { ...row, prospect_email: cleanEmail },
+        { exploredSurfaces: row.demo_surfaces_explored || [] }
+      );
+      const fp = emailFingerprint(behav);
+      renderedItems.push({
+        id: row.id,
+        to: cleanEmail,
+        organizationName: row.organization_name || row.prospect_name || 'Poker Room',
+        city: row.city || null,
+        state: row.state || null,
+        vertical: row.vertical || 'poker_clubs',
+        touchStep: resolvedStep,
+        subject: behav.subject,
+        text: behav.text,
+        fingerprint: fp,
+        confidenceTier:
+          meta.domainConfidenceTier || meta.domEvidence?.confidenceTier || 'B',
+        domEvidenceSnippet:
+          meta.domEvidenceSnippet || meta.domEvidence?.snippet || null,
+        demoLaunched: Boolean(row.demo_launched_at) || (row.demo_surfaces_explored || []).length > 0,
+        renderContext: null,
+      });
+      continue;
+    }
+
+    const venuePers =
+      row.venue_id && typeof venuePersonalizationMap?.get === 'function'
+        ? venuePersonalizationMap.get(row.venue_id) || null
+        : null;
+    const rawLocalDemand =
+      (resolvedStep === 1 || resolvedStep === 3) &&
+      metroDemandMap &&
+      typeof metroDemandMap.resolveCount === 'function'
+        ? metroDemandMap.resolveCount(row.city, row.state)
+        : 0;
+    const chosenVariant =
+      resolvedStep === 1 ? row.subject_variant || meta.subjectVariant || 'a' : null;
+    const renderContext = {
+      featuredTournamentLabel: venuePers?.featuredTournamentLabel || null,
+      cashStakesLabel: venuePers?.cashStakesLabel || null,
+      pokerTables: venuePers?.pokerTables ?? meta.pokerTables ?? null,
+      localPlayerDemandCount: rawLocalDemand >= 3 ? rawLocalDemand : 0,
+      demoSurfacesExplored: Array.isArray(row.demo_surfaces_explored)
+        ? row.demo_surfaces_explored
+        : [],
+      subjectVariant: chosenVariant,
+    };
+
+    const unsubUrl = buildGrowthUnsubscribeUrl(`email:${cleanEmail}`, `email:${cleanEmail}`);
+    const content = buildAutonomousProspectOutreachEmail(
+      { ...row, prospect_email: cleanEmail },
+      {
+        touchNumber: resolvedStep,
+        unsubUrl,
+        ...renderContext,
+        referenceDate: refDate,
+      }
+    );
+    const fp = emailFingerprint(content);
+    renderedItems.push({
+      id: row.id,
+      to: cleanEmail,
+      organizationName: row.organization_name || row.prospect_name || 'Poker Room',
+      city: row.city || null,
+      state: row.state || null,
+      vertical: row.vertical || 'poker_clubs',
+      touchStep: resolvedStep,
+      subject: content.subject,
+      text: content.text,
+      fingerprint: fp,
+      subjectVariant: chosenVariant,
+      confidenceTier:
+        meta.domainConfidenceTier || meta.domEvidence?.confidenceTier || 'B',
+      domEvidenceSnippet:
+        meta.domEvidenceSnippet || meta.domEvidence?.snippet || null,
+      demoLaunched: Boolean(row.demo_launched_at) || (row.demo_surfaces_explored || []).length > 0,
+      renderContext,
+    });
+  }
+
+  return renderedItems;
+}
+
+async function loadSelectedOutreachBatchRows(supabase, ids = []) {
+  const cleanIds = [
+    ...new Set(
+      (Array.isArray(ids) ? ids : [])
+        .map((id) => String(id || '').trim())
+        .filter(Boolean)
+    ),
+  ].slice(0, 100);
+  if (!supabase || typeof supabase.from !== 'function' || cleanIds.length === 0) {
+    return [];
+  }
+  const colsPrimary =
+    'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, source_url, website_url, venue_id, series_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, touch3_sent_at, demo_launched_at, demo_surfaces_explored, demo_followup_sent_at, subject_variant, recipient_domain, last_error, metadata';
+  const colsFallback =
+    'id, tracking_token, prospect_email, prospect_name, organization_name, vertical, source_type, website_url, venue_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, last_error, metadata';
+  try {
+    // in-list: bounded max 100 outreach queue IDs selected for batch preview/decision
+    let res = await supabase.from('growth_auto_outreach_queue').select(colsPrimary).in('id', cleanIds);
+    if (res?.error) {
+      // in-list: bounded max 100 outreach queue IDs fallback select
+      res = await supabase.from('growth_auto_outreach_queue').select(colsFallback).in('id', cleanIds);
+    }
+    return !res?.error && Array.isArray(res?.data) ? res.data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function previewOutreachDraftBatch(
+  supabase,
+  { ids = [], touchStep = null, referenceDate = new Date() } = {}
+) {
+  const rows = await loadSelectedOutreachBatchRows(supabase, ids);
+  if (rows.length === 0) {
+    return { ok: false, error: 'Select At Least One Outreach Draft To Preview.', drafts: [] };
+  }
+  const drafts = await renderDeterministicOutreachDraftsForRows(supabase, rows, {
+    touchStep,
+    referenceDate,
+  });
+  return {
+    ok: true,
+    count: drafts.length,
+    drafts,
   };
 }

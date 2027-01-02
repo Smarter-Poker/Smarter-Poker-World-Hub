@@ -9,7 +9,7 @@
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -74,6 +74,12 @@ export default function ChopCalculatorPage({
   const [saveAmount, setSaveAmount] = useState(initialSaveAmount);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const captureMountedRef = useRef(Date.now() - 2500);
+  const [organizerEmail, setOrganizerEmail] = useState('');
+  const [organizerVertical, setOrganizerVertical] = useState('poker_clubs');
+  const [captureBusy, setCaptureBusy] = useState(false);
+  const [captureFeedback, setCaptureFeedback] = useState(null);
+  const [capturedTableCode, setCapturedTableCode] = useState('');
 
   useSolvedSpotUrlSync(
     {
@@ -206,6 +212,12 @@ export default function ChopCalculatorPage({
       description: pageDesc,
       applicationCategory: 'GameApplication',
       applicationSubCategory: 'Poker Final Table ICM & Chip Chop Deal Calculator',
+      featureList: [
+        'Exact Recursive Malmuth-Harville Final Table ICM Equity Solver',
+        'Side-By-Side ICM Chop, Linear Chip Chop, And Winner Save-Amount Comparison',
+        'Shareable Final Table Deal Scenario Permalinks For Floor Verification',
+        '1-Click 4K Lobby TV Final Table Clock & Live Club JAQK Tournament Room Handoff',
+      ],
       trail: [
         ['Hub', '/hub'],
         ['Poker Tools', '/tools'],
@@ -232,6 +244,61 @@ export default function ChopCalculatorPage({
       },
     });
   }, [pageDesc]);
+
+  const handleOrganizerCaptureSubmit = async (e) => {
+    e.preventDefault();
+    if (captureBusy) return;
+    const cleanEmail = organizerEmail.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setCaptureFeedback({ type: 'error', text: 'Enter A Valid Organizer Email To Receive This Chop Sheet.' });
+      return;
+    }
+    setCaptureBusy(true);
+    setCaptureFeedback(null);
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          vertical: organizerVertical,
+          elapsedMs: Math.max(1800, Date.now() - captureMountedRef.current),
+          honeypot: '',
+          landingPath: canonicalPath,
+          toolConfig: {
+            sourceTool: 'chop-calculator',
+            playerCount: dealMetrics.safeCount,
+            totalPrizePool: dealMetrics.totalPrizePool,
+            saveAmount: dealMetrics.safeSave,
+            stacks: dealMetrics.activeStacks,
+            payouts: dealMetrics.activePayouts,
+          },
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.ok) {
+        setCaptureFeedback({
+          type: 'error',
+          text: json?.error || 'Unable To Email Final Table Chop Sheet Right Now. Please Try Again.',
+        });
+        return;
+      }
+      if (json.tableCode) setCapturedTableCode(String(json.tableCode));
+      setCaptureFeedback({
+        type: 'ok',
+        text: json.tableCode
+          ? `Final Table Chop Saved To Table ${json.tableCode}. Check Your Inbox Or Launch On 4K Lobby TV Below.`
+          : 'Final Table Chop Sheet Sent To Your Inbox.',
+      });
+    } catch {
+      setCaptureFeedback({
+        type: 'error',
+        text: 'Network Error Saving Final Table Chop Sheet. Please Try Again.',
+      });
+    } finally {
+      setCaptureBusy(false);
+    }
+  };
 
   const isEmbed = isEmbedQuery(router.query?.embed);
 
@@ -455,6 +522,88 @@ export default function ChopCalculatorPage({
               summaryText={`${dealMetrics.safeCount}-Handed Final Table (Prize Pool ${dealMetrics.totalPrizePool.toLocaleString('en-US')}, Save ${dealMetrics.safeSave.toLocaleString('en-US')}): Leader ICM = ${dealMetrics.rows[0]?.icmChop.toLocaleString('en-US')} Vs Chip Chop = ${dealMetrics.rows[0]?.chipChop.toLocaleString('en-US')}`}
               redirectPath={canonicalPath}
             />
+
+            <section
+              className="sd-panel sd-tool-panel"
+              aria-label="Organizer Final Table Chop Conversion Bar"
+              data-testid="organizer-tool-conversion-bar"
+            >
+              <h2 className="sd-section-title">
+                Email Me This Structure, Launch On 4K Lobby TV, Or Test Live 24/7 Club JAQK
+              </h2>
+              <p className="sd-tool-readout">
+                Email This {dealMetrics.safeCount}-Handed (${dealMetrics.totalPrizePool.toLocaleString('en-US')} Pool) ICM &amp; Save-Deal Sheet For Floor Sign-Off Or Project Live Final-Table Clocks On Any Smart TV.
+              </p>
+
+              <form onSubmit={handleOrganizerCaptureSubmit}>
+                <div className="sd-tool-fields">
+                  <label className="sd-field">
+                    <span className="sd-field-label">Organizer Email Address</span>
+                    <input
+                      className="sd-input"
+                      type="email"
+                      required
+                      value={organizerEmail}
+                      onChange={(e) => setOrganizerEmail(e.target.value)}
+                      placeholder="td@yourpokerroom.com"
+                    />
+                  </label>
+                  <label className="sd-field">
+                    <span className="sd-field-label">Organizer Format</span>
+                    <select
+                      className="sd-select"
+                      value={organizerVertical}
+                      onChange={(e) => setOrganizerVertical(e.target.value)}
+                    >
+                      <option value="poker_clubs">Poker Room / Card Club</option>
+                      <option value="home_games">Home Poker Game</option>
+                      <option value="charities">Nonprofit Charity Gala</option>
+                      <option value="bar_leagues">Bar / Pub Poker League</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="sd-tool-actions">
+                  <button
+                    type="submit"
+                    className="sd-button sd-primary"
+                    disabled={captureBusy}
+                  >
+                    {captureBusy ? 'Sending Deal Sheet...' : 'Email Me This Structure'}
+                  </button>
+                </div>
+              </form>
+
+              {captureFeedback ? (
+                <p role="status" className="sd-tool-note">
+                  {captureFeedback.text}
+                </p>
+              ) : null}
+
+              <div className="sd-tool-links">
+                <Link
+                  href={
+                    capturedTableCode
+                      ? `/tv/${encodeURIComponent(capturedTableCode)}`
+                      : chopHomeGameHandoffHref
+                  }
+                  className="sd-button sd-primary"
+                >
+                  Launch On 4K Lobby TV
+                </Link>
+                <a
+                  href="https://commander.smarter.poker/commander/tournaments?demo=jaqk&fast=1&role=td"
+                  className="sd-button"
+                >
+                  Test Full 24/7 Live Club JAQK Room
+                </a>
+                <Link href="/start/home-game" className="sd-button">
+                  Free Home Game TV Clock Kit
+                </Link>
+                <Link href="/start/charity-poker" className="sd-button">
+                  Charity Poker Gala Kit
+                </Link>
+              </div>
+            </section>
             <SmarterAccountUnlockGate
               variant="calculator-pro"
               context="tools-chop-calculator"
