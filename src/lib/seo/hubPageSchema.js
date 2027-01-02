@@ -460,6 +460,9 @@ export function freerollEventSchema({
     name: 'Smarter.Poker',
     url: SITE,
   };
+  // They run every day with no last day, so the year shown to Google is the year we are in. It was
+  // written as 2026, and on January 1, 2027 all five daily freerolls read as over.
+  const thisYear = new Intl.DateTimeFormat('en-US', { timeZone: FREE_BUY_TIMEZONE, year: 'numeric' }).format(new Date());
   const dailySubEvents = FREE_BUY_SCHEDULE.map((ev) => ({
     '@type': 'SportsEvent',
     '@id': `${url}#${ev.id}-free-buy`,
@@ -469,7 +472,7 @@ export function freerollEventSchema({
     image,
     sport: 'Poker',
     startDate: `2026-01-01T${hhmm(ev.hour, ev.minute)}:00-06:00`,
-    endDate: `2026-12-31T${hhmm(ev.hour + 2, ev.minute)}:00-06:00`,
+    endDate: `${thisYear}-12-31T${hhmm(ev.hour + 2, ev.minute)}:00-06:00`,
     eventSchedule: {
       '@type': 'Schedule',
       repeatFrequency: 'P1D',
@@ -508,7 +511,7 @@ export function freerollEventSchema({
     image,
     sport: 'Poker',
     startDate: '2026-01-01T00:30:00-06:00',
-    endDate: '2026-12-31T23:59:59-06:00',
+    endDate: `${thisYear}-12-31T23:59:59-06:00`,
     eventSchedule: {
       '@type': 'Schedule',
       repeatFrequency: 'P1D',

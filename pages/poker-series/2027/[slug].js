@@ -50,8 +50,6 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
       name: `${schedule.tourName} 2027 Schedule`,
       description: schedule.description,
       url: canonicalUrl,
-      startDate: '2027-01-01',
-      endDate: '2027-12-31',
       location: {
         '@type': 'Place',
         name: schedule.signatureRegions,
