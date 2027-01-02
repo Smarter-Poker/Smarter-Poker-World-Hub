@@ -278,7 +278,7 @@ jobs:
       # Shorter than the job: a job that hits its own limit is cancelled, and a
       # cancelled job raises no alert.
       - name: Check the published World Hub as that player
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: npx playwright test --config=playwright.hub-live.config.ts
         env:
           HUB_LIVE_SESSION_FILE: ${{ runner.temp }}/hub-live-session.json

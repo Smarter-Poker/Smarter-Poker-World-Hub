@@ -64,7 +64,7 @@ export const SUIT_COLORS = Object.freeze({
 });
 
 export const FONT = "Arial,'Inter',-apple-system,BlinkMacSystemFont,sans-serif";
-export const DISPLAY_FONT = "'Arial Narrow','Rajdhani',Arial,sans-serif";
+export const DISPLAY_FONT = "'Arial Narrow','Rajdhani','Rajdhani Fallback Arial','Rajdhani Fallback Roboto',Arial,sans-serif";
 export const DATA_FONT = "'IBM Plex Mono','SFMono-Regular',Consolas,monospace";
 
 /** Numeric readouts (EV, equity, pot) share this treatment. */

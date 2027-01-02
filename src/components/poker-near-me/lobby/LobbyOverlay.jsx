@@ -123,7 +123,7 @@ export default function LobbyOverlay({
   const expandTo = [10,25,50,100,150].find(value => value > Number(radius));
   const venues = eligible.filter(room=>(!choices.live && choices.game==='ALL' && choices.stakes==='ANY') || matchingRooms.has(room)).filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const shortcuts = [['livegames','Cash',0],['calendar','Tournaments',1],['nearme','Venues',2]];
-  if (!areaReady) return <div className={styles.loading} role="status">Loading Nearby Poker…</div>;
+  if (!areaReady) return <div className={`${styles.loading} ${styles.lobbyLoading}`} role="status">Loading Nearby Poker…</div>;
   return (
     <div className="pnm-nearby">
       <div className="pnm-location-bar">

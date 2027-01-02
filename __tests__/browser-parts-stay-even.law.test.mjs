@@ -28,6 +28,7 @@ const SECONDS = {
     'e2e/039-reddit-entry-responsive.spec.ts': 3,
     'e2e/032-image-header-help.spec.ts': 33,
     'e2e/mobile-budget.spec.ts': 90,
+    'e2e/loading-jump.spec.ts': 55,
     'personalAssistantBrowser.mjs': 158,
     'videoLibraryLearningBrowser.mjs': 33,
     'videoLibraryPersonalBrowser.mjs': 53,

@@ -344,7 +344,7 @@ export default function TiltGuardPage() {
 
           {/* Loading */}
           {loading && (
-            <section className={`sd-panel ${st.panel}`} role="status" aria-label="Loading Tilt Data">
+            <section className={`sd-panel ${st.panel}`} role="status" aria-label="Loading Tilt Data" data-sp-page-loading>
               <div className={st.skeleton} aria-hidden><span /><span /><span /><span /></div>
               <p className={st.small}>Loading Recent Sessions...</p>
             </section>

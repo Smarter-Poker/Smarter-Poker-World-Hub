@@ -211,7 +211,7 @@ export default defineConfig({
       // Global Footer E2E, takes four cold mobile samples per route, and keeps
       // service-worker cache hits out of the transfer-size measurements.
       name: 'trivia-performance',
-      testMatch: /trivia-performance-budget\.spec\.ts$/,
+      testMatch: /(trivia-performance-budget|loading-jump)\.spec\.ts$/,
       fullyParallel: true,
       retries: 0,
       use: {

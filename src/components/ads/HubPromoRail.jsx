@@ -82,6 +82,8 @@ const ROTATE_MS = 7000;
 export default function HubPromoRail({ limit = 3 }) {
     const router = useRouter();
     const [ads, setAds] = useState([]);
+    // Until the answer is in, hold the picture's place: landing late, it pushed the page down 224px.
+    const [asked, setAsked] = useState(false);
     const [index, setIndex] = useState(0);
     const [open, setOpen] = useState(false);
     const openRef = useRef(false);
@@ -94,7 +96,9 @@ export default function HubPromoRail({ limit = 3 }) {
             // by fn_resolve_ads. Nothing is filtered here except the one rule
             // the renderer owns: only a same-origin picture is ever fetched.
             const rows = await resolveHubAds(limit);
-            if (!cancelled) setAds(rows.filter((a) => isSafeAdImage(a.imageUrl)));
+            if (cancelled) return;
+            setAds(rows.filter((a) => isSafeAdImage(a.imageUrl)));
+            setAsked(true);
         })();
         return () => {
             cancelled = true;
@@ -126,6 +130,7 @@ export default function HubPromoRail({ limit = 3 }) {
     };
 
     const ad = ads.length ? ads[index % ads.length] : null;
+    if (!ad && !asked) return <div className="promo-rail-place" aria-hidden="true" style={{ aspectRatio: RATIO, width: '100%', maxWidth: 720, margin: '0 auto 16px' }} />;
     if (!ad) return null;
 
     const target = isSafeHubDestination(ad.targetUrl) ? ad.targetUrl : null;
