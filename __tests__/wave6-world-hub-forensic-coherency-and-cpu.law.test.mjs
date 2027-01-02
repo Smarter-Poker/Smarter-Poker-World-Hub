@@ -742,6 +742,7 @@ describe('LAW: Wave 6 World Hub Forensic Coherency, Sargability, Realtime Scopin
       if (spec.endsWith('poker-venue-directory-snapshot.json')) return { venues: [], metadata: {} };
       if (spec.endsWith('hostedVenueImage.mjs')) return { hostedImageUrl: (u) => u || '' };
       if (spec.endsWith('nearbyRooms.mjs')) return { NEARBY_ROOM_MAX_MILES: 50, nearbyRoomsForCity: () => [] };
+      if (spec.endsWith('majorMetroPages.mjs')) return { findMajorMetro: () => null, majorMetroRooms: () => [] };
       throw new Error(`Unexpected import in locationPages.js: ${spec}`);
     });
 
