@@ -95,6 +95,8 @@ function fakeDb(tables = {}, rpcs = {}) {
         return chain;
       },
       eq: (c, v) => push('eq', c, v),
+      in: (c, v) => push('in', c, v),
+      gte: (c, v) => push('gte', c, v),
       or: (expr) => push('or', expr),
       order: (c, opts) => push('order', c, opts),
       limit: (n) => push('limit', n),
