@@ -1533,7 +1533,7 @@ test('the public directory opens on the games a player can reach, nearest first,
     assert.match(view.text(), /Tonight First, Then Nearest/); assert.match(view.text(), /12 Mi/);
     assert.ok(view.root.findAllByType('a').some((a) => a.props.href === 'mailto:info@league.example'));
     assert.match(view.text(), /Email The League info@league\.example/);
-    assert.ok(view.root.findAllByType('span').some((span) => span.props.style?.textTransform === 'none' && span.props.children === 'info@league.example'), 'an address keeps its own letters');
+    assert.ok(view.root.findAllByType('span').some((span) => span.props['data-preserve-case'] === 'true' && span.props.children === 'info@league.example'), 'an address keeps its own letters');
     await view.do(() => view.root.findByProps({ type: 'checkbox' }).props.onChange({ target: { checked: true } }));
     await view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
     assert.match(env.requests.at(-1).url, /&all=1&/);
