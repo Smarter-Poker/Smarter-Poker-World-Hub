@@ -839,7 +839,8 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             </div>
           </div>
         )}
-        <div style={{ maxWidth: 980, margin: '24px auto', padding: '0 12px' }}>
+        {/* A centered child of this page's grid is only as wide as its words unless it is told its width. */}
+        <div style={{ width: '100%', maxWidth: 980, margin: '24px auto', padding: '0 12px' }}>
           <ImportedHomeGames near={coords} startOpen />
         </div>
         {/* Where public home games exist today. Server rendered (see
@@ -865,7 +866,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             </div>
           </PokerNearMePanelShell>
         )}
-        <div style={{ maxWidth: 980, margin: '24px auto 0', padding: '0 12px 40px' }}>
+        <div style={{ width: '100%', maxWidth: 980, margin: '24px auto 0', padding: '0 12px 40px' }}>
           <HomeGameSeoFooterKit
             canonicalPath="/hub/home-games/near-me"
             title="Poker Home Games Near Me"
