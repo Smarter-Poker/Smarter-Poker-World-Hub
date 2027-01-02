@@ -775,6 +775,81 @@ test('Rock N Roll prints its bars on one page and its week on another, and no pl
   assert.throws(() => LEAGUE_FEEDS['Rock N Roll Poker League'].nights(card('Today', 'bobs', '6:30 pm - 11:00 pm'), '', now), /Changed/, 'a bar list that changed its shape is a page not read');
 });
 
+const week = (organizer, body) => LEAGUE_FEEDS[organizer].nights(body, '', NOW.getTime()).map((night) => [night.day, night.time, night.venue, night.city, night.state]);
+const fpnBars = (...rows) => JSON.stringify({ data: rows.map(([alias, name, city, state, lng = '-97']) => ({ alias, name, city, state, lng, address: '1 Main St' })) });
+const fpnGames = (...rows) => JSON.stringify({ data: { items: rows.map(([alias, start_date, start_time, name = 'Sun Jan 03 2027']) => ({ name, start_date, start_time, venue: { alias }, top_players: [{ name: 'Pat Player' }] })) } });
+test('Free Poker Network is read from its list of bars and its nights by date, and only a weekly night counts', async () => {
+  const feed = LEAGUE_FEEDS['Free Poker Network'];
+  const bars = fpnBars(['tap', 'Corner’s Tap & Grill', 'Plano', 'Il'], ['two', 'Two Games Bar', 'Fargo', 'ND'], ['west', 'Edge Saloon', 'Medora', 'ND', '-103.5'], ['web', 'Play Online', 'Cloud City', 'Earth', null]);
+  const nights = feed.nights(bars + '\n' + fpnGames(['tap', '2027-01-03', '19:00:00'], ['two', '2027-01-03', '18:00:00'], ['two', '2027-01-03', '15:00:00'], ['west', '2027-01-03', '14:00:00'], ['web', '2027-01-03', '16:00:00'], ['tap', '2027-01-04', '12:00:00', "Captain's Table"], ['gone', '2027-01-03', '12:00:00']));
+  assert.deepEqual(nights.map((night) => [night.day, night.time, night.venue, night.city, night.state, Boolean(night.several)]),
+    [['Sunday', '7:00 PM', "Corner's Tap & Grill", 'Plano', 'IL', false], ['Sunday', '3:00 PM', 'Two Games Bar', 'Fargo', 'ND', true], ['Sunday', '2:00 PM', 'Edge Saloon', 'Medora', 'ND', false]]);
+  assert.ok(!/Pat Player/.test(JSON.stringify(nights)));
+  assert.equal(nights[2].detail, undefined, 'a bar whose clock is not certain is confirmed and never added');
+  assert.throws(() => feed.nights(fpnBars() + '\n' + fpnGames()), /Changed/);
+  assert.throws(() => feed.nights(bars + '\n{"data":{"games":[]}}'));
+  const page = (phone) => `<p>● 12 Main St, Plano, IL 60545, USA, Plano, IL, 60545</p>${phone ? `<a href="tel:${phone}">call</a>` : ''}<a href="tel:7012939400">701-293-9400</a>`;
+  assert.deepEqual(feed.place(page('6305550142')), { street: '12 Main St, Plano, IL 60545, USA', city: 'Plano', state: 'IL', zip: '60545', phone: '+16305550142' });
+  assert.equal(feed.place(page('')).phone, undefined, 'the league office is not the bar');
+  // The list of bars is read once for ten pages, and a new bar is added under a name made of plain words.
+  const db = memory({ pnm_game_sources: [], pnm_game_contacts: [], pnm_game_imports: [{ id: 'g', name: 'Free Poker Network At Two Games Bar, Sunday 3:00 PM', city: 'Fargo', state: 'ND', source_id: 's', status: 'published', expires_at: '2027-01-31T00:00:00.000Z', 'pnm_game_contacts.organizer': 'Free Poker Network', pnm_game_contacts: { address: 'x', phone: null }, pnm_game_sources: { url: 'https://freepokernetwork.com/venues/two', created_by: ACTOR, state: 'ND' } }] });
+  const asked = [];
+  const counts = await confirmLeagueNights(db, { now: NOW.getTime(), schedules: {}, feeds: { 'Free Poker Network': feed }, lookUp: async () => [41, -88], zipOf: async () => null,
+    readFeed: async (url) => { asked.push(url); return url.endsWith('/map') ? bars : url.includes('/upcoming-games') ? fpnGames(['tap', /page=1&/.test(url) ? '2027-01-03' : '2027-01-10', '19:00:00'], ['two', '2027-01-03', '15:00:00']) : page('6305550142'); } });
+  assert.deepEqual([counts.confirmed, counts.found, counts.published, counts.unread], [1, 1, 1, 0]);
+  assert.equal(asked.length, 12, 'the bars once, ten pages and the new bar');
+  assert.deepEqual(db.tables.pnm_game_imports[1].name, "Free Poker Network At Corner's Tap & Grill, Sunday", 'one known start is too few to trust the clock of the page');
+  assert.deepEqual([db.tables.pnm_game_contacts[0].address, db.tables.pnm_game_contacts[0].phone], ['12 Main St, Plano, IL 60545', '+16305550142']);
+});
+
+test('the leagues that keep a WordPress calendar are read from it, without its single events', () => {
+  const event = (title, start_date, venue = []) => ({ title, start_date, status: 'publish', all_day: false, url: 'https://league.example/event/x/2027-01-06/', venue, organizer: [{ email: 'host@league.example' }] });
+  const rocky = JSON.stringify({ total_pages: 1, events: [event('(Loveland) Wednesday Night Poker at Corner&#8217;s Grill &#8211; Rocky Mountain Poker Venues', '2027-01-06 18:00:00'),
+    event('(Denver) Wednesday Night Poker at The Hill Inn &#8211; Rocky Mountain Poker Venues', '2027-01-06 19:00:00', { venue: 'Hill Inn', address: '12 Elm Street', city: 'Denver', zip: '80212', phone: '(303) 555-0142' }),
+    event('(Timnath) Tuesday Night Poker at Mill &#8211; Rocky Mountain Poker Venues', '2027-01-05 17:00:00', { venue: 'Mill Works &#8211; Timnath', address: '4 Main Street', city: 'Timnath', zip: '80547' }),
+    event('(Loveland) Brewery Quarterly Poker Tournament &#8211; Rocky Mountain Poker Venues', '2027-01-04 17:30:00', { venue: 'Brewery', city: 'Loveland' })] });
+  assert.deepEqual(week('Rocky Mountain Poker Venues', rocky), [['Wednesday', '6:00 PM', "Corner's Grill", 'Loveland', 'CO'], ['Wednesday', '7:00 PM', 'The Hill Inn', 'Denver', 'CO'], ['Tuesday', '5:00 PM', 'Mill Works', 'Timnath', 'CO']]);
+  const hill = LEAGUE_FEEDS['Rocky Mountain Poker Venues'].nights(rocky)[1];
+  assert.deepEqual([hill.address, hill.phone, /host@/.test(JSON.stringify(hill))], ['12 Elm Street, Denver, CO 80212', '+13035550142', false]);
+  const allIn = JSON.stringify({ total_pages: 1, events: [event('Keg&#8217;s Public House', '2027-01-07 19:00:00', { venue: 'Kegs', address: '10 Oak Xing', city: 'Woodstock', state: 'GA', zip: '30114' }), event('Monthly &#8211; Kegs &#8211; 2pm', '2027-01-03 14:00:00', { venue: 'Kegs' }), event('Kegs Ladies Event', '2027-01-09 14:00:00', { venue: 'Kegs', city: 'Woodstock' })] });
+  assert.deepEqual(week('All In Poker League', allIn), [['Thursday', '7:00 PM', "Keg's Public House", 'Woodstock', 'GA']]);
+  assert.equal(LEAGUE_FEEDS['All In Poker League'].nights(allIn)[0].address, null, 'its typed ZIP is not trusted');
+  for (const body of ['{"total_pages":2,"events":[]}', '{"data":[]}']) assert.throws(() => week('Rocky Mountain Poker Venues', body), /Changed/);
+});
+
+test('seven leagues that print a plain week are read the way each prints it', () => {
+  const nqv = '<p>Monday</p><p>-</p><p>Sunday</p><h3>Monday</h3><table><tr><td><a href="venues/610" title="1 Main St, Cocoa, FL 32922&lt;br /&gt;">Sam\'s Bar &amp; Grill (smoking venue)</a></td><td><a href="venues/610">Noon</a></td><td><a href="city&#35;x">Cocoa/Port St. John</a></td></tr></table><h3>Friday</h3><table><tr><td><a href="venues/12">Dock House</a></td><td><a href="venues/12">11:30 AM</a></td><td>Cocoa Village</td></tr></table>';
+  assert.deepEqual(week('Not Quite Vegas', nqv), [['Monday', '12:00 PM', "Sam's Bar & Grill", 'Cocoa', 'FL'], ['Friday', '11:30 AM', 'Dock House', 'Cocoa', 'FL']]);
+  assert.deepEqual(LEAGUE_FEEDS['Not Quite Vegas'].place('<h1>Dock House - Cocoa</h1><p>(321) 555-0142</p><p>12 Pine Dr # 83, Cocoa, FL 32922</p>'), { street: '12 Pine Dr # 83', city: 'Cocoa', state: 'FL', zip: '32922', phone: '(321) 555-0142' });
+
+  const tgl = '<p>VENUES</p><p>Corner Sports Bar</p><p>- Sundays - Early Registration 1-1:30pm w/ 1st game 2pm &amp; 2nd game following</p><p>- Tuesdays - Early Registration 6-6:30pm w/ 1st game 7pm</p><p>12 Main St, Shelbyville, TN 37160</p><p>Smyrna Tap</p><p>- Mondays - Early Registration 6-6:30pm w/ 1st game 7pm</p><p>55 South Lowry Street Smyrna, TN 37167</p><p>Pat Host - (615) 555-0142</p>';
+  assert.deepEqual(week('The Gamblers League', tgl), [['Sunday', '2:00 PM', 'Corner Sports Bar', 'Shelbyville', 'TN'], ['Tuesday', '7:00 PM', 'Corner Sports Bar', 'Shelbyville', 'TN'], ['Monday', '7:00 PM', 'Smyrna Tap', 'Smyrna', 'TN']]);
+  const [first, , last] = LEAGUE_FEEDS['The Gamblers League'].nights(tgl, '', NOW.getTime());
+  assert.deepEqual([first.several, last.address, /Pat Host|5550142/.test(JSON.stringify([first, last]))], [true, '55 South Lowry Street, Smyrna, TN 37167', false]);
+
+  const fra = (day, ...rows) => `<h2 class="fre-schedule-day">${day}</h2><ul>` + rows.map(([at, bar]) => `<li><span class="fre-schedule-time">${at}</span> <span class="fre-schedule-venue"> <a href="https://www.freerollatlanta.com/venue/${bar.toLowerCase()}/">${bar}</a></span></li>`).join('') + '</ul>';
+  const atlanta = fra('Saturday 1/2', ['1:00 PM', 'Corner'], ['3:00 PM', 'Corner']) + fra('Monday 1/5', ['7:00 PM', 'Wrongday']) + fra('Sunday 3/7', ['7:00 PM', 'Faraway']);
+  assert.deepEqual(week('Freeroll Atlanta', atlanta), [['Saturday', '1:00 PM', 'Corner', 'Atlanta', 'GA']], 'a date on another weekday, or months away, is not read');
+  assert.equal(LEAGUE_FEEDS['Freeroll Atlanta'].nights(atlanta, '', NOW.getTime())[0].several, true);
+
+  const card = (bar, start, label = 'Weekly Tournament') => `<article class="venue-card"><h3> <a href="/pages/venues/profile.cfm?id=CTAB12"> ${bar} </a></h3><p class="venue-location"><span>&#9679;</span> Long Branch , NJ </p><p>${label}</p><span class="venue-time-label">Early Bonus By</span> <strong>7:30 PM</strong><span class="venue-time-label">Start Time</span> <strong>${start}</strong></article>`;
+  assert.deepEqual(week('Down To The Felt Amateur Poker League', `<h2>Thursday</h2>${card('Nip &amp; Tap', '8:00 PM')}${card('Final Room', '4:00 PM', 'Tournament Of Champions')}`), [['Thursday', '8:00 PM', 'Nip & Tap', 'Long Branch', 'NJ']]);
+  const felt = LEAGUE_FEEDS['Down To The Felt Amateur Poker League'].place('<p>Address</p><p>23 Norwood Ave</p><p>Long Branch,<br>NJ 07740</p><p>Phone</p><p>732.555.0142</p>');
+  assert.deepEqual([felt.street, felt.city, felt.zip, usPhone(felt.phone)], ['23 Norwood Ave', 'Long Branch', '07740', '+17325550142']);
+
+  const ppl = '<p>Mondays: The SOCIAL bar &amp; grill</p><p>7:00 &amp; 9:30 13410 W 62nd Ter.</p><p>Tuesdays: Mr T\'z Bar &amp; Grill</p><p>7:00 &amp; 10:00 10400 Mastin St. OP, KS</p><p>Wednesdays: To be determined: Accepting New Bar Venues</p><p>Thursdays: CornersBar&amp;Grill</p><p>7:00&amp;10:00 12227 w 87th St. Lenexa,KS</p><p>Fridays: Unknown Town Bar</p><p>7:00 11 Oak St</p>';
+  assert.deepEqual(week('Prestige Poker League', ppl), [['Monday', '7:00 PM', 'The SOCIAL bar & grill', 'Shawnee', 'KS'], ['Tuesday', '7:00 PM', "Mr T'z Bar & Grill", 'Overland Park', 'KS'], ['Thursday', '7:00 PM', 'Corners Bar & Grill', 'Lenexa', 'KS']]);
+
+  const ppc = '<p>Zed\'s Tavern</p><p>10 Park Rd</p><p>Charlotte, NC 28210</p><p>704-555-0142</p>\n<p>Monday: Zed&#8217;s &#8211; 8:00 PM</p><p>Friday:</p><p>Zed\'s Tavern &#8211; Pat Winner</p>';
+  assert.deepEqual(week('Pub Poker Championship', ppc), [['Monday', '8:00 PM', "Zed's Tavern", 'Charlotte', 'NC']]);
+  assert.throws(() => week('Pub Poker Championship', '<p>Monday: Zed&#8217;s &#8211; 8:00 PM</p>'), /Changed/);
+
+  const epl = '<p>Sundays | 4:30 pm</p><p>Costa - 10 S. Main Street</p><p>Venue Prize: $50</p><p>Wednesdays | 6:30 pm</p><p>Kegs and Barrels</p><p>61 S. Buffalo #110</p>';
+  assert.deepEqual(LEAGUE_FEEDS["Everybody's Poker League"].nights(epl, '', NOW.getTime()).map((night) => [night.day, night.time, night.venue, night.street]), [['Sunday', '4:30 PM', 'Costa', '10 S. Main Street'], ['Wednesday', '6:30 PM', 'Kegs & Barrels', '61 S. Buffalo #110']]);
+  // A page in another shape gives nothing, never a wrong night.
+  for (const organizer of ['Not Quite Vegas', 'The Gamblers League', 'Freeroll Atlanta', 'Down To The Felt Amateur Poker League', 'Prestige Poker League', "Everybody's Poker League"]) assert.deepEqual(week(organizer, '<h1>New Site</h1><p>Poker Every Monday At 7:00 PM</p><p>Corner Tap, 12 Main St</p>'), [], organizer);
+});
+
 test('a bar that moved its start is shown at the new one, unless the whole page moved', async () => {
   const game = (i, time) => ({ id: 'g' + i, name: `Global Poker Federation At Number${i} Tap, Saturday ${time}`, city: 'Largo', state: 'FL', source_id: 's', status: 'published', expires_at: '2027-01-31T00:00:00.000Z', 'pnm_game_contacts.organizer': 'Global Poker Federation', pnm_game_contacts: { address: 'x', phone: null }, pnm_game_sources: { url: 'https://www.gpf.poker/', created_by: ACTOR, state: 'FL' } });
   const after = async (times, more = []) => {
