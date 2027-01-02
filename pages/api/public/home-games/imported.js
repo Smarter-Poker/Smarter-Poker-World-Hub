@@ -3,6 +3,8 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import {
   countTap,
+  isId,
+  nightCalendar,
   publicFilters,
   publicImports,
   requestInput,
@@ -16,6 +18,13 @@ export default async function handler(req, res) {
   const fail = (code, error) => res.status(code).json({ success: false, error });
   try {
     if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
+    if (req.method === 'GET' && req.query.calendar !== undefined) {
+      const file = isId(req.query.calendar) && await nightCalendar(getServiceSupabase(), req.query.calendar);
+      if (!file) return fail(404, 'This Game Has No Confirmed Next Date');
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+      res.setHeader('Content-Disposition', 'inline; filename="poker-night.ics"');
+      return res.status(200).send(file);
+    }
     if (req.method === 'GET' && req.query.saved !== '1') {
       const filters = publicFilters(req.query);
       if (!filters) return fail(400, 'Check Search Filters');

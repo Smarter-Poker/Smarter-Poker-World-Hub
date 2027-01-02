@@ -1503,7 +1503,7 @@ test('unclaimed directory is available from both discovery surfaces with indepen
     assert.doesNotMatch(view.text(), /Private|sensitive|Request Seat/);
     assert.equal(view.root.findAllByType('a').at(-1).props.href, '/hub/home-games/imported/' + importedRow.id);
     const field = (name, value) => view.do(() => view.root.findAllByType(name)[0].props.onChange({ target: { value } }));
-    const search = () => view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+    const search = () => view.do(() => view.root.findAllByType('form')[0].props.onSubmit({ preventDefault() {} }));
     await field('input', '123 Private Street');
     await search();
     assert.equal(env.requests.length, 1);
@@ -1535,7 +1535,7 @@ test('the public directory opens on the games a player can reach, nearest first,
     assert.match(view.text(), /Email The League info@league\.example/);
     assert.ok(view.root.findAllByType('span').some((span) => span.props['data-preserve-case'] === 'true' && span.props.children === 'info@league.example'), 'an address keeps its own letters');
     await view.do(() => view.root.findByProps({ type: 'checkbox' }).props.onChange({ target: { checked: true } }));
-    await view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+    await view.do(() => view.root.findAllByType('form')[0].props.onSubmit({ preventDefault() {} }));
     assert.match(env.requests.at(-1).url, /&all=1&/);
   } finally { await view.close(); }
   assert.match(read('src/components/poker-near-me/lobby/LobbyOverlay.jsx'), /<NearbyPokerNights center=\{center\} radius=\{radius\}/);
@@ -1552,7 +1552,7 @@ test('unclaimed page rejects wrong IDs and stale answers, hides revoked rows, an
   try {
     assert.equal(env.requests[0].url, '/api/public/home-games/imported?id=' + importedRow.id + '&bars=1');
     assert.match(view.text(), /Thursday Game/);
-    assert.equal(view.root.findByType('a').props.href, '/auth/login?redirect=' + encodeURIComponent('/hub/home-games/imported/' + importedRow.id));
+    assert.equal(view.root.findAllByType('a').at(-1).props.href, '/auth/login?redirect=' + encodeURIComponent('/hub/home-games/imported/' + importedRow.id));
     env.failing = 'dead';
     await env.hide(true); await env.hide(false);
     assert.doesNotMatch(view.text(), /Thursday Game/);
@@ -1572,21 +1572,25 @@ test('unclaimed page rejects wrong IDs and stale answers, hides revoked rows, an
   } finally { await view.close(); }
 });
 
+const words = node => (typeof node === 'string' ? node : node.children.map(words).join(''));
 test('claim and report are authenticated, separate, single-submit and confirmed only after a successful response', async () => {
   const { env, ui } = importedFixture(() => externalAnswer());
   const view = await mountImported(ui.ImportedListing, { id: importedRow.id, userId: env.user }, env);
-  const write = () => view.root.findByType('form').props.onSubmit({ preventDefault() {} });
+  // A view is counted on its own, and is not part of what this proves.
+  const asked = () => env.requests.filter(request => request.body?.action !== 'tap');
+  const press = name => view.do(() => view.root.findAllByType('button').find(button => words(button) === name).props.onClick());
+  const write = () => view.root.findAllByType('form').at(-1).props.onSubmit({ preventDefault() {} });
   const type = value => view.do(() => view.root.findByType('textarea').props.onChange({ target: { value } }));
   try {
-    await view.do(() => view.root.findAllByType('button')[0].props.onClick());
+    await press('Claim This Game');
     await type('Short');
     await view.do(write);
-    assert.equal(env.requests.length, 1);
+    assert.equal(asked().length, 1);
     const reason = 'I Published The First Ad';
     await type(reason);
     env.user = 'ben';
     await view.do(write);
-    assert.equal(env.requests.length, 1);
+    assert.equal(asked().length, 1);
     assert.match(view.text(), /Session Changed/);
     env.user = 'ana';
     const group = 'b45677f1-f27e-49f5-a489-83d9e009a1cd';
@@ -1601,10 +1605,10 @@ test('claim and report are authenticated, separate, single-submit and confirmed 
     assert.equal(view.root.findByType('textarea').props.value, reason);
     env.server = () => ({ status: 200, body: { success: true } });
     await view.do(() => Promise.all([write(), write()]));
-    assert.equal(env.requests.length, 4);
+    assert.equal(asked().length, 4);
     assert.deepEqual(env.requests.at(-1).body, { id: importedRow.id, action: 'claim', reason, group_id: group });
     assert.match(view.text(), /Ownership Is Pending/);
-    await view.do(() => view.root.findByType('button').props.onClick());
+    await press('Report Listing');
     assert.equal(view.root.findByType('textarea').props.value, '');
     await type('The Ad Has Expired');
     await view.do(write);
@@ -1617,10 +1621,10 @@ test('reporting an already withdrawn advertisement rechecks visibility and remov
   const { env, ui } = importedFixture(() => externalAnswer());
   const view = await mountImported(ui.ImportedListing, { id: importedRow.id, userId: env.user }, env);
   try {
-    await view.do(() => view.root.findAllByType('button')[1].props.onClick());
+    await view.do(() => view.root.findAllByType('button').find(button => words(button) === 'Report Listing').props.onClick());
     await view.do(() => view.root.findByType('textarea').props.onChange({ target: { value: 'The Game Was Removed' } }));
     env.server = request => request.method === 'POST' ? { status: 404, body: { success: false } } : externalAnswer([]);
-    await view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+    await view.do(() => view.root.findAllByType('form').at(-1).props.onSubmit({ preventDefault() {} }));
     assert.match(view.text(), /No Longer Available/);
     assert.doesNotMatch(view.text(), /Thursday Game|Report Submitted/);
   } finally { await view.close(); }

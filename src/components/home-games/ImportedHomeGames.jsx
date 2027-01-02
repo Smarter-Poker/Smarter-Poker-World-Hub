@@ -119,6 +119,30 @@ export function ReachGame({ id, contact }) {
   </>;
 }
 
+/** Send a game to a friend, or put its next nights in the phone's own calendar. */
+function KeepGame({ row }) {
+  const [note, setNote] = useState('');
+  const title = row.title || row.name;
+  async function share() {
+    const url = window.location.origin + listingPath(row.id);
+    const text = [title, row.when, row.city + ', ' + row.state].filter(Boolean).join(' · ');
+    try {
+      if (navigator.share) return await navigator.share({ title, text, url });
+      await navigator.clipboard.writeText(text + ' ' + url);
+      setNote('Link Copied.');
+    } catch (error) {
+      if (error?.name !== 'AbortError') setNote('This Browser Could Not Share. Copy The Address Of This Page.');
+    }
+  }
+  return <>
+    <p className="flex flex-wrap items-center gap-x-4">
+      <button type="button" className={ACT} onClick={share}>Share This Game</button>
+      {row.starts && <a className={ACT} href={ENDPOINT + '?calendar=' + encodeURIComponent(row.id)}>Add To Calendar</a>}
+    </p>
+    {note && <p role="status">{note}</p>}
+  </>;
+}
+
 const HELP = [
   ['What Does It Cost?', 'Most Bar And League Nights Are Free To Enter. The Bar Hopes You Buy Food Or A Drink. A Listing Says So When It Is Not Free.'],
   ['What Should I Bring?', 'Your ID And Nothing Else. The League Brings Cards And Chips.'],
@@ -149,6 +173,26 @@ export function BarPokerHelp() {
 }
 
 const WIDE = '!m-0 !w-full !min-w-0 !max-w-none';
+/** One signed-in request. Signed out, the player is sent to sign in and comes back to this page. */
+async function ask(body, back) {
+  const token = getAccessToken();
+  if (!token) { window.location.assign('/auth/login?redirect=' + encodeURIComponent(back)); return { note: '' }; }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(ENDPOINT, { method: 'POST', signal: controller.signal,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const answer = await response.json();
+    if (response.status === 401) return { note: 'Your Session Ended. Sign In Again.' };
+    if (response.status === 404) return { note: 'This Game Is No Longer Listed.' };
+    if (!response.ok || answer?.success !== true) return { note: response.status === 400 && answer?.error ? answer.error : 'Not Saved. Try Again.' };
+    return { answer };
+  } catch {
+    return { note: 'Not Saved. Try Again.' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 /** Keep a bar for later, and tell us in one tap whether its next night still runs. */
 function PlayerActions({ row, saved, onSaved }) {
   const [busy, setBusy] = useState(false);
@@ -156,27 +200,12 @@ function PlayerActions({ row, saved, onSaved }) {
   const [mine, setMine] = useState('');
   const nights = row.nights || [{ id: row.id }];
   async function send(body, done) {
-    const token = getAccessToken();
-    if (!token) { window.location.assign('/auth/login?redirect=' + encodeURIComponent(listingPath(row.id))); return; }
     if (busy) return;
     setBusy(true);
     setNote('');
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-    try {
-      const response = await fetch(ENDPOINT, { method: 'POST', signal: controller.signal,
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const answer = await response.json();
-      if (response.status === 401) return setNote('Your Session Ended. Sign In Again.');
-      if (response.status === 404) return setNote('This Game Is No Longer Listed.');
-      if (!response.ok || answer?.success !== true) return setNote(response.status === 400 && answer?.error ? answer.error : 'Not Saved. Try Again.');
-      done(answer);
-    } catch {
-      setNote('Not Saved. Try Again.');
-    } finally {
-      clearTimeout(timer);
-      setBusy(false);
-    }
+    const { answer, note: problem } = await ask(body, listingPath(row.id));
+    setBusy(false);
+    if (answer) done(answer); else setNote(problem);
   }
   // Pressing the same answer again takes it back.
   const vote = (value, thanks) => send({ action: 'vote', id: row.id, vote: mine === value ? 'none' : value }, () => { setMine(mine === value ? '' : value); setNote(mine === value ? 'Your Answer Was Removed.' : thanks); });
@@ -212,6 +241,7 @@ function ListingCard({ row, detail = false, saved = false, onSaved = () => {} })
     <p>{[row.game_type, row.stakes, row.frequency?.replace(/^./, letter => letter.toUpperCase())].filter(Boolean).join(' · ')}</p>
     {starts && <p>Advertised Start · {starts}</p>}
     <ReachGame id={row.id} contact={row.contact} />
+    <KeepGame row={row} />
     {ASK_FIRST[row.contact?.kind] && <p>{ASK_FIRST[row.contact.kind]}</p>}
     {row.votes?.closed > 0 && <p><strong className="text-white">{row.votes.closed === 1 ? 'A Player Says' : row.votes.closed + ' Players Say'} This Game Has Stopped.</strong> Call Before You Go.</p>}
     {row.votes?.running > 0 && !row.votes.closed && <p>{row.votes.running === 1 ? 'A Player' : row.votes.running + ' Players'} Confirmed This Game In The Last 30 Days</p>}
@@ -360,6 +390,7 @@ export function ImportedListing({ id, userId }) {
     <Status reply={reply} refresh={refresh} />
     {reply?.rows && <>
       <ListingCard row={reply.rows[0]} detail saved={saved.ids.has(id)} onSaved={saved.mark} />
+      <p className="border-t border-slate-600 py-3 text-sm text-slate-200">No Game Tonight? Play Online With Your Friends In Club Arena. <a className={ACT} href="/hub/club-arena/">Open Club Arena</a></p>
       <BarPokerHelp />
       <p className="py-3 text-sm">The Host Has Not Confirmed The Schedule Or Seat Availability.</p>
       <ListingRequest key={id + ':' + userId} id={id} userId={userId} row={reply.rows[0]} onUnavailable={refresh} />

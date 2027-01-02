@@ -202,7 +202,7 @@ test('the city route acts on the signed-in player only and tells "could not read
     assert.equal((await homeCity({ method: 'GET', anonymous: true })).status, 401);
     const mine = await homeCity({ method: 'POST', body: { userId: 'somebody-else', city: 'Chicago', state: 'Illinois' } });
     assert.deepEqual(mine.saved, [['fn_growth_save_home_city', { p_user: ID, p_city: 'Chicago', p_state: 'IL', p_skip: false }]]);
-    assert.deepEqual(mine.body.nearby, { venues: [], homeGames: [], tournaments: [] });
+    assert.deepEqual(mine.body.nearby, { venues: [], homeGames: [], tournaments: [], barNights: [] });
     const blind = await homeCity({ method: 'POST', body: { city: 'Chicago' } }, { broken: 'poker_venues' });
     assert.deepEqual([blind.status, blind.body.nearby], [200, null]);
     assert.equal((await homeCity({ method: 'POST', body: { city: 'Chicago' } }, { broken: 'rpc' })).status, 503);

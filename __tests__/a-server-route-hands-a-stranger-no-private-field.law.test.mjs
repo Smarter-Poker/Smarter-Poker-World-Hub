@@ -76,6 +76,7 @@ const REVIEWED = {
   'pages/api/horses/economy-stats.js': 'STAFF: withOperatorRoute money.read',
   'pages/api/horses/fleet-admin.js': 'STAFF: withOperatorRoute fleet.read (balances only with money.read)',
   'pages/api/horses/mint.js': 'STAFF: withOperatorRoute money.read / money.write',
+  'pages/api/hub/my-games.js': "SELF: verified session reads only the caller's own saved town to find a game near it; the town is not returned",
   'pages/api/live-help/start-conversation.js': 'SELF: greets the caller in their own support thread',
   'pages/api/meta/complete-registration.js': "SELF: verified JWT caller's own row (.eq('id', caller.userId)); phone is only SHA-256 hashed server-side for Meta CAPI EMQ and never returned in response",
   'pages/api/news/digest.js': "STAFF: CRON_SECRET or verified admin role; sends each recipient's own Diamond balance only in their own email",

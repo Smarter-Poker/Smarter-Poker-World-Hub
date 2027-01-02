@@ -248,6 +248,8 @@ gMyClub|Meu clube
 gJoin|Entre no seu primeiro clube
 gJoinHint|Tem um código? Comece aqui
 gEvent|Próximo evento
+gTonight|Pôquer hoje
+gMiles|A {0} mi
 gReview|Escreva uma avaliação
 gReviewHint|O que você acha?
 gPage|Ver página
