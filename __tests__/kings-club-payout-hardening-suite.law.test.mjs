@@ -90,17 +90,21 @@ test('kings-club-lead-feed exposes preflight metrics, stalledBreakdown, and oper
   assert.doesNotMatch(feedSrc, /from\(['"]unions['"]\)[\s\S]{0,120}promo_wallet/);
 });
 
-test('verify-otp deduplicates chips25 RPC when trigger already settled signup bonus', () => {
+test('verify-otp deduplicates chips25 RPC when trigger already settled signup bonus and selects transaction_id', () => {
   const otpSrc = read('pages/api/sms/verify-otp.js');
   assert.match(otpSrc, /alreadySettledBySignupBonus/);
   assert.match(otpSrc, /settledReceipt/);
+  assert.match(otpSrc, /\.select\(['"]op_id,\s*club_id,\s*amount,\s*transaction_id['"]\)/);
 });
 
-test('reconcileKingsClubAdOffers includes post-thaw CAPI & welcome SMS catch-up with bounded .in() lists', () => {
+test('OfferAutoIssued CAPI is receipt-tracked with canonical eventId across live payout and post-thaw catch-up', () => {
   const payoutSrc = read('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
   assert.match(payoutSrc, /postThawNotifiedCount/);
   assert.match(payoutSrc, /awUids\.slice\(0, 30\)/);
-  assert.match(payoutSrc, /OfferAutoIssued/);
+  assert.match(payoutSrc, /claimMetaConversionReceipt/);
+  assert.match(payoutSrc, /markMetaConversionReceiptSent/);
+  assert.match(payoutSrc, /offer_auto_issued:\$\{offerType\}/);
+  assert.doesNotMatch(payoutSrc, /kc_offer_auto_issued_/);
 });
 
 test('admin signup-health surfaces maintenance break & preflight banner with compliant colors (no green, no yellow/gold/amber)', () => {

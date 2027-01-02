@@ -25,6 +25,7 @@ import { completeMarketingEmail, marketingFooter, optedOutOfEmail } from '../ema
 import { createPromoLimit } from '../promoCampaigns/promoLimit.mjs';
 import { hashClaimIpAddress } from '../email/emailVerifyCode.mjs';
 import { hashEmailForCrm, sendMetaActivationEvent } from '../meta/conversionsApi.mjs';
+import { claimMetaConversionReceipt, markMetaConversionReceiptSent } from '../meta/capiReceipts.mjs';
 import { isDecemberSignup } from '../decemberSignupChips.mjs';
 import { hashPhoneForLeadMatch } from '../meta/leadPhoneMatch.mjs';
 import {
@@ -860,22 +861,40 @@ export async function attemptKingsClubAdOfferAutoPayout(
             if (leadRow?.leadgen_id) offerLeadId = String(leadRow.leadgen_id).trim();
           } catch { /* non-blocking lead_id lookup */ }
         }
-        await sendCapi({
-          eventName: 'OfferAutoIssued',
-          eventId: `kc_offer_paid_${userId}_${offerType}`,
+        const canonicalEventId = `kc_offer_paid_${userId}_${offerType}`;
+        const dedupeKey = `offer_auto_issued:${offerType}`;
+        const receiptClaim = await claimMetaConversionReceipt(supabase, {
           userId,
-          email: playerEmail,
-          phone: playerPhone,
-          leadId: offerLeadId || undefined,
-          clientIp: cleanShort(clientIp, 64) || undefined,
-          eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
-          customData: {
-            offer_type: offerType,
-            amount: Number(data?.amount || (offerType === 'ticket35' ? 35 : 25)),
-            club_id: KINGS_CLUB_UUID,
-            invite_code: resolved.inviteCode || 'ZG9YGMZ',
-          },
+          eventName: 'OfferAutoIssued',
+          dedupeKey,
+          eventId: canonicalEventId,
+          leadId: offerLeadId || null,
         });
+        if (!receiptClaim.duplicate) {
+          const capiRes = await sendCapi({
+            eventName: 'OfferAutoIssued',
+            eventId: receiptClaim.existingEventId || canonicalEventId,
+            userId,
+            email: playerEmail,
+            phone: playerPhone,
+            leadId: offerLeadId || undefined,
+            clientIp: cleanShort(clientIp, 64) || undefined,
+            eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
+            customData: {
+              offer_type: offerType,
+              amount: Number(data?.amount || (offerType === 'ticket35' ? 35 : 25)),
+              club_id: KINGS_CLUB_UUID,
+              invite_code: resolved.inviteCode || 'ZG9YGMZ',
+            },
+          });
+          if (capiRes?.sent === true) {
+            await markMetaConversionReceiptSent(supabase, {
+              userId,
+              eventName: 'OfferAutoIssued',
+              dedupeKey,
+            });
+          }
+        }
       } catch { /* non-blocking CAPI feedback */ }
     }
 
@@ -1674,21 +1693,38 @@ export async function runKingsClubAdOfferSweep(
         const playerEmail = cleanShort(prof.email || '', 254);
 
         if (typeof sendCapi === 'function') {
-          await sendCapi({
-            eventName: 'OfferAutoIssued',
-            eventId: `kc_offer_auto_issued_${uid}_${offerType}`,
+          const canonicalEventId = `kc_offer_paid_${uid}_${offerType}`;
+          const dedupeKey = `offer_auto_issued:${offerType}`;
+          const receiptClaim = await claimMetaConversionReceipt(supabase, {
             userId: uid,
-            email: playerEmail,
-            phone: playerPhone,
-            eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
-            customData: {
-              offer_type: offerType,
-              amount: Number(off.amount || aw.amount || 25),
-              club_id: KINGS_CLUB_UUID,
-              invite_code: off.invite_code || 'ZG9YGMZ',
-              ...(off.ad_id ? { ad_id: off.ad_id } : {}),
-            },
-          }).catch(() => ({ sent: false }));
+            eventName: 'OfferAutoIssued',
+            dedupeKey,
+            eventId: canonicalEventId,
+          });
+          if (!receiptClaim.duplicate) {
+            const capiRes = await sendCapi({
+              eventName: 'OfferAutoIssued',
+              eventId: receiptClaim.existingEventId || canonicalEventId,
+              userId: uid,
+              email: playerEmail,
+              phone: playerPhone,
+              eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
+              customData: {
+                offer_type: offerType,
+                amount: Number(off.amount || aw.amount || 25),
+                club_id: KINGS_CLUB_UUID,
+                invite_code: off.invite_code || 'ZG9YGMZ',
+                ...(off.ad_id ? { ad_id: off.ad_id } : {}),
+              },
+            }).catch(() => ({ sent: false }));
+            if (capiRes?.sent === true) {
+              await markMetaConversionReceiptSent(supabase, {
+                userId: uid,
+                eventName: 'OfferAutoIssued',
+                dedupeKey,
+              });
+            }
+          }
         }
 
         if (playerPhone && !aw.sms_sent_at && sendSms !== false) {
