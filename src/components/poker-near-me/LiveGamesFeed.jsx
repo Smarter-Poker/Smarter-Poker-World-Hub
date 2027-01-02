@@ -613,10 +613,10 @@ function LiveGamesFeed({
                 last_updated: liveEntry.last_updated,
                 primarySource: liveEntry.primarySource || 'bravo',
                 id: parentVenue?.id || liveEntry.bravo_slug,
-                latitude: parentVenue?.latitude ?? null,
-                longitude: parentVenue?.longitude ?? null,
-                state: parentVenue?.state || null,
-                city: parentVenue?.city || null,
+                latitude: parentVenue?.latitude ?? liveEntry.latitude ?? null,
+                longitude: parentVenue?.longitude ?? liveEntry.longitude ?? null,
+                state: parentVenue?.state || liveEntry.state || null,
+                city: parentVenue?.city || liveEntry.city || null,
                 venue_type: parentVenue?.venue_type || 'casino',
                 trust_score: parentVenue?.trust_score || 0,
                 address: parentVenue?.address || '',
@@ -1360,7 +1360,7 @@ function LiveGamesFeed({
                             <VenueMap
                                 venues={(mergedVenues.length || !everyRoom ? mergedVenues : everyRoom).filter(v => v.latitude && v.longitude)}
                                 userLocation={effectiveLocation}
-                                radiusMiles={filterRadius}
+                                radiusMiles={everyRoom ? null : filterRadius}
                                 mapEyebrow="Cash Games"
                                 mapTitle="Where Games Usually Run"
                                 mapDetail={mergedVenues.some(v => v._isLive)

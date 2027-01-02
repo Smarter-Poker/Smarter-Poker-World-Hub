@@ -31,7 +31,7 @@ export default function TonightPick({ picks, choices, evening, checking, radius,
           </a>)}
         </div>}
       </> : checking ? <p role="status">Checking The Rooms Around You…</p> : <div className={styles.first}>
-        <p role="status">Nothing We Can Stand Behind Within {radius} Mi Right Now.</p>
+        <p role="status">No Game We Are Sure Of Within {radius} Mi Right Now.</p>
         <div className={styles.go}>
           <a data-main="true" href="/hub/club-arena/" data-testid="tonight-online">Play Online In Club Arena</a>
           <a href="/hub/poker-near-me/map">Look Further On The Map</a>

@@ -3396,8 +3396,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
 
-            <div ref={lowerMark} aria-hidden="true" />
-
             {/* Daily Tournaments Section */}
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
@@ -3650,6 +3648,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* MAP & DIRECTIONS SECTION                     */}
             {/* ============================================ */}
+            {/* Once the games are in: before them everything below is briefly near the top. */}
+            {!bravoLiveLoading && <div ref={lowerMark} aria-hidden="true" />}
             {Boolean(toLeafletLatLng(venue.latitude, venue.longitude)) && !locationConflict && (
               <section className="map-section">
                 <h2 className="section-title" ref={mapMark}>

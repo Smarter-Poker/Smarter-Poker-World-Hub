@@ -1656,6 +1656,8 @@ body.world-poker-near-me .tournament-card .card-venue.card-venue {color:#b9dcf7;
   body.world-poker-near-me .filters-dropdown-group[data-all="false"] > :is(button,select) {width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;padding-inline:10px!important;text-align:center}
   body.world-poker-near-me .filters-dropdown-group[data-all="false"] > .pnm-console-cta {order:-1;font-size:14px}
   body.world-poker-near-me .dt-header .dt-source-state--ready,body.world-poker-near-me .dt-header .dt-source-state time {display:none}
+}
+@media screen and (min-width:340px) and (max-width:640px) {
   body.world-poker-near-me .day-selector .day-tabs-row {display:grid!important;grid-template-columns:minmax(0,1fr) 52px;gap:6px}
   body.world-poker-near-me .day-selector .calendar-btn.calendar-btn {width:52px!important;min-width:52px!important;padding:0!important}
   body.world-poker-near-me .day-selector .calendar-btn > span {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
