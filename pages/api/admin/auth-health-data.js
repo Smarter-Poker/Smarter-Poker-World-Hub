@@ -369,7 +369,7 @@ async function handler(req, res) {
             const safeAdOfferSuiteQuery = async () => {
                 try {
                     const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-                    const [offersQ, settingsQ, unionQ, mapQ] = await Promise.all([
+                    const [offersQ, settingsQ, unionQ, mapQ, preflightQ] = await Promise.all([
                         safePromise(
                             adm
                                 .from('club_invite_promo_offers')
@@ -408,15 +408,20 @@ async function handler(req, res) {
                                 .limit(50),
                             { data: [] },
                         ),
+                        safePromise(
+                            adm.rpc('fn_kings_club_payout_preflight'),
+                            { data: null },
+                        ),
                     ]);
                     return {
                         offers: Array.isArray(offersQ?.data) ? offersQ.data : [],
                         settings: Array.isArray(settingsQ?.data) ? settingsQ.data : [],
                         promoWalletBalance: unionQ?.data?.promo_wallet != null ? Number(unionQ.data.promo_wallet) : null,
                         adOfferMap: Array.isArray(mapQ?.data) ? mapQ.data : [],
+                        preflight: preflightQ?.data?.ok === true ? preflightQ.data : null,
                     };
                 } catch {
-                    return { offers: [], settings: [], promoWalletBalance: null, adOfferMap: [] };
+                    return { offers: [], settings: [], promoWalletBalance: null, adOfferMap: [], preflight: null };
                 }
             };
 
@@ -613,6 +618,16 @@ async function handler(req, res) {
                 declinedTotal,
                 declinedDuplicateDevice,
                 adOfferMap: Array.isArray(adOfferSuite?.adOfferMap) ? adOfferSuite.adOfferMap : [],
+                preflight: adOfferSuite?.preflight
+                    ? {
+                        platformFrozen: adOfferSuite.preflight.platform_frozen === true,
+                        breakHeldUnsettled: Number(adOfferSuite.preflight.break_held_unsettled || 0),
+                        failedAwards24h: Number(adOfferSuite.preflight.failed_awards_24h || 0),
+                        dailyCapUtilizationPct: Number(adOfferSuite.preflight.daily_cap_utilization_pct || 0),
+                        reconcileCronStatus: adOfferSuite.preflight.reconcile_cron_status || null,
+                        reconcileCronLastRunAt: adOfferSuite.preflight.reconcile_cron_last_run_at || null,
+                    }
+                    : null,
             };
             const adOfferRoi = [...roiMap.values()]
                 .sort((a, b) => b.autoPaid - a.autoPaid || b.signups - a.signups)
