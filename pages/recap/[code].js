@@ -88,10 +88,10 @@ export async function getServerSideProps({ req, res, params, query }) {
   let isSyntheticRecap = isSyntheticProbeToken(initialCode);
 
   let initialEventTitle = 'Poker Night Official Recap';
-  let initialSeasonLabel = '2027 Season 1';
+  let initialSeasonLabel = '';
   let initialVertical = 'bar_leagues';
   let initialCircuitCode = '';
-  let initialQualifyingSpots = 9;
+  let initialQualifyingSpots = null;
   let initialTotalEntrants = 0;
   let initialRebuyCount = 0;
   let initialBountiesCount = 0;
@@ -110,7 +110,7 @@ export async function getServerSideProps({ req, res, params, query }) {
       const legacyBaseCols = 'league_code, season_label, display_name, games_played, wins_count, podiums_count, bounties_won, season_points';
       let [clockRes, standingsRes] = await Promise.all([
         adm.from('growth_live_clocks').select(clockCols).eq('table_code', initialCode).limit(1),
-        adm.from('growth_league_standings').select(`${baseCols}, claimed_at`).or(`league_code.eq.${initialCode},circuit_code.eq.${initialCode}`).order('season_points', { ascending: false }).order('wins_count', { ascending: false }).limit(40),
+        adm.from('growth_league_standings').select(baseCols).or(`league_code.eq.${initialCode},circuit_code.eq.${initialCode}`).order('season_points', { ascending: false }).order('wins_count', { ascending: false }).limit(40),
       ]);
       if (standingsRes.error) {
         standingsRes = await adm.from('growth_league_standings').select(baseCols).or(`league_code.eq.${initialCode},circuit_code.eq.${initialCode}`).order('season_points', { ascending: false }).limit(40);
@@ -150,7 +150,6 @@ export async function getServerSideProps({ req, res, params, query }) {
           wins: Number(row.wins_count || 0),
           podiums: Number(row.podiums_count || 0),
           bounties: Number(row.bounties_won || 0),
-          isClaimed: Boolean(row.claimed_at),
         }));
       }
     } catch { /* graceful offline fallback */ }

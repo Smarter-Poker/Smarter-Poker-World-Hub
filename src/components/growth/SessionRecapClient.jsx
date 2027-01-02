@@ -24,9 +24,6 @@ function normalizeStandings(rawRows) {
       podiums: Number(row?.podiums ?? row?.podiums_count ?? 0),
       bounties: Number(row?.bounties ?? row?.bounties_won ?? 0),
       gamesPlayed: Number(row?.gamesPlayed ?? row?.games_played ?? 1),
-      isClaimed: Boolean(
-        row?.isClaimed || row?.is_claimed || row?.claimedAt || row?.claimed_at
-      ),
     };
   });
   mapped.sort((a, b) => b.seasonPoints - a.seasonPoints || b.wins - a.wins);
@@ -53,9 +50,9 @@ function normalizeWinners(rawWinners) {
 export default function SessionRecapClient({
   initialCode = 'BL-SEASON',
   initialEventTitle = 'Poker Night Official Recap',
-  initialSeasonLabel = '2027 Season 1',
+  initialSeasonLabel = '',
   initialCircuitCode = '',
-  initialQualifyingSpots = 9,
+  initialQualifyingSpots = null,
   initialTotalEntrants = 0,
   initialRebuyCount = 0,
   initialBountiesCount = 0,
@@ -70,10 +67,10 @@ export default function SessionRecapClient({
   const code = rawQueryCode || initialCode || 'BL-SEASON';
 
   const [eventTitle, setEventTitle] = useState(initialEventTitle || 'Poker Night Official Recap');
-  const [seasonLabel, setSeasonLabel] = useState(initialSeasonLabel || '2027 Season 1');
+  const [seasonLabel, setSeasonLabel] = useState(initialSeasonLabel || '');
   const [circuitCode, setCircuitCode] = useState(initialCircuitCode || '');
   const [qualifyingSpots, setQualifyingSpots] = useState(
-    Number(initialQualifyingSpots) > 0 ? Number(initialQualifyingSpots) : 9
+    Number(initialQualifyingSpots) > 0 ? Number(initialQualifyingSpots) : null
   );
   const [totalEntrants, setTotalEntrants] = useState(Number(initialTotalEntrants || 0));
   const [rebuyCount, setRebuyCount] = useState(Number(initialRebuyCount || 0));
@@ -647,7 +644,7 @@ export default function SessionRecapClient({
           {eventTitle}
         </h1>
         <p style={{ margin: 0, fontSize: '15px', color: '#cbd5e1', lineHeight: 1.55, maxWidth: '820px' }}>
-          Verified Final Table Podium Finishes, Knockout Bounty Totals, VIP Player League Passes, And Updated Championship Cutline Standings.
+          Final Table Podium Finishes, Knockout Bounty Totals, VIP Player League Passes, And Updated Championship Cutline Standings.
         </p>
       </section>
 
@@ -671,7 +668,6 @@ export default function SessionRecapClient({
               ) || null
             : null;
           const podiumPoints = matchedStanding ? matchedStanding.seasonPoints : 0;
-          const podiumVerified = matchedStanding?.isClaimed ? '1' : '0';
           const podiumRank = matchedStanding ? matchedStanding.rank : slot.place;
           return (
             <div
@@ -704,7 +700,7 @@ export default function SessionRecapClient({
               {slot.winner?.name ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
                   <a
-                    href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(code)}&title=${encodeURIComponent(eventTitle)}&season=${encodeURIComponent(seasonLabel || '2027 Season 1')}&player=${encodeURIComponent(slot.winner.name)}&rank=${podiumRank}&points=${podiumPoints}&verified=${podiumVerified}`}
+                    href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(code)}&title=${encodeURIComponent(eventTitle)}&season=${encodeURIComponent(seasonLabel)}&player=${encodeURIComponent(slot.winner.name)}&rank=${podiumRank}&points=${podiumPoints}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
@@ -796,10 +792,10 @@ export default function SessionRecapClient({
           }}
         >
           <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
-            Rebuys &amp; Playoff Cutline
+            {qualifyingSpots ? 'Rebuys & Playoff Cutline' : 'Rebuys'}
           </div>
           <div style={{ fontSize: '20px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
-            {`${rebuyCount} Rebuys · Top ${qualifyingSpots}`}
+            {[`${rebuyCount} Rebuys`, qualifyingSpots && `Top ${qualifyingSpots}`].filter(Boolean).join(' · ')}
           </div>
         </div>
       </section>
@@ -913,21 +909,6 @@ export default function SessionRecapClient({
                     <td style={{ padding: '10px 12px', fontWeight: 800, color: '#f8fafc' }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
                         <span>{row.displayName}</span>
-                        {row.isClaimed ? (
-                          <span
-                            style={{
-                              padding: '2px 7px',
-                              borderRadius: '999px',
-                              background: 'rgba(56, 189, 248, 0.2)',
-                              border: '1px solid #38bdf8',
-                              color: '#38bdf8',
-                              fontSize: '10.5px',
-                              fontWeight: 900,
-                            }}
-                          >
-                            Verified
-                          </span>
-                        ) : null}
                       </div>
                     </td>
                     <td style={{ padding: '10px 12px', fontWeight: 900, color: '#38bdf8' }}>
@@ -960,7 +941,7 @@ export default function SessionRecapClient({
                           Claim &amp; Lock My Career Stats
                         </Link>
                         <a
-                          href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(code)}&title=${encodeURIComponent(eventTitle)}&season=${encodeURIComponent(seasonLabel || '2027 Season 1')}&player=${encodeURIComponent(row.displayName)}&rank=${row.rank}&points=${row.seasonPoints}&verified=${row.isClaimed ? '1' : '0'}`}
+                          href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(code)}&title=${encodeURIComponent(eventTitle)}&season=${encodeURIComponent(seasonLabel)}&player=${encodeURIComponent(row.displayName)}&rank=${row.rank}&points=${row.seasonPoints}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{

@@ -448,7 +448,8 @@ async function linkGrowthLeadConversionBestEffort(
                     p_dealer_code: cleanPartner,
                     p_table_code: cleanTableCode,
                     p_source_ref_code: cleanRefCode,
-                    p_player_name: cleanPlayerName,
+                    // A name in a link proves nothing, so no standing is taken over by it (2027-01-02).
+                    p_player_name: null,
                 }
             );
             const isMissingExtRpc =

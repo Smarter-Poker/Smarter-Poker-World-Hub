@@ -210,7 +210,7 @@ export default function LeaguesDirectoryClient({
           table_code: String(row.table_code).trim().toUpperCase(),
           category,
           circuitCode,
-          qualifyingSpots: Number(row.qualifying_spots) > 0 ? Number(row.qualifying_spots) : 9,
+          qualifyingSpots: Number(row.qualifying_spots) > 0 ? Number(row.qualifying_spots) : null,
           city: row.league_city || '',
           state: row.league_state ? String(row.league_state).toUpperCase() : '',
         };
@@ -1101,7 +1101,7 @@ export default function LeaguesDirectoryClient({
                         }}
                       >
                         <span style={{ color: '#38bdf8', fontWeight: 800 }}>
-                          {`Playoff Cutline: Top ${lg.qualifyingSpots}`}
+                          {lg.qualifyingSpots ? `Playoff Cutline: Top ${lg.qualifyingSpots}` : ''}
                         </span>
                         <span style={{ color: '#cbd5e1', fontWeight: 700 }}>
                           {lg.championship_date

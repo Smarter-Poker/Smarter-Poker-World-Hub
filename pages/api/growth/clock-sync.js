@@ -982,7 +982,7 @@ function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
       byPlayer.set(playerKey, {
         player_key: playerKey,
         display_name: r.display_name || playerKey,
-        season_label: r.season_label || '2027 Season 1',
+        season_label: r.season_label || null,
         games_played: 0,
         wins_count: 0,
         podiums_count: 0,
@@ -990,12 +990,10 @@ function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
         season_points: 0,
         last_finish_place: r.last_finish_place ?? null,
         last_played_at: r.last_played_at ?? null,
-        isClaimed: false,
         _venueSet: new Set(),
       });
     }
     const bucket = byPlayer.get(playerKey);
-    if (r.claimed_at || r.isClaimed) bucket.isClaimed = true;
     bucket.games_played += Math.max(0, Math.round(Number(r.games_played) || 0));
     bucket.wins_count += Math.max(0, Math.round(Number(r.wins_count) || 0));
     bucket.podiums_count += Math.max(0, Math.round(Number(r.podiums_count) || 0));
@@ -1022,7 +1020,6 @@ function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
       season_points: b.season_points,
       last_finish_place: b.last_finish_place,
       last_played_at: b.last_played_at,
-      isClaimed: Boolean(b.isClaimed),
       venuesPlayedCount: Math.max(1, memberLeaguesPlayed.length),
       memberLeaguesPlayed,
     };
@@ -1030,6 +1027,9 @@ function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
 
   return computeLeaguePlayoffCutline(aggregated, qualifyingSpots);
 }
+
+// Standings are saved per season, so a season its host did not name is filed under the year it is played in.
+const unnamedSeason = () => `${new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric' }).format(new Date())} Season 1`;
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -1168,7 +1168,7 @@ export default async function handler(req, res) {
           const { data: stRows, error: stErr } = await adm
             .from('growth_league_standings')
             .select(
-              'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at, claimed_at'
+              'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
             )
             // in-list: bounded max 40 member league codes in a regional circuit
             .in('league_code', memberCodes.slice(0, 40))
@@ -1188,7 +1188,7 @@ export default async function handler(req, res) {
           cutlinePoints: standings.cutlinePoints ?? 0,
           championshipDate,
           eventTitle,
-          seasonLabel: standings[0]?.season_label || '2027 Season 1',
+          seasonLabel: standings[0]?.season_label || null,
           standings,
         });
       }
@@ -1230,7 +1230,7 @@ export default async function handler(req, res) {
           ? adm
               .from('growth_league_standings')
               .select(
-                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at, claimed_at'
+                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
               )
               .eq('league_code', code)
               .order('season_points', { ascending: false })
@@ -1334,7 +1334,7 @@ export default async function handler(req, res) {
             const { data: cirStRows, error: cirStErr } = await adm
               .from('growth_league_standings')
               .select(
-                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at, claimed_at'
+                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
               )
               // in-list: bounded max 40 member league codes in a regional circuit
               .in('league_code', memberCodes.slice(0, 40))
@@ -1352,7 +1352,7 @@ export default async function handler(req, res) {
           responseBody.eventTitle = eventTitle;
           responseBody.vertical = vertical;
           responseBody.cobrandVendorName = cobrandVendorName;
-          responseBody.seasonLabel = circuitStandings[0]?.season_label || '2027 Season 1';
+          responseBody.seasonLabel = circuitStandings[0]?.season_label || null;
         } else {
           const isSyntheticHostOrClock = Boolean(
             (clock && isSyntheticGrowthRecord(clock)) ||
@@ -1369,7 +1369,7 @@ export default async function handler(req, res) {
           responseBody.eventTitle = eventTitle;
           responseBody.vertical = vertical;
           responseBody.cobrandVendorName = cobrandVendorName;
-          responseBody.seasonLabel = standings[0]?.season_label || '2027 Season 1';
+          responseBody.seasonLabel = standings[0]?.season_label || null;
         }
       }
 
@@ -2350,7 +2350,7 @@ export default async function handler(req, res) {
         });
       }
 
-      const seasonLabel = cleanStr(body.seasonLabel, 60) || '2027 Season 1';
+      const seasonLabel = cleanStr(body.seasonLabel, 60) || unnamedSeason();
       const circuitCode =
         meta.circuit_code || normalizeCircuitCode(body.circuitCode) || null;
       const nowIso = new Date().toISOString();
@@ -2374,7 +2374,7 @@ export default async function handler(req, res) {
         .from('growth_league_standings')
         .upsert(upsertPayloads, { onConflict: 'league_code,season_label,player_key' })
         .select(
-          'id, league_code, season_label, player_key, display_name, season_points, games_played, wins_count, podiums_count, bounties_won, claimed_at'
+          'id, league_code, season_label, player_key, display_name, season_points, games_played, wins_count, podiums_count, bounties_won'
         );
 
       if (upErr || !Array.isArray(savedRows)) {
@@ -3259,7 +3259,7 @@ export default async function handler(req, res) {
     let isDuplicateFinalize = false;
 
     if (wantFinalizeLeagueNight) {
-      finalizeSeasonLabel = cleanStr(body.seasonLabel ?? body.season_label, 60) || '2027 Season 1';
+      finalizeSeasonLabel = cleanStr(body.seasonLabel ?? body.season_label, 60) || unnamedSeason();
       const trackedBountiesByLowerName = new Map();
       for (const [bName, bCnt] of Object.entries(syncedMeta.player_bounties || {})) {
         const normKey = String(bName || '').trim().toLowerCase();
