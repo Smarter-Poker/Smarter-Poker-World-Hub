@@ -711,6 +711,7 @@ test('a league page cannot lend one bar the street, the town or the week of anot
   const names = (organizer, body) => LEAGUE_FEEDS[organizer].nights(body, '', now).map((night) => night.venue);
   assert.deepEqual(names('Shenanigans Events', '<p>Mondays</p><p>Oak Tap @ 7pm</p><p>Address TBA</p><p>Elm Bar @ 7pm</p><p>110 Peabody Rd, Vacaville, CA</p><p>Fridays</p><p>12/19/26 - Ash Bar @ 1pm</p><p>5 Main St, Vallejo, CA</p><p>Specialty Games</p><p>Fir Bar @ 1pm</p><p>6 Main St, Vallejo, CA</p>'), ['Elm Bar']);
   assert.deepEqual(names('MAD Poker', '<p>Monday</p><p>Oak Tap, game starts at 6:30. 1 Main St, Salem, OR</p><p>Jo Dealer</p><p>ON HOLD</p><p>Elm Bar, game starts at 6:30. 2 Main St, Salem, OR</p>'), ['Elm Bar']);
+  assert.equal(LEAGUE_FEEDS['MAD Poker'].nights('<p>Tuesday</p><p>Park City Pub, game starts at 7:00. 8025 NE Sandy Blvd Portland, OR</p>', '', now)[0].city, 'Portland', 'a missing comma');
   const lodge = LEAGUE_FEEDS['Missouri Legends Poker League'].nights('<h5>Thursdays</h5><p>Eagles Lodge<br>1 Main St<br>La Plata, MO</p>', '', now);
   for (const [city, here] of [['LaPlata', true], ['Mexico', false]]) assert.equal(onSchedule(lodge, { name: 'Missouri Legends Poker League At Eagles Lodge, Thursday 6:30 PM', city, state: 'MO' }), here, city);
   const rows = [{ gameAt: null }, { gameAt: 5 }, { gameAt: '2027-01-02 14:00:00', venueCity: 'Largo (N' }, { gameAt: '2027-01-02 14:00:00', venueCity: 'Largo' }].map((row) => ({ eventType: 1, venueName: 'Corner Tap', venueAddress: '12 Main St', venueState: 'FL', venueCity: 'Largo', ...row }));

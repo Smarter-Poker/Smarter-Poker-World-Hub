@@ -530,7 +530,8 @@ export const LEAGUE_FEEDS = Object.freeze({
     urls: () => ['http://www.madpoker.info/locations.html'],
     nights: (body, _, now) => underDays(body, (line) => / starts at \d/.test(line)).flatMap(([day, line, ...after]) => {
       const [, bar, place] = /^(.+?) ?,? g ?ame starts at [\d: ]+\. ?(.+), OR$/.exec(line) || [];
-      return bar && !/on hold/i.test(line + after.join(' ')) ? [{ exact: true, day, date: nextOn(now, day), venue: tidyBar(bar), words: bar + ' ' + place, city: place.split(', ').pop(), state: 'OR' }] : [];
+      return bar && !/on hold/i.test(line + after.join(' ')) ? [{ exact: true, day, date: nextOn(now, day), venue: tidyBar(bar), words: bar + ' ' + place, // "8025 NE Sandy Blvd Portland" is printed without its comma.
+        city: place.split(', ').pop().replace(/^\d.* (?:St|Ave|Blvd|Rd|Hwy|Dr|Ln|Way|Pkwy)\.? /, ''), state: 'OR' }] : [];
     }) },
   'Missouri Legends Poker League': { page: 'http://missourilegendspokerleague.com/venues.html', format: 'html', keepOnly: true,
     urls: () => ['http://missourilegendspokerleague.com/venues.html'],
