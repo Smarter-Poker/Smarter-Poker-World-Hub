@@ -69,7 +69,7 @@ CREATE TABLE public.pnm_game_visits (
  listing_id uuid NOT NULL REFERENCES public.pnm_game_imports(id) ON DELETE CASCADE,
  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
  went_on date NOT NULL,
- tables smallint CHECK (tables BETWEEN 1 AND 30),
+ table_count smallint CHECK (table_count BETWEEN 1 AND 30),
  prize text CHECK (prize IN ('points','gift','food','seat','cash','none')),
  again boolean,
  photo_url text CHECK (photo_url ~ '^https://' AND length(photo_url) <= 500),

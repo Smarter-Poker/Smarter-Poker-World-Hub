@@ -4,7 +4,8 @@ import { stateCode } from './adFacts.mjs';
 import { collectHomeGames } from './collector.mjs';
 import { checkedSource, DISALLOWED } from './collectorSource.mjs';
 import { listingTextProblem } from './listingText.mjs';
-import { nextNight, nightLabel, organizerLogo, whosePhone, zoneOf } from './foundGames.mjs';
+import { cleanIcsText } from '../poker-near-me/calendarExport.mjs';
+import { nextNight, offLabel, closedDates, nightLabel, organizerLogo, whosePhone, zoneOf } from './foundGames.mjs';
 import { cityTitleToSlug } from './locationUtils.js';
 import { knownTowns, leagueSlug, milesToPoint, milesToTown, statesWithin } from './geoDirectoryServer.mjs';
 import { tournamentStartDate } from '../poker-near-me/eventSchema.mjs';
@@ -268,7 +269,7 @@ export async function publicImports(db, filters, now = new Date()) {
   const read = (first, last, place = { city, state }) => {
     let q = db
       .from('pnm_game_imports')
-      .select(`${fields},pnm_game_sources!inner(enabled,state,timezone),pnm_game_votes(vote,voted_at),pnm_game_contacts${reachable ? '!inner' : ''}(organizer,kind,phone,email,contact_url,address,lat,lng,logo_hidden,other_phone)`, { count: 'exact' })
+      .select(`${fields},pnm_game_sources!inner(enabled,state,timezone),pnm_game_votes(vote,voted_at),pnm_game_closures(off_on),pnm_game_contacts${reachable ? '!inner' : ''}(organizer,kind,phone,email,contact_url,address,lat,lng,logo_hidden,other_phone)`, { count: 'exact' })
       .eq('status', 'published')
       .eq('pnm_game_sources.enabled', true)
       .gt('expires_at', now.toISOString());
@@ -295,7 +296,7 @@ export async function publicImports(db, filters, now = new Date()) {
     }
     return rows;
   };
-  const dated = (row) => ({ ...row, night: nextNight({ ...row, timezone: zoneOf(row) }, now) });
+  const dated = (row) => ({ ...row, night: nextNight({ ...row, timezone: zoneOf(row), closed: closedDates(row) }, now) });
   let rows = [];
   let total = null;
   if (from || bars || league) {
@@ -343,6 +344,7 @@ export async function publicImports(db, filters, now = new Date()) {
         const votes = { running: said(row, 'running'), closed: said(row, 'closed') };
         return { ...Object.fromEntries(fields.split(',').map((k) => [k, row[k]])),
           ...(from && { miles: row.miles }),
+          ...(row.night?.off && { off: offLabel(row.night) }),
           ...(row.nights && { title: row.title, when: nightLabel(row.night, row.name, row.frequency),
             nights: row.nights.map((night) => ({ id: night.id, when: nightLabel(night.night, night.name, night.frequency), name: night.name.slice(night.name.lastIndexOf(', ') + 2) })),
             ...(row.night?.sure && row.night.starts !== null && { starts: tournamentStartDate({ date: row.night.date,
@@ -395,7 +397,42 @@ export function pokerNightEvents(bars, page) {
   });
 }
 
-export const TAPS = Object.freeze(['call', 'email', 'page', 'directions']);
+const SITE = 'https://smarter.poker';
+/**
+ * The next nights of one listing as a calendar file, twelve at most: a league may stop, and a
+ * calendar nobody updates should not say otherwise for years. Null when the next date is not known.
+ */
+export async function nightCalendar(db, id, now = new Date()) {
+  const { data: row, error } = await db.from('pnm_game_imports').select('id,name,state,frequency,pnm_game_sources!inner(enabled,state,timezone),pnm_game_closures(off_on),pnm_game_contacts(kind,phone,address)')
+    .eq('id', id).eq('status', 'published').eq('pnm_game_sources.enabled', true).gt('expires_at', now.toISOString()).maybeSingle();
+  if (error) throw error;
+  const zone = row && zoneOf(row);
+  const closed = row ? closedDates(row) : [];
+  const night = row && nextNight({ ...row, timezone: zone, closed }, now);
+  if (!night?.sure || night.starts === null) return null;
+  const contact = [row.pnm_game_contacts].flat()[0];
+  const at = (date, minutes) => new Date(Date.parse(date + 'T00:00:00Z') + minutes * 60000).toISOString().slice(0, 16).replace(/[-:]/g, '') + '00';
+  const weeks = /, ((?:\d(?:st|nd|rd|th)|Last)(?: And (?:\d(?:st|nd|rd|th)|Last))*) \w+day\b/.exec(row.name);
+  const code = new Date(night.date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).slice(0, 2).toUpperCase();
+  const rule = weeks ? 'FREQ=MONTHLY;BYDAY=' + weeks[1].split(' And ').map((week) => (week === 'Last' ? '-1' : week[0]) + code).join(',') : row.frequency === 'weekly' ? 'FREQ=WEEKLY' : '';
+  // A line over 75 bytes is folded, which is what the calendar standard asks.
+  const fold = (line) => line.match(/[\s\S]{1,60}/gu).join('\r\n ');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smarter.Poker//Poker Near Me//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:public-game-${row.id}@smarter.poker`,
+    'DTSTAMP:' + now.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', `DTSTART;TZID=${zone}:${at(night.date, night.starts)}`, `DTEND;TZID=${zone}:${at(night.date, night.starts + 180)}`,
+    ...(rule ? [`RRULE:${rule};COUNT=12`, ...closed.filter((date) => date > night.date).map((date) => `EXDATE;TZID=${zone}:${at(date, night.starts)}`)] : []),
+    'SUMMARY:' + cleanIcsText(titleOf(row.name)), ...(contact?.address && contact.kind !== 'home_group' ? ['LOCATION:' + cleanIcsText(contact.address)] : []),
+    'DESCRIPTION:' + cleanIcsText(`Call Before You Go${contact?.phone && contact.kind !== 'home_group' ? ': ' + contact.phone : '.'}\n${SITE}/hub/home-games/imported/${row.id}`),
+    `URL:${SITE}/hub/home-games/imported/${row.id}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Poker Tonight', 'TRIGGER:-PT3H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+  return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+/** Counts a town somebody searched that had no game at all, so we know where to look next. Who asked is not written. */
+export async function countGap(db, { city, state, day, offset }, total) {
+  if (total !== 0 || offset || day || !city || !state) return;
+  await db.rpc('pnm_game_gap', { p_state: state.toUpperCase(), p_city: city.toLowerCase() });
+}
+
+export const TAPS = Object.freeze(['call', 'email', 'page', 'directions', 'view', 'share', 'calendar', 'arena']);
 /** Counts one tap on a listing. Nothing about who tapped is written. */
 export async function countTap(db, { id, kind }) {
   if (!isId(id) || !TAPS.includes(kind)) return false;

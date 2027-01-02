@@ -365,6 +365,10 @@ export async function findPublicGameTrouble(admin, now = Date.now()) {
   if (lost > listed / 4) return `${lost} public poker nights left the directory in 14 days and ${listed} are left`;
   if (ending > listed / 3) return `${ending} of ${listed} public poker nights end within 7 days unless they are confirmed`;
   if (!confirmed) return 'no public poker night was confirmed in 4 days: the daily schedule check is not working';
+  // One league of twenty that stops answering moves none of the totals above, and its games end a month later.
+  const { data: silent, error } = await admin.from('pnm_league_reads').select('organizer,failing_since').lt('failing_since', at(-3)).order('failing_since').limit(50);
+  if (error) throw new Error(`the league readings could not be read: ${error.message}`);
+  if (silent.length) return `the schedule page of ${silent.map((row) => `${row.organizer} (since ${row.failing_since.slice(0, 10)})`).join(', ')} has not been readable for 3 days`;
   return null;
 }
 

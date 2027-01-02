@@ -46,6 +46,9 @@ async function handler(req, res) {
       if (req.query.view === 'coverage') {
         return res.status(200).json({ success: true, coverage: await discoveryCoverage(db) });
       }
+      if (req.query.view === 'scorecard') {
+        return res.status(200).json({ success: true, scorecard: await read(db.rpc('pnm_game_scorecard')) });
+      }
       const [sources, listings, requests, metrics, expired, suggestions] = await Promise.all([
         read(
           db
@@ -106,6 +109,12 @@ async function handler(req, res) {
         ...(await searchStatus(db)),
         history: await searchHistory(db).catch(() => null),
       });
+    }
+    if (action === 'undoNight') {
+      const day = String(req.body.day || '');
+      if (!/^\d{4}-\d\d-\d\d$/.test(day)) return fail(400, 'Choose A Night');
+      const done = await read(db.rpc('pnm_game_nightly_undo', { p_day: day }));
+      return res.status(200).json({ success: true, undone: done, scorecard: await read(db.rpc('pnm_game_scorecard')) });
     }
     if (action === 'searchMetro') {
       const search = await searchMetro(db, actor, req.body);

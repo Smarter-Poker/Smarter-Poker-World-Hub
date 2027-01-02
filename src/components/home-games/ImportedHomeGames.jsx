@@ -119,6 +119,31 @@ export function ReachGame({ id, contact }) {
   </>;
 }
 
+/** Send a game to a friend, or put its next nights in the phone's own calendar. */
+function KeepGame({ row }) {
+  const [note, setNote] = useState('');
+  const title = row.title || row.name;
+  async function share() {
+    tap(row.id, 'share');
+    const url = window.location.origin + listingPath(row.id);
+    const text = [title, row.when, row.city + ', ' + row.state].filter(Boolean).join(' · ');
+    try {
+      if (navigator.share) return await navigator.share({ title, text, url });
+      await navigator.clipboard.writeText(text + ' ' + url);
+      setNote('Link Copied.');
+    } catch (error) {
+      if (error?.name !== 'AbortError') setNote('This Browser Could Not Share. Copy The Address Of This Page.');
+    }
+  }
+  return <>
+    <p className="flex flex-wrap items-center gap-x-4">
+      <button type="button" className={ACT} onClick={share}>Share This Game</button>
+      {row.starts && <a className={ACT} href={ENDPOINT + '?calendar=' + encodeURIComponent(row.id)} onClick={() => tap(row.id, 'calendar')}>Add To Calendar</a>}
+    </p>
+    {note && <p role="status">{note}</p>}
+  </>;
+}
+
 const HELP = [
   ['What Does It Cost?', 'Most Bar And League Nights Are Free To Enter. The Bar Hopes You Buy Food Or A Drink. A Listing Says So When It Is Not Free.'],
   ['What Should I Bring?', 'Your ID And Nothing Else. The League Brings Cards And Chips.'],
@@ -207,11 +232,13 @@ function ListingCard({ row, detail = false, saved = false, onSaved = () => {} })
         <h2 className="text-lg font-bold text-white">{row.title || row.name}</h2>
       </div>
     </div>
-    {row.when && <p className="text-base font-bold text-white">{row.when}</p>}
+    {row.off && <p className="text-base font-bold text-white">{row.off}. The League Called It Off.</p>}
+    {row.when && <p className="text-base font-bold text-white">{row.off ? 'Next: ' : ''}{row.when}</p>}
     {others.length > 0 && <p>Also {others.map(night => night.name).join(' · ')}</p>}
     <p>{[row.game_type, row.stakes, row.frequency?.replace(/^./, letter => letter.toUpperCase())].filter(Boolean).join(' · ')}</p>
     {starts && <p>Advertised Start · {starts}</p>}
     <ReachGame id={row.id} contact={row.contact} />
+    <KeepGame row={row} />
     {ASK_FIRST[row.contact?.kind] && <p>{ASK_FIRST[row.contact.kind]}</p>}
     {row.votes?.closed > 0 && <p><strong className="text-white">{row.votes.closed === 1 ? 'A Player Says' : row.votes.closed + ' Players Say'} This Game Has Stopped.</strong> Call Before You Go.</p>}
     {row.votes?.running > 0 && !row.votes.closed && <p>{row.votes.running === 1 ? 'A Player' : row.votes.running + ' Players'} Confirmed This Game In The Last 30 Days</p>}
@@ -353,6 +380,8 @@ function ListingRequest({ id, userId, onUnavailable, row }) {
 export function ImportedListing({ id, userId }) {
   const { reply, refresh } = useListings(validId(id) ? new URLSearchParams({ id, bars: '1' }).toString() : '');
   const saved = useSaved(Boolean(userId));
+  const shown = reply?.rows?.[0]?.id;
+  useEffect(() => { if (shown) tap(shown, 'view'); }, [shown]);
   if (!validId(id) || (reply?.rows && (reply.rows.length !== 1 || reply.rows[0].id !== id))) {
     return <p role="status">This Listing Is No Longer Available.</p>;
   }

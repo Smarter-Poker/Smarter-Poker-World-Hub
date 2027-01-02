@@ -1,4 +1,4 @@
-import GameDiscoveryMetrics from './GameDiscoveryMetrics';
+import GameDiscoveryMetrics, { GameScorecard } from './GameDiscoveryMetrics';
 import GameDiscoveryCoverage from './GameDiscoveryCoverage';
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
@@ -36,6 +36,7 @@ async function request(payload, query) {
 
 export default function GameDiscovery() {
   const [coverage, setCoverage] = useState(null);
+  const [scorecard, setScorecard] = useState(null);
   const [problem, setProblem] = useState(null);
   const [target, setTarget] = useState(null);
   const lock = useRef(false);
@@ -67,6 +68,16 @@ export default function GameDiscovery() {
       }
       if (body?.action === 'coverage') {
         setCoverage((await request(null, 'view=coverage')).coverage);
+        return;
+      }
+      if (body?.action === 'scorecard') {
+        setScorecard((await request(null, 'view=scorecard')).scorecard);
+        return;
+      }
+      if (body?.action === 'undoNight') {
+        const { undone, scorecard: fresh } = await request(body, '');
+        setScorecard(fresh);
+        setNote(`${undone.put_back} Put Back · ${undone.hidden} New Games Moved To Review · ${undone.kept} Left Alone Because Someone Changed Them Since`);
         return;
       }
       if (body?.action === 'searchMetro') {
@@ -164,6 +175,12 @@ export default function GameDiscovery() {
         {coverage ? 'Refresh Coverage Board' : 'Show Coverage Board'}
       </button>
       {coverage && <GameDiscoveryCoverage rows={coverage} />}
+      <button type="button" disabled={busy} onClick={() => run({ action: 'scorecard' })}>
+        {scorecard ? 'Refresh Scorecard' : 'Show Scorecard And Nightly Changes'}
+      </button>
+      {scorecard && <GameScorecard card={scorecard} busy={busy} onUndo={(day) => {
+        if (window.confirm('Put Back Every Listing The Nightly Job Changed On ' + day + '? Games It Added Go To Review.')) run({ action: 'undoNight', day });
+      }} />}
       <form
         onSubmit={(event) => {
           event.preventDefault();

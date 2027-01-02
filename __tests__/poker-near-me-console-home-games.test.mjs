@@ -1572,21 +1572,25 @@ test('unclaimed page rejects wrong IDs and stale answers, hides revoked rows, an
   } finally { await view.close(); }
 });
 
+const words = node => (typeof node === 'string' ? node : node.children.map(words).join(''));
 test('claim and report are authenticated, separate, single-submit and confirmed only after a successful response', async () => {
   const { env, ui } = importedFixture(() => externalAnswer());
   const view = await mountImported(ui.ImportedListing, { id: importedRow.id, userId: env.user }, env);
+  // A view is counted on its own, and is not part of what this proves.
+  const asked = () => env.requests.filter(request => request.body?.action !== 'tap');
+  const press = name => view.do(() => view.root.findAllByType('button').find(button => words(button) === name).props.onClick());
   const write = () => view.root.findByType('form').props.onSubmit({ preventDefault() {} });
   const type = value => view.do(() => view.root.findByType('textarea').props.onChange({ target: { value } }));
   try {
-    await view.do(() => view.root.findAllByType('button')[0].props.onClick());
+    await press('Claim This Game');
     await type('Short');
     await view.do(write);
-    assert.equal(env.requests.length, 1);
+    assert.equal(asked().length, 1);
     const reason = 'I Published The First Ad';
     await type(reason);
     env.user = 'ben';
     await view.do(write);
-    assert.equal(env.requests.length, 1);
+    assert.equal(asked().length, 1);
     assert.match(view.text(), /Session Changed/);
     env.user = 'ana';
     const group = 'b45677f1-f27e-49f5-a489-83d9e009a1cd';
@@ -1601,10 +1605,10 @@ test('claim and report are authenticated, separate, single-submit and confirmed 
     assert.equal(view.root.findByType('textarea').props.value, reason);
     env.server = () => ({ status: 200, body: { success: true } });
     await view.do(() => Promise.all([write(), write()]));
-    assert.equal(env.requests.length, 4);
+    assert.equal(asked().length, 4);
     assert.deepEqual(env.requests.at(-1).body, { id: importedRow.id, action: 'claim', reason, group_id: group });
     assert.match(view.text(), /Ownership Is Pending/);
-    await view.do(() => view.root.findByType('button').props.onClick());
+    await press('Report Listing');
     assert.equal(view.root.findByType('textarea').props.value, '');
     await type('The Ad Has Expired');
     await view.do(write);
@@ -1617,7 +1621,7 @@ test('reporting an already withdrawn advertisement rechecks visibility and remov
   const { env, ui } = importedFixture(() => externalAnswer());
   const view = await mountImported(ui.ImportedListing, { id: importedRow.id, userId: env.user }, env);
   try {
-    await view.do(() => view.root.findAllByType('button')[1].props.onClick());
+    await view.do(() => view.root.findAllByType('button').find(button => words(button) === 'Report Listing').props.onClick());
     await view.do(() => view.root.findByType('textarea').props.onChange({ target: { value: 'The Game Was Removed' } }));
     env.server = request => request.method === 'POST' ? { status: 404, body: { success: false } } : externalAnswer([]);
     await view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
