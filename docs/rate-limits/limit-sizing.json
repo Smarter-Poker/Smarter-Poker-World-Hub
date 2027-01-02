@@ -2125,9 +2125,6 @@
     "pages/api/webhooks/meta-leads.js": {
       "LIMITS.write": "Sized for the provider's webhook deliveries saving or sending; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
-    "pages/api/webhooks/growth-sms-inbound.js": {
-      "LIMITS.write": "Sized for Twilio inbound SMS webhook deliveries (JOIN, IN, OUT, STOP) verified by X-Twilio-Signature HMAC-SHA1 within LIMITS.write 30 a minute per Twilio edge sender."
-    },
     "pages/api/webhooks/social-comment-dm.js": {
       "LIMITS.write": "Sized for Meta Graph API webhook deliveries when viewers comment a trigger keyword on Smarter.Poker Reels or Posts, verified by HMAC-SHA256 signature within LIMITS.write 30 a minute per edge source."
     },

@@ -93,6 +93,10 @@ const REVIEWED = {
   'pages/api/user/get-header-stats.js': "SELF: the caller's own header, no-store",
   'pages/api/user/profile.js': "SELF: the caller's own row, private cache",
   'pages/api/vip/check-status.js': "SELF: the caller's own balance",
+  'pages/api/webhooks/growth-sms-inbound.js':
+    'not profiles: X-Twilio-Signature-verified inbound SMS matches growth_captured_leads by sender phone_e164 only to cross-suppress their own email on STOP opt-out; never returned in TwiML',
+  'pages/api/webhooks/twilio-inbound.js':
+    'not profiles: X-Twilio-Signature-verified inbound SMS matches growth_captured_leads by sender phone_e164 only to cross-suppress their own email on STOP opt-out; never returned in TwiML',
 };
 
 function walk(dir, out = []) {

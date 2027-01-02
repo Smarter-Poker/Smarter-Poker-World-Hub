@@ -4325,7 +4325,8 @@ export default function AdminGrowthLeadsConsole() {
     }
 
     const nonEmptyKinds = ['room', 'league', 'host'].filter((k) => byKind[k].length > 0);
-    if (nonEmptyKinds.length === 0) {
+    const eligibleIds = nonEmptyKinds.flatMap((k) => byKind[k]);
+    if (eligibleIds.length === 0) {
       setFeedback({
         type: 'error',
         text: `Approved 0 Letter(s). Refused (${aggregatedRefused.length}): ${aggregatedRefused.join(', ') || 'No Eligible Letter Kind'}.`,
@@ -4341,43 +4342,48 @@ export default function AdminGrowthLeadsConsole() {
         : '/admin/growth-leads';
     const aggregatedDone = [];
     try {
+      const lettersByKind = {};
       for (const kind of nonEmptyKinds) {
-        const { response: res, redirected } = await requestGrowthAdminApi(
-          '/api/admin/growth-leads',
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'decide_letters',
-              decision: 'approve',
-              ids: byKind[kind],
-              ...CLIENT_OUTREACH_LETTERS[kind],
-              words: draftBatchReviewNote.trim(),
-            }),
-          }
-        );
-        if (redirected || !res) return;
-        const json = await res.json().catch(() => ({}));
-        if (res.status === 403 && json?.requiresMfa) {
-          setMfaRequired(true);
-          setFeedback({
-            type: 'error',
-            text: json.error || 'Second-Factor Verification Required For Batch Draft Action.',
-            actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
-            actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
-          });
-          return;
-        }
-        if (!res.ok) {
-          setFeedback({
-            type: 'error',
-            text: json?.error || `Batch Action Failed (HTTP ${res.status}).`,
-          });
-          return;
-        }
-        if (Array.isArray(json.done)) aggregatedDone.push(...json.done);
-        if (Array.isArray(json.refused)) aggregatedRefused.push(...json.refused);
+        lettersByKind[kind] = CLIENT_OUTREACH_LETTERS[kind];
       }
+      const { response: res, redirected } = await requestGrowthAdminApi(
+        '/api/admin/growth-leads',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'decide_letters',
+            decision: 'approve',
+            ids: eligibleIds,
+            ...(nonEmptyKinds.length === 1
+              ? CLIENT_OUTREACH_LETTERS[nonEmptyKinds[0]]
+              : {}),
+            lettersByKind,
+            words: draftBatchReviewNote.trim(),
+          }),
+        }
+      );
+      if (redirected || !res) return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setMfaRequired(true);
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required For Batch Draft Action.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Batch Action Failed (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      if (Array.isArray(json.done)) aggregatedDone.push(...json.done);
+      if (Array.isArray(json.refused)) aggregatedRefused.push(...json.refused);
 
       setMfaRequired(false);
       setDraftBatchPreviewItems(null);

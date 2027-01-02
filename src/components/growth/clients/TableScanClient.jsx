@@ -2979,26 +2979,49 @@ export default function TableScanCheckInPage({
                   </p>
                 </div>
 
-                <a
-                  href={buildWaitlistWarmupArenaHref(code, onlineWarmupClubUrl)}
-                  data-testid="waitlist-warmup-arena-link"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minHeight: '46px',
-                    padding: '0 16px',
-                    borderRadius: '11px',
-                    background: '#38bdf8',
-                    color: '#060d1a',
-                    fontWeight: 900,
-                    fontSize: '13.5px',
-                    textDecoration: 'none',
-                    textAlign: 'center',
-                  }}
-                >
-                  Play Free Warmup Hands In Poker Arena
-                </a>
+                {onlineWarmupClubUrl ? (
+                  <a
+                    href={buildWaitlistWarmupArenaHref(code, onlineWarmupClubUrl)}
+                    data-testid="waitlist-warmup-arena-link"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      padding: '0 16px',
+                      borderRadius: '11px',
+                      background: '#38bdf8',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      textDecoration: 'none',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Play Free Warmup Hands In Poker Arena
+                  </a>
+                ) : (
+                  <a
+                    href={`/hub/club-arena/?warmup=1&return_clock=${encodeURIComponent(code)}&utm_source=waitlist_warmup`}
+                    data-testid="waitlist-warmup-arena-link"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      padding: '0 16px',
+                      borderRadius: '11px',
+                      background: '#38bdf8',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      textDecoration: 'none',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Play Free Warmup Hands In Poker Arena
+                  </a>
+                )}
               </div>
 
               <div

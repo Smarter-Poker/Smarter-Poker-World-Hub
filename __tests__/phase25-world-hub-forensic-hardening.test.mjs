@@ -668,25 +668,26 @@ if (typeof vm.SourceTextModule !== 'function') {
     assert.equal(byId.get(idCharity).letterKind, null);
     assert.equal(byId.get(idCharity).approvable, false);
 
-    // Approve each partitioned kind via decideLetters and verify exact wording & fingerprint match!
-    for (const [id, kind] of [
-      [idRoom, 'room'],
-      [idLeague, 'league'],
-      [idHost, 'host'],
-    ]) {
-      const res = await lettersMod.decideLetters(
-        db,
-        {
-          decision: 'approve',
-          ids: [id],
-          ...lettersMod.LETTERS[kind],
-          words: 'Batch verified',
+    // Approve mixed-kind batch in ONE single decideLetters call via lettersByKind (zero per-item HTTP loops) and verify exact wording & fingerprint match!
+    const batchRes = await lettersMod.decideLetters(
+      db,
+      {
+        decision: 'approve',
+        ids: [idRoom, idLeague, idHost, idCharity],
+        lettersByKind: {
+          room: lettersMod.LETTERS.room,
+          league: lettersMod.LETTERS.league,
+          host: lettersMod.LETTERS.host,
         },
-        ownerActor,
-        new Date('2027-01-02T17:00:00Z')
-      );
-      assert.equal(res.ok, true);
-      assert.equal(res.done.length, 1);
+        words: 'Batch verified',
+      },
+      ownerActor,
+      new Date('2027-01-02T17:00:00Z')
+    );
+    assert.equal(batchRes.ok, true);
+    assert.equal(batchRes.done.length, 3);
+    assert.deepEqual(batchRes.refused, ['Helping Hands Gala']);
+    for (const id of [idRoom, idLeague, idHost]) {
       const savedRow = db.tables.growth_auto_outreach_queue.find((r) => r.id === id);
       assert.equal(byId.get(id).subject, savedRow.metadata.letter.subject);
       assert.equal(byId.get(id).text, savedRow.metadata.letter.text);

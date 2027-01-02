@@ -247,13 +247,17 @@ export default function PayoutCalculatorPage({
       bar_leagues: 'bar_league_host',
     };
     const resolvedRoleType = roleByVertical[organizerVertical] || 'host';
-    const payoutSchedule = payoutData.rows.slice(0, 24).map((r) => ({
-      place: r.place,
-      pct: Math.round(Number(r.sharePct) || 0),
-      sharePct: Number(r.sharePct) || 0,
-      amount: r.payoutDollars,
-      payoutDollars: r.payoutDollars,
-    }));
+    const payoutSchedule = payoutData.rows.slice(0, 24).map((r) => {
+      const sharePctVal =
+        typeof r.sharePct === 'number' && Number.isFinite(r.sharePct) ? r.sharePct : 0;
+      return {
+        place: r.place,
+        pct: Math.round(sharePctVal),
+        sharePct: sharePctVal,
+        amount: r.payoutDollars,
+        payoutDollars: r.payoutDollars,
+      };
+    });
     const summaryLines = [
       `Net Prize Pool: ${formatPayoutDollars(payoutData.netPrizePool)} (${payoutData.safeEntries} Entries + ${payoutData.safeRebuys} Rebuys @ $${payoutData.safeBuyIn}) | ${payoutData.placesPaid} Places Paid`,
       ...payoutData.rows.slice(0, 10).map(
