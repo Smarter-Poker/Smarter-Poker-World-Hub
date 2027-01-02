@@ -19,6 +19,7 @@ import {
   isSyntheticGrowthRecord,
   normalizeTableCode,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+import { formatStatedDollars, isHeadlineListingCode, onlyShownCharityListings } from '../../../src/lib/growth/publicCharityListings.mjs';
 
 const SLUG_RE = /^[a-z0-9-]{3,80}$/;
 const TABLE_CODE_VCARD_RE = /^[A-Z0-9-]{4,24}$/i;
@@ -188,12 +189,12 @@ export function buildCharityEventIcs(event = {}) {
   const orgName = String(event.organization_name || 'Charity Poker Fundraiser').trim().slice(0, 140);
   const title = String(event.event_title || `${orgName} Charity Poker Night`).trim().slice(0, 160);
   const locationRaw = [event.city, event.state].filter(Boolean).join(', ');
-  const buyin = Number(event.suggested_buyin_dollars) > 0 ? Number(event.suggested_buyin_dollars) : 100;
-  const sponsor = Number(event.table_sponsor_dollars) > 0 ? Number(event.table_sponsor_dollars) : 250;
+  const buyin = formatStatedDollars(event.suggested_buyin_dollars);
+  const sponsor = formatStatedDollars(event.table_sponsor_dollars);
   const prizeNote =
     event.prize_mode === 'prize_in_kind'
       ? 'Prize Format: 100% Donated Non-Cash Prizes'
-      : `Suggested Donation Buy-In: $${buyin}`;
+      : buyin && `Suggested Donation Buy-In: ${buyin}`;
 
   const fallbackDateObj = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
   const fallbackIso = fallbackDateObj.toISOString().slice(0, 10);
@@ -212,7 +213,7 @@ export function buildCharityEventIcs(event = {}) {
   const descriptionLines = [
     `${title} - Benefiting ${orgName}`,
     prizeNote,
-    `Table Sponsorship Tier: $${sponsor}`,
+    sponsor && `Table Sponsorship Tier: ${sponsor}`,
     locationRaw ? `Location: ${locationRaw}` : '',
     `RSVP, Sponsor A Table & Live Schedule: ${eventUrl}`,
     `Powered By Smarter.Poker - Run Your Own Free Fundraiser: ${poweredByUrl}`,
@@ -261,6 +262,17 @@ export default async function handler(req, res) {
     const normalizedQueryCode = normalizeTableCode(rawCodeInput);
     const queryRecurrence = normalizeRecurrenceRule(scalarParam(req.query?.recurrence));
 
+    let headlineCode = false;
+    try {
+      const adm = rawCodeInput ? getServiceSupabase() : null;
+      headlineCode = Boolean(adm && (await isHeadlineListingCode(adm, rawCodeInput)));
+    } catch {
+      /* the reads below degrade the same way when the database is unavailable */
+    }
+    if (headlineCode) {
+      return res.status(404).json({ error: 'Charity Event Not Found.' });
+    }
+
     if (rawFormat === 'vcf') {
       const rawCode = rawCodeInput;
       let vcfCode = TABLE_CODE_VCARD_RE.test(rawCode) ? rawCode : '';
@@ -271,12 +283,12 @@ export default async function handler(req, res) {
           const adm = getServiceSupabase();
           if (adm) {
             if (rawSlug && SLUG_RE.test(rawSlug)) {
-              const { data, error } = await adm
-                .from('growth_charity_events')
-                .select('slug, table_code, event_title, organization_name')
-                .eq('slug', rawSlug)
-                .eq('is_public', true)
-                .maybeSingle();
+              const { data, error } = await onlyShownCharityListings(
+                adm
+                  .from('growth_charity_events')
+                  .select('slug, table_code, event_title, organization_name')
+                  .eq('slug', rawSlug)
+              ).maybeSingle();
               if (!error && data && !isSyntheticGrowthRecord(data)) {
                 if (!vcfCode && data.table_code) vcfCode = String(data.table_code).trim().toUpperCase();
                 if (!vcfTitle) vcfTitle = data.event_title || data.organization_name || '';
@@ -360,14 +372,14 @@ export default async function handler(req, res) {
           dbChecked = true;
           const [chRes, leadRes, clockRes] = await Promise.all([
             Promise.resolve(
-              adm
-                .from('growth_charity_events')
-                .select(
-                  'slug, table_code, organization_name, event_title, city, state, event_date, suggested_buyin_dollars, table_sponsor_dollars, duration_hours, prize_mode, is_public'
-                )
-                .eq('table_code', normalizedQueryCode)
-                .eq('is_public', true)
-                .limit(1)
+              onlyShownCharityListings(
+                adm
+                  .from('growth_charity_events')
+                  .select(
+                    'slug, table_code, organization_name, event_title, city, state, event_date, suggested_buyin_dollars, table_sponsor_dollars, duration_hours, prize_mode, is_public'
+                  )
+                  .eq('table_code', normalizedQueryCode)
+              ).limit(1)
             ).catch(() => ({ data: [], error: null })),
             Promise.resolve(
               adm
@@ -474,14 +486,14 @@ export default async function handler(req, res) {
       try {
         const adm = getServiceSupabase();
         if (adm) {
-          const { data, error } = await adm
-            .from('growth_charity_events')
-            .select(
-              'slug, table_code, organization_name, event_title, city, state, event_date, suggested_buyin_dollars, table_sponsor_dollars, duration_hours, prize_mode, is_public'
-            )
-            .eq('slug', rawSlug)
-            .eq('is_public', true)
-            .maybeSingle();
+          const { data, error } = await onlyShownCharityListings(
+            adm
+              .from('growth_charity_events')
+              .select(
+                'slug, table_code, organization_name, event_title, city, state, event_date, suggested_buyin_dollars, table_sponsor_dollars, duration_hours, prize_mode, is_public'
+              )
+              .eq('slug', rawSlug)
+          ).maybeSingle();
           if (!error && data && !isSyntheticGrowthRecord(data)) {
             dbEvent = data;
           } else if (!error && (!data || isSyntheticGrowthRecord(data)) && !hasPreviewParams) {
@@ -501,10 +513,14 @@ export default async function handler(req, res) {
       city: scalarParam(req.query?.city) || null,
       state: scalarParam(req.query?.state) || null,
       event_date: scalarParam(req.query?.date) || null,
-      suggested_buyin_dollars: Number(scalarParam(req.query?.buyin)) || 100,
-      table_sponsor_dollars: Number(scalarParam(req.query?.sponsor)) || 250,
+      suggested_buyin_dollars: Number(scalarParam(req.query?.buyin)) || null,
+      table_sponsor_dollars: Number(scalarParam(req.query?.sponsor)) || null,
       prize_mode: scalarParam(req.query?.prizeMode) === 'prize_in_kind' ? 'prize_in_kind' : 'cash_split',
     };
+    // A calendar entry needs a day, and a saved event without one has no day to give.
+    if (dbEvent && !parseIsoDate(dbEvent.event_date)) {
+      return res.status(404).json({ error: 'This Event Has No Date Yet.' });
+    }
     const eventRecord = queryRecurrence
       ? { ...baseEventRecord, recurrence_rule: queryRecurrence }
       : baseEventRecord;

@@ -356,7 +356,7 @@ export function normalizeLiveSnapshotPayload(rawSnapshot) {
         status,
         is_live: isLive,
         scheduled_start: t.scheduled_start || t.start_time || null,
-        buyin_amount: buyin,
+        buyin_amount: (t.buyin_amount ?? t.buy_in) == null ? null : buyin,
         buyin_fee: fee,
         guaranteed_prize: guarantee,
         current_level: Number(t.current_level ?? t.level ?? 0) || null,
@@ -444,13 +444,18 @@ export function buildClubMicrositeJsonLd(venue, snapshot, siteOrigin = 'https://
           name: venue.name,
           url: canonicalUrl,
         },
-        offers: {
-          '@type': 'Offer',
-          price: totalPrice,
-          priceCurrency: 'USD',
-          availability: 'https://schema.org/InStock',
-          url: `${siteOrigin}/hub/commander/venues/${venue.id}`,
-        },
+        // No buy-in on file is not a free tournament.
+        ...(t.buyin_amount != null
+          ? {
+              offers: {
+                '@type': 'Offer',
+                price: totalPrice,
+                priceCurrency: 'USD',
+                availability: 'https://schema.org/InStock',
+                url: `${siteOrigin}/hub/commander/venues/${venue.id}`,
+              },
+            }
+          : {}),
       };
     });
 

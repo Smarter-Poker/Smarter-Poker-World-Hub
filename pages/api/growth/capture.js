@@ -80,6 +80,7 @@ import {
 } from '../../../src/lib/growth/commanderDemoRequest.mjs';
 import { recordCommanderDemoRequest } from '../../../src/lib/growth/commanderDemoRequest.server.mjs';
 import { submitToIndexNow } from '../../../src/lib/seo/indexingService.mjs';
+import { SHOWN_LISTING_ORIGIN } from '../../../src/lib/growth/publicCharityListings.mjs';
 
 const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 
@@ -1273,6 +1274,7 @@ export default async function handler(req, res) {
                 'table_code, organization_name, event_title, city, state, expected_players, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, cobrand_vendor_name, prize_mode'
               )
               .eq('table_code', rawCloneCode)
+              .eq('listing_origin', SHOWN_LISTING_ORIGIN)
               .limit(1)
           )
           .catch(() => ({ data: [], error: null })),

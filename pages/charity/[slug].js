@@ -3,6 +3,7 @@ import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
+import { formatStatedDollars, onlyShownCharityListings, statedDollars } from '../../src/lib/growth/publicCharityListings.mjs';
 
 const { buildCharityEventJsonLd } = pokerLeadEngine;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/i;
@@ -70,20 +71,12 @@ export async function getServerSideProps({ req, res, params, query }) {
     try {
       const adm = createClient(supabaseUrl);
       const baseCols = 'slug, table_code, organization_name, event_title, city, state, event_date, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, online_warmup_enabled, prize_mode, sponsor_slots, blind_structure, rsvp_player_count, sponsor_pledge_count, is_public';
-      let { data: evRows, error: evErr } = await adm
-        .from('growth_charity_events')
-        .select(`${baseCols}, listing_origin, nonprofit_ein, claimed_at`)
-        .eq('slug', rawSlug)
-        .eq('is_public', true)
-        .limit(1);
-      if (evErr) {
-        ({ data: evRows, error: evErr } = await adm
+      const { data: evRows, error: evErr } = await onlyShownCharityListings(
+        adm
           .from('growth_charity_events')
-          .select(baseCols)
+          .select(`${baseCols}, listing_origin, nonprofit_ein, claimed_at`)
           .eq('slug', rawSlug)
-          .eq('is_public', true)
-          .limit(1));
-      }
+      ).limit(1);
 
       const ev = !evErr && Array.isArray(evRows) ? evRows[0] : null;
       if (!evErr && (!ev || isSyntheticGrowthRow(ev))) {
@@ -134,9 +127,13 @@ export async function getServerSideProps({ req, res, params, query }) {
         `- **Benefiting Organization**: ${orgName}`,
         ...(loc ? [`- **Location**: ${loc}`] : []),
         ...(foundEvent?.event_date ? [`- **Event Date**: ${foundEvent.event_date}`] : []),
-        `- **Fundraising Goal**: $${Number(foundEvent?.target_raise_dollars || 5000).toLocaleString()}`,
-        `- **Donor Seat Buy-In**: $${Number(foundEvent?.suggested_buyin_dollars || 100).toLocaleString()}`,
-        `- **Official Table Sponsorship**: $${Number(foundEvent?.table_sponsor_dollars || 250).toLocaleString()}`,
+        ...[
+          ['Fundraising Goal', foundEvent?.target_raise_dollars],
+          ['Donor Seat Buy-In', foundEvent?.suggested_buyin_dollars],
+          ['Official Table Sponsorship', foundEvent?.table_sponsor_dollars],
+        ]
+          .filter(([, amount]) => statedDollars(amount))
+          .map(([label, amount]) => `- **${label}**: ${formatStatedDollars(amount)}`),
         '',
       ].join('\n');
     }
@@ -169,24 +166,15 @@ export default function PublicCharityEventPage(props) {
     : 'Charity Poker Fundraiser | Smarter.Poker';
   const ogTitleParam = initialEvent?.event_title || 'Charity Poker Fundraiser';
   const ogOrgParam = initialEvent?.organization_name || '501(c)(3) Nonprofit';
-  const ogGoalParam = Number(initialEvent?.target_raise_dollars || 5000);
   const ogImageUrl = `https://smarter.poker/api/og/charity-event?slug=${encodeURIComponent(
     initialSlug
-  )}&title=${encodeURIComponent(ogTitleParam)}&org=${encodeURIComponent(
-    ogOrgParam
-  )}&goal=${encodeURIComponent(String(ogGoalParam))}`;
+  )}&title=${encodeURIComponent(ogTitleParam)}&org=${encodeURIComponent(ogOrgParam)}`;
   const metaDescription = initialEvent?.organization_name
     ? `Reserve Your Donor Player Seat Or Sponsor An Official Poker Table For ${
         initialEvent.event_title || 'This Charity Poker Night'
       } Benefiting ${initialEvent.organization_name} On Smarter.Poker.`
     : 'Reserve Your Donor Player Seat, Add Event Reminders To Your Calendar, Or Sponsor An Official Poker Table To Support This Charity Fundraiser On Smarter.Poker.';
-  const eventJsonLd = buildCharityEventJsonLd(
-    initialEvent || {
-      slug: initialSlug || 'charity-poker-night',
-      event_title: 'Charity Poker Fundraiser',
-      organization_name: 'Verified Nonprofit',
-    }
-  );
+  const eventJsonLd = buildCharityEventJsonLd(initialEvent);
 
   return (
     <>

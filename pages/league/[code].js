@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import FaqSection from '../../src/components/seo/FaqSection';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
+import { isHeadlineListingCode } from '../../src/lib/growth/publicCharityListings.mjs';
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const isSyntheticProbeToken = (val) => pokerLeadEngine.isSyntheticGrowthRecord({ tableCode: val });
@@ -63,6 +64,7 @@ export async function getServerSideProps({ req, res, params, query }) {
   if (supabaseUrl && hasServerKey && CODE_RE.test(rawCode)) {
     try {
       const adm = createClient(supabaseUrl);
+      if (await isHeadlineListingCode(adm, rawCode)) return { notFound: true };
       const baseCols = 'league_code, circuit_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at';
       const legacyBaseCols = 'league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at';
       const queryStandings = (cols, byCircuit = true) => {
@@ -93,7 +95,7 @@ export async function getServerSideProps({ req, res, params, query }) {
           if (Number.isFinite(rawSpots) && rawSpots > 0) initialQualifyingSpots = Math.round(rawSpots);
           initialCity = String(clockRow.league_city || meta.league_city || '').trim();
           initialState = String(clockRow.league_state || meta.league_state || '').trim().toUpperCase();
-          initialStartDate = String(clockRow.championship_date || meta.championship_date || clockRow.updated_at || '').slice(0, 10);
+          initialStartDate = String(clockRow.championship_date || meta.championship_date || '').slice(0, 10);
           initialOrganizerName = String(clockRow.cobrand_vendor_name || initialLeagueTitle).trim();
           initialListingOrigin = String(clockRow.listing_origin || meta.listing_origin || '').trim();
           initialOnlineWarmupClubUrl = String(clockRow.online_warmup_club_url || meta.online_warmup_club_url || '').trim();
@@ -163,17 +165,19 @@ export default function LeagueSeasonLeaderboardPage({
 
   const jsonLd = useMemo(() => {
     const base = pokerLeadEngine.buildGrowthToolJsonLd({ name: `${initialLeagueTitle} | Smarter.Poker League Standings`, description: PAGE_DESC, canonicalPath: `/league/${initialCode}`, faqs: LEAGUE_FAQS });
-    const eventNode = {
-      '@type': 'Event', name: initialLeagueTitle, startDate: /^\d{4}-\d{2}-\d{2}$/.test(initialStartDate) ? initialStartDate : '2027-01-15',
+    // A league is an Event only on a date and in a town its organizer stated.
+    const place = [initialCity, initialState].filter(Boolean).join(', ');
+    const eventNode = /^\d{4}-\d{2}-\d{2}$/.test(initialStartDate) && place && {
+      '@type': 'Event', name: initialLeagueTitle, startDate: initialStartDate,
       eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', url: canonicalUrl,
-      location: { '@type': 'Place', name: [initialCity, initialState].filter(Boolean).join(', ') || 'United States', address: { '@type': 'PostalAddress', addressLocality: initialCity || 'Local Venue', addressRegion: initialState || 'US', addressCountry: 'US' } },
+      location: { '@type': 'Place', name: place, address: { '@type': 'PostalAddress', ...(initialCity ? { addressLocality: initialCity } : {}), ...(initialState ? { addressRegion: initialState } : {}), addressCountry: 'US' } },
       organizer: { '@type': 'Organization', name: initialOrganizerName || initialLeagueTitle },
     };
     const itemList = {
       '@type': 'ItemList', name: `${initialLeagueTitle} (${initialSeasonLabel})`, numberOfItems: initialStandings.length,
       itemListElement: initialStandings.map((row, idx) => ({ '@type': 'ListItem', position: idx + 1, name: `${row.playerName || row.display_name || `Player ${idx + 1}`} (${row.seasonPoints ?? row.season_points ?? 0} Pts)` })),
     };
-    return { '@context': 'https://schema.org', '@graph': [...(base['@graph'] || []), eventNode, itemList] };
+    return { '@context': 'https://schema.org', '@graph': [...(base['@graph'] || []), ...(eventNode ? [eventNode] : []), itemList] };
   }, [initialCode, initialLeagueTitle, initialSeasonLabel, initialStandings, initialCity, initialState, initialStartDate, initialOrganizerName, canonicalUrl]);
 
   return (

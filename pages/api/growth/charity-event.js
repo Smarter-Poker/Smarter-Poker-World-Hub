@@ -41,6 +41,7 @@ import {
   verifyHostPin,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
+import { SHOWN_LISTING_ORIGIN, isHeadlineListing, onlyShownCharityListings } from '../../../src/lib/growth/publicCharityListings.mjs';
 
 const SLUG_RE = /^[a-z0-9-]{3,80}$/;
 const SPONSORS_CSV_HEADER =
@@ -445,13 +446,12 @@ export default async function handler(req, res) {
       if (!SLUG_RE.test(slug)) {
         return res.status(400).json({ error: 'Invalid Charity Event Slug.' });
       }
-      const { data: evRows, error: evErr } = await adm
+      const { data: evRows, error: evErr } = await onlyShownCharityListings(adm
         .from('growth_charity_events')
         .select(
           'slug, table_code, organization_name, event_title, city, state, event_date, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, online_warmup_enabled, prize_mode, sponsor_slots, blind_structure, rsvp_player_count, sponsor_pledge_count, is_public, listing_origin, source_url, nonprofit_ein, claimed_at'
         )
-        .eq('slug', slug)
-        .eq('is_public', true)
+        .eq('slug', slug))
         .limit(1);
 
       if (evErr) {
@@ -550,12 +550,9 @@ export default async function handler(req, res) {
           .json({ ok: false, error: 'This Contact Has Opted Out Of Communications.' });
       }
 
-      const { data: evRows, error: evReadErr } = await adm
-        .from('growth_charity_events')
-        .select('*')
-        .eq('slug', rawSlug)
-        .eq('is_public', true)
-        .limit(1);
+      const { data: evRows, error: evReadErr } = await onlyShownCharityListings(
+        adm.from('growth_charity_events').select('*').eq('slug', rawSlug)
+      ).limit(1);
       if (evReadErr) {
         return res.status(500).json({ ok: false, error: 'Failed To Load Charity Event.' });
       }
@@ -882,6 +879,12 @@ export default async function handler(req, res) {
       if (!ev || !ev.table_code) {
         return res.status(404).json({ error: 'Charity Event Listing Not Found.' });
       }
+      // A headline is not a listing to take over: its title, organization and figures are ours.
+      if (isHeadlineListing(ev)) {
+        return res.status(404).json({
+          error: 'This Listing Was Taken Down. Create Your Own Event Page At Smarter.Poker/Start/Charity-Poker.',
+        });
+      }
       if (
         ev.listing_origin === 'organizer_verified' ||
         (ev.organizer_lead_id && ev.listing_origin !== 'public_unclaimed')
@@ -1077,7 +1080,8 @@ export default async function handler(req, res) {
 
       let spQuery = adm
         .from('growth_charity_events')
-        .select('id, slug, table_code, organization_name, city, state, table_sponsor_dollars, sponsor_slots');
+        .select('id, slug, table_code, organization_name, city, state, table_sponsor_dollars, sponsor_slots')
+        .eq('listing_origin', SHOWN_LISTING_ORIGIN);
       if (SLUG_RE.test(rawSlug)) spQuery = spQuery.eq('slug', rawSlug);
       else spQuery = spQuery.eq('table_code', rawCode);
       const { data: evRows, error: evErr } = await spQuery.limit(1);
@@ -1452,12 +1456,12 @@ export default async function handler(req, res) {
       }
     }
 
-    const { data: ev, error: evErr } = await adm
-      .from('growth_charity_events')
-      .select('id, slug, table_code, organization_name, event_title, city, state, expected_players, rsvp_player_count, sponsor_pledge_count, online_warmup_enabled, prize_mode, sponsor_slots')
-      .eq('slug', slug)
-      .eq('is_public', true)
-      .maybeSingle();
+    const { data: ev, error: evErr } = await onlyShownCharityListings(
+      adm
+        .from('growth_charity_events')
+        .select('id, slug, table_code, organization_name, event_title, city, state, expected_players, rsvp_player_count, sponsor_pledge_count, online_warmup_enabled, prize_mode, sponsor_slots')
+        .eq('slug', slug)
+    ).maybeSingle();
 
     if (evErr || !ev) {
       return res.status(404).json({ error: 'Charity Event Not Found.' });

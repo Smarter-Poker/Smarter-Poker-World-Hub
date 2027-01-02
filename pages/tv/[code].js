@@ -3,6 +3,7 @@ import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { normalizeGrowthLang } from '../../src/lib/growth/pokerLeadEngine.mjs';
+import { isHeadlineListingCode } from '../../src/lib/growth/publicCharityListings.mjs';
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const PAGE_DESC =
@@ -38,6 +39,7 @@ export async function getServerSideProps({ params, query }) {
   if (supabaseUrl && hasServerKey && CODE_RE.test(rawCode)) {
     try {
       const adm = createClient(supabaseUrl);
+      if (await isHeadlineListingCode(adm, rawCode)) return { notFound: true };
       const { data: clockRows, error: clockErr } = await adm
         .from('growth_live_clocks')
         .select('event_title, vertical, cobrand_vendor_name')

@@ -472,7 +472,9 @@ async function triviaResultModel(searchParams, origin) {
   if (!record) return null;
   const params = new URLSearchParams({ format: 'json' });
   for (const [key, id] of Object.entries(record)) params.set(TRIVIA_RECORD_KEYS[key], id);
-  const reply = await fetch(`${origin}/api/trivia/og-result-card?${params}`).catch(() => null);
+  // On January 2, 2027 this waited 300 seconds for an answer that never came, and the visitor got nothing.
+  const reply = await fetch(`${origin}/api/trivia/og-result-card?${params}`, { signal: AbortSignal.timeout(2500) })
+    .catch(() => null);
   if (!reply?.ok) return null;
   return buildTriviaShareCard(await reply.json());
 }
