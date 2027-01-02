@@ -1291,7 +1291,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Bravo Live Tables state (scraped real-time data)
   const [bravoLiveTables, setBravoLiveTables] = useState(null);
-  const [bravoLiveLoading, setBravoLiveLoading] = useState(false);
+  // From the first paint, for six seconds at most. The games hold their place and what follows them is
+  // not drawn yet: the tournaments were drawn there and then pushed off the screen (2027-01-02).
+  const [bravoLiveLoading, setBravoLiveLoading] = useState(true);
 
   // Game Schedule state (per-day cash game listings)
   const [gameSchedule, setGameSchedule] = useState(null);
@@ -1554,6 +1556,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     var cancelled = false;
     var controller = new AbortController();
     setBravoLiveLoading(true);
+    var patience = setTimeout(function () { if (!cancelled) setBravoLiveLoading(false); }, 6000);
     (async function loadVenueActivity() {
       try {
         // Prefer a source identity key, then use the shared deterministic core
@@ -1584,6 +1587,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       }
     })();
     return function () {
+      clearTimeout(patience);
       cancelled = true;
       controller.abort();
     };
@@ -3061,7 +3065,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
             {/* Loading state for Bravo data */}
             {bravoLiveLoading && (
-              <div className="bravo-live-loading">
+              <div className="bravo-live-loading" data-testid="games-coming">
                 <div className="bravo-loading-pulse" />
                 <span>Checking For Live Games...</span>
               </div>
@@ -7285,16 +7289,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           background: rgba(0, 212, 255, 0.22);
           box-shadow: 0 0 12px rgba(0, 212, 255, 0.15);
         }
+        .bravo-live-loading ~ * {
+          visibility: hidden;
+        }
         .bravo-live-loading {
+          min-height: 75svh;
+          box-sizing: border-box;
           max-width: 900px;
           margin: 16px auto 0;
           padding: 0 24px;
           display: flex;
-          align-items: center;
+          align-items: flex-start;
           gap: 10px;
-          font-size: 13px;
-          color: rgba(255, 255, 255, 0.4);
-          font-style: italic;
+          font-size: 15px;
+          color: #b9cbdc;
         }
         .bravo-loading-pulse {
           width: 8px;

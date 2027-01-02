@@ -135,3 +135,12 @@ test('the first screen and the games under it never disagree', () => {
   assert.match(read('pages/hub/venues/[id].js'), /'Source: ' \+ live\.observedSource/);
   assert.match(read('src/components/poker-near-me/RoomAnswer.jsx'), /stakesLine\(venue\.stakes_cash, entry\)/);
 });
+
+test('the lobby gives one answer, once its rooms and its tournaments are both in', () => {
+  const lobby = read('src/components/poker-near-me/lobby/LobbyOverlay.jsx');
+  assert.match(lobby, /const waiting = !settled && !previewAt && \(roomsLoading \|\| status === 'loading'\);/);
+  assert.match(lobby, /setTimeout\(\(\) => setSettled\(true\), waiting \? 6000 : 0\)/, 'and never waits for ever');
+  assert.match(lobby, /const answers = waiting \? \[\] : tonightPicks\(/);
+  assert.match(lobby, /\{!waiting && <>\s*\{mine\.length>0/, 'what follows it is not drawn early');
+  assert.match(read('src/components/poker-near-me/TonightPick.module.css'), /\.checking \{min-height:60svh\}/);
+});

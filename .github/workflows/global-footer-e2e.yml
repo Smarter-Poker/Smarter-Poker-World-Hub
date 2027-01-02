@@ -1057,6 +1057,15 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      - name: No page jumps while it loads
+        timeout-minutes: 5
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/loading-jump.spec.ts --project=trivia-performance --workers=2
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
       - *stop-server
 
       # Starts its own server from the build.
@@ -1068,15 +1077,6 @@ jobs:
           CI: true
           VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
           VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-owner-tools
-
-      - name: No page jumps while it loads
-        timeout-minutes: 5
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/loading-jump.spec.ts --project=trivia-performance --workers=2
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       - name: Upload results
         timeout-minutes: 3

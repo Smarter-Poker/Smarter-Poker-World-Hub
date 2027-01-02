@@ -119,13 +119,22 @@ export default function LobbyOverlay({
   // A player sent here from a club lobby sees the best nearby tournament of the day first.
   const best = center ? bestEntry(soonest.filter(({row}) => tonight.some(item => item.row === row)), center, new Date(now)) : null;
   const picks = best ? [best.entry, ...soonest.filter(entry => entry !== best.entry)] : soonest;
-  const answers = tonightPicks({rooms:nearby, tonight, choices, favorites, center, now});
+  // One answer, once. Rooms and tournaments arrive separately, and the pick used to change, and the
+  // page to jump, as each did. It waits for both, for six seconds at most, and never waits again.
+  const [settled, setSettled] = React.useState(false);
+  const waiting = !settled && !previewAt && (roomsLoading || status === 'loading');
+  React.useEffect(() => {
+    if (!center || settled) return undefined;
+    const timer = setTimeout(() => setSettled(true), waiting ? 6000 : 0);
+    return () => clearTimeout(timer);
+  }, [center, settled, waiting]);
+  const answers = waiting ? [] : tonightPicks({rooms:nearby, tonight, choices, favorites, center, now});
   const expandTo = [10,25,50,100,150].find(value => value > Number(radius));
   const venues = eligible.filter(room=>(!choices.live && choices.game==='ALL' && choices.stakes==='ANY') || matchingRooms.has(room)).filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const shortcuts = [['livegames','Cash',0],['calendar','Tournaments',1],['nearme','Venues',2]];
-  if (!areaReady) return <div className={`${styles.loading} ${styles.lobbyLoading}`} role="status">Loading Nearby Poker…</div>;
+  if (!areaReady) return <div className={styles.loading} role="status" data-area-loading="true">Loading Nearby Poker…</div>;
   return (
-    <div className="pnm-nearby">
+    <div className="pnm-nearby" data-area-loading={center && waiting ? 'true' : undefined}>
       <div className="pnm-location-bar">
         <button type="button" onClick={manual ? onPin : onGpsClick} disabled={gpsLoading} aria-label={manual ? "Drop a pin" : "Use GPS location"}><DiscoveryArt index={15}/></button>
         <button type="button" onClick={onManualLocation}>{gpsLoading ? 'Locating…' : center ? place || 'Current Location' : manual ? 'Enter ZIP Code' : 'Choose Location'}</button>
@@ -156,7 +165,7 @@ export default function LobbyOverlay({
       </button> : <>
         {previewAt && <p role="status" className={styles.preview}>Saved Listings · {new Date(previewAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} · {roomsError || status === 'error' ? 'Offline Copy' : 'Refreshing'}</p>}
         <TonightPick picks={answers} choices={choices} evening={evening} radius={radius} changing={expanded}
-          checking={roomsLoading || status === 'loading'} onChangeGame={()=>setExpanded(v=>!v)}/>
+          checking={waiting || roomsLoading || status === 'loading'} onChangeGame={()=>setExpanded(v=>!v)}/>
       <section className={styles.filters} id="nearby-game-filters" hidden={!expanded} aria-label="My Game">
         <label>I Play
           <select value={choices.kind} onChange={e=>changeChoice('kind',e.target.value)}>
@@ -193,6 +202,7 @@ export default function LobbyOverlay({
         <button type="button" onClick={()=>setChoices(defaultLobbyChoices)}>Clear My Game</button>
         <small>{storageError ? 'Your Game Could Not Be Saved On This Device.' : 'Your Game Is Remembered On This Device.'} Travel Time Is Your Estimate. Starts Use Each Room’s Local Time.</small>
       </section>
+        {!waiting && <>
         {mine.length>0 && <div data-testid="my-rooms"><h2>Your Rooms <a href="/hub/poker-near-me/saved">All Saved</a></h2>
           {mine.map(room => {
             const next = tonight.find(({row}) => String(row.venue_id) === String(room.id));
@@ -244,7 +254,9 @@ export default function LobbyOverlay({
             <small className={styles.deadline}>{getVenueOpenStatus(room,new Date(now)).label}</small></span>
         </a>)}
         {!venues.length && !roomsLoading && !roomsError && <p>No Matching Rooms Within {radius} Mi</p>}
+        </>}
       </>}
+      {!(center && waiting) && <>
       <nav className="pnm-shortcuts" aria-label="Poker Near Me Destinations" data-tutorial="nav">
         {shortcuts.map(([id,label,index]) => <a key={id} href={GRID_HOTSPOTS.find(item=>item.id===id).href}
           data-tutorial-id={'pod-'+id} data-tutorial={TUTORIAL_TARGETS[id]}
@@ -253,6 +265,7 @@ export default function LobbyOverlay({
         </a>)}
       </nav>
       <a className="pnm-pick" href="/hub/daily-tournaments"><DiscoveryArt index={6}/>View Full Schedule</a>
+      </>}
     </div>
   );
 }
