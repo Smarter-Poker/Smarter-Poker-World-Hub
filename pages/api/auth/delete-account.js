@@ -80,13 +80,27 @@ export const REFUSALS = {
     club_chips: 'You still hold chips, credit or a balance in a club. Cash out or settle it with your agent, then close your account.',
     wallet_balance: 'Your wallet still holds a balance. Settle it, then close your account.',
     open_ticket: 'You hold an unused tournament ticket. Use it or ask your club to cancel it, then close your account.',
-    club_agent: 'You are an agent in a club. Ask the club owner to remove your agent role, then close your account.',
+    club_agent: 'Something is still open from your time as an agent in a club. Settle it with the club, then close your account.',
     downline: 'Players in a club are still assigned to you. Ask the club owner to move them, then close your account.',
     club_owner: 'You own a club. Transfer it or close it, then close your account.',
     club_staff: 'You are staff in a club. Ask the owner to change your role to player, then close your account.',
     union_owner: 'You own a union. Transfer it, then close your account.',
     financial: 'Something in a club still holds value for you, such as a rakeback payout or unclaimed commission. Settle it with your club, then close your account.',
 };
+
+/**
+ * What is still open on an agent record, in the words of the database, when it
+ * says so (Club Arena 20270102132029). Before that it refused anybody who had
+ * ever been an agent, and told them to give up a role they no longer had.
+ */
+function refusalFor(closed) {
+    if (!Object.prototype.hasOwnProperty.call(REFUSALS, closed?.reason)) return null;
+    if (closed.reason === 'club_agent' && typeof closed.open === 'string' && closed.open) {
+        const where = typeof closed.club === 'string' && closed.club ? closed.club : 'a club';
+        return `Still open from your time as an agent in ${where}: ${closed.open}. Settle it with the club, then close your account.`;
+    }
+    return REFUSALS[closed.reason];
+}
 
 export { theirPictures };
 
@@ -174,9 +188,7 @@ export default async function handler(req, res) {
           });
       }
       if (!closed?.ok) {
-          const refusal = Object.prototype.hasOwnProperty.call(REFUSALS, closed?.reason)
-              ? REFUSALS[closed.reason]
-              : null;
+          const refusal = refusalFor(closed);
           if (refusal) {
               return res.status(400).json({
                   success: false,
