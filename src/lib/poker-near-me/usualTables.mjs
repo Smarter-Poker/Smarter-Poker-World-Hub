@@ -12,6 +12,10 @@
 import { activityRowBasis } from './dataTruth.js';
 import { getVenueOpenStatus, surelyShut } from './openNow.mjs';
 
+/** The words a listing uses when nobody should be sent there tonight. One list for every reader. */
+export const SHUT_WORDS = ['temporarily closed', 'reported closed', 'permanently closed', 'not open yet', 'poker not confirmed'];
+export const ROOM_IS_SHUT = new RegExp(SHUT_WORDS.join('|'), 'i');
+
 export const USUAL_TABLES_SLOT_MS = 15 * 60 * 1000;
 
 // Share of a room's usual games going at each local hour, midnight first.
@@ -56,7 +60,7 @@ export function usualTablesByGame(games, room, now = Date.now()) {
   const known = games.map((game, index) => ({ index, rule: pattern(game.runs_schedule ?? game.runs) })).filter((game) => game.rule);
   // Players there keep finding something else entirely: no number beats a wrong one (learnedTables.mjs).
   if (room?.usual_scale === 0) return none;
-  if (!at || !known.length || /temporarily closed|reported closed|not open yet/i.test(room.hours || '')) return none;
+  if (!at || !known.length || ROOM_IS_SHUT.test(room.hours || '')) return none;
   const open = getVenueOpenStatus(room, new Date(now));
   if (open.state === 'closed' || (open.state === 'unknown' && surelyShut(room, new Date(now)))) return none.map((_, index) => (index === known[0].index ? 0 : null));
   // With no hours on file, the small hours are a guess nobody can stand behind.

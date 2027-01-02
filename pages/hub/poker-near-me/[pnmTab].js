@@ -135,10 +135,9 @@ const GlobalSearchOverlay = dynamic(
   { ssr: false }
 );
 import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
-const FullScreenPageOverlay = dynamic(
-  () => import('../../../src/components/ui/FullScreenPageOverlay'),
-  { ssr: false }
-);
+// Never a separate download: when it could not be fetched, a tap on Details closed the full
+// screen map and opened nothing (seen on an iPhone while releases were going out, 2027-01-01).
+import FullScreenPageOverlay from '../../../src/components/ui/FullScreenPageOverlay';
 
 import CardSkeletons, {
   DAILY_SKELETON_CARDS,
@@ -2327,13 +2326,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   );
 
   const openVenueModal = useCallback(
-    (path) => {
+    (path, title) => {
       if (!path) return;
       if (path.includes('/hub/venues/')) {
         setIframeModal({
           isOpen: true,
           url: path,
-          title: 'Venue Details',
+          title: typeof title === 'string' && title ? title : 'Poker Room',
         });
       } else {
         router.push(path);

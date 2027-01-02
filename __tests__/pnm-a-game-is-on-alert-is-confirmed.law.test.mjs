@@ -76,6 +76,8 @@ test('a room that only gives its opening time shows no tables while it is surely
   const games = [{ runs_schedule: 'Always' }];
   assert.deepEqual(usualTablesByGame(games, room('Daily opens 7pm (call for closing)'), noon), [0]);
   assert.ok(usualTablesByGame(games, room('Daily opens 7pm (call for closing)'), night)[0] > 0);
+  // Nobody could confirm poker there at all: no number is the honest one.
+  assert.deepEqual(usualTablesByGame(games, room('Poker not confirmed (call before you go)'), night), [null]);
 });
 
 test('only somebody who may edit the room can confirm it, and it counts as a check', () => {

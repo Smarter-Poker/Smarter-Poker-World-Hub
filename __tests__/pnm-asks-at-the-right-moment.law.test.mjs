@@ -88,3 +88,9 @@ test('the map key names what the map draws, and where the player is stays on the
   assert.match(here, /getCurrentPosition/);
   assert.doesNotMatch(here, /fetch\(|localStorage|sessionStorage|capturePokerNearMeEvent|trackPnm|setUserLocation/);
 });
+
+test('the sheet that shows a room is part of the page, never a download that can fail at the tap', () => {
+  const page = read('pages/hub/poker-near-me/[pnmTab].js');
+  assert.match(page, /^import FullScreenPageOverlay from '/m);
+  assert.doesNotMatch(page, /import\('[^']*FullScreenPageOverlay'\)/);
+});

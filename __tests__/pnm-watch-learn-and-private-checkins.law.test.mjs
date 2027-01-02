@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { ROOM_IS_SHUT } from '../src/lib/poker-near-me/usualTables.mjs';
 import { PNM_FLOORS, watchPokerNearMe } from '../src/lib/ops/pokerNearMeWatch.mjs';
 import { reportableGame, reportableGames } from '../src/lib/poker-near-me/tableReport.mjs';
 
@@ -71,8 +72,12 @@ test('what a player finishes is counted, and the route accepts every one', () =>
 });
 
 test('a closed room offers the closest open ones', () => {
-  const source = read('src/components/poker-near-me/NearestRooms.jsx');
-  const shut = new RegExp(source.match(/ROOM_IS_SHUT = \/(.+)\/i;/)[1], 'i');
-  for (const hours of ['Listed as temporarily closed (call before you go)', 'Temporarily closed while it relocates (call before you go)', 'Not open yet (call before you go)', 'Reported closed since November 12, 2026 (call before you go)']) assert.match(hours, shut);
+  const shut = ROOM_IS_SHUT;
+  // One list of words: the room page, the estimate and the live feed each kept their own, and a
+  // room nobody could confirm was shut on one of them and had tables on another.
+  for (const file of ['src/components/poker-near-me/NearestRooms.jsx', 'pages/api/poker/live-tables.js', 'src/lib/poker-near-me/usualTables.mjs']) {
+    assert.equal((read(file).match(/temporarily closed/g) || []).length, file.endsWith('usualTables.mjs') ? 1 : 0, file);
+  }
+  for (const hours of ['Listed as temporarily closed (call before you go)', 'Temporarily closed while it relocates (call before you go)', 'Not open yet (call before you go)', 'Reported closed since November 12, 2026 (call before you go)', 'Poker not confirmed (call before you go)']) assert.match(hours, shut);
   assert.doesNotMatch('Sun-Thu 10am-2am, Mon Closed', shut);
 });

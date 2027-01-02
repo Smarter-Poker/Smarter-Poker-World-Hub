@@ -660,7 +660,10 @@ test('Ledger chart modes, venue ordering, history and staking privacy use the di
   await expect(page.getByRole('region',{name:'Variance Analysis'})).toContainText('3 With Recorded Hours');
   const history=page.getByRole('region',{name:'Historical Comparison'});
   await history.getByRole('button',{name:'Year'}).click();
-  await expect(history).toContainText('+$15.25');
+  // In the first days of January these sessions fall in two years, and a year shows only its own.
+  const thisYear = rows.filter(row => row.entry_date.slice(0,4) === String(new Date().getFullYear()));
+  const yearNet = (thisYear.length ? thisYear : rows).reduce((sum, row) => sum + row.net_result, 0);
+  await expect(history).toContainText('+$' + yearNet.toFixed(2));
   await shots(page.locator('[data-tutorial="analytics"]'),'analytics-grid');
   await page.goto('/hub/bankroll-manager?view=staking-profile');
   const profile=page.getByRole('region',{name:'Staking Profile Card'});

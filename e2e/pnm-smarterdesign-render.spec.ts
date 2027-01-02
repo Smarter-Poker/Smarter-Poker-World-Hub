@@ -881,3 +881,37 @@ test('a phone may show where it is when asked, and only on this map', async ({ p
   const here = String(VENUES[1].latitude);
   expect(sent.filter((line) => line.includes(here) && !/tile/.test(line))).toEqual([]);
 });
+
+// Seen once on an iPhone on a day of many releases: Details closed the full screen map and no
+// room opened. The sheet was its own download. Nothing may need downloading at that tap.
+test('from the full screen map Details opens the room even when no more code can be downloaded', async ({ page, context, baseURL }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.addInitScript((here) => {
+    localStorage.setItem('pnm_location_mode', 'manual');
+    localStorage.setItem('pnm_location_enabled', '1');
+    localStorage.setItem('pnm_last_location', JSON.stringify(here));
+  }, { lat: VENUES[2].latitude, lng: VENUES[2].longitude, source: 'manual' });
+  await page.goto('/hub/poker-near-me/venues', { waitUntil: 'load' });
+  const map = page.locator('.pnm-leaflet-map').first();
+  await map.scrollIntoViewIfNeeded();
+  await expect(map).toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
+  await page.getByRole('button', { name: /full screen/i }).first().click();
+  const pin = map.locator('.leaflet-marker-icon[title="Fixture Desert Card Club"]');
+  await expect(pin).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { (window as any).__samePage = true; });
+  const refused: string[] = [];
+  await page.route(/\/_next\/static\/.*\.js/, (route) => {
+    if (route.request().frame() !== page.mainFrame()) return route.fallback();
+    refused.push(route.request().url());
+    return route.abort();
+  });
+  await pin.click();
+  await page.locator('.venue-popup .fsp-trigger').click();
+  await expect(page.getByRole('dialog', { name: 'Fixture Desert Card Club' })).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(2000); // a failed download reloads the page after 1.2 seconds
+  expect(await page.evaluate(() => (window as any).__samePage), `page reloaded after ${refused.join(', ')}`).toBe(true);
+  await expect(page.getByRole('dialog', { name: 'Fixture Desert Card Club' })).toBeVisible();
+});

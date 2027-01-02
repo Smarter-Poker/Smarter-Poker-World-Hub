@@ -39,3 +39,5 @@ Each line: what a player saw, why, and the test that fails if it comes back.
 | A failing check of room facts could have been counted as a blank Poker Near Me | Two checks shared one error handler in the pager | `__tests__/trivia-vercel-failover-and-backup-page.law.test.mjs` |
 | The map key named colors the map no longer used | It was written by hand beside a map that changed | `__tests__/pnm-asks-at-the-right-moment.law.test.mjs` |
 | Each step on a phone worked and the trip between them was never tried | Every test opened one page and looked at one thing | `e2e/pnm-smarterdesign-render.spec.ts` (the phone walk-through) |
+| Details closed the full screen map and no room opened | The sheet that shows the room was a separate download; when it could not be fetched, or a release had replaced it, the map had already closed and the page reloaded | `e2e/pnm-smarterdesign-render.spec.ts` (Details with downloads refused) |
+| Every release was blocked from January 1 | A Bankroll test put three sessions in the last four days and expected them all in this year | `e2e/029-bankroll-toke-smarterdesign.spec.ts` |
