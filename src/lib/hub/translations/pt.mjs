@@ -250,6 +250,8 @@ gJoinHint|Tem um código? Comece aqui
 gEvent|Próximo evento
 gTonight|Pôquer hoje
 gMiles|A {0} mi
+gTown|Onde você joga?
+gTownHint|Jogos perto de você
 gReview|Escreva uma avaliação
 gReviewHint|O que você acha?
 gPage|Ver página

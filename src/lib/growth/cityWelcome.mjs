@@ -27,6 +27,17 @@ export function cityWelcomeDue({ user, answer = null, now = Date.now() } = {}) {
     return !answer.skipped && !(typeof answer.city === 'string' && answer.city.trim());
 }
 
+// The World Hub's second box asks every player with no town, and may take the place of
+// their club's next event on one visit a day. The day is the device's own.
+const TOWN_DAY = 'hub_town_asked_on';
+/** May it take the event's place on this visit? A device that cannot remember never lets it. */
+export function townQuestionDue(target = typeof window === 'undefined' ? null : window, now = new Date()) {
+    try { return target.localStorage.getItem(TOWN_DAY) !== now.toDateString(); } catch { return false; }
+}
+export function townQuestionShown(target = window, now = new Date()) {
+    try { target.localStorage.setItem(TOWN_DAY, now.toDateString()); } catch { /* It was not due either. */ }
+}
+
 export function cleanCityName(value) {
     if (typeof value !== 'string') return null;
     const city = value.trim().replace(/\s+/g, ' ');

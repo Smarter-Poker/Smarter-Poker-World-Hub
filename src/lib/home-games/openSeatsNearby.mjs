@@ -1,6 +1,7 @@
 // "Open Seats Near You" on My Poker Nights. Everything here comes from the
 // public discovery API: whole-mile distances, city and state, the next game's
 // time and its open seat count. No address or coordinate is shown.
+import { manualArea, manualOnly } from '../poker-near-me/manualOrigin.mjs';
 
 export const NEARBY_LIMIT = 5;
 export const NEARBY_RADIUS_MILES = 50;
@@ -16,6 +17,21 @@ export function savedLocation(raw, now = Date.now()) {
     const age = now - fix.time;
     if (!fix.time || !(age >= 0) || age >= DAY) return null;
     return { lat: fix.lat, lng: fix.lng };
+  } catch { return null; }
+}
+
+/**
+ * The area this player already chose or shared, as "27.91,-82.79", or null. The same one
+ * savedDiscovery() opens Poker Near Me with, to about a mile. Nothing is asked for: location
+ * turned off, or an area another account picked on this device, is no area.
+ */
+export function sharedArea(userId, target = typeof window === 'undefined' ? null : window, now = Date.now()) {
+  try {
+    const store = target.localStorage;
+    if (store.getItem('pnm_location_enabled') === '0') return null;
+    const at = manualOnly(target) ? manualArea(store) : savedLocation(store.getItem(LOCATION_KEY), now);
+    if (!at || (at.account && at.account !== userId)) return null;
+    return at.lat.toFixed(2) + ',' + at.lng.toFixed(2);
   } catch { return null; }
 }
 
