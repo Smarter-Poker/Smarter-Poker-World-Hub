@@ -37,6 +37,33 @@ import {
 } from './kingsClubAdOffers.mjs';
 
 export const KINGS_CLUB_UUID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
+
+// 10-minute settlement grace window clears both normal async webhook latency
+// and the 7-minute (:58-:05) 3-hour engine cutover maintenance break where
+// signup chips are intentionally held in smarter_private.signup_chips_held_by_break.
+export const PENDING_DUAL_VERIFIED_GRACE_MS = 10 * 60 * 1000;
+const NON_STALL_HOLD_REASONS = new Set(['waiting_alias', 'waiting_club_join']);
+
+export function isDualVerifiedOfferStalled({
+  phoneVerified,
+  emailVerified,
+  offer,
+  alreadyAwarded = false,
+  alreadyDenied = false,
+  platformFrozen = false,
+  nowMs = Date.now(),
+  graceMs = PENDING_DUAL_VERIFIED_GRACE_MS,
+}) {
+  if (platformFrozen) return false;
+  if (phoneVerified !== true || emailVerified !== true) return false;
+  if (!offer || offer.status !== 'pending') return false;
+  if (alreadyAwarded || alreadyDenied) return false;
+  if (offer.hold_reason && NON_STALL_HOLD_REASONS.has(String(offer.hold_reason))) return false;
+  const refIso = offer.updated_at || offer.created_at;
+  const refMs = refIso ? Date.parse(refIso) : NaN;
+  if (Number.isFinite(refMs) && (nowMs - refMs) < graceMs) return false;
+  return true;
+}
 export const MIDWAY_UNION_UUID = 'fade0000-0000-0000-0000-000000000001';
 export const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 export const MIDWAY_PROMO_WALLET_WARN_THRESHOLD = 10000;
@@ -846,16 +873,32 @@ export async function attemptKingsClubAdOfferAutoPayout(
       });
     } catch { /* welcome DM never blocks payout */ }
 
-  } else if (status === 'declined' && (data?.reason === 'duplicate_device' || data?.reason === 'duplicate_identity')) {
-    // Send a 1-to-1 Club Messenger notice in the KingFish <-> player thread so BOTH
-    // the player and Dan see why the free chips were auto-denied (idempotent: once per player).
+  } else if (status === 'declined' || status === 'review_denied' || status === 'chip_dumping_disqualified') {
+    // Reconcile club_invite_ticket_queue immediately for ALL declined/denied outcomes
+    // (including review_denied & chip_dumping_disqualified) so admin join cards never stay Pending.
     try {
-      await sendDuplicateAccountDenialMessengerNotice(supabase, {
-        userId,
-        offerType,
-        reason: data.reason,
-      });
-    } catch { /* denial DM never blocks response */ }
+      await supabase
+        .from('club_invite_ticket_queue')
+        .update({
+          ticket_status: 'declined',
+          offer_type: offerType,
+          auto_payout_status: 'declined',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('user_id', userId)
+        .eq('ticket_status', 'pending');
+    } catch { /* non-blocking queue reconciliation */ }
+    if (status === 'declined' && (data?.reason === 'duplicate_device' || data?.reason === 'duplicate_identity')) {
+      // Send a 1-to-1 Club Messenger notice in the KingFish <-> player thread so BOTH
+      // the player and Dan see why the free chips were auto-denied (idempotent: once per player).
+      try {
+        await sendDuplicateAccountDenialMessengerNotice(supabase, {
+          userId,
+          offerType,
+          reason: data.reason,
+        });
+      } catch { /* denial DM never blocks response */ }
+    }
 
   } else if (status === 'already_claimed') {
     // Reconcile club_invite_ticket_queue immediately so admin join cards never stay stuck on Pending.
@@ -1401,7 +1444,9 @@ export async function runKingsClubAdOfferSweep(
     log(`[kings-club-ad-offers] low-chip reload nudge failed: ${err?.message || err}`);
   }
 
-  // 5. Zero-drift queue reconciliation (auto_issued & already_claimed -> club_invite_ticket_queue)
+  // 5. Zero-drift queue & offer reconciliation
+  // (auto_issued & already_claimed -> club_invite_ticket_queue;
+  //  declined offers, sp_signup_welcome_back_awards & ca_signup_bonus_reviews -> club_invite_ticket_queue)
   // Updates drifted rows AND backfills missing queue rows for ad-matched players who
   // arrived without /i/ZG9YGMZ so /admin/signup-health always shows 100% of settled offers.
   try {
@@ -1410,14 +1455,14 @@ export async function runKingsClubAdOfferSweep(
       .select('user_id, club_id, invite_code, offer_type, status, ticket_id, transaction_id, expires_at, claimed_at, utm_campaign')
       .in('status', ['auto_issued', 'already_claimed'])
       .order('updated_at', { ascending: false })
-      .limit(50);
+      .limit(100);
     if (Array.isArray(issuedOffers) && issuedOffers.length > 0) {
       const issuedUids = [...new Set(issuedOffers.map((r) => r.user_id).filter(Boolean))];
       const { data: existingQ } = await supabase
         .from('club_invite_ticket_queue')
         .select('id, user_id, ticket_status, auto_payout_status')
-        .in('user_id', issuedUids.slice(0, 50))
-        .limit(50);
+        .in('user_id', issuedUids.slice(0, 100))
+        .limit(100);
       const qByUid = new Map((existingQ || []).map((q) => [q.user_id, q]));
       const byUid = new Map(issuedOffers.map((o) => [o.user_id, o]));
       for (const q of existingQ || []) {
@@ -1472,6 +1517,69 @@ export async function runKingsClubAdOfferSweep(
               updated_at: nowIso,
             });
           if (!insErr) out.queueReconciledCount += 1;
+        }
+      }
+    }
+
+    // 5b. Reconcile pending club_invite_ticket_queue rows whose player was already paid
+    // via sp_signup_welcome_back_awards (including non-ZG9YGMZ invite codes without an offer row)
+    // or denied via ca_signup_bonus_reviews.
+    const { data: pendingQueueRows } = await supabase
+      .from('club_invite_ticket_queue')
+      .select('id, user_id, offer_type')
+      .eq('ticket_status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (Array.isArray(pendingQueueRows) && pendingQueueRows.length > 0) {
+      const pqUids = [...new Set(pendingQueueRows.map((q) => q.user_id).filter(Boolean))].slice(0, 100);
+      const [{ data: pqAwards }, { data: pqDenials }, { data: pqDeclinedOffers }] = await Promise.all([
+        supabase
+          .from('sp_signup_welcome_back_awards')
+          .select('user_id, awarded_at, transaction_id')
+          .eq('status', 'awarded')
+          .in('user_id', pqUids.slice(0, 100)),
+        supabase
+          .from('ca_signup_bonus_reviews')
+          .select('user_id')
+          .eq('decision', 'denied')
+          .in('user_id', pqUids.slice(0, 100)),
+        supabase
+          .from('club_invite_promo_offers')
+          .select('user_id, offer_type')
+          .eq('status', 'declined')
+          .in('user_id', pqUids.slice(0, 100)),
+      ]);
+      const awardByUid = new Map((pqAwards || []).map((a) => [a.user_id, a]));
+      const deniedSet = new Set([
+        ...(pqDenials || []).map((r) => r.user_id),
+        ...(pqDeclinedOffers || []).map((r) => r.user_id),
+      ]);
+      for (const q of pendingQueueRows) {
+        const aw = awardByUid.get(q.user_id);
+        if (aw) {
+          const { error: qAwErr } = await supabase
+            .from('club_invite_ticket_queue')
+            .update({
+              ticket_status: 'issued',
+              ticket_issued_at: aw.awarded_at || nowIso,
+              offer_type: q.offer_type || 'chips25',
+              auto_payout_status: 'already_claimed',
+              auto_payout_transaction_id: aw.transaction_id || null,
+              updated_at: nowIso,
+            })
+            .eq('id', q.id);
+          if (!qAwErr) out.queueReconciledCount += 1;
+        } else if (deniedSet.has(q.user_id)) {
+          const { error: qDenErr } = await supabase
+            .from('club_invite_ticket_queue')
+            .update({
+              ticket_status: 'declined',
+              offer_type: q.offer_type || 'chips25',
+              auto_payout_status: 'declined',
+              updated_at: nowIso,
+            })
+            .eq('id', q.id);
+          if (!qDenErr) out.queueReconciledCount += 1;
         }
       }
     }
