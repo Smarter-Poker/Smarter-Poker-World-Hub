@@ -4093,6 +4093,12 @@
       "sha256": "9154b6f86b9232263b42771566c13ecdf31686366bacbcda979baa00071b7d5e",
       "installedVersion": "20270102102750",
       "installedName": "the_weekly_message_comes_thursday_afternoon"
+    },
+    {
+      "installedName": "trivia_schedule_checks_viewer_eligibility_once",
+      "installedVersion": "20270102143141",
+      "path": "supabase/migrations/20270102142000_trivia_schedule_checks_viewer_eligibility_once.sql",
+      "sha256": "7415f67773728cc9da3819acbfe601bb93bc22c6303601023a3463db2d85b3cc"
     }
   ]
 }
