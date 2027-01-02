@@ -307,9 +307,11 @@ export default async function handler(req, res) {
       if (!mine || mine.owner_id !== user.id) {
         return res.status(403).json({ success: false, error: 'Only The Club Owner Can Withdraw This' });
       }
-      const { data: closed, error: withdrawErr } = await getSupabase()
-        .from(validation.data.what === 'leave' ? 'union_leave_requests' : 'union_applications')
-        .update({ status: 'withdrawn', reviewed_by: user.id, reviewed_at: new Date().toISOString() })
+      const change = { status: 'withdrawn', reviewed_by: user.id, reviewed_at: new Date().toISOString() };
+      const open = validation.data.what === 'leave'
+        ? getSupabase().from('union_leave_requests').update(change)
+        : getSupabase().from('union_applications').update(change);
+      const { data: closed, error: withdrawErr } = await open
         .eq('club_id', clubId)
         .eq('union_id', bodyUnionId)
         .eq('status', 'pending')
@@ -631,6 +633,7 @@ export default async function handler(req, res) {
 
       // union_leave_requests has no review-note column: the club's own `reason` lives
       // there. The reviewer's reason goes into the owner's notice and the audit row.
+      if (await refuseWhileFrozen(getSupabase(), res, { route: 'union-application' })) return;
       const denied = await runUnionDoor(getSupabase(), res, 'fn_union_decide_leave', {
         p_request_id: leaveRequestId, p_approve: false, p_actor_id: user.id, p_note: reason || null,
       });

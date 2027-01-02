@@ -361,6 +361,7 @@ export default async function handler(req, res) {
         // Add to union_clubs with commission rate
         const clubCommissionRate = payload.clubCommissionRate || 0.90;  // 90% default for clubs
 
+        if (await refuseWhileFrozen(getSupabase(), res, { route: 'manage-union' })) return;
         const joined = await runUnionDoor(getSupabase(), res, 'fn_union_admit_club', {
           p_union_id: unionId,
           p_club_id: club.id,
@@ -382,6 +383,7 @@ export default async function handler(req, res) {
         if (callerAdmin.role !== 'union_lead') return res.status(403).json({ success: false, error: 'Only union owner can remove clubs' });
 
         // The checks a removal makes on every screen: see fn_union_expel_club.
+        if (await refuseWhileFrozen(getSupabase(), res, { route: 'manage-union' })) return;
         const removed = await runUnionDoor(getSupabase(), res, 'fn_union_release_club', {
           p_union_id: unionId,
           p_club_id: clubId,
@@ -613,6 +615,7 @@ export default async function handler(req, res) {
 
         const newStatus = action === 'approve_leave' ? 'approved' : 'denied';
 
+        if (await refuseWhileFrozen(getSupabase(), res, { route: 'manage-union' })) return;
         const answered = await runUnionDoor(getSupabase(), res, 'fn_union_decide_leave', {
           p_request_id: leaveRequestId,
           p_approve: action === 'approve_leave',
