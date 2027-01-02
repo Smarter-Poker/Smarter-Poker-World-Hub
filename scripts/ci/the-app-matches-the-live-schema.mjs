@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkWorldHubSchemaContract, DEFAULT_MANIFEST_PATH, generateManifest } from './check-world-hub-schema-contract.mjs';
+import { registerCopyProblem } from './browser-writable-tables.mjs';
 
 const REST = 'https://kuklfnapbkmacvwxktbh.supabase.co/rest/v1/';
 
@@ -36,9 +37,13 @@ export function goneFromLive(manifest, live) {
   });
 }
 
-export function report(gone, violations) {
-  const failed = (title, message) => ({ title, tests: [{ projectName: 'schema', results: [{ status: 'failed', error: { message } }] }] });
+const failed = (title, message) => ({ title, tests: [{ projectName: 'schema', results: [{ status: 'failed', error: { message } }] }] });
+
+export const copyReport = (problem) => failed('The Copy Of The Browser-Writable Table List', problem);
+
+export function report(gone, violations, copyProblem = null) {
   return { suites: [{ specs: [
+    ...(copyProblem ? [copyReport(copyProblem)] : []),
     ...gone.map((line) => failed('The Copy Of The Schema Is Out Of Date', line)),
     ...violations.map((v) => failed(`${v.file}:${v.line}`, `${v.key} does not exist in production`)),
   ] }] };
@@ -60,9 +65,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   generateManifest({ liveSchemaPath, outPath: manifestPath });
   const { violations, scannedFiles } = checkWorldHubSchemaContract({ manifestPath, strictManifest: true });
   assert.ok(scannedFiles > 1000, `only ${scannedFiles} files were read`);
-  fs.writeFileSync(out, JSON.stringify(report(gone, violations), null, 2));
+  const copyProblem = await registerCopyProblem(fs.readFileSync(new URL('./browser-writable-tables.json', import.meta.url), 'utf8'));
+  fs.writeFileSync(out, JSON.stringify(report(gone, violations, copyProblem), null, 2));
+  if (copyProblem) console.log(copyProblem);
   for (const line of gone) console.log(`Gone from production: ${line}`);
   for (const v of violations) console.log(`${v.file}:${v.line} ${v.key}`);
   console.log(`${Object.keys(live).length} live tables, ${scannedFiles} files read, ${gone.length} out of date, ${violations.length} mismatches.`);
-  if (gone.length || violations.length) process.exitCode = 1;
+  if (gone.length || violations.length || copyProblem) process.exitCode = 1;
 }
