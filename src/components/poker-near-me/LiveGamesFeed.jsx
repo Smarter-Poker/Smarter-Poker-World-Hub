@@ -1371,13 +1371,14 @@ function LiveGamesFeed({
                 ) : (
                     <>
                         {/* Header stat bar */}
-                        {!selectedVenue && !(areaPrompt && !effectiveLocation && filterRadius !== 'any') && (
+                        {!selectedVenue && (
                             <>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, padding: '7px 12px', background: 'rgba(22,27,34,0.8)', borderRadius: 10, border: '1px solid rgba(48,54,61,0.5)' }}>
                                 <span style={{ fontSize: 12, color: '#c9d1d9', fontWeight: 600 }}>
                                     {/* The list below is hard-capped at 200 cards; say so
                                         rather than reporting a total the list never reaches. */}
-                                    {mergedVenues.length > 200 ? (
+                                    {/* With none to count, the message below the bar says why. */}
+                                    {!mergedVenues.length ? null : mergedVenues.length > 200 ? (
                                         <>Showing <span style={{ color: '#ef4444', fontWeight: 800 }}>200</span> Of {mergedVenues.length} Poker Venues</>
                                     ) : (
                                         <><span style={{ color: '#ef4444', fontWeight: 800 }}>{mergedVenues.length}</span> {mergedVenues.length === 1 ? 'Poker Venue' : 'Poker Venues'}</>

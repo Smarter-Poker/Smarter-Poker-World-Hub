@@ -934,7 +934,8 @@ test('every control on the full screen map is its full size, on top, and can be 
     await expect(page.locator('.pnm-leaflet-map').first()).toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
     await page.locator('[data-map-fullscreen-control]').first().click();
     const where = page.getByRole('button', { name: 'Show Where I Am' });
-    const reachable = async (label: string) => {
+    // The map settles for a moment after it opens; a control still covered after that is a fault.
+    const reachable = (label: string) => expect(async () => {
       const found = await page.locator('.pnm-map-overlay-stack').first().evaluate((stack) => [...stack.querySelectorAll('button, [role="button"]')].map((el) => {
         const box = el.getBoundingClientRect();
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
@@ -942,7 +943,7 @@ test('every control on the full screen map is its full size, on top, and can be 
       }));
       expect(found.length, label).toBeGreaterThanOrEqual(2);
       for (const one of found) expect(one, `${label} at ${width}`).toEqual({ name: one.name, wide: true, short: true, inside: true, hit: true });
-    };
+    }).toPass({ timeout: 10_000 });
     await expect(where).toBeVisible({ timeout: 30_000 });
     await reachable('opened');
     await where.click();
