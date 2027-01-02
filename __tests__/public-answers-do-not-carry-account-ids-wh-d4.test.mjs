@@ -154,7 +154,7 @@ async function pokerLiveGames(query) {
         require(name) { if (name.endsWith('cors')) return { applyCors: () => true }; throw new Error(`unexpected require: ${name}`); },
     });
     const route = await loadModule('pages/api/poker/live-games.js', {
-        tableReportReward: { rewardAgreement: async () => 0 },
+        tableReportReward: { rewardAgreement: async () => 0, isAtRoom: () => false },
         awardGuard: { safeAward: async () => ({ ok: false }) },
         serverAuth: { getServerUserWithFallback: async () => ({ user: null, error: 'none' }) },
         supabaseServerClient: { createClient: () => db },

@@ -1,4 +1,4 @@
-import { rewardAgreement } from '../../../src/lib/poker-near-me/tableReportReward.mjs';
+import { isAtRoom, rewardAgreement } from '../../../src/lib/poker-near-me/tableReportReward.mjs';
 import { safeAward } from '../../../src/lib/rewards/awardGuard';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -150,7 +150,7 @@ try {
 
         const { data: venueRow, error: venueErr } = await getSupabase()
           .from('poker_venues')
-          .select('id')
+          .select('id, latitude, longitude')
           .eq('id', venueIdNum)
           .maybeSingle();
         if (venueErr) {
@@ -170,6 +170,7 @@ try {
           game_type: report.game_type,
           stakes: report.stakes,
           table_count: report.table_count,
+          at_room: isAtRoom(venueRow, req.body?.here),
           created_at: now.toISOString(),
           expires_at: expiresAt.toISOString(),
         };
@@ -194,7 +195,7 @@ try {
             const [{ tellPlayersGameIsOn }, { notify }] = await Promise.all([import('../../../src/lib/poker-near-me/gameOnAlerts.mjs'), import('../../../src/lib/notify')]);
             return tellPlayersGameIsOn({ supabase: getSupabase(), notify, report: { ...insertData, venue_id: venueIdNum }, reporters });
           } });
-        return res.status(201).json({ success: true, game: data, diamonds });
+        return res.status(201).json({ success: true, game: data, diamonds, at_room: insertData.at_room });
       }
 
       if (req.method === 'GET') {

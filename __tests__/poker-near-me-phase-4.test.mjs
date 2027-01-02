@@ -69,7 +69,7 @@ test('cinematic assets are optimized and constrained-device rendering is adaptiv
   ];
   assets.forEach((file) => {
     const stat = fs.statSync(path.join(root, file));
-    assert.ok(stat.size < 350_000, `${file} is ${stat.size} bytes`);
+    assert.ok(stat.size < 75_000, `${file} is ${stat.size} bytes`);
   });
   const canvas = read('src/components/poker-near-me/lobby/LobbyCanvas.jsx');
   assert.match(canvas, /saveData/);

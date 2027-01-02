@@ -210,8 +210,8 @@ test('simulator rejects scraped navigation labels before they become venues', as
 test('painted map artwork and control geometry stay optimized and continuous', async () => {
   const asset = new URL('../public/images/pnm-redesign/map-command-render-v2.webp', import.meta.url);
   const info = await stat(asset);
-  assert.ok(info.size > 100_000, 'render should retain cinematic detail');
-  assert.ok(info.size < 250_000, 'render should stay within the map loading budget');
+  // Owner order 2027-01-02: this dim backdrop held up the page on a slow phone.
+  assert.ok(info.size < 60_000, 'render should stay within the map loading budget');
 
   const [style, paintedStyle, map, frame, panel] = await Promise.all([
     source('src/styles/worlds/poker-near-me-machined.css'),

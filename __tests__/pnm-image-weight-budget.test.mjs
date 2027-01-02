@@ -78,7 +78,7 @@ test('the lobby loads one bounded sprite for all shortcuts instead of separate t
   assert.doesNotMatch(src, /tile-.*\.webp/);
   const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
   assert.match(css,/controls-v3\.webp/);
-  for (const [name, budget] of [['controls-v3',256],['nearby-chips',48]]) {
+  for (const [name, budget] of [['controls-v3',110],['nearby-chips',48]]) {
     const bytes = fs.readFileSync(path.join(ROOT,'public/images/pnm-redesign',name+'.webp'));
     assert.equal(bytes.toString('ascii',8,12),'WEBP');
     assert.ok(bytes.length <= budget*1024);
@@ -93,4 +93,14 @@ test('the header scene is the first screen: eager, high priority and sized', () 
   assert.doesNotMatch(scene[0], /loading="lazy"/, 'the first-screen header must not wait for lazy loading');
   assert.match(scene[0], /width="1200"/);
   assert.match(scene[0], /height="240"/);
+});
+
+test('a logo we keep ourselves is sent at the size it is shown', async () => {
+  // Ship It's original is 1.8 MB and The Phoenix's 676 KB, both shown 64 pixels wide (2027-01-02).
+  const { roomLogo } = await import('../src/lib/poker-near-me/roomLogo.mjs');
+  for (const name of fs.readdirSync(path.join(ROOT, 'public/images/venues/logos')).filter((file) => /\.(png|jpe?g|webp)$/.test(file))) {
+    const sent = `/_next/image?url=${encodeURIComponent(`/images/venues/logos/${name}`)}&w=128&q=75`;
+    assert.equal(roomLogo(`https://smarter.poker/images/venues/logos/${name}`), sent);
+  }
+  for (const [file, budget] of [['default-avatar.png', 30], ['icons/smarter-crest-192.png', 20]]) assert.ok(fs.statSync(path.join(ROOT, 'public', file)).size <= budget * 1024, file);
 });

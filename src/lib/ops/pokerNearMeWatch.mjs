@@ -17,6 +17,8 @@ const SITE = 'https://smarter.poker';
 export const PNM_FLOORS = [
   { key: 'rooms', floor: 400, path: '/api/poker/platform-counts', count: (body) => body?.directory?.public_playable, say: 'poker rooms listed' },
   { key: 'tables', floor: 150, path: '/api/poker/live-tables', count: (body) => body?.venues?.filter((room) => room.live_count_known === true).length, say: 'rooms with a table count' },
+  // The last good copy can stand in for weeks, so a quiet source has to say so itself.
+  { key: 'listings', floor: 1, path: '/api/poker/live-tables?countsOnly=1', count: (body) => (body?.metadata ? Number(body.metadata.listings_saved !== true) : 0), say: 'fresh sources of game listings' },
   { key: 'tournaments', floor: 2500, path: null, say: 'upcoming tournaments' },
 ];
 

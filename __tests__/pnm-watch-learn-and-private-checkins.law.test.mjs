@@ -8,13 +8,13 @@ import { reportableGame, reportableGames } from '../src/lib/poker-near-me/tableR
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const quarter = Date.parse('2027-01-01T19:01:00Z');
 
-function site({ rooms = 518, tables = 295, tournaments = 9600, failFirst = false } = {}) {
+function site({ rooms = 518, tables = 295, tournaments = 9600, saved = false, failFirst = false } = {}) {
   let calls = 0;
   const fetchImpl = async (url) => {
     calls += 1;
     if (failFirst && calls <= 2) return { ok: false, json: async () => ({}) };
     return { ok: true, json: async () => (url.includes('platform') ? { directory: { public_playable: rooms } }
-      : { venues: Array.from({ length: 408 }, (_, i) => ({ live_count_known: i < tables })) }) };
+      : { metadata: { listings_saved: saved }, venues: Array.from({ length: 408 }, (_, i) => ({ live_count_known: i < tables })) }) };
   };
   const query = { select: () => query, eq: () => query, gte: async () => ({ count: tournaments, error: null }) };
   return { fetchImpl, sb: { from: () => query } };
@@ -40,9 +40,10 @@ test('blank table counts raise one alert, and it closes itself', async () => {
 test('rooms and tournaments are watched too, and one slow answer is not an alarm', async () => {
   assert.equal((await watch({ rooms: 40 })).sent.length, 1);
   assert.equal((await watch({ tournaments: 12 })).sent.length, 1);
+  assert.match((await watch({ saved: true })).sent[0].payload.summary, /0 fresh sources of game listings/, 'the saved copy never hides a quiet source');
   assert.deepEqual((await watch({ failFirst: true })).sent, []);
   assert.deepEqual((await watch({ tables: 0 }, { nowMs: quarter + 6 * 60000 })).result, { skipped: true });
-  assert.equal(PNM_FLOORS.length, 3);
+  assert.equal(PNM_FLOORS.length, 4);
   assert.match(read('pages/api/cron/critical-pager.js'), /watchPokerNearMe\(sb\)/, 'and the pager runs it');
 });
 

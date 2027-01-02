@@ -6,7 +6,7 @@ import { agreeingReport, inLaunch, LAUNCH, rewardAgreement } from '../src/lib/po
 import { REWARDS } from '../src/config/diamondRewards.js';
 
 const now = new Date('2027-01-16T02:00:00Z');
-const report = (user_id, table_count, minutesAgo = 10, extra = {}) => ({ user_id, table_count, venue_id: 7, stakes: '1/3', game_type: 'No Limit Holdem',
+const report = (user_id, table_count, minutesAgo = 10, extra = {}) => ({ user_id, table_count, at_room: true, venue_id: 7, stakes: '1/3', game_type: 'No Limit Holdem',
   created_at: new Date(now - minutesAgo * 60000).toISOString(), ...extra });
 const mine = report('me', 3, 0);
 
