@@ -24,7 +24,8 @@ page.setDefaultTimeout(30000);
 const crashes = [];
 // Safari's engine reports our own request, cut off because the check opened the next page, as an error
 // "due to access control checks". Our own address has no such check to fail, so that is not a crash.
-const cutOff = /^\S*\/smarter\.poker\/\S* due to access control checks\.?$/;
+// Nor is an advertising pixel's own request: its server answering badly stops nothing a player sees.
+const cutOff = /^\S*\/(smarter\.poker|pixel-config\.reddit\.com)\/\S* due to access control checks\.?$/;
 // A browser's own note that a resize was measured one frame late. Nothing stopped.
 const lateResize = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)\.?$/;
 page.on('pageerror', (error) => { if (![cutOff, lateResize].some((note) => note.test(String(error.message).trim()))) crashes.push(String(error.message).slice(0, 160)); });
