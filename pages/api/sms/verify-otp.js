@@ -141,7 +141,7 @@ const MAX_ATTEMPTS = OTP_MAX_ATTEMPTS;
 async function signupChipReceipt(db, userId) {
     try {
         const { data, error } = await db.from('sp_signup_welcome_back_awards')
-            .select('op_id, club_id, amount')
+            .select('op_id, club_id, amount, transaction_id')
             .eq('user_id', userId).eq('status', 'awarded').limit(2);
         if (error || !Array.isArray(data) || data.length > 1) return undefined;
         return data.length === 0 ? null : data[0];
