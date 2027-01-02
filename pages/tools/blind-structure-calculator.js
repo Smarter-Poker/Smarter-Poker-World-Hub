@@ -492,7 +492,7 @@ export default function BlindStructureCalculatorPage({
                 >
                   <option value="poker_clubs">Poker Room / Card Club</option>
                   <option value="home_games">Home Poker Game</option>
-                  <option value="charities">501(c)(3) Charity Gala</option>
+                  <option value="charities">Nonprofit Charity Gala</option>
                   <option value="bar_leagues">Bar / Pub Poker League</option>
                 </select>
               </label>

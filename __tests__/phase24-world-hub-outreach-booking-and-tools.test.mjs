@@ -750,7 +750,6 @@ test('Items 11 & 13: Resend webhook classifies inbound reply intents, halts sequ
         },
         utmAttribution: { classifyClickedEmailSection: () => 'cta' },
         outreachIdentity: identity,
-        'outreachLetters.server': lettersMod,
         resendAccount: await import('../src/lib/email/resendAccount.mjs'),
         pokerLeadEngine: engine,
         'growthEventLifecycle.server': {
@@ -1060,7 +1059,7 @@ test('Item 12: book_commander_setup_call persists lead + outreach metadata, gene
   // Verify /club-commander/[slug].js handles slug === 'book' & 'schedule-demo'
   const commanderSlugSrc = read('pages/club-commander/[slug].js');
   assert.ok(commanderSlugSrc.includes("new Set(['book', 'schedule-demo'])"));
-  assert.ok(commanderSlugSrc.includes('Download Calendar Invite (.ics)'));
+  assert.ok(commanderSlugSrc.includes('Download Calendar Invite (ICS)'));
   assert.ok(commanderSlugSrc.includes('Explore Live 24/7 Club JAQK Floor While You Wait'));
   assert.ok(commanderSlugSrc.includes('What are you running today? Bravo / PokerAtlas / TTD / Spreadsheets'));
   assert.ok(commanderSlugSrc.includes("action: 'book_commander_setup_call'"));

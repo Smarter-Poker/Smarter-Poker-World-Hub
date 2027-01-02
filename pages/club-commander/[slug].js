@@ -381,7 +381,7 @@ function CommanderNativeSetupSchedulerView({ slug = 'book', prefill = {} }) {
   return (
     <div style={{ minHeight: '100dvh', background: '#0B1220', color: '#E2E8F0' }}>
       <SEOHead
-        title="Book 15-Minute Club Commander Live Floor Setup Call"
+        title="Book Club Commander Setup Call"
         description="Schedule A 15-Minute Club Commander Poker Room Setup Call And Pre-Load Your Tournament Blind Structures, Digital Waitlists, And 4K Lobby TV Clocks."
         canonical={`/club-commander/${slug}`}
         markdownUrl={`${pageUrl}.md`}
@@ -476,7 +476,7 @@ function CommanderNativeSetupSchedulerView({ slug = 'book', prefill = {} }) {
                   cursor: 'pointer',
                 }}
               >
-                Download Calendar Invite (.ics)
+                Download Calendar Invite (ICS)
               </button>
 
               <a
@@ -785,7 +785,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     const pageUrl = `${COMMANDER_SITE_URL}/${slug}`;
     if (wantsMd && res) {
       const mdLines = [
-        '# Book 15-Minute Club Commander Live Floor Setup Call | Smarter.Poker',
+        '# Book Club Commander Setup Call | Smarter.Poker',
         '',
         `URL: ${pageUrl}`,
         '',

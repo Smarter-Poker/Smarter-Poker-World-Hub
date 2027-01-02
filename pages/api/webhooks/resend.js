@@ -37,7 +37,6 @@ import {
     verifyEmailDomainMxRecords,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { AUTO_REPLIES_APPROVED, outreachSender, outreachTokenFromRecipients, recordReplyProbe } from '../../../src/lib/growth/outreachIdentity.mjs';
-import { clearOwnerLetterApproval } from '../../../src/lib/growth/outreachLetters.server.mjs';
 import { resendApiKey } from '../../../src/lib/email/resendAccount.mjs';
 import { isSyntheticDeliverabilityProbeEmail } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
@@ -1640,8 +1639,13 @@ export async function incrementGrowthBounceAndQuarantine(
                                     (e) => String(e || '').trim().toLowerCase() !== chosenAlt
                                 );
                                 const altDomain = chosenAlt.split('@')[1] || null;
+                                const strippedPrevMeta = Object.fromEntries(
+                                    Object.entries(prevMeta).filter(
+                                        ([k]) => !k.startsWith('owner') && k !== 'letter'
+                                    )
+                                );
                                 const nextMeta = {
-                                    ...clearOwnerLetterApproval(prevMeta),
+                                    ...strippedPrevMeta,
                                     bounced_primary_email: deadPrimary || null,
                                     bounced_at: nowIso,
                                 };

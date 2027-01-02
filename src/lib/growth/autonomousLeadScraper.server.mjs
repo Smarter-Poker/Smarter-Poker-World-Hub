@@ -6538,9 +6538,9 @@ export async function backfillUnqueuedPokerVenues(
   // 2. Load candidate active, unsuppressed, canonical `poker_venues` with websites
   const venueTypeField = 'venue_type';
   const primaryCols =
-    'id, name, slug, address, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, canonical_venue_id, is_active, is_suppressed, is_claimed, commander_enabled, last_outreach_crawled_at, outreach_email_source, outreach_extractor_version, website_health_status';
+    'id, name, slug, city, state, address, phone, website, email, social_links, contact_form_url, venue_type, poker_tables, canonical_venue_id, is_active, is_suppressed, is_claimed, commander_enabled, last_outreach_crawled_at, outreach_email_source, outreach_extractor_version, website_health_status';
   const fallbackCols =
-    'id, name, slug, address, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, is_active, is_suppressed, is_claimed, commander_enabled, last_outreach_crawled_at, outreach_email_source, outreach_extractor_version, website_health_status';
+    'id, name, slug, city, state, address, phone, website, email, social_links, contact_form_url, venue_type, poker_tables, is_active, is_suppressed, is_claimed, commander_enabled, last_outreach_crawled_at, outreach_email_source, outreach_extractor_version, website_health_status';
 
   const runCandidateQuery = async (cols, includeCanonicalFilter) => {
     let q = supabase
