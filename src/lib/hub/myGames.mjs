@@ -68,6 +68,16 @@ export function firstGame(offer) {
   return { ...offer, href, chips: Number(offer.chips), cost: Number(offer.cost) || 0 };
 }
 
+/** What that game asks of the player, in one line, for the screen that offers it. */
+export function sayFirstGame(game) {
+  const cost = game.cost.toLocaleString();
+  if (game.kind === 'table') return `A Seat Is Open. Sit Down With ${cost} Chips.`;
+  if (game.kind === 'waitlist') return `This Table Is Full. Join The Waiting List And Sit Down With ${cost} Chips.`;
+  const when = startsIn(game.startsAt);
+  const entry = game.cost > 0 ? `Entry Is ${cost} Chips.` : 'Entry Is Free.';
+  return when ? `Starts ${when}. ${entry}` : entry;
+}
+
 /** What the strip says on its own. It always says something true, so the art never moves for it. */
 function automatic(games, now, speech, left) {
   const { say } = speech;

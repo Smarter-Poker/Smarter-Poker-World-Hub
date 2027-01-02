@@ -22,6 +22,24 @@ export const TAKE_A_SEAT_PATH = '/hub/take-a-seat';
 /** A player just given chips is offered a game first; any other address is left alone. */
 export const chipsLanding = (path) => (path === CHIPS_ARRIVED_PATH ? TAKE_A_SEAT_PATH : path);
 
+/**
+ * Where a player goes once the phone (and email) step is done, or null for the page
+ * they came from. One order for the button and for the screen they see first, so a
+ * player whose next stop is a seat is shown the seat and never a flash of a receipt.
+ */
+export function stopAfterVerify({ choice = null, nextPath = null, emailOffer = null, adOffer = null, wheelPath = null, promoChips = 0 } = {}) {
+    if (choice === 'vip' || choice === 'both') return null;
+    if (nextPath?.startsWith(WELCOME_PAGE_PATH)) return nextPath;
+    const paid = emailOffer?.playUrl ? { ...emailOffer.adOffer, playUrl: emailOffer.playUrl }
+        : adOffer?.success && ['auto_issued', 'already_issued'].includes(adOffer.status) ? adOffer : null;
+    // The email step answers with the plain lobby address, so the offer itself says it was chips.
+    if (paid) return paid.offerType === 'chips25' ? TAKE_A_SEAT_PATH : chipsLanding(paid.playUrl || TAKE_A_SEAT_PATH);
+    if (wheelPath) return wheelPath;
+    if (nextPath?.startsWith('/hub/club-arena/invite/')) return nextPath;
+    if (promoChips > 0) return TAKE_A_SEAT_PATH;
+    return nextPath || null;
+}
+
 /** Where Skip and X go: the page the player was on their way to, or the World Hub. */
 export function welcomeNextFromQuery(next) {
     const value = Array.isArray(next) ? next[0] : next;
