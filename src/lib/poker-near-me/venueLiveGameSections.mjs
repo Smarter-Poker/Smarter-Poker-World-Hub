@@ -74,6 +74,8 @@ export function venueLiveGameSections(entry) {
     waitlist,
     tablesRunning: running.reduce((sum, g) => sum + g.tables, 0),
     observedCheckedAt: newest(observed),
+    // Who counted. The page said Bravo for a room that reports on its own site (2027-01-02).
+    observedSource: { operator: "The Room's Own Page", bravo: 'Bravo Poker Live' }[observed[0]?.source] || 'The Room',
     estimated: modeled,
     tablesEstimated: modeled.reduce((sum, g) => sum + g.tables, 0),
     estimatedCheckedAt: newest(estimated),
@@ -83,4 +85,26 @@ export function venueLiveGameSections(entry) {
     spreadCheckedAt: entry?.last_catalog_updated || newest(catalogGames),
     isEmpty: running.length === 0 && waitlist.length === 0 && modeled.length === 0 && spread.length === 0,
   };
+}
+
+/**
+ * The room's three steadiest stakes, as it lists them. Where it lists none, the games this same page
+ * shows further down, so the two never disagree.
+ */
+export function stakesLine(stakes, entry = null) {
+  const clean = (list) => list.map((stake) => String(stake || '').trim()).filter((stake) => /[a-z]{2}/i.test(stake));
+  let listed = clean(Array.isArray(stakes) ? stakes : []);
+  if (!listed.length && entry) {
+    const live = venueLiveGameSections(entry);
+    const short = new Map(entry.games.map((game) => [String(game?.game || '').trim(), game?.canonical?.canonicalLabel]));
+    listed = clean([...live.running, ...live.estimated, ...live.spread].map((row) => short.get(row.game)))
+      .filter((game) => /^\$\d+\/\$\d+ /.test(game));
+  }
+  const split = listed.map((stake) => stake.match(/^(\S+)\s+(.+)$/) || [stake, stake, '']);
+  // "$1/$3, $2/$5 NLH" says it once. Long names give up a stake, not the first screen.
+  const line = (shown) => shown.map(([, size, game], index) => (game && game !== shown[index + 1]?.[2] ? `${size} ${game}` : size)).join(', ');
+  let count = Math.min(3, split.length);
+  while (count > 1 && line(split.slice(0, count)).length > 42) count -= 1;
+  const more = listed.length - count;
+  return { value: line(split.slice(0, count)) || 'Ask The Room', note: more > 0 ? `And ${more} More Below` : listed.length ? 'Cash Games' : 'None Listed' };
 }

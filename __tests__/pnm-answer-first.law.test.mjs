@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { atMyStakes, myGameLine, tonightPicks } from '../src/lib/poker-near-me/tonightPick.mjs';
 import { defaultLobbyChoices, lobbyPreferences, readMyGame, rememberMyGame } from '../src/lib/poker-near-me/lobbyGames.mjs';
 import { openingBounds, US_BOUNDS } from '../src/lib/poker-near-me/mapBounds.js';
+import { stakesLine, venueLiveGameSections } from '../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import { isPokerNearMePath } from '../src/lib/seo/guestOffers.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -118,4 +119,19 @@ test('the card on the poker desk opens the two things it says it opens', () => {
   const report = read('src/components/poker-near-me/ReportTables.jsx');
   assert.ok(report.indexOf("source: 'venue_report_game'") > report.indexOf('const send = async'));
   assert.equal(report.split('openQuickSignup(').length, 2);
+});
+
+test('the first screen and the games under it never disagree', () => {
+  // Shark Tank, 2027-01-02: one $1/$2 table reported by the room itself, and above it "Stakes: None
+  // Listed" and under it "Source: Bravo Poker Live".
+  const game = { game: '1/2 NLH', canonical: { canonicalLabel: '$1/$2 NLH' }, tables_running: 1, source: 'operator', is_simulated: false, observation_kind: 'observed', live_count_known: true, is_stale: false };
+  const entry = { games: [game, { game: '2/5 No Limit Holdem', canonical: { canonicalLabel: '$2/$5 NLH' }, observation_kind: 'catalog', source: 'pokeratlas' }] };
+  assert.deepEqual(stakesLine([], entry), { value: '$1/$2, $2/$5 NLH', note: 'Cash Games' });
+  assert.equal(stakesLine(['$5/$10 NLH'], entry).value, '$5/$10 NLH', 'what the room lists comes first');
+  assert.deepEqual(stakesLine(null, null), { value: 'Ask The Room', note: 'None Listed' });
+  assert.deepEqual(stakesLine(["$4/$8 Limit Hold'em", '$4/$8 Limit Omaha', '$4/$8 Limit Omaha 8/b']), { value: "$4/$8 Limit Hold'em, $4/$8 Limit Omaha", note: 'And 1 More Below' });
+  assert.equal(venueLiveGameSections(entry).observedSource, "The Room's Own Page");
+  assert.equal(venueLiveGameSections({ games: [{ ...game, source: 'bravo' }] }).observedSource, 'Bravo Poker Live');
+  assert.match(read('pages/hub/venues/[id].js'), /'Source: ' \+ live\.observedSource/);
+  assert.match(read('src/components/poker-near-me/RoomAnswer.jsx'), /stakesLine\(venue\.stakes_cash, entry\)/);
 });

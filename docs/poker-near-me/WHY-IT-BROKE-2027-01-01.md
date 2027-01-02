@@ -91,3 +91,4 @@ Each line: what a player saw, why, and the test that fails if it comes back.
 | Saving a room did nothing when the room changed | Alerts read a separate list that only Follow wrote to | `__tests__/pnm-saved-room-changes-postgres.test.mjs`, on a real database |
 | A release stopped on a column the code names and the list does not | The command that runs before a push did not run that check | `scripts/check-poker-near-me.mjs` runs it now |
 | The "Bigger Guarantee" alert could never be sent, for its first hour | It was tested on a made-up table that allowed two rows for one start; the real one allows one, and is written over | The same test now carries the real table's rule |
+| A room reporting a $1/$2 table said "Stakes: None Listed" above it and "Source: Bravo" under it | The first screen read the room's own list only, and the source was a fixed word from when Bravo was the only one | `__tests__/pnm-answer-first.law.test.mjs`, from that room's live data |

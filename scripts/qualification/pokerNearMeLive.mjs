@@ -175,8 +175,8 @@ await step('The Live Games map has pins on a first visit', async () => {
 });
 await step('A table estimate says what it rests on', async () => {
   const feed = await (await context.request.get(`${base}/api/poker/live-tables`)).json();
-  const room = feed.venues?.find((one) => one.tables_running_total > 0 && one.venue_id);
-  if (!room) return 'no room has tables running right now';
+  const room = feed.venues?.find((one) => one.tables_running_simulated > 0 && one.venue_id);
+  if (!room) return 'no room has an estimate right now';
   await open(`/hub/venues/${room.venue_id}`);
   const line = page.locator('[data-testid="estimate-basis"]').first();
   for (let down = 0; down < 8 && !(await line.count()); down += 1) { await page.mouse.wheel(0, 700).catch(() => {}); await page.evaluate(() => window.scrollBy(0, 700)); await page.waitForTimeout(700); }
