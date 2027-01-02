@@ -402,7 +402,7 @@ export default function AutopilotPage() {
           <ErrorBanner message={fetchError} onRetry={() => { setFetchError(null); setLoading(true); fetchAndAnalyze(); }} />
           {/* Loading */}
           {loading && (
-            <section className={`sd-panel ${s.panel} ${s.state}`} role="status" aria-live="polite">
+            <section className={`sd-panel ${s.panel} ${s.state}`} role="status" aria-live="polite" data-sp-page-loading>
               <p className={s.copy}>Analyzing Your Training History...</p>
             </section>
           )}

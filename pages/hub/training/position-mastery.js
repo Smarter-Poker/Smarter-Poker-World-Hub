@@ -307,7 +307,7 @@ export default function PositionMasteryPage() {
 
           {/* Loading */}
           {loading && (
-            <section className={`sd-panel ${s.panel} ${s.state}`} role="status" aria-live="polite">
+            <section className={`sd-panel ${s.panel} ${s.state}`} role="status" aria-live="polite" data-sp-page-loading>
               <p className={s.copy}>Loading Position Data...</p>
             </section>
           )}

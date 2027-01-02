@@ -26,7 +26,7 @@ const signedIn = { storageState: { cookies: [], origins: [{ origin: baseURL, loc
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /(hub|earn-diamonds)-live\.spec\.ts$/,
+  testMatch: /(hub|earn-diamonds|loading-jump|diamond-wallet)-live\.spec\.ts$/,
   forbidOnly: true,
   retries: 0,
   workers: 2,
@@ -39,6 +39,6 @@ export default defineConfig({
     { name: 'hub-live-phone', use: { ...devices['Pixel 5'], viewport: { width: 390, height: 664 }, ...signedIn } },
     // Every browser on an iPhone is WebKit. Claiming a daily reward is the one action checked there.
     { name: 'hub-live-iphone', grep: /waiting daily reward/, use: { ...devices['iPhone 13'], ...signedIn } },
-    { name: 'hub-live-desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, ...signedIn } },
+    { name: 'hub-live-desktop', testIgnore: /loading-jump-live/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, ...signedIn } },
   ],
 });

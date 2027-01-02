@@ -224,7 +224,7 @@ export function PAStyles() {
                 border-bottom: 1px solid #445e77 !important;
             }
             .pa-sheet-title {
-                font-family: 'Arial Narrow','Rajdhani',Arial,sans-serif;
+                font-family: 'Arial Narrow','Rajdhani','Rajdhani Fallback Arial','Rajdhani Fallback Roboto',Arial,sans-serif;
                 font-size: clamp(19px, 4vw, 23px) !important;
                 letter-spacing: 0;
                 text-shadow: 0 2px 0 #243951, 0 3px 6px #020914;

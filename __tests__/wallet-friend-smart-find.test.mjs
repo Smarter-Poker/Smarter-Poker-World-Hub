@@ -39,6 +39,6 @@ test('a gift is the whole number typed, never a reading of "1.5" or "1e3"', () =
     new URL('../src/components/store/DiamondWalletModal.jsx', import.meta.url),
     'utf8'
   );
-  assert.ok(src.includes('/^\\d+$/.test(typedAmount)'));
+  assert.ok(src.includes('parseWholeDiamonds(transferAmount)'));
   assert.ok(!src.includes('parseInt(transferAmount'));
 });

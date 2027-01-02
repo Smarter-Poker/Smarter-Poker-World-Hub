@@ -69,6 +69,7 @@ import {
   findFriends,
   friendSearchLength,
 } from '../../lib/store/friendSmartFind.mjs';
+import { parseWholeDiamonds } from '../../lib/store/wholeDiamonds.mjs';
 import { formatWalletDescriptionParts } from '../../lib/store/walletDescription.mjs';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 // #SMARTERDESIGN: chrome nine-slice surfaces, cobalt selection; see the header.
@@ -1257,14 +1258,8 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
     // after the dialog opened
     const recipient = confirmTransfer ? confirmTransfer.recipient : transferRecipient;
     if (!recipient || (!confirmTransfer && !transferAmount)) return;
-    // Digits only: "1e3" used to pass the whole-number check and send 1.
-    const typedAmount = String(transferAmount).trim();
-    const amount = confirmTransfer
-      ? confirmTransfer.amount
-      : /^\d+$/.test(typedAmount)
-        ? Number(typedAmount)
-        : NaN;
-    if (!Number.isSafeInteger(amount) || amount < 1) {
+    const amount = confirmTransfer ? confirmTransfer.amount : parseWholeDiamonds(transferAmount);
+    if (amount === null) {
       setTransferError('Enter A Whole Number Of Diamonds');
       return;
     }

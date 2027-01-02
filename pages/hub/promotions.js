@@ -5,7 +5,6 @@
  */
 
 import SEOHead from '../../src/components/seo/SEOHead';
-import useHasMounted from '../../src/hooks/useHasMounted';
 import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import { usePersistedState } from '../../src/hooks/usePersistedState';
@@ -60,7 +59,6 @@ function getDetailUrl(pageType, pageId) {
 export default function PromotionsPage() {
     // A spinner is a promise to someone who is waiting, and nothing waits
     // on the server (AEO phase 3, 2026-09-19).
-    const hasMounted = useHasMounted();
     const [menuOpen, setMenuOpen] = useState(false);
     const [activeTab, setActiveTab] = usePersistedState('sp-filters-promotions', 'all');
     const [searchQuery, setSearchQuery] = useState('');
@@ -77,7 +75,7 @@ export default function PromotionsPage() {
     const menuConfig = getMenuConfig('promotions', null, {}, {});
 
     // SWR-backed promotions — cached 60s, instant on revisit
-    const { data: swrData, error, isLoading: loading, mutate: refreshPromotions } = useSWR('/api/poker/promotions', (url) =>
+    const { data: swrData, error, mutate: refreshPromotions } = useSWR('/api/poker/promotions', (url) =>
         fetch(url).then(r => { if (!r.ok) throw new Error('Failed to fetch promotions'); return r.json(); })
             .then(json => { if (!json.success) throw new Error('Failed to fetch promotions'); return json.promotions || json.data || []; })
     );
@@ -228,7 +226,7 @@ export default function PromotionsPage() {
                         by somebody else. */}
                     <HubPromoRail limit={3} />
 
-                    {hasMounted && loading ? (
+                    {!swrData && !error ? (
                         <div className="state-box">
                             <div className="spinner" />
                             <p>Loading Promotions...</p>

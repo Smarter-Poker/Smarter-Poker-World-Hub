@@ -9,6 +9,7 @@ import { savedDiscovery, hostPoint } from '../../src/lib/poker-near-me/localDisc
  * Shows currently running and upcoming series by default, soonest first
  */
 import React, { useState, useEffect, useMemo, useCallback, useRef, useDeferredValue } from 'react';
+import VenueMap, { PageMapErrorBoundary as MapErrorBoundary } from '../../src/components/poker-near-me/PageVenueMap';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -69,8 +70,6 @@ const POKER_SERIES_FAQS = [
 ];
 
 // ─── Lazy-load components ───
-const VenueMap = dynamic(() => import('../../src/components/poker-near-me/VenueMap').then(m => ({ default: m.default })), { ssr: false });
-const MapErrorBoundary = dynamic(() => import('../../src/components/poker-near-me/VenueMap').then(m => ({ default: m.MapErrorBoundary })), { ssr: false });
 
 // ─── Tour Colors ───
 const TOUR_COLORS = {

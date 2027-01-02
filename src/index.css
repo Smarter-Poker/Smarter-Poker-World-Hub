@@ -112,6 +112,13 @@ body:has([data-sp-scroll-shell=docked]) {
   min-height: 0 !important;
 }
 
+/* A page's loading card holds a screen of room below itself. The rule above takes away the
+   height a page shell reserves, so without this the About section rode up under a short
+   loading card and jumped away when the page arrived (2027-01-02). */
+[data-sp-page-loading] {
+  margin-block-end: 100dvh !important;
+}
+
 #__next > div:has(> [data-sp-signup-dock]) > :is(div, main) > :is(main, article):not([role], [aria-modal]) {
   padding-bottom: 16px !important;
 }

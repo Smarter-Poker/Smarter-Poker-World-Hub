@@ -9,6 +9,7 @@ import { savedDiscovery, hostPoint, localTours } from '../../src/lib/poker-near-
  * Left sidebar + map + premium tour cards
  */
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import VenueMap, { PageMapErrorBoundary as MapErrorBoundary } from '../../src/components/poker-near-me/PageVenueMap';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -56,8 +57,6 @@ import FullScreenPageOverlay from '../../src/components/ui/FullScreenPageOverlay
 // ─── Lazy-load components ───
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), { ssr: false });
-const VenueMap = dynamic(() => import('../../src/components/poker-near-me/VenueMap').then(m => ({ default: m.default })), { ssr: false });
-const MapErrorBoundary = dynamic(() => import('../../src/components/poker-near-me/VenueMap').then(m => ({ default: m.MapErrorBoundary })), { ssr: false });
 const IframeModal = dynamic(() => import('../../src/components/ui/IframeModal'), { ssr: false });
 import useSWR from 'swr';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';

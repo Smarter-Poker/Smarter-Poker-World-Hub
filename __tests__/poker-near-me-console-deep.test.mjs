@@ -36,6 +36,7 @@ function seriesHydrationFixture() {
     '../../src/components/ui/FullScreenPageOverlay': frame, '../../src/components/ui/UniversalHeader': empty,
     '../../src/components/poker-near-me/PokerNearMeFamilyNav': empty, '../../src/components/seo/HubPageSummary': empty,
     '../../src/components/poker-near-me/PnmImageHeader': empty,
+    '../../src/components/poker-near-me/PageVenueMap': { __esModule: true, default: empty, PageMapErrorBoundary: empty },
     '../../src/components/poker-near-me/SkipToMainLink': empty,
     '../../src/components/ui/HamburgerMenu': empty, '../../src/config/hamburgerMenus': { getMenuConfig: () => ({}) },
     '../../src/hooks/useVenueRealtime': empty, '../../src/lib/geoUtils': { resolveEntityCoordinates: () => null, haversineDistance: () => 0 },
