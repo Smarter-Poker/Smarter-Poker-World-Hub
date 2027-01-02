@@ -78,7 +78,6 @@ import {
   computeWhaleSlaEscalations,
   loadUnifiedFirstPartyB2BPipeline,
   previewOutreachDraftBatch,
-  promoteVerifiedPublicEventsFromSocialLeads,
   recoverStrandedOwnerApprovalDrafts,
   runAutonomousLeadOutreachAndFollowups,
   runAutonomousMultiSourceLeadScraper,
@@ -3122,43 +3121,6 @@ async function handler(req, res) {
 
       if (body.action === 'export_captured_csv') {
         return await exportCapturedLeadsCsv(adm, res, body.vertical || '');
-      }
-
-      if (body.action === 'publish_unclaimed_listing') {
-        const mfaGate = await ensureWriteSecondFactor(req, gate);
-        if (!mfaGate.ok) {
-          return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
-        }
-        const singleId = body.socialLeadId ? String(body.socialLeadId).trim() : null;
-        const listIds = Array.isArray(body.socialLeadIds)
-          ? body.socialLeadIds
-              .map((id) => String(id || '').trim())
-              .filter((id) => UUID_RE.test(id))
-              .slice(0, 50)
-          : [];
-        if (singleId && !UUID_RE.test(singleId)) {
-          return res.status(400).json({ error: 'Valid socialLeadId UUID Is Required.' });
-        }
-        if (!singleId && listIds.length === 0 && body.autoSelect !== true) {
-          return res.status(400).json({
-            error: 'Provide socialLeadId Or socialLeadIds Array To Publish Unclaimed Directory Listings.',
-          });
-        }
-        const promo = await promoteVerifiedPublicEventsFromSocialLeads(adm, {
-          socialLeadId: singleId,
-          socialLeadIds: listIds,
-          limit: Math.max(1, Math.min(30, listIds.length || 6)),
-        });
-        if (!promo.ok) {
-          return res.status(500).json({
-            error: promo.error || 'Failed To Publish Unclaimed Directory Listing.',
-          });
-        }
-        return res.status(200).json({
-          ok: true,
-          action: 'publish_unclaimed_listing',
-          ...promo,
-        });
       }
 
       if (body.action === 'send_direct_followup') {

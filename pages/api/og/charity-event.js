@@ -9,6 +9,7 @@
  */
 import { ImageResponse } from '@vercel/og';
 import { isSyntheticGrowthRecord } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+import { formatStatedDollars, isHeadlineListing } from '../../../src/lib/growth/publicCharityListings.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -40,7 +41,7 @@ async function fetchPublicCharityBySlug(slug) {
   const serviceKey = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!baseUrl || !serviceKey) return null;
   try {
-    const endpoint = `${baseUrl}/rest/v1/growth_charity_events?slug=eq.${encodeURIComponent(slug)}&is_public=eq.true&select=slug,table_code,organization_name,event_title,city,state,event_date,target_raise_dollars,suggested_buyin_dollars,table_sponsor_dollars,cobrand_vendor_name,prize_mode&limit=1`;
+    const endpoint = `${baseUrl}/rest/v1/growth_charity_events?slug=eq.${encodeURIComponent(slug)}&is_public=eq.true&select=slug,listing_origin,table_code,organization_name,event_title,city,state,event_date,target_raise_dollars,suggested_buyin_dollars,table_sponsor_dollars,cobrand_vendor_name,prize_mode&limit=1`;
     const resp = await fetch(endpoint, {
       method: 'GET',
       headers: {
@@ -84,9 +85,8 @@ export function buildCharityOgModel(searchParams, dbRow = null) {
     : get('city');
   const city = cleanCardText(cityRaw, 'Live Community Fundraiser', 56);
   const dateLabel = cleanCardText(dbRow?.event_date || get('date'), '', 24);
-  const buyin = cleanDollars(dbRow?.suggested_buyin_dollars ?? get('buyin'), 100, 25000);
-  const goal = cleanDollars(dbRow?.target_raise_dollars ?? get('goal'), 5000, 5000000);
-  const sponsor = cleanDollars(dbRow?.table_sponsor_dollars ?? get('sponsor'), 250, 100000);
+  // A figure nobody stated is left off the card.
+  const figure = (row, param, max) => formatStatedDollars(cleanDollars(row ?? get(param), 0, max));
   const prizeMode = (dbRow?.prize_mode || get('prizeMode')) === 'prize_in_kind' ? 'prize_in_kind' : 'cash_split';
 
   const subtitleParts = [`Benefiting ${org}`, city];
@@ -98,9 +98,9 @@ export function buildCharityOgModel(searchParams, dbRow = null) {
     org,
     title,
     subtitle: subtitleParts.join(' | '),
-    buyinFormatted: `$${buyin.toLocaleString('en-US')}`,
-    goalFormatted: `$${goal.toLocaleString('en-US')}`,
-    sponsorFormatted: `$${sponsor.toLocaleString('en-US')}`,
+    buyinFormatted: figure(dbRow?.suggested_buyin_dollars, 'buyin', 25000),
+    goalFormatted: figure(dbRow?.target_raise_dollars, 'goal', 5000000),
+    sponsorFormatted: figure(dbRow?.table_sponsor_dollars, 'sponsor', 100000),
     prizeLabel: prizeMode === 'prize_in_kind' ? 'NON-CASH PRIZES' : 'PLAYER & SPONSOR RSVP',
     domain: slug ? `Smarter.Poker/Charity/${slug}` : 'Smarter.Poker/Start/Charity-Poker',
   };
@@ -111,6 +111,12 @@ export default async function handler(req) {
     const { searchParams } = new URL(req.url);
     const rawSlug = String(searchParams.get('slug') || '').trim().toLowerCase();
     const dbRow = rawSlug ? await fetchPublicCharityBySlug(rawSlug) : null;
+    if (isHeadlineListing(dbRow)) {
+      return new Response('Charity Event Not Found', {
+        status: 404,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
     const model = buildCharityOgModel(searchParams, dbRow);
 
     return new ImageResponse(
@@ -260,112 +266,50 @@ export default async function handler(req) {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'stretch' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  padding: '12px 20px',
-                  marginRight: 14,
-                  borderRadius: 0,
-                  background: '#0d192b',
-                  border: '1px solid #355270',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    color: '#86DAFF',
-                    letterSpacing: 1.1,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  SUGGESTED DONATION
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    fontSize: 24,
-                    fontWeight: 900,
-                    color: '#38BDF8',
-                    marginTop: 5,
-                  }}
-                >
-                  {model.buyinFormatted}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  padding: '12px 20px',
-                  marginRight: 14,
-                  borderRadius: 0,
-                  background: '#0d192b',
-                  border: '1px solid #355270',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    color: '#86DAFF',
-                    letterSpacing: 1.1,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  FUNDRAISING GOAL
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    fontSize: 24,
-                    fontWeight: 900,
-                    color: '#38bdf8',
-                    marginTop: 5,
-                  }}
-                >
-                  {model.goalFormatted}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  padding: '12px 20px',
-                  borderRadius: 0,
-                  background: '#0d192b',
-                  border: '1px solid #355270',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    color: '#86DAFF',
-                    letterSpacing: 1.1,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  TABLE SPONSORSHIP
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    fontSize: 24,
-                    fontWeight: 900,
-                    color: '#F2F7FF',
-                    marginTop: 5,
-                  }}
-                >
-                  {model.sponsorFormatted}
-                </div>
-              </div>
+              {[
+                ['SUGGESTED DONATION', model.buyinFormatted],
+                ['FUNDRAISING GOAL', model.goalFormatted],
+                ['TABLE SPONSORSHIP', model.sponsorFormatted],
+              ]
+                .filter(([, figure]) => figure)
+                .map(([label, figure]) => (
+                  <div
+                    key={label}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      padding: '12px 20px',
+                      marginRight: 14,
+                      borderRadius: 0,
+                      background: '#0d192b',
+                      border: '1px solid #355270',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: '#86DAFF',
+                        letterSpacing: 1.1,
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      {label}
+                    </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        fontSize: 24,
+                        fontWeight: 900,
+                        color: '#38BDF8',
+                        marginTop: 5,
+                      }}
+                    >
+                      {figure}
+                    </div>
+                  </div>
+                ))}
             </div>
 
             <div

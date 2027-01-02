@@ -15,6 +15,7 @@
  */
 
 import { validateSignupEmail } from '../acquisition/emailValidation.mjs';
+import { isHeadlineListing, statedDollars } from './publicCharityListings.mjs';
 import disposableEmailDomains from '../disposableEmailDomains.js';
 
 function randomHexBytes(byteLen) {
@@ -1774,37 +1775,31 @@ export function buildGrowthToolJsonLd({
   };
 }
 
-export function buildCharityEventJsonLd(event = {}, referenceDate = new Date()) {
-  const slug = event.slug || 'charity-poker-night';
-  const url = `https://smarter.poker/charity/${slug}`;
-  let startDate = event.event_date ? String(event.event_date).trim() : '';
-  if (!startDate) {
-    const ct = getChicagoCalendarYmd(referenceDate);
-    const rawEventMonth = Number(event.event_month ?? event.eventMonth);
-    const fallbackMonth =
-      Number.isInteger(rawEventMonth) && rawEventMonth >= 1 && rawEventMonth <= 12
-        ? rawEventMonth
-        : 3;
-    const mm = String(fallbackMonth).padStart(2, '0');
-    const candidateThisYear = `${String(ct.year).padStart(4, '0')}-${mm}-15`;
-    startDate =
-      candidateThisYear < ct.isoDate
-        ? `${String(ct.year + 1).padStart(4, '0')}-${mm}-15`
-        : candidateThisYear;
+/**
+ * What Google is told. Only an event whose organizer stated its date is an Event, and only a stated
+ * buy-in is an Offer. Anything else returns null and the page carries no event data (2027-01-02:
+ * an empty date used to become the 15th of a guessed month, and an empty buy-in $100 in stock).
+ */
+export function buildCharityEventJsonLd(event) {
+  const startDate = String(event?.event_date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}/.test(startDate) || !event.slug || !event.organization_name || isHeadlineListing(event)) {
+    return null;
   }
+  const buyIn = statedDollars(event.suggested_buyin_dollars);
+  const url = `https://smarter.poker/charity/${event.slug}`;
   const locationName = [event.city, event.state].filter(Boolean).join(', ') || 'United States';
   return {
     '@context': 'https://schema.org',
     '@type': 'Event',
-    name: event.event_title || `${event.organization_name || 'Charity'} Poker Fundraiser`,
+    name: event.event_title || `${event.organization_name} Poker Fundraiser`,
     startDate,
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     eventStatus: 'https://schema.org/EventScheduled',
     url,
-    description: `Charity Poker Fundraiser Benefiting ${event.organization_name || 'Local Nonprofit'}. Suggested Donation Buy-In $${event.suggested_buyin_dollars || 100}.`,
+    description: `Charity Poker Fundraiser Benefiting ${event.organization_name}.${buyIn ? ` Suggested Donation Buy-In $${buyIn}.` : ''}`,
     organizer: {
       '@type': 'Organization',
-      name: event.organization_name || 'Charity Poker Organizer',
+      name: event.organization_name,
       url,
     },
     location: {
@@ -1812,18 +1807,22 @@ export function buildCharityEventJsonLd(event = {}, referenceDate = new Date()) 
       name: locationName,
       address: {
         '@type': 'PostalAddress',
-        addressLocality: event.city || 'Local Venue',
-        addressRegion: event.state || 'US',
+        ...(event.city ? { addressLocality: event.city } : {}),
+        ...(event.state ? { addressRegion: event.state } : {}),
         addressCountry: 'US',
       },
     },
-    offers: {
-      '@type': 'Offer',
-      url,
-      price: String(event.suggested_buyin_dollars || 100),
-      priceCurrency: 'USD',
-      availability: 'https://schema.org/InStock',
-    },
+    ...(buyIn
+      ? {
+          offers: {
+            '@type': 'Offer',
+            url,
+            price: String(buyIn),
+            priceCurrency: 'USD',
+            availability: 'https://schema.org/InStock',
+          },
+        }
+      : {}),
   };
 }
 

@@ -1652,7 +1652,6 @@ export default function AdminGrowthLeadsConsole() {
   const [autoPipelineRunResult, setAutoPipelineRunResult] = useState(null);
   const [attributionMatrix, setAttributionMatrix] = useState(null);
   const [cohortAttribution, setCohortAttribution] = useState(null);
-  const [publishingListingIds, setPublishingListingIds] = useState({});
   const [cronDryRunPreview, setCronDryRunPreview] = useState(false);
   const [cronTriggerBusy, setCronTriggerBusy] = useState('');
   const [cronTriggerResult, setCronTriggerResult] = useState(null);
@@ -2285,75 +2284,6 @@ export default function AdminGrowthLeadsConsole() {
     'Manual Operator Login: https://smarter.poker/commander/login',
     'Email: demo@clubjaqk.com | Password: ClubJAQK247! | PIN: 1234',
   ].join('\n');
-
-  const handlePublishUnclaimedListing = async (lead) => {
-    if (!lead?.id || publishingListingIds[lead.id]) return;
-    const leadId = lead.id;
-    setPublishingListingIds((prev) => ({ ...prev, [leadId]: true }));
-    setFeedback(null);
-    const currentDeepLink =
-      typeof window !== 'undefined'
-        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
-        : '/admin/growth-leads';
-    try {
-      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'publish_unclaimed_listing',
-          socialLeadId: leadId,
-          leadId,
-        }),
-      });
-      if (redirected || !res) return;
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 403 && json?.requiresMfa) {
-        setMfaRequired(true);
-        setFeedback({
-          type: 'error',
-          text: json.error || 'Second-Factor Verification Required To Publish Unclaimed Public Listing.',
-          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
-          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
-        });
-        return;
-      }
-      if (!res.ok) {
-        setFeedback({
-          type: 'error',
-          text: json?.error || `Failed To Publish Unclaimed Listing (HTTP ${res.status}).`,
-        });
-        return;
-      }
-      setMfaRequired(false);
-      const publishedPath = json.publicUrl || json.listingPath || json.slug || '';
-      setLeads((prev) =>
-        prev.map((item) =>
-          item.id === leadId
-            ? {
-                ...item,
-                ...(json.lead && typeof json.lead === 'object' ? json.lead : {}),
-                unclaimed_listing_url: publishedPath || item.unclaimed_listing_url || 'published',
-              }
-            : item
-        )
-      );
-      setFeedback({
-        type: 'ok',
-        text: `Published Unclaimed Public Event Listing${publishedPath ? ` (${publishedPath})` : ''} For @${lead.author_handle}.`,
-      });
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err?.message || 'Network Error Publishing Unclaimed Event Listing.',
-      });
-    } finally {
-      setPublishingListingIds((prev) => {
-        const next = { ...prev };
-        delete next[leadId];
-        return next;
-      });
-    }
-  };
 
   const handleOneClickSocialOutreach = async (lead, preferredDraft = '') => {
     if (!lead?.id) return;
@@ -8101,22 +8031,6 @@ export default function AdminGrowthLeadsConsole() {
                             ? 'Copied Personalized Preview!'
                             : 'Copy Personalized Preview Link'}
                         </button>
-
-                        {(lead.vertical === 'charities' || lead.vertical === 'bar_leagues') ? (
-                          <button
-                            type="button"
-                            disabled={Boolean(publishingListingIds[lead.id])}
-                            onClick={() => void handlePublishUnclaimedListing(lead)}
-                            data-testid={`publish-unclaimed-listing-${lead.id}`}
-                            style={S.btnEmerald}
-                          >
-                            {publishingListingIds[lead.id]
-                              ? 'Publishing Unclaimed Listing...'
-                              : lead.unclaimed_listing_url
-                                ? 'Unclaimed Listing Published'
-                                : 'Publish Unclaimed Listing'}
-                          </button>
-                        ) : null}
 
                         {lead.vertical === 'poker_clubs' ? (
                           <button

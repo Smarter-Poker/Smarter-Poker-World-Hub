@@ -15,6 +15,7 @@ import React from 'react';
 import { ImageResponse } from '@vercel/og';
 import { buildQrMatrix } from '../../../src/lib/growth/qrSvg.mjs';
 import { isSyntheticGrowthRecord } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+import { isHeadlineListing } from '../../../src/lib/growth/publicCharityListings.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -85,6 +86,7 @@ export async function fetchPublicFlyerDataByCode(rawCode, fetchImpl = globalThis
     const rawClock = Array.isArray(clockRows) && clockRows[0] ? clockRows[0] : null;
 
     if (
+      isHeadlineListing(rawCharity) ||
       (rawCharity && isSyntheticGrowthRecord(rawCharity)) ||
       (rawClock && isSyntheticGrowthRecord(rawClock))
     ) {

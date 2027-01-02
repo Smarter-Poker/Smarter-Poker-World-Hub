@@ -71,6 +71,7 @@ import { buildMagazineStorySitemapEntries } from '../magazine/magazineStoryPages
 import { ALL_COURSES } from '../../content/academy/curriculum.js';
 import { PUBLIC_LESSONS_PATH, PUBLIC_LESSON_TOPICS, publicLessonPath } from '../../content/academy/lessonSeo.mjs';
 import { STATE_CHARITY_GUIDES } from '../growth/stateCharityGuides.mjs';
+import { isHeadlineListing, onlyShownCharityListings } from '../growth/publicCharityListings.mjs';
 
 export const SITE_URL = 'https://smarter.poker';
 export const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -1180,10 +1181,11 @@ export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
         client = getSitemapNewsServerClient(url, key);
       }
       const res = await withSitemapTimeout(
-        client
-          .from('growth_charity_events')
-          .select('slug, table_code, organization_name, event_title, is_public, updated_at')
-          .eq('is_public', true)
+        onlyShownCharityListings(
+          client
+            .from('growth_charity_events')
+            .select('slug, table_code, organization_name, event_title, is_public, listing_origin, updated_at')
+        )
           .not('slug', 'is', null)
           .order('updated_at', { ascending: false })
           .limit(SITEMAP_GROWTH_STREAM_LIMIT),
@@ -1202,7 +1204,7 @@ export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
   const seen = new Set();
   const out = [];
   for (const row of Array.isArray(rows) ? rows : []) {
-    if (!row || row.is_public === false) continue;
+    if (!row || row.is_public === false || isHeadlineListing(row)) continue;
     const slug = String(row.slug || '').trim().toLowerCase();
     if (
       !/^[a-z0-9][a-z0-9-]{1,80}$/.test(slug) ||

@@ -17,6 +17,7 @@ import * as realClubMetadataCache from '../../src/lib/messenger/clubMetadataCach
 import * as realExactEmailPattern from '../../src/lib/security/exactEmailPattern.mjs';
 import * as realListedPlayers from '../../src/lib/server/listedPlayers.mjs';
 import * as realImportServer from '../../src/lib/home-games/importServer.mjs';
+import * as realPublicCharityListings from '../../src/lib/growth/publicCharityListings.mjs';
 import * as realCityWelcome from '../../src/lib/growth/cityWelcome.mjs';
 import * as realNoticeVisits from '../../src/lib/promoCampaigns/noticeVisits.mjs';
 import * as realCommanderDemoRequest from '../../src/lib/growth/commanderDemoRequest.mjs';
@@ -80,6 +81,8 @@ export async function loadModule(path, dependencies, context) {
             || (name === 'noticeVisits' ? realNoticeVisits : undefined)
             // Both take the database client as an argument, or are plain rules about a name.
             || (name === 'importServer' ? realImportServer : undefined)
+            // Which charity events a person may see is one rule; a route under test gets the real one.
+            || (name === 'publicCharityListings' ? realPublicCharityListings : undefined)
             || (name === 'cityWelcome' ? realCityWelcome : undefined)
             || (name === 'listedPlayers' ? realListedPlayers : undefined)
             || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined)
