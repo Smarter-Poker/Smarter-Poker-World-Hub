@@ -941,3 +941,10 @@ test('the answers kept for ten minutes never grow past their limit', async () =>
   assert.ok(reads > before, 'the oldest made room');
 });
 
+test('the bar poker list is as wide as the phone on Home Games Near Me', () => {
+  const page = readFileSync(new URL('../pages/hub/home-games/near-me.js', import.meta.url), 'utf8');
+  const centered = page.match(/style=\{\{[^}]*margin: '[^']*auto[^}]*\}\}/g);
+  assert.ok(centered.length >= 2);
+  for (const style of centered) assert.match(style, /width: '100%'|textAlign/, 'a centered child of a grid shrinks to its words');
+  assert.match(readFileSync(new URL('../scripts/qualification/pokerNearMeLive.mjs', import.meta.url), 'utf8'), /home-games\/near-me[\s\S]*width >= 280/, 'and the live phone check measures it');
+});

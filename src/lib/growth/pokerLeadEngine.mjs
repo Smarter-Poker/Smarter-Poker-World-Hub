@@ -6381,3 +6381,255 @@ export function generateSixCharLiveClockCode() {
   }
   return out;
 }
+
+const GENERIC_ORG_PLACEHOLDERS = new Set([
+  'your poker room',
+  'poker organizer',
+  'poker host',
+  'organizer',
+  'unknown',
+]);
+
+function sanitizeJaqkDemoOrgParam(rawOrg) {
+  if (typeof rawOrg !== 'string') return '';
+  const cleaned = rawOrg
+    .replace(/[<>\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  if (!cleaned || GENERIC_ORG_PLACEHOLDERS.has(cleaned.toLowerCase())) return '';
+  return cleaned;
+}
+
+/**
+ * Resolves a prospect's vertical (plus optional `source_type` / `series_id`) to the
+ * highest-converting Club JAQK live screen and buyer `role` persona, appending
+ * `?demo=jaqk&fast=1&role=<role>` plus `&org=<orgName>` and `&outreach=<outreachToken>`.
+ */
+export function resolveVerticalClubJaqkDemoPath(
+  vertical,
+  {
+    orgName = '',
+    outreachToken = '',
+    roleOverride = '',
+    sourceType = '',
+    source_type = '',
+    seriesId = null,
+    series_id = null,
+  } = {}
+) {
+  const rowInput = vertical && typeof vertical === 'object' ? vertical : null;
+  const rawVert = rowInput ? rowInput.vertical : vertical;
+  const normVert = String(rawVert || '').trim().toLowerCase();
+  const effSourceType = String(
+    sourceType || source_type || rowInput?.source_type || rowInput?.sourceType || ''
+  )
+    .trim()
+    .toLowerCase();
+  const effSeriesId =
+    seriesId ?? series_id ?? rowInput?.series_id ?? rowInput?.seriesId ?? null;
+  const isSeriesProspect =
+    effSourceType === 'poker_series_website' ||
+    (effSeriesId !== null && effSeriesId !== undefined && String(effSeriesId).trim() !== '');
+
+  let basePath = '/commander/tables';
+  let defaultRole = 'owner';
+
+  if (isSeriesProspect || normVert === 'charities' || normVert === 'college_corporate') {
+    basePath = '/commander/tournaments';
+    defaultRole = 'td';
+  } else if (normVert === 'bar_leagues') {
+    basePath = '/commander/leagues';
+    defaultRole = 'td';
+  } else if (normVert === 'casino_vendors') {
+    basePath = '/commander/table-tablets';
+    defaultRole = 'tablets';
+  }
+
+  const rawRole = String(roleOverride || '').trim().toLowerCase();
+  const role = /^[a-z0-9_-]{1,24}$/.test(rawRole) ? rawRole : defaultRole;
+
+  const cleanOrg = sanitizeJaqkDemoOrgParam(
+    orgName ||
+      rowInput?.organization_name ||
+      rowInput?.organizationName ||
+      rowInput?.venue_name ||
+      rowInput?.venueName ||
+      rowInput?.name ||
+      ''
+  );
+  const rawTok = String(
+    outreachToken ||
+      rowInput?.tracking_token ||
+      rowInput?.trackingToken ||
+      rowInput?.outreach_token ||
+      rowInput?.outreachToken ||
+      ''
+  ).trim();
+  const cleanTok = /^[A-Za-z0-9_-]{4,80}$/.test(rawTok) ? rawTok : '';
+
+  const params = new URLSearchParams();
+  params.set('demo', 'jaqk');
+  params.set('fast', '1');
+  params.set('role', role);
+  if (cleanOrg) params.set('org', cleanOrg);
+  if (cleanTok) params.set('outreach', cleanTok);
+
+  return `${basePath}?${params.toString()}`;
+}
+
+/**
+ * Builds an absolute `https://smarter.poker/commander/<vertical-path>?demo=jaqk&fast=1...`
+ * personalized Club JAQK demo link from any CRM lead, outreach row, or multi-channel venue card.
+ */
+export function buildPersonalizedProspectJaqkUrl(lead = {}, origin = 'https://smarter.poker') {
+  const rec = lead && typeof lead === 'object' ? lead : {};
+  const tc =
+    rec.tool_config && typeof rec.tool_config === 'object' && !Array.isArray(rec.tool_config)
+      ? rec.tool_config
+      : {};
+  const venueTypeLower = String(rec.venueType || rec.venue_type || '').trim().toLowerCase();
+  const inferredVertical =
+    rec.vertical ||
+    (venueTypeLower.includes('charity')
+      ? 'charities'
+      : venueTypeLower.includes('league')
+        ? 'bar_leagues'
+        : 'poker_clubs');
+  const orgCandidate =
+    rec.organization_name ||
+    rec.organizationName ||
+    rec.matched_venue_name ||
+    rec.venue_name ||
+    rec.venueName ||
+    rec.name ||
+    rec.prospect_name ||
+    rec.display_name ||
+    (rec.author_handle ? String(rec.author_handle).replace(/^@+/, '') : '') ||
+    '';
+  const outreachTok =
+    rec.tracking_token ||
+    rec.trackingToken ||
+    rec.outreach_token ||
+    rec.outreachToken ||
+    tc.outreachToken ||
+    '';
+  const roleOverride = rec.rolePersona || tc.rolePersona || '';
+  const pathWithQuery = resolveVerticalClubJaqkDemoPath(inferredVertical, {
+    orgName: orgCandidate,
+    outreachToken: outreachTok,
+    roleOverride,
+    sourceType: rec.source_type || rec.sourceType || '',
+    seriesId: rec.series_id ?? rec.seriesId ?? null,
+  });
+  const baseOrigin = String(origin || 'https://smarter.poker').replace(/\/+$/, '');
+  return `${baseOrigin}${pathWithQuery}`;
+}
+
+export const COMMANDER_EXPLORED_SURFACE_LABELS = Object.freeze({
+  cashier: 'Cashier Cage',
+  cage: 'Cashier Cage',
+  tournaments: 'Live Tournament Clock',
+  tournament: 'Live Tournament Clock',
+  clock: 'Live Tournament Clock',
+  'clock-setup': 'Live Tournament Clock',
+  'tournament-clock': 'Live Tournament Clock',
+  'close-day': 'End-Of-Day Z-Report',
+  close_day: 'End-Of-Day Z-Report',
+  'z-report': 'End-Of-Day Z-Report',
+  z_report: 'End-Of-Day Z-Report',
+  eod: 'End-Of-Day Z-Report',
+  waitlist: 'Waitlist Desk',
+  desk: 'Waitlist Desk',
+  'desk-display': 'Waitlist Desk',
+  tables: 'Tables & Floor',
+  floor: 'Tables & Floor',
+  cash: 'Tables & Floor',
+  kiosk: 'Player Kiosk',
+  'churn-prediction': 'AI Churn Prediction',
+  churn_prediction: 'AI Churn Prediction',
+  churn: 'AI Churn Prediction',
+  'ai-churn': 'AI Churn Prediction',
+  leagues: 'League Standings & Seasons',
+  league: 'League Standings & Seasons',
+  'table-tablets': 'Dealer & Table Tablets',
+  table_tablets: 'Dealer & Table Tablets',
+  tablets: 'Dealer & Table Tablets',
+  ipad: 'Dealer & Table Tablets',
+  dealer: 'Dealer & Table Tablets',
+  td: 'Tournament Director Tablet',
+  displays: 'Lobby TV Display',
+  tv: 'Lobby TV Display',
+  display: 'Lobby TV Display',
+  members: 'Member & Player Directory',
+  players: 'Member & Player Directory',
+  promotions: 'High-Hand & Promo Displays',
+  'high-hand': 'High-Hand & Promo Displays',
+  jackpot: 'High-Hand & Promo Displays',
+  staff: 'Staff & Dealer Rotations',
+  dealers: 'Staff & Dealer Rotations',
+  tokes: 'Staff & Dealer Rotations',
+  reports: 'Floor Analytics & Reports',
+  analytics: 'Floor Analytics & Reports',
+  comps: 'Player Comps & Rewards',
+  comp: 'Player Comps & Rewards',
+  rewards: 'Player Comps & Rewards',
+  demo: 'Club JAQK Floor Overview',
+});
+
+/**
+ * Normalizes a raw surface token or `/commander/...` path into a clean canonical token
+ * suitable for storing in `growth_auto_outreach_queue.demo_surfaces_explored`.
+ */
+export function normalizeCommanderDemoSurfaceToken(rawSurface) {
+  if (typeof rawSurface !== 'string') return null;
+  let cleaned = rawSurface.trim();
+  if (!cleaned) return null;
+  if (/^https?:\/\//i.test(cleaned)) {
+    try {
+      cleaned = new URL(cleaned).pathname;
+    } catch {
+      return null;
+    }
+  }
+  cleaned = cleaned.split(/[?#]/)[0].trim().toLowerCase().replace(/\/+$/, '');
+  if (!cleaned) return null;
+  if (/^\/commander\/[a-z0-9/_-]{1,48}$/.test(cleaned)) {
+    return cleaned;
+  }
+  if (/^[a-z0-9_-]{1,40}$/.test(cleaned)) {
+    return cleaned;
+  }
+  return null;
+}
+
+/**
+ * Maps raw explored Club Commander demo paths or keys (e.g.
+ * `['/commander/cashier', '/commander/tournaments', '/commander/close-day']`)
+ * into deduplicated, crisp human-readable module names (`['Cashier Cage', 'Live Tournament Clock', 'End-Of-Day Z-Report']`).
+ */
+export function describeExploredCommanderSurfaces(surfaces) {
+  const rawList = Array.isArray(surfaces)
+    ? surfaces
+    : typeof surfaces === 'string' && surfaces.trim()
+      ? surfaces.split(/[,|\s]+/)
+      : [];
+  const labels = [];
+  for (const rawItem of rawList) {
+    const token = normalizeCommanderDemoSurfaceToken(String(rawItem ?? ''));
+    if (!token) continue;
+    const stripped = token.replace(/^\/commander\//, '').replace(/^\/+/, '');
+    const primarySlug = stripped.split('/')[0] || stripped;
+    const directLabel =
+      COMMANDER_EXPLORED_SURFACE_LABELS[stripped] ||
+      COMMANDER_EXPLORED_SURFACE_LABELS[primarySlug] ||
+      stripped
+        .replace(/[_/-]+/g, ' ')
+        .trim()
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+    if (directLabel && !labels.includes(directLabel)) {
+      labels.push(directLabel);
+    }
+  }
+  return labels;
+}

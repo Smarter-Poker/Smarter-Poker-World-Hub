@@ -164,6 +164,22 @@ await step('A shared room has its own picture', async () => {
   return `${(await picture.body()).length} bytes`;
 });
 
+// On January 1, 2027 the bar poker list on Home Games Near Me was 24px wide on a phone. The page
+// was no wider than the screen and every word was there, so nothing that looks for those saw it.
+await step('The bar poker list fills the phone on every page that holds it', async () => {
+  const seen = [];
+  for (const path of ['/hub/home-games', '/hub/home-games/near-me', '/hub/home-games/in/fl']) {
+    await open(path);
+    const head = page.locator('button', { hasText: 'Public Poker Nights' }).first();
+    await head.waitFor({ state: 'attached' });
+    await page.waitForTimeout(3000);
+    const width = await head.evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    need(width >= 280, `${path} shows it ${width}px wide`);
+    seen.push(width);
+  }
+  return `${seen.join(', ')}px wide`;
+});
+
 await browser.close();
 const failed = steps.find((s) => !s.ok);
 if (report) fs.writeFileSync(report, JSON.stringify({ steps, failure: failed ? `${failed.name}: ${failed.error}` : null }, null, 2));

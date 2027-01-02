@@ -22,9 +22,21 @@ import {
   buildAdminMfaHref,
   resolveFreshAccessToken,
 } from '../../../lib/admin/adminClientFetch';
-import { ALLOWED_VERTICALS, VERTICAL_CONFIG } from '../../../lib/growth/pokerLeadEngine.mjs';
+import {
+  ALLOWED_VERTICALS,
+  VERTICAL_CONFIG,
+  buildPersonalizedProspectJaqkUrl,
+  describeExploredCommanderSurfaces,
+  resolveVerticalClubJaqkDemoPath,
+} from '../../../lib/growth/pokerLeadEngine.mjs';
 import AdminDemoRequestsPanel from './AdminDemoRequestsPanel';
 import AdminEmailApprovalsPanel from './AdminEmailApprovalsPanel';
+
+export {
+  buildPersonalizedProspectJaqkUrl,
+  describeExploredCommanderSurfaces,
+  resolveVerticalClubJaqkDemoPath,
+};
 
 const VALID_VIEW_TABS = new Set([
   'emails',
@@ -162,6 +174,26 @@ function isHighIntentClickedAutoOutreachRow(r) {
       status !== 'converted' &&
       status !== 'unsubscribed')
   );
+}
+
+export function getExploredDemoModuleLabels(row) {
+  if (!row || typeof row !== 'object') return [];
+  const raw = Array.isArray(row.demo_surfaces_explored)
+    ? row.demo_surfaces_explored
+    : Array.isArray(row.demoSurfacesExplored)
+      ? row.demoSurfacesExplored
+      : Array.isArray(row.tool_config?.exploredSurfaces)
+        ? row.tool_config.exploredSurfaces
+        : [];
+  return describeExploredCommanderSurfaces(raw);
+}
+
+export function isHotExploredDemoOutreachRow(row) {
+  if (!row || typeof row !== 'object') return false;
+  const rawCount = Array.isArray(row.demo_surfaces_explored)
+    ? row.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim()).length
+    : 0;
+  return getExploredDemoModuleLabels(row).length >= 3 || rawCount >= 3;
 }
 
 function buildAutoOutreachCustomRoiUrl(r) {
@@ -4042,6 +4074,15 @@ export default function AdminGrowthLeadsConsole() {
   }, [resolvedAutoOutreach.items, vertical]);
   const highIntentClickedCount = highIntentClickedRows.length;
 
+  const hotExploredLiveDemoRows = useMemo(() => {
+    return resolvedAutoOutreach.items.filter((r) => {
+      if (!r || typeof r !== 'object') return false;
+      if (vertical && r.vertical && r.vertical !== vertical) return false;
+      return isHotExploredDemoOutreachRow(r);
+    });
+  }, [resolvedAutoOutreach.items, vertical]);
+  const hotExploredLiveDemoCount = hotExploredLiveDemoRows.length;
+
   const contactPacketReadyRows = useMemo(() => {
     return resolvedAutoOutreach.items.filter((r) => {
       if (!r || typeof r !== 'object') return false;
@@ -4054,7 +4095,7 @@ export default function AdminGrowthLeadsConsole() {
 
   const filteredAutoOutreachItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return resolvedAutoOutreach.items.filter((row) => {
+    const matched = resolvedAutoOutreach.items.filter((row) => {
       if (!row || typeof row !== 'object') return false;
       if (vertical && row.vertical && row.vertical !== vertical) return false;
       const status = String(row.outreach_status || 'queued').toLowerCase();
@@ -4068,6 +4109,12 @@ export default function AdminGrowthLeadsConsole() {
         : [];
       const demoLaunched = Boolean(row.demo_launched_at) || surfaces.length > 0;
 
+      if (
+        autoOutreachStatusFilter === 'explored_live_demo' &&
+        !isHotExploredDemoOutreachRow(row)
+      ) {
+        return false;
+      }
       if (
         autoOutreachStatusFilter === 'high_intent_clicked' &&
         !isHighIntentClickedAutoOutreachRow(row)
@@ -4137,6 +4184,28 @@ export default function AdminGrowthLeadsConsole() {
       }
       return true;
     });
+
+    // Pin hot demo visitors (3+ Club JAQK screens explored) right at the top of the pipeline
+    return matched
+      .map((row, index) => ({
+        row,
+        index,
+        isHotDemo: isHotExploredDemoOutreachRow(row),
+        screenCount: Math.max(
+          getExploredDemoModuleLabels(row).length,
+          Array.isArray(row.demo_surfaces_explored)
+            ? row.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim()).length
+            : 0
+        ),
+      }))
+      .sort((a, b) => {
+        if (a.isHotDemo !== b.isHotDemo) return a.isHotDemo ? -1 : 1;
+        if (a.isHotDemo && b.isHotDemo && b.screenCount !== a.screenCount) {
+          return b.screenCount - a.screenCount;
+        }
+        return a.index - b.index;
+      })
+      .map((entry) => entry.row);
   }, [autoOutreachStatusFilter, resolvedAutoOutreach.items, searchQuery, vertical]);
 
   return (
@@ -5927,6 +5996,41 @@ export default function AdminGrowthLeadsConsole() {
               >
                 <button
                   type="button"
+                  data-testid="filter-explored-live-demo"
+                  aria-pressed={autoOutreachStatusFilter === 'explored_live_demo'}
+                  onClick={() =>
+                    setAutoOutreachStatusFilter((prev) =>
+                      prev === 'explored_live_demo' ? 'all' : 'explored_live_demo'
+                    )
+                  }
+                  style={
+                    autoOutreachStatusFilter === 'explored_live_demo'
+                      ? {
+                          background: '#5cc8fb',
+                          color: '#060d1a',
+                          border: '1.5px solid #f4f8ff',
+                          borderRadius: 0,
+                          padding: '6px 14px',
+                          fontSize: 13,
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }
+                      : {
+                          background: 'rgba(92, 200, 251, 0.2)',
+                          color: '#7dd3fc',
+                          border: '1px solid #5cc8fb',
+                          borderRadius: 0,
+                          padding: '6px 14px',
+                          fontSize: 13,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }
+                  }
+                >
+                  {`Explored Live Demo (${hotExploredLiveDemoCount})`}
+                </button>
+                <button
+                  type="button"
                   data-testid="auto-outreach-high-intent-clicked-filter"
                   aria-pressed={autoOutreachStatusFilter === 'high_intent_clicked'}
                   onClick={() =>
@@ -6246,6 +6350,12 @@ export default function AdminGrowthLeadsConsole() {
                   const surfacesExplored = Array.isArray(row.demo_surfaces_explored)
                     ? row.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
                     : [];
+                  const exploredModuleLabels = getExploredDemoModuleLabels(row);
+                  const exploredScreenCount = Math.max(
+                    exploredModuleLabels.length,
+                    surfacesExplored.length
+                  );
+                  const isHotDemoVisitor = isHotExploredDemoOutreachRow(row);
                   const hasDemoLaunched =
                     Boolean(row.demo_launched_at) || surfacesExplored.length > 0;
                   const statusUpper = String(row.outreach_status || 'queued').toUpperCase();
@@ -6258,6 +6368,8 @@ export default function AdminGrowthLeadsConsole() {
                     null;
                   const customRoiUrl = buildAutoOutreachCustomRoiUrl(row);
                   const customRoiCopyKey = `ao-roi-link-${row.id}`;
+                  const personalizedJaqkUrl = buildPersonalizedProspectJaqkUrl(row);
+                  const personalizedJaqkCopyKey = `ao-jaqk-link-${row.id}`;
                   const modeledRoiSavingsDollars = Number(
                     row.metadata?.modeledAnnualSavingsDollars ??
                       row.modeled_annual_savings_dollars ??
@@ -6277,10 +6389,35 @@ export default function AdminGrowthLeadsConsole() {
                     <article
                       key={`ao-card-${row.id}`}
                       data-testid={`auto-outreach-card-${row.id}`}
-                      style={S.leadCard}
+                      style={
+                        isHotDemoVisitor
+                          ? {
+                              ...S.leadCard,
+                              border: '2px solid #5cc8fb',
+                              background: 'rgba(56, 189, 248, 0.09)',
+                            }
+                          : S.leadCard
+                      }
                     >
                       <div style={S.leadCardTop}>
                         <div style={S.badgeWrap}>
+                          {isHotDemoVisitor ? (
+                            <span
+                              data-testid="hot-demo-visitor-badge"
+                              style={{
+                                display: 'inline-block',
+                                background: '#5cc8fb',
+                                color: '#060d1a',
+                                border: '1px solid #f4f8ff',
+                                borderRadius: 0,
+                                padding: '3px 10px',
+                                fontSize: 12,
+                                fontWeight: 900,
+                              }}
+                            >
+                              {`Hot Demo Visitor (${exploredScreenCount} Screens)`}
+                            </span>
+                          ) : null}
                           <span style={S.verticalBadge}>
                             {formatVerticalLabel(row.vertical || 'poker_clubs')}
                           </span>
@@ -6460,14 +6597,17 @@ export default function AdminGrowthLeadsConsole() {
                           <div style={S.quoteLabel}>Club JAQK Sample Session</div>
                           {hasDemoLaunched ? (
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 3 }}>
-                              <span style={S.channelReadyPill}>JAQK Demo Active</span>
-                              {(surfacesExplored.length > 0 ? surfacesExplored : ['floor']).map(
-                                (surf) => (
-                                  <span key={`${row.id}-surf-${surf}`} style={S.langPill}>
-                                    {surf}
-                                  </span>
-                                )
-                              )}
+                              <span style={S.channelReadyPill}>
+                                {isHotDemoVisitor ? 'Explored Live Demo' : 'JAQK Demo Active'}
+                              </span>
+                              {(exploredModuleLabels.length > 0
+                                ? exploredModuleLabels
+                                : ['Tables & Floor']
+                              ).map((surfLabel) => (
+                                <span key={`${row.id}-surf-${surfLabel}`} style={S.langPill}>
+                                  {surfLabel}
+                                </span>
+                              ))}
                             </div>
                           ) : (
                             <div style={{ fontSize: 12.5, color: '#94a3b8' }}>
@@ -6680,6 +6820,27 @@ export default function AdminGrowthLeadsConsole() {
                       ) : null}
 
                       <div style={S.actionRow}>
+                        <button
+                          type="button"
+                          data-testid="copy-personalized-jaqk-link-btn"
+                          onClick={() =>
+                            void handleCopy(
+                              personalizedJaqkCopyKey,
+                              personalizedJaqkUrl,
+                              `${row.organization_name || row.prospect_name || 'Prospect'} Personalized JAQK Demo Link`
+                            )
+                          }
+                          style={{
+                            ...S.btnActionPrimary,
+                            padding: '7px 12px',
+                            fontSize: 12,
+                          }}
+                        >
+                          {copiedKey === personalizedJaqkCopyKey
+                            ? 'Copied JAQK Link'
+                            : 'Copy JAQK Demo Link'}
+                        </button>
+
                         <button
                           type="button"
                           data-testid="auto-outreach-copy-roi-link-btn"
@@ -7309,6 +7470,23 @@ export default function AdminGrowthLeadsConsole() {
 
                         <button
                           type="button"
+                          data-testid="copy-personalized-jaqk-link-btn"
+                          onClick={() =>
+                            handleCopy(
+                              `jaqk-demo-${lead.id}`,
+                              buildPersonalizedProspectJaqkUrl(lead),
+                              'Personalized JAQK Demo Link'
+                            )
+                          }
+                          style={S.btnActionPrimary}
+                        >
+                          {copiedKey === `jaqk-demo-${lead.id}`
+                            ? 'Copied JAQK Link'
+                            : 'Copy JAQK Demo Link'}
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() =>
                             handleCopy(
                               `preview-${lead.id}`,
@@ -7835,6 +8013,25 @@ export default function AdminGrowthLeadsConsole() {
                                       WhatsApp
                                     </a>
                                   ) : null}
+                                  <button
+                                    type="button"
+                                    data-testid="copy-personalized-jaqk-link-btn"
+                                    onClick={() =>
+                                      handleCopy(
+                                        `cap-jaqk-${row.id}`,
+                                        buildPersonalizedProspectJaqkUrl({
+                                          ...row,
+                                          tracking_token: linkedQueueRow?.tracking_token || '',
+                                        }),
+                                        'Personalized JAQK Demo Link'
+                                      )
+                                    }
+                                    style={{ ...S.btnActionPrimary, padding: '4px 8px', fontSize: 11 }}
+                                  >
+                                    {copiedKey === `cap-jaqk-${row.id}`
+                                      ? 'Copied JAQK Link'
+                                      : 'Copy JAQK Demo Link'}
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => handleCopy(followUpCopyKey, followUpNote, 'Founder Follow-Up Note')}
