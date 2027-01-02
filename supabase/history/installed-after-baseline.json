@@ -4099,6 +4099,12 @@
       "sha256": "32b4023c1500c44edbd20ec69f5c7acc460bde9788c5b710ea97638fb83888f2",
       "installedVersion": "20270102141521",
       "installedName": "home_game_nightly_undo_closures_and_alerts"
+    },
+    {
+      "installedName": "trivia_schedule_checks_viewer_eligibility_once",
+      "installedVersion": "20270102143141",
+      "path": "supabase/migrations/20270102142000_trivia_schedule_checks_viewer_eligibility_once.sql",
+      "sha256": "7415f67773728cc9da3819acbfe601bb93bc22c6303601023a3463db2d85b3cc"
     }
   ]
 }
