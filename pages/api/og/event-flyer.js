@@ -71,7 +71,7 @@ export async function fetchPublicFlyerDataByCode(rawCode, fetchImpl = globalThis
     )}&select=table_code,slug,organization_name,event_title,city,state,event_date,target_raise_dollars,suggested_buyin_dollars,table_sponsor_dollars,cobrand_vendor_name,nonprofit_ein,is_public,listing_origin&limit=1`;
     const clockUrl = `${baseUrl}/rest/v1/growth_live_clocks?table_code=eq.${encodeURIComponent(
       code
-    )}&select=table_code,vertical,event_title,league_city,league_state,cobrand_vendor_name,small_blind,big_blind,listing_origin&limit=1`;
+    )}&select=table_code,vertical,event_title,league_city,league_state,cobrand_vendor_name,blind_structure,listing_origin&limit=1`;
 
     const [charResp, clockResp] = await Promise.all([
       fetchImpl(charityUrl, { method: 'GET', headers, signal }).catch(() => null),
@@ -94,6 +94,9 @@ export async function fetchPublicFlyerDataByCode(rawCode, fetchImpl = globalThis
     const charity = rawCharity && rawCharity.is_public !== false ? rawCharity : null;
     const clock = rawClock || null;
     if (!charity && !clock) return null;
+    // The clock keeps its levels as a list; there is no blind column to ask for.
+    const firstLevel = (Array.isArray(clock?.blind_structure) ? clock.blind_structure : [])
+      .find((level) => Number(level?.smallBlind) > 0 && Number(level?.bigBlind) > 0);
 
     return {
       rejectedSynthetic: false,
@@ -107,8 +110,8 @@ export async function fetchPublicFlyerDataByCode(rawCode, fetchImpl = globalThis
       targetRaiseDollars: cleanBoundedDollars(charity?.target_raise_dollars, 0),
       suggestedBuyinDollars: cleanBoundedDollars(charity?.suggested_buyin_dollars, 0),
       tableSponsorDollars: cleanBoundedDollars(charity?.table_sponsor_dollars, 0),
-      smallBlind: Number(clock?.small_blind) > 0 ? Number(clock.small_blind) : null,
-      bigBlind: Number(clock?.big_blind) > 0 ? Number(clock.big_blind) : null,
+      smallBlind: Number(firstLevel?.smallBlind) > 0 ? Number(firstLevel.smallBlind) : null,
+      bigBlind: Number(firstLevel?.bigBlind) > 0 ? Number(firstLevel.bigBlind) : null,
       cobrandVendorName: charity?.cobrand_vendor_name || clock?.cobrand_vendor_name || null,
       nonprofitEin: charity?.nonprofit_ein || null,
       charitySlug: charity?.slug || null,

@@ -199,3 +199,20 @@ test('CLI exits 0 on valid directory and exits 1 on phantom column fixture', () 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('an address written by hand is checked like a query', () => {
+  const map = new Map([
+    ['growth_live_clocks', new Set(['table_code', 'event_title', 'blind_structure'])],
+    ['social_follows', new Set(['id', 'follower_id'])],
+  ]);
+  const keys = (src) => scanSourceForViolations(src, 'x.js', map, new Set(), { reportUnknownTables: true }).map((v) => v.key);
+  // The event flyer, as it was until 2027-01-02.
+  assert.deepEqual(
+    keys("const u = `${base}/rest/v1/growth_live_clocks?table_code=eq.${encodeURIComponent(\n  code\n)}&select=table_code,event_title,small_blind,big_blind&limit=1`;"),
+    ['growth_live_clocks.small_blind', 'growth_live_clocks.big_blind']
+  );
+  // Edit Profile counted followers in a table nobody writes.
+  assert.deepEqual(keys('fetch(`${u}/rest/v1/follows?follower_id=eq.${id}&select=id`)'), ['follows.*']);
+  assert.deepEqual(keys('fetch(`${u}/rest/v1/social_follows?or=(follower_id.eq.${id},gone.eq.1)&order=id.desc,late.asc`)'), ['social_follows.gone', 'social_follows.late']);
+  assert.deepEqual(keys('fetch(`${u}/rest/v1/social_follows?select=id&follower_id=eq.${id}`); fetch(`${u}/rest/v1/rpc/fn_x`); fetch(`/rest/v1/${table}?${q}`);'), []);
+});
