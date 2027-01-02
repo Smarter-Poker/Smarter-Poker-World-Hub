@@ -54,10 +54,12 @@ async function loadUi(auth) {
   const source = await readFile(new URL('../src/components/poker-near-me/VenueContributions.jsx', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const client = await import('../src/components/poker-near-me/venueContributionClient.mjs');
+  const claimWords = await import('../src/lib/poker-near-me/venueClaimWords.mjs');
   const module = { exports: {} };
   new Function('require', 'module', 'exports', compiled)((name) => {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
     if (name.endsWith('/authUtils')) return auth;
+    if (name.endsWith('/venueClaimWords.mjs')) return claimWords;
     if (name === './PokerNearMeConsole') return { PokerNearMePanelShell: ({ as: Tag = 'article', children, ...props }) => React.createElement(Tag, props, children) };
     if (name === './venueContributionClient.mjs') return client;
     if (name.endsWith('.module.css')) return new Proxy({}, { get: (_, key) => String(key) });
@@ -151,6 +153,9 @@ test('actual venue claim form sends lowercase authenticated sourced payload and 
     assert.equal(write.options.headers.Authorization, 'Bearer isolated-token');
     assert.equal(accesses.at(-1).claim.status, 'under_review');
     assert.equal(accesses.at(-1).permissions.can_edit_games, false);
+    const shown = JSON.stringify(tree.toJSON());
+    assert.match(shown, /Your Claim Is Under Review/);
+    assert.doesNotMatch(shown, /under_review/);
     assert.equal(tree.root.findAllByType('form').length, 0);
     assert.equal(globalThis.sessionStorage.data.size, 0);
   } finally { await renderer.act(async () => tree?.unmount()); Object.assign(globalThis, previous); }
