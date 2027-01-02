@@ -7,7 +7,7 @@
 }
 .search button {min-width:156px;min-height:44px}
 
-.preview,.loading,.expand {
+.preview,.expand {
   box-sizing:border-box;width:100%;min-height:46px;padding:12px 14px;
   border-radius:15px;color:#c7e9ff;font:650 14px/1.4 system-ui;
   background:radial-gradient(ellipse at top,#22538660,transparent 75%),#071524;
@@ -31,4 +31,4 @@
 .more {width:100%;margin:7px 0}
 .deadline {display:block;color:#8edaff;font-weight:650;white-space:normal}
 .best {display:block;color:#fff;font-weight:750;white-space:normal}
-.loading {min-height:354px}
+.waiting {box-sizing:border-box;min-height:354px;padding-top:54px}

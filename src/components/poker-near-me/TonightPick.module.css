@@ -22,3 +22,8 @@
 .pick :is(a, button):focus-visible { outline: 3px solid #94deff; outline-offset: 2px; }
 @media (min-width: 769px) { .rest { grid-template-columns: 1fr 1fr; } .rest h3 { grid-column: 1 / -1; } .go a { flex: 0 1 auto; padding-inline: 22px; } }
 .checking {min-height:60svh}
+.say { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid #35536f; border-radius: 12px; background: #0a1a2c; }
+.say h3 { margin: 0; color: #fff; font-size: 18px; }
+.pick .say p { margin: 0; color: #b9cbdc; font-size: 15px; }
+.say div { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick .say button { min-height: 44px; padding: 8px 14px; font: 700 15px/1.2 var(--pnm-type, system-ui), sans-serif; }

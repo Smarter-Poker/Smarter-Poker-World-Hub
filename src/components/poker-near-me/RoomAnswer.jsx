@@ -8,6 +8,8 @@ import Link from 'next/link';
 import { findNextStartingTournament } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { stakesLine, venueLiveGameSections } from '../../lib/poker-near-me/venueLiveGameSections.mjs';
 import { ROOM_IS_SHUT } from '../../lib/poker-near-me/usualTables.mjs';
+import { holidayAt } from '../../lib/poker-near-me/holidayHours.mjs';
+import { formatLastChecked } from '../../lib/poker-near-me/venueLastChecked.mjs';
 import styles from './RoomAnswer.module.css';
 
 const many = (count, one) => `${count} ${one}${count === 1 ? '' : 's'}`;
@@ -42,6 +44,17 @@ export function nextTournament(tournaments, timeZone, now) {
   return { value: next.status === 'late_reg_open' ? 'Still Open' : `${dayOf(next.minutesRemaining, timeZone, now)} ${row.start_time}`, note: detail || row.tournament_name || 'Tournament' };
 }
 
+/** Under the hours: the hours themselves, or why not to trust them, and when somebody last checked. */
+export function hoursTile(venue, { openStatus, hours, shut, timeZone, now }) {
+  if (shut) return { value: 'Check First', note: venue.hours };
+  const holiday = now && holidayAt({ ...venue, timezone: timeZone || venue.timezone }, now);
+  if (holiday) return { value: 'Call First', note: `${holiday}. Hours May Differ.` };
+  const checked = formatLastChecked(venue.last_verified_at, { timeZone, withTime: false });
+  const listed = openStatus?.label && hours && !/24/.test(hours) && hours !== openStatus.label ? hours : '';
+  const value = openStatus?.label || hours || 'Ask The Room';
+  return { value, note: [listed, value === 'Ask The Room' ? 'Not Listed' : checked ? `Checked ${checked.replace(/, \d{4}$/, '')}` : 'Not Checked Yet'].filter(Boolean).join(' \u00b7 ') };
+}
+
 function Tile({ label, value, note, href }) {
   const body = <><dt>{label}</dt><dd><strong>{value}</strong><span>{note}</span></dd></>;
   return <div className={styles.tile}>{href ? <a href={href}>{body}</a> : body}</div>;
@@ -67,7 +80,7 @@ export default function RoomAnswer({ venue, logo, type, entry, loading, openStat
       <dl className={styles.tiles}>
         <Tile label="Tables Now" {...tablesNow(entry, { loading, shut })} href="#room-games" />
         <Tile label="Stakes" {...stakesLine(venue.stakes_cash, entry)} href="#room-games" />
-        <Tile label="Hours" value={shut ? 'Check First' : openStatus?.label || hours || 'Ask The Room'} note={shut ? venue.hours : openStatus?.label && hours && !/24/.test(hours) && hours !== openStatus.label ? hours : 'Poker Room'} />
+        <Tile label="Hours" {...hoursTile(venue, { openStatus, hours, shut, timeZone, now })} />
         <Tile label="Next Tournament" {...nextTournament(tournaments, timeZone, now)} href="#room-tournaments" />
       </dl>
       <div className={styles.actions}>{actions}</div>

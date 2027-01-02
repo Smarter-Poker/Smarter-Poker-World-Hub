@@ -100,6 +100,7 @@ export function buildLiveCashGameEntry(venue, metadata = {}, seenAt = Date.now()
     bravo_slug: venue?.bravo_slug || null,
     venue_id: venue?.venue_id ?? null,
     state: venue?.state || null,
+    often_no_game: venue?.often_no_game === true,
     estimate_basis: venue?.estimate_basis || null,
     usual_tables_by_hour: Array.isArray(venue?.usual_tables_by_hour) ? venue.usual_tables_by_hour : null,
     _seen_at: seenAt,
@@ -245,6 +246,7 @@ export function liveCashGameEntrySignature(entry) {
     .join(',');
   return [
     entry.last_updated || '',
+    entry.often_no_game === true,
     entry.live_count_known === false ? 'unknown' : finiteCount(entry.tables_running),
     finiteCount(entry.tables_running_observed),
     finiteCount(entry.tables_running_simulated),

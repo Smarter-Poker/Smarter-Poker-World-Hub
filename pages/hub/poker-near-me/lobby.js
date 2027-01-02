@@ -22,6 +22,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
+import Head from 'next/head';
 import SEOHead, { schemas } from '../../../src/components/seo/SEOHead';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
@@ -2565,6 +2566,7 @@ export default function PokerNearMeLobby() {
         jsonLd={LOBBY_JSON_LD}
       />
 
+      <Head><link rel="preload" as="image" href="/images/pnm-redesign/nearby-chips.webp" fetchPriority="high" key="nearby-chips" /></Head>
       <a className="pnm-lobby-skip" href="#pnm-lobby-main">Skip To Poker Near Me Choices</a>
 
       <HubPageShell
