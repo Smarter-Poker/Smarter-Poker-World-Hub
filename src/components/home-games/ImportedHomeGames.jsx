@@ -260,7 +260,7 @@ function WentForm({ row }) {
   </section>;
 }
 const Switch = ({ label, checked, onChange, disabled = false }) => <label className="flex min-h-[44px] items-center gap-3">
-  <input type="checkbox" className="h-5 w-5" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} />{label}
+  <input type="checkbox" className="h-5 w-5 shrink-0" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} />{label}
 </label>;
 /** An off switch for each message about a player's saved games. */
 function SavedGameMessages({ current }) {
@@ -492,6 +492,7 @@ function ListingRequest({ id, userId, onUnavailable, row }) {
     {sent.claim && <>
       <p role="status">Claim Submitted For Review. Ownership Is Pending.</p>
       {row && <p>While You Wait, Set Up Your Game In Club Commander. It Is Free, And Your Nights Are Filled In. <a className={ACT} href={setupHref(row)}>Set Up My Game</a></p>}
+      <p>Your Players Can Also Meet Online Between Nights. <a className={ACT} href="/hub/club-arena/" onClick={() => tap(id, 'arena')}>Start A Club In Club Arena</a></p>
     </>}
     {sent.report && <p role="status">Report Submitted For Review.</p>}
     {action && <form onSubmit={submit} className="grid min-w-0 gap-3">
@@ -602,7 +603,7 @@ function Directory({ defaultState, near }) {
         </LobbyPodField>
       </div>
       <label className="flex min-h-[44px] items-center gap-3">
-        <input type="checkbox" className="h-5 w-5" checked={all} onChange={e => setAll(e.target.checked)} />
+        <input type="checkbox" className="h-5 w-5 shrink-0" checked={all} onChange={e => setAll(e.target.checked)} />
         Include Games With No Contact
       </label>
       {invalid && <p role="alert">Enter Just The City Name. Leave Out ZIP Codes And Addresses.</p>}
