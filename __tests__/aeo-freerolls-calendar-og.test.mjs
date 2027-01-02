@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildFreerollsIcs } from '../src/lib/poker-near-me/calendarExport.mjs';
-import freerollsCalendarHandler from '../pages/api/calendar/freerolls.ics.js';
+import freerollsCalendarHandler, { createFreerollsCalendarHandler } from '../pages/api/calendar/freerolls.ics.js';
 
 test('buildFreerollsIcs creates valid RFC 5545 iCalendar feed with all 5 daily Free Buy events', () => {
   const ics = buildFreerollsIcs();
@@ -61,7 +61,8 @@ test('pages/api/calendar/freerolls.ics handler serves calendar feed with correct
     },
   };
 
-  await freerollsCalendarHandler(req, res);
+  // A stand-in for the database: this used to ask the real one, and failed whenever that took 2.5 seconds.
+  await createFreerollsCalendarHandler({ fetchLive: async () => ({ freerolls: [] }) })(req, res);
 
   assert.equal(statusCode, 200);
   assert.equal(headers['Content-Type'], 'text/calendar; charset=utf-8');
@@ -72,6 +73,12 @@ test('pages/api/calendar/freerolls.ics handler serves calendar feed with correct
   assert.ok(responseData.includes('Morning Free Buy (NLH)'));
   assert.ok(responseData.includes('STATUS:CANCELLED'));
   assert.ok(responseData.includes('Funded Diamond games are not open for play yet.'));
+
+  // A database that never answers: the daily schedule is still served, and kept for less time.
+  await createFreerollsCalendarHandler({ fetchLive: () => new Promise(() => {}), timeoutMs: 20 })(req, res);
+  assert.equal(statusCode, 200);
+  assert.equal(headers['Cache-Control'], 'public, s-maxage=60');
+  assert.ok(responseData.includes('Morning Free Buy (NLH)'));
 });
 
 test('pages/api/calendar/freerolls.ics handler rejects non-GET methods with 405', async () => {
