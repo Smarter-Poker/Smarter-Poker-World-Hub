@@ -11,7 +11,6 @@ import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import { dismissReward, rewardDismissed } from '../src/lib/rewards/passportMember.mjs';
 import { groupVenueDailyTournamentRows, plainTournamentName, scheduleCountLine } from '../src/lib/poker-near-me/dailyTournamentData.mjs';
-import { trackPnmAttribution } from '../src/lib/poker-near-me/attribution.js';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const require = createRequire(import.meta.url);
@@ -89,7 +88,9 @@ test('a tournament is called by its name, not by its time and price', () => {
   assert.match(read('pages/api/poker/daily-tournaments.js'), /tournamentName = plainTournamentName\(/);
 });
 
-test('our own tests are not counted as players', () => {
+test('our own tests are not counted as players', async () => {
+  // Its own copy: the module remembers that somebody is there, and other tests share this process.
+  const { trackPnmAttribution } = await import('../src/lib/poker-near-me/attribution.js?our-own-tests');
   const sent = [];
   const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const as = (webdriver) => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { webdriver, sendBeacon: (url) => { sent.push(url); return true; } } });

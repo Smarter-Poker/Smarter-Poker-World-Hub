@@ -1013,3 +1013,13 @@ test('a room page asks once whether the player found what they needed, and a roo
   await expect(page.getByRole('button', { name: /^(Follow|Tell Me When A Game Is On|Game Alerts On)/ })).toHaveCount(1);
   await expect(page.getByTestId('facts-checked')).toContainText('Hours, Phone And Stakes');
 });
+
+test('a first visit with no area chosen sees rooms on the map, never an empty one', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.addInitScript(() => { for (const key of ['pnm_manual_area_v1']) localStorage.removeItem(key); });
+  await page.goto('/hub/poker-near-me/map', { waitUntil: 'load' });
+  await expect.poll(() => page.locator('.pnm-map-surface :is(.pnm-painted-marker, .pnm-painted-cluster)').count(), { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect(page.locator('.pnm-map-surface').first()).toContainText('Every Poker Room');
+  expect(Number(await page.locator('[data-map-total-count]').first().getAttribute('data-map-total-count'))).toBeGreaterThan(0);
+});

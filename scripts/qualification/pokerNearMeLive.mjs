@@ -43,6 +43,18 @@ const open = async (path) => {
   need(response?.ok(), `${path} answered ${response?.status()}`);
 };
 
+// Every other step has an area. A first visit has none, and that map was empty for weeks.
+await step('A first visit sees the whole country on the map', async () => {
+  const visitor = await browser.newContext({ ...devices['iPhone 14 Pro'] });
+  try {
+    await visitor.route(/\/api\/poker\/(search-telemetry|search-gaps)/, (route) => route.fulfill({ status: 204, body: '' }));
+    const first = await visitor.newPage();
+    await first.goto(`${base}/hub/poker-near-me/map`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await first.waitForFunction(() => Number(document.querySelector('[data-map-total-count]')?.getAttribute('data-map-total-count')) >= 300
+      && document.querySelectorAll('.pnm-painted-marker, .pnm-painted-cluster').length >= 3, null, { timeout: 45000 });
+    return `${await first.locator('[data-map-total-count]').first().getAttribute('data-map-total-count')} rooms`;
+  } finally { await visitor.close(); }
+});
 await step('Rooms appear on the map', async () => {
   await open('/hub/poker-near-me/map');
   await page.waitForFunction(() => document.querySelectorAll('.pnm-painted-marker, .pnm-painted-cluster').length >= 3, null, { timeout: 45000 });

@@ -48,12 +48,14 @@ test('the hourly pass writes only over what it read, and never trusts an empty f
   assert.match(read('pages/api/cron/critical-pager.js'), /try \{ const corrected = await correctRoomFacts\(sb\)/);
 });
 
-test('a page view waits for a person, everything a player does is sent at once', async () => {
+test('a page view waits for a person, everything a player does is sent at once', async (t) => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  t.after(() => { delete globalThis.window; if (before) Object.defineProperty(globalThis, 'navigator', before); });
   const handlers = {};
   const sent = [];
   globalThis.window = { addEventListener: (name, run) => { handlers[name] = run; }, removeEventListener: (name) => { delete handlers[name]; }, localStorage: { getItem: () => null }, matchMedia: () => ({ matches: true }) };
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { webdriver: false, sendBeacon: (_, blob) => { sent.push(blob); return true; } } });
-  const { trackPnmAttribution } = await import('../src/lib/poker-near-me/attribution.js');
+  const { trackPnmAttribution } = await import('../src/lib/poker-near-me/attribution.js?nobody-yet');
   trackPnmAttribution('page_view', { surface: 'lobby' });
   assert.equal(sent.length, 0);
   trackPnmAttribution('directions_click', {});

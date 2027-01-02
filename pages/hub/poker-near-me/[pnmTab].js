@@ -1066,6 +1066,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     );
   }, [rawVenuesWithTours, filters, discoveryCenter, venues, searchQuery]);
 
+  // A list with no area chosen asks for one. A map shows the country: a first visit opened on
+  // an empty map and "0 Matching Listings" until 2027-01-02.
+  const roomsOnMap = useMemo(() => discoveryCenter ? allVenuesWithTours
+    : allVenuesForMap.filter((v) => v.venue_type !== 'series' && v.venue_type !== 'tour' &&
+      venueMatchesGameType(v, filters.gameType) && venueMatchesStakes(v, filters.stakes)),
+  [discoveryCenter, allVenuesWithTours, allVenuesForMap, filters.gameType, filters.stakes]);
+
   const filterSyncPrevStrRef = useRef(null);
   useEffect(() => {
     if (!filtersReady) return;
@@ -3502,7 +3509,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       <LazyPanel eager={leadingPrimary === 'map'} minHeight={360}>
         <TabErrorBoundary>
           <MapTabPanel
-            allVenuesForMap={allVenuesWithTours}
+            allVenuesForMap={roomsOnMap}
             mapFilters={mapFilters}
             setMapFilters={setMapFilters}
             filters={filters}

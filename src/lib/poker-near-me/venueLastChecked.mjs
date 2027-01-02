@@ -88,3 +88,9 @@ export function isOldListing(checkedAt, nowMs = Date.now()) {
   const at = Date.parse(String(checkedAt || ''));
   return !Number.isFinite(at) || nowMs - at > TOURNAMENT_GOOD_FOR_MS;
 }
+
+/** One line under a room's hours. A room nobody has confirmed says that, never its hours alone. */
+export function factsCheckedLine(checkedAt, timeZone) {
+  const when = formatLastChecked(checkedAt, { timeZone, withTime: false });
+  return when ? `Hours, Phone And Stakes Checked ${when}` : 'We Have Not Confirmed These. Call Before You Go.';
+}

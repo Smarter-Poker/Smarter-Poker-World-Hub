@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { nextTournamentsAt } from '../src/lib/poker-near-me/intentPagesServer.mjs';
 import { roomsAround, roomTournamentTonight } from '../src/lib/poker-near-me/tonightNearTown.mjs';
+import { factsCheckedLine } from '../src/lib/poker-near-me/venueLastChecked.mjs';
 import { roomShareImage } from '../src/lib/poker-near-me/tournamentPage.mjs';
 
 const source = (path) => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -62,4 +63,10 @@ test('a shared room shows its logo, name, place, hours and games', () => {
   assert.deepEqual(['id', 'hours', 'games'].map((key) => link.searchParams.get(key)), ['7', 'Open 24 Hours', '$1/$3 NLH, $2/$5 NLH']);
   assert.equal(new URL(roomShareImage({ id: 8, name: 'B', hours: 'Mon-Thu 10-2' })).searchParams.get('hours'), null, 'hours that need a sentence are left to the page');
   assert.match(source('pages/api/og/venue-card.js'), /\{facts \|\| 'Live Schedules & Cash Games'\}/);
+});
+
+test('a room nobody has confirmed says so beside its hours', () => {
+  assert.equal(factsCheckedLine(null, 'America/Chicago'), 'We Have Not Confirmed These. Call Before You Go.');
+  assert.match(factsCheckedLine('2026-12-31T18:00:00Z', 'America/Chicago'), /^Hours, Phone And Stakes Checked Dec 31, 2026/);
+  assert.match(source('pages/hub/venues/[id].js'), /factsCheckedLine\(venue\.last_verified_at, venueZone\)/);
 });

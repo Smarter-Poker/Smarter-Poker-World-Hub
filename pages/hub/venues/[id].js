@@ -104,7 +104,7 @@ import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../
 import { getClockedOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import { feedOnlyRows, roomScheduleGroups } from '../../../src/lib/poker-near-me/roomSchedule.mjs';
 import { tournamentPagePath } from '../../../src/lib/poker-near-me/tournamentPage.mjs';
-import { lastCheckedCopy, formatLastChecked, newestTimestamp, scheduleIsCurrent } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
+import { factsCheckedLine, lastCheckedCopy, formatLastChecked, newestTimestamp, scheduleIsCurrent } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { operatorCalendar } from '../../../src/lib/poker-near-me/operatorCalendar.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import {
@@ -3659,8 +3659,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         return <span key={row.label} style={{ display: 'block' }}>{row.label + ': ' + row.value}</span>;
                       })}
                       {/* Hours, phone and stakes are checked together, so one date answers for all three. */}
-                      {formatLastChecked(venue.last_verified_at, { timeZone: venueZone, withTime: false }) && (
-                        <small data-testid="facts-checked" style={{ display: 'block', marginTop: 4, fontSize: 13, color: '#b9c8d7' }}>{'Hours, Phone And Stakes Checked ' + formatLastChecked(venue.last_verified_at, { timeZone: venueZone, withTime: false })}</small>
+                      {venue.venue_type !== 'home_game' && (
+                        <small data-testid="facts-checked" style={{ display: 'block', marginTop: 4, fontSize: 13, color: '#b9c8d7' }}>{factsCheckedLine(venue.last_verified_at, venueZone)}</small>
                       )}
                     </dd>
                   ) : (
