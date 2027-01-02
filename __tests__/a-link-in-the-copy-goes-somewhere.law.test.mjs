@@ -78,9 +78,13 @@ const SERVED_ELSEWHERE = new Set([
   // it with clip=1 in a headless browser), served by the same rewrite;
   // fetched live 2026-10-01 (200 text/html).
   '/hub/club-arena/replay',
-  '/commander/demo',     // Club Commander 24/7 Club JAQK live sample launcher, proxied by vercel.json rewrite to commander.smarter.poker
-  '/commander/login',    // Club Commander operator sign-in page, proxied by vercel.json rewrite to commander.smarter.poker
-  '/commander/register', // Club Commander self-serve room registration page, proxied by vercel.json rewrite to commander.smarter.poker; fetched live 2026-12-31 (200 text/html)
+  '/commander/demo',          // Club Commander 24/7 Club JAQK live sample launcher, proxied by vercel.json rewrite to commander.smarter.poker
+  '/commander/tables',        // Club Commander live floor & tables view (vertical-matched Club JAQK deep link), proxied by vercel.json rewrite to commander.smarter.poker
+  '/commander/tournaments',   // Club Commander live tournament clock & director view (vertical-matched Club JAQK deep link), proxied by vercel.json rewrite to commander.smarter.poker
+  '/commander/leagues',       // Club Commander league standings & season view (vertical-matched Club JAQK deep link), proxied by vercel.json rewrite to commander.smarter.poker
+  '/commander/table-tablets', // Club Commander dealer & table-tablet view (vertical-matched Club JAQK deep link), proxied by vercel.json rewrite to commander.smarter.poker
+  '/commander/login',         // Club Commander operator sign-in page, proxied by vercel.json rewrite to commander.smarter.poker
+  '/commander/register',      // Club Commander self-serve room registration page, proxied by vercel.json rewrite to commander.smarter.poker; fetched live 2026-12-31 (200 text/html)
   '/legal/privacy',      // 308 to /privacy
   '/legal/terms',        // 308 to /terms
   '/profile',            // 308 to /hub/profile
