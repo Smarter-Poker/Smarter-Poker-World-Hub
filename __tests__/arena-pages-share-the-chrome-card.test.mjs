@@ -15,7 +15,10 @@ const route = fs.readFileSync(path.join(process.cwd(), 'pages/api/og/club-game.j
 
 test('every public arena page has a card whose words fit without being cut', () => {
   assert.deepEqual(Object.keys(ARENA_PAGE_CARDS).sort(), [
-    'fair-gaming', 'help', 'home', 'legal', 'privacy', 'promo-chips', 'promotions', 'tos',
+    'achievements', 'advertise', 'bankroll-challenge', 'bonuses', 'cashier', 'challenges',
+    'club-promotions', 'clubs-list', 'community', 'fair-gaming', 'features', 'hand-history', 'help',
+    'home', 'leaderboard', 'legal', 'play', 'privacy', 'promo-chips', 'promotions', 'rakeback',
+    'rewards', 'search', 'smarter-hud', 'stats', 'tos', 'tournaments', 'unions', 'vip',
   ]);
   for (const key of Object.keys(ARENA_PAGE_CARDS)) {
     const card = arenaPageCard(key, { fees: '4', wins: '2' });
