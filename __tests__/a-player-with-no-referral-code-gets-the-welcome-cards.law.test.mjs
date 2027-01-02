@@ -58,10 +58,11 @@ test('Claim goes to phone verification and comes back for the second card, verif
     assert.equal(stops.welcomeStepFromQuery('anything-else'), 'welcome');
     const page = read('pages/hub/verify-phone.js');
     // The return to the second card outranks the wheel, the chips landing and the hub.
+    const back = '/hub/welcome?step=first-stop';
+    assert.equal(stops.stopAfterVerify({ nextPath: back, emailOffer: { playUrl: '/hub/club-arena/', adOffer: { offerType: 'chips25' } }, wheelPath: '/wheel', promoChips: 25 }), back);
     const goHub = page.slice(page.indexOf('const goHub = useCallback'), page.indexOf('const adOfferResult'));
-    assert.ok(goHub.indexOf('nextPath.startsWith(WELCOME_PAGE_PATH)') > 0);
-    assert.ok(goHub.indexOf('nextPath.startsWith(WELCOME_PAGE_PATH)') < goHub.indexOf('emailOfferUnlocked?.playUrl'));
-    assert.ok(goHub.indexOf('nextPath.startsWith(WELCOME_PAGE_PATH)') < goHub.indexOf('wheelPath) window'));
+    assert.match(goHub, /else if \(nextStop\) window\.location\.replace\(nextStop\);/);
+    assert.match(page, /const nextStop = .*stopAfterVerify\(\{/s);
 });
 
 test('the Welcome Aboard card is the artwork with one real button over every drawn control', async () => {

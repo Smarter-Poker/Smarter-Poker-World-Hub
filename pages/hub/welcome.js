@@ -23,7 +23,8 @@ import { getAccessToken, getAuthUserId, useRequireAuth } from '../../src/lib/aut
 import { startWorldTour } from '../../src/tutorials/worldTour';
 import { recordWelcomeStep } from '../../src/lib/welcomeProgress.mjs';
 import { playTutorialOnce } from '../../src/tutorials/whenTutorialEnds.mjs';
-import { HOME_PATH, claimDiamondsPath, recordWelcomeCards, welcomeNextFromQuery, welcomePath, welcomeStepFromQuery } from '../../src/lib/firstStops.mjs';
+import { useFirstGame } from '../../src/components/gates/ChipsLanded';
+import { HOME_PATH, TAKE_A_SEAT_PATH, claimDiamondsPath, recordWelcomeCards, welcomeNextFromQuery, welcomePath, welcomeStepFromQuery } from '../../src/lib/firstStops.mjs';
 
 // What a player chose, as the account's record names it.
 const reached = (step) => recordWelcomeStep(step.replace(/-/g, '_'), { token: getAccessToken() });
@@ -70,7 +71,10 @@ export default function WelcomePage() {
         window.addEventListener('pageshow', restored);
         return () => window.removeEventListener('pageshow', restored);
     }, []);
-    const goStop = useCallback((stop) => { reached(stop.id); go(stop.href); }, [go]);
+    // Chips already in this player's wallet and a game they cover: Kings Club means that
+    // game. Its usual address asks a player who is already a member to join the club.
+    const game = useFirstGame(step === 'first-stop' ? userId : null);
+    const goStop = useCallback((stop) => { reached(stop.id); go(stop.id === 'kings-club' && game ? TAKE_A_SEAT_PATH : stop.href); }, [go, game]);
     const leave = useCallback(() => { reached('skip'); go(next || HOME_PATH); }, [go, next]);
     const claim = useCallback(() => { reached('claim'); go(claimDiamondsPath(next)); }, [go, next]);
 
