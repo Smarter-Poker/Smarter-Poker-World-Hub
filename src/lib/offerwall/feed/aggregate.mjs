@@ -13,6 +13,7 @@
  *   `OFFERWALL_DAILY_DIAMOND_CAP` override is set in `env`.
  */
 
+import { historyTitle } from '../sendToPhone.mjs';
 import { hiddenMilestonesOf, publishedReviewedOffer } from '../reviewedTasks.mjs';
 import { publishableTask } from '../campaignScreen.mjs';
 import { dedupeOffersByPayAndReliability } from '../offerIntelligence.mjs';
@@ -769,7 +770,7 @@ export function buildUserOfferHistory({
     completedMap.set(key, {
       ...item,
       ...stageOf({ status: item.status, diamonds: item.diamonds, at: item.completedAt }),
-      title: cleanMicroTaskTitle(item.title),
+      title: historyTitle(item.title),
       category,
       image: withFirstPartyHeroImage({ ...item, category, image: String(catRow?.hero_image || '') }).image,
     });
@@ -793,7 +794,7 @@ export function buildUserOfferHistory({
       id: item.id,
       offerId: item.offerId,
       provider: item.provider,
-      title: cleanMicroTaskTitle(item.title),
+      title: historyTitle(item.title),
       category: item.category,
       image: withFirstPartyHeroImage({ ...item, image: String(catalogByKey.get(key)?.hero_image || '') }).image,
       payoutDiamonds: item.payoutDiamonds,
