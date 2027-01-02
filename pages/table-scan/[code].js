@@ -4,9 +4,9 @@ import dynamic from 'next/dynamic';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { calculateHomeGamePlan } from '../../src/lib/growth/pokerLeadEngine.mjs';
 
-const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
+const CODE_RE = /^[A-Z0-9-]{4,24}$/i;
 const PUBLIC_CLOCK_COLUMNS =
-  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, rescue_announced_at, last_recap_at, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at';
+  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, online_warmup_club_url, rescue_announced_at, last_recap_at, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at';
 
 const TableScanClient = dynamic(
   () => import('../../src/components/growth/clients/TableScanClient'),
@@ -48,6 +48,7 @@ function sanitizeSsrClock(rawClock) {
     copy.metadata = safeMeta;
   }
   const rescueUrl = copy.club_arena_rescue_url ?? copy.clubArenaRescueUrl ?? null;
+  const onlineWarmupUrl = copy.online_warmup_club_url ?? copy.onlineWarmupClubUrl ?? null;
   const rescueAnnouncedAt = copy.rescue_announced_at ?? copy.rescueAnnouncedAt ?? null;
   const cashStakesLabel =
     copy.cash_stakes_label ??
@@ -64,6 +65,8 @@ function sanitizeSsrClock(rawClock) {
   );
   copy.club_arena_rescue_url = rescueUrl;
   copy.clubArenaRescueUrl = rescueUrl;
+  copy.online_warmup_club_url = onlineWarmupUrl;
+  copy.onlineWarmupClubUrl = onlineWarmupUrl;
   copy.rescue_announced_at = rescueAnnouncedAt;
   copy.rescueAnnouncedAt = rescueAnnouncedAt;
   copy.cash_stakes_label = cashStakesLabel;
@@ -90,6 +93,8 @@ export async function getServerSideProps({ params, query }) {
     blindLevels: defaultPlan.blindLevels,
     club_arena_rescue_url: null,
     clubArenaRescueUrl: null,
+    online_warmup_club_url: null,
+    onlineWarmupClubUrl: null,
     rescue_announced_at: null,
     rescueAnnouncedAt: null,
     cash_stakes_label: null,
@@ -150,9 +155,17 @@ export async function getServerSideProps({ params, query }) {
     const liveClock = !clockErr && Array.isArray(liveClockRows) ? liveClockRows[0] : null;
     const safeClock = liveClock || null;
     const publicClock = sanitizeSsrClock(safeClock);
+    const resolvedSsrWarmupUrl =
+      publicClock?.online_warmup_club_url ??
+      publicClock?.onlineWarmupClubUrl ??
+      hostLead?.tool_config?.onlineWarmupClubUrl ??
+      hostLead?.tool_config?.online_warmup_club_url ??
+      null;
     const clockTableFields = {
       club_arena_rescue_url: publicClock?.club_arena_rescue_url ?? null,
       clubArenaRescueUrl: publicClock?.clubArenaRescueUrl ?? null,
+      online_warmup_club_url: resolvedSsrWarmupUrl,
+      onlineWarmupClubUrl: resolvedSsrWarmupUrl,
       rescue_announced_at: publicClock?.rescue_announced_at ?? null,
       rescueAnnouncedAt: publicClock?.rescueAnnouncedAt ?? null,
       cash_stakes_label: publicClock?.cash_stakes_label ?? null,

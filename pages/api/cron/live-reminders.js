@@ -480,13 +480,20 @@ async function growthHarvesterHandler(req, res) {
     const clickedFollowupSentCount = Number(
       summary.autonomousOutreach?.clickedFollowupSentCount || 0
     );
+    const freshCandidatesCount = Number(summary.freshCandidatesCount || 0);
+    const insertedSocialCount = Number(summary.insertedSocialCount || 0);
+    const upsertError = summary.upsertError ? String(summary.upsertError).slice(0, 400) : null;
+    const hasFatalSocialUpsertFailure = Boolean(upsertError && insertedSocialCount === 0);
+    const harvesterHealthy = Boolean(summary.ok && !hasFatalSocialUpsertFailure);
     if (!dry) {
       const replies = await runReplyProbe(supabase).catch(() => ({ state: null }));
       await sendApprovedLetters(supabase).catch(() => null);
       await recordGrowthCronModeTelemetry('growth-lead-harvester', {
-        status: summary.ok ? 'success' : 'error',
+        status: harvesterHealthy ? 'success' : 'error',
         durationMs,
-        errorMessage: summary.ok ? null : summary.error || 'harvester_failed',
+        errorMessage: harvesterHealthy
+          ? null
+          : upsertError || summary.error || 'harvester_failed',
         metadata: {
           mode: 'growth-harvester',
           dryRun: dry,
@@ -494,7 +501,9 @@ async function growthHarvesterHandler(req, res) {
           durationMs,
           scheduledDigestHoursCt: growthLifecycle.OWNER_LEAD_DIGEST_HOURS_CT,
           harvestedCount: Number(summary.harvestedCandidates || 0),
-          upsertedCount: Number(summary.insertedSocialCount || 0),
+          freshCandidatesCount,
+          upsertedCount: insertedSocialCount,
+          upsertError,
           undigestedSocialCount: Number(summary.undigestedSocialCount || 0),
           undigestedCapturedCount: Number(summary.undigestedCapturedCount || 0),
           digestSent: Boolean(summary.digestSent),
@@ -539,9 +548,11 @@ async function growthHarvesterHandler(req, res) {
         },
       });
     }
-    return res.status(summary.ok ? 200 : 500).json({
-      success: summary.ok,
+    return res.status(harvesterHealthy ? 200 : 500).json({
+      success: harvesterHealthy,
       ...summary,
+      freshCandidatesCount,
+      upsertError,
       scheduledDigestHoursCt: growthLifecycle.OWNER_LEAD_DIGEST_HOURS_CT,
       tourRegistry,
       barNetworksAndSuppliers,
@@ -1101,6 +1112,35 @@ async function growthIngestHandler(req, res) {
         : detectedAnniv.nextAnniversaryRemindAt;
 
       const rawSourceKind = String(item.sourceKind || item.source_kind || '').trim();
+      const rawExtractionMethod = String(
+        item.email_discovery_method ??
+          item.emailDiscoveryMethod ??
+          item.extraction_method ??
+          item.extractionMethod ??
+          ''
+      )
+        .trim()
+        .slice(0, 64);
+      const extractionMethod = rawExtractionMethod || null;
+      const rawVenueIdNum = Number(item.venue_id ?? item.venueId);
+      const venueId =
+        Number.isInteger(rawVenueIdNum) && rawVenueIdNum > 0 && rawVenueIdNum !== 1996
+          ? rawVenueIdNum
+          : null;
+      const rawTableCountNum = Number(
+        item.table_count ?? item.tableCount ?? item.poker_tables ?? item.pokerTables
+      );
+      const tableCount =
+        Number.isFinite(rawTableCountNum) && rawTableCountNum >= 1 && rawTableCountNum <= 500
+          ? Math.round(rawTableCountNum)
+          : null;
+      const rawBookingUrl = String(
+        item.booking_url ?? item.bookingUrl ?? item.setup_booking_url ?? item.setupBookingUrl ?? ''
+      ).trim();
+      const bookingUrl = rawBookingUrl
+        ? ingestSanitizeHttpUrl(rawBookingUrl, 500) ||
+          (rawBookingUrl.startsWith('/') ? rawBookingUrl.slice(0, 240) : null)
+        : null;
       const rawExtractedEmail = String(item.extractedEmail || item.extracted_email || '')
         .trim()
         .toLowerCase();
@@ -1108,7 +1148,7 @@ async function growthIngestHandler(req, res) {
         rawExtractedEmail &&
         typeof growthLifecycle.isEligibleScrapedOutreachEmail === 'function' &&
         growthLifecycle.isEligibleScrapedOutreachEmail(rawExtractedEmail, {
-          sourceMethod: 'mailto',
+          sourceMethod: extractionMethod || 'mailto',
         })
           ? rawExtractedEmail
           : null;
@@ -1376,11 +1416,23 @@ async function growthIngestHandler(req, res) {
         ...(eligibleForPublicDirectory !== null ? { eligibleForPublicDirectory } : {}),
         ...(quarantinedEmail ? { quarantinedEmail } : {}),
         ...(extractorVersion ? { extractorVersion } : {}),
+        ...(venueId !== null ? { venueId } : {}),
+        ...(tableCount !== null ? { tableCount } : {}),
+        ...(bookingUrl ? { bookingUrl } : {}),
+        ...(roiCalculatorUrl ? { roiCalculatorUrl } : {}),
+        ...(clubJaqkDemoUrl ? { clubJaqkDemoUrl } : {}),
+        ...(validAlternateEmails.length > 0 ? { alternateEmails: validAlternateEmails } : {}),
+        ...(resolvedProspectTimezone ? { prospectTimezone: resolvedProspectTimezone } : {}),
+        ...(extractionMethod ? { extractionMethod } : {}),
         approvalDraftText,
       });
 
       const extraSyncContactMeta = {
         resolvedOrgName,
+        venueId,
+        tableCount,
+        bookingUrl,
+        extractionMethod,
         sourceType: preservedSourceType || null,
         directoryHygieneStatus: directoryHygieneStatus || null,
         excludeFromOutreach,
@@ -1545,6 +1597,8 @@ async function growthIngestHandler(req, res) {
               sourceType: resolvedSourceType,
               sourceUrl: payload.post_url,
               websiteUrl: payload.extracted_website || payload.post_url,
+              venueId: syncMeta.venueId || null,
+              tableCount: syncMeta.tableCount ?? null,
               socialLeadId: idByDedupe.get(dKey) || null,
               sourceRefCode: payload.ref_code || null,
               city: payload.city || null,
@@ -1560,6 +1614,16 @@ async function growthIngestHandler(req, res) {
               extraMetadata: {
                 resolvedOrgName: resolvedOrg,
                 peakCrunchBoost: 0,
+                ...(syncMeta.venueId ? { venueId: syncMeta.venueId } : {}),
+                ...(syncMeta.tableCount !== null && syncMeta.tableCount !== undefined
+                  ? { tableCount: syncMeta.tableCount, pokerTables: syncMeta.tableCount }
+                  : {}),
+                ...(syncMeta.bookingUrl
+                  ? { bookingUrl: syncMeta.bookingUrl, setupBookingUrl: syncMeta.bookingUrl }
+                  : {}),
+                ...(syncMeta.extractionMethod
+                  ? { extractionMethod: syncMeta.extractionMethod }
+                  : {}),
                 ...(syncMeta.sourceType ? { sourceType: syncMeta.sourceType } : {}),
                 ...(syncMeta.directoryHygieneStatus
                   ? { directoryHygieneStatus: syncMeta.directoryHygieneStatus }

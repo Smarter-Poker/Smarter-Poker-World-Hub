@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { normalizeGrowthLang } from '../../src/lib/growth/pokerLeadEngine.mjs';
 
-const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
+const CODE_RE = /^[A-Z0-9-]{4,24}$/i;
 const PAGE_DESC =
   '16:9 4K Smart TV And Chromecast Live Poker Tournament Blind Clock, Bomb-Pot Cash Timer, Table Assignments, And Rotating Sponsor Display On Smarter.Poker.';
 

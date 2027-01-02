@@ -46,6 +46,7 @@ import {
   evaluateCaptureBotSignals,
   generateCreatorCode,
   generateTableCode,
+  isSyntheticDeliverabilityProbeEmail,
   isSyntheticGrowthRecord,
   isSyntheticOrInternalLeadContact,
   normalizeCircuitCode,
@@ -348,6 +349,8 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'playerHostBountyReferrerId',
   'playerHostBountyDistinctPlayers',
   'postGalaSaveTheDateSentAt',
+  'receiptSentByTool',
+  'lastReceiptSourceTool',
 ];
 
 const GENERIC_REF_PLAYER_PLACEHOLDERS = new Set([
@@ -360,9 +363,94 @@ const GENERIC_REF_PLAYER_PLACEHOLDERS = new Set([
   'none',
 ]);
 
+const ORGANIZER_CALCULATOR_TOOLS = new Set([
+  'blind-structure-calculator',
+  'payout-calculator',
+  'chop-calculator',
+]);
+
+const ORGANIZER_ROLE_BY_VERTICAL = Object.freeze({
+  poker_clubs: 'club_manager',
+  home_games: 'host',
+  charities: 'charity_organizer',
+  bar_leagues: 'bar_league_host',
+  creators: 'creator_partner',
+  casino_vendors: 'vendor_operator',
+  college_corporate: 'campus_organizer',
+});
+
+function buildCalculatorLiveClockSeed(toolConfig, { expectedPlayersVal = null, maxSeats = 9 } = {}) {
+  if (!toolConfig || typeof toolConfig !== 'object' || Array.isArray(toolConfig)) return null;
+  const srcTool = typeof toolConfig.sourceTool === 'string' ? toolConfig.sourceTool.trim().toLowerCase() : '';
+  if (!ORGANIZER_CALCULATOR_TOOLS.has(srcTool)) return null;
+
+  const rawBlinds = Array.isArray(toolConfig.blindSchedule)
+    ? toolConfig.blindSchedule
+    : Array.isArray(toolConfig.blindLevels)
+      ? toolConfig.blindLevels
+      : null;
+  const blindStructure = rawBlinds
+    ? rawBlinds
+        .filter((lvl) => lvl && typeof lvl === 'object')
+        .slice(0, 40)
+        .map((lvl, idx) => ({
+          level: cleanInt(lvl.level, 1, 100) || idx + 1,
+          smallBlind: cleanInt(lvl.smallBlind ?? lvl.sb, 1, 10000000) || 25,
+          bigBlind: cleanInt(lvl.bigBlind ?? lvl.bb, 1, 20000000) || 50,
+          ante: cleanInt(lvl.ante, 0, 20000000) || 0,
+          minutes: cleanInt(lvl.minutes ?? toolConfig.levelMinutes, 1, 240) || 20,
+        }))
+    : null;
+
+  const rawPayouts = Array.isArray(toolConfig.payoutSchedule)
+    ? toolConfig.payoutSchedule
+    : Array.isArray(toolConfig.payoutStructure)
+      ? toolConfig.payoutStructure
+      : null;
+  const payoutStructure = rawPayouts
+    ? rawPayouts
+        .filter((p) => p && typeof p === 'object' && !p.__clockMeta)
+        .slice(0, 24)
+        .map((p, idx) => ({
+          place: cleanInt(p.place ?? p.seat, 1, 100) || idx + 1,
+          pct: cleanInt(p.pct ?? p.sharePct, 0, 100) ?? 0,
+          amount: cleanInt(p.amount ?? p.payoutDollars ?? p.icmChop, 0, 100000000) ?? 0,
+        }))
+    : null;
+
+  const levelMins =
+    cleanInt(toolConfig.levelMinutes ?? blindStructure?.[0]?.minutes, 1, 240) || 20;
+  const totalEntrants =
+    cleanInt(
+      expectedPlayersVal ??
+        toolConfig.expectedPlayers ??
+        toolConfig.players ??
+        toolConfig.entries ??
+        toolConfig.playerCount,
+      2,
+      100000
+    ) || maxSeats || 9;
+
+  return {
+    current_level: 1,
+    remaining_seconds: levelMins * 60,
+    is_paused: true,
+    total_entrants: totalEntrants,
+    players_remaining: totalEntrants,
+    max_seats: Math.max(maxSeats || 9, Math.min(2000, totalEntrants)),
+    ...(blindStructure && blindStructure.length > 0 ? { blind_structure: blindStructure } : {}),
+    ...(payoutStructure && payoutStructure.length > 0 ? { payout_structure: payoutStructure } : {}),
+  };
+}
+
 export function cleanRefPlayerToken(rawVal) {
   if (typeof rawVal !== 'string' && typeof rawVal !== 'number') return null;
-  const trimmed = String(rawVal).replace(/\s+/g, ' ').trim();
+  const trimmed = String(rawVal)
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[@'’‘()#]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!trimmed || trimmed.length < 2 || trimmed.length > 64) return null;
   if (GENERIC_REF_PLAYER_PLACEHOLDERS.has(trimmed.toLowerCase())) return null;
   if (!/^[A-Za-z0-9_.-]+(?: [A-Za-z0-9_.-]+)*$/.test(trimmed)) return null;
@@ -1469,6 +1557,7 @@ export default async function handler(req, res) {
         const asked = readDemoRequest(
           {
             ...body,
+            source: body.source ?? body.landingPath ?? '/club-commander/book',
             roomName: cleanOrg,
             organizationName: cleanOrg,
             city: cleanCity,
@@ -1615,6 +1704,11 @@ export default async function handler(req, res) {
                 contactKey: contact.contactKey,
                 organizationName: cleanOrg,
                 preferredSlot: slotLabel,
+                timezone: cleanTimezone,
+                slotIso: normalizedSlotIso,
+                jaqkDemoUrl,
+                icsContent,
+                icsFilename: 'smarter-poker-club-commander-setup-call.ics',
               })
             ).catch(() => null)
           : null;
@@ -4720,6 +4814,23 @@ export default async function handler(req, res) {
       });
     }
 
+    const cleanEmail = contact.email ? contact.email.trim().toLowerCase() : '';
+    if (Boolean(body?.isSyntheticProbe) || isSyntheticDeliverabilityProbeEmail(cleanEmail)) {
+      const syntheticCode = generateTableCode(logicalVertical);
+      return res.status(200).json({
+        ok: true,
+        syntheticProbe: true,
+        isSyntheticProbe: true,
+        leadId: null,
+        tableCode: syntheticCode,
+        vertical: logicalVertical,
+        stepCompleted: 1,
+        tableTentUrl: `/table-tent/${syntheticCode}`,
+        tableScanUrl: `/table-scan/${syntheticCode}`,
+        tvClockUrl: `/tv/${syntheticCode}`,
+      });
+    }
+
     // Check Do-Not-Contact suppressions
     const suppressionValues = [
       contact.email ? contact.email : null,
@@ -4811,6 +4922,7 @@ export default async function handler(req, res) {
         charitySlug: null,
         displayName: existingLead.display_name || cleanStr(body.displayName, 120),
         existingLead,
+        toolConfig: incomingStep1Tc,
       }).catch(() => null);
 
       return res.status(200).json({
@@ -4832,11 +4944,18 @@ export default async function handler(req, res) {
       effectiveContactKey,
       dbVertical
     );
+    const incomingSourceTool =
+      typeof incomingStep1Tc.sourceTool === 'string'
+        ? incomingStep1Tc.sourceTool.trim().toLowerCase()
+        : '';
+    const isOrganizerCalculatorCapture = ORGANIZER_CALCULATOR_TOOLS.has(incomingSourceTool);
     const requestedRole = ALLOWED_ROLES.has(body.roleType)
       ? body.roleType
-      : logicalVertical === 'creators'
-        ? 'creator_partner'
-        : 'player';
+      : isOrganizerCalculatorCapture
+        ? ORGANIZER_ROLE_BY_VERTICAL[logicalVertical] || 'host'
+        : logicalVertical === 'creators'
+          ? 'creator_partner'
+          : 'player';
     const dbRoleType = toDbGrowthRoleType(requestedRole, logicalVertical);
     const refCode = REF_CODE_RE.test(String(body.ref || '').trim()) ? String(body.ref).trim() : null;
     const { refPlayer: cleanRefPlayer, refHandle: cleanRefHandle } =
@@ -4898,7 +5017,15 @@ export default async function handler(req, res) {
     );
     const state = rawState1 ? rawState1.toUpperCase() : null;
     const orgName = cleanStr(body.organizationName ?? incomingStep1Tc.organizationName, 140);
-    const expectedPlayersVal = cleanInt(body.expectedPlayers ?? incomingStep1Tc.expectedPlayers, 1, 100000);
+    const expectedPlayersVal = cleanInt(
+      body.expectedPlayers ??
+        incomingStep1Tc.expectedPlayers ??
+        (isOrganizerCalculatorCapture
+          ? incomingStep1Tc.players ?? incomingStep1Tc.entries ?? incomingStep1Tc.playerCount
+          : undefined),
+      1,
+      100000
+    );
     const tableCountVal = cleanInt(body.tableCount ?? incomingStep1Tc.tableCount, 1, 2000);
     const rawStep1EventDate = body.eventDate ?? incomingStep1Tc.eventDate;
     const step1EventDate = /^\d{4}-\d{2}-\d{2}$/.test(String(rawStep1EventDate || ''))
@@ -5233,7 +5360,15 @@ export default async function handler(req, res) {
       if (evCntErr) void evCnt;
     }
 
-    if (Array.isArray(toolConfig.sponsorBanners) && toolConfig.sponsorBanners.length > 0 && !parentTableCode) {
+    const calculatorClockSeed = !parentTableCode
+      ? buildCalculatorLiveClockSeed(toolConfig, {
+          expectedPlayersVal,
+          maxSeats,
+        })
+      : null;
+    const hasStep1Sponsors =
+      Array.isArray(toolConfig.sponsorBanners) && toolConfig.sponsorBanners.length > 0;
+    if ((calculatorClockSeed || hasStep1Sponsors) && !parentTableCode) {
       await Promise.resolve(
         adm
           .from('growth_live_clocks')
@@ -5245,8 +5380,9 @@ export default async function handler(req, res) {
                 step1EventTitle ||
                 orgName ||
                 'Live Smart TV Poker Clock',
-              max_seats: maxSeats,
-              sponsor_banners: toolConfig.sponsorBanners,
+              max_seats: calculatorClockSeed?.max_seats || maxSeats,
+              ...(calculatorClockSeed || {}),
+              ...(hasStep1Sponsors ? { sponsor_banners: toolConfig.sponsorBanners } : {}),
               updated_at: nowIso,
             },
             { onConflict: 'table_code' }
@@ -5283,7 +5419,7 @@ export default async function handler(req, res) {
       });
     }
 
-    // Non-blocking transactional receipt email / opt-in SMS (5-min cooldown enforced)
+    // Non-blocking transactional receipt email / opt-in SMS (5-min cooldown enforced, keyed by sourceTool)
     await sendGrowthCaptureReceipt(adm, {
       req,
       leadId: savedLead.id,
@@ -5297,6 +5433,7 @@ export default async function handler(req, res) {
       charitySlug: null,
       displayName: cleanDisplayName,
       existingLead,
+      toolConfig,
     }).catch(() => null);
 
     let step1VendorRfpMatchSummary = null;

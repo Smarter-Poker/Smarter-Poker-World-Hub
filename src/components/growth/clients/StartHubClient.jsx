@@ -10,6 +10,8 @@ import {
 
 const PRESERVED_QUERY_KEYS = [
   'ref',
+  'ref_player',
+  'ref_handle',
   'city',
   'state',
   'lang',

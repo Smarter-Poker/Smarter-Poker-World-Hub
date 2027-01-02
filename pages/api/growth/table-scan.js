@@ -47,7 +47,7 @@ import { validatePushEndpoint, validatePushKeys } from '../../../src/lib/push/pu
 
 const { broadcastTableWebPush } = growthLifecycleMod;
 
-const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
+const CODE_RE = /^[A-Z0-9-]{4,24}$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PUBLIC_CLOCK_COLUMNS =
   'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, rescue_announced_at, last_recap_at, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, listing_origin, source_url, online_warmup_club_url, updated_at';

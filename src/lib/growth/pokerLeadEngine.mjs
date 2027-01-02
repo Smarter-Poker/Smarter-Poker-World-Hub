@@ -5002,6 +5002,8 @@ function buildHarvestedLeadRecord({
     state: resolvedState,
     matched_venue_slug: geo.matched_venue_slug,
     matched_venue_name: geo.matched_venue_name,
+    nonprofit_ein: null,
+    nonprofit_revenue_dollars: null,
     event_month: eventMonth ?? null,
     next_anniversary_remind_at: nextAnniversaryRemindAt ?? null,
     search_query: searchQuery,

@@ -38,6 +38,52 @@ export {
   resolveVerticalClubJaqkDemoPath,
 };
 
+export const CLIENT_OUTREACH_LETTERS = Object.freeze({
+  room: Object.freeze({
+    subject: 'Is this right for {{room}}?',
+    text: [
+      'Hi,',
+      "I'm Dan. I run Smarter.Poker, where players look up live games near them. {{room}} is already listed, but I put it together from your website, so I'd like someone who works there to check it.",
+      "Here's your listing: {{link}}",
+      "Fix anything that's wrong and claim it, so you control it from now on. It's free.",
+      "If you'd rather not be listed, just reply and I'll take it down.",
+      'Dan',
+    ].join('\n\n'),
+  }),
+  host: Object.freeze({
+    subject: 'Want more players at your poker night?',
+    text: [
+      'Hi,',
+      "I'm Dan, and I run Smarter.Poker, where players look for poker games near them. I'd love to help more of them find yours. Listing your game is free, and there are two easy ways to do it:",
+      '1. We do it for you. Just reply with:\n- The name of your game\n- The city\n- The day and time\n- What you play, and the buy-in (or "free")',
+      "We'll build the listing and send it to you to check before it goes live.",
+      '2. Do it yourself. Create a free account and list it here:\nhttps://smarter.poker/hub/commander/home-games/create',
+      'Either way, your street address stays private until you choose to share it with a player.',
+      "Questions? Just reply. I'm happy to help.",
+      'Dan\nFounder, Smarter.Poker',
+    ].join('\n\n'),
+  }),
+  league: Object.freeze({
+    subject: 'Helping players find {{room}} games',
+    text: [
+      'Hi,',
+      "I'm Dan, and I run Smarter.Poker, where players look for poker games near them. I'd like to help more of them find {{room}} games.",
+      'We can list each of your weekly locations for free, with the day, the time and a link back to your site. Just reply with your schedule, or tell me which page to use. We build the listings and send them to you to check before anything goes live.',
+      "I haven't copied anything from your site, and I won't without your OK.",
+      'Would you be open to it?',
+      'Dan\nFounder, Smarter.Poker',
+    ].join('\n\n'),
+  }),
+});
+
+export function resolveClientLetterKind(row) {
+  if (!row || typeof row !== 'object') return null;
+  if (row.venue_id) return 'room';
+  if (row.vertical === 'home_games') return 'host';
+  if (row.vertical === 'bar_leagues') return 'league';
+  return null;
+}
+
 const VALID_VIEW_TABS = new Set([
   'emails',
   'outreach',
@@ -2778,7 +2824,7 @@ export default function AdminGrowthLeadsConsole() {
         given?.words &&
         given?.recipient === recipient &&
         Array.isArray(given?.touches) &&
-        given.touches.includes(1)
+        (given.touches.includes('letter') || given.touches.includes(1))
       );
     }
     return row.last_error === 'owner_approval_required';
@@ -2857,11 +2903,17 @@ export default function AdminGrowthLeadsConsole() {
           text: `Rendered Exact Wording Preview For ${Number(json.count || 0)} Draft(s).`,
         });
       } else if (actionName === 'decide_letters' && extraBody?.decision === 'approve') {
+        const doneList = Array.isArray(json.done) ? json.done : [];
+        const refusedList = Array.isArray(json.refused) ? json.refused : [];
+        const refusedSuffix =
+          refusedList.length > 0
+            ? ` Refused (${refusedList.length}): ${refusedList.join(', ')}.`
+            : '';
         setDraftBatchPreviewItems(null);
         setSelectedDraftIds([]);
         setFeedback({
-          type: 'ok',
-          text: `Approved ${Array.isArray(json.done) ? json.done.length : 0} Letter(s) Via Owner Email Approvals.`,
+          type: doneList.length > 0 ? 'ok' : 'error',
+          text: `Approved ${doneList.length} Letter(s) Via Owner Email Approvals.${refusedSuffix}`,
         });
         await loadDashboard();
       } else if (actionName === 'decide_letters' && extraBody?.decision === 'reject') {
@@ -4249,8 +4301,111 @@ export default function AdminGrowthLeadsConsole() {
       }),
     [isRowAwaitingDraftReview, resolvedAutoOutreach.items, vertical]
   );
+  const handleApproveSelectedDraftBatch = async (selectedRows = []) => {
+    if (draftBatchActionBusy) return;
+    const rowsToProcess = Array.isArray(selectedRows) ? selectedRows : [];
+    const byKind = { room: [], league: [], host: [] };
+    const aggregatedRefused = [];
+    const matchedIds = new Set();
+
+    for (const r of rowsToProcess) {
+      if (!r?.id) continue;
+      matchedIds.add(r.id);
+      const kind = resolveClientLetterKind(r);
+      if (kind && byKind[kind]) {
+        byKind[kind].push(r.id);
+      } else {
+        aggregatedRefused.push(r.organization_name || r.prospect_email || String(r.id));
+      }
+    }
+    for (const rawId of selectedDraftIds) {
+      if (rawId && !matchedIds.has(rawId)) {
+        aggregatedRefused.push(String(rawId));
+      }
+    }
+
+    const nonEmptyKinds = ['room', 'league', 'host'].filter((k) => byKind[k].length > 0);
+    if (nonEmptyKinds.length === 0) {
+      setFeedback({
+        type: 'error',
+        text: `Approved 0 Letter(s). Refused (${aggregatedRefused.length}): ${aggregatedRefused.join(', ') || 'No Eligible Letter Kind'}.`,
+      });
+      return;
+    }
+
+    setDraftBatchActionBusy('decide_letters');
+    setFeedback(null);
+    const currentDeepLink =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
+        : '/admin/growth-leads';
+    const aggregatedDone = [];
+    try {
+      for (const kind of nonEmptyKinds) {
+        const { response: res, redirected } = await requestGrowthAdminApi(
+          '/api/admin/growth-leads',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'decide_letters',
+              decision: 'approve',
+              ids: byKind[kind],
+              ...CLIENT_OUTREACH_LETTERS[kind],
+              words: draftBatchReviewNote.trim(),
+            }),
+          }
+        );
+        if (redirected || !res) return;
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 403 && json?.requiresMfa) {
+          setMfaRequired(true);
+          setFeedback({
+            type: 'error',
+            text: json.error || 'Second-Factor Verification Required For Batch Draft Action.',
+            actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
+            actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+          });
+          return;
+        }
+        if (!res.ok) {
+          setFeedback({
+            type: 'error',
+            text: json?.error || `Batch Action Failed (HTTP ${res.status}).`,
+          });
+          return;
+        }
+        if (Array.isArray(json.done)) aggregatedDone.push(...json.done);
+        if (Array.isArray(json.refused)) aggregatedRefused.push(...json.refused);
+      }
+
+      setMfaRequired(false);
+      setDraftBatchPreviewItems(null);
+      setSelectedDraftIds([]);
+      const refusedSuffix =
+        aggregatedRefused.length > 0
+          ? ` Refused (${aggregatedRefused.length}): ${aggregatedRefused.join(', ')}.`
+          : '';
+      setFeedback({
+        type: aggregatedDone.length > 0 ? 'ok' : 'error',
+        text: `Approved ${aggregatedDone.length} Letter(s) Via Owner Email Approvals.${refusedSuffix}`,
+      });
+      await loadDashboard();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Approving Outreach Draft Batch.',
+      });
+    } finally {
+      setDraftBatchActionBusy('');
+    }
+  };
+
   const tierAPlusDraftRows = useMemo(
-    () => awaitingReviewRows.filter((r) => isRowTierAPlusDirectDomain(r)),
+    () =>
+      awaitingReviewRows.filter(
+        (r) => isRowTierAPlusDirectDomain(r) && resolveClientLetterKind(r) !== null
+      ),
     [awaitingReviewRows, isRowTierAPlusDirectDomain]
   );
   const activeInJaqkRows = useMemo(
@@ -6274,50 +6429,7 @@ export default function AdminGrowthLeadsConsole() {
                     const selectedRows = (resolvedAutoOutreach.items || []).filter((r) =>
                       selectedDraftIds.includes(r.id)
                     );
-                    const first = selectedRows[0];
-                    const tpl = first?.venue_id
-                      ? {
-                          subject: 'Is this right for {{room}}?',
-                          text: [
-                            'Hi,',
-                            "I'm Dan. I run Smarter.Poker, where players look up live games near them. {{room}} is already listed, but I put it together from your website, so I'd like someone who works there to check it.",
-                            "Here's your listing: {{link}}",
-                            "Fix anything that's wrong and claim it, so you control it from now on. It's free.",
-                            "If you'd rather not be listed, just reply and I'll take it down.",
-                            'Dan',
-                          ].join('\n\n'),
-                        }
-                      : first?.vertical === 'bar_leagues'
-                      ? {
-                          subject: 'Helping players find {{room}} games',
-                          text: [
-                            'Hi,',
-                            "I'm Dan, and I run Smarter.Poker, where players look for poker games near them. I'd like to help more of them find {{room}} games.",
-                            'We can list each of your weekly locations for free, with the day, the time and a link back to your site. Just reply with your schedule, or tell me which page to use. We build the listings and send them to you to check before anything goes live.',
-                            "I haven't copied anything from your site, and I won't without your OK.",
-                            'Would you be open to it?',
-                            'Dan\nFounder, Smarter.Poker',
-                          ].join('\n\n'),
-                        }
-                      : {
-                          subject: 'Want more players at your poker night?',
-                          text: [
-                            'Hi,',
-                            "I'm Dan, and I run Smarter.Poker, where players look for poker games near them. I'd love to help more of them find yours. Listing your game is free, and there are two easy ways to do it:",
-                            '1. We do it for you. Just reply with:\n- The name of your game\n- The city\n- The day and time\n- What you play, and the buy-in (or "free")',
-                            "We'll build the listing and send it to you to check before it goes live.",
-                            '2. Do it yourself. Create a free account and list it here:\nhttps://smarter.poker/hub/commander/home-games/create',
-                            'Either way, your street address stays private until you choose to share it with a player.',
-                            "Questions? Just reply. I'm happy to help.",
-                            'Dan\nFounder, Smarter.Poker',
-                          ].join('\n\n'),
-                        };
-                    void handleBatchDraftAction('decide_letters', {
-                      decision: 'approve',
-                      ids: selectedDraftIds,
-                      ...tpl,
-                      words: draftBatchReviewNote.trim(),
-                    });
+                    void handleApproveSelectedDraftBatch(selectedRows);
                   }}
                   style={{
                     background: '#00D4FF',
@@ -6455,7 +6567,7 @@ export default function AdminGrowthLeadsConsole() {
                       }}
                     >
                       <div style={{ fontSize: 12.5, fontWeight: 800, color: '#F8FAFC' }}>
-                        {`${draft.organizationName} -> ${draft.to} (Touch ${draft.touchStep} · Tier ${draft.confidenceTier || 'B'})`}
+                        {`${draft.organizationName} -> ${draft.to} (${draft.letterKind ? `Letter: ${draft.letterKind}` : `Touch ${draft.touchStep}`}${draft.approvable === false ? ' · Non-Approvable Kind' : ''} · Tier ${draft.confidenceTier || 'B'})`}
                       </div>
                       <div style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8' }}>
                         {`Subject: ${draft.subject}`}

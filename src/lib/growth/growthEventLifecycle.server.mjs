@@ -15,6 +15,7 @@ import { checkBulkMailDnsForDomain, resendApiKey } from '../email/resendAccount.
 import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
 import { POSTAL_ADDRESS as CANONICAL_POSTAL_ADDRESS } from '../email/postalAddress.mjs';
 export { CANONICAL_POSTAL_ADDRESS };
+import { LETTERS, letterKind, writeLetter } from './outreachLetters.server.mjs';
 import { exactEmailPattern } from '../security/exactEmailPattern.mjs';
 import { inSendHours } from '../promoCampaigns/sendRules.mjs';
 import { guardSmsSend } from '../smsSendGuard.mjs';
@@ -1040,6 +1041,9 @@ export async function harvestPublicRedditLeads({
   let redditFirstError = null;
   let redditLastStatus = null;
   let usedArcticShiftFallback = false;
+  let usedPullPushFallback = false;
+  let arcticError = null;
+  let pullpushError = null;
 
   const ingestRedditPostObject = (post, { subreddit = 'poker', defaultVertical = 'home_games', whyFit = 'Hourly Reddit r/poker match', searchQuery = 'reddit:r/poker' } = {}) => {
     if (!post || typeof post !== 'object') return false;
@@ -1226,21 +1230,24 @@ export async function harvestPublicRedditLeads({
     }
   }
 
-  // Cloud Datacenter 403/429 Fallback -> Arctic-Shift public read-only Reddit mirror (3.5s timeout, fail-open)
+  // Cloud Datacenter 403/429 Fallback -> Arctic-Shift public read-only Reddit mirror -> PullPush per-feed mirror (fail-open)
   if (!redditAnyOk && (redditAny403 || redditAny429 || redditLastStatus === 403 || redditLastStatus === 429)) {
     const arcticMeta = await fetchJsonWithMeta(fetchImpl, ARCTIC_SHIFT_REDDIT_FALLBACK_URL, {
       timeoutMs: 3500,
     });
-    if (arcticMeta.ok && arcticMeta.json) {
-      const rawItems = Array.isArray(arcticMeta.json?.data)
-        ? arcticMeta.json.data
-        : Array.isArray(arcticMeta.json?.data?.children)
-          ? arcticMeta.json.data.children.map((c) => c?.data || c)
-          : Array.isArray(arcticMeta.json?.posts)
-            ? arcticMeta.json.posts
-            : Array.isArray(arcticMeta.json)
-              ? arcticMeta.json
-              : [];
+    const rawItems =
+      arcticMeta.ok && arcticMeta.json
+        ? Array.isArray(arcticMeta.json?.data)
+          ? arcticMeta.json.data
+          : Array.isArray(arcticMeta.json?.data?.children)
+            ? arcticMeta.json.data.children.map((c) => c?.data || c)
+            : Array.isArray(arcticMeta.json?.posts)
+              ? arcticMeta.json.posts
+              : Array.isArray(arcticMeta.json)
+                ? arcticMeta.json
+                : []
+        : [];
+    if (arcticMeta.ok && rawItems.length > 0) {
       usedArcticShiftFallback = true;
       redditAnyOk = true;
       redditLastStatus = arcticMeta.httpStatus || 200;
@@ -1256,6 +1263,52 @@ export async function harvestPublicRedditLeads({
           whyFit: 'Arctic-Shift Reddit r/poker mirror match for organizer intent',
           searchQuery: 'arctic_shift:r/poker',
         });
+      }
+    } else {
+      arcticError = !arcticMeta.ok
+        ? arcticMeta.error ||
+          (arcticMeta.httpStatus ? `arctic_http_${arcticMeta.httpStatus}` : 'arctic_unavailable')
+        : 'arctic_empty';
+
+      const pullPushPayloads = await Promise.all(
+        REDDIT_HARVEST_FEEDS.map(async (feed) => {
+          const ppUrl = `https://api.pullpush.io/reddit/search/submission/?subreddit=${encodeURIComponent(feed.subreddit)}&q=${encodeURIComponent(feed.query)}&size=15&sort=desc&sort_type=created_utc`;
+          const ppMeta = await fetchJsonWithMeta(fetchImpl, ppUrl, {
+            timeoutMs: 3500,
+          });
+          return { feed, ppMeta };
+        })
+      );
+
+      for (const { feed, ppMeta } of pullPushPayloads) {
+        if (ppMeta.ok) {
+          const ppItems = Array.isArray(ppMeta.json?.data) ? ppMeta.json.data : [];
+          if (ppItems.length > 0) {
+            usedPullPushFallback = true;
+            redditAnyOk = true;
+            redditLastStatus = ppMeta.httpStatus || 200;
+            telemetry.fetched += ppItems.length;
+            for (const rawPost of ppItems) {
+              const post =
+                rawPost?.data && typeof rawPost.data === 'object' && !rawPost.title
+                  ? rawPost.data
+                  : rawPost;
+              ingestRedditPostObject(post, {
+                subreddit: String(post?.subreddit || feed.subreddit || 'poker'),
+                defaultVertical: feed.defaultVertical,
+                whyFit: `PullPush Reddit r/${feed.subreddit} mirror match for "${feed.query}"`,
+                searchQuery: `pullpush:${feed.query}`,
+              });
+            }
+          }
+        } else if (!pullpushError) {
+          pullpushError =
+            ppMeta.error ||
+            (ppMeta.httpStatus ? `pullpush_http_${ppMeta.httpStatus}` : 'pullpush_unavailable');
+        }
+      }
+      if (!usedPullPushFallback && !pullpushError) {
+        pullpushError = 'pullpush_empty';
       }
     }
   }
@@ -1274,6 +1327,14 @@ export async function harvestPublicRedditLeads({
   telemetry.zeroYieldAnomaly = telemetry.status !== 'ok' || telemetry.fetched === 0;
   if (usedArcticShiftFallback) {
     telemetry.fallbackSource = 'arctic_shift';
+  } else if (usedPullPushFallback) {
+    telemetry.fallbackSource = 'pullpush';
+  }
+  if (arcticError) {
+    telemetry.arcticError = arcticError;
+  }
+  if (pullpushError) {
+    telemetry.pullpushError = pullpushError;
   }
 
   return {
@@ -1282,6 +1343,7 @@ export async function harvestPublicRedditLeads({
     candidates: leads,
     telemetry,
     usedArcticShiftFallback,
+    usedPullPushFallback,
   };
 }
 
@@ -1670,10 +1732,11 @@ function buildSocialDbInsertRow(logicalDraft, venueIndex = null) {
     public_keyword_reply: publicKeywordReply,
     outreach_message: outreachMessage,
     prebuilt_asset_path: prebuiltAssetPath,
-    ...(logicalDraft.nonprofit_ein ? { nonprofit_ein: logicalDraft.nonprofit_ein } : {}),
-    ...(logicalDraft.nonprofit_revenue_dollars != null
-      ? { nonprofit_revenue_dollars: logicalDraft.nonprofit_revenue_dollars }
-      : {}),
+    nonprofit_ein: logicalDraft.nonprofit_ein || null,
+    nonprofit_revenue_dollars:
+      logicalDraft.nonprofit_revenue_dollars != null
+        ? logicalDraft.nonprofit_revenue_dollars
+        : null,
     admin_notes: adminNotes,
   };
 }
@@ -1854,16 +1917,46 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       );
       return { payloads, durationMs: Date.now() - t0 };
     })(),
-    // 2B: Poker.StackExchange API
+    // 2B: Poker.StackExchange API (tagged=home-game + recent general questions merged)
+    (async () => {
+      const t0 = Date.now();
+      const [taggedHomeGameMeta, generalMeta] = await Promise.all([
+        fetchJsonWithMeta(
+          fetchImpl,
+          'https://api.stackexchange.com/2.3/questions?order=desc&sort=creation&tagged=home-game&site=poker&pagesize=25&filter=withbody',
+          { timeoutMs: 4000 }
+        ),
+        fetchJsonWithMeta(
+          fetchImpl,
+          'https://api.stackexchange.com/2.3/questions?order=desc&sort=creation&site=poker&pagesize=25&filter=withbody',
+          { timeoutMs: 4000 }
+        ),
+      ]);
+      const mergedById = new Map();
+      for (const src of [taggedHomeGameMeta, generalMeta]) {
+        const items = Array.isArray(src?.json?.items) ? src.json.items : [];
+        for (const item of items) {
+          const qid = item?.question_id;
+          if (qid != null && !mergedById.has(qid)) {
+            mergedById.set(qid, item);
+          }
+        }
+      }
+      const anyOk = Boolean(taggedHomeGameMeta.ok || generalMeta.ok);
+      const primary = taggedHomeGameMeta.ok ? taggedHomeGameMeta : generalMeta;
+      return {
+        ok: anyOk,
+        status: anyOk ? 'ok' : primary.status,
+        httpStatus: primary.httpStatus,
+        error: anyOk ? null : primary.error,
+        durationMs: Date.now() - t0,
+        json: { items: [...mergedById.values()] },
+      };
+    })(),
+    // 2C: Hacker News Algolia API (strict typoTolerance=false so "power" stories never match "poker")
     fetchJsonWithMeta(
       fetchImpl,
-      'https://api.stackexchange.com/2.3/questions?order=desc&sort=creation&site=poker&pagesize=25&filter=withbody',
-      { timeoutMs: 4000 }
-    ),
-    // 2C: Hacker News Algolia API
-    fetchJsonWithMeta(
-      fetchImpl,
-      'https://hn.algolia.com/api/v1/search_by_date?query=poker&tags=(story,ask_hn)&hitsPerPage=30',
+      'https://hn.algolia.com/api/v1/search_by_date?query=poker&tags=(story,ask_hn)&hitsPerPage=30&typoTolerance=false',
       { timeoutMs: 4000 }
     ),
     // 2D: Curated Public Poker RSS/Atom Feeds
@@ -2536,6 +2629,12 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
   let retryErr = null;
   if (!isDry && freshLeads.length > 0) {
     const toInsert = freshLeads.map((l) => ({ ...l, updated_at: nowIso }));
+    const allKeys = new Set(toInsert.flatMap(Object.keys));
+    for (const r of toInsert) {
+      for (const k of allKeys) {
+        if (!(k in r)) r[k] = null;
+      }
+    }
     const { data: insRows, error: primaryInsErr } = await supabase
       .from('growth_social_leads')
       .upsert(toInsert, { onConflict: 'platform,normalized_handle,post_url' })
@@ -15945,30 +16044,64 @@ export async function dispatchSetupCallBookingReceipt({
   contactKey,
   organizationName,
   preferredSlot,
+  timezone = '',
+  slotIso = '',
+  jaqkDemoUrl = '',
+  icsContent = '',
+  icsFilename = 'smarter-poker-club-commander-setup-call.ics',
   fetchImpl = globalThis.fetch,
 } = {}) {
   const cleanTo = String(toEmail || '').trim().toLowerCase();
   const cleanOrg = String(organizationName || 'Your Poker Room').trim().slice(0, 140);
   const cleanSlot = String(preferredSlot || '').trim().slice(0, 120);
+  const cleanTz = String(timezone || '').trim().slice(0, 64);
   if (!cleanTo || !cleanTo.includes('@') || !cleanSlot) {
     return { sent: false };
   }
+  const slotWithTz =
+    cleanTz && !cleanSlot.includes(cleanTz) ? `${cleanSlot} (${cleanTz})` : cleanSlot;
+  const resolvedJaqkUrl =
+    typeof jaqkDemoUrl === 'string' && /^https:\/\//i.test(jaqkDemoUrl.trim())
+      ? jaqkDemoUrl.trim()
+      : `https://commander.smarter.poker/commander/tables?demo=jaqk&fast=1&role=owner&org=${encodeURIComponent(cleanOrg)}`;
   const safeOrgHtml = escapeXmlSpeech(cleanOrg);
-  const safeSlotHtml = escapeXmlSpeech(cleanSlot);
+  const safeSlotHtml = escapeXmlSpeech(slotWithTz);
+  const safeJaqkHtml = escapeXmlSpeech(resolvedJaqkUrl);
   const safePostalHtml = escapeXmlSpeech(FOOTER_POSTAL_LINE);
-  const idempotencyKey = `setup-call-${String(contactKey || cleanTo)}-${cleanSlot
+  const cleanIcs = typeof icsContent === 'string' && icsContent.trim() ? icsContent : '';
+  const attachments = cleanIcs
+    ? [
+        {
+          filename: String(icsFilename || 'smarter-poker-club-commander-setup-call.ics').trim(),
+          content: Buffer.from(cleanIcs, 'utf8').toString('base64'),
+          content_type: 'text/calendar; charset=utf-8; method=PUBLISH',
+        },
+      ]
+    : null;
+  const idempotencyKey = `setup-call-${String(contactKey || cleanTo)}-${(slotIso || cleanSlot)
     .replace(/[^a-zA-Z0-9]+/g, '-')
     .slice(0, 48)}`;
   try {
     const mailRes = await sendTransactionalEmail({
       to: cleanTo,
-      subject: `We Have Your Club Commander Setup Call Request For ${cleanOrg}`,
-      text: `We Have Your Request For A 10-Minute Club Commander Setup Call For ${cleanOrg}.\nTime You Asked For: ${cleanSlot}.\nWe Will Contact You To Confirm It.\n\nExplore Live Club JAQK Floor Preview Anytime: https://smarter.poker/commander/demo\n\n${FOOTER_POSTAL_LINE}`,
-      html: `<div style="background:#060d1a;color:#f8fafc;padding:24px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#5cc8fb;">We Have Your Setup Call Request</h2><p style="margin:0 0 12px;color:#cbd5e1;">Room: <strong>${safeOrgHtml}</strong><br/>Time You Asked For: <strong>${safeSlotHtml}</strong><br/>We Will Contact You To Confirm It.</p><p style="margin:0 0 14px;"><a href="https://smarter.poker/commander/demo" style="color:#38bdf8;font-weight:700;">Open 24/7 Live Sample Floor Preview</a></p><p style="font-size:12px;color:#94a3b8;margin:0;">${safePostalHtml}</p></div>`,
+      subject: `Confirmed: 15-Minute Club Commander Setup Call For ${cleanOrg}`,
+      text: [
+        `Your 15-Minute Club Commander Live Floor Setup Call For ${cleanOrg} Is Confirmed.`,
+        `Confirmed Window: ${slotWithTz}.`,
+        cleanIcs
+          ? 'Your Calendar Invite (.ics) Is Attached To This Confirmation.'
+          : 'Add This 15-Minute Setup Window To Your Calendar.',
+        '',
+        `Explore Your Personalized 24/7 Live Club JAQK Floor While You Wait: ${resolvedJaqkUrl}`,
+        '',
+        FOOTER_POSTAL_LINE,
+      ].join('\n'),
+      html: `<div style="background:#060d1a;color:#f8fafc;padding:24px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#5cc8fb;">15-Minute Club Commander Setup Call Confirmed</h2><p style="margin:0 0 12px;color:#cbd5e1;">Room: <strong>${safeOrgHtml}</strong><br/>Confirmed Window: <strong>${safeSlotHtml}</strong><br/>Duration: <strong>15 Minutes</strong></p><p style="margin:0 0 14px;"><a href="${safeJaqkHtml}" style="color:#38bdf8;font-weight:700;">Open Personalized 24/7 Live Club JAQK Floor Preview</a></p><p style="font-size:12px;color:#94a3b8;margin:0;">${safePostalHtml}</p></div>`,
       idempotencyKey,
+      ...(attachments ? { attachments } : {}),
       fetchImpl,
     });
-    return { sent: Boolean(mailRes && (mailRes.ok !== false)) };
+    return { sent: Boolean(mailRes && mailRes.ok !== false) };
   } catch {
     return { sent: false };
   }
@@ -17910,9 +18043,38 @@ async function renderDeterministicOutreachDraftsForRows(
         state: row.state || null,
         vertical: row.vertical || 'poker_clubs',
         touchStep: resolvedStep,
+        letterKind: null,
+        approvable: false,
         subject: behav.subject,
         text: behav.text,
         fingerprint: fp,
+        confidenceTier:
+          meta.domainConfidenceTier || meta.domEvidence?.confidenceTier || 'B',
+        domEvidenceSnippet:
+          meta.domEvidenceSnippet || meta.domEvidence?.snippet || null,
+        demoLaunched: Boolean(row.demo_launched_at) || (row.demo_surfaces_explored || []).length > 0,
+        renderContext: null,
+      });
+      continue;
+    }
+
+    const kind = !row.touch1_sent_at && resolvedStep === 1 ? letterKind(row) : null;
+    const exactLetter = kind && LETTERS[kind] ? writeLetter(row, LETTERS[kind]) : null;
+    if (exactLetter) {
+      const letterFp = emailFingerprint(exactLetter);
+      renderedItems.push({
+        id: row.id,
+        to: cleanEmail,
+        organizationName: row.organization_name || row.prospect_name || 'Poker Room',
+        city: row.city || null,
+        state: row.state || null,
+        vertical: row.vertical || 'poker_clubs',
+        touchStep: resolvedStep,
+        letterKind: kind,
+        approvable: true,
+        subject: exactLetter.subject,
+        text: exactLetter.text,
+        fingerprint: letterFp,
         confidenceTier:
           meta.domainConfidenceTier || meta.domEvidence?.confidenceTier || 'B',
         domEvidenceSnippet:
@@ -17965,6 +18127,8 @@ async function renderDeterministicOutreachDraftsForRows(
       state: row.state || null,
       vertical: row.vertical || 'poker_clubs',
       touchStep: resolvedStep,
+      letterKind: kind,
+      approvable: false,
       subject: content.subject,
       text: content.text,
       fingerprint: fp,

@@ -200,6 +200,30 @@ export default function BlindStructureCalculatorPage({
     }
     setCaptureBusy(true);
     setCaptureFeedback(null);
+    const roleByVertical = {
+      poker_clubs: 'club_manager',
+      home_games: 'host',
+      charities: 'charity_organizer',
+      bar_leagues: 'bar_league_host',
+    };
+    const resolvedRoleType = roleByVertical[organizerVertical] || 'host';
+    const blindSchedule = metrics.schedule.slice(0, 24).map((r) => ({
+      level: r.level,
+      smallBlind: r.sb,
+      bigBlind: r.bb,
+      ante: r.ante,
+      minutes: metrics.safeMins,
+      ...(r.breakAfter ? { breakAfter: r.breakAfter } : {}),
+    }));
+    const summaryLines = [
+      `${metrics.safePlayers} Entries | ${metrics.safeStack.toLocaleString('en-US')} Starting Stack | ${metrics.safeMins}-Min Levels | Est Finish Level ${metrics.finishLevel}`,
+      ...metrics.schedule.slice(0, 10).map(
+        (r) =>
+          `Level ${r.level}: ${r.sb.toLocaleString('en-US')}/${r.bb.toLocaleString('en-US')}${
+            r.ante ? ` (BB Ante ${r.ante.toLocaleString('en-US')})` : ''
+          } (${metrics.safeMins} Mins)`
+      ),
+    ];
     try {
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
@@ -207,16 +231,21 @@ export default function BlindStructureCalculatorPage({
         body: JSON.stringify({
           email: cleanEmail,
           vertical: organizerVertical,
+          roleType: resolvedRoleType,
+          expectedPlayers: metrics.safePlayers,
           elapsedMs: Math.max(1800, Date.now() - captureMountedRef.current),
           honeypot: '',
           landingPath: canonicalPath,
           toolConfig: {
             sourceTool: 'blind-structure-calculator',
             players: metrics.safePlayers,
+            expectedPlayers: metrics.safePlayers,
             startingStack: metrics.safeStack,
             levelMinutes: metrics.safeMins,
             targetHours: metrics.safeHours,
             finishLevel: metrics.finishLevel,
+            blindSchedule,
+            summaryLines,
           },
         }),
       });
