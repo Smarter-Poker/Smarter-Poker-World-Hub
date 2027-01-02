@@ -155,7 +155,7 @@ export function getPlaceholderColor(assetType: 'avatar' | 'card' | 'chip' | 'tab
         avatar: '#3a4a5a',
         card: '#2a3a4a',
         chip: '#4a3a2a',
-        table: '#1a4a2a',
+        table: '#0b1e3a',
     };
     return colors[assetType] || '#333';
 }

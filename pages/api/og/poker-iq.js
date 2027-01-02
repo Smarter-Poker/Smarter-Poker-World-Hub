@@ -64,7 +64,7 @@ export default function handler(req, res) {
   <rect x="44" y="44" width="1112" height="6" fill="#00d4ff"/>
   <text x="90" y="122" fill="#38bdf8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="24" font-weight="800" letter-spacing="4">SMARTER.POKER  |  POKER IQ RESULT</text>
   <text x="90" y="210" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="${spotFontSize}" font-weight="900">${escXml(spot)}</text>
-  <text x="90" y="274" fill="#34d399" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="34" font-weight="800">${escXml(verdict)}</text>
+  <text x="90" y="274" fill="#5cc8fb" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="34" font-weight="800">${escXml(verdict)}</text>
   <rect x="90" y="328" width="350" height="156" fill="#06101f" stroke="#1e3a5f" stroke-width="2"/>
   <text x="120" y="378" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="20" font-weight="700" letter-spacing="2">POKER IQ SCORE</text>
   <text x="120" y="454" fill="#00d4ff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="${scoreFontSize}" font-weight="900">${scoreLabel}</text>

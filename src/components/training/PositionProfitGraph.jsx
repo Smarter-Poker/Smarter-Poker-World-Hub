@@ -43,7 +43,7 @@ const POSITION_DATA = {
 
 const PERIODS = Object.keys(POSITION_DATA || {});
 const POSITIONS = ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'];
-const POS_COLORS = { UTG: '#ef4444', MP: '#38bdf8', CO: '#10b981', BTN: '#3b82f6', SB: '#60a5fa', BB: '#60a5fa' };
+const POS_COLORS = { UTG: '#ef4444', MP: '#38bdf8', CO: '#f4f8ff', BTN: '#3b82f6', SB: '#60a5fa', BB: '#60a5fa' };
 
 function PositionProfitGraph() {
   const [period, setPeriod] = useState('Last 5K');
@@ -91,7 +91,7 @@ function PositionProfitGraph() {
         {/* Summary */}
         <div style={{ display: 'flex', gap: 16, marginBottom: 16, padding: 10, background: 'rgba(34,211,238,0.06)', borderRadius: 8, border: '1px solid rgba(34,211,238,0.12)' }}>
           <div style={{ textAlign: 'center', flex: 1 }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: totalProfit >= 0 ? '#10b981' : '#ef4444' }}>{totalProfit >= 0 ? '+' : ''}${totalProfit}</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: totalProfit >= 0 ? '#f4f8ff' : '#ef4444' }}>{totalProfit >= 0 ? '+' : ''}${totalProfit}</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Total P&L</div>
           </div>
           <div style={{ textAlign: 'center', flex: 1 }}>
@@ -113,7 +113,7 @@ function PositionProfitGraph() {
             return (
               <div key={pos} role="button" tabIndex={0} aria-pressed={selectedPos === pos} onClick={() => setSelectedPos(selectedPos === pos ? null : pos)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedPos(selectedPos === pos ? null : pos); } }}
                 style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'pointer' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: isPositive ? '#10b981' : '#ef4444', marginBottom: 4 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: isPositive ? '#f4f8ff' : '#ef4444', marginBottom: 4 }}>
                   {metric === 'profit' ? `${isPositive ? '+' : ''}$${val}` : `${isPositive ? '+' : ''}${val}`}
                 </div>
                 <div style={{

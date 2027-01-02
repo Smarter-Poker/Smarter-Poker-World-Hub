@@ -630,14 +630,14 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                 gap: 5,
                 padding: '5px 10px',
                 borderRadius: 6,
-                background: 'rgba(74, 222, 128, 0.16)',
-                border: '1px solid rgba(74, 222, 128, 0.45)',
-                color: '#86EFAC',
+                background: 'rgba(244, 248, 255, 0.16)',
+                border: '1px solid rgba(244, 248, 255, 0.45)',
+                color: '#F4F8FF',
                 fontSize: 12,
                 fontWeight: 800,
               }}
             >
-              <Award size={14} color="#4ADE80" aria-hidden="true" />
+              <Award size={14} color="#F4F8FF" aria-hidden="true" />
               <span>Live Room Ready!</span>
             </span>
           )}
@@ -705,9 +705,9 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
               minHeight: 40,
               padding: '0 14px',
               borderRadius: 6,
-              border: activeTab === 'shotclock' ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.28)',
-              background: activeTab === 'shotclock' ? 'rgba(74, 222, 128, 0.18)' : '#06101F',
-              color: activeTab === 'shotclock' ? '#86EFAC' : '#CBD5E1',
+              border: activeTab === 'shotclock' ? '1px solid #F4F8FF' : '1px solid rgba(148, 163, 184, 0.28)',
+              background: activeTab === 'shotclock' ? 'rgba(244, 248, 255, 0.18)' : '#06101F',
+              color: activeTab === 'shotclock' ? '#F4F8FF' : '#CBD5E1',
               fontSize: 12.5,
               fontWeight: 800,
               cursor: 'pointer',
@@ -785,9 +785,9 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                 style={{
                   padding: '5px 10px',
                   borderRadius: 6,
-                  background: 'rgba(74, 222, 128, 0.14)',
-                  border: '1px solid rgba(74, 222, 128, 0.4)',
-                  color: '#86EFAC',
+                  background: 'rgba(244, 248, 255, 0.14)',
+                  border: '1px solid rgba(244, 248, 255, 0.4)',
+                  color: '#F4F8FF',
                   fontSize: 12,
                   fontWeight: 800,
                 }}
@@ -835,15 +835,15 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                 padding: 16,
                 borderRadius: 6,
                 background: '#0B1220',
-                border: '1px solid rgba(74, 222, 128, 0.42)',
+                border: '1px solid rgba(244, 248, 255, 0.42)',
                 display: 'grid',
                 gap: 12,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <ShieldCheck size={22} color="#4ADE80" aria-hidden="true" />
+                <ShieldCheck size={22} color="#F4F8FF" aria-hidden="true" />
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase' }}>
                     Spoken Shot-Clock Complete
                   </div>
                   <strong style={{ fontSize: 18, color: '#F8FAFC' }}>
@@ -884,9 +884,9 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                     minHeight: 42,
                     padding: '0 14px',
                     borderRadius: 6,
-                    background: 'rgba(74, 222, 128, 0.16)',
-                    border: '1px solid rgba(74, 222, 128, 0.45)',
-                    color: '#86EFAC',
+                    background: 'rgba(244, 248, 255, 0.16)',
+                    border: '1px solid rgba(244, 248, 255, 0.45)',
+                    color: '#F4F8FF',
                     fontWeight: 800,
                     fontSize: 13,
                     textDecoration: 'none',
@@ -1025,13 +1025,13 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                           cursor: revealed ? 'default' : 'pointer',
                           border:
                             revealed && isRight
-                              ? '1px solid #4ADE80'
+                              ? '1px solid #F4F8FF'
                               : isPicked && !isRight
                                 ? '1px solid #F87171'
                                 : '1px solid rgba(148, 163, 184, 0.25)',
                           background:
                             revealed && isRight
-                              ? 'rgba(74, 222, 128, 0.16)'
+                              ? 'rgba(244, 248, 255, 0.16)'
                               : isPicked && !isRight
                                 ? 'rgba(248, 113, 113, 0.16)'
                                 : 'rgba(255, 255, 255, 0.03)',
@@ -1057,10 +1057,10 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                     padding: 14,
                     borderRadius: 6,
                     background: isCurrentClockCorrect
-                      ? 'rgba(74, 222, 128, 0.12)'
+                      ? 'rgba(244, 248, 255, 0.12)'
                       : 'rgba(248, 113, 113, 0.14)',
                     border: isCurrentClockCorrect
-                      ? '1px solid rgba(74, 222, 128, 0.42)'
+                      ? '1px solid rgba(244, 248, 255, 0.42)'
                       : '1px solid rgba(248, 113, 113, 0.45)',
                     display: 'grid',
                     gap: 8,
@@ -1073,7 +1073,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                       gap: 8,
                       fontSize: 14,
                       fontWeight: 800,
-                      color: isCurrentClockCorrect ? '#86EFAC' : '#FCA5A5',
+                      color: isCurrentClockCorrect ? '#F4F8FF' : '#FCA5A5',
                     }}
                   >
                     {isCurrentClockCorrect ? (
@@ -1153,21 +1153,21 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                   cursor: clickable ? 'pointer' : 'default',
                   border: picked
                     ? right
-                      ? '1px solid #4ADE80'
+                      ? '1px solid #F4F8FF'
                       : '1px solid #F87171'
                     : active
                       ? '1px solid #00D4FF'
                       : '1px solid rgba(148, 163, 184, 0.22)',
                   background: picked
                     ? right
-                      ? 'rgba(74, 222, 128, 0.16)'
+                      ? 'rgba(244, 248, 255, 0.16)'
                       : 'rgba(248, 113, 113, 0.16)'
                     : active
                       ? 'rgba(0, 212, 255, 0.18)'
                       : '#06101F',
                   color: picked
                     ? right
-                      ? '#86EFAC'
+                      ? '#F4F8FF'
                       : '#FCA5A5'
                     : active
                       ? '#BAE6FD'
@@ -1192,7 +1192,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
             padding: 18,
             borderRadius: 6,
             background: '#06101F',
-            border: '1px solid rgba(74, 222, 128, 0.45)',
+            border: '1px solid rgba(244, 248, 255, 0.45)',
             display: 'grid',
             gap: 14,
           }}
@@ -1204,17 +1204,17 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                   width: 44,
                   height: 44,
                   borderRadius: 6,
-                  background: 'rgba(74, 222, 128, 0.16)',
-                  border: '1px solid rgba(74, 222, 128, 0.5)',
+                  background: 'rgba(244, 248, 255, 0.16)',
+                  border: '1px solid rgba(244, 248, 255, 0.5)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <ShieldCheck size={24} color="#4ADE80" aria-hidden="true" />
+                <ShieldCheck size={24} color="#F4F8FF" aria-hidden="true" />
               </div>
               <div>
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase' }}>
                   Badge Unlocked · Live Room Ready!
                 </div>
                 <h3 style={{ margin: '2px 0 0', fontSize: 20, fontWeight: 900, color: '#F8FAFC' }}>
@@ -1320,13 +1320,13 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                     cursor: revealed ? 'default' : 'pointer',
                     border:
                       revealed && isRight
-                        ? '1px solid #4ADE80'
+                        ? '1px solid #F4F8FF'
                         : isPicked && !isRight
                           ? '1px solid #F87171'
                           : '1px solid rgba(148, 163, 184, 0.25)',
                     background:
                       revealed && isRight
-                        ? 'rgba(74, 222, 128, 0.16)'
+                        ? 'rgba(244, 248, 255, 0.16)'
                         : isPicked && !isRight
                           ? 'rgba(248, 113, 113, 0.16)'
                           : 'rgba(255, 255, 255, 0.03)',
@@ -1348,10 +1348,10 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                 padding: 14,
                 borderRadius: 6,
                 background: isOptimal
-                  ? 'rgba(74, 222, 128, 0.12)'
+                  ? 'rgba(244, 248, 255, 0.12)'
                   : 'rgba(248, 113, 113, 0.14)',
                 border: isOptimal
-                  ? '1px solid rgba(74, 222, 128, 0.4)'
+                  ? '1px solid rgba(244, 248, 255, 0.4)'
                   : '1px solid rgba(248, 113, 113, 0.45)',
                 display: 'grid',
                 gap: 8,
@@ -1364,7 +1364,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                   gap: 8,
                   fontSize: 14,
                   fontWeight: 800,
-                  color: isOptimal ? '#86EFAC' : '#FCA5A5',
+                  color: isOptimal ? '#F4F8FF' : '#FCA5A5',
                 }}
               >
                 {isOptimal ? (

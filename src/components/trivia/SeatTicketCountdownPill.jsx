@@ -203,7 +203,7 @@ export default function SeatTicketCountdownPill({
                 marginBottom: placement === 'hub-top-band' ? '0' : '12px',
                 borderRadius: '10px',
                 background: 'rgba(10, 24, 41, 0.96)',
-                border: '1px solid #4ade80',
+                border: '1px solid #5b9dff',
                 color: '#f2f7ff',
                 fontSize: '13px',
                 lineHeight: 1.4,
@@ -221,9 +221,9 @@ export default function SeatTicketCountdownPill({
                     style={{
                         padding: '2px 8px',
                         borderRadius: '999px',
-                        background: 'rgba(74, 222, 128, 0.16)',
-                        border: '1px solid #4ade80',
-                        color: '#4ade80',
+                        background: 'rgba(91, 157, 255, 0.16)',
+                        border: '1px solid #5b9dff',
+                        color: '#5b9dff',
                         fontSize: '11px',
                         fontWeight: 700,
                     }}

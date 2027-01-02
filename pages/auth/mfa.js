@@ -821,10 +821,10 @@ const errorStyle = {
 const noticeStyle = {
     marginTop: '0.75rem',
     padding: '0.65rem 0.85rem',
-    background: 'rgba(34, 197, 94, 0.12)',
-    border: '1px solid rgba(34, 197, 94, 0.3)',
+    background: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid rgba(56, 189, 248, 0.3)',
     borderRadius: '0.5rem',
-    color: '#86efac',
+    color: '#bae6fd',
     fontSize: '0.85rem',
 };
 

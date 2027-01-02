@@ -283,7 +283,7 @@ export function generateHeatmapGrid(playerRange, solverSolution, enrichedSolutio
             const correct = score >= 0.8;
 
             let color;
-            if (score >= 0.8) color = '#27ae60';      // Green — correct
+            if (score >= 0.8) color = '#1d9bf0';      // Blue — correct
             else if (score >= 0.3) color = '#86daff';  // Ice blue — partial
             else if (playerAction || solverAction !== 'fold') color = '#e74c3c'; // Red — wrong
             else color = '#2c3e50';                     // Dark — both fold (neutral)

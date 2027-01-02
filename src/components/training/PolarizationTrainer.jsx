@@ -72,7 +72,7 @@ const STRATEGIES = [
 function RangeBar({ value, bluff, check }) {
   return (
     <div style={{ height: 28, borderRadius: 6, overflow: 'hidden', display: 'flex', marginBottom: 4 }}>
-      <div style={{ width: `${value}%`, background: 'linear-gradient(90deg, #10b981, #059669)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>
+      <div style={{ width: `${value}%`, background: 'linear-gradient(90deg, #0369a1, #075985)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>
         {value > 10 ? `Value ${value}%` : ''}
       </div>
       <div style={{ width: `${bluff}%`, background: 'linear-gradient(90deg, #ef4444, #dc2626)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>
@@ -126,7 +126,7 @@ function PolarizationTrainer() {
         {/* Range Details */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
           {[
-            { label: 'Value Range', pct: strat.valueRange.pct, hands: strat.valueRange.hands, color: '#10b981' },
+            { label: 'Value Range', pct: strat.valueRange.pct, hands: strat.valueRange.hands, color: '#38bdf8' },
             { label: 'Bluff Range', pct: strat.bluffRange.pct, hands: strat.bluffRange.hands, color: '#ef4444' },
             { label: 'Check/Call Range', pct: strat.checkRange.pct, hands: strat.checkRange.hands, color: '#6b7280' },
           ].map(r => (

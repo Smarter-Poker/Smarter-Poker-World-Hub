@@ -26,7 +26,7 @@ const LEAKS = [
     impact: 'More tables = more autopilot. You miss exploitative adjustments and play ABC only.',
     diagnostic: 'Track your BB/100 at different table counts. If it drops significantly, cut tables.',
     plug: 'Play the max tables where your winrate stays within 1 BB/100 of your peak. Quality > quantity.' },
-  { leak: 'Ignoring Bet Sizing Tells', level: 'Live/Low Online', color: '#22c55e', icon: '●',
+  { leak: 'Ignoring Bet Sizing Tells', level: 'Live/Low Online', color: '#38bdf8', icon: '●',
     stat: 'Not using reads',
     impact: 'Most low-stakes players have massive sizing tells. Min-bets = weak, overbets = polarized.',
     diagnostic: 'Start noting villain bet sizes. Do they always min-bet draws? Overbet the nuts?',
@@ -39,7 +39,7 @@ export default function CommonLeaksGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Common Leaks Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Find Your Leaks, Plug Them, Profit.</p>
@@ -76,8 +76,8 @@ export default function CommonLeaksGuide() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>How To Diagnose</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{leak.diagnostic}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>How To Fix</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>How To Fix</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{leak.plug}</div>
           </div>
         </div>

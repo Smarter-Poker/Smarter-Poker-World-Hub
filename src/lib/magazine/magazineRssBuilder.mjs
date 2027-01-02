@@ -6,6 +6,7 @@
  * HTTPS `<enclosure>` cover imagery, valid XML escaping, and zero em/en dashes.
  */
 import {
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     MAGAZINE_TAGLINE,
@@ -100,7 +101,7 @@ export function buildMagazineRssXml(issues = [], siteUrl = MAGAZINE_SITE_URL) {
 
             const rawTitle =
                 row.title ||
-                `${MAGAZINE_MASTHEAD} Issue #${issueNum} (${periodLabel})${row.cover_headline ? `: ${row.cover_headline}` : ''}`;
+                `${MAGAZINE_MASTHEAD} ${magazineIssueLabel(row)} (${periodLabel})${row.cover_headline ? `: ${row.cover_headline}` : ''}`;
             const title = stripMagazineDashes(rawTitle);
 
             const rawDesc =
@@ -108,7 +109,7 @@ export function buildMagazineRssXml(issues = [], siteUrl = MAGAZINE_SITE_URL) {
                 row.coverSubheadline ||
                 row.cover_headline ||
                 row.coverHeadline ||
-                `${MAGAZINE_MASTHEAD} Issue #${issueNum} (${periodLabel}) - 48-page monthly strategy, POY standings, tournament results, and live poker room guide.`;
+                `${MAGAZINE_MASTHEAD} ${magazineIssueLabel(row)} (${periodLabel}) - 48-page monthly strategy, POY standings, tournament results, and live poker room guide.`;
             const description = stripMagazineDashes(rawDesc);
 
             const pubDate = toRfc2822Date(row.published_at || row.publishedAt || row.updated_at || row.created_at);

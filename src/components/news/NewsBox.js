@@ -422,7 +422,7 @@ function NewsBoxCard({ article, index, onOpen, isRead, priority = false }) {
                     align-items: center;
                     gap: 4px;
                     padding: 4px 8px;
-                    background: rgba(34, 197, 94, 0.9);
+                    background: rgba(3, 105, 161, 0.9);
                     border-radius: 6px;
                     font-size: 10px;
                     font-weight: 600;

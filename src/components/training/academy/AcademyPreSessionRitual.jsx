@@ -295,7 +295,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
         background:
           'linear-gradient(135deg, rgba(11, 18, 32, 0.96) 0%, rgba(6, 16, 31, 0.96) 58%, rgba(0, 212, 255, 0.12) 100%)',
         border: isRitualReady
-          ? '1px solid rgba(74, 222, 128, 0.52)'
+          ? '1px solid rgba(244, 248, 255, 0.52)'
           : '1px solid rgba(0, 212, 255, 0.36)',
         display: 'grid',
         gap: 14,
@@ -319,7 +319,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
               gap: 6,
               fontSize: 12,
               fontWeight: 800,
-              color: isRitualReady ? '#4ADE80' : '#00D4FF',
+              color: isRitualReady ? '#F4F8FF' : '#00D4FF',
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
             }}
@@ -343,11 +343,11 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
               style={{
                 padding: '5px 10px',
                 borderRadius: 6,
-                background: isRitualReady ? 'rgba(74, 222, 128, 0.14)' : '#06101F',
+                background: isRitualReady ? 'rgba(244, 248, 255, 0.14)' : '#06101F',
                 border: isRitualReady
-                  ? '1px solid rgba(74, 222, 128, 0.42)'
+                  ? '1px solid rgba(244, 248, 255, 0.42)'
                   : '1px solid rgba(56, 189, 248, 0.28)',
-                color: isRitualReady ? '#86EFAC' : '#BAE6FD',
+                color: isRitualReady ? '#F4F8FF' : '#BAE6FD',
                 fontSize: 12,
                 fontWeight: 700,
               }}
@@ -394,7 +394,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
               borderRadius: 6,
               background: '#06101F',
               border: stopLossLocked
-                ? '1px solid rgba(74, 222, 128, 0.42)'
+                ? '1px solid rgba(244, 248, 255, 0.42)'
                 : '1px solid rgba(148, 163, 184, 0.22)',
               display: 'grid',
               gap: 10,
@@ -416,7 +416,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                 style={{
                   fontSize: 12,
                   fontWeight: 800,
-                  color: stopLossLocked ? '#86EFAC' : '#38BDF8',
+                  color: stopLossLocked ? '#F4F8FF' : '#38BDF8',
                 }}
               >
                 {stopLossLocked ? 'Plan Confirmed' : 'Review Your Plan'}
@@ -499,10 +499,10 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                   padding: '0 14px',
                   borderRadius: 6,
                   border: stopLossLocked
-                    ? '1px solid #4ADE80'
+                    ? '1px solid #F4F8FF'
                     : '1px solid rgba(0, 212, 255, 0.5)',
-                  background: stopLossLocked ? 'rgba(74, 222, 128, 0.18)' : '#00D4FF',
-                  color: stopLossLocked ? '#86EFAC' : '#06101F',
+                  background: stopLossLocked ? 'rgba(244, 248, 255, 0.18)' : '#00D4FF',
+                  color: stopLossLocked ? '#F4F8FF' : '#06101F',
                   fontSize: 13,
                   fontWeight: 800,
                   cursor: 'pointer',
@@ -528,7 +528,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
               borderRadius: 6,
               background: '#06101F',
               border: allTiltChecked
-                ? '1px solid rgba(74, 222, 128, 0.42)'
+                ? '1px solid rgba(244, 248, 255, 0.42)'
                 : '1px solid rgba(148, 163, 184, 0.22)',
               display: 'grid',
               gap: 10,
@@ -550,7 +550,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                 style={{
                   fontSize: 12,
                   fontWeight: 800,
-                  color: allTiltChecked ? '#86EFAC' : '#94A3B8',
+                  color: allTiltChecked ? '#F4F8FF' : '#94A3B8',
                 }}
               >
                 {tiltCheckedCount} / {TILT_CHECKS.length} Confirmed
@@ -567,9 +567,9 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                       minHeight: 44,
                       padding: '10px 12px',
                       borderRadius: 6,
-                      background: checked ? 'rgba(74, 222, 128, 0.1)' : '#0B1220',
+                      background: checked ? 'rgba(244, 248, 255, 0.1)' : '#0B1220',
                       border: checked
-                        ? '1px solid rgba(74, 222, 128, 0.42)'
+                        ? '1px solid rgba(244, 248, 255, 0.42)'
                         : '1px solid rgba(148, 163, 184, 0.2)',
                       display: 'flex',
                       alignItems: 'flex-start',
@@ -609,7 +609,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
               borderRadius: 6,
               background: '#06101F',
               border: isStep3Done
-                ? '1px solid rgba(74, 222, 128, 0.42)'
+                ? '1px solid rgba(244, 248, 255, 0.42)'
                 : '1px solid rgba(148, 163, 184, 0.22)',
               display: 'grid',
               gap: 10,
@@ -685,13 +685,13 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                       cursor: revealed ? 'default' : 'pointer',
                       border:
                         revealed && isRight
-                          ? '1px solid #4ADE80'
+                          ? '1px solid #F4F8FF'
                           : picked && !isRight
                             ? '1px solid #F87171'
                             : '1px solid rgba(148, 163, 184, 0.25)',
                       background:
                         revealed && isRight
-                          ? 'rgba(74, 222, 128, 0.16)'
+                          ? 'rgba(244, 248, 255, 0.16)'
                           : picked && !isRight
                             ? 'rgba(248, 113, 113, 0.16)'
                             : '#0B1220',
@@ -712,10 +712,10 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                   padding: '10px 12px',
                   borderRadius: 6,
                   background: isWarmupCorrect
-                    ? 'rgba(74, 222, 128, 0.12)'
+                    ? 'rgba(244, 248, 255, 0.12)'
                     : 'rgba(248, 113, 113, 0.12)',
                   border: isWarmupCorrect
-                    ? '1px solid rgba(74, 222, 128, 0.4)'
+                    ? '1px solid rgba(244, 248, 255, 0.4)'
                     : '1px solid rgba(248, 113, 113, 0.4)',
                   display: 'grid',
                   gap: 6,
@@ -728,7 +728,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                     gap: 6,
                     fontSize: 13,
                     fontWeight: 800,
-                    color: isWarmupCorrect ? '#86EFAC' : '#FCA5A5',
+                    color: isWarmupCorrect ? '#F4F8FF' : '#FCA5A5',
                   }}
                 >
                   {isWarmupCorrect ? (
@@ -755,10 +755,10 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
               padding: 14,
               borderRadius: 6,
               background: isRitualReady
-                ? 'linear-gradient(135deg, rgba(74, 222, 128, 0.16) 0%, rgba(0, 212, 255, 0.14) 100%)'
+                ? 'linear-gradient(135deg, rgba(244, 248, 255, 0.16) 0%, rgba(0, 212, 255, 0.14) 100%)'
                 : '#06101F',
               border: isRitualReady
-                ? '1px solid rgba(74, 222, 128, 0.52)'
+                ? '1px solid rgba(244, 248, 255, 0.52)'
                 : '1px solid rgba(148, 163, 184, 0.22)',
               display: 'flex',
               flexWrap: 'wrap',
@@ -775,7 +775,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                   gap: 6,
                   fontSize: 12.5,
                   fontWeight: 800,
-                  color: isRitualReady ? '#86EFAC' : '#BAE6FD',
+                  color: isRitualReady ? '#F4F8FF' : '#BAE6FD',
                 }}
               >
                 <Sparkles size={14} aria-hidden="true" />
@@ -797,7 +797,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                   minHeight: 44,
                   padding: '0 16px',
                   borderRadius: 6,
-                  background: isRitualReady ? '#4ADE80' : '#00D4FF',
+                  background: isRitualReady ? '#F4F8FF' : '#00D4FF',
                   color: '#06101F',
                   fontSize: 13,
                   fontWeight: 800,

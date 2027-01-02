@@ -67,7 +67,7 @@ export default function CommanderRoomAudit() {
         marginBottom: 24,
       }}
     >
-      <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+      <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
         Self-Service B2B Room Diagnostic
       </div>
       <h2 id="commander-audit-heading" style={{ fontSize: 22, color: '#f8fafc', margin: '0 0 8px' }}>
@@ -114,7 +114,7 @@ export default function CommanderRoomAudit() {
                 minHeight: 48,
                 padding: '12px 14px',
                 background: isOn ? '#0d2238' : '#06101f',
-                border: isOn ? '1px solid #34d399' : '1px solid rgba(148,184,224,0.24)',
+                border: isOn ? '1px solid #f4f8ff' : '1px solid rgba(148,184,224,0.24)',
                 borderRadius: 0,
                 color: '#f8fafc',
                 cursor: 'pointer',
@@ -124,7 +124,7 @@ export default function CommanderRoomAudit() {
                 {isOn ? '[YES] ' : '[NO] '}
                 {item.label}
               </span>
-              <span style={{ fontSize: 13, fontWeight: 800, color: isOn ? '#34d399' : '#A9BDD1', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: 13, fontWeight: 800, color: isOn ? '#5cc8fb' : '#A9BDD1', whiteSpace: 'nowrap' }}>
                 +{item.points} Pts
               </span>
             </button>
@@ -146,7 +146,7 @@ export default function CommanderRoomAudit() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#A9BDD1', textTransform: 'uppercase' }}>
               {roomName.trim() ? `${roomName.trim()} Scorecard` : 'Your Room Scorecard'}
             </div>
-            <div style={{ fontSize: 28, fontWeight: 900, color: score >= 85 ? '#34d399' : '#00d4ff', marginTop: 4 }}>
+            <div style={{ fontSize: 28, fontWeight: 900, color: score >= 85 ? '#f4f8ff' : '#00d4ff', marginTop: 4 }}>
               {score} / 100 Points
             </div>
           </div>
@@ -160,7 +160,7 @@ export default function CommanderRoomAudit() {
             ))}
           </ul>
         ) : (
-          <p style={{ margin: '12px 0 0', color: '#34d399', fontSize: 14, fontWeight: 700 }}>
+          <p style={{ margin: '12px 0 0', color: '#5cc8fb', fontSize: 14, fontWeight: 700 }}>
             All 5 Digital Discovery &amp; Floor Operations Pillars Are Covered.
           </p>
         )}

@@ -16,7 +16,7 @@
 // ●● Classification Thresholds ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 export const MOVE_CLASSIFICATIONS = {
-    CORRECT: { key: 'correct', label: 'Correct', color: '#27ae60', evThreshold: 0.25 },
+    CORRECT: { key: 'correct', label: 'Correct', color: '#1d9bf0', evThreshold: 0.25 },
     INACCURACY: { key: 'inaccuracy', label: 'Inaccuracy', color: '#86daff', evThreshold: 1.0 },
     MISTAKE: { key: 'mistake', label: 'Mistake', color: '#fca5a5', evThreshold: 3.0 },
     BLUNDER: { key: 'blunder', label: 'Blunder', color: '#e74c3c', evThreshold: Infinity },
@@ -48,7 +48,7 @@ export function classifyMove(evLoss) {
 // The old cut-offs assumed 0-100; leaving them would have graded a perfectly
 // respectable +70 signed score (equivalent to 85 on the old scale) as red.
 export function getScoreColor(score) {
-    if (score >= 80) return '#27ae60'; // Green
+    if (score >= 80) return '#1d9bf0'; // Blue
     if (score >= 40) return '#86daff'; // Ice-Blue (#SMARTERDESIGN)
     return '#e74c3c';                   // Red
 }
@@ -68,7 +68,7 @@ export function getScoreColor(score) {
 export function getArenaScoreColor(score) {
     const s = Number(score);
     if (!Number.isFinite(s)) return '#ef4444';
-    if (s >= 60) return '#22c55e'; // green
+    if (s >= 60) return '#38bdf8'; // blue
     if (s >= 20) return '#86daff'; // ice-blue
     return '#ef4444';              // red
 }

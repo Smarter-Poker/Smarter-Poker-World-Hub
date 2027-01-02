@@ -11,7 +11,7 @@ const PSYCH_TOPICS = [
     signs: 'Playing too many hands, calling too light, revenge-raising, chasing losses, playing above your stakes after a bad beat.',
     tools: 'Set a stop-loss (3 buy-ins). Take breaks every 90 minutes. Have a pre-session routine. Use breathing exercises.',
     science: 'Tilt triggers the amygdala (fight-or-flight), bypassing the prefrontal cortex (logical thinking). You literally can\'t think straight.' },
-  { title: 'Bankroll Psychology', icon: '●', color: '#22c55e',
+  { title: 'Bankroll Psychology', icon: '●', color: '#38bdf8',
     detail: 'Playing with scared money guarantees you\'ll play scared poker. Proper bankroll removes the emotional weight from individual hands.',
     signs: 'Hesitating to make correct +EV plays. Avoiding big pots with strong hands. Playing too tight because "you can\'t afford to lose."',
     tools: 'Follow strict bankroll rules (20-30 buy-ins for cash). Separate poker bankroll from life money. Track results religiously.',
@@ -64,8 +64,8 @@ export default function PokerPsychology() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444' }}>WARNING SIGNS</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{t.signs}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>TOOLS & TACTICS</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>TOOLS & TACTICS</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{t.tools}</div>
           </div>
           <div style={{ background: `${t.color}06`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${t.color}` }}>

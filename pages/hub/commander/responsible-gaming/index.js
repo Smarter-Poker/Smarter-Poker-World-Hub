@@ -391,7 +391,7 @@ export default function ResponsibleGamingPage() {
             role={saveMessage.type === 'error' ? 'alert' : 'status'}
             className={`fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center text-white font-medium border-b ${
               saveMessage.type === 'success'
-                ? 'bg-[#0A1929] border-[#10B981] shadow-[0_0_15px_rgba(16,185,129,0.3)]'
+                ? 'bg-[#0A1929] border-[#38BDF8] shadow-[0_0_15px_rgba(56,189,248,0.3)]'
                 : 'bg-[#0A1929] border-[#EF4444] shadow-[0_0_15px_rgba(239,68,68,0.3)]'
             }`}
           >

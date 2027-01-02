@@ -219,7 +219,7 @@ export default function GameAlertSubscribeWidget({
                 Alert Me When This Game Runs
               </h2>
               {alerts.length > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] tabular-nums">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#38BDF8]/15 border border-[#38BDF8]/50 text-[#38BDF8] tabular-nums">
                   {`${alerts.length} Active`}
                 </span>
               )}
@@ -389,7 +389,7 @@ export default function GameAlertSubscribeWidget({
                 </p>
               )}
               {success && (
-                <p role="status" className="text-xs font-bold text-[#10B981] inline-flex items-center gap-1.5">
+                <p role="status" className="text-xs font-bold text-[#38BDF8] inline-flex items-center gap-1.5">
                   <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{success}</span>
                 </p>

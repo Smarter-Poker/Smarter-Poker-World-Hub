@@ -14,7 +14,7 @@ const DEFAULT_TENDENCIES = [
   { pos: 'BB', vpip: 38, pfr: 10, af: 1.2, type: 'LAP', notes: 'Defends wide but plays passively post.' },
 ];
 
-const TYPE_COLORS = { TAG: '#3b82f6', LAG: '#ef4444', LAP: '#38bdf8', NIT: '#22c55e', Fish: '#60a5fa' };
+const TYPE_COLORS = { TAG: '#3b82f6', LAG: '#ef4444', LAP: '#38bdf8', NIT: '#f4f8ff', Fish: '#60a5fa' };
 const TYPE_EXPLOITS = {
   TAG: ['3-bet light from position', 'Steal their blinds', 'Respect their raises post-flop'],
   LAG: ['Call down lighter', 'Let them bluff into you', 'Trap with strong hands', 'Don\'t 4-bet light'],
@@ -64,7 +64,7 @@ export default function OppTendencyTracker() {
         {/* Stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
           {[
-            { label: 'VPIP', val: `${player.vpip}%`, color: player.vpip > 30 ? '#ef4444' : '#22c55e' },
+            { label: 'VPIP', val: `${player.vpip}%`, color: player.vpip > 30 ? '#ef4444' : '#f4f8ff' },
             { label: 'PFR', val: `${player.pfr}%`, color: player.pfr > 20 ? '#86daff' : '#3b82f6' },
             { label: 'AF', val: player.af.toFixed(1), color: player.af > 2.5 ? '#ef4444' : '#3b82f6' },
           ].map((s, i) => (
@@ -78,11 +78,11 @@ export default function OppTendencyTracker() {
         <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12, fontStyle: 'italic'}}> {player.notes}</div>
 
         {/* Exploitation tips */}
-        <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e', marginBottom: 6 }}>✓ Exploit {player.type}</div>
+        <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff', marginBottom: 6 }}>✓ Exploit {player.type}</div>
           {(TYPE_EXPLOITS[player.type] || []).map((tip, i) => (
             <div key={i} style={{ fontSize: 12, color: '#cbd5e1', padding: '2px 0', display: 'flex', gap: 6 }}>
-              <span style={{ color: '#22c55e' }}>→</span> {tip}
+              <span style={{ color: '#f4f8ff' }}>→</span> {tip}
             </div>
           ))}
         </div>

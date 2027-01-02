@@ -22,7 +22,7 @@ export const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3'
 export const SUITS = ['s', 'h', 'd', 'c'];
 export const RANK_VALUES = { 'A': 14, 'K': 13, 'Q': 12, 'J': 11, 'T': 10, '9': 9, '8': 8, '7': 7, '6': 6, '5': 5, '4': 4, '3': 3, '2': 2 };
 export const SUIT_SYMBOLS = { 's': '♠', 'h': '♥', 'd': '♦', 'c': '♣' };
-export const SUIT_COLORS = { 's': '#1a1a2e', 'h': '#e74c3c', 'd': '#3498db', 'c': '#27ae60' };
+export const SUIT_COLORS = { 's': '#1a1a2e', 'h': '#e74c3c', 'd': '#3498db', 'c': '#f4f8ff' };
 
 /** Full 52-card deck */
 export const FULL_DECK = [];

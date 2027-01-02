@@ -2,7 +2,7 @@
    Training Leaderboard). Rims come from the shared chrome border-image
    assets in styles/smarterdesign.css (.sd-panel, .sd-metric, .sd-button);
    this module owns layout, type and the data surfaces inside them.
-   Text colors: white, silver, ice, cyan, semantic green/red only. */
+   Text colors: white, silver, ice, cyan, semantic success ink/red only. */
 
 .shell {
   min-height: 100dvh;
@@ -244,7 +244,7 @@
 }
 
 .metricValue[data-tone='ice'] { color: var(--sd-ice, #86daff) !important; }
-.metricValue[data-tone='up'] { color: #5ee08a !important; }
+.metricValue[data-tone='up'] { color: #f4f8ff !important; }
 .metricValue[data-tone='down'] { color: #ff7a86 !important; }
 
 /* ── Results table: one grid, columns sized by their content ──────── */
@@ -297,7 +297,7 @@
 
 .cellMuted { color: var(--sd-silver, #bdd0e2) !important; }
 .cellIce { color: var(--sd-ice, #86daff) !important; font-weight: 750; }
-.cellUp { color: #5ee08a !important; font-weight: 700; }
+.cellUp { color: #f4f8ff !important; font-weight: 700; }
 .cellDown { color: #ff7a86 !important; font-weight: 700; }
 
 .seatSmall {

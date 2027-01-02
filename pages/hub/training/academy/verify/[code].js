@@ -449,7 +449,7 @@ export default function VerifyAcademyCertificatePage({
                 }}
               >
                 <div style={{ flex: '1 1 280px', display: 'grid', gap: 6 }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: '#4ADE80', fontWeight: 800, fontSize: 13 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: '#7DD3FC', fontWeight: 800, fontSize: 13 }}>
                     <ShieldCheck size={16} aria-hidden="true" />
                     <span>Authentic Smarter.Poker Credential Record</span>
                   </div>

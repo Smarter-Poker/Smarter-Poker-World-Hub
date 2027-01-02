@@ -15,7 +15,7 @@ import { PAGE_SLUG_CHECK, pacedTimeout } from '../../../../src/lib/requestPace/p
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
-    border: '#DADDE1', blue: '#1877F2', green: '#42B72A', red: '#FA383E', orange: '#0E7490',
+    border: '#DADDE1', blue: '#1877F2', green: '#1D9BF0', red: '#FA383E', orange: '#0E7490',
 };
 
 const TABS = ['settings', 'members', 'posts', 'analytics', 'invitations'];
@@ -411,8 +411,8 @@ export default function ManageSocialPage() {
                             {message && (
                                 <div style={{
                                     padding: '10px 14px', borderRadius: 8, marginBottom: 16,
-                                    background: message.startsWith('Error') ? '#FEE2E2' : '#D1FAE5',
-                                    color: message.startsWith('Error') ? '#DC2626' : '#059669',
+                                    background: message.startsWith('Error') ? '#FEE2E2' : '#E0F2FE',
+                                    color: message.startsWith('Error') ? '#DC2626' : '#0284c7',
                                     fontSize: 13, fontWeight: 500,
                                 }}>
                                     {message}

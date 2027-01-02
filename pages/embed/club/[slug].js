@@ -212,8 +212,8 @@ export default function EmbedClubLiveBoard() {
                     width: 10,
                     height: 10,
                     borderRadius: '50%',
-                    background: tablesRunning > 0 || floor?.room_open ? '#22C55E' : '#64748B',
-                    boxShadow: tablesRunning > 0 ? '0 0 8px rgba(34, 197, 94, 0.85)' : 'none',
+                    background: tablesRunning > 0 || floor?.room_open ? '#38BDF8' : '#64748B',
+                    boxShadow: tablesRunning > 0 ? '0 0 8px rgba(56, 189, 248, 0.85)' : 'none',
                   }}
                 />
                 <h1 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#F8FAFC' }}>
@@ -285,13 +285,13 @@ export default function EmbedClubLiveBoard() {
           >
             <div style={{ padding: '8px 10px', borderRadius: 8, background: '#1E293B', border: '1px solid #334155' }}>
               <div style={{ fontSize: 10, color: '#94A3B8', fontWeight: 700 }}>Tables Live</div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: tablesRunning > 0 ? '#34D399' : '#CBD5E1' }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: tablesRunning > 0 ? '#5CC8FB' : '#CBD5E1' }}>
                 {loading ? '...' : tablesRunning}
               </div>
             </div>
             <div style={{ padding: '8px 10px', borderRadius: 8, background: '#1E293B', border: '1px solid #334155' }}>
               <div style={{ fontSize: 10, color: '#94A3B8', fontWeight: 700 }}>Open Seats</div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: openSeats > 0 ? '#34D399' : '#CBD5E1' }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: openSeats > 0 ? '#5CC8FB' : '#CBD5E1' }}>
                 {loading ? '...' : openSeats}
               </div>
             </div>
@@ -391,7 +391,7 @@ export default function EmbedClubLiveBoard() {
                             {t.late_reg_open ? ' • Late Reg Open' : ''}
                           </span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ color: '#34D399', fontWeight: 700 }}>
+                            <span style={{ color: '#5CC8FB', fontWeight: 700 }}>
                               {t.buyin_amount === 0 ? 'Freeroll' : t.buyin_amount ? `$${Number(t.buyin_amount).toLocaleString()}` : t.status}
                             </span>
                             {t.id && (
@@ -433,7 +433,7 @@ export default function EmbedClubLiveBoard() {
                 href={`https://smarter.poker/display/${encodeURIComponent(String(club?.slug || slug || ''))}?ref=${embedRef}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: '#34D399', fontWeight: 700, textDecoration: 'none' }}
+                style={{ color: '#5CC8FB', fontWeight: 700, textDecoration: 'none' }}
               >
                 Wall TV Mode
               </a>

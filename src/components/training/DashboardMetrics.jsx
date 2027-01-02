@@ -57,7 +57,7 @@ function TrendArrow({ current, previous, showPercentage = true }) {
         <span style={{
             fontSize: 12,
             fontWeight: 'bold',
-            color: isPositive ? '#22c55e' : '#ef4444',
+            color: isPositive ? '#f4f8ff' : '#ef4444',
             display: 'inline-flex',
             alignItems: 'center',
             gap: 2,
@@ -114,7 +114,7 @@ export function ClassificationDonut({ handHistory = [], gtowScore = 0, previousS
     const total = handHistory.length;
     const colors = {
         best: '#3b82f6',
-        correct: '#22c55e',
+        correct: '#f4f8ff',
         inaccuracy: '#86daff',
         wrong: '#38bdf8',
         blunder: '#ef4444'
@@ -263,7 +263,7 @@ export function AccuracyByPositionChart({ handHistory = [], previousStats = null
                                 visible={hoveredPos === d.pos}
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                                    <span style={{ fontSize: 12, color: acc >= 80 ? '#22c55e' : acc >= 50 ? '#86daff' : '#ef4444' }}>
+                                    <span style={{ fontSize: 12, color: acc >= 80 ? '#f4f8ff' : acc >= 50 ? '#86daff' : '#ef4444' }}>
                                         {acc}%
                                     </span>
                                     <TrendArrow current={acc} previous={prevAcc} showPercentage={false} />
@@ -276,14 +276,14 @@ export function AccuracyByPositionChart({ handHistory = [], previousStats = null
                                 style={{
                                     width: '100%',
                                     maxWidth: 24,
-                                    background: acc >= 80 ? '#22c55e' : acc >= 50 ? '#86daff' : '#ef4444',
+                                    background: acc >= 80 ? '#38bdf8' : acc >= 50 ? '#86daff' : '#ef4444',
                                     borderRadius: '4px 4px 0 0',
                                     opacity: hoveredPos === null || hoveredPos === d.pos ? 1 : 0.5
                                 }}
                             />
                             <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 'bold' }}>{d.pos}</span>
                             {posHistory.length > 0 && (
-                                <Sparkline data={posHistory} color={acc >= 80 ? '#22c55e' : acc >= 50 ? '#86daff' : '#ef4444'} height={12} width={28} />
+                                <Sparkline data={posHistory} color={acc >= 80 ? '#f4f8ff' : acc >= 50 ? '#86daff' : '#ef4444'} height={12} width={28} />
                             )}
                         </div>
                     );
@@ -340,7 +340,7 @@ export function EVLossGraph({ handHistory = [], avgEvLoss = null }) {
                                 style={{
                                     flex: 1,
                                     height: hPx,
-                                    background: loss > 0 ? '#ef4444' : '#22c55e',
+                                    background: loss > 0 ? '#ef4444' : '#f4f8ff',
                                     opacity: hoveredHand === null || hoveredHand === i ? (loss > 0 ? 1 : 0.3) : 0.2,
                                     borderRadius: '0 0 2px 2px',
                                     transformOrigin: 'top',
@@ -378,7 +378,7 @@ export function DailyChallengeBanner({ gtowScore }) {
             {/* GTOW parity #25: the goal threshold was 85 on the legacy 0-100
                 scale. gtowScore is now signed -100..+100, where 85 maps to 70. */}
             {gtowScore >= 70 ? (
-                <div style={{ padding: '4px 10px', background: 'rgba(34,197,94,0.2)', color: '#22c55e', borderRadius: 0, fontSize: 12, fontWeight: 'bold', border: '1px solid rgba(34,197,94,0.4)' }}>
+                <div style={{ padding: '4px 10px', background: 'rgba(244,248,255,0.2)', color: '#f4f8ff', borderRadius: 0, fontSize: 12, fontWeight: 'bold', border: '1px solid rgba(244,248,255,0.4)' }}>
                     ✓ COMPLETED
                 </div>
             ) : (

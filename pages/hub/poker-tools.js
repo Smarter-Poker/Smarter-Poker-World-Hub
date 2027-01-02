@@ -565,7 +565,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                                                     <td data-label="Matchup" style={{ padding: '10px', color: 'var(--world-text, #F0F7FF)', fontWeight: 600 }}>{row.type}</td>
                                                     <td data-label="Hand 1" style={{ padding: '10px', color: 'var(--world-accent, #4E9CFF)', fontWeight: 700, fontFamily: 'monospace' }}>{row.h1}</td>
                                                     <td data-label="Hand 2" style={{ padding: '10px', color: '#c5e5ff', fontWeight: 700, fontFamily: 'monospace' }}>{row.h2}</td>
-                                                    <td data-label="Hand 1 Win" style={{ padding: '10px', color: '#10B981', fontWeight: 700 }}>{row.e1}</td>
+                                                    <td data-label="Hand 1 Win" style={{ padding: '10px', color: '#38BDF8', fontWeight: 700 }}>{row.e1}</td>
                                                     <td data-label="Hand 2 Win" style={{ padding: '10px', color: '#EF4444', fontWeight: 700 }}>{row.e2}</td>
                                                     <td data-label="Tie" style={{ padding: '10px', color: 'var(--world-muted, #94AFCC)' }}>{row.tie}</td>
                                                 </tr>
@@ -604,7 +604,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                                                 }}>
                                                     <td data-label="Draw" style={{ padding: '10px', color: 'var(--world-text, #F0F7FF)', fontWeight: 600 }}>{row.draw}</td>
                                                     <td data-label="Outs" style={{ padding: '10px', color: 'var(--world-accent, #4E9CFF)', fontWeight: 700 }}>{row.outs}</td>
-                                                    <td data-label="One Card" style={{ padding: '10px', color: '#10B981', fontWeight: 700 }}>{row.turn}</td>
+                                                    <td data-label="One Card" style={{ padding: '10px', color: '#38BDF8', fontWeight: 700 }}>{row.turn}</td>
                                                     <td data-label="Two Cards" style={{ padding: '10px', color: '#3B82F6', fontWeight: 700 }}>{row.river}</td>
                                                 </tr>
                                             ))}

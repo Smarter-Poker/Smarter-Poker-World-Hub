@@ -146,9 +146,9 @@ export default function SessionHistoryList({ gameId, userId, limit = 10 }) {
                                 {session.level_passed !== undefined && (
                                     <span style={{
                                         ...styles.passBadge,
-                                        background: session.level_passed ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
-                                        color: session.level_passed ? '#22c55e' : '#ef4444',
-                                        borderColor: session.level_passed ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)',
+                                        background: session.level_passed ? 'rgba(56,189,248,0.15)' : 'rgba(239,68,68,0.15)',
+                                        color: session.level_passed ? '#38bdf8' : '#ef4444',
+                                        borderColor: session.level_passed ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)',
                                     }}>
                                         {session.level_passed ? '✓' : '✕'}
                                     </span>

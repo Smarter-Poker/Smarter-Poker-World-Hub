@@ -240,7 +240,7 @@ const styles = {
   itemTitle: { fontSize: 13, fontWeight: 600, color: '#edf6ff', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' },
   itemMeta: { fontSize: 12, color: '#94a3b8' },
   badge: { fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '2px 8px' },
-  badgeActive: { background: 'rgba(74, 222, 128, 0.15)', color: '#4ade80' },
+  badgeActive: { background: 'rgba(125, 211, 252, 0.15)', color: '#7dd3fc' },
   badgeOff: { background: 'rgba(148, 163, 184, 0.15)', color: '#94a3b8' },
   itemActions: { display: 'flex', gap: 6 },
   smallBtn: {

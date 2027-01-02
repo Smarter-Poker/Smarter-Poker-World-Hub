@@ -326,9 +326,9 @@ export default function GameStarterInterestPoolsCard({ venueId, venueName = '' }
           role={banner.kind === 'error' ? 'alert' : 'status'}
           className="mx-4 mt-3 rounded-lg p-3 flex items-center gap-2 text-xs font-semibold"
           style={{
-            background: banner.kind === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-            border: banner.kind === 'success' ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(239, 68, 68, 0.35)',
-            color: banner.kind === 'success' ? '#10B981' : '#EF4444',
+            background: banner.kind === 'success' ? 'rgba(56, 189, 248, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+            border: banner.kind === 'success' ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid rgba(239, 68, 68, 0.35)',
+            color: banner.kind === 'success' ? '#38BDF8' : '#EF4444',
           }}
         >
           {banner.kind === 'success' ? (
@@ -508,7 +508,7 @@ export default function GameStarterInterestPoolsCard({ venueId, venueName = '' }
                     style={{
                       width: `${pct}%`,
                       background: isLaunching
-                        ? 'linear-gradient(90deg, #10B981, #22D3EE)'
+                        ? 'linear-gradient(90deg, #38BDF8, #22D3EE)'
                         : 'linear-gradient(90deg, #0C55C0, #22D3EE)',
                     }}
                   />
@@ -519,7 +519,7 @@ export default function GameStarterInterestPoolsCard({ venueId, venueName = '' }
                   pool.is_seat_locked ? (
                     <div
                       data-testid={`seat-locked-badge-${pool.id}`}
-                      className="w-full rounded-lg py-2.5 px-3 bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] text-xs font-bold flex items-center justify-center gap-2"
+                      className="w-full rounded-lg py-2.5 px-3 bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-[#38BDF8] text-xs font-bold flex items-center justify-center gap-2"
                     >
                       <CheckCircle className="w-4 h-4" aria-hidden="true" />
                       <span>Starting Seat Locked - Check In With Floor Within 15 Minutes</span>
@@ -539,7 +539,7 @@ export default function GameStarterInterestPoolsCard({ venueId, venueName = '' }
                       }
                       className="w-full rounded-lg py-3 px-4 text-sm font-extrabold text-[#F2F7FF] flex items-center justify-center gap-2 animate-pulse disabled:opacity-60"
                       style={{
-                        background: 'linear-gradient(135deg, #0C55C0, #10B981)',
+                        background: 'linear-gradient(135deg, #0C55C0, #0369A1)',
                         border: '2px solid #86DAFF',
                         boxShadow: '0 0 18px rgba(34, 211, 238, 0.35)',
                       }}

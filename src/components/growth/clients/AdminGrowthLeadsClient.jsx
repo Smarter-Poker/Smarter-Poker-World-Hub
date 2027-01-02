@@ -503,9 +503,9 @@ function getWhalePillConfig(scoreRaw) {
   if (score >= 65) {
     return {
       label: `Whale ${score}/100 - Emerald Organizer`,
-      bg: 'rgba(16, 185, 129, 0.18)',
-      border: '#10b981',
-      color: '#34d399',
+      bg: 'rgba(244, 248, 255, 0.18)',
+      border: '#f4f8ff',
+      color: '#f5f9ff',
     };
   }
   return {
@@ -644,7 +644,7 @@ export function formatDeliverabilityCircuitPill(rawCircuit) {
   if (s === 'tripped' || s === 'cooldown' || s === 'paused' || s === '24h_cooldown') {
     return { label: '24h Cooldown', tone: 'cooldown', border: '#ef4444', color: '#fca5a5' };
   }
-  return { label: 'Healthy', tone: 'healthy', border: 'rgba(16, 185, 129, 0.5)', color: '#34d399' };
+  return { label: 'Healthy', tone: 'healthy', border: 'rgba(244, 248, 255, 0.5)', color: '#f5f9ff' };
 }
 
 function formatRelativeCronRunTime(rawIso) {
@@ -853,9 +853,9 @@ export function normalizeDomEvidenceCard(row) {
     tierLabel = 'Tier A+';
     tone = 'emerald';
     badgeStyle = {
-      background: 'rgba(16, 185, 129, 0.18)',
-      border: '1px solid #10b981',
-      color: '#34d399',
+      background: 'rgba(244, 248, 255, 0.18)',
+      border: '1px solid #f4f8ff',
+      color: '#5cc8fb',
     };
   } else if (
     rawTierStr === 'C' ||
@@ -3099,7 +3099,7 @@ export default function AdminGrowthLeadsConsole() {
         id: 'captures',
         label: '24h Funnel Captures',
         value: Number(ph.captures24h ?? ph.captures_24h ?? recentCapturesFallback) || 0,
-        color: '#10b981',
+        color: '#74dfff',
       },
       {
         id: 'receipts',
@@ -3452,8 +3452,8 @@ export default function AdminGrowthLeadsConsole() {
       { key: 'discovered', label: 'Discovered', value: String(ct.discovered), accent: '#f8fafc' },
       { key: 'messaged', label: 'Messaged', value: String(ct.messaged), accent: '#38bdf8' },
       { key: 'clicked', label: 'Clicked', value: String(ct.clicked), accent: '#38bdf8' },
-      { key: 'step1', label: 'Step-1 Captured', value: String(ct.step1Captured), accent: '#34d399' },
-      { key: 'step2', label: 'Step-2 Enriched', value: String(ct.step2Enriched), accent: '#34d399' },
+      { key: 'step1', label: 'Step-1 Captured', value: String(ct.step1Captured), accent: '#bdd0e2' },
+      { key: 'step2', label: 'Step-2 Enriched', value: String(ct.step2Enriched), accent: '#bdd0e2' },
       {
         key: 'kfactor',
         label: 'Table Scans / Viral K-Factor',
@@ -3464,7 +3464,7 @@ export default function AdminGrowthLeadsConsole() {
         key: 'registered',
         label: 'Registered Accounts',
         value: String(ct.registeredAccounts),
-        accent: '#10b981',
+        accent: '#8fa6be',
       },
     ];
   }, [cohortTelemetry]);
@@ -3620,7 +3620,7 @@ export default function AdminGrowthLeadsConsole() {
           raw.onboardingLeads ?? raw.onboarding_leads ?? raw.onboarding,
           orphanedVenues.length
         ),
-        accent: '#10b981',
+        accent: '#bdd0e2',
       },
       {
         key: 'dealers',
@@ -3640,7 +3640,7 @@ export default function AdminGrowthLeadsConsole() {
           raw.equipmentRentals ?? raw.equipment_rentals ?? raw.casinoVendors,
           vendorFallback
         ),
-        accent: '#10b981',
+        accent: '#bdd0e2',
       },
       {
         key: 'home_groups',
@@ -3668,7 +3668,7 @@ export default function AdminGrowthLeadsConsole() {
             raw.charity_vendor_rfps,
           rfpFallbackRows.length
         ),
-        accent: '#10b981',
+        accent: '#bdd0e2',
       },
     ];
 
@@ -4149,7 +4149,7 @@ export default function AdminGrowthLeadsConsole() {
             <h1 style={S.h1}>Multi-Vertical Social Intent &amp; Inbound Growth CRM</h1>
             <p style={S.subline}>
               Auth Mode:{' '}
-              <strong style={{ color: savedSecret || hasBearer ? '#34d399' : '#38bdf8' }}>
+              <strong style={{ color: savedSecret || hasBearer ? '#bdd0e2' : '#38bdf8' }}>
                 {savedSecret
                   ? 'Operator Secret Active (Session Only)'
                   : hasBearer
@@ -4295,7 +4295,7 @@ export default function AdminGrowthLeadsConsole() {
                 <span
                   style={{
                     ...S.webhookDot,
-                    backgroundColor: ch.ready ? '#10b981' : '#38bdf8',
+                    backgroundColor: ch.ready ? '#f4f8ff' : '#38bdf8',
                   }}
                 />
                 <span style={{ color: '#f8fafc', fontWeight: 700, fontSize: 12.5 }}>{ch.name}</span>
@@ -4357,7 +4357,7 @@ export default function AdminGrowthLeadsConsole() {
                   type="checkbox"
                   checked={cronDryRunPreview}
                   onChange={(e) => setCronDryRunPreview(e.target.checked)}
-                  style={{ width: 16, height: 16, accentColor: '#10b981', fontSize: 16 }}
+                  style={{ width: 16, height: 16, accentColor: '#f4f8ff', fontSize: 16 }}
                 />
                 <span>Dry-Run Preview</span>
               </label>
@@ -4422,7 +4422,7 @@ export default function AdminGrowthLeadsConsole() {
                 <span
                   style={{
                     ...S.webhookDot,
-                    backgroundColor: job.failed ? '#ef4444' : job.ready ? '#10b981' : '#38bdf8',
+                    backgroundColor: job.failed ? '#ef4444' : job.ready ? '#f4f8ff' : '#38bdf8',
                   }}
                 />
                 <span style={{ fontSize: 12, fontWeight: 800, color: '#f8fafc' }}>{job.label}</span>
@@ -4526,10 +4526,10 @@ export default function AdminGrowthLeadsConsole() {
               style={{
                 marginTop: 12,
                 background: '#06101e',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
+                border: '1px solid rgba(244, 248, 255, 0.45)',
                 padding: '9px 12px',
                 fontSize: 12.5,
-                color: '#d1fae5',
+                color: '#e0f2fe',
                 fontWeight: 700,
               }}
             >
@@ -4769,7 +4769,7 @@ export default function AdminGrowthLeadsConsole() {
                   </div>
                 ) : (
                   <div style={S.importSummaryBox}>
-                    <div style={{ fontWeight: 800, color: '#10b981', marginBottom: 6 }}>
+                    <div style={{ fontWeight: 800, color: '#f4f8ff', marginBottom: 6 }}>
                       {`Matched Keyword: ${dryRunResult.matchedKeyword} -> Vertical: ${formatVerticalLabel(dryRunResult.matchedVertical)}`}
                     </div>
                     <div style={{ fontSize: 12.5, color: '#f8fafc', marginBottom: 4 }}>
@@ -4921,7 +4921,7 @@ export default function AdminGrowthLeadsConsole() {
                     <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>
                       {row.step2Unlocks}
                     </td>
-                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#f4f8ff' }}>
                       {row.accountConversions}
                     </td>
                     <td style={S.td}>{`${row.convRatePct}%`}</td>
@@ -4983,7 +4983,7 @@ export default function AdminGrowthLeadsConsole() {
                     </td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.captures}</td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>{row.step2Unlocked}</td>
-                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>{row.registeredAccounts}</td>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#f4f8ff' }}>{row.registeredAccounts}</td>
                     <td style={S.td}>{`${row.conversionRatePct}%`}</td>
                   </tr>
                 ))}
@@ -4991,12 +4991,12 @@ export default function AdminGrowthLeadsConsole() {
                 {resolvedAttributionMatrix.utmCampaigns.map((row) => (
                   <tr key={`mat-utm-${row.key}`}>
                     <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>
-                      <span style={{ color: '#10b981', marginRight: 8 }}>[UTM]</span>
+                      <span style={{ color: '#f4f8ff', marginRight: 8 }}>[UTM]</span>
                       {row.label}
                     </td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.captures}</td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>{row.step2Unlocked}</td>
-                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>{row.registeredAccounts}</td>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#f4f8ff' }}>{row.registeredAccounts}</td>
                     <td style={S.td}>{`${row.conversionRatePct}%`}</td>
                   </tr>
                 ))}
@@ -5009,7 +5009,7 @@ export default function AdminGrowthLeadsConsole() {
                     </td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.captures}</td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>{row.step2Unlocked}</td>
-                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>{row.registeredAccounts}</td>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#f4f8ff' }}>{row.registeredAccounts}</td>
                     <td style={S.td}>{`${row.conversionRatePct}%`}</td>
                   </tr>
                 ))}
@@ -5053,19 +5053,19 @@ export default function AdminGrowthLeadsConsole() {
             </div>
             <div style={S.cohortCell}>
               <div style={S.cohortLabel}>Touch 1 Auto-Emailed</div>
-              <div style={{ ...S.cohortValue, color: '#10b981' }}>
+              <div style={{ ...S.cohortValue, color: '#f4f8ff' }}>
                 {String(autonomousPipeline?.touch1SentCount ?? 0)}
               </div>
             </div>
             <div style={S.cohortCell}>
               <div style={S.cohortLabel}>Clicked Live Sample</div>
-              <div style={{ ...S.cohortValue, color: '#10b981' }}>
+              <div style={{ ...S.cohortValue, color: '#f4f8ff' }}>
                 {String(autonomousPipeline?.clickedCount ?? 0)}
               </div>
             </div>
             <div style={S.cohortCell}>
               <div style={S.cohortLabel}>Replied Directly</div>
-              <div style={{ ...S.cohortValue, color: '#10b981' }}>
+              <div style={{ ...S.cohortValue, color: '#f4f8ff' }}>
                 {String(autonomousPipeline?.repliedCount ?? 0)}
               </div>
             </div>
@@ -5091,7 +5091,7 @@ export default function AdminGrowthLeadsConsole() {
                       <td style={S.td}>{row.vertical}</td>
                       <td style={{ ...S.td, color: '#38bdf8' }}>{row.prospect_email}</td>
                       <td style={S.td}>{[row.city, row.state].filter(Boolean).join(', ') || 'US'}</td>
-                      <td style={{ ...S.td, fontWeight: 800, color: '#10b981' }}>
+                      <td style={{ ...S.td, fontWeight: 800, color: '#f4f8ff' }}>
                         {String(row.outreach_status || 'queued').toUpperCase()}
                       </td>
                     </tr>
@@ -5126,7 +5126,7 @@ export default function AdminGrowthLeadsConsole() {
           </div>
           {resolvedUnifiedPipeline.activeRfps.length > 0 ? (
             <div style={{ marginTop: 12, display: 'grid', gap: 6 }}>
-              <div style={{ fontSize: 11.5, fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: '#f4f8ff', textTransform: 'uppercase' }}>
                 Active Charity Gala Table &amp; Dealer RFPs
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 8 }}>
@@ -5135,7 +5135,7 @@ export default function AdminGrowthLeadsConsole() {
                     key={rfp.id}
                     style={{
                       background: '#06101e',
-                      border: '1px solid rgba(16, 185, 129, 0.38)',
+                      border: '1px solid rgba(244, 248, 255, 0.38)',
                       padding: '8px 12px',
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -5262,10 +5262,10 @@ export default function AdminGrowthLeadsConsole() {
                     <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.label}</td>
                     <td style={S.td}>{row.harvested}</td>
                     <td style={{ ...S.td, color: '#38bdf8' }}>{row.outreached}</td>
-                    <td style={{ ...S.td, color: '#34d399', fontWeight: 700 }}>{row.step1}</td>
-                    <td style={{ ...S.td, color: '#34d399' }}>{row.step2}</td>
+                    <td style={{ ...S.td, color: '#5cc8fb', fontWeight: 700 }}>{row.step1}</td>
+                    <td style={{ ...S.td, color: '#5cc8fb' }}>{row.step2}</td>
                     <td style={{ ...S.td, color: '#38bdf8', fontWeight: 700 }}>{row.qrScans}</td>
-                    <td style={{ ...S.td, color: '#10b981', fontWeight: 800 }}>{row.convertedPlayers}</td>
+                    <td style={{ ...S.td, color: '#f4f8ff', fontWeight: 800 }}>{row.convertedPlayers}</td>
                   </tr>
                 ))}
               </tbody>
@@ -5379,7 +5379,7 @@ export default function AdminGrowthLeadsConsole() {
                   </div>
                 ) : (
                   <div style={S.importSummaryBox}>
-                    <div style={{ fontWeight: 700, color: '#34d399', marginBottom: 6 }}>
+                    <div style={{ fontWeight: 700, color: '#5cc8fb', marginBottom: 6 }}>
                       {`Ingested: ${importResult.ingestedCount} Verified Lead(s) · Rejected: ${importResult.rejectedCount}`}
                     </div>
                     {importResult.rejected.length > 0 ? (
@@ -5407,7 +5407,7 @@ export default function AdminGrowthLeadsConsole() {
         <section aria-label="Growth Analytics Scorecard" style={S.scorecardGrid}>
           <div data-testid="kpi-inbound-funnel-leads" style={S.scoreCard}>
             <div style={S.scoreLabel}>Inbound Funnel Leads</div>
-            <div style={{ ...S.scoreValue, color: '#34d399' }}>
+            <div style={{ ...S.scoreValue, color: '#5cc8fb' }}>
               {separatedTopKpis.inboundHumanCount}
             </div>
             <div style={S.scoreHint}>
@@ -5425,7 +5425,7 @@ export default function AdminGrowthLeadsConsole() {
           </div>
           <div data-testid="kpi-attributed-mrr" style={S.scoreCard}>
             <div style={S.scoreLabel}>Attributed Active Trials &amp; Paid MRR</div>
-            <div style={{ ...S.scoreValue, color: '#10b981' }}>
+            <div style={{ ...S.scoreValue, color: '#f4f8ff' }}>
               {separatedTopKpis.attributedMrrFormatted}
             </div>
             <div style={S.scoreHint}>
@@ -5651,7 +5651,7 @@ export default function AdminGrowthLeadsConsole() {
 
               <div style={S.scoreCard}>
                 <div style={S.scoreLabel}>Auto-Contacted Prospects</div>
-                <div style={{ ...S.scoreValue, color: '#34d399' }}>
+                <div style={{ ...S.scoreValue, color: '#5cc8fb' }}>
                   {resolvedAutoOutreach.stats.touch1SentCount}
                 </div>
                 <div style={S.scoreHint}>
@@ -5661,7 +5661,7 @@ export default function AdminGrowthLeadsConsole() {
 
               <div style={S.scoreCard}>
                 <div style={S.scoreLabel}>Verified Human Clicks</div>
-                <div style={{ ...S.scoreValue, color: '#10b981' }}>
+                <div style={{ ...S.scoreValue, color: '#f4f8ff' }}>
                   {resolvedAutoOutreach.stats.totalHumanClicks}
                 </div>
                 <div style={S.scoreHint}>
@@ -5681,7 +5681,7 @@ export default function AdminGrowthLeadsConsole() {
 
               <div style={S.scoreCard}>
                 <div style={S.scoreLabel}>Replies &amp; Fallback Rotations</div>
-                <div style={{ ...S.scoreValue, color: '#34d399' }}>
+                <div style={{ ...S.scoreValue, color: '#5cc8fb' }}>
                   {resolvedAutoOutreach.stats.repliedCount}
                 </div>
                 <div style={S.scoreHint}>
@@ -5759,13 +5759,13 @@ export default function AdminGrowthLeadsConsole() {
                   ['Scraped & Queued', resolvedAutoOutreach.cohortFunnel.totalScrapedQueued, '#f8fafc'],
                   ['MX Verified', resolvedAutoOutreach.cohortFunnel.mxVerifiedCount, '#38bdf8'],
                   ['Outreach Sent', resolvedAutoOutreach.cohortFunnel.sentCount, '#38bdf8'],
-                  ['Human Clicked', resolvedAutoOutreach.cohortFunnel.humanClickedCount, '#10b981'],
+                  ['Human Clicked', resolvedAutoOutreach.cohortFunnel.humanClickedCount, '#8fa6be'],
                   ['Demo Launched', resolvedAutoOutreach.cohortFunnel.demoLaunchedCount, '#0ea5e9'],
                   ['Custom Mirror', resolvedAutoOutreach.cohortFunnel.customMirrorCount, '#38bdf8'],
-                  ['Trial Provisioned', resolvedAutoOutreach.cohortFunnel.trialProvisionedCount, '#34d399'],
-                  ['Direct Replied', resolvedAutoOutreach.cohortFunnel.repliedCount, '#34d399'],
+                  ['Trial Provisioned', resolvedAutoOutreach.cohortFunnel.trialProvisionedCount, '#74dfff'],
+                  ['Direct Replied', resolvedAutoOutreach.cohortFunnel.repliedCount, '#74dfff'],
                   ['Touch 3 Sent', resolvedAutoOutreach.cohortFunnel.touch3SentCount, '#cbd5e1'],
-                  ['Concierge Auto-Replied', resolvedAutoOutreach.cohortFunnel.conciergeAutoRepliedCount, '#10b981'],
+                  ['Concierge Auto-Replied', resolvedAutoOutreach.cohortFunnel.conciergeAutoRepliedCount, '#8fa6be'],
                 ].map(([stageLabel, stageValue, stageColor]) => (
                   <div
                     key={stageLabel}
@@ -5909,11 +5909,11 @@ export default function AdminGrowthLeadsConsole() {
                   role="status"
                   style={{
                     background: '#06101e',
-                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    border: '1px solid rgba(244, 248, 255, 0.45)',
                     padding: '9px 12px',
                     fontSize: 12.5,
                     fontWeight: 700,
-                    color: '#d1fae5',
+                    color: '#e0f2fe',
                   }}
                 >
                   {autoPipelineRunResult.summary}
@@ -5937,9 +5937,9 @@ export default function AdminGrowthLeadsConsole() {
                   style={
                     autoOutreachStatusFilter === 'high_intent_clicked'
                       ? {
-                          background: '#10b981',
+                          background: '#f4f8ff',
                           color: '#060d1a',
-                          border: '1.5px solid #34d399',
+                          border: '1.5px solid #5cc8fb',
                           borderRadius: 0,
                           padding: '6px 14px',
                           fontSize: 13,
@@ -5947,9 +5947,9 @@ export default function AdminGrowthLeadsConsole() {
                           cursor: 'pointer',
                         }
                       : {
-                          background: 'rgba(16, 185, 129, 0.16)',
-                          color: '#34d399',
-                          border: '1px solid #10b981',
+                          background: 'rgba(244, 248, 255, 0.16)',
+                          color: '#5cc8fb',
+                          border: '1px solid #f4f8ff',
                           borderRadius: 0,
                           padding: '6px 14px',
                           fontSize: 13,
@@ -6046,7 +6046,7 @@ export default function AdminGrowthLeadsConsole() {
                           data-testid={`operator-rollup-card-${idx}`}
                           style={{
                             background: '#06101e',
-                            border: '1px solid rgba(16, 185, 129, 0.42)',
+                            border: '1px solid rgba(244, 248, 255, 0.42)',
                             padding: 14,
                             display: 'grid',
                             gap: 10,
@@ -6296,9 +6296,9 @@ export default function AdminGrowthLeadsConsole() {
                               data-testid="auto-outreach-modeled-roi-badge"
                               style={{
                                 display: 'inline-block',
-                                background: 'rgba(16, 185, 129, 0.18)',
-                                color: '#34d399',
-                                border: '1px solid #10b981',
+                                background: 'rgba(244, 248, 255, 0.18)',
+                                color: '#5cc8fb',
+                                border: '1px solid #f4f8ff',
                                 borderRadius: 0,
                                 padding: '3px 10px',
                                 fontSize: 12,
@@ -6366,9 +6366,9 @@ export default function AdminGrowthLeadsConsole() {
                             <span
                               style={{
                                 display: 'inline-block',
-                                background: 'rgba(16, 185, 129, 0.2)',
-                                color: '#34d399',
-                                border: '1px solid #10b981',
+                                background: 'rgba(244, 248, 255, 0.2)',
+                                color: '#5cc8fb',
+                                border: '1px solid #f4f8ff',
                                 borderRadius: 0,
                                 padding: '3px 10px',
                                 fontSize: 12,
@@ -6444,7 +6444,7 @@ export default function AdminGrowthLeadsConsole() {
                         <div>
                           <div style={S.quoteLabel}>Human Clicks Vs. Scanner Pre-Fetches</div>
                           <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>
-                            <span style={{ color: '#10b981' }}>
+                            <span style={{ color: '#f4f8ff' }}>
                               {`${humanClicks} Human Click${humanClicks === 1 ? '' : 's'}`}
                             </span>
                             {' · '}
@@ -6601,14 +6601,14 @@ export default function AdminGrowthLeadsConsole() {
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             gap: 10,
-                            background: 'rgba(16, 185, 129, 0.1)',
-                            border: '1px solid rgba(16, 185, 129, 0.45)',
+                            background: 'rgba(244, 248, 255, 0.1)',
+                            border: '1px solid rgba(244, 248, 255, 0.45)',
                             padding: '9px 12px',
                             marginBottom: 10,
                           }}
                         >
                           <div style={{ fontSize: 12.5, color: '#e2e8f0' }}>
-                            <strong style={{ color: '#34d399' }}>Referred Decision-Maker:</strong>{' '}
+                            <strong style={{ color: '#5cc8fb' }}>Referred Decision-Maker:</strong>{' '}
                             <span>{row.referred_email}</span>
                           </div>
                           <button
@@ -7077,9 +7077,9 @@ export default function AdminGrowthLeadsConsole() {
                             <span
                               data-testid="urgency-badge-weekend"
                               style={{
-                                background: 'rgba(16, 185, 129, 0.2)',
-                                border: '1px solid #10b981',
-                                color: '#10b981',
+                                background: 'rgba(244, 248, 255, 0.2)',
+                                border: '1px solid #f4f8ff',
+                                color: '#f4f8ff',
                                 padding: '3px 9px',
                                 fontSize: 11,
                                 fontWeight: 900,
@@ -7104,9 +7104,9 @@ export default function AdminGrowthLeadsConsole() {
                             <span
                               data-testid="verified-nonprofit-ein-badge"
                               style={{
-                                background: 'rgba(16, 185, 129, 0.2)',
-                                border: '1px solid #10b981',
-                                color: '#34d399',
+                                background: 'rgba(244, 248, 255, 0.2)',
+                                border: '1px solid #f4f8ff',
+                                color: '#5cc8fb',
                                 padding: '3px 9px',
                                 fontSize: 11,
                                 fontWeight: 800,
@@ -7122,9 +7122,9 @@ export default function AdminGrowthLeadsConsole() {
                             <span
                               data-testid="verified-nonprofit-revenue-badge"
                               style={{
-                                background: 'rgba(16, 185, 129, 0.2)',
-                                border: '1px solid #10b981',
-                                color: '#34d399',
+                                background: 'rgba(244, 248, 255, 0.2)',
+                                border: '1px solid #f4f8ff',
+                                color: '#5cc8fb',
                                 padding: '3px 9px',
                                 fontSize: 11,
                                 fontWeight: 800,
@@ -7875,7 +7875,7 @@ export default function AdminGrowthLeadsConsole() {
                                   ) : null}
                                 </div>
                                 {rowReferredEmail ? (
-                                  <div style={{ fontSize: 11, color: '#34d399', fontWeight: 700 }}>
+                                  <div style={{ fontSize: 11, color: '#5cc8fb', fontWeight: 700 }}>
                                     {`Referred Manager: ${rowReferredEmail}`}
                                   </div>
                                 ) : null}
@@ -7940,11 +7940,11 @@ export default function AdminGrowthLeadsConsole() {
                                             style={{
                                               background:
                                                 entry.direction === 'inbound'
-                                                  ? 'rgba(16, 185, 129, 0.12)'
+                                                  ? 'rgba(244, 248, 255, 0.12)'
                                                   : '#0b192c',
                                               border:
                                                 entry.direction === 'inbound'
-                                                  ? '1px solid rgba(16, 185, 129, 0.4)'
+                                                  ? '1px solid rgba(244, 248, 255, 0.4)'
                                                   : '1px solid #1e3a5f',
                                               padding: '8px 10px',
                                               display: 'grid',
@@ -7964,7 +7964,7 @@ export default function AdminGrowthLeadsConsole() {
                                               <span
                                                 style={{
                                                   color:
-                                                    entry.direction === 'inbound' ? '#34d399' : '#38bdf8',
+                                                    entry.direction === 'inbound' ? '#bdd0e2' : '#38bdf8',
                                                 }}
                                               >
                                                 {entry.direction === 'inbound'
@@ -8281,7 +8281,7 @@ export default function AdminGrowthLeadsConsole() {
                             {[room.city, room.state].filter(Boolean).join(', ') || '-'}
                           </td>
                           <td style={S.td}>{tablesLabel}</td>
-                          <td style={{ ...S.td, fontWeight: 700, color: '#34d399' }}>
+                          <td style={{ ...S.td, fontWeight: 700, color: '#5cc8fb' }}>
                             {demandSignals}
                           </td>
                           <td style={S.td}>
@@ -8349,7 +8349,7 @@ export default function AdminGrowthLeadsConsole() {
                         <td style={S.td}>{row.step1}</td>
                         <td style={{ ...S.td, color: '#38bdf8' }}>{row.step2}</td>
                         <td style={{ ...S.td, fontWeight: 700, color: '#38bdf8' }}>{row.kFactor}</td>
-                        <td style={{ ...S.td, fontWeight: 800, color: '#10b981' }}>{row.authUsers}</td>
+                        <td style={{ ...S.td, fontWeight: 800, color: '#f4f8ff' }}>{row.authUsers}</td>
                       </tr>
                     ))
                   )}
@@ -8387,7 +8387,7 @@ export default function AdminGrowthLeadsConsole() {
                         <td style={S.td}>{r.found}</td>
                         <td style={S.td}>{r.messaged}</td>
                         <td style={{ ...S.td, color: '#38bdf8' }}>{r.captured}</td>
-                        <td style={{ ...S.td, color: '#34d399', fontWeight: 700 }}>{r.converted}</td>
+                        <td style={{ ...S.td, color: '#5cc8fb', fontWeight: 700 }}>{r.converted}</td>
                         <td style={S.td}>{`${r.capturePct}%`}</td>
                         <td style={{ ...S.td, fontWeight: 700, color: '#00d4ff' }}>{`${r.winPct}%`}</td>
                       </tr>
@@ -8426,12 +8426,12 @@ export default function AdminGrowthLeadsConsole() {
                         <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>{r.label}</td>
                         <td style={S.td}>{r.socialFound}</td>
                         <td style={S.td}>{r.socialMessaged}</td>
-                        <td style={{ ...S.td, color: '#34d399' }}>{r.socialCaptured}</td>
+                        <td style={{ ...S.td, color: '#5cc8fb' }}>{r.socialCaptured}</td>
                         <td style={S.td}>{`${r.capturePct}%`}</td>
                         <td style={{ ...S.td, color: '#38bdf8' }}>{r.funnelCaptures}</td>
-                        <td style={{ ...S.td, color: '#34d399' }}>{r.step2Enriched}</td>
+                        <td style={{ ...S.td, color: '#5cc8fb' }}>{r.step2Enriched}</td>
                         <td style={{ ...S.td, color: '#00d4ff', fontWeight: 700 }}>{r.qrTableScans}</td>
-                        <td style={{ ...S.td, color: '#10b981', fontWeight: 700 }}>{r.convertedUsersCount}</td>
+                        <td style={{ ...S.td, color: '#f4f8ff', fontWeight: 700 }}>{r.convertedUsersCount}</td>
                       </tr>
                     ))
                   )}
@@ -8553,9 +8553,9 @@ const S = {
     display: 'inline-block',
   },
   channelReadyPill: {
-    background: 'rgba(16, 185, 129, 0.18)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.45)',
+    background: 'rgba(244, 248, 255, 0.18)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(244, 248, 255, 0.45)',
     borderRadius: 0,
     padding: '2px 8px',
     fontSize: 11,
@@ -8690,8 +8690,8 @@ const S = {
   },
   anniversaryBtn: {
     background: '#0f233d',
-    color: '#34d399',
-    border: '1px solid rgba(52, 211, 153, 0.45)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(92, 200, 251, 0.45)',
     borderRadius: 0,
     padding: '7px 12px',
     fontSize: 13,
@@ -8699,9 +8699,9 @@ const S = {
     cursor: 'pointer',
   },
   anniversaryBtnActive: {
-    background: 'rgba(16, 185, 129, 0.24)',
+    background: 'rgba(244, 248, 255, 0.24)',
     color: '#f8fafc',
-    border: '1px solid #10b981',
+    border: '1px solid #f4f8ff',
     borderRadius: 0,
     padding: '7px 12px',
     fontSize: 13,
@@ -8802,8 +8802,8 @@ const S = {
     fontSize: 16,
   },
   importSummaryBox: {
-    background: 'rgba(16, 185, 129, 0.1)',
-    border: '1px solid rgba(16, 185, 129, 0.4)',
+    background: 'rgba(244, 248, 255, 0.1)',
+    border: '1px solid rgba(244, 248, 255, 0.4)',
     borderRadius: 0,
     padding: 12,
   },
@@ -8903,9 +8903,9 @@ const S = {
     fontSize: 12,
   },
   venueBadge: {
-    background: 'rgba(16, 185, 129, 0.16)',
-    color: '#6ee7b7',
-    border: '1px solid rgba(16, 185, 129, 0.4)',
+    background: 'rgba(244, 248, 255, 0.16)',
+    color: '#a5dcfb',
+    border: '1px solid rgba(244, 248, 255, 0.4)',
     borderRadius: 0,
     padding: '3px 8px',
     fontSize: 12,
@@ -8933,8 +8933,8 @@ const S = {
     borderRadius: 0,
   },
   quoteBoxWish: {
-    background: 'rgba(16, 185, 129, 0.08)',
-    borderLeft: '3px solid #34d399',
+    background: 'rgba(244, 248, 255, 0.08)',
+    borderLeft: '3px solid #5cc8fb',
     padding: '8px 12px',
     borderRadius: 0,
   },
@@ -9051,9 +9051,9 @@ const S = {
     cursor: 'pointer',
   },
   btnEmerald: {
-    background: 'rgba(16, 185, 129, 0.2)',
-    color: '#34d399',
-    border: '1px solid #10b981',
+    background: 'rgba(244, 248, 255, 0.2)',
+    color: '#5cc8fb',
+    border: '1px solid #f4f8ff',
     borderRadius: 0,
     padding: '8px 14px',
     fontSize: 13,
@@ -9132,9 +9132,9 @@ const S = {
     cursor: 'pointer',
   },
   btnStatusConverted: {
-    background: 'rgba(16, 185, 129, 0.18)',
-    color: '#6ee7b7',
-    border: '1px solid rgba(16, 185, 129, 0.45)',
+    background: 'rgba(244, 248, 255, 0.18)',
+    color: '#a5dcfb',
+    border: '1px solid rgba(244, 248, 255, 0.45)',
     borderRadius: 0,
     padding: '7px 12px',
     fontSize: 12,
@@ -9203,9 +9203,9 @@ const S = {
   },
   alertReadyPill: {
     display: 'inline-block',
-    background: 'rgba(16, 185, 129, 0.2)',
-    color: '#34d399',
-    border: '1px solid #10b981',
+    background: 'rgba(244, 248, 255, 0.2)',
+    color: '#5cc8fb',
+    border: '1px solid #f4f8ff',
     borderRadius: 0,
     padding: '3px 10px',
     fontSize: 11,
@@ -9248,9 +9248,9 @@ const S = {
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 10,
-    background: 'rgba(16, 185, 129, 0.16)',
-    border: '1px solid rgba(16, 185, 129, 0.5)',
-    color: '#d1fae5',
+    background: 'rgba(244, 248, 255, 0.16)',
+    border: '1px solid rgba(244, 248, 255, 0.5)',
+    color: '#e0f2fe',
     borderRadius: 0,
     padding: '12px 16px',
     marginBottom: 16,

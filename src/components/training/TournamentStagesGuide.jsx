@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 
 const STAGES = [
   {
-    name: 'Early Stage', range: 'Blinds 25/50 - 100/200', stacks: '150-200bb', color: '#10b981',
+    name: 'Early Stage', range: 'Blinds 25/50 - 100/200', stacks: '150-200bb', color: '#38bdf8',
     overview: 'Deep stacked. Play like a cash game. Speculative hands have massive implied odds.',
     adjustments: [
       { area: 'Opening', tip: 'Standard cash game ranges. Open tighter from EP, wider from LP.' },
@@ -103,8 +103,8 @@ function TournamentStagesGuide() {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <div style={{ padding: 8, background: 'rgba(16,185,129,0.06)', borderRadius: 6 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 2 }}>Goal</div>
+          <div style={{ padding: 8, background: 'rgba(56,189,248,0.06)', borderRadius: 6 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 2 }}>Goal</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.4 }}>{stage.goal}</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(239,68,68,0.06)', borderRadius: 6 }}>

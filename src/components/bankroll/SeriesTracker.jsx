@@ -419,7 +419,7 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
                                 <span style={styles.runningStatLabel}>Net P/L</span>
                                 <span style={{
                                     ...styles.runningStatValue,
-                                    color: (liveSeriesStats.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
+                                    color: (liveSeriesStats.totalNet || 0) >= 0 ? '#38bdf8' : '#ef4444',
                                 }}>
                                     {formatCurrency(liveSeriesStats.totalNet || 0, displayEUR)}
                                 </span>
@@ -473,7 +473,7 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
                                                 {entry.stakes && <span style={styles.entryStakes}>{entry.stakes}</span>}
                                             </div>
                                             <div style={styles.entryRight}>
-                                                <span style={{ ...styles.entryNet, color: net >= 0 ? '#10b981' : '#ef4444' }}>
+                                                <span style={{ ...styles.entryNet, color: net >= 0 ? '#38bdf8' : '#ef4444' }}>
                                                     {formatCurrencyWithSign(net, displayEUR)}
                                                 </span>
                                                 <div style={styles.entryActions}>
@@ -762,7 +762,7 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
                                     <span style={styles.seriesCardName}>{series.name}</span>
                                     <span style={{
                                         ...styles.seriesCardPL,
-                                        color: (series.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
+                                        color: (series.totalNet || 0) >= 0 ? '#38bdf8' : '#ef4444',
                                     }}>
                                         {formatCurrency(series.totalNet || 0, displayEUR)}
                                     </span>

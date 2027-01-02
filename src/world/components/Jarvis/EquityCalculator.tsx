@@ -226,7 +226,7 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
                                             width: `${matchup.equity}%`,
                                             height: '100%',
                                             background: matchup.equity >= 50
-                                                ? 'linear-gradient(90deg, #4CAF50, #8BC34A)'
+                                                ? 'linear-gradient(90deg, #38A6EE, #21BDFF)'
                                                 : 'linear-gradient(90deg, #f44336, #86daff)',
                                             borderRadius: '4px'
                                         }} />
@@ -235,7 +235,7 @@ export function EquityCalculator({ onClose }: EquityCalculatorProps) {
                                     <span style={{
                                         fontSize: '12px',
                                         fontWeight: 700,
-                                        color: matchup.equity >= 50 ? '#4CAF50' : '#86daff',
+                                        color: matchup.equity >= 50 ? '#38A6EE' : '#86daff',
                                         minWidth: '35px',
                                         textAlign: 'right'
                                     }}>

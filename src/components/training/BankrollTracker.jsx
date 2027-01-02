@@ -70,13 +70,13 @@ function BankrollChart({ sessions, startingBR }) {
         return <line key={frac} x1={PAD} x2={W - PAD} y1={y} y2={y} stroke="rgba(255,255,255,0.05)" />;
       })}
       {/* Area fill */}
-      <path d={areaD} fill={isUp ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)'} />
+      <path d={areaD} fill={isUp ? 'rgba(244,248,255,0.08)' : 'rgba(239,68,68,0.08)'} />
       {/* Line */}
-      <path d={pathD} fill="none" stroke={isUp ? '#22c55e' : '#ef4444'} strokeWidth="2" />
+      <path d={pathD} fill="none" stroke={isUp ? '#f4f8ff' : '#ef4444'} strokeWidth="2" />
       {/* Points */}
       {points.map((p, i) => (
         <circle key={i} cx={toX(p.x)} cy={toY(p.y)} r={3}
-          fill={i === 0 ? '#38bdf8' : isUp ? '#22c55e' : '#ef4444'}
+          fill={i === 0 ? '#38bdf8' : isUp ? '#f4f8ff' : '#ef4444'}
           stroke="rgba(0,0,0,0.3)" strokeWidth="1"
         />
       ))}
@@ -87,7 +87,7 @@ function BankrollChart({ sessions, startingBR }) {
       <text x={PAD} y={H - 5} fill="#64748b" fontSize='12px' fontWeight="600">
         ${minY.toLocaleString()}
       </text>
-      <text x={W - PAD} y={toY(finalBR) - 8} fill={isUp ? '#22c55e' : '#ef4444'} fontSize='12px' fontWeight="700" textAnchor="end">
+      <text x={W - PAD} y={toY(finalBR) - 8} fill={isUp ? '#f4f8ff' : '#ef4444'} fontSize='12px' fontWeight="700" textAnchor="end">
         ${finalBR.toLocaleString()}
       </text>
     </svg>
@@ -104,7 +104,7 @@ function RiskOfRuin({ sessions, bankroll }) {
   // Simplified RoR formula: e^(-2 * winrate * bankroll / variance)
   const ror = stdDev > 0 ? Math.min(100, Math.max(0.01, Math.exp(-2 * avgProfit * bankroll / (stdDev * stdDev)) * 100)) : 0;
 
-  const rorColor = ror < 2 ? '#22c55e' : ror < 5 ? '#38bdf8' : ror < 15 ? '#38bdf8' : '#ef4444';
+  const rorColor = ror < 2 ? '#f4f8ff' : ror < 5 ? '#38bdf8' : ror < 15 ? '#38bdf8' : '#ef4444';
   const rorLabel = ror < 2 ? 'Very Low' : ror < 5 ? 'Low' : ror < 15 ? 'Moderate' : 'High';
 
   return (
@@ -180,8 +180,8 @@ export default function BankrollTracker() {
           </div>
           <button onClick={() => setShowAddForm(!showAddForm)} style={{
             padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer',
-            background: showAddForm ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)',
-            color: showAddForm ? '#ef4444' : '#22c55e', fontSize: 12, fontWeight: 700,
+            background: showAddForm ? 'rgba(239,68,68,0.15)' : 'rgba(244,248,255,0.15)',
+            color: showAddForm ? '#ef4444' : '#f4f8ff', fontSize: 12, fontWeight: 700,
           }}>
             {showAddForm ? 'Cancel' : '+ Log Session'}
           </button>
@@ -229,7 +229,7 @@ export default function BankrollTracker() {
             </div>
             <button onClick={addSession} style={{
               padding: '5px 14px', borderRadius: 4, border: 'none', cursor: 'pointer',
-              background: '#22c55e', color: '#fff', fontSize: 12, fontWeight: 700,
+              background: '#0369a1', color: '#fff', fontSize: 12, fontWeight: 700,
             }}>Save</button>
           </div>
         )}
@@ -237,9 +237,9 @@ export default function BankrollTracker() {
         {/* Summary Stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 16 }}>
           {[
-            { label: 'Current Bankroll', value: `$${stats.currentBR.toLocaleString()}`, color: stats.currentBR >= startingBR ? '#22c55e' : '#ef4444' },
-            { label: 'Total Profit', value: `${stats.totalProfit >= 0 ? '+' : ''}$${stats.totalProfit.toLocaleString()}`, color: stats.totalProfit >= 0 ? '#22c55e' : '#ef4444' },
-            { label: 'Hourly Rate', value: `$${stats.hourlyRate.toFixed(1)}/hr`, color: stats.hourlyRate >= 0 ? '#34d399' : '#86daff' },
+            { label: 'Current Bankroll', value: `$${stats.currentBR.toLocaleString()}`, color: stats.currentBR >= startingBR ? '#f4f8ff' : '#ef4444' },
+            { label: 'Total Profit', value: `${stats.totalProfit >= 0 ? '+' : ''}$${stats.totalProfit.toLocaleString()}`, color: stats.totalProfit >= 0 ? '#f4f8ff' : '#ef4444' },
+            { label: 'Hourly Rate', value: `$${stats.hourlyRate.toFixed(1)}/hr`, color: stats.hourlyRate >= 0 ? '#f4f8ff' : '#86daff' },
             { label: 'Win Rate', value: `${Math.round(stats.winSessions / stats.sessions * 100)}%`, color: '#3b82f6' },
           ].map((s, i) => (
             <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 6, padding: 10, textAlign: 'center' }}>
@@ -268,7 +268,7 @@ export default function BankrollTracker() {
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
                   <div style={{
                     width: 8, height: 8, borderRadius: '50%',
-                    background: canPlay ? '#22c55e' : 'rgba(255,255,255,0.1)',
+                    background: canPlay ? '#f4f8ff' : 'rgba(255,255,255,0.1)',
                   }} />
                   <span style={{ color: canPlay ? '#f1f5f9' : '#475569', fontSize: 12, flex: 1 }}>{s.label} NL</span>
                   <span style={{ color: '#64748b', fontSize: 12 }}>${s.minBR.toLocaleString()} Min</span>
@@ -299,7 +299,7 @@ export default function BankrollTracker() {
                 <span style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 600 }}>{s.stakes}</span>
                 <span style={{ color: '#94a3b8', fontSize: 12 }}>${s.buyIn}</span>
                 <span style={{ color: '#94a3b8', fontSize: 12 }}>${s.cashOut}</span>
-                <span style={{ color: pl >= 0 ? '#22c55e' : '#ef4444', fontSize: 12, fontWeight: 700 }}>
+                <span style={{ color: pl >= 0 ? '#f4f8ff' : '#ef4444', fontSize: 12, fontWeight: 700 }}>
                   {pl >= 0 ? '+' : ''}${pl}
                 </span>
                 <span style={{ color: '#64748b', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'normal' }}>{s.notes}</span>

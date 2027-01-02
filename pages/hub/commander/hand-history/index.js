@@ -39,7 +39,7 @@ export function formatHandProfitDisplay(profit) {
     return { text: `-$${Math.abs(num).toLocaleString('en-US')}`, className: 'text-[#EF4444]' };
   }
   if (num > 0) {
-    return { text: `+$${num.toLocaleString('en-US')}`, className: 'text-[#10B981]' };
+    return { text: `+$${num.toLocaleString('en-US')}`, className: 'text-[#38BDF8]' };
   }
   return { text: '$0', className: 'text-[#9FB3C8]' };
 }
@@ -96,7 +96,7 @@ function HandCard({ hand, onClick, tr }) {
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <span className="text-sm font-medium text-[#9FB3C8]">Hand #{hand.hand_number}</span>
             {isWinner && (
-              <span className="px-2 py-0.5 bg-[#10B981]/15 text-[#10B981] text-xs font-medium rounded border border-[#10B981]/30">
+              <span className="px-2 py-0.5 bg-[#38BDF8]/15 text-[#38BDF8] text-xs font-medium rounded border border-[#38BDF8]/30">
                 {translate('hh_filter_won', 'Won')}
               </span>
             )}
@@ -111,7 +111,7 @@ function HandCard({ hand, onClick, tr }) {
             {hasShowdownBadge && (
               <span
                 data-testid="rfid-showdown-badge"
-                className="px-2 py-0.5 bg-[#10B981]/15 text-[#10B981] text-xs font-bold rounded border border-[#10B981]/40"
+                className="px-2 py-0.5 bg-[#38BDF8]/15 text-[#38BDF8] text-xs font-bold rounded border border-[#38BDF8]/40"
               >
                 {translate('hh_showdown_badge', 'Hole-Card Showdown')}
               </span>

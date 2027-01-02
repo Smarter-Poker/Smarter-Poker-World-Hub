@@ -316,8 +316,8 @@ export default function WeaknessScannerPage() {
                     style={{
                       borderRadius: 6,
                       fontSize: 12,
-                      borderColor: topHw?.state === 'saved' ? '#22C55E' : 'rgba(56, 189, 248, 0.4)',
-                      color: topHw?.state === 'saved' ? '#22C55E' : '#38BDF8',
+                      borderColor: topHw?.state === 'saved' ? '#F4F8FF' : 'rgba(56, 189, 248, 0.4)',
+                      color: topHw?.state === 'saved' ? '#F4F8FF' : '#38BDF8',
                     }}
                   >
                     {topHw?.state === 'saving'
@@ -328,7 +328,7 @@ export default function WeaknessScannerPage() {
                   </button>
                 </div>
                 {topHw?.message && (
-                  <p role="status" style={{ margin: '6px 0 0', fontSize: 12, color: topHw.state === 'saved' ? '#22C55E' : topHw.state === 'error' ? '#EF4444' : '#38BDF8' }}>
+                  <p role="status" style={{ margin: '6px 0 0', fontSize: 12, color: topHw.state === 'saved' ? '#F4F8FF' : topHw.state === 'error' ? '#EF4444' : '#38BDF8' }}>
                     {topHw.message}
                   </p>
                 )}
@@ -500,8 +500,8 @@ export default function WeaknessScannerPage() {
                         style={{
                           borderRadius: 6,
                           fontSize: 12,
-                          borderColor: hwStatus?.state === 'saved' ? '#22C55E' : 'rgba(56, 189, 248, 0.4)',
-                          color: hwStatus?.state === 'saved' ? '#22C55E' : '#38BDF8',
+                          borderColor: hwStatus?.state === 'saved' ? '#F4F8FF' : 'rgba(56, 189, 248, 0.4)',
+                          color: hwStatus?.state === 'saved' ? '#F4F8FF' : '#38BDF8',
                         }}
                       >
                         {hwStatus?.state === 'saving'
@@ -550,7 +550,7 @@ export default function WeaknessScannerPage() {
                           fontSize: 12,
                           color:
                             hwStatus.state === 'saved'
-                              ? '#22C55E'
+                              ? '#F4F8FF'
                               : hwStatus.state === 'error'
                                 ? '#EF4444'
                                 : '#38BDF8',

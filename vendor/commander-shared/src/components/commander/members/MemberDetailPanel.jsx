@@ -19,9 +19,9 @@ import MemberCard from './MemberCard';
 import { commanderFetch } from '../../../lib/commander/commanderFetch';
 import { getVenueId } from '../../../lib/commander/clientAuth';
 
-const TIER_COLORS = { daily: '#3B82F6', weekly: '#22D3EE', monthly: '#10B981', yearly: '#5AA9FF' };
+const TIER_COLORS = { daily: '#3B82F6', weekly: '#22D3EE', monthly: '#F4F8FF', yearly: '#5AA9FF' };
 const TIER_LABELS = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
-const STATUS_COLORS = { active: '#31A24C', suspended: '#EF4444', expired: '#9FB3C8', banned: '#DC2626', self_excluded: '#DC2626' };
+const STATUS_COLORS = { active: '#1D9BF0', suspended: '#EF4444', expired: '#9FB3C8', banned: '#DC2626', self_excluded: '#DC2626' };
 
 const RESTRICTED_MEMBER_STATUSES = ['banned', 'suspended', 'self_excluded'];
 const CASHIER_VIEW_ROLES = ['owner', 'manager', 'admin', 'gm', 'dualrate', 'floor', 'cashier'];
@@ -595,10 +595,10 @@ export default function MemberDetailPanel({ member, venueName, onClose, onUpdate
                                         onClick={() => window.location.href = `/commander/comps?member=${encodeURIComponent((member.first_name + ' ' + member.last_name).trim())}&member_id=${member.id}`}
                                         className="bg-[#0A1829] rounded-lg p-3 text-center border border-[#445E77] hover:bg-[#132A42]/50 transition-colors cursor-pointer block w-full"
                                     >
-                                        <div className="w-8 h-8 rounded-full mx-auto mb-2 flex items-center justify-center bg-[#10B981]/20">
-                                            <DollarSign className="w-4 h-4 text-[#10B981]" />
+                                        <div className="w-8 h-8 rounded-full mx-auto mb-2 flex items-center justify-center bg-[#F4F8FF]/20">
+                                            <DollarSign className="w-4 h-4 text-[#F4F8FF]" />
                                         </div>
-                                        <div className="text-sm font-bold text-[#10B981]">
+                                        <div className="text-sm font-bold text-[#F4F8FF]">
                                             {formatCurrency(member.comp_balance)}
                                         </div>
                                         <div className="text-[10px] text-[#9FB3C8] mt-0.5">Comps Available</div>

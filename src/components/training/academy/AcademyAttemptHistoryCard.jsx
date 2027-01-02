@@ -311,7 +311,7 @@ export default function AcademyAttemptHistoryCard({
                     padding: 12,
                     borderRadius: 6,
                     background: '#0B1220',
-                    border: '1px solid rgba(74, 222, 128, 0.34)',
+                    border: '1px solid rgba(244, 248, 255, 0.34)',
                     display: 'grid',
                     gap: 10,
                   }}
@@ -326,9 +326,9 @@ export default function AcademyAttemptHistoryCard({
                         style={{
                           padding: '3px 8px',
                           borderRadius: 4,
-                          background: 'rgba(74, 222, 128, 0.14)',
-                          border: '1px solid rgba(74, 222, 128, 0.4)',
-                          color: '#86EFAC',
+                          background: 'rgba(244, 248, 255, 0.14)',
+                          border: '1px solid rgba(244, 248, 255, 0.4)',
+                          color: '#F4F8FF',
                           fontSize: 12,
                           fontWeight: 800,
                           flexShrink: 0,
@@ -349,12 +349,12 @@ export default function AcademyAttemptHistoryCard({
                         padding: '0 12px',
                         borderRadius: 6,
                         border: isCopied
-                          ? '1px solid rgba(74, 222, 128, 0.5)'
+                          ? '1px solid rgba(244, 248, 255, 0.5)'
                           : '1px solid rgba(0, 212, 255, 0.42)',
                         background: isCopied
-                          ? 'rgba(74, 222, 128, 0.16)'
+                          ? 'rgba(244, 248, 255, 0.16)'
                           : 'rgba(0, 212, 255, 0.14)',
-                        color: isCopied ? '#86EFAC' : '#BAE6FD',
+                        color: isCopied ? '#F4F8FF' : '#BAE6FD',
                         fontSize: 12,
                         fontWeight: 800,
                         cursor: 'pointer',
@@ -474,7 +474,7 @@ export default function AcademyAttemptHistoryCard({
                   borderRadius: 6,
                   background: '#06101F',
                   border: passed
-                    ? '1px solid rgba(74, 222, 128, 0.28)'
+                    ? '1px solid rgba(244, 248, 255, 0.28)'
                     : '1px solid rgba(248, 113, 113, 0.28)',
                   display: 'grid',
                   gap: 8,
@@ -496,12 +496,12 @@ export default function AcademyAttemptHistoryCard({
                         padding: '2px 8px',
                         borderRadius: 4,
                         background: passed
-                          ? 'rgba(74, 222, 128, 0.14)'
+                          ? 'rgba(244, 248, 255, 0.14)'
                           : 'rgba(248, 113, 113, 0.14)',
                         border: passed
-                          ? '1px solid rgba(74, 222, 128, 0.42)'
+                          ? '1px solid rgba(244, 248, 255, 0.42)'
                           : '1px solid rgba(248, 113, 113, 0.42)',
-                        color: passed ? '#86EFAC' : '#FCA5A5',
+                        color: passed ? '#F4F8FF' : '#FCA5A5',
                         fontSize: 12,
                         fontWeight: 800,
                         display: 'inline-flex',
@@ -524,7 +524,7 @@ export default function AcademyAttemptHistoryCard({
                         {attempt.correctCount}/{attempt.totalCount} Correct
                       </span>
                     )}
-                    <strong style={{ color: passed ? '#4ADE80' : '#FCA5A5', fontSize: 13 }}>
+                    <strong style={{ color: passed ? '#F4F8FF' : '#FCA5A5', fontSize: 13 }}>
                       {pct}%
                     </strong>
                     <span>{dateText}</span>
@@ -552,7 +552,7 @@ export default function AcademyAttemptHistoryCard({
                         width: `${pct}%`,
                         height: '100%',
                         background: passed
-                          ? 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)'
+                          ? 'linear-gradient(90deg, #00D4FF 0%, #38BDF8 100%)'
                           : 'linear-gradient(90deg, #F87171 0%, #FCA5A5 100%)',
                       }}
                     />
@@ -580,12 +580,12 @@ export default function AcademyAttemptHistoryCard({
                         padding: '0 10px',
                         borderRadius: 6,
                         border: isCopied
-                          ? '1px solid rgba(74, 222, 128, 0.45)'
+                          ? '1px solid rgba(244, 248, 255, 0.45)'
                           : '1px solid rgba(0, 212, 255, 0.38)',
                         background: isCopied
-                          ? 'rgba(74, 222, 128, 0.14)'
+                          ? 'rgba(244, 248, 255, 0.14)'
                           : 'rgba(0, 212, 255, 0.12)',
-                        color: isCopied ? '#86EFAC' : '#BAE6FD',
+                        color: isCopied ? '#F4F8FF' : '#BAE6FD',
                         fontSize: 12,
                         fontWeight: 800,
                         cursor: 'pointer',

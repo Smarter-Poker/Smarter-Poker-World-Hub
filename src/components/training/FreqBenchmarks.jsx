@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const FREQ_BENCHMARKS = [
-  { action: 'Flop C-Bet (IP, HU)', target: '55-65%', color: '#22c55e', icon: '◆',
+  { action: 'Flop C-Bet (IP, HU)', target: '55-65%', color: '#38bdf8', icon: '◆',
     tooHigh: '>70% - You\'re betting too many weak hands. Get check-raised more.',
     tooLow: '<45% - You\'re giving up too much equity and letting villain see free cards.',
     adjust: 'Higher on dry boards (K72r = 80%), lower on wet boards (JT8hh = 35%).' },
@@ -34,7 +34,7 @@ export default function FreqBenchmarks() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #0284c7, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Frequency Benchmarks
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Compare Your Frequencies Against Optimal Targets.</p>

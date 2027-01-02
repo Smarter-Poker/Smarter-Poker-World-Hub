@@ -15,9 +15,9 @@
     padding: 3px 14px;
     border: 3px solid transparent;
     border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
-    color: #4ade80;
+    color: #5b9dff;
     background: #0a1829;
-    box-shadow: 0 6px 18px rgb(0 0 0 / 55%), inset 0 0 10px rgb(74 222 128 / 18%);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 55%), inset 0 0 10px rgb(91 157 255 / 18%);
     font-family: 'Arial Narrow', 'Roboto Condensed', Inter, system-ui, sans-serif;
     font-size: 13px;
     font-weight: 800;
@@ -35,8 +35,8 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #4ade80;
-    box-shadow: 0 0 6px rgb(74 222 128 / 90%), 0 0 2px #ffffff;
+    background: #5b9dff;
+    box-shadow: 0 0 6px rgb(91 157 255 / 90%), 0 0 2px #ffffff;
 }
 
 @media (prefers-reduced-motion: no-preference) {

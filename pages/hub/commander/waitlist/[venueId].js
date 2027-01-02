@@ -814,7 +814,7 @@ export default function PlayerWaitlistPage() {
                 flexWrap: 'wrap',
                 padding: '10px 14px',
                 borderRadius: 8,
-                background: 'linear-gradient(135deg, rgba(12, 85, 192, 0.28), rgba(16, 185, 129, 0.18))',
+                background: 'linear-gradient(135deg, rgba(12, 85, 192, 0.28), rgba(56, 189, 248, 0.18))',
                 border: '1.5px solid #22D3EE',
               }}
             >
@@ -838,9 +838,9 @@ export default function PlayerWaitlistPage() {
                     style={{
                       padding: '3px 8px',
                       borderRadius: 999,
-                      background: 'rgba(16, 185, 129, 0.2)',
-                      border: '1px solid #10B981',
-                      color: '#10B981',
+                      background: 'rgba(56, 189, 248, 0.2)',
+                      border: '1px solid #38BDF8',
+                      color: '#38BDF8',
                       fontSize: 11,
                       fontWeight: 800,
                     }}
@@ -885,8 +885,8 @@ export default function PlayerWaitlistPage() {
           <div style={S.alertArea}>
             {success && (
               <div role="status" style={S.successAlert}>
-                <CheckCircle style={{ width: 16, height: 16, color: '#10B981', flexShrink: 0 }} />
-                <span style={{ color: '#10B981', fontSize: 14, fontWeight: 600 }}>{success}</span>
+                <CheckCircle style={{ width: 16, height: 16, color: '#38BDF8', flexShrink: 0 }} />
+                <span style={{ color: '#38BDF8', fontSize: 14, fontWeight: 600 }}>{success}</span>
               </div>
             )}
             {error && (
@@ -977,9 +977,9 @@ export default function PlayerWaitlistPage() {
                               gap: 4,
                               padding: '2px 8px',
                               borderRadius: 999,
-                              background: 'rgba(16, 185, 129, 0.18)',
-                              border: '1px solid #10B981',
-                              color: '#10B981',
+                              background: 'rgba(56, 189, 248, 0.18)',
+                              border: '1px solid #38BDF8',
+                              color: '#38BDF8',
                               fontSize: 11,
                               fontWeight: 800,
                             }}
@@ -1009,9 +1009,9 @@ export default function PlayerWaitlistPage() {
                           minHeight: 44,
                           padding: '9px 10px',
                           borderRadius: 6,
-                          border: '1.5px solid #10B981',
-                          background: 'rgba(16, 185, 129, 0.16)',
-                          color: '#10B981',
+                          border: '1.5px solid #38BDF8',
+                          background: 'rgba(56, 189, 248, 0.16)',
+                          color: '#38BDF8',
                           fontSize: 12,
                           fontWeight: 800,
                           cursor: 'pointer',
@@ -1461,16 +1461,16 @@ const S = {
     gap: 6,
     fontSize: 11,
     fontWeight: 800,
-    color: '#10B981',
+    color: '#38BDF8',
     letterSpacing: '1.5px',
   },
   liveDot: {
     width: 8,
     height: 8,
     borderRadius: '50%',
-    background: '#10B981',
+    background: '#38BDF8',
     animation: 'live-dot 1.5s ease-in-out infinite',
-    boxShadow: '0 0 8px rgba(16, 185, 129, 0.6)',
+    boxShadow: '0 0 8px rgba(56, 189, 248, 0.6)',
   },
 
   // ── Alerts ──
@@ -1484,8 +1484,8 @@ const S = {
     padding: '10px 16px',
     margin: '8px 0',
     borderRadius: 8,
-    background: 'rgba(16, 185, 129, 0.1)',
-    border: '1px solid rgba(16, 185, 129, 0.3)',
+    background: 'rgba(56, 189, 248, 0.1)',
+    border: '1px solid rgba(56, 189, 248, 0.3)',
   },
   errorAlert: {
     padding: '10px 16px',
@@ -1767,9 +1767,9 @@ const S = {
     width: '100%',
     padding: '10px 16px',
     borderRadius: 6,
-    border: '2px solid #10B981',
-    background: 'rgba(16, 185, 129, 0.08)',
-    color: '#10B981',
+    border: '2px solid #38BDF8',
+    background: 'rgba(56, 189, 248, 0.08)',
+    color: '#38BDF8',
     fontSize: 14,
     fontWeight: 800,
     letterSpacing: '0.5px',
@@ -1786,9 +1786,9 @@ const S = {
     gap: 6,
     padding: '8px 16px',
     borderRadius: 6,
-    background: 'rgba(16, 185, 129, 0.08)',
-    border: '1px solid rgba(16, 185, 129, 0.2)',
-    color: '#10B981',
+    background: 'rgba(56, 189, 248, 0.08)',
+    border: '1px solid rgba(56, 189, 248, 0.2)',
+    color: '#38BDF8',
     fontSize: 13,
     fontWeight: 600,
   },

@@ -3,7 +3,7 @@
    One continuous steel rim per surface (Club Arena chrome nine-slices from
    styles/smarterdesign.css), ink-navy fills, square corners, cobalt + white
    for the selected control, white titles, silver copy, ice (#86daff)
-   emphasis. Green / red only for graded results and errors.
+   emphasis. Success ink and red only for graded results and errors.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .shell {
@@ -292,7 +292,7 @@
 }
 
 /* Answer keys (shared QuizAnswer) become console keys; the pressed key is
-   cobalt, graded keys keep their semantic green / red. */
+   cobalt, graded keys keep their semantic success ink / red. */
 .actionKeys :global(button) {
   min-height: 50px !important;
   border: 3px solid transparent !important;
@@ -314,7 +314,7 @@
 
 .actionKeys :global(button[data-correct='true']) {
   border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch !important;
-  background: linear-gradient(180deg, #0f5a3c, #083724 60%, #0b4a31) !important;
+  background: linear-gradient(180deg, #1c4f78, #142f4b 60%, #194163) !important;
 }
 
 .actionKeys :global(button[data-wrong='true']) {
@@ -481,7 +481,7 @@
   width: 3px;
   content: "";
 }
-.resultCorrect::before { background: #3ddc97; }
+.resultCorrect::before { background: #5dcafe; }
 .resultIncorrect::before { background: var(--dc-red); }
 
 .feedbackWrap { margin-bottom: 10px; }

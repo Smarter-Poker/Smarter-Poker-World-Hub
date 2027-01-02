@@ -50,7 +50,7 @@ export default function FourBetPotPlay() {
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{scenario.advice}</p>
 
         {Object.entries(scenario.hands || {}).map(([action, hands]) => {
-          const actionColor = action === 'shove' || action === 'cbet' ? '#22c55e' : action === 'check' || action === 'call' ? '#38bdf8' : action === 'raise' ? '#3b82f6' : '#ef4444';
+          const actionColor = action === 'shove' || action === 'cbet' ? '#f4f8ff' : action === 'check' || action === 'call' ? '#38bdf8' : action === 'raise' ? '#3b82f6' : '#ef4444';
           return (
             <div key={action} style={{ background: `${actionColor}08`, borderLeft: `3px solid ${actionColor}`, borderRadius: 8, padding: '8px 12px', marginBottom: 6 }}>
               <span style={{ fontSize: 12, fontWeight: 800, color: actionColor, textTransform: 'uppercase' }}>{action}: </span>

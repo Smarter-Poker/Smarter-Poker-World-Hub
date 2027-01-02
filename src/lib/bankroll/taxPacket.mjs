@@ -231,7 +231,7 @@ export function renderTaxPacketPdf(JsPDF, autoTable, packet, generatedDay) {
     body: packet.expenses.length ? packet.expenses.map((e) => [e.label, formatUsd(e.amount)]) : [['No expenses are recorded for this year.', '']],
     theme: 'grid',
     styles: { fontSize: 9 },
-    headStyles: { fillColor: [50, 150, 50] },
+    headStyles: { fillColor: [5, 135, 197] },
     columnStyles: { 1: { halign: 'right' } },
   });
 

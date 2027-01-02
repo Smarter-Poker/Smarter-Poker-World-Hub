@@ -97,7 +97,7 @@ export default function GodModePage() {
 
   function getEvalColor(evaluation) {
     switch (evaluation) {
-      case 'good': return '#10B981';
+      case 'good': return '#38BDF8';
       case 'neutral': return '#86daff';
       case 'mistake': return '#EF4444';
       default: return '#64748B';
@@ -202,7 +202,7 @@ export default function GodModePage() {
                     {handData.result !== undefined && (
                       <div>
                         <span className="text-[#64748B]">Result:</span>
-                        <span className={`ml-2 font-medium ${handData.result >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
+                        <span className={`ml-2 font-medium ${handData.result >= 0 ? 'text-[#38BDF8]' : 'text-[#EF4444]'}`}>
                           {handData.result >= 0 ? '+' : ''}{handData.result}
                         </span>
                       </div>
@@ -224,11 +224,11 @@ export default function GodModePage() {
                       </div>
                       <div className="w-20 h-20 rounded-full border-4 flex items-center justify-center"
                         style={{
-                          borderColor: analysis.overall_score >= 80 ? '#10B981' :
+                          borderColor: analysis.overall_score >= 80 ? '#38BDF8' :
                             analysis.overall_score >= 60 ? '#86daff' : '#EF4444'
                         }}>
                         <BarChart3 className="w-8 h-8" style={{
-                          color: analysis.overall_score >= 80 ? '#10B981' :
+                          color: analysis.overall_score >= 80 ? '#38BDF8' :
                             analysis.overall_score >= 60 ? '#86daff' : '#EF4444'
                         }} />
                       </div>

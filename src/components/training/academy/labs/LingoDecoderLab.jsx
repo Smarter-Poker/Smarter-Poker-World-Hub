@@ -854,9 +854,9 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                     padding: 10px 14px;
                     margin-bottom: 14px;
                     border-radius: 8px;
-                    background: rgba(74, 222, 128, 0.12);
-                    border: 1px solid rgba(74, 222, 128, 0.4);
-                    color: #4ADE80;
+                    background: rgba(125, 211, 252, 0.12);
+                    border: 1px solid rgba(125, 211, 252, 0.4);
+                    color: #7DD3FC;
                     font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
@@ -901,9 +901,9 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                     background: var(--sp-surface-2, #18233C);
                 }
                 .ld-opt-btn.correct {
-                    border-color: #4ADE80;
-                    background: rgba(74, 222, 128, 0.14);
-                    color: #4ADE80;
+                    border-color: #7DD3FC;
+                    background: rgba(125, 211, 252, 0.14);
+                    color: #7DD3FC;
                 }
                 .ld-opt-btn.wrong {
                     border-color: #F87171;
@@ -1041,7 +1041,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                                 {blitzStreak}
                             </span>
                             <span className="ld-stat-pill">
-                                <Award size={14} color="#4ADE80" />
+                                <Award size={14} color="#7DD3FC" />
                                 {scoreOwner ? 'Personal Best' : 'Device Best'} {personalBestStreak}
                             </span>
                         </>
@@ -1192,7 +1192,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                             style={{
                                 borderColor:
                                     lingoChoice === currentQ.answer
-                                        ? 'rgba(74, 222, 128, 0.5)'
+                                        ? 'rgba(125, 211, 252, 0.5)'
                                         : 'rgba(248, 113, 113, 0.5)',
                             }}
                             role="status"
@@ -1200,7 +1200,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                             <div
                                 style={{
                                     fontWeight: 700,
-                                    color: lingoChoice === currentQ.answer ? '#4ADE80' : '#F87171',
+                                    color: lingoChoice === currentQ.answer ? '#7DD3FC' : '#F87171',
                                     marginBottom: 4,
                                 }}
                             >
@@ -1345,7 +1345,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                             style={{
                                 borderColor:
                                     builtNotation === currentHand.target
-                                        ? 'rgba(74, 222, 128, 0.5)'
+                                        ? 'rgba(125, 211, 252, 0.5)'
                                         : 'rgba(248, 113, 113, 0.5)',
                             }}
                             role="status"
@@ -1357,7 +1357,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                                     gap: 6,
                                     fontWeight: 700,
                                     color:
-                                        builtNotation === currentHand.target ? '#4ADE80' : '#F87171',
+                                        builtNotation === currentHand.target ? '#7DD3FC' : '#F87171',
                                     marginBottom: 4,
                                 }}
                             >
@@ -1470,7 +1470,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                             style={{
                                 borderColor:
                                     blitzChoice === blitzQuestion.answer
-                                        ? 'rgba(74, 222, 128, 0.5)'
+                                        ? 'rgba(125, 211, 252, 0.5)'
                                         : 'rgba(248, 113, 113, 0.5)',
                             }}
                             role="status"
@@ -1478,7 +1478,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                             <div
                                 style={{
                                     fontWeight: 700,
-                                    color: blitzChoice === blitzQuestion.answer ? '#4ADE80' : '#F87171',
+                                    color: blitzChoice === blitzQuestion.answer ? '#7DD3FC' : '#F87171',
                                     marginBottom: 4,
                                 }}
                             >

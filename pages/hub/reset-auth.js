@@ -146,11 +146,11 @@ export default function ResetAuthPage() {
                 ) : done ? (
                     <>
                         <p style={{
-                            color: '#4ade80',
+                            color: '#7dd3fc',
                             fontSize: 20,
                             marginBottom: 10
                         }}>
-                            ✅ Auth Reset Complete
+                            ✓ Auth Reset Complete
                         </p>
                         <p style={{
                             color: 'rgba(255,255,255,0.7)',

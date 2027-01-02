@@ -362,7 +362,7 @@ export default function SessionAnalytics({ userId }) {
                                             minWidth: 72, minHeight: 64, padding: `${S.sm}px ${S.md}px`,
                                             borderRadius: R.sm, cursor: 'pointer',
                                             background: isTop ? T.successSoft : isWeak ? T.dangerSoft : T.surface2,
-                                            border: `1px solid ${isTop ? 'rgba(77,224,165,0.4)' : isWeak ? 'rgba(255,107,122,0.4)' : T.border}`,
+                                            border: `1px solid ${isTop ? 'rgba(110,207,254,0.4)' : isWeak ? 'rgba(255,107,122,0.4)' : T.border}`,
                                             color: T.text,
                                         }}
                                     >

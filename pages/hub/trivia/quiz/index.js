@@ -314,9 +314,9 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                     style={{
                                         padding: '3px 10px',
                                         borderRadius: 999,
-                                        border: `1px solid ${savedOfflineCount > 0 ? '#4ade80' : '#445e77'}`,
-                                        background: savedOfflineCount > 0 ? 'rgba(74, 222, 128, 0.12)' : '#040d18',
-                                        color: savedOfflineCount > 0 ? '#4ade80' : '#bdd0e2',
+                                        border: `1px solid ${savedOfflineCount > 0 ? '#5b9dff' : '#445e77'}`,
+                                        background: savedOfflineCount > 0 ? 'rgba(91, 157, 255, 0.12)' : '#040d18',
+                                        color: savedOfflineCount > 0 ? '#5b9dff' : '#bdd0e2',
                                         fontSize: 12,
                                         fontWeight: 700,
                                     }}
@@ -333,9 +333,9 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                         minHeight: 36,
                                         padding: '4px 12px',
                                         borderRadius: 999,
-                                        border: `1px solid ${allSavedOffline ? '#4ade80' : '#86daff'}`,
-                                        background: allSavedOffline ? 'rgba(74, 222, 128, 0.14)' : '#040d18',
-                                        color: allSavedOffline ? '#4ade80' : '#86daff',
+                                        border: `1px solid ${allSavedOffline ? '#5b9dff' : '#86daff'}`,
+                                        background: allSavedOffline ? 'rgba(91, 157, 255, 0.14)' : '#040d18',
+                                        color: allSavedOffline ? '#5b9dff' : '#86daff',
                                         fontSize: 12,
                                         fontWeight: 700,
                                         cursor: savingAllOffline || allSavedOffline ? 'default' : 'pointer',
@@ -392,9 +392,9 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                     minHeight: 44,
                                     padding: '8px 14px',
                                     borderRadius: 8,
-                                    border: '1px solid #4ade80',
+                                    border: '1px solid #5b9dff',
                                     background: '#040d18',
-                                    color: '#4ade80',
+                                    color: '#5b9dff',
                                     fontSize: 13,
                                     fontWeight: 700,
                                     cursor: 'pointer',
@@ -577,11 +577,11 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                                 <span
                                                     data-card-offline-badge="saved"
                                                     style={{
-                                                        color: '#4ade80',
+                                                        color: '#5b9dff',
                                                         padding: '2px 8px',
                                                         borderRadius: 999,
-                                                        border: '1px solid #4ade80',
-                                                        background: 'rgba(74, 222, 128, 0.12)',
+                                                        border: '1px solid #5b9dff',
+                                                        background: 'rgba(91, 157, 255, 0.12)',
                                                         fontWeight: 700,
                                                     }}
                                                 >
@@ -610,9 +610,9 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                                         minHeight: 44,
                                                         padding: '8px 12px',
                                                         borderRadius: 8,
-                                                        background: 'rgba(74, 222, 128, 0.12)',
-                                                        border: '1px solid #4ade80',
-                                                        color: '#4ade80',
+                                                        background: 'rgba(91, 157, 255, 0.12)',
+                                                        border: '1px solid #5b9dff',
+                                                        color: '#5b9dff',
                                                         fontSize: 13,
                                                         fontWeight: 700,
                                                         cursor: 'pointer',
@@ -790,9 +790,9 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                             display: 'inline-block',
                                             padding: '2px 10px',
                                             borderRadius: 999,
-                                            border: '1px solid #4ade80',
-                                            background: 'rgba(74, 222, 128, 0.14)',
-                                            color: '#4ade80',
+                                            border: '1px solid #5b9dff',
+                                            background: 'rgba(91, 157, 255, 0.14)',
+                                            color: '#5b9dff',
                                             fontSize: 12,
                                             fontWeight: 700,
                                             marginBottom: 6,
@@ -893,12 +893,12 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                                                 color: '#f2f7ff',
                                                                 cursor: answered ? 'default' : 'pointer',
                                                                 background: showCorrect
-                                                                    ? 'rgba(74, 222, 128, 0.16)'
+                                                                    ? 'rgba(91, 157, 255, 0.16)'
                                                                     : showMiss
                                                                         ? 'rgba(239, 68, 68, 0.16)'
                                                                         : '#0a1829',
                                                                 border: showCorrect
-                                                                    ? '1px solid #4ade80'
+                                                                    ? '1px solid #5b9dff'
                                                                     : showMiss
                                                                         ? '1px solid #ef4444'
                                                                         : '1px solid #445e77',
@@ -919,13 +919,13 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                                         padding: '8px 10px',
                                                         borderRadius: 8,
                                                         background: '#0a1829',
-                                                        border: `1px solid ${isRight ? '#4ade80' : '#ef4444'}`,
+                                                        border: `1px solid ${isRight ? '#5b9dff' : '#ef4444'}`,
                                                         fontSize: 13,
                                                         color: '#bdd0e2',
                                                         lineHeight: 1.45,
                                                     }}
                                                 >
-                                                    <strong style={{ color: isRight ? '#4ade80' : '#ef4444', marginRight: 6 }}>
+                                                    <strong style={{ color: isRight ? '#5b9dff' : '#ef4444', marginRight: 6 }}>
                                                         {isRight ? 'Correct:' : 'Incorrect:'}
                                                     </strong>
                                                     <TriviaCardText text={q.explanation} cardStyle="pill" />
@@ -941,8 +941,8 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                     style={{
                                         padding: 14,
                                         borderRadius: 10,
-                                        border: '1px solid #4ade80',
-                                        background: 'rgba(74, 222, 128, 0.12)',
+                                        border: '1px solid #5b9dff',
+                                        background: 'rgba(91, 157, 255, 0.12)',
                                         fontSize: 14,
                                         fontWeight: 700,
                                         color: '#f2f7ff',

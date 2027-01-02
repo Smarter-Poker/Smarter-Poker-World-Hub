@@ -152,7 +152,7 @@ class GameTableScene extends Phaser.Scene {
 
         // Green felt (0x35654d)
         const felt = this.add.graphics();
-        felt.fillStyle(0x35654d, 1);
+        felt.fillStyle(0x385d7c, 1);
         felt.fillRoundedRect(
             centerX - tableWidth / 2,
             centerY - tableHeight / 2,

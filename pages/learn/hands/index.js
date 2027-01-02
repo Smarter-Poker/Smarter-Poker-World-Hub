@@ -131,7 +131,7 @@ export default function StartingHandsIndexPage() {
                   <td style={{ padding: '12px 14px', color: '#f2f7ff', fontWeight: 700 }}>{h.code}</td>
                   <td style={{ padding: '12px 14px', color: '#bdd0e2' }}>{h.preflopRank}</td>
                   <td style={{ padding: '12px 14px', color: '#bdd0e2' }}>{h.combinations}</td>
-                  <td style={{ padding: '12px 14px', color: '#34d399', fontWeight: 600 }}>{h.vsRandomEquity}</td>
+                  <td style={{ padding: '12px 14px', color: '#5cc8fb', fontWeight: 600 }}>{h.vsRandomEquity}</td>
                   <td style={{ padding: '12px 14px', color: '#bdd0e2' }}>{h.rfiByPosition.UTG}</td>
                   <td style={{ padding: '12px 14px', color: '#bdd0e2' }}>{h.rfiByPosition.BTN}</td>
                 </tr>

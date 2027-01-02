@@ -238,7 +238,7 @@ export const ACTION_CONTROL_STYLES = Object.freeze({
 export const ARENA_ACTION_PAINTS = Object.freeze({
   fold: 'linear-gradient(180deg, #f0524d 0%, #dc2626 40%, #7f1212 100%)',
   call: 'linear-gradient(180deg, #1587f8 0%, #0078ff 40%, #003a9e 100%)',
-  raise: 'linear-gradient(180deg, #4dc660 0%, #3fb950 40%, #2ea043 100%)',
+  raise: 'linear-gradient(180deg, #8fa6be 0%, #5f7690 40%, #2f4257 100%)',
 });
 
 /** Theme-preset ids -> the Controls design they bundle (Arena catalog). */

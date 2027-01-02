@@ -17,7 +17,7 @@ import {
 
 const LABELS = {
   action_level: { low: 'Tight/Nit', high: 'Wild/Action', icon: Flame, color: '#EF4444' },
-  friendliness: { low: 'Serious', high: 'Social/Fun', icon: Smile, color: '#31A24C' },
+  friendliness: { low: 'Serious', high: 'Social/Fun', icon: Smile, color: '#F4F8FF' },
   pace: { low: 'Slow', high: 'Fast', icon: Zap, color: '#3B82F6' },
 };
 
@@ -190,7 +190,7 @@ export default function RateTable() {
         {pageHead}
         <main className="cmd-page min-h-screen flex items-center justify-center px-4">
           <div className="cmd-panel text-center p-8 max-w-md w-full">
-            <CheckCircle2 size={56} color="#31A24C" className="mx-auto mb-4" aria-hidden="true" />
+            <CheckCircle2 size={56} color="#F4F8FF" className="mx-auto mb-4" aria-hidden="true" />
             <h1 className="text-2xl font-extrabold text-[#F2F7FF] mb-1.5">{t('rate_table_thanks')}</h1>
             <p className="text-sm text-[#BDD0E2] mb-6">{t('rate_table_thanks_sub')}</p>
             <button type="button" onClick={() => router.back()} className="cmd-btn cmd-btn-primary min-h-[44px] h-12 px-8 justify-center font-bold">

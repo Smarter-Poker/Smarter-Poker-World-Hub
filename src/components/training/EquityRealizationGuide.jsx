@@ -16,7 +16,7 @@ const FACTORS = [
     ],
   },
   {
-    factor: 'Hand Type', color: '#10b981',
+    factor: 'Hand Type', color: '#38bdf8',
     scenarios: [
       { label: 'Suited Connectors IP', eqr: 95, raw: 42, realized: 40, note: 'Great equity realization - make strong hands (straights, flushes) and can bluff effectively with draws.' },
       { label: 'Offsuit Broadway OOP', eqr: 60, raw: 45, realized: 27, note: 'Poor EQR - makes top pair which is hard to play OOP. Gets dominated by better Ax/Kx.' },
@@ -67,7 +67,7 @@ function EquityRealizationGuide() {
             <div key={i} style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 10, borderLeft: `4px solid ${factor.color}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{s.label}</span>
-                <span style={{ fontSize: 12, fontWeight: 800, color: s.eqr >= 95 ? '#10b981' : s.eqr >= 70 ? '#86daff' : '#ef4444' }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: s.eqr >= 95 ? '#38bdf8' : s.eqr >= 70 ? '#86daff' : '#ef4444' }}>
                   EQR: {s.eqr}%
                 </span>
               </div>
@@ -82,7 +82,7 @@ function EquityRealizationGuide() {
                 <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.3)' }}>→</div>
                 <div style={{ flex: 1, textAlign: 'center' }}>
                   <div style={{ height: 8, background: 'rgba(255,255,255,0.06)', borderRadius: 4, overflow: 'hidden', marginBottom: 2 }}>
-                    <div style={{ height: '100%', width: `${s.realized}%`, background: s.realized > s.raw ? '#10b981' : '#ef4444', borderRadius: 4 }} />
+                    <div style={{ height: '100%', width: `${s.realized}%`, background: s.realized > s.raw ? '#38bdf8' : '#ef4444', borderRadius: 4 }} />
                   </div>
                   <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>Realized: {s.realized}%</div>
                 </div>

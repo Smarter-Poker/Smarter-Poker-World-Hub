@@ -1026,7 +1026,7 @@ export default function AcademyCoursePlayerPage({
                       data-close-reader-menu="" onClick={() => selectLesson(l.id, { scrollTop: true })}
                     >
                       {done ? (
-                        <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                        <CheckCircle2 size={16} color="#7DD3FC" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                       ) : (
                         <span className={lessonStyles.lessonIndex}>{idx + 1}.</span>
                       )}

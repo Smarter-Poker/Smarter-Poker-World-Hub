@@ -66,7 +66,7 @@ const C = {
   border: '#DADDE1',
   blue: '#1877F2',
   red: '#FA383E',
-  green: '#42B72A',
+  green: '#1D9BF0',
 };
 
 export function EndStreamModal({

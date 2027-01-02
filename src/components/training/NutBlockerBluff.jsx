@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 
 const BLOCKER_SPOTS = [
   { hand: 'A♥ on 3-heart board', board: 'K♥ T♥ 7♥ 4♠ 2♣', blocker: 'Nut flush',
-    quality: 'EXCELLENT', color: '#22c55e',
+    quality: 'EXCELLENT', color: '#f4f8ff',
     reason: 'You hold the A♥ so villain CANNOT have the nut flush. This makes your bluff much more credible - you can rep the nut flush.' },
   { hand: 'K♣Q♣ on 3-club board', board: 'J♣ 9♣ 5♣ 8♦ 2♠', blocker: 'Second nut flush',
     quality: 'GOOD', color: '#3b82f6',
@@ -26,7 +26,7 @@ const BLOCKER_SPOTS = [
 export default function NutBlockerBluff() {
   const [spotIdx, setSpotIdx] = useState(0);
   const spot = BLOCKER_SPOTS[spotIdx];
-  const qualityColor = { EXCELLENT: '#22c55e', GOOD: '#3b82f6', MODERATE: '#38bdf8', POOR: '#ef4444' };
+  const qualityColor = { EXCELLENT: '#f4f8ff', GOOD: '#3b82f6', MODERATE: '#38bdf8', POOR: '#ef4444' };
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>

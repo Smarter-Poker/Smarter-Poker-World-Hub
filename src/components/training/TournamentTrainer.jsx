@@ -15,7 +15,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 
 // ●●● TOURNAMENT STAGES ●●●
 const STAGES = [
-  { id: 'early', label: 'Early Game', blinds: '25/50', avgStack: '150bb', desc: 'Deep stacks, speculative hands gain value', color: '#22c55e' },
+  { id: 'early', label: 'Early Game', blinds: '25/50', avgStack: '150bb', desc: 'Deep stacks, speculative hands gain value', color: '#38bdf8' },
   { id: 'middle', label: 'Middle Stage', blinds: '200/400', avgStack: '40bb', desc: 'Antes kick in, stealing blinds becomes key', color: '#3b82f6' },
   { id: 'bubble', label: 'Bubble', blinds: '500/1000', avgStack: '25bb', desc: 'ICM pressure at maximum - survival vs accumulation', color: '#86daff' },
   { id: 'itm', label: 'In the Money', blinds: '800/1600', avgStack: '20bb', desc: 'Pay jumps matter - ladder vs gamble for the win', color: '#86daff' },
@@ -318,14 +318,14 @@ export default function TournamentTrainer() {
                 padding: '12px 16px', borderRadius: 8, cursor: selectedOption !== null ? 'default' : 'pointer',
                 background: showResult
                   ? isCorrect
-                    ? 'rgba(34,197,94,0.15)'
+                    ? 'rgba(56,189,248,0.15)'
                     : isSelected
                       ? 'rgba(239,68,68,0.15)'
                       : 'rgba(255,255,255,0.03)'
                   : 'rgba(255,255,255,0.06)',
                 border: showResult
                   ? isCorrect
-                    ? '1px solid rgba(34,197,94,0.3)'
+                    ? '1px solid rgba(56,189,248,0.3)'
                     : isSelected
                       ? '1px solid rgba(239,68,68,0.3)'
                       : '1px solid transparent'
@@ -335,7 +335,7 @@ export default function TournamentTrainer() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{
                     color: showResult
-                      ? isCorrect ? '#22c55e' : isSelected ? '#ef4444' : '#64748b'
+                      ? isCorrect ? '#38bdf8' : isSelected ? '#ef4444' : '#64748b'
                       : '#f1f5f9',
                     fontSize: 14, fontWeight: 600,
                   }}>
@@ -343,7 +343,7 @@ export default function TournamentTrainer() {
                   </span>
                   {showResult && (
                     <span style={{
-                      color: isCorrect ? '#22c55e' : '#ef4444',
+                      color: isCorrect ? '#38bdf8' : '#ef4444',
                       fontSize: 12, fontWeight: 700,
                     }}>
                       {opt.ev}

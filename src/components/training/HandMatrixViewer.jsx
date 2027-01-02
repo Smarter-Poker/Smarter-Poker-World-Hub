@@ -60,19 +60,19 @@ function getCellColor(strat, mode) {
     return 'transparent';
   }
   if (mode === 'call') {
-    if (strat.call >= 80) return '#22c55e';
-    if (strat.call >= 50) return '#4ade80';
-    if (strat.call >= 20) return '#86efac';
-    if (strat.call > 0) return '#bbf7d0';
+    if (strat.call >= 80) return '#f4f8ff';
+    if (strat.call >= 50) return '#8fa6be';
+    if (strat.call >= 20) return '#5b9dff';
+    if (strat.call > 0) return '#bdd0e2';
     return 'transparent';
   }
   // combined
   if (strat.raise >= 80) return '#dc2626';
   if (strat.raise >= 50) return '#ef4444';
-  if (strat.call >= 80) return '#22c55e';
-  if (strat.call >= 50) return '#4ade80';
+  if (strat.call >= 80) return '#f4f8ff';
+  if (strat.call >= 50) return '#8fa6be';
   if (strat.raise >= 20) return '#38bdf8';
-  if (strat.call >= 20) return '#86efac';
+  if (strat.call >= 20) return '#5b9dff';
   if (strat.raise > 0 || strat.call > 0) return '#86daff';
   return 'rgba(100,116,139,0.2)';
 }
@@ -100,7 +100,7 @@ export default function HandMatrixViewer() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #ef4444, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Hand Strategy Matrix
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 12 }}>13X13 Grid Showing GTO Action Frequencies For Every Starting Hand.</p>
@@ -122,7 +122,7 @@ export default function HandMatrixViewer() {
         {[
           { id: 'combined', label: 'Combined', color: '#86daff' },
           { id: 'raise', label: 'Raise/Open', color: '#ef4444' },
-          { id: 'call', label: 'Call', color: '#22c55e' },
+          { id: 'call', label: 'Call', color: '#f4f8ff' },
         ].map(m => (
           <button key={m.id} onClick={() => setColorMode(m.id)}
             style={{ padding: '4px 8px', borderRadius: 4, border: colorMode === m.id ? `1px solid ${m.color}` : '1px solid rgba(255,255,255,0.04)',
@@ -164,9 +164,9 @@ export default function HandMatrixViewer() {
           { color: '#dc2626', label: 'Raise 80%+' },
           { color: '#ef4444', label: 'Raise 50%+' },
           { color: '#86daff', label: 'Raise 20%+' },
-          { color: '#22c55e', label: 'Call 80%+' },
-          { color: '#4ade80', label: 'Call 50%+' },
-          { color: '#86efac', label: 'Call 20%+' },
+          { color: '#f4f8ff', label: 'Call 80%+' },
+          { color: '#8fa6be', label: 'Call 50%+' },
+          { color: '#5b9dff', label: 'Call 20%+' },
           { color: 'rgba(100,116,139,0.4)', label: 'Fold' },
         ].map((l, i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -192,9 +192,9 @@ export default function HandMatrixViewer() {
               </div>
             )}
             {hoveredCell.call > 0 && (
-              <div style={{ flex: hoveredCell.call, background: '#22c55e', borderRadius: 4, padding: '4px 8px', textAlign: 'center' }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{hoveredCell.call}%</div>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>Call</div>
+              <div style={{ flex: hoveredCell.call, background: '#f4f8ff', borderRadius: 4, padding: '4px 8px', textAlign: 'center' }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#0a1829' }}>{hoveredCell.call}%</div>
+                <div style={{ fontSize: 12, color: 'rgba(10,24,41,0.8)' }}>Call</div>
               </div>
             )}
             {hoveredCell.fold > 0 && (

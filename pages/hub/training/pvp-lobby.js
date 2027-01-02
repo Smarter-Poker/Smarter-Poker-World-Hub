@@ -57,7 +57,7 @@ const SEASON_DIVISIONS = Object.freeze([
   { id: 'bronze', label: 'Bronze', minElo: 0, rangeLabel: 'Under 1,100 Elo', accent: '#94a3b8' },
   { id: 'silver', label: 'Silver', minElo: 1100, rangeLabel: '1,100 To 1,249 Elo', accent: '#cbd5e1' },
   { id: 'gold', label: 'Gold', minElo: 1250, rangeLabel: '1,250 To 1,399 Elo', accent: '#e2e8f0' },
-  { id: 'platinum', label: 'Platinum', minElo: 1400, rangeLabel: '1,400 To 1,599 Elo', accent: '#34d399' },
+  { id: 'platinum', label: 'Platinum', minElo: 1400, rangeLabel: '1,400 To 1,599 Elo', accent: '#5b9dff' },
   { id: 'diamond', label: 'Diamond', minElo: 1600, rangeLabel: '1,600 To 1,799 Elo', accent: '#38bdf8' },
   { id: 'apex', label: 'Apex', minElo: 1800, rangeLabel: '1,800+ Elo', accent: '#22d3ee' },
 ]);
@@ -1008,7 +1008,7 @@ export default function PvPLobbyPage() {
                         >
                           <span>
                             <strong>{match.match_code}</strong> · {match.game_id} ·{' '}
-                            <span style={{ color: won ? '#6ee7b7' : drew ? '#94a3b8' : '#f87171', fontWeight: 700 }}>
+                            <span style={{ color: won ? '#a5dcfb' : drew ? '#94a3b8' : '#f87171', fontWeight: 700 }}>
                               {won ? 'Victory' : drew ? 'Draw' : 'Defeat'}
                             </span>
                           </span>
@@ -1106,10 +1106,10 @@ export default function PvPLobbyPage() {
                         return (
                           <tr key={`replay-spot-${idx + 1}`}>
                             <td className={s.ice}>#{idx + 1}</td>
-                            <td style={{ color: cGrade?.isCorrect ? '#22C55E' : '#EF4444' }}>
+                            <td style={{ color: cGrade?.isCorrect ? '#38BDF8' : '#EF4444' }}>
                               {cEv !== null ? `-${cEv.toFixed(2)} BB` : (cGrade?.isCorrect ? '0.00 BB' : 'N/A')}
                             </td>
-                            <td style={{ color: oGrade?.isCorrect ? '#22C55E' : '#EF4444' }}>
+                            <td style={{ color: oGrade?.isCorrect ? '#38BDF8' : '#EF4444' }}>
                               {oEv !== null ? `-${oEv.toFixed(2)} BB` : (oGrade?.isCorrect ? '0.00 BB' : 'N/A')}
                             </td>
                             <td className={s.ice}>{edge}</td>

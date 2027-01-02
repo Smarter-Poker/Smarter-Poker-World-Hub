@@ -253,7 +253,7 @@ export default function VenueDetail() {
         {message && (
           <div
             className={`fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center text-white font-medium ${message.type === 'success'
-                ? 'bg-[#0F172A] border-b border-[#10B981]/40 shadow-[0_0_15px_rgba(16,185,129,0.3)]'
+                ? 'bg-[#0F172A] border-b border-[#38BDF8]/40 shadow-[0_0_15px_rgba(56,189,248,0.3)]'
                 : 'bg-[#0F172A] border-b border-[#EF4444]/40 shadow-[0_0_15px_rgba(239,68,68,0.3)]'
               }`}
           >

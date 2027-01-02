@@ -21,7 +21,7 @@ import PokerCardText from './PokerCardText';
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
-    border: '#DADDE1', blue: '#1877F2', green: '#42B72A',
+    border: '#DADDE1', blue: '#1877F2', green: '#1D9BF0',
 };
 
 // Gradient backgrounds for text-only stories
@@ -35,7 +35,7 @@ const STORY_GRADIENTS = [
     'linear-gradient(135deg, #141E30 0%, #243B55 100%)',
     'linear-gradient(135deg, #D4AF37 0%, #AA8C2C 50%, #6B5B1E 100%)',
     'linear-gradient(135deg, #3E2723 0%, #8D6E63 100%)',
-    'linear-gradient(135deg, #134E5E 0%, #71B280 100%)',
+    'linear-gradient(135deg, #134E5E 0%, #5DAAD5 100%)',
     'linear-gradient(135deg, #0F2027 0%, #203A43 50%, #2C5364 100%)',
     'linear-gradient(135deg, #8B0000 0%, #DC143C 100%)',
     'linear-gradient(135deg, #833AB4 0%, #FD1D1D 50%, #FCB045 100%)',
@@ -1046,7 +1046,7 @@ function CreateStoryModal({ userId, onClose, onCreated }) {
                             fontSize: 64,
                             marginBottom: 16,
                             animation: 'bounceIn 0.5s ease',
-                        }}>✅</div>
+                        }}>✓</div>
                         <div style={{
                             color: 'white',
                             fontSize: 24,

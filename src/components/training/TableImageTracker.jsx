@@ -9,7 +9,7 @@ const IMAGES = [
   {
     name: 'Tight-Aggressive (TAG)',
     icon: '▲',
-    color: '#10b981',
+    color: '#38bdf8',
     perception: 'Opponents think you only play strong hands and bet aggressively.',
     exploits: [
       { adj: 'Bluff more', reason: 'Opponents give you credit for strong hands. Your bluffs get more respect.' },
@@ -92,7 +92,7 @@ function TableImageTracker() {
         </div>
 
         <div style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 6 }}>How To Exploit This Image</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 6 }}>How To Exploit This Image</div>
           {img.exploits.map((e, i) => (
             <div key={i} style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 6, marginBottom: 4 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: img.color, marginBottom: 2 }}>{e.adj}</div>

@@ -158,7 +158,7 @@ export default function Course2ExamPage({ examId }) {
           {graded && (
             <section style={panel} aria-labelledby="course2-result-h" data-course2-result={graded.passed ? 'passed' : 'not-passed'}>
               <h2 id="course2-result-h" role="status" aria-live="polite" style={{ margin: 0, fontSize: 19, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                {graded.passed ? <CheckCircle2 size={20} color="#4ADE80" aria-hidden="true" /> : <XCircle size={20} color="#FCA5A5" aria-hidden="true" />}
+                {graded.passed ? <CheckCircle2 size={20} color="#7DD3FC" aria-hidden="true" /> : <XCircle size={20} color="#FCA5A5" aria-hidden="true" />}
                 <span>{graded.passed ? 'Passed' : 'Not Yet Passed'}: {graded.correctCount} Of {graded.totalCount} ({graded.scorePct}%)</span>
               </h2>
               {(result.rewardsAwarded || []).map((receipt) => (

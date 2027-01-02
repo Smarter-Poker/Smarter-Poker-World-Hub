@@ -139,10 +139,10 @@ export default function SmarterGoatBraceletSpotQuiz({ context = 'best-players-qu
             marginTop: 14,
             padding: '14px 16px',
             background: '#06101F',
-            border: '1px solid rgba(52, 211, 153, 0.4)',
+            border: '1px solid rgba(92, 200, 251, 0.4)',
           }}
         >
-          <div style={{ fontSize: 14, fontWeight: 900, color: chosen.id === 'call' ? '#34D399' : '#38BDF8', marginBottom: 6 }}>
+          <div style={{ fontSize: 14, fontWeight: 900, color: chosen.id === 'call' ? '#F4F8FF' : '#38BDF8', marginBottom: 6 }}>
             {chosen.verdict}
           </div>
           <p style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.55, color: '#E2E8F0' }}>

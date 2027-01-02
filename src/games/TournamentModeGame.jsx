@@ -396,7 +396,7 @@ export default function TournamentModeGame({ onExit, onScoreUpdate, DiamondEngin
                                 {matchHistory.slice(-5).reverse().map((match, idx) => (
                                     <div key={idx} className="preflop-sd-row" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
                                         {match.result === 'W'
-                                            ? <CheckCircle2 size={18} color="#39e9a5" aria-label="Win" />
+                                            ? <CheckCircle2 size={18} color="#7dd4ff" aria-label="Win" />
                                             : <XCircle size={18} color="#ff5c74" aria-label="Loss" />}
                                         <span style={{ flex: 1, minWidth: 0, color: '#f2f7ff' }}>Vs Simulated {match.opponent}</span>
                                         <span style={{ color: '#bdd0e2' }}>{match.score}</span>
@@ -538,7 +538,7 @@ export default function TournamentModeGame({ onExit, onScoreUpdate, DiamondEngin
                             ...styles.difficultyBadge,
                             color: currentChallenge.difficulty === 'Expert' ? '#ff8a9a' :
                                 currentChallenge.difficulty === 'Hard' ? '#ffb08a' :
-                                    currentChallenge.difficulty === 'Medium' ? '#86daff' : '#6ef0b5'
+                                    currentChallenge.difficulty === 'Medium' ? '#86daff' : '#f4f8ff'
                         }}>
                             {currentChallenge.difficulty}
                         </span>
@@ -577,8 +577,8 @@ export default function TournamentModeGame({ onExit, onScoreUpdate, DiamondEngin
 
                             if (showResult) {
                                 if (isCorrect) {
-                                    bgColor = 'rgba(0, 255, 136, 0.2)';
-                                    borderColor = '#00ff88';
+                                    bgColor = 'rgba(91, 157, 255, 0.2)';
+                                    borderColor = '#5b9dff';
                                 } else if (isSelected && !isCorrect) {
                                     bgColor = 'rgba(255, 68, 68, 0.2)';
                                     borderColor = '#ff4444';
@@ -612,7 +612,7 @@ export default function TournamentModeGame({ onExit, onScoreUpdate, DiamondEngin
                                     {showResult && option.ev !== undefined && (
                                         <div style={{
                                             fontSize: 12,
-                                            color: option.ev >= 0 ? '#00ff88' : '#ff4444',
+                                            color: option.ev >= 0 ? '#5b9dff' : '#ff4444',
                                             marginTop: 4
                                         }}>
                                             EV: {option.ev >= 0 ? '+' : ''}{option.ev}bb
@@ -635,7 +635,7 @@ export default function TournamentModeGame({ onExit, onScoreUpdate, DiamondEngin
                                     fontSize: 18,
                                     fontWeight: 700,
                                     marginBottom: 8,
-                                    color: currentChallenge.options[selectedOption]?.correct ? '#00ff88' : '#ff4444'
+                                    color: currentChallenge.options[selectedOption]?.correct ? '#5b9dff' : '#ff4444'
                                 }}>
                                     {currentChallenge.options[selectedOption]?.correct
                                         ? 'Correct - You Win This Practice Round'
@@ -696,7 +696,7 @@ export default function TournamentModeGame({ onExit, onScoreUpdate, DiamondEngin
                                     <div style={{ fontSize: 12, color: '#bdd0e2' }}>
                                         <span style={{ color: '#ff8a9a' }}>{typeof m.picked === 'string' && m.picked.length > 20 ? m.picked.slice(0, 20) + '...' : m.picked}</span>
                                         <span style={{ margin: '0 4px' }}>{'\u2192'}</span>
-                                        <span style={{ color: '#6ef0b5' }}>{typeof m.correct === 'string' && m.correct.length > 20 ? m.correct.slice(0, 20) + '...' : m.correct}</span>
+                                        <span style={{ color: '#f4f8ff' }}>{typeof m.correct === 'string' && m.correct.length > 20 ? m.correct.slice(0, 20) + '...' : m.correct}</span>
                                     </div>
                                 </div>
                             ))}

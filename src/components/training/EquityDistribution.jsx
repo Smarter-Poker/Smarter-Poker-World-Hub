@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const EQUITY_BOARDS = [
-  { board: 'A♠K♦7♣ (Dry, High)', type: 'Static', color: '#22c55e', icon: '·',
+  { board: 'A♠K♦7♣ (Dry, High)', type: 'Static', color: '#f4f8ff', icon: '·',
     distribution: 'PFR has polar equity: many hands with 70%+ (AK, AQ) and many with <30% (small pairs).',
     strategy: 'Range bet small (33%). Your equity advantage is large and consistent across your range.',
     imbalance: 'Caller\'s range is squeezed in the middle - many hands with 30-50% equity.',
@@ -39,7 +39,7 @@ export default function EquityDistribution() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Equity Distribution
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>How Equity Spreads Across Your Range By Board Type.</p>
@@ -68,8 +68,8 @@ export default function EquityDistribution() {
             <div style={{ fontSize: 12, fontWeight: 700, color: board.color }}>Equity Spread</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{board.distribution}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Strategy</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Strategy</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{board.strategy}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

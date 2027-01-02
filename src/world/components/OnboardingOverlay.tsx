@@ -140,7 +140,7 @@ export function OnboardingOverlay({ isOpen, onComplete }: OnboardingOverlayProps
                         style={{
                             width: `${progress}%`,
                             height: '100%',
-                            background: 'linear-gradient(90deg, #00d4ff, #00ff88)',
+                            background: 'linear-gradient(90deg, #00d4ff, #74dfff)',
                             transition: 'width 0.5s ease',
                         }}
                     />

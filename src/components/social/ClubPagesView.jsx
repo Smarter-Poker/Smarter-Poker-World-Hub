@@ -27,8 +27,8 @@ const CATEGORY_LABELS = {
 const TYPE_COLORS = {
   venue: { bg: '#1877F2', light: '#E7F3FF' },
   club: { bg: '#0EA5E9', light: '#F0F9FF' },
-  charity: { bg: '#10B981', light: '#ECFDF5' },
-  group: { bg: '#16A34A', light: '#F0FDF4' },
+  charity: { bg: '#1E3A8A', light: '#EAF1FB' },
+  group: { bg: '#475569', light: '#EEF2F6' },
   community: { bg: '#0284C7', light: '#F0F9FF' },
   brand: { bg: '#EA580C', light: '#FFF7ED' },
 };
@@ -498,7 +498,7 @@ function ClubPagesView({
                 style={{
                   background: C.card,
                   borderRadius: 12,
-                  border: tablesRunning > 0 ? '1px solid #10B981' : '1px solid #E4E6EB',
+                  border: tablesRunning > 0 ? '1px solid #38BDF8' : '1px solid #E4E6EB',
                   overflow: 'hidden',
                 }}
               >
@@ -518,7 +518,7 @@ function ClubPagesView({
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {tablesRunning > 0 && (
-                      <span style={{ fontSize: 11, fontWeight: 800, color: '#34D399' }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: '#5CC8FB' }}>
                         ● {tablesRunning} Table{tablesRunning === 1 ? '' : 's'} Live · {totalSeated} Seated
                         {openSeats > 0 ? ` · ${openSeats} Open` : ''}
                       </span>
@@ -682,7 +682,7 @@ function ClubPagesView({
                         padding: '8px 10px',
                         borderRadius: 8,
                         border: 'none',
-                        background: '#16A34A',
+                        background: '#0369A1',
                         color: '#FFFFFF',
                         fontSize: 12,
                         fontWeight: 700,

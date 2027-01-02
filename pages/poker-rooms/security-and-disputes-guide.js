@@ -503,9 +503,9 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: {
     fontSize: 'clamp(25px, 3.5vw, 35px)',
@@ -533,7 +533,7 @@ const styles = {
   crossBtnEmerald: {
     padding: '9px 15px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#04131d',
     fontWeight: 700,
     fontSize: 13,
@@ -578,7 +578,7 @@ const styles = {
   tdTitle: { padding: '12px', fontWeight: 700, color: '#f8fafc', minWidth: 190 },
   td: { padding: '12px', color: '#cbd5e1', lineHeight: 1.55 },
   tdCyan: { padding: '12px', color: '#38bdf8', fontWeight: 700, minWidth: 170 },
-  tdEmerald: { padding: '12px', color: '#34d399', lineHeight: 1.55 },
+  tdEmerald: { padding: '12px', color: '#5cc8fb', lineHeight: 1.55 },
   twoColGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(min(310px, 100%), 1fr))',
@@ -590,7 +590,7 @@ const styles = {
     borderRadius: 0,
     padding: 18,
   },
-  tagEmerald: { fontSize: 11, fontWeight: 800, color: '#34d399', letterSpacing: '0.05em' },
+  tagEmerald: { fontSize: 11, fontWeight: 800, color: '#5cc8fb', letterSpacing: '0.05em' },
   faqList: { display: 'grid', gap: 14 },
   faqItem: {
     background: '#0d1f33',

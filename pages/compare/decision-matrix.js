@@ -565,7 +565,7 @@ export default function PokerDecisionMatrixPage() {
                     {d.selectionCriteria}
                   </p>
                   <p style={styles.lineText}>
-                    <strong style={{ color: '#34d399' }}>Quantitative Justification:</strong>{' '}
+                    <strong style={{ color: '#5cc8fb' }}>Quantitative Justification:</strong>{' '}
                     {d.quantitativeJustification}
                   </p>
                   <p style={styles.lineText}>
@@ -693,15 +693,15 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: { fontSize: 'clamp(26px, 3.6vw, 36px)', fontWeight: 800, color: '#f8fafc', lineHeight: 1.2, margin: '0 0 14px 0' },
   lead: { fontSize: 16, lineHeight: 1.68, color: '#cbd5e1', margin: '0 0 20px 0' },
   quickCrossLinks: { display: 'flex', flexWrap: 'wrap', gap: 10 },
   crossBtnCyan: { padding: '9px 15px', borderRadius: 0, background: '#38bdf8', color: '#04131d', fontWeight: 700, fontSize: 13, textDecoration: 'none' },
-  crossBtnEmerald: { padding: '9px 15px', borderRadius: 0, background: '#10b981', color: '#04131d', fontWeight: 700, fontSize: 13, textDecoration: 'none' },
+  crossBtnEmerald: { padding: '9px 15px', borderRadius: 0, background: '#38bdf8', color: '#04131d', fontWeight: 700, fontSize: 13, textDecoration: 'none' },
   crossBtnOutline: { padding: '9px 15px', borderRadius: 0, background: '#0d1f33', color: '#38bdf8', border: '1px solid #304d6b', fontWeight: 700, fontSize: 13, textDecoration: 'none' },
   sectionPlate: { background: '#071321', border: '1px solid #2b4663', borderRadius: 0, padding: '24px 22px', marginBottom: 26 },
   h2: { fontSize: 21, fontWeight: 800, color: '#f8fafc', margin: '0 0 16px 0' },
@@ -712,7 +712,7 @@ const styles = {
   tdTitle: { padding: '11px 12px', fontWeight: 700, color: '#f8fafc' },
   td: { padding: '11px 12px', color: '#cbd5e1' },
   tdCyan: { padding: '11px 12px', color: '#38bdf8', fontWeight: 700 },
-  smallActionLink: { color: '#34d399', textDecoration: 'none', fontWeight: 700 },
+  smallActionLink: { color: '#5cc8fb', textDecoration: 'none', fontWeight: 700 },
   filterPills: { display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
   pill: { padding: '6px 13px', borderRadius: 0, border: '1px solid #304d6b', background: '#0d1f33', color: '#cbd5e1', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' },
   pillActive: { padding: '6px 13px', borderRadius: 0, border: '1px solid #38bdf8', background: '#38bdf8', color: '#04131d', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' },
@@ -722,8 +722,8 @@ const styles = {
   cardCodeBadge: { fontSize: 11, fontWeight: 800, padding: '3px 8px', borderRadius: 0, background: 'rgba(56, 189, 248, 0.16)', color: '#38bdf8' },
   cardCatBadge: { fontSize: 11, fontWeight: 700, color: '#94a3b8' },
   cardTitle: { fontSize: 17.5, fontWeight: 800, color: '#f8fafc', margin: '0 0 10px 0', lineHeight: 1.35 },
-  winnerBox: { background: '#050811', border: '1px solid rgba(16, 185, 129, 0.4)', borderRadius: 0, padding: '10px 12px', marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 4 },
-  winnerLabel: { fontSize: 10.5, fontWeight: 800, color: '#34d399', letterSpacing: '0.06em' },
+  winnerBox: { background: '#050811', border: '1px solid rgba(56, 189, 248, 0.4)', borderRadius: 0, padding: '10px 12px', marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 4 },
+  winnerLabel: { fontSize: 10.5, fontWeight: 800, color: '#5cc8fb', letterSpacing: '0.06em' },
   winnerLink: { fontSize: 14.5, fontWeight: 800, color: '#f8fafc', textDecoration: 'none' },
   lineText: { fontSize: 13.5, lineHeight: 1.58, color: '#cbd5e1', margin: '0 0 8px 0' },
   cardCtaBtn: { display: 'inline-block', padding: '8px 14px', borderRadius: 0, background: '#38bdf8', color: '#04131d', fontSize: 12.5, fontWeight: 700, textDecoration: 'none' },

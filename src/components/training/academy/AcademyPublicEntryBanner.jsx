@@ -349,9 +349,9 @@ export default function AcademyPublicEntryBanner({
               let textColor = '#E2E8F0';
               if (isAnswered) {
                 if (isRightOpt) {
-                  borderColor = '#4ADE80';
-                  background = 'rgba(74, 222, 128, 0.16)';
-                  textColor = '#DCFCE7';
+                  borderColor = '#7DD3FC';
+                  background = 'rgba(125, 211, 252, 0.16)';
+                  textColor = '#E0F2FE';
                 } else if (chosen && !isRightOpt) {
                   borderColor = '#F87171';
                   background = 'rgba(248, 113, 113, 0.16)';
@@ -397,10 +397,10 @@ export default function AcademyPublicEntryBanner({
                 padding: '10px 12px',
                 borderRadius: 6,
                 background: isCorrect
-                  ? 'rgba(74, 222, 128, 0.12)'
+                  ? 'rgba(125, 211, 252, 0.12)'
                   : 'rgba(56, 189, 248, 0.12)',
                 border: isCorrect
-                  ? '1px solid rgba(74, 222, 128, 0.42)'
+                  ? '1px solid rgba(125, 211, 252, 0.42)'
                   : '1px solid rgba(56, 189, 248, 0.4)',
                 display: 'flex',
                 flexWrap: 'wrap',
@@ -411,12 +411,12 @@ export default function AcademyPublicEntryBanner({
             >
               <div style={{ flex: '1 1 260px', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                 {isCorrect ? (
-                  <CheckCircle2 size={17} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                  <CheckCircle2 size={17} color="#7DD3FC" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                 ) : (
                   <XCircle size={17} color="#F87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                 )}
                 <div style={{ fontSize: 13, lineHeight: 1.5, color: '#E2E8F0' }}>
-                  <strong style={{ color: isCorrect ? '#86EFAC' : '#BAE6FD', marginRight: 6 }}>
+                  <strong style={{ color: isCorrect ? '#F4F8FF' : '#BAE6FD', marginRight: 6 }}>
                     {isCorrect ? 'Spot On!' : 'Great Check - Here Is Why:'}
                   </strong>
                   <span>{microSpot.verdict}</span>

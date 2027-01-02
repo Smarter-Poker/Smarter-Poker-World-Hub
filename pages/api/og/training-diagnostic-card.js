@@ -66,7 +66,7 @@ export default function handler(req, res) {
   const rawHands = Number.parseInt(String(req.query?.hands ?? '0'), 10);
   const handsCount = Number.isFinite(rawHands) ? Math.min(1000000, Math.max(0, rawHands)) : 0;
   const avgScore = Math.round(axes.reduce((sum, a) => sum + a.score, 0) / axes.length);
-  const accentColor = avgScore >= 80 ? '#22C55E' : (avgScore >= 65 ? '#00D4FF' : '#EF4444');
+  const accentColor = avgScore >= 80 ? '#F4F8FF' : (avgScore >= 65 ? '#00D4FF' : '#EF4444');
 
   const cx = 310;
   const cy = 342;
@@ -117,7 +117,7 @@ export default function handler(req, res) {
     </linearGradient>
     <linearGradient id="topAccent" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#00D4FF" />
-      <stop offset="100%" stop-color="#22C55E" />
+      <stop offset="100%" stop-color="#F4F8FF" />
     </linearGradient>
   </defs>
 

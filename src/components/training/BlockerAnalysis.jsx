@@ -17,7 +17,7 @@ const SCENARIOS = [
       unblocks: ['KT, KQ, KJ (full combos)', 'TT, 77 (full combos)'],
     },
     verdict: 'GOOD BLUFF',
-    verdictColor: '#10b981',
+    verdictColor: '#38bdf8',
     analysis: 'A♠ blocks villain\'s top value hands (AK, AT, AA) reducing their calling range by ~12 combos. Doesn\'t block KT/KJ/KQ which villain folds. Excellent bluff candidate.',
     removalImpact: '+8.2% fold equity',
     tips: ['Blocking villain value range = good bluff', 'A♠ is a premium blocker on K-high board', 'Missed flush draws with ace blockers are ideal bluffs'],
@@ -77,7 +77,7 @@ const SCENARIOS = [
       unblocks: ['KK, QQ, JJ (full combos)'],
     },
     verdict: 'GREAT 4-BET BLUFF',
-    verdictColor: '#10b981',
+    verdictColor: '#38bdf8',
     analysis: 'A♣ removes half of AA, AK, AQ combos from villain\'s 5-bet and call range. This drastically reduces the chance villain continues. A5s also has wheel potential if called.',
     removalImpact: '+12% fold equity vs 3-bet range',
     tips: ['Ax suited = best 4-bet bluff hands', 'Blocks AA/AK which 5-bet', 'Retains playability if called (wheel, flush)', 'A5s > A9s for 4-bet bluff (straight potential)'],
@@ -125,11 +125,11 @@ function BlockerAnalysis() {
 
         {/* Blocker Effects */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
-          <div style={{ padding: 12, background: 'rgba(16,185,129,0.06)', borderRadius: 8, border: '1px solid rgba(16,185,129,0.12)' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 8 }}>Blocks (Removes)</div>
+          <div style={{ padding: 12, background: 'rgba(56,189,248,0.06)', borderRadius: 8, border: '1px solid rgba(56,189,248,0.12)' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 8 }}>Blocks (Removes)</div>
             {scenario.blockerEffect.blocks.map((b, i) => (
               <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', marginBottom: 4, paddingLeft: 10, position: 'relative' }}>
-                <span style={{ position: 'absolute', left: 0, color: '#10b981' }}>✓</span>{b}
+                <span style={{ position: 'absolute', left: 0, color: '#38bdf8' }}>✓</span>{b}
               </div>
             ))}
           </div>

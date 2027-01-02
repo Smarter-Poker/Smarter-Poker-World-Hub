@@ -360,7 +360,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                     {obsCopied ? `Copied OBS Overlay URL (${obsAspect})` : `Copy OBS Overlay URL (${obsAspect})`}
                 </button>
                 {obsCopied ? (
-                    <span role="status" aria-live="polite" style={{ color: '#4ade80', fontSize: '0.8rem', fontWeight: 700 }}>
+                    <span role="status" aria-live="polite" style={{ color: '#f2f7ff', fontSize: '0.8rem', fontWeight: 700 }}>
                         Transparent OBS Browser Source URL Copied ({obsAspect}).
                     </span>
                 ) : null}
@@ -378,7 +378,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
 function OpponentProgressPulse({ pulse, compact = false }) {
     if (!pulse) return null;
     const fillHex = pulse.tone === 'green'
-        ? '#4ade80'
+        ? '#f2f7ff'
         : pulse.tone === 'red'
             ? '#f02849'
             : '#45adff';
@@ -475,7 +475,7 @@ function BracketPathStrip({ pathSummary }) {
             >
                 {pathSummary.rounds.map((step) => {
                     const borderColor = step.status === 'won' || step.status === 'bye'
-                        ? '#4ade80'
+                        ? '#f2f7ff'
                         : step.status === 'live'
                             ? '#86daff'
                             : step.status === 'lost'
@@ -1211,10 +1211,10 @@ export function TournamentReceipt({ receipt, tournament = null, myRun = null, lo
                                 style={{
                                     minHeight: '44px',
                                     padding: '6px 12px',
-                                    border: '1px solid #4ade80',
+                                    border: '1px solid #f2f7ff',
                                     borderRadius: '8px',
                                     background: '#050607',
-                                    color: '#4ade80',
+                                    color: '#f2f7ff',
                                     cursor: 'pointer',
                                 }}
                             >

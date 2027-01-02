@@ -277,8 +277,8 @@ function NextFreerollCountdown({ onRemindNext, remindedNext }) {
     <div style={{
       marginTop: '28px',
       padding: '18px 24px',
-      backgroundColor: countdown.isRegOpen ? 'rgba(0, 230, 118, 0.08)' : '#101924',
-      border: countdown.isRegOpen ? '1px solid rgba(0, 230, 118, 0.4)' : '1px solid #1E2D3D',
+      backgroundColor: countdown.isRegOpen ? 'rgba(244, 248, 255, 0.08)' : '#101924',
+      border: countdown.isRegOpen ? '1px solid rgba(244, 248, 255, 0.4)' : '1px solid #1E2D3D',
       borderRadius: 0,
       display: 'inline-flex',
       alignItems: 'center',
@@ -294,10 +294,10 @@ function NextFreerollCountdown({ onRemindNext, remindedNext }) {
           width: '10px',
           height: '10px',
           borderRadius: 0,
-          backgroundColor: countdown.isRegOpen ? '#00E676' : '#4E9CFF',
-          boxShadow: countdown.isRegOpen ? '0 0 10px #00E676' : '0 0 6px #4E9CFF',
+          backgroundColor: countdown.isRegOpen ? '#5CC8FB' : '#4E9CFF',
+          boxShadow: countdown.isRegOpen ? '0 0 10px #F4F8FF' : '0 0 6px #4E9CFF',
         }} />
-        <span style={{ fontSize: '13px', fontWeight: 700, color: countdown.isRegOpen ? '#00E676' : '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <span style={{ fontSize: '13px', fontWeight: 700, color: countdown.isRegOpen ? '#F4F8FF' : '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
           {countdown.isRegOpen ? 'Registration Open' : 'Next Freeroll'}
         </span>
       </div>
@@ -317,7 +317,7 @@ function NextFreerollCountdown({ onRemindNext, remindedNext }) {
         fontFamily: 'monospace',
         fontSize: '16px',
         fontWeight: 800,
-        color: countdown.isRegOpen ? '#00E676' : '#4E9CFF',
+        color: countdown.isRegOpen ? '#F4F8FF' : '#4E9CFF',
       }}>
         <span>{countdown.hours}h</span>
         <span>:</span>
@@ -334,7 +334,7 @@ function NextFreerollCountdown({ onRemindNext, remindedNext }) {
           gap: '6px',
           padding: '8px 16px',
           borderRadius: 0,
-          backgroundColor: countdown.isRegOpen ? '#00E676' : '#1877F2',
+          backgroundColor: countdown.isRegOpen ? '#F4F8FF' : '#1877F2',
           color: countdown.isRegOpen ? '#0B1118' : '#FFFFFF',
           fontSize: '13px',
           fontWeight: 700,
@@ -356,9 +356,9 @@ function NextFreerollCountdown({ onRemindNext, remindedNext }) {
             gap: '6px',
             padding: '8px 14px',
             borderRadius: 0,
-            backgroundColor: remindedNext ? 'rgba(0, 230, 118, 0.14)' : 'rgba(56, 189, 248, 0.12)',
-            border: remindedNext ? '1px solid #00E676' : '1px solid #38bdf8',
-            color: remindedNext ? '#00E676' : '#38bdf8',
+            backgroundColor: remindedNext ? 'rgba(244, 248, 255, 0.14)' : 'rgba(56, 189, 248, 0.12)',
+            border: remindedNext ? '1px solid #F4F8FF' : '1px solid #38bdf8',
+            color: remindedNext ? '#F4F8FF' : '#38bdf8',
             fontSize: '13px',
             fontWeight: 700,
             cursor: 'pointer',
@@ -405,7 +405,7 @@ function formatScheduledDateTime(isoStr) {
 
 function formatLiveStatusBadge(status) {
   const s = String(status || 'upcoming').toLowerCase();
-  if (s === 'running') return { label: 'Live Now', color: '#00E676', bg: 'rgba(0, 230, 118, 0.14)', border: 'rgba(0, 230, 118, 0.45)' };
+  if (s === 'running') return { label: 'Live Now', color: '#F4F8FF', bg: 'rgba(244, 248, 255, 0.14)', border: 'rgba(244, 248, 255, 0.45)' };
   if (s === 'qualifying') return { label: 'Qualifying Open', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.45)' };
   if (s === 'closed') return { label: 'Roster Locked', color: '#BACCDD', bg: 'rgba(186, 204, 221, 0.12)', border: 'rgba(186, 204, 221, 0.35)' };
   return { label: 'Upcoming', color: '#4E9CFF', bg: 'rgba(78, 156, 255, 0.14)', border: 'rgba(78, 156, 255, 0.4)' };
@@ -421,9 +421,9 @@ function formatBadgeStyle(tier) {
   }
   if (tier === 'green') {
     return {
-      color: '#00E676',
-      bg: 'rgba(0, 230, 118, 0.14)',
-      border: 'rgba(0, 230, 118, 0.45)',
+      color: '#F4F8FF',
+      bg: 'rgba(244, 248, 255, 0.14)',
+      border: 'rgba(244, 248, 255, 0.45)',
     };
   }
   return {
@@ -513,7 +513,7 @@ function formatRsvpStatusLabel(status) {
   const s = String(status || '').trim().toLowerCase();
   if (!s) return null;
   if (s === 'confirmed' || s === 'going' || s === 'yes') {
-    return { label: 'RSVP: Confirmed', color: '#00E676', bg: 'rgba(0, 230, 118, 0.14)', border: 'rgba(0, 230, 118, 0.45)' };
+    return { label: 'RSVP: Confirmed', color: '#F4F8FF', bg: 'rgba(244, 248, 255, 0.14)', border: 'rgba(244, 248, 255, 0.45)' };
   }
   if (s === 'declined' || s === 'no' || s === 'cancelled') {
     return { label: 'RSVP: Declined', color: '#BACCDD', bg: 'rgba(186, 204, 221, 0.12)', border: 'rgba(186, 204, 221, 0.35)' };
@@ -690,8 +690,8 @@ function MyCrossClubFreerollsSection() {
         marginBottom: '18px',
       }}>
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#00E676', fontSize: '12px', fontWeight: 700, letterSpacing: '0.04em', marginBottom: '6px' }}>
-            <Award size={15} color="#00E676" />
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#F4F8FF', fontSize: '12px', fontWeight: 700, letterSpacing: '0.04em', marginBottom: '6px' }}>
+            <Award size={15} color="#F4F8FF" />
             <span>PLAYER CROSS-CLUB DASHBOARD</span>
           </div>
           <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 6px' }}>
@@ -720,7 +720,7 @@ function MyCrossClubFreerollsSection() {
               borderRadius: 0,
             }}>
               <div style={{ fontSize: '11px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total Qualified</div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#00E676' }}>{Number(summary.total_qualified) || 0}</div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: '#F4F8FF' }}>{Number(summary.total_qualified) || 0}</div>
             </div>
           </div>
         )}
@@ -929,7 +929,7 @@ function MyCrossClubFreerollsSection() {
             const statusLabel = card.is_qualified
               ? (card.is_alternate ? 'Qualified Alternate' : 'Qualified')
               : `${pct}% Complete`;
-            const statusColor = card.is_qualified ? '#00E676' : '#38bdf8';
+            const statusColor = card.is_qualified ? '#F4F8FF' : '#38bdf8';
 
             return (
               <article
@@ -937,7 +937,7 @@ function MyCrossClubFreerollsSection() {
                 data-testid={`wh-my-freeroll-card-${card.freeroll_id}`}
                 style={{
                   backgroundColor: '#0D1620',
-                  border: card.is_qualified ? '1px solid rgba(0, 230, 118, 0.4)' : '1px solid #1E2D3D',
+                  border: card.is_qualified ? '1px solid rgba(244, 248, 255, 0.4)' : '1px solid #1E2D3D',
                   borderRadius: 0,
                   padding: '18px',
                   display: 'flex',
@@ -958,8 +958,8 @@ function MyCrossClubFreerollsSection() {
                     <span style={{
                       padding: '4px 10px',
                       borderRadius: 0,
-                      backgroundColor: card.is_qualified ? 'rgba(0, 230, 118, 0.14)' : 'rgba(56, 189, 248, 0.14)',
-                      border: card.is_qualified ? '1px solid rgba(0, 230, 118, 0.45)' : '1px solid rgba(56, 189, 248, 0.45)',
+                      backgroundColor: card.is_qualified ? 'rgba(244, 248, 255, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+                      border: card.is_qualified ? '1px solid rgba(244, 248, 255, 0.45)' : '1px solid rgba(56, 189, 248, 0.45)',
                       color: statusColor,
                       fontSize: '11px',
                       fontWeight: 800,
@@ -979,7 +979,7 @@ function MyCrossClubFreerollsSection() {
                       <span>{formatScheduledDateTime(card.scheduled_date)}</span>
                     </span>
                     {Number(card.effective_prize_pool) > 0 && (
-                      <span style={{ fontWeight: 800, color: '#00E676' }}>
+                      <span style={{ fontWeight: 800, color: '#F4F8FF' }}>
                         ${Number(card.effective_prize_pool).toLocaleString('en-US')} Pool
                       </span>
                     )}
@@ -999,7 +999,7 @@ function MyCrossClubFreerollsSection() {
                       <div style={{
                         width: `${pct}%`,
                         height: '100%',
-                        backgroundColor: card.is_qualified ? '#00E676' : '#38bdf8',
+                        backgroundColor: card.is_qualified ? '#F4F8FF' : '#38bdf8',
                       }} />
                     </div>
                   </div>
@@ -1012,10 +1012,10 @@ function MyCrossClubFreerollsSection() {
                       style={{
                         marginBottom: '10px',
                         padding: '8px 12px',
-                        backgroundColor: 'rgba(0, 230, 118, 0.14)',
-                        border: '1px solid #00E676',
+                        backgroundColor: 'rgba(244, 248, 255, 0.14)',
+                        border: '1px solid #F4F8FF',
                         borderRadius: 0,
-                        color: '#00E676',
+                        color: '#F4F8FF',
                         fontSize: '12px',
                         fontWeight: 800,
                         display: 'flex',
@@ -1041,10 +1041,10 @@ function MyCrossClubFreerollsSection() {
                         data-testid={`wh-seat-draw-${card.freeroll_id}`}
                         style={{
                           padding: '4px 9px',
-                          backgroundColor: 'rgba(0, 230, 118, 0.14)',
-                          border: '1px solid rgba(0, 230, 118, 0.45)',
+                          backgroundColor: 'rgba(244, 248, 255, 0.14)',
+                          border: '1px solid rgba(244, 248, 255, 0.45)',
                           borderRadius: 0,
-                          color: '#00E676',
+                          color: '#F4F8FF',
                           fontSize: '12px',
                           fontWeight: 800,
                         }}
@@ -1057,10 +1057,10 @@ function MyCrossClubFreerollsSection() {
                         data-testid={`wh-attendance-badge-${card.freeroll_id}`}
                         style={{
                           padding: '4px 9px',
-                          backgroundColor: 'rgba(0, 230, 118, 0.14)',
-                          border: '1px solid rgba(0, 230, 118, 0.45)',
+                          backgroundColor: 'rgba(244, 248, 255, 0.14)',
+                          border: '1px solid rgba(244, 248, 255, 0.45)',
                           borderRadius: 0,
-                          color: '#00E676',
+                          color: '#F4F8FF',
                           fontSize: '11px',
                           fontWeight: 800,
                         }}
@@ -1109,10 +1109,10 @@ function MyCrossClubFreerollsSection() {
                         data-testid={`wh-feeder-pill-${card.freeroll_id}`}
                         style={{
                           padding: '4px 9px',
-                          backgroundColor: 'rgba(0, 230, 118, 0.14)',
-                          border: '1px solid rgba(0, 230, 118, 0.45)',
+                          backgroundColor: 'rgba(244, 248, 255, 0.14)',
+                          border: '1px solid rgba(244, 248, 255, 0.45)',
                           borderRadius: 0,
-                          color: '#00E676',
+                          color: '#F4F8FF',
                           fontSize: '11px',
                           fontWeight: 800,
                           textDecoration: 'none',
@@ -1213,9 +1213,9 @@ function MyCrossClubFreerollsSection() {
                       flex: '1 1 120px',
                       padding: '8px 12px',
                       borderRadius: 0,
-                      backgroundColor: qrVisible ? 'rgba(0, 230, 118, 0.14)' : 'rgba(56, 189, 248, 0.14)',
-                      border: qrVisible ? '1px solid rgba(0, 230, 118, 0.45)' : '1px solid rgba(56, 189, 248, 0.45)',
-                      color: qrVisible ? '#00E676' : '#38bdf8',
+                      backgroundColor: qrVisible ? 'rgba(244, 248, 255, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+                      border: qrVisible ? '1px solid rgba(244, 248, 255, 0.45)' : '1px solid rgba(56, 189, 248, 0.45)',
+                      color: qrVisible ? '#F4F8FF' : '#38bdf8',
                       fontSize: '12px',
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -1390,9 +1390,9 @@ function LiveCardroomFreerollsSection() {
               gap: '6px',
               padding: '9px 14px',
               borderRadius: 0,
-              backgroundColor: 'rgba(0, 230, 118, 0.1)',
-              border: '1px solid rgba(0, 230, 118, 0.35)',
-              color: '#00E676',
+              backgroundColor: 'rgba(244, 248, 255, 0.1)',
+              border: '1px solid rgba(244, 248, 255, 0.35)',
+              color: '#F4F8FF',
               textDecoration: 'none',
               fontWeight: 700,
               fontSize: '13px',
@@ -1616,9 +1616,9 @@ function LiveCardroomFreerollsSection() {
                 gap: '6px',
                 padding: '10px 18px',
                 borderRadius: 0,
-                backgroundColor: 'rgba(0, 230, 118, 0.1)',
-                border: '1px solid rgba(0, 230, 118, 0.35)',
-                color: '#00E676',
+                backgroundColor: 'rgba(244, 248, 255, 0.1)',
+                border: '1px solid rgba(244, 248, 255, 0.35)',
+                color: '#F4F8FF',
                 textDecoration: 'none',
                 fontWeight: 700,
                 fontSize: '13px',
@@ -1745,8 +1745,8 @@ function LiveCardroomFreerollsSection() {
                     borderRadius: 0,
                     marginBottom: '12px',
                   }}>
-                    <Trophy size={15} color="#00E676" />
-                    <span style={{ fontSize: '15px', fontWeight: 800, color: '#00E676' }}>
+                    <Trophy size={15} color="#F4F8FF" />
+                    <span style={{ fontSize: '15px', fontWeight: 800, color: '#F4F8FF' }}>
                       {effPool > 0
                         ? `$${effPool.toLocaleString('en-US')} Prize Pool`
                         : (ev.prize_description || 'Club Prize Pool')}
@@ -1901,9 +1901,9 @@ function LiveCardroomFreerollsSection() {
                       gap: '5px',
                       padding: '8px 12px',
                       borderRadius: 0,
-                      backgroundColor: 'rgba(0, 230, 118, 0.1)',
-                      border: '1px solid rgba(0, 230, 118, 0.35)',
-                      color: '#00E676',
+                      backgroundColor: 'rgba(244, 248, 255, 0.1)',
+                      border: '1px solid rgba(244, 248, 255, 0.35)',
+                      color: '#F4F8FF',
                       textDecoration: 'none',
                       fontSize: '12px',
                       fontWeight: 700,
@@ -1979,7 +1979,7 @@ function LiveCardroomFreerollsSection() {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '12px' }}>
                       {Number(sp.winning_payout) > 0 && (
-                        <span style={{ fontWeight: 800, color: '#00E676' }}>
+                        <span style={{ fontWeight: 800, color: '#F4F8FF' }}>
                           ${Number(sp.winning_payout).toLocaleString('en-US')} Top Prize
                         </span>
                       )}
@@ -2203,9 +2203,9 @@ export default function FreerollsPage() {
                 gap: '8px',
                 padding: '14px 24px',
                 borderRadius: 0,
-                backgroundColor: 'rgba(0, 230, 118, 0.1)',
-                border: '1px solid rgba(0, 230, 118, 0.35)',
-                color: '#00E676',
+                backgroundColor: 'rgba(244, 248, 255, 0.1)',
+                border: '1px solid rgba(244, 248, 255, 0.35)',
+                color: '#F4F8FF',
                 fontWeight: 700,
                 fontSize: '15px',
                 textDecoration: 'none'
@@ -2278,7 +2278,7 @@ export default function FreerollsPage() {
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Entry Requirements</div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: '#00E676' }}>100% Free (No Deposit Needed)</div>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: '#F4F8FF' }}>100% Free (No Deposit Needed)</div>
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Game Formats</div>
@@ -2317,12 +2317,12 @@ export default function FreerollsPage() {
                 width: '42px', 
                 height: '42px', 
                 borderRadius: 0, 
-                backgroundColor: 'rgba(0, 230, 118, 0.12)', 
+                backgroundColor: 'rgba(244, 248, 255, 0.12)', 
                 display: 'flex', 
                 alignItems: 'center', 
                 justifyContent: 'center',
                 marginBottom: '16px',
-                color: '#00E676'
+                color: '#F4F8FF'
               }}>
                 <Coins size={22} />
               </div>
@@ -2446,15 +2446,15 @@ export default function FreerollsPage() {
                   gap: '6px',
                   padding: '8px 14px',
                   borderRadius: 0,
-                  backgroundColor: 'rgba(0, 230, 118, 0.08)',
-                  border: '1px solid rgba(0, 230, 118, 0.25)',
-                  color: '#00E676',
+                  backgroundColor: 'rgba(244, 248, 255, 0.08)',
+                  border: '1px solid rgba(244, 248, 255, 0.25)',
+                  color: '#F4F8FF',
                   textDecoration: 'none',
                   fontWeight: 600,
                   fontSize: '13px',
                 }}
               >
-                <Calendar size={14} color="#00E676" />
+                <Calendar size={14} color="#F4F8FF" />
                 <span>Google Calendar</span>
               </a>
 
@@ -2545,7 +2545,7 @@ export default function FreerollsPage() {
                         <span style={{ 
                           fontSize: '14px', 
                           fontWeight: 700, 
-                          color: item.title.includes('Diamond') ? '#38bdf8' : '#00E676' 
+                          color: item.title.includes('Diamond') ? '#38bdf8' : '#F4F8FF' 
                         }}>
                           {item.prize}
                         </span>
@@ -2565,9 +2565,9 @@ export default function FreerollsPage() {
                               gap: '5px',
                               padding: '6px 12px',
                               borderRadius: 0,
-                              backgroundColor: remindedIds[`row-${idx}`] ? 'rgba(0, 230, 118, 0.14)' : 'rgba(56, 189, 248, 0.12)',
-                              border: remindedIds[`row-${idx}`] ? '1px solid #00E676' : '1px solid rgba(56, 189, 248, 0.45)',
-                              color: remindedIds[`row-${idx}`] ? '#00E676' : '#38bdf8',
+                              backgroundColor: remindedIds[`row-${idx}`] ? 'rgba(244, 248, 255, 0.14)' : 'rgba(56, 189, 248, 0.12)',
+                              border: remindedIds[`row-${idx}`] ? '1px solid #F4F8FF' : '1px solid rgba(56, 189, 248, 0.45)',
+                              color: remindedIds[`row-${idx}`] ? '#F4F8FF' : '#38bdf8',
                               fontSize: '12.5px',
                               fontWeight: 700,
                               cursor: 'pointer',
@@ -2639,19 +2639,19 @@ export default function FreerollsPage() {
 
                 <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 24px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <li style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#E0E8F0' }}>
-                    <CheckCircle2 size={16} color="#00E676" />
+                    <CheckCircle2 size={16} color="#F4F8FF" />
                     <span>Five Scheduled Events Running Every Single Day</span>
                   </li>
                   <li style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#E0E8F0' }}>
-                    <CheckCircle2 size={16} color="#00E676" />
+                    <CheckCircle2 size={16} color="#F4F8FF" />
                     <span>3,000 Starting Chips In Every Event</span>
                   </li>
                   <li style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#E0E8F0' }}>
-                    <CheckCircle2 size={16} color="#00E676" />
+                    <CheckCircle2 size={16} color="#F4F8FF" />
                     <span>Zero Buy-In And Zero Deposit</span>
                   </li>
                   <li style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#E0E8F0' }}>
-                    <CheckCircle2 size={16} color="#00E676" />
+                    <CheckCircle2 size={16} color="#F4F8FF" />
                     <span>Immediate Registration Via Browser And Mobile App</span>
                   </li>
                 </ul>
@@ -2809,27 +2809,27 @@ export default function FreerollsPage() {
                 <tbody>
                   <tr style={{ borderBottom: '1px solid #1B2939' }}>
                     <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Daily Free Tournaments</td>
-                    <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Five Every Day, Zero Buy-In</td>
+                    <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 700, color: '#F4F8FF' }}>Five Every Day, Zero Buy-In</td>
                     <td style={{ padding: '14px 20px', fontSize: '14px', color: '#8BA5C2' }}>$25 To $50 Sporadic Freerolls</td>
                   </tr>
                   <tr style={{ borderBottom: '1px solid #1B2939' }}>
                     <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Deposit Requirements</td>
-                    <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Zero Deposit Ever Required</td>
+                    <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 700, color: '#F4F8FF' }}>Zero Deposit Ever Required</td>
                     <td style={{ padding: '14px 20px', fontSize: '14px', color: '#8BA5C2' }}>Must Deposit Real Money First</td>
                   </tr>
                   <tr style={{ borderBottom: '1px solid #1B2939' }}>
                     <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Software Installation</td>
-                    <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% In-Browser & Mobile Touch</td>
+                    <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 700, color: '#F4F8FF' }}>100% In-Browser & Mobile Touch</td>
                     <td style={{ padding: '14px 20px', fontSize: '14px', color: '#8BA5C2' }}>250MB+ Desktop App Download</td>
                   </tr>
                   <tr style={{ borderBottom: '1px solid #1B2939' }}>
                     <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Integrated GTO Solvers</td>
-                    <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free Jarvis AI, ICM & Odds Tools</td>
+                    <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 700, color: '#F4F8FF' }}>Free Jarvis AI, ICM & Odds Tools</td>
                     <td style={{ padding: '14px 20px', fontSize: '14px', color: '#8BA5C2' }}>Third-Party Paid Solvers ($100+/Year)</td>
                   </tr>
                   <tr>
                     <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>United States Legal Status</td>
-                    <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% Free-To-Play In All 50 States</td>
+                    <td style={{ padding: '14px 20px', fontSize: '14px', fontWeight: 700, color: '#F4F8FF' }}>100% Free-To-Play In All 50 States</td>
                     <td style={{ padding: '14px 20px', fontSize: '14px', color: '#8BA5C2' }}>Restricted In Most US Jurisdictions</td>
                   </tr>
                 </tbody>
@@ -2921,12 +2921,12 @@ export default function FreerollsPage() {
               gap: '8px',
               padding: '16px 36px',
               borderRadius: 0,
-              backgroundColor: '#00E676',
+              backgroundColor: '#F4F8FF',
               color: '#0B1118',
               fontWeight: 800,
               fontSize: '17px',
               textDecoration: 'none',
-              boxShadow: '0 4px 20px rgba(0, 230, 118, 0.35)'
+              boxShadow: '0 4px 20px rgba(244, 248, 255, 0.35)'
             }}
           >
             <Trophy size={20} />

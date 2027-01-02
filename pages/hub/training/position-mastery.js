@@ -41,10 +41,10 @@ const POSITIONS = [
   { id: 'BB', name: 'Big-Blind', short: 'BB', desc: 'Forced bet, defends vs opens' },
 ];
 
-// Accuracy is shown on one ice scale with semantic green (strong) and red
+// Accuracy is shown on one ice scale with semantic success ink (strong) and red
 // (weak) ends; every value also carries a text label beside the colour.
 function getAccuracyColor(acc) {
-  if (acc >= 75) return '#5ee08a';
+  if (acc >= 75) return '#f4f8ff';
   if (acc >= 45) return '#86daff';
   if (acc >= 30) return '#4f9fd1';
   if (acc > 0) return '#ff7a86';
@@ -337,7 +337,7 @@ export default function PositionMasteryPage() {
                     { color: '#ff7a86', label: 'Under 30%' },
                     { color: '#4f9fd1', label: '30-45%' },
                     { color: '#86daff', label: '45-75%' },
-                    { color: '#5ee08a', label: '75%+' },
+                    { color: '#f4f8ff', label: '75%+' },
                   ].map((l) => (
                     <li key={l.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                       <span aria-hidden style={{ width: 10, height: 10, borderRadius: '50%', background: l.color }} />

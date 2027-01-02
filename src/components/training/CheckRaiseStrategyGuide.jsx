@@ -12,7 +12,7 @@ const SCENARIOS = [
     type: 'Value', sizing: 'x/r to 3x c-bet',
     reasoning: 'Middle set on dry board. BTN c-bets wide here. Check-raise for value to build pot. Calling is also fine but check-raising maximizes value vs overpairs and top pairs that wont fold.',
     frequency: '85% x/r, 15% call',
-    color: '#10b981',
+    color: '#f4f8ff',
     tips: ['Dry boards = can slow play more', 'Wet boards = must x/r to charge draws', 'Size 3x the c-bet for balanced sizing'],
   },
   {
@@ -28,7 +28,7 @@ const SCENARIOS = [
     type: 'Value', sizing: 'x/r to 2.5x turn bet',
     reasoning: 'You hit a set on the turn. Board got scarier (straight possible). Check-raise now to build pot and protect vs draws. If you just call, river could brick and villain checks back.',
     frequency: '70% x/r, 30% call',
-    color: '#10b981',
+    color: '#f4f8ff',
     tips: ['Turn x/r is more credible than flop', 'Sets up river jam naturally', 'Villain has strong range if they double barrel'],
   },
   {
@@ -44,7 +44,7 @@ const SCENARIOS = [
     type: 'Value', sizing: 'x/r all-in',
     reasoning: 'Nut flush on the river. Check-raise all-in for maximum value. BTN will bet for value/thin value, and you get to raise the biggest amount. Much better than leading which might get just a call.',
     frequency: '95% x/r, 5% lead',
-    color: '#10b981',
+    color: '#f4f8ff',
     tips: ['River x/r with nuts = max value extraction', 'Let villain bet before raising', 'Sizing = all-in or close to it'],
   },
   {
@@ -62,7 +62,7 @@ function CheckRaiseStrategyGuide() {
   const [showAll, setShowAll] = useState(false);
   const spot = SCENARIOS[selected];
 
-  const typeColors = { 'Value': '#10b981', 'Semi-Bluff': '#38bdf8', 'Bluff': '#ef4444' };
+  const typeColors = { 'Value': '#f4f8ff', 'Semi-Bluff': '#38bdf8', 'Bluff': '#ef4444' };
 
   try {
     return (

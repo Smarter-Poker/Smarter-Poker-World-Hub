@@ -111,7 +111,7 @@ function EmblemSvg({ emblem, tone }) {
 
 function ringGradientStops(tone) {
     if (tone === 'green') {
-        return { start: '#c8ffd2', mid: '#4ade80', end: '#22c55e' };
+        return { start: '#5b9dff', mid: '#4577c2', end: '#3a64a2' };
     }
     if (tone === 'platinum') {
         return { start: '#f4f7fb', mid: '#9ee3ff', end: '#1981ec' };

@@ -30,7 +30,7 @@ const ORDER = ['nit', 'tag', 'lag', 'calling_station', 'fish', 'maniac', 'gto_ne
 // Crisp #SmarterDesign palette override for archetype badges (no yellow/amber/purple text)
 const ARCHETYPE_TONES = {
     nit: '#83DEFF',
-    tag: '#4DE0A5',
+    tag: '#5B9DFF',
     lag: '#56D8FF',
     calling_station: '#AEC0D0',
     fish: '#63E7FF',

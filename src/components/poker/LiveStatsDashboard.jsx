@@ -20,7 +20,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 //  SPARKLINE — Tiny SVG P&L Graph
 // ═══════════════════════════════════════════════════════════
 
-function Sparkline({ data, width = 200, height = 50, color = '#4ade80' }) {
+function Sparkline({ data, width = 200, height = 50, color = '#7dd3fc' }) {
   if (!data || data.length < 2) return null;
   
   const min = Math.min(...data);
@@ -37,7 +37,7 @@ function Sparkline({ data, width = 200, height = 50, color = '#4ade80' }) {
   const lastVal = data[data.length - 1];
   const firstVal = data[0];
   const isPositive = lastVal >= firstVal;
-  const lineColor = isPositive ? '#4ade80' : '#ef4444';
+  const lineColor = isPositive ? '#7dd3fc' : '#ef4444';
   
   // Create gradient fill area
   const areaPoints = `${padding},${height - padding} ${points} ${width - padding},${height - padding}`;
@@ -156,7 +156,7 @@ export default function LiveStatsDashboard({ isOpen, onClose, stats }) {
   const netPL = currentStack - startingStack;
 
   const POS_COLORS = {
-    BTN: '#86daff', SB: '#ef4444', BB: '#22c55e',
+    BTN: '#86daff', SB: '#ef4444', BB: '#f4f8ff',
     EP: '#60a5fa', MP: '#a78bfa', LP: '#fb923c',
   };
 
@@ -202,9 +202,9 @@ export default function LiveStatsDashboard({ isOpen, onClose, stats }) {
               <div style={{ color: '#888', fontSize: 9, textTransform: 'uppercase', letterSpacing: 1 }}>Net P&L</div>
               <div style={{
                 fontSize: 28, fontWeight: 900,
-                color: netPL >= 0 ? '#4ade80' : '#ef4444',
+                color: netPL >= 0 ? '#7dd3fc' : '#ef4444',
                 fontVariantNumeric: 'tabular-nums',
-                textShadow: `0 0 20px ${netPL >= 0 ? 'rgba(74,222,128,0.3)' : 'rgba(239,68,68,0.3)'}`,
+                textShadow: `0 0 20px ${netPL >= 0 ? 'rgba(125,211,252,0.3)' : 'rgba(239,68,68,0.3)'}`,
               }}>
                 {netPL >= 0 ? '+' : ''}{netPL.toLocaleString()}
               </div>
@@ -224,11 +224,11 @@ export default function LiveStatsDashboard({ isOpen, onClose, stats }) {
             <div style={{ marginBottom: 12 }}>
               <div style={{ color: '#666', fontSize: 9, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>Performance</div>
               <StatRow label="Hands Played" value={handsPlayed} />
-              <StatRow label="Win Rate" value={winRate} suffix="%" color={parseFloat(winRate) > 40 ? '#4ade80' : '#ef4444'} />
+              <StatRow label="Win Rate" value={winRate} suffix="%" color={parseFloat(winRate) > 40 ? '#7dd3fc' : '#ef4444'} />
               <StatRow label="VPIP" value={vpip} suffix="%" color="#60a5fa" />
               <StatRow label="PFR" value={pfr} suffix="%" color="#a78bfa" />
               <StatRow label="Aggression" value={af} color="#86daff" />
-              <StatRow label="Biggest Win" value={`+${biggestWin.toLocaleString()}`} color="#4ade80" />
+              <StatRow label="Biggest Win" value={`+${biggestWin.toLocaleString()}`} color="#7dd3fc" />
               <StatRow label="Biggest Loss" value={`-${biggestLoss.toLocaleString()}`} color="#ef4444" />
             </div>
 
@@ -239,7 +239,7 @@ export default function LiveStatsDashboard({ isOpen, onClose, stats }) {
               {/* Phase 27 #4: Mini Table Felt Heatmap */}
               <div style={{
                 position: 'relative', width: '100%', height: 80,
-                background: 'radial-gradient(ellipse at center, #1a3a2a 0%, #0d1f15 70%)',
+                background: 'radial-gradient(ellipse at center, #1f344a 0%, #101b29 70%)',
                 borderRadius: 40, border: '2px solid rgba(139,69,19,0.5)',
                 marginBottom: 10, boxShadow: 'inset 0 0 20px rgba(0,0,0,0.5)',
               }}>
@@ -255,7 +255,7 @@ export default function LiveStatsDashboard({ isOpen, onClose, stats }) {
                   const wins = positionWins[seat.pos] || 0;
                   const total = positionTotal[seat.pos] || 0;
                   const winPct = total > 0 ? (wins / total) * 100 : 50;
-                  const dotColor = total === 0 ? '#555' : winPct >= 50 ? '#22c55e' : winPct >= 30 ? '#86daff' : '#ef4444';
+                  const dotColor = total === 0 ? '#555' : winPct >= 50 ? '#f4f8ff' : winPct >= 30 ? '#86daff' : '#ef4444';
                   return (
                     <div
                       key={seat.pos}

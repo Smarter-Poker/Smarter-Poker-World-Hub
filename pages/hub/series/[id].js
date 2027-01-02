@@ -84,7 +84,7 @@ const TOUR_COLORS = {
   'WSOPC': { bg: 'linear-gradient(135deg, #1d4ed8, #1e3a8a)', text: '#fff', border: '#60a5fa' },
   'MSPT': { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6' },
   'RGPS': { bg: 'linear-gradient(135deg, #055a96, #044878)', text: '#fff', border: '#7dd3fc' },
-  'PGT': { bg: 'linear-gradient(135deg, #0f766e, #115e59)', text: '#fff', border: '#7dd3fc' },
+  'PGT': { bg: 'linear-gradient(135deg, #1e293b, #1a2434)', text: '#fff', border: '#7dd3fc' },
   'EPT': { bg: 'linear-gradient(135deg, #0ea5e9, #0369a1)', text: '#fff', border: '#38bdf8' },
   'LAPC': { bg: 'linear-gradient(135deg, #e11d48, #12709f)', text: '#fff', border: '#fb7185' },
   'SHRPO': { bg: 'linear-gradient(135deg, #0369a1, #075985)', text: '#fff', border: '#38bdf8' },

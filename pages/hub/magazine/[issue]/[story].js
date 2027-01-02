@@ -27,6 +27,7 @@ import Link from 'next/link';
 import NewsletterCaptureBar from '../../../../src/components/news/NewsletterCaptureBar.js';
 import MagazineStoryArticle from '../../../../src/components/magazine/MagazineStoryArticle.js';
 import {
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     isValidIssuePeriod,
@@ -140,6 +141,7 @@ export async function getServerSideProps({ params, res }) {
                     issue: {
                         slug: issueSlug,
                         issueNumber: manifest.issueNumber,
+                        issuePeriod: manifest.issuePeriod,
                         volumeNumber: manifest.volumeNumber,
                         periodLabel: manifest.periodLabel,
                         title: manifest.title,
@@ -209,7 +211,7 @@ export default function MagazineStoryPage({ issue, story, pages, description, sh
     const canonicalUrl = storyUrl(issue.slug, story.slug);
     const fitted = firstThatFits(titleCandidates || [story.headline]);
     const pageTitle = fitted.includes('Smarter.Poker') ? fitted : `${fitted} | Smarter.Poker`;
-    const issueLabel = `Issue #${issue.issueNumber} (${issue.periodLabel})`;
+    const issueLabel = `${magazineIssueLabel(issue)} (${issue.periodLabel})`;
     const flipHref = storyFlipbookPath(issue.slug, story);
     const readerHref = `${issuePath(issue.slug)}?view=reader`;
     const pagesLabel =

@@ -349,14 +349,14 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                             <div style={{ ...styles.statLabel }}>NET P/L</div>
                             <div style={{
                                 ...styles.statValue,
-                                color: stats.totalGrossResult >= 0 ? '#22c55e' : '#ef4444'
+                                color: stats.totalGrossResult >= 0 ? '#38bdf8' : '#ef4444'
                             }}>
                                 {grossText}
                             </div>
                         </div>
                         <div style={styles.statBox}>
                             <div style={styles.statLabel}>YOUR SHARE</div>
-                            <div style={{ ...styles.statValue, color: '#22c55e' }}>
+                            <div style={{ ...styles.statValue, color: '#38bdf8' }}>
                                 {playerText}
                             </div>
                         </div>
@@ -370,7 +370,7 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                             <div style={styles.statLabel}>MAKEUP</div>
                             <div style={{
                                 ...styles.statValue,
-                                color: currentMakeup > 0 ? '#ef4444' : '#22c55e'
+                                color: currentMakeup > 0 ? '#ef4444' : '#38bdf8'
                             }}>
                                 {currentMakeup > 0
                                     ? `-${formatStake(currentMakeup, displayEUR)}`
@@ -396,13 +396,13 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                                             )}
                                             <span style={{
                                                 ...styles.sessionNet,
-                                                color: s.gross_result >= 0 ? '#22c55e' : '#ef4444'
+                                                color: s.gross_result >= 0 ? '#38bdf8' : '#ef4444'
                                             }}>
                                                 {sGross}
                                             </span>
                                         </div>
                                         <div style={styles.sessionSplits}>
-                                            <span style={{ color: '#22c55e', fontSize: 14 }}>You: {sPlayer}</span>
+                                            <span style={{ color: '#38bdf8', fontSize: 14 }}>You: {sPlayer}</span>
                                             <span style={{ color: '#3b82f6', fontSize: 14 }}>Backer: {sBacker}</span>
                                             {confirmUnlink === s.id ? (
                                                 <span style={styles.unlinkConfirm}>
@@ -445,7 +445,7 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                                                 </span>
                                                 <span style={{
                                                     ...styles.sessionNet,
-                                                    color: net >= 0 ? '#22c55e' : '#ef4444'
+                                                    color: net >= 0 ? '#38bdf8' : '#ef4444'
                                                 }}>
                                                     {formatStake(net, displayEUR)}
                                                 </span>
@@ -753,7 +753,7 @@ const styles = {
         display: 'inline-block',
         fontSize: 14,
         fontWeight: 700,
-        color: '#22c55e',
+        color: '#38bdf8',
         letterSpacing: 1.2,
         marginBottom: 4,
     },
@@ -934,9 +934,9 @@ const styles = {
         cursor: 'pointer',
     },
     completeBtn: {
-        background: 'rgba(16, 185, 129, 0.15)',
-        color: '#10b981',
-        border: '2px solid rgba(16, 185, 129, 0.3)',
+        background: 'rgba(56, 189, 248, 0.15)',
+        color: '#38bdf8',
+        border: '2px solid rgba(56, 189, 248, 0.3)',
         borderRadius: 8,
         padding: '10px 18px',
         fontSize: 14,
@@ -950,7 +950,7 @@ const styles = {
         flexWrap: 'wrap',
     },
     confirmYes: {
-        background: '#22c55e',
+        background: '#0369a1',
         color: '#fff',
         border: 'none',
         borderRadius: 6,

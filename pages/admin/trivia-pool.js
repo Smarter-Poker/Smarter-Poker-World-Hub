@@ -302,7 +302,7 @@ function CatRow({ catId, counts, track }) {
     const targetEasy = Math.floor(TARGET_PER_CATEGORY * 0.20);
     const targetMedium = Math.floor(TARGET_PER_CATEGORY * 0.50);
     const targetHard = Math.floor(TARGET_PER_CATEGORY * 0.30);
-    const trackColor = track === 'A' ? '#4ade80' : '#06b6d4';
+    const trackColor = track === 'A' ? '#5b9dff' : '#06b6d4';
     const totalPct = Math.round((counts.total / TARGET_PER_CATEGORY) * 100);
     const belowFloor = counts.total < SIXTY_DAY_FLOOR;
     return (
@@ -315,8 +315,8 @@ function CatRow({ catId, counts, track }) {
             </td>
             <td style={{ padding: '12px 8px', minWidth: 140 }}>{bar(counts.easy, targetEasy, '#86daff')}</td>
             <td style={{ padding: '12px 8px', minWidth: 140 }}>{bar(counts.medium, targetMedium, '#3b82f6')}</td>
-            <td style={{ padding: '12px 8px', minWidth: 140 }}>{bar(counts.hard, targetHard, '#4ade80')}</td>
-            <td style={{ padding: '12px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: belowFloor ? '#ef4444' : totalPct >= 100 ? '#4ade80' : '#fff' }}>
+            <td style={{ padding: '12px 8px', minWidth: 140 }}>{bar(counts.hard, targetHard, '#5b9dff')}</td>
+            <td style={{ padding: '12px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: belowFloor ? '#ef4444' : totalPct >= 100 ? '#5b9dff' : '#fff' }}>
                 {counts.total} / {TARGET_PER_CATEGORY}
                 <div style={{ fontSize: 12, fontWeight: 400, color: 'rgba(255,255,255,0.72)' }}>
                     {totalPct}%{belowFloor ? ' · below 60-day floor' : ''}
@@ -983,13 +983,13 @@ export default function TriviaPoolDashboard({
                             gap: 12,
                             background: actionFeedback.kind === 'mfa'
                                 ? 'rgba(12, 85, 192, 0.22)'
-                                : (actionFeedback.kind === 'error' ? 'rgba(239,68,68,0.16)' : 'rgba(74, 222, 128,0.16)'),
+                                : (actionFeedback.kind === 'error' ? 'rgba(239,68,68,0.16)' : 'rgba(91, 157, 255,0.16)'),
                             border: `1px solid ${actionFeedback.kind === 'mfa'
                                 ? 'rgba(134, 218, 255, 0.55)'
-                                : (actionFeedback.kind === 'error' ? 'rgba(239,68,68,0.45)' : 'rgba(74, 222, 128,0.45)')}`,
+                                : (actionFeedback.kind === 'error' ? 'rgba(239,68,68,0.45)' : 'rgba(91, 157, 255,0.45)')}`,
                             color: actionFeedback.kind === 'mfa'
                                 ? '#f2f7ff'
-                                : (actionFeedback.kind === 'error' ? '#fecaca' : '#bbf7d0'),
+                                : (actionFeedback.kind === 'error' ? '#fecaca' : '#5b9dff'),
                         }}
                     >
                         <span>{actionFeedback.text}</span>
@@ -1020,8 +1020,8 @@ export default function TriviaPoolDashboard({
                 {activeTab === 'overview' && (
                     <>
                         <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 32 }}>
-                            <Card title="Pool Total" value={`${totalCount.toLocaleString()} / ${targetTotal.toLocaleString()}`} subtitle={`${overallPct}% complete`} color={overallPct >= 100 ? '#4ade80' : overallPct >= 50 ? '#86daff' : '#ef4444'} />
-                            <Card title="Track A (Deterministic)" value={`${trackATotal.toLocaleString()} / 7,500`} subtitle={`${Math.round((trackATotal / 7500) * 100)}% - solver-grounded`} color="#4ade80" />
+                            <Card title="Pool Total" value={`${totalCount.toLocaleString()} / ${targetTotal.toLocaleString()}`} subtitle={`${overallPct}% complete`} color={overallPct >= 100 ? '#5b9dff' : overallPct >= 50 ? '#86daff' : '#ef4444'} />
+                            <Card title="Track A (Deterministic)" value={`${trackATotal.toLocaleString()} / 7,500`} subtitle={`${Math.round((trackATotal / 7500) * 100)}% - solver-grounded`} color="#5b9dff" />
                             <Card title="Track B (Grok-3-Mini)" value={`${trackBTotal.toLocaleString()} / 7,500`} subtitle={`${Math.round((trackBTotal / 7500) * 100)}% - fact-verified`} color="#86daff" />
                         </div>
 
@@ -1074,7 +1074,7 @@ export default function TriviaPoolDashboard({
                                 <h3 style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,0.6)', letterSpacing: 0.5, margin: '0 0 12px 0' }}>QUESTION REVIEW</h3>
                                 <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 16, marginBottom: 16 }}>
                                     <Card title="Awaiting Review" value={poolAudit.awaitingReview.toLocaleString()} subtitle="written, not yet screened" color="#86daff" />
-                                    <Card title="Full Reviews" value={poolAudit.fullReviewsVerified.toLocaleString()} subtitle="verified; servable" color="#4ade80" />
+                                    <Card title="Full Reviews" value={poolAudit.fullReviewsVerified.toLocaleString()} subtitle="verified; servable" color="#5b9dff" />
                                     <Card title="Screens Passed" value={poolAudit.screensPassed.toLocaleString()} subtitle="cold answer only; not servable" color="#bdd0e2" />
                                     <Card title="Failed" value={poolAudit.reviewsFailed.toLocaleString()} subtitle="removed from play" color="#ef4444" />
                                     <Card title="Last 24h" value={poolAudit.reviewedLast24h.toLocaleString()} subtitle="reviews recorded" color="#86daff" />
@@ -1092,7 +1092,7 @@ export default function TriviaPoolDashboard({
                                                     </div>
                                                     <div style={{ color: 'rgba(255,255,255,0.85)', lineHeight: 1.5 }}>{f.reasoning}</div>
                                                     {f.corrected_answer_text && (
-                                                        <div style={{ marginTop: 4, color: '#65e8aa', fontSize: 12 }}>
+                                                        <div style={{ marginTop: 4, color: '#86d7fe', fontSize: 12 }}>
                                                             Suggested Correct Answer: <strong>{f.corrected_answer_text}</strong>
                                                         </div>
                                                     )}
@@ -1108,9 +1108,9 @@ export default function TriviaPoolDashboard({
                             <div className={consoleStyles.panel} style={{ padding: 20, marginBottom: 24 }}>
                                 <h3 style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,0.6)', letterSpacing: 0.5, margin: '0 0 12px 0' }}>QUALITY SYSTEMS (Phase 54)</h3>
                                 <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 16 }}>
-                                    <Card title="Paused Categories" value={poolPhase54.pausedCategories.length.toString()} subtitle={poolPhase54.pausedCategories.length === 0 ? 'all generating' : poolPhase54.pausedCategories.map(c => c.category).join(', ').slice(0, 40)} color={poolPhase54.pausedCategories.length > 0 ? '#ef4444' : '#4ade80'} />
-                                    <Card title="Open Reports" value={poolPhase54.unresolvedReportCount.toString()} subtitle="users flagged" color={poolPhase54.unresolvedReportCount > 0 ? '#86daff' : '#4ade80'} />
-                                    <Card title="Regression Failures" value={poolPhase54.recentRegressionFailures.length.toString()} subtitle="last 48h" color={poolPhase54.recentRegressionFailures.length > 0 ? '#ef4444' : '#4ade80'} />
+                                    <Card title="Paused Categories" value={poolPhase54.pausedCategories.length.toString()} subtitle={poolPhase54.pausedCategories.length === 0 ? 'all generating' : poolPhase54.pausedCategories.map(c => c.category).join(', ').slice(0, 40)} color={poolPhase54.pausedCategories.length > 0 ? '#ef4444' : '#5b9dff'} />
+                                    <Card title="Open Reports" value={poolPhase54.unresolvedReportCount.toString()} subtitle="users flagged" color={poolPhase54.unresolvedReportCount > 0 ? '#86daff' : '#5b9dff'} />
+                                    <Card title="Regression Failures" value={poolPhase54.recentRegressionFailures.length.toString()} subtitle="last 48h" color={poolPhase54.recentRegressionFailures.length > 0 ? '#ef4444' : '#5b9dff'} />
                                     <Card title="Embedding Backlog" value={poolPhase54.embeddingBacklog.toLocaleString()} subtitle="questions un-embedded" color="#86daff" />
                                     <Card title="Theme Backlog" value={poolPhase54.themeBacklog.toLocaleString()} subtitle="questions un-tagged" color="#bdd0e2" />
                                 </div>
@@ -1120,9 +1120,9 @@ export default function TriviaPoolDashboard({
                                         <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>CIRCUIT BREAKER - Per-Category Audit Pass Rate</div>
                                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 8 }}>
                                             {poolPhase54.categoryHealth.map(h => (
-                                                <div key={h.category} style={{ padding: '8px 10px', borderRadius: 6, background: h.generation_paused ? 'rgba(239,68,68,0.12)' : 'rgba(74, 222, 128,0.06)', border: '1px solid ' + (h.generation_paused ? 'rgba(239,68,68,0.3)' : 'rgba(74, 222, 128,0.15)') }}>
+                                                <div key={h.category} style={{ padding: '8px 10px', borderRadius: 6, background: h.generation_paused ? 'rgba(239,68,68,0.12)' : 'rgba(91, 157, 255,0.06)', border: '1px solid ' + (h.generation_paused ? 'rgba(239,68,68,0.3)' : 'rgba(91, 157, 255,0.15)') }}>
                                                     <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)' }}>{h.category}</div>
-                                                    <div style={{ fontSize: 14, fontWeight: 600, color: h.generation_paused ? '#ef4444' : '#4ade80' }}>
+                                                    <div style={{ fontSize: 14, fontWeight: 600, color: h.generation_paused ? '#ef4444' : '#5b9dff' }}>
                                                         {h.pass_rate !== null ? Math.round(h.pass_rate * 100) + '%' : 'no data'}
                                                         {h.generation_paused && <span style={{ marginLeft: 6, fontSize: 12, color: '#ff7a7a' }}>PAUSED</span>}
                                                     </div>
@@ -1248,9 +1248,9 @@ export default function TriviaPoolDashboard({
                                     onClick={() => setMobileCompactOnly((prev) => !prev)}
                                     style={{
                                         minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
-                                        border: mobileCompactOnly ? '1px solid #4ade80' : '1px solid rgba(255,255,255,0.22)',
-                                        background: mobileCompactOnly ? 'rgba(74, 222, 128, 0.2)' : 'rgba(255,255,255,0.06)',
-                                        color: mobileCompactOnly ? '#bbf7d0' : '#bdd0e2',
+                                        border: mobileCompactOnly ? '1px solid #5b9dff' : '1px solid rgba(255,255,255,0.22)',
+                                        background: mobileCompactOnly ? 'rgba(91, 157, 255, 0.2)' : 'rgba(255,255,255,0.06)',
+                                        color: mobileCompactOnly ? '#5b9dff' : '#bdd0e2',
                                     }}
                                 >
                                     Mobile-Compact Only
@@ -1402,7 +1402,7 @@ export default function TriviaPoolDashboard({
                                 type="button"
                                 disabled={actionBusy || readyQueueCount === 0}
                                 onClick={selectReadyOnly}
-                                style={{ minHeight: 44, padding: '8px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(74, 222, 128,0.18)', color: '#bbf7d0', border: '1px solid rgba(74, 222, 128,0.45)' }}
+                                style={{ minHeight: 44, padding: '8px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(91, 157, 255,0.18)', color: '#5b9dff', border: '1px solid rgba(91, 157, 255,0.45)' }}
                             >
                                 Select Ready Only
                             </button>
@@ -1423,7 +1423,7 @@ export default function TriviaPoolDashboard({
                                 type="button"
                                 disabled={actionBusy || selectedIds.length === 0}
                                 onClick={() => runBatchCurate({ questionIds: selectedIds, action: 'approve', reason: curationReason })}
-                                style={{ minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: '#166534', color: '#fff', border: '1px solid rgba(74, 222, 128, 0.55)' }}
+                                style={{ minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: '#075985', color: '#fff', border: '1px solid rgba(91, 157, 255, 0.55)' }}
                             >
                                 Approve Selected
                             </button>
@@ -1456,7 +1456,7 @@ export default function TriviaPoolDashboard({
                                 type="button"
                                 disabled={actionBusy || selectedIds.length === 0}
                                 onClick={() => runBatchCurate({ questionIds: selectedIds, action: 'set_difficulty_hard', reason: curationReason })}
-                                style={{ minHeight: 44, padding: '8px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(74, 222, 128, 0.18)', color: '#f2f7ff', border: '1px solid rgba(74, 222, 128, 0.45)' }}
+                                style={{ minHeight: 44, padding: '8px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(91, 157, 255, 0.18)', color: '#f2f7ff', border: '1px solid rgba(91, 157, 255, 0.45)' }}
                             >
                                 Re-Tier Hard
                             </button>
@@ -1637,7 +1637,7 @@ export default function TriviaPoolDashboard({
                                                         )}
                                                         {auditPass ? (
                                                             <div>
-                                                                <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 999, background: 'rgba(74, 222, 128,0.18)', border: '1px solid rgba(74, 222, 128,0.45)', color: '#bbf7d0', fontSize: 12, fontWeight: 700 }}>
+                                                                <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 999, background: 'rgba(91, 157, 255,0.18)', border: '1px solid rgba(91, 157, 255,0.45)', color: '#5b9dff', fontSize: 12, fontWeight: 700 }}>
                                                                     Audit {auditScore}/100
                                                                 </span>
                                                                 <div style={{ fontSize: 12, color: '#bdd0e2', marginTop: 4 }}>
@@ -1668,9 +1668,9 @@ export default function TriviaPoolDashboard({
                                                                         display: 'inline-block',
                                                                         padding: '2px 8px',
                                                                         borderRadius: 999,
-                                                                        background: item.mobileReadability.compact ? 'rgba(74, 222, 128, 0.14)' : 'rgba(239, 68, 68, 0.14)',
-                                                                        border: item.mobileReadability.compact ? '1px solid rgba(74, 222, 128, 0.4)' : '1px solid rgba(239, 68, 68, 0.4)',
-                                                                        color: item.mobileReadability.compact ? '#bbf7d0' : '#fecaca',
+                                                                        background: item.mobileReadability.compact ? 'rgba(91, 157, 255, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                                                                        border: item.mobileReadability.compact ? '1px solid rgba(91, 157, 255, 0.4)' : '1px solid rgba(239, 68, 68, 0.4)',
+                                                                        color: item.mobileReadability.compact ? '#5b9dff' : '#fecaca',
                                                                         fontSize: 12,
                                                                         fontWeight: 600,
                                                                     }}
@@ -1758,9 +1758,9 @@ export default function TriviaPoolDashboard({
                                         fontSize: 12,
                                         fontWeight: 700,
                                         cursor: highConfidenceReTiers.length > 0 ? 'pointer' : 'default',
-                                        background: highConfidenceReTiers.length > 0 ? 'rgba(74, 222, 128, 0.2)' : 'rgba(255,255,255,0.06)',
-                                        color: highConfidenceReTiers.length > 0 ? '#bbf7d0' : '#bdd0e2',
-                                        border: highConfidenceReTiers.length > 0 ? '1px solid #4ade80' : '1px solid rgba(189, 208, 226, 0.28)',
+                                        background: highConfidenceReTiers.length > 0 ? 'rgba(91, 157, 255, 0.2)' : 'rgba(255,255,255,0.06)',
+                                        color: highConfidenceReTiers.length > 0 ? '#5b9dff' : '#bdd0e2',
+                                        border: highConfidenceReTiers.length > 0 ? '1px solid #5b9dff' : '1px solid rgba(189, 208, 226, 0.28)',
                                     }}
                                 >
                                     Approve All High-Confidence Re-Tiers ({highConfidenceReTiers.length})
@@ -1771,7 +1771,7 @@ export default function TriviaPoolDashboard({
                         <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 18 }}>
                             <Card title="Flagged Outliers" value={String(calibrationSummary.flagged_count || 0)} subtitle={`Min shown >= ${minShown}`} color="#86daff" />
                             <Card title="Easy Too Hard" value={String(calibrationSummary.easy_too_hard_count || 0)} subtitle="Solve rate < 35%" color="#ef4444" />
-                            <Card title="Hard Too Easy" value={String(calibrationSummary.hard_too_easy_count || 0)} subtitle="Solve rate > 85%" color="#4ade80" />
+                            <Card title="Hard Too Easy" value={String(calibrationSummary.hard_too_easy_count || 0)} subtitle="Solve rate > 85%" color="#5b9dff" />
                             <Card title="Skip Or Report Outliers" value={String((calibrationSummary.high_skip_count || 0) + (calibrationSummary.high_report_count || 0))} subtitle="High skip or open reports" color="#bdd0e2" />
                         </div>
 
@@ -1854,7 +1854,7 @@ export default function TriviaPoolDashboard({
                                                             type="button"
                                                             disabled={actionBusy}
                                                             onClick={() => runBatchCurate({ questionIds: [row.question_id], action: 'set_difficulty_hard', reason: calibrationReason })}
-                                                            style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(74, 222, 128, 0.18)', color: '#f2f7ff', border: '1px solid rgba(74, 222, 128, 0.45)' }}
+                                                            style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(91, 157, 255, 0.18)', color: '#f2f7ff', border: '1px solid rgba(91, 157, 255, 0.45)' }}
                                                         >
                                                             Hard
                                                         </button>
@@ -1948,8 +1948,8 @@ export default function TriviaPoolDashboard({
                                             fontWeight: 700,
                                             cursor: 'pointer',
                                             background: '#050607',
-                                            color: opsSnapshotCopied ? '#4ade80' : '#f2f7ff',
-                                            border: opsSnapshotCopied ? '1px solid #4ade80' : '1px solid #445e77',
+                                            color: opsSnapshotCopied ? '#5b9dff' : '#f2f7ff',
+                                            border: opsSnapshotCopied ? '1px solid #5b9dff' : '1px solid #445e77',
                                         }}
                                     >
                                         {opsSnapshotCopied ? 'Ops Snapshot Copied' : 'Copy Ops Snapshot'}
@@ -2019,9 +2019,9 @@ export default function TriviaPoolDashboard({
                                                 {PRETTY[cat] || cat}
                                             </div>
                                             <div style={{ display: 'flex', gap: 8, color: '#bdd0e2' }}>
-                                                <span style={{ color: row.easy < 25 ? '#ef4444' : '#4ade80' }}>E:{row.easy}</span>
-                                                <span style={{ color: row.medium < 25 ? '#ef4444' : '#4ade80' }}>M:{row.medium}</span>
-                                                <span style={{ color: row.hard < 25 ? '#ef4444' : '#4ade80' }}>H:{row.hard}</span>
+                                                <span style={{ color: row.easy < 25 ? '#ef4444' : '#5b9dff' }}>E:{row.easy}</span>
+                                                <span style={{ color: row.medium < 25 ? '#ef4444' : '#5b9dff' }}>M:{row.medium}</span>
+                                                <span style={{ color: row.hard < 25 ? '#ef4444' : '#5b9dff' }}>H:{row.hard}</span>
                                             </div>
                                         </div>
                                     );
@@ -2044,19 +2044,19 @@ export default function TriviaPoolDashboard({
                                                 ? 'No Telemetry'
                                                 : `${watchdogData.crons?.alertCount || 0} Alerts`}
                                         subtitle={`${watchdogData.crons?.healthyCount || 0} Active Jobs Healthy`}
-                                        color={watchdogData.crons?.status === 'alert' ? '#ef4444' : watchdogData.crons?.status === 'healthy' ? '#4ade80' : '#86daff'}
+                                        color={watchdogData.crons?.status === 'alert' ? '#ef4444' : watchdogData.crons?.status === 'healthy' ? '#5b9dff' : '#86daff'}
                                     />
                                     <Card
                                         title="Push Outbox (24h)"
                                         value={`${watchdogData.pushOutbox?.sent || 0} Sent`}
                                         subtitle={`Pending ${watchdogData.pushOutbox?.pending || 0} | Failed ${watchdogData.pushOutbox?.failed || 0}`}
-                                        color={(watchdogData.pushOutbox?.failed || 0) > 0 || (watchdogData.pushOutbox?.stalePending || 0) > 0 ? '#ef4444' : '#4ade80'}
+                                        color={(watchdogData.pushOutbox?.failed || 0) > 0 || (watchdogData.pushOutbox?.stalePending || 0) > 0 ? '#ef4444' : '#5b9dff'}
                                     />
                                     <Card
                                         title="Empirical Outliers"
                                         value={String(watchdogData.empiricalOutliers?.outlierCount || 0)}
                                         subtitle={`Too Hard ${watchdogData.empiricalOutliers?.tooHardCount || 0} | Too Easy ${watchdogData.empiricalOutliers?.tooEasyCount || 0}`}
-                                        color={(watchdogData.empiricalOutliers?.outlierCount || 0) > 0 ? '#86daff' : '#4ade80'}
+                                        color={(watchdogData.empiricalOutliers?.outlierCount || 0) > 0 ? '#86daff' : '#5b9dff'}
                                     />
                                     <Card
                                         title="Latest Settled Nightly"
@@ -2112,7 +2112,7 @@ export default function TriviaPoolDashboard({
                                                         <div>{job.label}</div>
                                                         <div style={{ fontSize: 12, color: '#bdd0e2' }}>{job.name}</div>
                                                     </td>
-                                                    <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 700, color: job.status === 'healthy' ? '#4ade80' : job.status === 'error' ? '#ef4444' : '#86daff' }}>
+                                                    <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 700, color: job.status === 'healthy' ? '#5b9dff' : job.status === 'error' ? '#ef4444' : '#86daff' }}>
                                                         {job.status === 'healthy'
                                                             ? 'Healthy'
                                                             : job.status === 'error'
@@ -2156,7 +2156,7 @@ export default function TriviaPoolDashboard({
                                             {Object.entries(watchdogData.pushOutbox?.byEvent || {}).map(([eventName, counts]) => (
                                                 <tr key={eventName} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                                                     <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{eventName}</td>
-                                                    <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#4ade80' }}>{counts.sent}</td>
+                                                    <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#5b9dff' }}>{counts.sent}</td>
                                                     <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#86daff' }}>{counts.pending}</td>
                                                     <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: counts.failed > 0 ? '#ef4444' : '#bdd0e2' }}>{counts.failed}</td>
                                                     <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>{counts.skipped}</td>
@@ -2236,7 +2236,7 @@ export default function TriviaPoolDashboard({
                                             <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                                 7:45 PM CT Nightly Pre-Flight Readiness
                                             </span>
-                                            <span style={{ fontSize: 12, fontWeight: 700, color: watchdogData.preflight.ready ? '#4ade80' : '#ef4444' }}>
+                                            <span style={{ fontSize: 12, fontWeight: 700, color: watchdogData.preflight.ready ? '#5b9dff' : '#ef4444' }}>
                                                 {watchdogData.preflight.ready
                                                     ? `All ${watchdogData.preflight.totalChecks} Gates Passed`
                                                     : `${watchdogData.preflight.passCount} Of ${watchdogData.preflight.totalChecks} Gates Passed`}
@@ -2247,7 +2247,7 @@ export default function TriviaPoolDashboard({
                                                 {(watchdogData.preflight.checks || []).map((chk) => (
                                                     <tr key={chk.id} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                                                         <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{chk.label}</td>
-                                                        <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 700, color: chk.passed ? '#4ade80' : '#ef4444' }}>
+                                                        <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 700, color: chk.passed ? '#5b9dff' : '#ef4444' }}>
                                                             {chk.passed ? 'Ready' : 'Action Needed'}
                                                         </td>
                                                         <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>{chk.detail}</td>
@@ -2277,7 +2277,7 @@ export default function TriviaPoolDashboard({
                                                     <tr key={cat.category} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                                                         <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{PRETTY[cat.category] || cat.category}</td>
                                                         <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#f2f7ff' }}>{cat.eligibleCount.toLocaleString()}</td>
-                                                        <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, fontWeight: 700, color: cat.status === 'critical' ? '#ef4444' : cat.status === 'warning' ? '#86daff' : '#4ade80' }}>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, fontWeight: 700, color: cat.status === 'critical' ? '#ef4444' : cat.status === 'warning' ? '#86daff' : '#5b9dff' }}>
                                                             {cat.daysUntilExhaustion} Days
                                                         </td>
                                                         <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: cat.shortfall > 0 ? '#fecaca' : '#bdd0e2' }}>
@@ -2417,7 +2417,7 @@ export default function TriviaPoolDashboard({
                                             <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                                 Smarter Horse Realism And 7-Day Conversion Funnel
                                             </span>
-                                            <span style={{ fontSize: 12, fontWeight: 700, color: watchdogData.horseAndFunnel.horseRealism?.status === 'review' ? '#ef4444' : '#4ade80' }}>
+                                            <span style={{ fontSize: 12, fontWeight: 700, color: watchdogData.horseAndFunnel.horseRealism?.status === 'review' ? '#ef4444' : '#5b9dff' }}>
                                                 {watchdogData.horseAndFunnel.horseRealism?.status === 'review'
                                                     ? 'Calibration Review Suggested'
                                                     : watchdogData.horseAndFunnel.horseRealism?.status === 'healthy'
@@ -2440,7 +2440,7 @@ export default function TriviaPoolDashboard({
                                                     ? `${watchdogData.horseAndFunnel.horseRealism.humanWinRateVsHorsesPct}%`
                                                     : 'No Matches'}
                                                 subtitle={`${watchdogData.horseAndFunnel.horseRealism?.humanWinsVsHorse7d || 0} Of ${watchdogData.horseAndFunnel.horseRealism?.humanVsHorseSettled7d || 0} Settled | ${watchdogData.horseAndFunnel.horseRealism?.humanVsHumanSettled7d || 0} Human Vs Human`}
-                                                color={watchdogData.horseAndFunnel.horseRealism?.status === 'review' ? '#ef4444' : '#4ade80'}
+                                                color={watchdogData.horseAndFunnel.horseRealism?.status === 'review' ? '#ef4444' : '#5b9dff'}
                                             />
                                             <Card
                                                 title="7-Day Daily To PvP Funnel"
@@ -2456,7 +2456,7 @@ export default function TriviaPoolDashboard({
                                                     ? `${watchdogData.horseAndFunnel.funnel7d.dailyToNightlyPct}%`
                                                     : '0%'}
                                                 subtitle={`${watchdogData.horseAndFunnel.funnel7d?.dailyToNightlyOverlap || 0} Of ${watchdogData.horseAndFunnel.funnel7d?.dailyHumanPlayers || 0} Daily Humans Entered Nightly (${watchdogData.horseAndFunnel.funnel7d?.nightlyHumanPlayers || 0} Humans | ${watchdogData.horseAndFunnel.funnel7d?.nightlyHorseEntries || 0} Horse Entries)`}
-                                                color="#4ade80"
+                                                color="#5b9dff"
                                             />
                                         </div>
                                     </div>

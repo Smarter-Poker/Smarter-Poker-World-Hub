@@ -35,8 +35,8 @@
   border: 1px solid #78caff; border-radius: 12px; color: #edf6ff; box-shadow: 0 6px 22px #000a;
 }
 .barTop { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.live { display: inline-flex; align-items: center; gap: 6px; color: #8ff0b4; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: #34d27a; }
+.live { display: inline-flex; align-items: center; gap: 6px; color: #5b9dff; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #f4f8ff; }
 .clock { font: 700 22px/1 var(--sd-type, system-ui); font-variant-numeric: tabular-nums; }
 .invested { margin-left: auto; text-align: right; font-size: 13px; color: #b9d3e8; line-height: 1.2; }
 .invested strong { display: block; color: #fff; font-size: 16px; font-variant-numeric: tabular-nums; }

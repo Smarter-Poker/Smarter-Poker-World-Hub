@@ -309,7 +309,7 @@ export function ExpressPreRegisterModal({
             </div>
           ) : reservation && expressToken && !isExpired ? (
             <div className="space-y-4 text-center" data-testid="express-qr-active-hold">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-xs font-extrabold">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#5B9DFF]/15 border border-[#5B9DFF]/50 text-[#5B9DFF] text-xs font-extrabold">
                 <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{tr('express_prereg_hold_active', '30-Minute Cage Fast-Lane Seat Hold Active')}</span>
               </div>
@@ -340,7 +340,7 @@ export function ExpressPreRegisterModal({
                   <span className="block text-[11px] font-bold text-[#9FB3C8]">
                     {tr('express_prereg_amount_due', 'Cage Amount Due')}
                   </span>
-                  <span className="text-lg font-extrabold text-[#10B981] tabular-nums block mt-0.5">
+                  <span className="text-lg font-extrabold text-[#5B9DFF] tabular-nums block mt-0.5">
                     {formatCentsUsd(
                       (Number(reservation.buyin_cents) || 0) + (Number(reservation.fee_cents) || 0)
                     )}
@@ -476,7 +476,7 @@ export function MysteryBountyRevealFeed({
         {topUnrevealed > 0 && (
           <span
             data-testid="mystery-bounty-top-prize-pill"
-            className="px-3 py-1 rounded-full bg-[#040D18] border border-[#10B981]/60 text-xs font-extrabold text-[#10B981]"
+            className="px-3 py-1 rounded-full bg-[#040D18] border border-[#5B9DFF]/60 text-xs font-extrabold text-[#5B9DFF]"
           >
             {`Top Bounty $${topUnrevealed.toLocaleString('en-US')}`}
           </span>
@@ -512,7 +512,7 @@ export function MysteryBountyRevealFeed({
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${
                       rev.is_top_envelope
-                        ? 'bg-[#10B981]/20 border-[#10B981] text-[#10B981]'
+                        ? 'bg-[#5B9DFF]/20 border-[#5B9DFF] text-[#5B9DFF]'
                         : 'bg-[#040D18] border-[#1E3A5F] text-[#BDD0E2]'
                     }`}
                   >
@@ -525,8 +525,8 @@ export function MysteryBountyRevealFeed({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <Trophy className="w-4 h-4 text-[#10B981]" aria-hidden="true" />
-                <span className="text-lg font-extrabold text-[#10B981] tabular-nums">
+                <Trophy className="w-4 h-4 text-[#5B9DFF]" aria-hidden="true" />
+                <span className="text-lg font-extrabold text-[#5B9DFF] tabular-nums">
                   {`$${rev.amount_dollars.toLocaleString('en-US')}`}
                 </span>
               </div>

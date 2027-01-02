@@ -10,8 +10,8 @@ export const HUB_SECTION_PORTALS = {
     training: {
         id: 'hub-training-portal',
         label: 'Training Games, Tools & More',
-        color: '#66ccba',
-        gradient: ['#305e56', '#132421'],
+        color: '#f4f8ff',
+        gradient: ['#727477', '#18212b'],
         imageUrl: '/cards/hub-training-portal.webp?v=4a95a6dd5064',
     },
 };

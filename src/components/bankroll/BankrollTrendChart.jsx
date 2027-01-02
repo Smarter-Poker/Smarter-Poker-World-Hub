@@ -77,7 +77,7 @@ function Heatmap({ model, displayEUR }) {
           const date = month + '-' + String(i + 1).padStart(2, '0');
           const record = model.byDate.get(date);
           const color =
-            record?.cents < 0 ? '208,87,99' : record?.cents > 0 ? '57,166,130' : '103,137,164';
+            record?.cents < 0 ? '208,87,99' : record?.cents > 0 ? '65,154,204' : '103,137,164';
           const caption = record ? money(record.cents, displayEUR, true) : 'No Entries';
           return (
             <button

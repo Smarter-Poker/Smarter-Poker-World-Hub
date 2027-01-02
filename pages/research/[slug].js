@@ -274,9 +274,9 @@ function ResearchReportDetailPage({ report }) {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: '#10b981',
-              background: 'rgba(16, 185, 129, 0.12)',
-              border: '1px solid #10b981',
+              color: '#38bdf8',
+              background: 'rgba(56, 189, 248, 0.12)',
+              border: '1px solid #38bdf8',
               padding: '8px 10px',
               minWidth: 0,
               borderRadius: 'var(--sd-body-radius, 10px)',
@@ -392,7 +392,7 @@ function ResearchReportDetailPage({ report }) {
                   fontWeight: 700,
                   borderRadius: 0,
                   border: '1px solid #38bdf8',
-                  background: chartCopiedKey === 'html' ? '#10b981' : 'rgba(56, 189, 248, 0.14)',
+                  background: chartCopiedKey === 'html' ? '#f4f8ff' : 'rgba(56, 189, 248, 0.14)',
                   color: chartCopiedKey === 'html' ? '#04131d' : '#38bdf8',
                   cursor: 'pointer',
                 }}
@@ -407,9 +407,9 @@ function ResearchReportDetailPage({ report }) {
                   fontSize: 12,
                   fontWeight: 700,
                   borderRadius: 0,
-                  border: '1px solid #10b981',
-                  background: chartCopiedKey === 'md' ? '#10b981' : 'rgba(16, 185, 129, 0.12)',
-                  color: chartCopiedKey === 'md' ? '#04131d' : '#34d399',
+                  border: '1px solid #38bdf8',
+                  background: chartCopiedKey === 'md' ? '#38bdf8' : 'rgba(56, 189, 248, 0.12)',
+                  color: chartCopiedKey === 'md' ? '#04131d' : '#5cc8fb',
                   cursor: 'pointer',
                 }}
               >

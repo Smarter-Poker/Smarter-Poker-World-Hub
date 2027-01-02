@@ -11,7 +11,7 @@ const FT_CONCEPTS = [
     key: 'The shorter stacks\' busts increase everyone\'s equity. Don\'t risk your stack unless the reward justifies the ICM cost.',
     example: 'With 9 players left and a $1M prize pool: busting 9th = $50k, but laddering to 6th = $120k. That $70k difference demands tighter play.',
     numbers: 'Tighten calling ranges 15-25% vs ICM-naive ChipEV. The closer you are to a pay jump, the tighter you should be.' },
-  { title: 'Stack Size Dynamics', icon: '■', color: '#22c55e',
+  { title: 'Stack Size Dynamics', icon: '■', color: '#38bdf8',
     detail: 'Your stack size relative to others determines your strategy. Big stacks bully, medium stacks survive, short stacks shove.',
     key: 'Big stack (>40bb): Apply pressure on everyone, especially medium stacks who can\'t call. You\'re the table captain.',
     example: 'Short stack (10-15bb): Push/fold mode. Look for spots to double up through big stack calls. Target the big blind.',

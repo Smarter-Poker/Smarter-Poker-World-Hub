@@ -1169,7 +1169,7 @@ const PostCard = React.memo(
                       right: 0,
                       width: 12,
                       height: 12,
-                      background: '#31a24c',
+                      background: '#1d9bf0',
                       border: '2px solid white',
                       borderRadius: '50%',
                     }}
@@ -1326,12 +1326,12 @@ const PostCard = React.memo(
                   width: 8,
                   height: 8,
                   borderRadius: '50%',
-                  background: '#22C55E',
-                  boxShadow: '0 0 6px rgba(34, 197, 94, 0.8)',
+                  background: '#38BDF8',
+                  boxShadow: '0 0 6px rgba(56, 189, 248, 0.8)',
                   display: 'inline-block',
                 }}
               />
-              <span style={{ color: '#34D399' }}>
+              <span style={{ color: '#5CC8FB' }}>
                 {clubLiveSummary.tables_running || 0} Table{(clubLiveSummary.tables_running || 0) === 1 ? '' : 's'} Running
               </span>
               <span style={{ color: '#CBD5E1' }}>· {clubLiveSummary.total_seated || 0} Seated</span>
@@ -1663,7 +1663,7 @@ const PostCard = React.memo(
                               width: 100,
                               height: 100,
                               background:
-                                'radial-gradient(circle, rgba(0,255,136,0.2) 0%, rgba(0,0,0,0) 70%)',
+                                'radial-gradient(circle, rgba(116,223,255,0.2) 0%, rgba(0,0,0,0) 70%)',
                               borderRadius: '50%',
                             }}
                           />
@@ -1682,8 +1682,8 @@ const PostCard = React.memo(
                               width: 10,
                               height: 10,
                               borderRadius: '50%',
-                              background: isEnded ? '#65676B' : '#00E676',
-                              boxShadow: isEnded ? 'none' : '0 0 10px #00E676',
+                              background: isEnded ? '#65676B' : '#5CC8FB',
+                              boxShadow: isEnded ? 'none' : '0 0 10px #5CC8FB',
                               animation: isEnded ? 'none' : 'sp-pulse-green 2s infinite',
                             }}
                           />
@@ -1692,7 +1692,7 @@ const PostCard = React.memo(
                               fontSize: 12,
                               fontWeight: 700,
                               letterSpacing: 1,
-                              color: isEnded ? '#B0B3B8' : '#00E676',
+                              color: isEnded ? '#B0B3B8' : '#5CC8FB',
                             }}
                           >
                             {isEnded ? 'SESSION ENDED' : 'AT THE TABLE NOW'}
@@ -1731,7 +1731,7 @@ const PostCard = React.memo(
                                 borderRadius: 20,
                                 fontSize: 14,
                                 fontWeight: 600,
-                                color: post.metadata.current_profit > 0 ? '#00E676' : '#FF5252',
+                                color: post.metadata.current_profit > 0 ? '#5CC8FB' : '#FF5252',
                               }}
                             >
                               <span>
@@ -1758,7 +1758,7 @@ const PostCard = React.memo(
                             "{post.metadata.notes}"
                           </div>
                         )}
-                        <style>{`@keyframes sp-pulse-green { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(0, 230, 118, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 230, 118, 0); } }`}</style>
+                        <style>{`@keyframes sp-pulse-green { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(92, 200, 251, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(92, 200, 251, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(92, 200, 251, 0); } }`}</style>
                       </div>
                     );
                   })()
@@ -7176,7 +7176,7 @@ function SocialMediaPage() {
                   <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 9 }}>CASHES</div>
                 </div>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ color: '#00ff88', fontSize: 18, fontWeight: 700 }}>
+                  <div style={{ color: '#74dfff', fontSize: 18, fontWeight: 700 }}>
                     ${user.hendon.earnings?.toLocaleString() || '-'}
                   </div>
                   <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 9 }}>EARNINGS</div>
@@ -8289,7 +8289,7 @@ function SocialMediaPage() {
                         n.type === 'like'
                           ? '#1877F2'
                           : n.type === 'comment'
-                            ? '#44BD32'
+                            ? '#05ACEF'
                             : n.type === 'live'
                               ? '#FA383E'
                               : n.type === 'friend_request'
@@ -8501,8 +8501,8 @@ function SocialMediaPage() {
                                     borderRadius: 999,
                                     fontSize: 11,
                                     fontWeight: 700,
-                                    color: '#166534',
-                                    background: 'rgba(34, 197, 94, 0.14)',
+                                    color: '#075985',
+                                    background: 'rgba(56, 189, 248, 0.14)',
                                   }}
                                 >
                                   {`✓ ${n.data?.resolution_label || n.metadata?.resolution_label}`}

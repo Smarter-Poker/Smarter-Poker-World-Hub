@@ -19,7 +19,7 @@ const pill = (primary) => ({
     background: primary ? '#145DC2' : '#E4E6EB', color: primary ? 'white' : '#050505',
     fontWeight: 600, fontSize: 14, cursor: 'pointer',
 });
-const TONE = { pending: '#1965CD', success: '#2F855A', muted: '#65676B' };
+const TONE = { pending: '#1965CD', success: '#2C79AB', muted: '#65676B' };
 
 export default function JoinNoticeActions({ notice, playerName, onState, textColor, notificationId, viewerId }) {
     const busyRef = useRef(false);

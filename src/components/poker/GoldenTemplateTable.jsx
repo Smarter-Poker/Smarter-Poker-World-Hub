@@ -573,7 +573,7 @@ export default function GoldenTemplateTable({
                 {[
                     { label: 'Fold', onClick: onFold, bg: '#1e3a5f' },
                     { label: 'Check', onClick: onCheck, bg: '#1e3a5f' },
-                    { label: 'Call', onClick: onCall, bg: '#1e4d2e' },
+                    { label: 'Call', onClick: onCall, bg: '#0b1e3a' },
                     { label: 'Raise', onClick: onRaise, bg: '#4d1e2e' },
                 ].map((btn) => (
                     <motion.button

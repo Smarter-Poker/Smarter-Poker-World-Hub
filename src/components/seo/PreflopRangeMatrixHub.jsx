@@ -43,7 +43,7 @@ function preflopRangeFaqs(posData, stats) {
     },
     {
       question: 'What do the matrix colors indicate?',
-      answer: 'Green represents pure opening hands (100% frequency), teal and blue represent mixed frequency opens, and dark slate cells represent standard folds.',
+      answer: 'The brightest blue represents pure opening hands (100% frequency), the darker blues represent mixed frequency opens, and dark slate cells represent standard folds.',
     },
     {
       question: 'Why do GTO preflop charts employ mixed strategies?',
@@ -165,7 +165,7 @@ export default function PreflopRangeMatrixHub({
           },
           {
             name: 'Read The Strategy Color Coding',
-            text: 'Green indicates pure 100% opening raises, teal and blue denote mixed opening frequencies, and dark cells indicate standard folds.',
+            text: 'The brightest blue indicates pure 100% opening raises, the darker blues denote mixed opening frequencies, and dark cells indicate standard folds.',
           },
           {
             name: 'Execute Mixed Strategies Accurately',

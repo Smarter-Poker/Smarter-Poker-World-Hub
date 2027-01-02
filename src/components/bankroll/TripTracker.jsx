@@ -365,7 +365,7 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
                                 <span style={styles.runningStatLabel}>Net P/L</span>
                                 <span style={{
                                     ...styles.runningStatValue,
-                                    color: (liveTripStats.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
+                                    color: (liveTripStats.totalNet || 0) >= 0 ? '#38bdf8' : '#ef4444',
                                 }}>
                                     {formatCurrency(liveTripStats.totalNet || 0, displayEUR)}
                                 </span>
@@ -419,7 +419,7 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
                                                 {entry.stakes && <span style={styles.entryStakes}>{entry.stakes}</span>}
                                             </div>
                                             <div style={styles.entryRight}>
-                                                <span style={{ ...styles.entryNet, color: net >= 0 ? '#10b981' : '#ef4444' }}>
+                                                <span style={{ ...styles.entryNet, color: net >= 0 ? '#38bdf8' : '#ef4444' }}>
                                                     {formatCurrencyWithSign(net, displayEUR)}
                                                 </span>
                                                 <div style={styles.entryActions}>
@@ -626,7 +626,7 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
                                     <span style={styles.tripCardName}>{trip.name}</span>
                                     <span style={{
                                         ...styles.tripCardPL,
-                                        color: (trip.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
+                                        color: (trip.totalNet || 0) >= 0 ? '#38bdf8' : '#ef4444',
                                     }}>
                                         {formatCurrency(trip.totalNet || 0, displayEUR)}
                                     </span>
@@ -676,15 +676,15 @@ const styles = {
         width: 8,
         height: 8,
         borderRadius: '50%',
-        background: '#10b981',
-        boxShadow: '0 0 8px rgba(16, 185, 129, 0.6)',
+        background: '#38bdf8',
+        boxShadow: '0 0 8px rgba(56, 189, 248, 0.6)',
         animation: 'pulse 2s infinite',
     },
     activeLabel: {
         fontSize: 14,
         fontWeight: 700,
         letterSpacing: 1.5,
-        color: '#10b981',
+        color: '#38bdf8',
         textTransform: 'uppercase',
     },
     activeTripName: {
@@ -852,9 +852,9 @@ const styles = {
         cursor: 'pointer',
     },
     completeBtn: {
-        background: 'rgba(16, 185, 129, 0.15)',
-        color: '#10b981',
-        border: '2px solid rgba(16, 185, 129, 0.3)',
+        background: 'rgba(56, 189, 248, 0.15)',
+        color: '#38bdf8',
+        border: '2px solid rgba(56, 189, 248, 0.3)',
         borderRadius: 8,
         padding: '10px 18px',
         fontSize: 14,
@@ -980,7 +980,7 @@ const styles = {
         color: '#94a3b8',
     },
     confirmYes: {
-        background: '#10b981',
+        background: '#0369a1',
         color: '#fff',
         border: 'none',
         borderRadius: 6,

@@ -230,7 +230,7 @@ export default function FamousHandDetailPage({ hand, peerHands = [] }) {
               <button
                 type="button"
                 onClick={() => handleCopyFactSheet('reddit', redditFactSheet)}
-                style={{ ...styles.crossBtnOutline, cursor: 'pointer', color: '#34d399', borderColor: 'rgba(52, 211, 153, 0.45)' }}
+                style={{ ...styles.crossBtnOutline, cursor: 'pointer', color: '#5cc8fb', borderColor: 'rgba(92, 200, 251, 0.45)' }}
               >
                 {copiedCard === 'reddit' ? 'Copied Reddit Markdown!' : 'Copy Reddit / Forum Markdown'}
               </button>
@@ -388,9 +388,9 @@ const styles = {
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    border: '1px solid #10b981',
-    color: '#10b981',
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
@@ -437,7 +437,7 @@ const styles = {
   metricValueEmerald: {
     fontSize: '16px',
     fontWeight: 800,
-    color: '#10b981',
+    color: '#38bdf8',
   },
   quickCrossLinks: {
     display: 'flex',
@@ -454,7 +454,7 @@ const styles = {
     textDecoration: 'none',
   },
   crossBtnEmerald: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#38bdf8',
     color: '#071321',
     fontWeight: 700,
     fontSize: '13px',
@@ -513,9 +513,9 @@ const styles = {
   },
   verdictTag: {
     display: 'inline-block',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    border: '1px solid #10b981',
-    color: '#10b981',
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11.5px',
     fontWeight: 800,
     padding: '5px 12px',
@@ -555,7 +555,7 @@ const styles = {
   peerVerdict: {
     fontSize: '12px',
     fontWeight: 600,
-    color: '#10b981',
+    color: '#38bdf8',
   },
   faqList: {
     display: 'grid',

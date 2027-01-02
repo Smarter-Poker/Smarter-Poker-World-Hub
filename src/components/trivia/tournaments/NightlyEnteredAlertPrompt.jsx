@@ -105,7 +105,7 @@ export default function NightlyEnteredAlertPrompt({ tournamentId, tournament = n
 
     if (mode === 'done') {
         return (
-            <section className="tt-entered-alert" data-nightly-entered-alert="done" role="status" style={cardStyle('#1f6f4a')}>
+            <section className="tt-entered-alert" data-nightly-entered-alert="done" role="status" style={cardStyle('#246491')}>
                 <p className="trivia-console-copy tc-ink--green" style={{ margin: 0, fontWeight: 700 }}>
                     {`Alerts On. We Will Buzz This Device At ${reminderClock} And When Each Round Opens.`}
                 </p>

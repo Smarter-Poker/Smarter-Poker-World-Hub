@@ -31,7 +31,7 @@ const TOKENS = {
     neonCyan: '#00f5ff',
     neonGold: '#ffd700',
     neonPink: '#ff007f',
-    neonGreen: '#00ff88',
+    neonGreen: '#5b9dff',
     neonRed: '#ff4757',
 
     // Metallic
@@ -522,7 +522,7 @@ function ActionButton({
     const variants = {
         fold: { bg: '#1e3a5f', glow: TOKENS.neonCyan },
         check: { bg: '#1e3a5f', glow: TOKENS.neonCyan },
-        call: { bg: '#1e4d2e', glow: TOKENS.neonGreen },
+        call: { bg: '#0b1e3a', glow: TOKENS.neonGreen },
         raise: { bg: '#4d1e1e', glow: TOKENS.neonRed },
         allin: {
             bg: `linear-gradient(135deg, #4d1e1e 0%, #8b0000 100%)`,

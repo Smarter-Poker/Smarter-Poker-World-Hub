@@ -515,9 +515,9 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: {
     fontSize: 'clamp(25px, 3.5vw, 35px)',
@@ -545,7 +545,7 @@ const styles = {
   crossBtnEmerald: {
     padding: '9px 15px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#04131d',
     fontWeight: 700,
     fontSize: 13,
@@ -578,7 +578,7 @@ const styles = {
   tdTitle: { padding: '11px 12px', fontWeight: 800, color: '#f8fafc' },
   td: { padding: '11px 12px', color: '#cbd5e1', lineHeight: 1.55 },
   tdCyan: { padding: '11px 12px', color: '#38bdf8', fontWeight: 700, minWidth: 180 },
-  tdEmerald: { padding: '11px 12px', color: '#34d399', fontWeight: 700, minWidth: 210 },
+  tdEmerald: { padding: '11px 12px', color: '#5cc8fb', fontWeight: 700, minWidth: 210 },
   studyGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
@@ -594,7 +594,7 @@ const styles = {
   studyLink: { color: '#f8fafc', textDecoration: 'none' },
   studyLinksRow: { display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 12.5, fontWeight: 700 },
   inlineCyan: { color: '#38bdf8', textDecoration: 'none' },
-  inlineEmerald: { color: '#34d399', textDecoration: 'none' },
+  inlineEmerald: { color: '#5cc8fb', textDecoration: 'none' },
 };
 
 // The venueStats prop is the room-count read every component on this page states.

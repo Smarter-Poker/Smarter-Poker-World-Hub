@@ -22,7 +22,7 @@ function PromotionCard({ promo }) {
   const isActive = promo.is_active;
 
   return (
-    <div className={`cmd-panel ${isActive ? 'border-[#10B981]' : ''}`}>
+    <div className={`cmd-panel ${isActive ? 'border-[#38BDF8]' : ''}`}>
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-center gap-2">
           <Trophy className="w-5 h-5 text-[#22D3EE]" />
@@ -35,7 +35,7 @@ function PromotionCard({ promo }) {
         )}
       </div>
 
-      <p className="text-2xl font-bold text-[#10B981] mb-2">
+      <p className="text-2xl font-bold text-[#38BDF8] mb-2">
         ${promo.prize_amount?.toLocaleString() || 0}
       </p>
 

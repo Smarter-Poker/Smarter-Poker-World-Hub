@@ -181,7 +181,7 @@ export default function SavedReceipts({ userId, displayEUR = false }) {
                                 {r.netResult !== null && (
                                     <span style={{
                                         ...styles.metaItem,
-                                        color: r.netResult >= 0 ? '#22c55e' : '#ef4444',
+                                        color: r.netResult >= 0 ? '#38bdf8' : '#ef4444',
                                     }}>
                                         {formatCurrencyWithSign(r.netResult, displayEUR)}
                                     </span>

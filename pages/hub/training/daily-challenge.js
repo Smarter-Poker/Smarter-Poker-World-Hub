@@ -740,9 +740,9 @@ export default function DailyChallengePage() {
                     textAlign: 'center',
                     fontSize: 12,
                     fontWeight: 700,
-                    background: slot.completed ? 'rgba(34, 197, 94, 0.2)' : 'rgba(30, 41, 59, 0.85)',
-                    border: `1px solid ${slot.completed ? 'rgba(34, 197, 94, 0.6)' : (slot.isToday ? 'rgba(56, 189, 248, 0.65)' : 'rgba(148, 163, 184, 0.25)')}`,
-                    color: slot.completed ? '#6ee7b7' : (slot.isToday ? '#38bdf8' : '#94a3b8'),
+                    background: slot.completed ? 'rgba(244, 248, 255, 0.2)' : 'rgba(30, 41, 59, 0.85)',
+                    border: `1px solid ${slot.completed ? 'rgba(244, 248, 255, 0.6)' : (slot.isToday ? 'rgba(56, 189, 248, 0.65)' : 'rgba(148, 163, 184, 0.25)')}`,
+                    color: slot.completed ? '#a5dcfb' : (slot.isToday ? '#38bdf8' : '#94a3b8'),
                   }}
                 >
                   {slot.dayLabel}
@@ -763,11 +763,11 @@ export default function DailyChallengePage() {
               marginBottom: 14,
               borderRadius: 8,
               background: 'rgba(15, 23, 42, 0.84)',
-              border: currentStreak >= 7 ? '1px solid #22C55E' : '1px solid rgba(56, 189, 248, 0.3)',
+              border: currentStreak >= 7 ? '1px solid #F4F8FF' : '1px solid rgba(56, 189, 248, 0.3)',
             }}
           >
             <div data-earned-streak-shield="true" style={{ display: 'grid', gap: 2 }}>
-              <strong style={{ fontSize: 13, color: currentStreak >= 7 ? '#22C55E' : '#38BDF8' }}>
+              <strong style={{ fontSize: 13, color: currentStreak >= 7 ? '#F4F8FF' : '#38BDF8' }}>
                 {currentStreak >= 7 ? 'Earned Streak Shield Active' : 'Earned Streak Shield Locked'}
               </strong>
               <span style={{ fontSize: 12, color: '#94A3B8' }}>

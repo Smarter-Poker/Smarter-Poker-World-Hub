@@ -23,7 +23,7 @@ export default function PotCommittedCalc() {
     if (spr <= 1) { verdict = 'FULLY COMMITTED - Just get it in'; color = '#ef4444'; emoji = '●'; }
     else if (spr <= 2) { verdict = 'POT COMMITTED - Very hard to fold'; color = '#86daff'; emoji = '●'; }
     else if (spr <= 4) { verdict = 'SOMEWHAT COMMITTED - Need decent equity'; color = '#3b82f6'; emoji = '●'; }
-    else { verdict = 'NOT COMMITTED - Can still fold'; color = '#22c55e'; emoji = '●'; }
+    else { verdict = 'NOT COMMITTED - Can still fold'; color = '#38bdf8'; emoji = '●'; }
 
     return { spr: spr.toFixed(2), sprAfterCall: sprAfterCall.toFixed(2), potOdds: breakEvenEq, committed, verdict, color, emoji, remainAfterCall };
   }, [stack, pot, betToCall]);
@@ -66,7 +66,7 @@ export default function PotCommittedCalc() {
           { label: 'Current SPR', val: analysis.spr, color: '#3b82f6' },
           { label: 'SPR After Call', val: analysis.sprAfterCall, color: '#86daff' },
           { label: 'Break-Even Equity', val: `${analysis.potOdds}%`, color: '#86daff' },
-          { label: 'Remaining Stack', val: `${analysis.remainAfterCall} BB`, color: '#22c55e' },
+          { label: 'Remaining Stack', val: `${analysis.remainAfterCall} BB`, color: '#38bdf8' },
         ].map((s, i) => (
           <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{s.label}</div>

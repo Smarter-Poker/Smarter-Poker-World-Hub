@@ -26,7 +26,7 @@ function generateCardSVG({ gameName, level, gtowScore, totalQuestions, correctCo
 
     // Classification bars (#SMARTERDESIGN compliant — no forbidden amber/gold/purple)
     const classKeys = ['best', 'correct', 'inaccuracy', 'wrong', 'blunder'];
-    const classColors = { best: '#22c55e', correct: '#3b82f6', inaccuracy: '#8de6ff', wrong: '#688299', blunder: '#ef4444' };
+    const classColors = { best: '#38bdf8', correct: '#3b82f6', inaccuracy: '#8de6ff', wrong: '#688299', blunder: '#ef4444' };
     const total = classKeys.reduce((sum, k) => sum + (classificationCounts?.[k] || 0), 0) || 1;
 
     const barY = 245;
@@ -99,10 +99,10 @@ function generateCardSVG({ gameName, level, gtowScore, totalQuestions, correctCo
         <text x="320" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="20" font-weight="800" fill="#8de6ff">${bestStreak || 0}</text>
         <text x="320" y="215" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" font-weight="600" fill="#64748b">BEST STREAK</text>
 
-        <text x="440" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="20" font-weight="800" fill="${hasMeasuredEV ? (totalEVLoss > 5 ? '#ef4444' : '#22c55e') : '#64748b'}">${evPerDecision}</text>
+        <text x="440" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="20" font-weight="800" fill="${hasMeasuredEV ? (totalEVLoss > 5 ? '#ef4444' : '#38bdf8') : '#64748b'}">${evPerDecision}</text>
         <text x="440" y="215" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" font-weight="600" fill="#64748b">MEASURED EV/DECISION</text>
 
-        <text x="540" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="20" font-weight="800" fill="${sessionMistakes > 5 ? '#ef4444' : '#22c55e'}">${sessionMistakes || 0}</text>
+        <text x="540" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="20" font-weight="800" fill="${sessionMistakes > 5 ? '#ef4444' : '#38bdf8'}">${sessionMistakes || 0}</text>
         <text x="540" y="215" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" font-weight="600" fill="#64748b">MISTAKES</text>
 
         <!-- Classification bar -->

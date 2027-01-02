@@ -35,13 +35,13 @@ export default function BasicInfoSection({
                                     placeholder="@JohnDoe"
                                     icon="@"
                                     maxLength={30}
-                                    suffix={usernameStatus === 'checking' ? '⟳' : usernameStatus === 'available' ? '✅' : usernameStatus === 'taken' ? '❌' : null}
+                                    suffix={usernameStatus === 'checking' ? '⟳' : usernameStatus === 'available' ? '✓' : usernameStatus === 'taken' ? '❌' : null}
                                 />
                                 {/* Username validation label */}
                                 {usernameStatus !== 'idle' && (
                                     <div style={{
                                         fontSize: 11, fontWeight: 600, marginTop: -12, marginBottom: 8, paddingLeft: 2,
-                                        color: usernameStatus === 'available' ? '#42B72A'
+                                        color: usernameStatus === 'available' ? '#1D9BF0'
                                             : usernameStatus === 'taken' ? '#FA383E'
                                             : '#888'
                                     }}>

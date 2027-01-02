@@ -3,7 +3,7 @@ import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 export function getArenaUtilityButtonStyle(active = false, tone = 'cyan') {
     const palette = tone === 'green'
-        ? { border: '#22C55E', bg: 'rgba(34, 197, 94, 0.2)', color: '#22C55E' }
+        ? { border: '#F4F8FF', bg: 'rgba(244, 248, 255, 0.2)', color: '#F4F8FF' }
         : tone === 'red'
             ? { border: '#EF4444', bg: 'rgba(239, 68, 68, 0.16)', color: '#EF4444' }
             : tone === 'sky'

@@ -18,7 +18,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { normalizePlayerInviteCode, playerInviteUrl, playerInviteSignupHref } from '../src/lib/growth/playerInviteLink.mjs';
-import { attributionRowFromMetadata } from '../src/lib/growth/signupAttribution.mjs';
+import { attributionRowFromMetadata, recentAccount } from '../src/lib/growth/signupAttribution.mjs';
 import { attributionSavedKey, persistSignupAttribution } from '../src/lib/growth/persistSignupAttribution.mjs';
 import { CITY_WELCOME_SINCE, cityWelcomeAccount, cityWelcomeDue, cleanCityName, cleanRegion } from '../src/lib/growth/cityWelcome.mjs';
 import { firstTouchMetadata, recordFirstTouch } from '../src/lib/acquisition/firstTouch.mjs';
@@ -127,6 +127,19 @@ test('where a signup came from is saved once, and nobody else costs a request', 
     const row = attributionRowFromMetadata({ acquisition_landing_path: '/join', acquisition_utm_source: 'Member_Share', acquisition_referrer: 'https://www.facebook.com/story', acquisition_ref_code: '42' });
     assert.deepEqual([row.landing_path, row.utm_source, row.referrer_host, row.ref_code], ['/join', 'member_share', 'facebook.com', '42']);
     assert.match(read('pages/api/admin/signup-attribution.js'), /withAdminSecondFactor\(handler\)/);
+});
+
+test('a new account is known by the stored account, never by a session that has no creation date', async () => {
+    const now = Date.parse('2027-01-01T18:00:00Z');
+    const db = (user, error = null) => ({ auth: { admin: { getUserById: async () => ({ data: { user }, error }) } } });
+    const fresh = { id: ID, created_at: '2026-12-31T00:00:00Z', user_metadata: { acquisition_landing_path: '/join' } };
+    assert.equal(await recentAccount(db(fresh), ID, now), fresh);
+    assert.equal(await recentAccount(db({ ...fresh, created_at: '2026-01-01T00:00:00Z' }), ID, now), null);
+    await assert.rejects(recentAccount(db({ id: ID }), ID, now));
+    await assert.rejects(recentAccount(db(null, { message: 'down' }), ID, now));
+    const route = read('pages/api/growth/attribution.js');
+    assert.doesNotMatch(route, /user\.created_at/);
+    assert.match(route, /await recentAccount\(supabase, user\.id\)/);
 });
 
 test('the city reminder is asked of new accounts only, and only a real answer makes it due', () => {

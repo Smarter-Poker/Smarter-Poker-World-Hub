@@ -1594,7 +1594,7 @@ export default function TableScanCheckInPage({
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top center, rgba(16, 185, 129, 0.16), transparent 48%), #070b14',
+            'radial-gradient(circle at top center, rgba(56, 189, 248, 0.16), transparent 48%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '16px 14px 56px',
@@ -1632,7 +1632,7 @@ export default function TableScanCheckInPage({
                   width: '32px',
                   height: '32px',
                   borderRadius: '9px',
-                  background: 'linear-gradient(135deg, #10b981, #00d4ff)',
+                  background: 'linear-gradient(135deg, #38bdf8, #00d4ff)',
                   color: '#070b14',
                   fontWeight: 900,
                   fontSize: '14px',
@@ -1708,13 +1708,13 @@ export default function TableScanCheckInPage({
               data-testid="rainout-rescue-player-banner"
               style={{
                 background: '#0c192e',
-                border: '2px solid #10b981',
+                border: '2px solid #38bdf8',
                 borderRadius: '16px',
                 padding: '16px',
                 marginBottom: '14px',
               }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
                 LIVE HOST RAINOUT RESCUE BROADCAST
               </div>
               <div style={{ fontSize: '16px', fontWeight: 900, color: '#f8fafc', marginTop: '4px', marginBottom: '10px' }}>
@@ -1729,7 +1729,7 @@ export default function TableScanCheckInPage({
                   justifyContent: 'center',
                   minHeight: '46px',
                   borderRadius: '12px',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   textDecoration: 'none',
                   fontWeight: 900,
@@ -1745,15 +1745,15 @@ export default function TableScanCheckInPage({
           {podiumWinners.length > 0 && (
             <section
               style={{
-                background: 'rgba(16, 185, 129, 0.14)',
-                border: '2px solid #10b981',
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '2px solid #38bdf8',
                 borderRadius: '16px',
                 padding: '16px',
                 marginBottom: '14px',
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 OFFICIAL TOURNAMENT PODIUM RESULTS
               </div>
               <div style={{ display: 'grid', gap: '6px', marginTop: '8px' }}>
@@ -1773,7 +1773,7 @@ export default function TableScanCheckInPage({
                     minHeight: '40px',
                     padding: '0 14px',
                     borderRadius: '10px',
-                    background: '#10b981',
+                    background: '#38bdf8',
                     color: '#060d1a',
                     textDecoration: 'none',
                     fontWeight: 900,
@@ -1821,9 +1821,9 @@ export default function TableScanCheckInPage({
                     minHeight: '40px',
                     padding: '0 14px',
                     borderRadius: '10px',
-                    border: '1px solid rgba(16, 185, 129, 0.5)',
+                    border: '1px solid rgba(56, 189, 248, 0.5)',
                     background: '#081121',
-                    color: '#10b981',
+                    color: '#38bdf8',
                     textDecoration: 'none',
                     fontWeight: 900,
                     fontSize: '13px',
@@ -1859,7 +1859,7 @@ export default function TableScanCheckInPage({
           <section
             style={{
               background: '#111827',
-              border: '1px solid rgba(16, 185, 129, 0.35)',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
               borderRadius: '18px',
               padding: '18px',
               marginBottom: '14px',
@@ -1879,8 +1879,8 @@ export default function TableScanCheckInPage({
                 style={{
                   padding: '4px 10px',
                   borderRadius: '8px',
-                  background: 'rgba(16, 185, 129, 0.18)',
-                  color: '#34d399',
+                  background: 'rgba(56, 189, 248, 0.18)',
+                  color: '#5cc8fb',
                   fontSize: '12px',
                   fontWeight: 800,
                 }}
@@ -1892,8 +1892,8 @@ export default function TableScanCheckInPage({
                 style={{
                   padding: '4px 10px',
                   borderRadius: '999px',
-                  background: isWaitlistActive ? 'rgba(0, 212, 255, 0.16)' : 'rgba(16, 185, 129, 0.16)',
-                  color: isWaitlistActive ? '#38bdf8' : '#34d399',
+                  background: isWaitlistActive ? 'rgba(0, 212, 255, 0.16)' : 'rgba(244, 248, 255, 0.16)',
+                  color: isWaitlistActive ? '#38bdf8' : '#f4f8ff',
                   fontSize: '12px',
                   fontWeight: 800,
                 }}
@@ -1961,7 +1961,7 @@ export default function TableScanCheckInPage({
                   ? `Cash Game & ${bombPotIntervalMinutes}m Bomb-Pot Clock`
                   : 'Synchronized Pocket Blind Clock'}
               </span>
-              <span style={{ color: clockPaused ? '#94a3b8' : '#34d399' }}>
+              <span style={{ color: clockPaused ? '#94a3b8' : '#5cc8fb' }}>
                 {clockPaused ? 'Clock Paused / Ready' : 'Live Sync Running'}
               </span>
             </div>
@@ -1971,7 +1971,7 @@ export default function TableScanCheckInPage({
                 fontSize: '52px',
                 fontWeight: 900,
                 fontVariantNumeric: 'tabular-nums',
-                color: clockPaused ? '#ffffff' : '#34d399',
+                color: clockPaused ? '#ffffff' : '#5cc8fb',
                 margin: '6px 0 2px',
               }}
             >
@@ -2020,10 +2020,10 @@ export default function TableScanCheckInPage({
                     padding: '0 10px',
                     borderRadius: '8px',
                     border: wakeLockActive
-                      ? '1px solid #10b981'
+                      ? '1px solid #f4f8ff'
                       : '1px solid rgba(56, 189, 248, 0.35)',
-                    background: wakeLockActive ? 'rgba(16, 185, 129, 0.18)' : '#060d1a',
-                    color: wakeLockActive ? '#10b981' : '#38bdf8',
+                    background: wakeLockActive ? 'rgba(56, 189, 248, 0.18)' : '#060d1a',
+                    color: wakeLockActive ? '#f4f8ff' : '#38bdf8',
                     fontSize: '11.5px',
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -2045,7 +2045,7 @@ export default function TableScanCheckInPage({
                 border:
                   rollCallTarget === 'OUT'
                     ? '2px solid #38bdf8'
-                    : '2px solid #10b981',
+                    : '2px solid #f4f8ff',
                 borderRadius: '18px',
                 padding: '18px',
                 marginBottom: '16px',
@@ -2058,7 +2058,7 @@ export default function TableScanCheckInPage({
                   style={{
                     fontSize: '11.5px',
                     fontWeight: 900,
-                    color: rollCallTarget === 'OUT' ? '#38bdf8' : '#10b981',
+                    color: rollCallTarget === 'OUT' ? '#38bdf8' : '#f4f8ff',
                     textTransform: 'uppercase',
                   }}
                 >
@@ -2083,9 +2083,9 @@ export default function TableScanCheckInPage({
                   style={{
                     padding: '10px 12px',
                     borderRadius: '10px',
-                    background: 'rgba(16, 185, 129, 0.18)',
-                    border: '1px solid #10b981',
-                    color: '#10b981',
+                    background: 'rgba(56, 189, 248, 0.18)',
+                    border: '1px solid #38bdf8',
+                    color: '#38bdf8',
                     fontSize: '13.5px',
                     fontWeight: 900,
                     textAlign: 'center',
@@ -2156,7 +2156,7 @@ export default function TableScanCheckInPage({
                     minHeight: '46px',
                     borderRadius: '12px',
                     border: 'none',
-                    background: '#10b981',
+                    background: '#38bdf8',
                     color: '#060d1a',
                     fontWeight: 900,
                     fontSize: '14px',
@@ -2193,7 +2193,7 @@ export default function TableScanCheckInPage({
           <section
             style={{
               background: '#111827',
-              border: '2px solid rgba(16, 185, 129, 0.5)',
+              border: '2px solid rgba(56, 189, 248, 0.5)',
               borderRadius: '20px',
               padding: '20px 18px',
               marginBottom: '18px',
@@ -2225,8 +2225,8 @@ export default function TableScanCheckInPage({
                     display: 'inline-block',
                     padding: '4px 10px',
                     borderRadius: '8px',
-                    background: 'rgba(16, 185, 129, 0.2)',
-                    color: '#34d399',
+                    background: 'rgba(56, 189, 248, 0.2)',
+                    color: '#5cc8fb',
                     fontSize: '12px',
                     fontWeight: 800,
                     marginBottom: '8px',
@@ -2239,15 +2239,15 @@ export default function TableScanCheckInPage({
                 {myAssignedSeat && rsvpState === 'IN' && (
                   <div
                     style={{
-                      background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(56, 189, 248, 0.16))',
-                      border: '2px solid #34d399',
+                      background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(56, 189, 248, 0.16))',
+                      border: '2px solid #5cc8fb',
                       borderRadius: '16px',
                       padding: '14px 16px',
                       marginBottom: '14px',
                       textAlign: 'center',
                     }}
                   >
-                    <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                       Official Balanced Floor Assignment
                     </div>
                     <div style={{ fontSize: '28px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
@@ -2274,9 +2274,9 @@ export default function TableScanCheckInPage({
                     style={{
                       minHeight: '46px',
                       borderRadius: '12px',
-                      border: rsvpState === 'IN' ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
-                      background: rsvpState === 'IN' ? 'rgba(16, 185, 129, 0.2)' : '#070b14',
-                      color: rsvpState === 'IN' ? '#34d399' : '#cbd5e1',
+                      border: rsvpState === 'IN' ? '2px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.16)',
+                      background: rsvpState === 'IN' ? 'rgba(56, 189, 248, 0.2)' : '#070b14',
+                      color: rsvpState === 'IN' ? '#5cc8fb' : '#cbd5e1',
                       fontWeight: 900,
                       fontSize: '14.5px',
                       cursor: 'pointer',
@@ -2339,9 +2339,9 @@ export default function TableScanCheckInPage({
                       marginBottom: '12px',
                       padding: '10px 12px',
                       borderRadius: '10px',
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
-                      color: '#10b981',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      color: '#38bdf8',
                       fontSize: '12.5px',
                       fontWeight: 800,
                       textAlign: 'center',
@@ -2387,9 +2387,9 @@ export default function TableScanCheckInPage({
                       justifyContent: 'center',
                       minHeight: '46px',
                       borderRadius: '12px',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       background: '#081121',
-                      color: '#10b981',
+                      color: '#38bdf8',
                       textDecoration: 'none',
                       fontWeight: 900,
                       fontSize: '13.5px',
@@ -2437,7 +2437,7 @@ export default function TableScanCheckInPage({
                       : 'Enable 1-Tap Web Push Blind & Seat Alerts'}
                   </button>
                   {pushStatusMsg && (
-                    <div style={{ fontSize: '12.5px', color: '#34d399', fontWeight: 700, marginTop: '6px', textAlign: 'center' }}>
+                    <div style={{ fontSize: '12.5px', color: '#5cc8fb', fontWeight: 700, marginTop: '6px', textAlign: 'center' }}>
                       {pushStatusMsg}
                     </div>
                   )}
@@ -2456,7 +2456,7 @@ export default function TableScanCheckInPage({
                           justifyContent: 'center',
                           minHeight: '46px',
                           borderRadius: '12px',
-                          background: 'linear-gradient(135deg, #10b981, #34d399)',
+                          background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                           color: '#070b14',
                           textDecoration: 'none',
                           fontWeight: 900,
@@ -2474,7 +2474,7 @@ export default function TableScanCheckInPage({
                           justifyContent: 'center',
                           minHeight: '46px',
                           borderRadius: '12px',
-                          background: 'linear-gradient(135deg, #10b981, #34d399)',
+                          background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                           color: '#070b14',
                           textDecoration: 'none',
                           fontWeight: 900,
@@ -2497,9 +2497,9 @@ export default function TableScanCheckInPage({
                       justifyContent: 'center',
                       minHeight: '46px',
                       borderRadius: '12px',
-                      border: '1px solid rgba(16, 185, 129, 0.48)',
+                      border: '1px solid rgba(56, 189, 248, 0.48)',
                       background: '#081121',
-                      color: '#10b981',
+                      color: '#38bdf8',
                       textDecoration: 'none',
                       fontWeight: 900,
                       fontSize: '14px',
@@ -2645,9 +2645,9 @@ export default function TableScanCheckInPage({
                       justifyContent: 'center',
                       minHeight: '44px',
                       borderRadius: '12px',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       background: '#081121',
-                      color: '#10b981',
+                      color: '#38bdf8',
                       textDecoration: 'none',
                       fontWeight: 800,
                       fontSize: '13px',
@@ -2724,9 +2724,9 @@ export default function TableScanCheckInPage({
                           minHeight: '44px',
                           padding: '0 14px',
                           borderRadius: '10px',
-                          border: '1px solid #34d399',
-                          background: 'rgba(16, 185, 129, 0.2)',
-                          color: '#34d399',
+                          border: '1px solid #5cc8fb',
+                          background: 'rgba(56, 189, 248, 0.2)',
+                          color: '#5cc8fb',
                           fontWeight: 800,
                           cursor: 'pointer',
                         }}
@@ -2812,7 +2812,7 @@ export default function TableScanCheckInPage({
                       type="checkbox"
                       checked={smsOptIn}
                       onChange={(e) => setSmsOptIn(e.target.checked)}
-                      style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                      style={{ width: '18px', height: '18px', accentColor: '#38bdf8', flexShrink: 0 }}
                     />
                     <span>Send Me SMS Blind Level And Waitlist Alerts (Reply STOP To Opt Out)</span>
                   </label>
@@ -2849,7 +2849,7 @@ export default function TableScanCheckInPage({
                       minHeight: '52px',
                       borderRadius: '14px',
                       border: 'none',
-                      background: 'linear-gradient(135deg, #10b981, #34d399)',
+                      background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                       color: '#070b14',
                       fontWeight: 900,
                       fontSize: '16px',
@@ -2884,7 +2884,7 @@ export default function TableScanCheckInPage({
                       : 'Or Subscribe To Zero-Cost Browser Push Alerts'}
                   </button>
                   {pushStatusMsg && (
-                    <div style={{ fontSize: '12.5px', color: '#34d399', fontWeight: 700, textAlign: 'center' }}>
+                    <div style={{ fontSize: '12.5px', color: '#5cc8fb', fontWeight: 700, textAlign: 'center' }}>
                       {pushStatusMsg}
                     </div>
                   )}
@@ -2909,7 +2909,7 @@ export default function TableScanCheckInPage({
                 data-testid="waitlist-warmup-bridge-card"
                 style={{
                   background: '#081526',
-                  border: '1.5px solid rgba(16, 185, 129, 0.48)',
+                  border: '1.5px solid rgba(56, 189, 248, 0.48)',
                   borderRadius: '16px',
                   padding: '16px',
                   display: 'flex',
@@ -2919,7 +2919,7 @@ export default function TableScanCheckInPage({
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                     Live Queue Warmup Bridge
                   </div>
                   <h3 style={{ margin: '4px 0 6px', fontSize: '17px', fontWeight: 900, color: '#f8fafc' }}>
@@ -2940,7 +2940,7 @@ export default function TableScanCheckInPage({
                     minHeight: '46px',
                     padding: '0 16px',
                     borderRadius: '11px',
-                    background: '#10b981',
+                    background: '#38bdf8',
                     color: '#060d1a',
                     fontWeight: 900,
                     fontSize: '13.5px',
@@ -3004,7 +3004,7 @@ export default function TableScanCheckInPage({
                       padding: '0 14px',
                       borderRadius: '11px',
                       border: '1px solid #38bdf8',
-                      background: copiedHostBounty ? '#10b981' : '#1d4ed8',
+                      background: copiedHostBounty ? '#38bdf8' : '#1d4ed8',
                       color: copiedHostBounty ? '#060d1a' : '#f8fafc',
                       fontWeight: 900,
                       fontSize: '13px',
@@ -3084,9 +3084,9 @@ export default function TableScanCheckInPage({
                     style={{
                       padding: '4px 10px',
                       borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      border: '1px solid rgba(16, 185, 129, 0.4)',
-                      color: '#10b981',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      color: '#38bdf8',
                       fontSize: '12px',
                       fontWeight: 800,
                     }}
@@ -3223,7 +3223,7 @@ export default function TableScanCheckInPage({
                   minHeight: '46px',
                   borderRadius: '10px',
                   border: 'none',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '13.5px',
@@ -3325,13 +3325,13 @@ export default function TableScanCheckInPage({
                           fontWeight: 800,
                           background:
                             rawStatus === 'approved'
-                              ? 'rgba(16, 185, 129, 0.18)'
+                              ? 'rgba(244, 248, 255, 0.18)'
                               : rawStatus === 'dismissed'
                                 ? 'rgba(148, 184, 224, 0.14)'
                                 : 'rgba(56, 189, 248, 0.16)',
                           color:
                             rawStatus === 'approved'
-                              ? '#10b981'
+                              ? '#f4f8ff'
                               : rawStatus === 'dismissed'
                                 ? '#cbd5e1'
                                 : '#38bdf8',
@@ -3540,9 +3540,9 @@ export default function TableScanCheckInPage({
                     style={{
                       padding: '8px 12px',
                       borderRadius: '10px',
-                      background: 'rgba(16, 185, 129, 0.14)',
-                      border: '1px solid rgba(16, 185, 129, 0.35)',
-                      color: '#34d399',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      color: '#5cc8fb',
                       fontSize: '12.5px',
                       fontWeight: 800,
                     }}
@@ -3564,7 +3564,7 @@ export default function TableScanCheckInPage({
                       minHeight: '46px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: clockPaused ? '#10b981' : '#00d4ff',
+                      background: clockPaused ? '#f4f8ff' : '#00d4ff',
                       color: '#070b14',
                       fontWeight: 900,
                       fontSize: '13.5px',
@@ -3664,9 +3664,9 @@ export default function TableScanCheckInPage({
                     style={{
                       minHeight: '44px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(16, 185, 129, 0.4)',
-                      background: 'rgba(16, 185, 129, 0.14)',
-                      color: '#34d399',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      color: '#5cc8fb',
                       fontWeight: 800,
                       fontSize: '13px',
                       cursor: 'pointer',
@@ -3809,14 +3809,14 @@ export default function TableScanCheckInPage({
                   onSubmit={handleHostSavePodium}
                   style={{
                     background: '#070b14',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
                     borderRadius: '12px',
                     padding: '12px',
                     display: 'grid',
                     gap: '8px',
                   }}
                 >
-                  <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#34d399' }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#5cc8fb' }}>
                     Save Podium & Record Season League Points
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
@@ -3830,7 +3830,7 @@ export default function TableScanCheckInPage({
                       style={{
                         minHeight: '42px',
                         borderRadius: '8px',
-                        border: '1px solid rgba(16, 185, 129, 0.45)',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
                         background: '#111827',
                         color: '#ffffff',
                         padding: '0 8px',
@@ -3876,7 +3876,7 @@ export default function TableScanCheckInPage({
                       minHeight: '44px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: 'linear-gradient(135deg, #10b981, #34d399)',
+                      background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                       color: '#070b14',
                       fontWeight: 900,
                       fontSize: '13.5px',
@@ -3945,9 +3945,9 @@ export default function TableScanCheckInPage({
                           minHeight: '36px',
                           padding: '0 11px',
                           borderRadius: '8px',
-                          border: chopPlayerCount === cnt ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
-                          background: chopPlayerCount === cnt ? 'rgba(16, 185, 129, 0.2)' : '#070b14',
-                          color: chopPlayerCount === cnt ? '#34d399' : '#cbd5e1',
+                          border: chopPlayerCount === cnt ? '2px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.16)',
+                          background: chopPlayerCount === cnt ? 'rgba(56, 189, 248, 0.2)' : '#070b14',
+                          color: chopPlayerCount === cnt ? '#5cc8fb' : '#cbd5e1',
                           fontWeight: 900,
                           fontSize: '13px',
                           cursor: 'pointer',
@@ -4006,7 +4006,7 @@ export default function TableScanCheckInPage({
                         style={{
                           minHeight: '42px',
                           borderRadius: '8px',
-                          border: '1px solid rgba(16, 185, 129, 0.35)',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
                           background: '#070b14',
                           color: '#ffffff',
                           padding: '0 10px',
@@ -4045,7 +4045,7 @@ export default function TableScanCheckInPage({
                   <div
                     style={{
                       background: '#070b14',
-                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
                       borderRadius: '12px',
                       overflow: 'hidden',
                     }}
@@ -4055,7 +4055,7 @@ export default function TableScanCheckInPage({
                         <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
                           <th style={{ padding: '8px 10px' }}>Seat</th>
                           <th style={{ padding: '8px 10px' }}>Chips %</th>
-                          <th style={{ padding: '8px 10px', color: '#34d399' }}>Exact ICM</th>
+                          <th style={{ padding: '8px 10px', color: '#5cc8fb' }}>Exact ICM</th>
                           <th style={{ padding: '8px 10px', color: '#38bdf8' }}>Chip Chop</th>
                         </tr>
                       </thead>
@@ -4066,7 +4066,7 @@ export default function TableScanCheckInPage({
                             <td style={{ padding: '8px 10px', color: '#cbd5e1' }}>
                               {`${p.chipSharePct.toFixed(1)}%`}
                             </td>
-                            <td style={{ padding: '8px 10px', fontWeight: 900, color: '#34d399' }}>
+                            <td style={{ padding: '8px 10px', fontWeight: 900, color: '#5cc8fb' }}>
                               {`$${Math.round(chopSolution.saveAmount > 0 ? p.saveChop : p.icmChop).toLocaleString()}`}
                             </td>
                             <td style={{ padding: '8px 10px', fontWeight: 800, color: '#38bdf8' }}>
@@ -4086,14 +4086,14 @@ export default function TableScanCheckInPage({
           <section
             style={{
               background: '#111827',
-              border: '1px solid rgba(16, 185, 129, 0.38)',
+              border: '1px solid rgba(56, 189, 248, 0.38)',
               borderRadius: '18px',
               padding: '18px',
               marginBottom: '16px',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 {`2-Invite Table Bonus (${Math.min(2, inviteCount)}/2 Shared)`}
               </span>
               <button
@@ -4128,7 +4128,7 @@ export default function TableScanCheckInPage({
                   minHeight: '46px',
                   borderRadius: '12px',
                   border: 'none',
-                  background: 'linear-gradient(135deg, #10b981, #34d399)',
+                  background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                   color: '#070b14',
                   fontWeight: 900,
                   fontSize: '14px',
@@ -4167,7 +4167,7 @@ export default function TableScanCheckInPage({
             </div>
 
             {shareFeedback && (
-              <div style={{ marginTop: '8px', fontSize: '12.5px', color: '#34d399', fontWeight: 700 }}>
+              <div style={{ marginTop: '8px', fontSize: '12.5px', color: '#5cc8fb', fontWeight: 700 }}>
                 {shareFeedback}
               </div>
             )}
@@ -4177,7 +4177,7 @@ export default function TableScanCheckInPage({
                 style={{
                   marginTop: '14px',
                   background: '#070b14',
-                  border: '1px solid rgba(16, 185, 129, 0.4)',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
                   borderRadius: '14px',
                   padding: '14px',
                   display: 'grid',
@@ -4185,7 +4185,7 @@ export default function TableScanCheckInPage({
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase', marginBottom: '6px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase', marginBottom: '6px' }}>
                     {rewardPack.headline} - Official TDA House Rules
                   </div>
                   <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', color: '#e2e8f0', lineHeight: 1.5, display: 'grid', gap: '4px' }}>
@@ -4213,7 +4213,7 @@ export default function TableScanCheckInPage({
                       <span>{rewardPack.preflopQuickRanges.button6Max}</span>
                     </div>
                     <div>
-                      <strong style={{ color: '#34d399' }}>15BB Short-Stack Push: </strong>
+                      <strong style={{ color: '#5cc8fb' }}>15BB Short-Stack Push: </strong>
                       <span>{rewardPack.preflopQuickRanges.shortStack15BbPushHint}</span>
                     </div>
                   </div>
@@ -4254,7 +4254,7 @@ export default function TableScanCheckInPage({
                       borderRadius: '10px',
                       border: '1px solid rgba(255, 255, 255, 0.14)',
                       background: '#070b14',
-                      color: '#34d399',
+                      color: '#5cc8fb',
                       fontSize: '12.5px',
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -4293,7 +4293,7 @@ export default function TableScanCheckInPage({
                             background: isCurrent ? 'rgba(0, 212, 255, 0.1)' : 'transparent',
                           }}
                         >
-                          <td style={{ padding: '8px 12px', fontWeight: 800, color: isCurrent ? '#38bdf8' : '#34d399' }}>
+                          <td style={{ padding: '8px 12px', fontWeight: 800, color: isCurrent ? '#38bdf8' : '#f4f8ff' }}>
                             {lvl.level}
                           </td>
                           <td style={{ padding: '8px 12px', fontWeight: 700 }}>
@@ -4325,7 +4325,7 @@ export default function TableScanCheckInPage({
             <div
               style={{
                 background: '#111827',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
                 borderRadius: '18px',
                 padding: '18px',
                 display: 'grid',
@@ -4334,7 +4334,7 @@ export default function TableScanCheckInPage({
             >
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
                 <div>
-                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                     Featured Floor &amp; TV Ticker Placement
                   </div>
                   <h3 style={{ margin: '2px 0 0', fontSize: '16.5px', fontWeight: 900, color: '#f8fafc' }}>
@@ -4348,9 +4348,9 @@ export default function TableScanCheckInPage({
                     minHeight: '44px',
                     padding: '0 14px',
                     borderRadius: '10px',
-                    border: '1px solid rgba(16, 185, 129, 0.45)',
-                    background: guestSponsorOpen ? '#10b981' : '#081121',
-                    color: guestSponsorOpen ? '#060d1a' : '#34d399',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: guestSponsorOpen ? '#38bdf8' : '#081121',
+                    color: guestSponsorOpen ? '#060d1a' : '#5cc8fb',
                     fontWeight: 900,
                     fontSize: '12.5px',
                     cursor: 'pointer',
@@ -4361,7 +4361,7 @@ export default function TableScanCheckInPage({
               </div>
 
               {guestSponsorDone ? (
-                <div role="status" style={{ fontSize: '13px', fontWeight: 800, color: '#34d399' }}>
+                <div role="status" style={{ fontSize: '13px', fontWeight: 800, color: '#5cc8fb' }}>
                   Sponsor Pledge Sent To Host Director Queue For 1-Tap TV Ticker Approval!
                 </div>
               ) : guestSponsorOpen ? (
@@ -4494,7 +4494,7 @@ export default function TableScanCheckInPage({
                 href={`/start/home-game?ref=${encodeURIComponent(activeCode)}&title=My%20Home%20Game`}
                 style={{
                   background: '#081121',
-                  border: '1px solid rgba(16, 185, 129, 0.45)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
                   borderRadius: '14px',
                   padding: '14px',
                   textDecoration: 'none',
@@ -4503,7 +4503,7 @@ export default function TableScanCheckInPage({
                   gap: '6px',
                 }}
               >
-                <span style={{ fontSize: '11px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                <span style={{ fontSize: '11px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                   Zero-Cost Host Cloning
                 </span>
                 <strong style={{ fontSize: '14.5px', fontWeight: 900 }}>
@@ -4531,7 +4531,7 @@ export default function TableScanCheckInPage({
             }}
           >
             <div>
-              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
                 Rail Recovery &amp; Spot Review
               </div>
               <h3 style={{ margin: '4px 0 4px', fontSize: '17px', fontWeight: 900, color: '#f8fafc' }}>
@@ -4573,7 +4573,7 @@ export default function TableScanCheckInPage({
                   minHeight: '46px',
                   padding: '0 14px',
                   borderRadius: '12px',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   textDecoration: 'none',
                   fontWeight: 900,
@@ -4634,9 +4634,9 @@ export default function TableScanCheckInPage({
                   minHeight: '44px',
                   padding: '0 10px',
                   borderRadius: '10px',
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  border: '1px solid rgba(16, 185, 129, 0.45)',
-                  color: '#34d399',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#5cc8fb',
                   textDecoration: 'none',
                   fontWeight: 800,
                   fontSize: '12.5px',

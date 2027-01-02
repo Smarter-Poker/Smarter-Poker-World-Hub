@@ -257,7 +257,7 @@ export default function PokerMatchupDetailPage({ matchup, peerMatchups = [] }) {
                     padding: '6px 12px',
                     fontSize: '12px',
                     fontWeight: 700,
-                    background: copiedCardType === 'discord' ? '#10b981' : '#38bdf8',
+                    background: copiedCardType === 'discord' ? '#f4f8ff' : '#38bdf8',
                     color: '#071321',
                     border: 'none',
                     borderRadius: 0,
@@ -275,7 +275,7 @@ export default function PokerMatchupDetailPage({ matchup, peerMatchups = [] }) {
                     padding: '6px 12px',
                     fontSize: '12px',
                     fontWeight: 700,
-                    background: copiedCardType === 'reddit' ? '#10b981' : '#0a1a2b',
+                    background: copiedCardType === 'reddit' ? '#38bdf8' : '#0a1a2b',
                     color: copiedCardType === 'reddit' ? '#071321' : '#38bdf8',
                     border: '1px solid #38bdf8',
                     borderRadius: 0,
@@ -555,9 +555,9 @@ const styles = {
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    border: '1px solid #10b981',
-    color: '#10b981',
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
@@ -605,7 +605,7 @@ const styles = {
   handCodeEmerald: {
     fontSize: '26px',
     fontWeight: 800,
-    color: '#10b981',
+    color: '#38bdf8',
   },
   equityNumberEmerald: {
     fontSize: '18px',
@@ -639,7 +639,7 @@ const styles = {
     height: '100%',
   },
   equityBarFillB: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#38bdf8',
     height: '100%',
   },
   quickCrossLinks: {
@@ -657,7 +657,7 @@ const styles = {
     textDecoration: 'none',
   },
   crossBtnEmerald: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#38bdf8',
     color: '#071321',
     fontWeight: 700,
     fontSize: '13px',
@@ -720,7 +720,7 @@ const styles = {
   },
   tdHandB: {
     padding: '12px',
-    color: '#10b981',
+    color: '#38bdf8',
     fontWeight: 700,
   },
   tdTexture: {
@@ -731,7 +731,7 @@ const styles = {
   },
   tdShift: {
     padding: '12px',
-    color: '#10b981',
+    color: '#38bdf8',
     fontWeight: 600,
     lineHeight: 1.5,
   },
@@ -764,7 +764,7 @@ const styles = {
     display: 'inline-block',
     fontSize: '11px',
     fontWeight: 700,
-    color: '#10b981',
+    color: '#38bdf8',
     marginBottom: '6px',
     letterSpacing: '0.05em',
   },
@@ -799,7 +799,7 @@ const styles = {
   peerHands: {
     fontSize: '12px',
     fontWeight: 700,
-    color: '#10b981',
+    color: '#38bdf8',
   },
   peerTitle: {
     fontSize: '14px',

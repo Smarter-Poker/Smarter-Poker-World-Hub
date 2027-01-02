@@ -55,7 +55,7 @@ function MiniGraph({ paths, width, height }) {
           return `${i === 0 ? 'M' : 'L'} ${x} ${y}`;
         }).join(' ');
         const final = path[path.length - 1];
-        const color = final >= 0 ? `rgba(16,185,129,${0.15 + pi * 0.05})` : `rgba(239,68,68,${0.15 + pi * 0.05})`;
+        const color = final >= 0 ? `rgba(56,189,248,${0.15 + pi * 0.05})` : `rgba(239,68,68,${0.15 + pi * 0.05})`;
         return <path key={pi} d={d} fill="none" stroke={color} strokeWidth={1.5} />;
       })}
     </svg>
@@ -132,8 +132,8 @@ function VarianceSimulator() {
         {/* Stats Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, marginBottom: 16 }}>
           {[
-            { label: 'Avg Result', value: `${stats.avg >= 0 ? '+' : ''}${stats.avg.toFixed(1)} bb`, color: stats.avg >= 0 ? '#10b981' : '#ef4444' },
-            { label: 'Best Run', value: `+${stats.best.toFixed(1)} bb`, color: '#10b981' },
+            { label: 'Avg Result', value: `${stats.avg >= 0 ? '+' : ''}${stats.avg.toFixed(1)} bb`, color: stats.avg >= 0 ? '#38bdf8' : '#ef4444' },
+            { label: 'Best Run', value: `+${stats.best.toFixed(1)} bb`, color: '#38bdf8' },
             { label: 'Worst Run', value: `${stats.worst.toFixed(1)} bb`, color: '#ef4444' },
             { label: 'Avg Drawdown', value: `${stats.avgDD.toFixed(1)} bb`, color: '#86daff' },
             { label: 'Max Drawdown', value: `${stats.maxDD.toFixed(1)} bb`, color: '#ef4444' },

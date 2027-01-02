@@ -52,7 +52,7 @@ export function PreflopCharts({ onAskJarvis, onClose }: PreflopChartsProps) {
 
     const getHandColor = (hand: string) => {
         if (isInRange(hand)) {
-            if (isPair(hand)) return '#4CAF50';
+            if (isPair(hand)) return '#8FA6BE';
             if (isSuited(hand)) return '#2196F3';
             return '#86daff';
         }
@@ -182,7 +182,7 @@ export function PreflopCharts({ onAskJarvis, onClose }: PreflopChartsProps) {
                 fontSize: '8px',
                 color: 'rgba(255, 255, 255, 0.6)'
             }}>
-                <span><span style={{ color: '#4CAF50' }}>■</span> Pair</span>
+                <span><span style={{ color: '#8FA6BE' }}>■</span> Pair</span>
                 <span><span style={{ color: '#2196F3' }}>■</span> Suited</span>
                 <span><span style={{ color: '#86daff' }}>■</span> Offsuit</span>
             </div>

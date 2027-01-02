@@ -1493,9 +1493,9 @@ const styles = {
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    border: '1px solid #10b981',
-    color: '#10b981',
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
@@ -1570,7 +1570,7 @@ const styles = {
   resultsCountText: {
     fontSize: '13.5px',
     fontWeight: 700,
-    color: '#10b981',
+    color: '#38bdf8',
   },
   clearBtn: {
     backgroundColor: '#111a2a',
@@ -1632,7 +1632,7 @@ const styles = {
   itemBadge: {
     fontSize: '11px',
     fontWeight: 700,
-    color: '#10b981',
+    color: '#38bdf8',
   },
   itemPath: {
     fontSize: '11px',

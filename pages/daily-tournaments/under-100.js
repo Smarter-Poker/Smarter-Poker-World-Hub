@@ -241,7 +241,7 @@ export default function DailyTournamentsUnder100Page({
               <div style={{ fontSize: 12, color: '#94a3b8' }}>Active Under-$100 Events</div>
             </div>
             <div style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.2)', padding: '10px 14px' }}>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#34d399' }}>{totalVenues.toLocaleString()}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#5cc8fb' }}>{totalVenues.toLocaleString()}</div>
               <div style={{ fontSize: 12, color: '#94a3b8' }}>Participating U.S. Venues</div>
             </div>
           </div>
@@ -307,7 +307,7 @@ export default function DailyTournamentsUnder100Page({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <span style={{ fontSize: 16, fontWeight: 900, color: '#00d4ff' }}>${e.buyIn} Buy-In</span>
                     {e.guaranteed > 0 ? (
-                      <span style={{ fontSize: 13, fontWeight: 800, color: '#34d399' }}>
+                      <span style={{ fontSize: 13, fontWeight: 800, color: '#5cc8fb' }}>
                         ${e.guaranteed.toLocaleString()} GTD
                       </span>
                     ) : null}

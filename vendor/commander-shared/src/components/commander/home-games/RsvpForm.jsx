@@ -65,8 +65,8 @@ export default function RsvpForm({
             onClick={() => setResponse('yes')}
             className={`flex-1 py-3 rounded-lg border-2 font-medium transition-colors flex items-center justify-center gap-2 ${
               response === 'yes'
-                ? 'border-[#10B981] bg-[#10B981]/10 text-[#10B981]'
-                : 'border-[#445E77] text-[#9FB3C8] hover:border-[#10B981]'
+                ? 'border-[#38BDF8] bg-[#38BDF8]/10 text-[#38BDF8]'
+                : 'border-[#445E77] text-[#9FB3C8] hover:border-[#38BDF8]'
             }`}
           >
             <Check className="w-5 h-5" />
@@ -227,7 +227,7 @@ export function RsvpList({ rsvps, isHost = false, onManage }) {
 
                   <div className="flex items-center gap-2">
                     {rsvp.is_confirmed && (
-                      <span className="px-2 py-0.5 bg-[#10B981]/10 text-[#10B981] text-xs rounded">
+                      <span className="px-2 py-0.5 bg-[#38BDF8]/10 text-[#38BDF8] text-xs rounded">
                         Confirmed
                       </span>
                     )}

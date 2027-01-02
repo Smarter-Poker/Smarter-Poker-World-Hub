@@ -12,7 +12,7 @@ const DRAWS = [
   { name: 'Open-Ended Straight', outs: 8, equity: '31%', icon: '·', color: '#86daff',
     play: 'Similar to flush draws but slightly less equity. Semi-bluff in position, check-call OOP.',
     sizing: 'Bet 55-66% as semi-bluff, call reasonable bets', avoid: 'Overplaying gutshots as OESDs - count your outs carefully' },
-  { name: 'Combo Draw (Flush + Straight)', outs: 15, equity: '54%', icon: '◆', color: '#22c55e',
+  { name: 'Combo Draw (Flush + Straight)', outs: 15, equity: '54%', icon: '◆', color: '#38bdf8',
     play: 'You\'re actually a FAVORITE. Play ultra-aggressively. Get it all in on the flop if possible.',
     sizing: 'Check-raise all-in or bet 100% pot. You want max money in.', avoid: 'Playing passively with a combo draw - you\'re leaving money on the table' },
   { name: 'Gutshot', outs: 4, equity: '17%', icon: '●', color: '#64748b',
@@ -29,7 +29,7 @@ export default function DrawPlayingGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Draw Playing Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Every Draw Type, How Many Outs, And The Optimal Way To Play It.</p>
@@ -56,8 +56,8 @@ export default function DrawPlayingGuide() {
         </div>
 
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>How To Play</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>How To Play</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{draw.play}</div>
           </div>
           <div style={{ background: 'rgba(59,130,246,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #3b82f6' }}>

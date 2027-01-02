@@ -48,18 +48,18 @@ export const CLASSIFICATION_CONFIG = {
     [MOVE_CLASSIFICATIONS.BEST]: {
         label: 'Best Move',
         mark: '✓✓',   // double check
-        color: '#22c55e',       // Green
-        bgColor: 'rgba(34, 197, 94, 0.15)',
-        borderColor: '#22c55e',
+        color: '#f4f8ff',       // White
+        bgColor: 'rgba(244, 248, 255, 0.15)',
+        borderColor: '#f4f8ff',
         icon: 'star',
         scoreImpact: { min: 3, max: 5 },
     },
     [MOVE_CLASSIFICATIONS.CORRECT]: {
         label: 'Correct Move',
         mark: '✓',         // single check
-        color: '#84cc16',       // Yellow-Green
-        bgColor: 'rgba(132, 204, 22, 0.12)',
-        borderColor: '#84cc16',
+        color: '#3ac2ff',       // Light blue
+        bgColor: 'rgba(58, 194, 255, 0.12)',
+        borderColor: '#3ac2ff',
         icon: 'check',
         scoreImpact: { min: 1, max: 2 },
     },

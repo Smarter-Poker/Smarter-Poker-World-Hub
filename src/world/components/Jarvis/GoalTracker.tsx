@@ -227,8 +227,8 @@ What should be my next priority, and how can I stay on track?`);
                     goals.map(goal => (
                         <div key={goal.id} style={{
                             padding: '10px',
-                            background: goal.completed ? 'rgba(76, 175, 80, 0.1)' : 'rgba(0, 0, 0, 0.2)',
-                            border: goal.completed ? '1px solid rgba(76, 175, 80, 0.3)' : '1px solid rgba(255, 255, 255, 0.1)',
+                            background: goal.completed ? 'rgba(56, 166, 238, 0.1)' : 'rgba(0, 0, 0, 0.2)',
+                            border: goal.completed ? '1px solid rgba(56, 166, 238, 0.3)' : '1px solid rgba(255, 255, 255, 0.1)',
                             borderRadius: '8px',
                             marginBottom: '6px'
                         }}>
@@ -241,7 +241,7 @@ What should be my next priority, and how can I stay on track?`);
                                 <span style={{
                                     fontSize: '11px',
                                     fontWeight: 600,
-                                    color: goal.completed ? '#4CAF50' : '#fff',
+                                    color: goal.completed ? '#38A6EE' : '#fff',
                                     textDecoration: goal.completed ? 'line-through' : 'none'
                                 }}>
                                     {goal.completed && '✓ '}{goal.title}
@@ -271,7 +271,7 @@ What should be my next priority, and how can I stay on track?`);
                                     width: `${Math.min(100, (goal.current / goal.target) * 100)}%`,
                                     height: '100%',
                                     background: goal.completed
-                                        ? '#4CAF50'
+                                        ? '#38A6EE'
                                         : 'linear-gradient(90deg, #86daff, #5fa8d3)',
                                     borderRadius: '3px',
                                     transition: 'width 0.3s ease'

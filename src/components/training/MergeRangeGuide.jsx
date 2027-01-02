@@ -16,7 +16,7 @@ const RANGE_TYPES = [
     when: ['Dry board flops (K72r, A52r)', 'Small bet sizes (25-33% pot)', 'Against calling stations', 'When villain doesn\'t fold often'],
     example: 'Flop K72r: You bet 33% with all Kx, all pairs, even A-high. Your whole range bets.',
     visual: { value: 35, bluff: 5, medium: 40 } },
-  { type: 'Linear', icon: '▲', color: '#22c55e',
+  { type: 'Linear', icon: '▲', color: '#f4f8ff',
     desc: 'Betting your best hands and calling/checking your worst. Pure value-based ordering.',
     when: ['Pre-flop opening ranges', 'Calling 3-bets', 'Multi-way pots', 'When you want to simplify'],
     example: 'Pre-flop: Open your top 25% of hands. 3-bet your top 5%. Fold the rest.',
@@ -53,7 +53,7 @@ export default function MergeRangeGuide() {
           <div style={{ fontSize: 12, color: '#64748b', marginBottom: 6, fontWeight: 600 }}>Betting Range Composition</div>
           <div style={{ display: 'flex', height: 24, borderRadius: 6, overflow: 'hidden', marginBottom: 6 }}>
             <motion.div initial={{ width: 0 }} animate={{ width: `${rangeType.visual.value}%` }}
-              style={{ background: '#22c55e', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>
+              style={{ background: '#f4f8ff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>
               {rangeType.visual.value > 10 && 'Value'}
             </motion.div>
             <motion.div initial={{ width: 0 }} animate={{ width: `${rangeType.visual.medium}%` }}

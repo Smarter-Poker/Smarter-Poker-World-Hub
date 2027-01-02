@@ -154,7 +154,7 @@ function ClassificationTrendChart({ data = [], height = 70 }) {
     const categories = ['best', 'correct', 'inaccuracy', 'wrong', 'blunder'];
     const colors = {
         best: '#3b82f6',
-        correct: '#22c55e',
+        correct: '#f4f8ff',
         inaccuracy: '#56d8ff',
         wrong: '#38bdf8',
         blunder: '#ef4444',
@@ -232,7 +232,7 @@ function TrendIndicator({ trending, delta }) {
     return (
         <span style={{
             fontSize: 12, fontWeight: 'bold',
-            color: isUp ? '#22c55e' : '#ef4444',
+            color: isUp ? '#f4f8ff' : '#ef4444',
             display: 'inline-flex', alignItems: 'center', gap: 2,
         }}>
             {isUp ? '↑' : '↓'}
@@ -337,7 +337,7 @@ export default function PerformanceTrends({ gameId, userId, days = 30, compact =
                         label="Verified Score"
                         value={Number.isFinite(milestones.last5Avg) ? `${milestones.last5Avg}` : '-'}
                         color={Number.isFinite(milestones.last5Avg)
-                            ? (milestones.last5Avg >= 80 ? '#22c55e' : milestones.last5Avg >= 60 ? '#56d8ff' : '#ef4444')
+                            ? (milestones.last5Avg >= 80 ? '#f4f8ff' : milestones.last5Avg >= 60 ? '#56d8ff' : '#ef4444')
                             : '#64748b'}
                         subValue={Number.isFinite(milestones.prev5Avg) ? `Was ${milestones.prev5Avg}` : null}
                     />
@@ -348,7 +348,7 @@ export default function PerformanceTrends({ gameId, userId, days = 30, compact =
                             ? Number(milestones.avgEvPerHand).toFixed(2)
                             : '-'}
                         color={Number.isFinite(milestones.avgEvPerHand)
-                            ? (milestones.avgEvPerHand < 0.5 ? '#22c55e' : '#56d8ff')
+                            ? (milestones.avgEvPerHand < 0.5 ? '#f4f8ff' : '#56d8ff')
                             : '#64748b'}
                     />
                     <MilestoneBadge
@@ -429,7 +429,7 @@ export default function PerformanceTrends({ gameId, userId, days = 30, compact =
                         <div style={styles.legendRow}>
                             {[
                                 { key: 'best', color: '#3b82f6', label: 'Best' },
-                                { key: 'correct', color: '#22c55e', label: 'Correct' },
+                                { key: 'correct', color: '#f4f8ff', label: 'Correct' },
                                 { key: 'inaccuracy', color: '#86daff', label: 'Inacc' },
                                 { key: 'wrong', color: '#fca5a5', label: 'Wrong' },
                                 { key: 'blunder', color: '#ef4444', label: 'Blunder' },

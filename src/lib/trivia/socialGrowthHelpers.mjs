@@ -74,7 +74,7 @@ export function computeTriviaGrade(score, total) {
     if (!total || total <= 0) return { letter: 'S', label: 'Complete', accent: '#86daff' };
     const pct = Math.round((Math.min(score, total) / total) * 100);
     if (pct >= 100) return { letter: 'S', label: 'Flawless', accent: '#86daff' };
-    if (pct >= 90) return { letter: 'A', label: 'Sharp', accent: '#4ade80' };
+    if (pct >= 90) return { letter: 'A', label: 'Sharp', accent: '#5b9dff' };
     if (pct >= 80) return { letter: 'B', label: 'Solid', accent: '#86daff' };
     if (pct >= 70) return { letter: 'C', label: 'Steady', accent: '#f2f7ff' };
     if (pct >= 60) return { letter: 'D', label: 'Grinding', accent: '#bdd0e2' };
@@ -187,15 +187,15 @@ export function buildResultCardSvg({
     const sealText = isVerified
         ? (safeRef ? `VERIFIED RESULT | #${safeRef}` : 'VERIFIED RESULT')
         : 'SAMPLE PREVIEW | UNVERIFIED';
-    const sealStroke = isVerified ? '#4ade80' : '#ff5b6e';
-    const sealColor = isVerified ? '#4ade80' : '#86daff';
+    const sealStroke = isVerified ? '#5b9dff' : '#ff5b6e';
+    const sealColor = isVerified ? '#5b9dff' : '#86daff';
 
     const tileSize = 36;
     const tileGap = 10;
     const cells = normalizedGrid.split('').slice(0, 15);
     const tilesSvg = cells.map((cell, idx) => {
         const x = 64 + idx * (tileSize + tileGap);
-        const fill = cell === 'C' ? '#4ade80' : cell === 'S' ? '#bdd0e2' : '#ff5b6e';
+        const fill = cell === 'C' ? '#5b9dff' : cell === 'S' ? '#bdd0e2' : '#ff5b6e';
         const glyph = cell === 'C' ? 'OK' : cell === 'S' ? '--' : 'X';
         return `<g transform="translate(${x}, 406)">`
             + `<rect width="${tileSize}" height="${tileSize}" rx="4" fill="#040d18" stroke="${fill}" stroke-width="2" />`
@@ -222,7 +222,7 @@ export function buildResultCardSvg({
   ${tilesSvg}
   <line x1="64" y1="484" x2="1136" y2="484" stroke="#445e77" stroke-width="1" stroke-opacity="0.7" />
   <text x="64" y="538" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="26" font-weight="700" fill="#86daff">+${safeDiamonds} Diamonds</text>
-  <text x="380" y="538" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="26" font-weight="700" fill="#4ade80">${safeStreak} Day Streak</text>
+  <text x="380" y="538" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="26" font-weight="700" fill="#5b9dff">${safeStreak} Day Streak</text>
   <text x="1136" y="538" text-anchor="end" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="600" fill="#86daff">smarter.poker/hub/trivia</text>
 </svg>`;
 }

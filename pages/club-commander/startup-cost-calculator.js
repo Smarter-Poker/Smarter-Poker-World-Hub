@@ -142,7 +142,7 @@ export default function ClubCommanderStartupCostPage() {
         <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
             2027 Poker Club Opening Budget Estimator
           </div>
           <h1 style={{ fontSize: 30, fontWeight: 900, color: '#f8fafc', margin: '0 0 10px' }}>
@@ -182,9 +182,9 @@ export default function ClubCommanderStartupCostPage() {
               <div style={{ fontSize: 11.5, color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Off-The-Shelf Smart TVs</div>
               <div style={{ fontSize: 21, fontWeight: 900, color: '#38bdf8', marginTop: 4 }}>${tvCost.toLocaleString()}</div>
             </div>
-            <div style={{ background: '#06101f', border: '1px solid rgba(52, 211, 153, 0.45)', padding: 14 }}>
-              <div style={{ fontSize: 11.5, color: '#34d399', textTransform: 'uppercase', fontWeight: 700 }}>Equipment Total</div>
-              <div style={{ fontSize: 21, fontWeight: 900, color: '#34d399', marginTop: 4 }}>${commanderTotal.toLocaleString()}</div>
+            <div style={{ background: '#06101f', border: '1px solid rgba(92, 200, 251, 0.45)', padding: 14 }}>
+              <div style={{ fontSize: 11.5, color: '#5cc8fb', textTransform: 'uppercase', fontWeight: 700 }}>Equipment Total</div>
+              <div style={{ fontSize: 21, fontWeight: 900, color: '#5cc8fb', marginTop: 4 }}>${commanderTotal.toLocaleString()}</div>
             </div>
           </div>
 

@@ -461,7 +461,7 @@ export default function CommandBar() {
           display: flex;
           align-items: baseline;
           gap: 6px;
-          color: #10b981;
+          color: #38bdf8;
         }
 
         .results-count .count {

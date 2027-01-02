@@ -22,7 +22,7 @@ const COBRAND_VERTICALS = [
     desc: 'Provision A 3.5-Hour Projector Blind Clock, Public Donor RSVP & Table-Sponsor Page, And Co-Branded Printed Table Tents.',
     basePath: '/start/charity-poker',
     cta: 'Launch Co-Branded Charity Gala Kit',
-    accent: '#10b981',
+    accent: '#f4f8ff',
   },
   {
     key: 'college_corporate',
@@ -50,7 +50,7 @@ const COBRAND_VERTICALS = [
     desc: 'Calculate Exact Chip Set Breakdowns, Run Offline-Ready TV & Mobile Pocket Clocks, And Manage SMS Waitlists.',
     basePath: '/start/home-game',
     cta: 'Launch Private Home Game Clock',
-    accent: '#10b981',
+    accent: '#f4f8ff',
   },
 ];
 
@@ -275,9 +275,9 @@ export default function PartnerPortalClient({
               style={{
                 padding: '6px 12px',
                 borderRadius: '999px',
-                background: 'rgba(16, 185, 129, 0.16)',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
-                color: '#34d399',
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                color: '#5cc8fb',
                 fontSize: '12px',
                 fontWeight: 900,
               }}
@@ -293,9 +293,9 @@ export default function PartnerPortalClient({
                 minHeight: '44px',
                 padding: '0 16px',
                 borderRadius: '10px',
-                border: '1px solid rgba(16, 185, 129, 0.5)',
-                background: generatorOpen ? '#10b981' : '#081526',
-                color: generatorOpen ? '#060d1a' : '#34d399',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
+                background: generatorOpen ? '#38bdf8' : '#081526',
+                color: generatorOpen ? '#060d1a' : '#5cc8fb',
                 fontWeight: 900,
                 fontSize: '13px',
                 cursor: 'pointer',
@@ -312,7 +312,7 @@ export default function PartnerPortalClient({
                 padding: '0 16px',
                 borderRadius: '10px',
                 border: '1px solid rgba(56, 189, 248, 0.45)',
-                background: copiedLink ? '#10b981' : '#1d4ed8',
+                background: copiedLink ? '#38bdf8' : '#1d4ed8',
                 color: copiedLink ? '#060d1a' : '#f8fafc',
                 fontWeight: 900,
                 fontSize: '13px',
@@ -331,7 +331,7 @@ export default function PartnerPortalClient({
             data-testid="partner-code-generator-panel"
             style={{
               background: '#081526',
-              border: '2px solid #10b981',
+              border: '2px solid #38bdf8',
               borderRadius: '18px',
               padding: '24px',
               display: 'grid',
@@ -339,7 +339,7 @@ export default function PartnerPortalClient({
             }}
           >
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 Instant Partner Code &amp; Referral Link Minting
               </div>
               <h2 style={{ margin: '4px 0 6px', fontSize: '22px', fontWeight: 900, color: '#f8fafc' }}>
@@ -408,7 +408,7 @@ export default function PartnerPortalClient({
                     padding: '0 20px',
                     borderRadius: '10px',
                     border: 'none',
-                    background: '#10b981',
+                    background: '#38bdf8',
                     color: '#060d1a',
                     fontWeight: 900,
                     fontSize: '14px',
@@ -438,7 +438,7 @@ export default function PartnerPortalClient({
                   gap: '10px',
                 }}
               >
-                <div style={{ fontSize: '14px', fontWeight: 900, color: '#34d399' }}>
+                <div style={{ fontSize: '14px', fontWeight: 900, color: '#5cc8fb' }}>
                   {`Active Partner Code: ${mintedCode || cleanCode}`}
                 </div>
                 {[
@@ -488,7 +488,7 @@ export default function PartnerPortalClient({
                           padding: '0 14px',
                           borderRadius: '8px',
                           border: '1px solid #38bdf8',
-                          background: copiedRefKey === item.key ? '#10b981' : '#1d4ed8',
+                          background: copiedRefKey === item.key ? '#38bdf8' : '#1d4ed8',
                           color: copiedRefKey === item.key ? '#060d1a' : '#f8fafc',
                           fontWeight: 800,
                           fontSize: '12.5px',
@@ -559,7 +559,7 @@ export default function PartnerPortalClient({
             <div
               style={{
                 background: '#050d1a',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
                 borderRadius: '16px',
                 padding: '14px',
                 textAlign: 'center',
@@ -570,7 +570,7 @@ export default function PartnerPortalClient({
                 style={{ background: '#ffffff', padding: '8px', borderRadius: '10px', lineHeight: 0 }}
                 dangerouslySetInnerHTML={{ __html: qrSvg }}
               />
-              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#34d399', marginTop: '8px' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#5cc8fb', marginTop: '8px' }}>
                 Scan Client Onboarding Hub
               </div>
             </div>
@@ -612,7 +612,7 @@ export default function PartnerPortalClient({
                         display: 'inline-block',
                         padding: '4px 10px',
                         borderRadius: '999px',
-                        background: 'rgba(16, 185, 129, 0.14)',
+                        background: 'rgba(56, 189, 248, 0.14)',
                         color: card.accent,
                         fontSize: '11.5px',
                         fontWeight: 800,
@@ -642,8 +642,8 @@ export default function PartnerPortalClient({
                         minHeight: '46px',
                         padding: '0 14px',
                         borderRadius: '11px',
-                        background: card.accent === '#10b981' ? '#10b981' : '#1d4ed8',
-                        color: card.accent === '#10b981' ? '#060d1a' : '#f8fafc',
+                        background: card.accent === '#f4f8ff' ? '#38bdf8' : '#1d4ed8',
+                        color: card.accent === '#f4f8ff' ? '#060d1a' : '#f8fafc',
                         fontWeight: 900,
                         fontSize: '13.5px',
                         textDecoration: 'none',
@@ -710,9 +710,9 @@ export default function PartnerPortalClient({
                 minHeight: '44px',
                 padding: '0 16px',
                 borderRadius: '10px',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
                 background: '#081121',
-                color: '#34d399',
+                color: '#5cc8fb',
                 fontWeight: 800,
                 fontSize: '13px',
                 textDecoration: 'none',

@@ -620,8 +620,8 @@
 .trivia-tournaments-page .tt-deck__dot {
     width: 8px;
     height: 8px;
-    background: var(--sd-house-green, #4ade80);
-    box-shadow: 0 0 0 0 rgb(74 222 128 / 70%);
+    background: var(--sd-house-green, #5b9dff);
+    box-shadow: 0 0 0 0 rgb(91 157 255 / 70%);
     transform: rotate(45deg);
     animation: tt-live-dot 1.6s ease-out infinite;
 }
@@ -760,8 +760,8 @@
 }
 
 .trivia-tournaments-page .tt-clock[data-clock-tone='green'] .tt-clock__digits {
-    color: var(--sd-house-green, #4ade80);
-    text-shadow: 0 0 18px rgb(74 222 128 / 40%);
+    color: var(--sd-house-green, #5b9dff);
+    text-shadow: 0 0 18px rgb(91 157 255 / 40%);
 }
 
 .trivia-tournaments-page .tt-clock[data-clock-tone='red'] .tt-clock__digits {
@@ -853,7 +853,7 @@
 
 .trivia-tournaments-page .tt-option--correct {
     animation: tt-option-correct 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25);
-    box-shadow: 0 0 0 2px var(--sd-house-green, #4ade80), 0 0 30px rgb(74 222 128 / 55%);
+    box-shadow: 0 0 0 2px var(--sd-house-green, #5b9dff), 0 0 30px rgb(91 157 255 / 55%);
 }
 
 .trivia-tournaments-page .tt-option--wrong {
@@ -925,8 +925,8 @@
 }
 
 .trivia-tournaments-page .tt-recap__badge--green {
-    color: var(--sd-house-green, #4ade80);
-    box-shadow: 0 0 28px rgb(74 222 128 / 45%);
+    color: var(--sd-house-green, #5b9dff);
+    box-shadow: 0 0 28px rgb(91 157 255 / 45%);
 }
 
 .trivia-tournaments-page .tt-recap__badge--red {
@@ -982,7 +982,7 @@
 }
 
 .trivia-tournaments-page .tt-recap__meter-fill--green {
-    background: var(--sd-house-green, #4ade80);
+    background: var(--sd-house-green, #5b9dff);
 }
 
 .trivia-tournaments-page .tt-recap__meter-fill--blue {
@@ -1016,7 +1016,7 @@
 
 .trivia-tournaments-page .tt-recap__pip--correct {
     color: #040d18;
-    background: var(--sd-house-green, #4ade80);
+    background: var(--sd-house-green, #5b9dff);
 }
 
 .trivia-tournaments-page .tt-recap__pip--missed {
@@ -1781,7 +1781,7 @@
 }
 
 .trivia-tournaments-page .tt-race__fill--you {
-    background: var(--sd-house-green, #4ade80);
+    background: var(--sd-house-green, #5b9dff);
 }
 
 .trivia-tournaments-page .tt-race__fill--opponent {
@@ -1802,7 +1802,7 @@
 }
 
 .trivia-tournaments-page .tt-race[data-race-lead='you'] .tt-race__status {
-    color: var(--sd-house-green, #4ade80);
+    color: var(--sd-house-green, #5b9dff);
 }
 
 .trivia-tournaments-page .tt-play[data-final-seconds='true'] {
@@ -1836,8 +1836,8 @@
 }
 
 .tt-splash[data-round-start-splash='go'] .tt-splash__big {
-    color: #4ade80;
-    text-shadow: 0 0 44px rgb(74 222 128 / 70%);
+    color: #5b9dff;
+    text-shadow: 0 0 44px rgb(91 157 255 / 70%);
 }
 
 .trivia-tournaments-page.tt-celebrate {
@@ -1864,7 +1864,7 @@
     left: var(--tt-rain-x, 50%);
     width: 12px;
     height: 12px;
-    background: var(--sd-house-green, #4ade80);
+    background: var(--sd-house-green, #5b9dff);
     transform: rotate(45deg);
     animation: tt-rain var(--tt-rain-time, 2.8s) var(--tt-rain-delay, 0s) linear infinite;
 }
@@ -1889,7 +1889,7 @@
     border: 3px solid transparent;
     border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
     background: var(--sd-navy, #0a1829);
-    box-shadow: 0 0 60px rgb(74 222 128 / 30%), inset 0 34px 46px -30px rgb(25 129 236 / 55%);
+    box-shadow: 0 0 60px rgb(91 157 255 / 30%), inset 0 34px 46px -30px rgb(25 129 236 / 55%);
     text-align: center;
     animation: tt-badge-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
 }
@@ -1907,7 +1907,7 @@
 .trivia-tournaments-page .tt-celebrate__title {
     margin: 0;
     font: 900 clamp(40px, 13vw, 64px) / 1 'Arial Narrow', 'Roboto Condensed', Inter, system-ui, sans-serif !important;
-    text-shadow: 0 0 34px rgb(74 222 128 / 55%);
+    text-shadow: 0 0 34px rgb(91 157 255 / 55%);
 }
 
 .trivia-tournaments-page .tt-celebrate__amount {
@@ -2033,8 +2033,8 @@
 }
 
 @keyframes tt-live-dot {
-    0% { box-shadow: 0 0 0 0 rgb(74 222 128 / 70%); }
-    100% { box-shadow: 0 0 0 10px rgb(74 222 128 / 0%); }
+    0% { box-shadow: 0 0 0 0 rgb(91 157 255 / 70%); }
+    100% { box-shadow: 0 0 0 10px rgb(91 157 255 / 0%); }
 }
 
 @keyframes tt-cta-breathe {

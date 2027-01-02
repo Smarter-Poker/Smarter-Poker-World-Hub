@@ -450,7 +450,7 @@ export default function PositionalPreflopRangeMatrixPage({
                   </button>
                 </div>
 
-                {/* Instant Solver Frequency Feedback: green and red mark a
+                {/* Instant Solver Frequency Feedback: success ink and red mark a
                     graded answer (right or wrong), the one place they belong. */}
                 {lastResult && (
                   <div

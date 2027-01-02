@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const BUYIN_TOPICS = [
-  { title: 'Maximum Buy-In (100bb)', icon: '●', color: '#22c55e',
+  { title: 'Maximum Buy-In (100bb)', icon: '●', color: '#38bdf8',
     detail: 'Always buy in for the maximum allowed. More chips = more decisions = more edge for skilled players.',
     why: 'Deep stacks let you play more hands profitably, realize implied odds, and apply maximum pressure on opponents.',
     when: 'Default choice for any game where you have an edge. If you\'re a winning player, buy in full every time.',
@@ -39,7 +39,7 @@ export default function CashGameBuyIn() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Cash Game Buy-In Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Optimize Your Stack Size For Maximum Profit.</p>

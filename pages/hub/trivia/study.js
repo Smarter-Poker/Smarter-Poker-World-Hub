@@ -1345,7 +1345,7 @@ export default function TriviaStudyDeck() {
                                                     style={{
                                                         width: `${Math.round(((drillCompleted ? drillQuestions.length : drillResults.length) / drillQuestions.length) * 100)}%`,
                                                         height: '100%',
-                                                        background: drillCompleted ? '#4ade80' : '#1981ec',
+                                                        background: drillCompleted ? '#5b9dff' : '#1981ec',
                                                         borderRadius: '999px',
                                                     }}
                                                 />
@@ -2121,8 +2121,8 @@ export default function TriviaStudyDeck() {
                     }
                     .study-drill__option--correct {
                         border-image: none;
-                        border: 2px solid #4ade80;
-                        background: rgba(34, 197, 94, 0.22);
+                        border: 2px solid #5b9dff;
+                        background: rgba(59, 130, 246, 0.22);
                         color: #f2f7ff;
                     }
                     .study-drill__option--wrong {
@@ -2181,9 +2181,9 @@ export default function TriviaStudyDeck() {
                         color: #f2f7ff;
                     }
                     .study-badge--revenge-done {
-                        background: rgba(74, 222, 128, 0.2);
-                        border: 1px solid #4ade80;
-                        color: #c8ffd2;
+                        background: rgba(91, 157, 255, 0.2);
+                        border: 1px solid #5b9dff;
+                        color: #dbe8ff;
                     }
                     .study-revenge-banner {
                         display: flex;
@@ -2212,9 +2212,9 @@ export default function TriviaStudyDeck() {
                         color: #f2f7ff;
                     }
                     .study-badge--easy {
-                        background: rgba(74, 222, 128, 0.16);
-                        border: 1px solid #4ade80;
-                        color: #4ade80;
+                        background: rgba(91, 157, 255, 0.16);
+                        border: 1px solid #5b9dff;
+                        color: #5b9dff;
                     }
                     .study-badge--medium {
                         background: rgba(134, 218, 255, 0.16);
@@ -2264,8 +2264,8 @@ export default function TriviaStudyDeck() {
                         font-size: 14px;
                     }
                     .study-option--correct {
-                        background: rgba(34, 197, 94, 0.2);
-                        border-color: #4ade80;
+                        background: rgba(59, 130, 246, 0.2);
+                        border-color: #5b9dff;
                         color: #f2f7ff;
                     }
                     .study-option__letter {
@@ -2288,21 +2288,21 @@ export default function TriviaStudyDeck() {
                     .study-option__tag {
                         font-size: 12px;
                         font-weight: 800;
-                        color: #4ade80;
+                        color: #5b9dff;
                     }
                     .study-option__tag--wrong {
                         color: #ff5b6e;
                     }
                     .study-explanation {
                         padding: 12px 14px;
-                        border: 1px solid #4ade80;
-                        background: rgba(34, 197, 94, 0.14);
+                        border: 1px solid #5b9dff;
+                        background: rgba(59, 130, 246, 0.14);
                     }
                     .study-explanation__heading {
                         margin: 0 0 6px 0;
                         font-size: 13px;
                         font-weight: 800;
-                        color: #4ade80;
+                        color: #5b9dff;
                         letter-spacing: 0.04em;
                     }
                     .study-explanation__body {
@@ -2357,14 +2357,14 @@ export default function TriviaStudyDeck() {
                     }
                     .study-btn--gotit {
                         border-image: none;
-                        border: 2px solid #4ade80;
+                        border: 2px solid #5b9dff;
                         background: #0a1829;
-                        color: #4ade80;
+                        color: #5b9dff;
                     }
                     .study-btn--mastered {
                         border-image: none;
-                        border: 2px solid #4ade80;
-                        background: rgba(34, 197, 94, 0.24);
+                        border: 2px solid #5b9dff;
+                        background: rgba(59, 130, 246, 0.24);
                         color: #f2f7ff;
                     }
                     .study-btn--train {

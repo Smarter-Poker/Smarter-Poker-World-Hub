@@ -170,9 +170,9 @@ export default function GeoCitationCapsule({
               letterSpacing: '0.05em',
               padding: '4px 10px',
               borderRadius: 0,
-              background: 'rgba(16, 185, 129, 0.14)',
-              color: '#34d399',
-              border: '1px solid rgba(52, 211, 153, 0.45)',
+              background: 'rgba(56, 189, 248, 0.14)',
+              color: '#5cc8fb',
+              border: '1px solid rgba(92, 200, 251, 0.45)',
               textDecoration: 'none',
             }}
           >
@@ -201,7 +201,7 @@ export default function GeoCitationCapsule({
             padding: '0 14px',
             borderRadius: 0,
             background: copied
-              ? 'linear-gradient(180deg, #059669 0%, #047857 100%)'
+              ? 'linear-gradient(180deg, #0369a1 0%, #075985 100%)'
               : 'linear-gradient(180deg, #1f6feb 0%, #11449e 100%)',
             color: '#ffffff',
             border: '1px solid #5bc0ff',
@@ -262,17 +262,17 @@ export default function GeoCitationCapsule({
       {ifThenBecause && (
         <div
           style={{
-            background: 'rgba(16, 185, 129, 0.08)',
-            border: '1px solid rgba(52, 211, 153, 0.35)',
+            background: 'rgba(56, 189, 248, 0.08)',
+            border: '1px solid rgba(92, 200, 251, 0.35)',
             borderRadius: 0,
             padding: '11px 14px',
             marginBottom: 14,
             fontSize: 13.5,
             lineHeight: 1.6,
-            color: '#d1fae5',
+            color: '#e0f2fe',
           }}
         >
-          <strong style={{ color: '#34d399' }}>Causal Decision Rule (If / Then / Because):</strong>{' '}
+          <strong style={{ color: '#5cc8fb' }}>Causal Decision Rule (If / Then / Because):</strong>{' '}
           {ifThenBecause}
         </div>
       )}

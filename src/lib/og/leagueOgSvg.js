@@ -237,7 +237,7 @@ export function renderLeagueOgSvg({
   <g>
     <rect x="56" y="${statsTopY}" width="274" height="128" rx="14" fill="#0D192E" stroke="#1054AE" stroke-width="1.8" />
     <text x="80" y="${statsTopY + 38}" fill="#BDD0E2" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">Prize Pool</text>
-    <text x="80" y="${statsTopY + 78}" fill="#4DC660" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="28" font-weight="800">${escapeSvgXml(prizeDisplay)}</text>
+    <text x="80" y="${statsTopY + 78}" fill="#5B9DFF" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="28" font-weight="800">${escapeSvgXml(prizeDisplay)}</text>
     ${prizeSubDisplay ? `<text x="80" y="${statsTopY + 106}" fill="#BDD0E2" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="14" font-weight="600">${escapeSvgXml(prizeSubDisplay)}</text>` : ''}
 
     <rect x="350" y="${statsTopY}" width="274" height="128" rx="14" fill="#0D192E" stroke="#1054AE" stroke-width="1.8" />

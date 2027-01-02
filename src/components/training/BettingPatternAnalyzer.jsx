@@ -63,7 +63,7 @@ const PATTERNS = [
     name: 'Triple Barrel',
     line: 'Bets all three streets',
     icon: '◆',
-    color: '#10b981',
+    color: '#38bdf8',
     meaning: 'Very strong or very weak. Triple barrels represent either value hands (overpairs+, sets) or committed bluffs (missed draws). Medium hands check at some point.',
     exploit: 'Pay attention to sizing patterns. If sizing increases each street = likely value. If sizing decreases = possibly running out of steam. Call with strong hands, fold weak.',
     examples: [
@@ -122,8 +122,8 @@ function BettingPatternAnalyzer() {
         </div>
 
         {/* How to exploit */}
-        <div style={{ padding: 12, background: 'rgba(16,185,129,0.06)', borderRadius: 8, marginBottom: 12, borderLeft: '4px solid #10b981' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 4 }}>How To Exploit</div>
+        <div style={{ padding: 12, background: 'rgba(56,189,248,0.06)', borderRadius: 8, marginBottom: 12, borderLeft: '4px solid #38bdf8' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>How To Exploit</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>{pattern.exploit}</div>
         </div>
 

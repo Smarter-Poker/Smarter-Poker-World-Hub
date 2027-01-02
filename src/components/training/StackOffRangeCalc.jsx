@@ -35,7 +35,7 @@ const SPR_RANGES = [
     tip: 'Need TPGK+ to stack off comfortably. Sets and two pair are premium. Draws need semi-bluff potential.',
   },
   {
-    spr: '6-13', label: 'Medium SPR', color: '#22c55e',
+    spr: '6-13', label: 'Medium SPR', color: '#38bdf8',
     stackOff: [
       { category: 'Stack Off for Value', hands: 'Sets, top two pair, nut flushes, nut straights', pct: 15 },
       { category: 'Bet/Call Two Streets', hands: 'Overpairs, strong top pair, combo draws', pct: 20 },
@@ -87,7 +87,7 @@ function StackOffRangeCalc() {
         {/* Range Breakdown */}
         <div style={{ display: 'flex', height: 28, borderRadius: 6, overflow: 'hidden', marginBottom: 16 }}>
           {data.stackOff.map((cat, i) => {
-            const colors = ['#10b981', '#3b82f6', '#38bdf8', '#ef4444', '#6b7280'];
+            const colors = ['#f4f8ff', '#3b82f6', '#38bdf8', '#ef4444', '#6b7280'];
             return (
               <div key={i} style={{
                 width: `${cat.pct}%`, background: colors[i] || '#6b7280',
@@ -101,7 +101,7 @@ function StackOffRangeCalc() {
         {/* Categories */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
           {data.stackOff.map((cat, i) => {
-            const colors = ['#10b981', '#3b82f6', '#38bdf8', '#ef4444', '#6b7280'];
+            const colors = ['#f4f8ff', '#3b82f6', '#38bdf8', '#ef4444', '#6b7280'];
             return (
               <div key={i} style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, borderLeft: `4px solid ${colors[i] || '#6b7280'}` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>

@@ -148,7 +148,7 @@ const styles = {
     },
 
     correct: {
-        background: `linear-gradient(180deg, rgba(49, 162, 76, 0.2) 0%, ${SMARTERPOKER_DARK.base} 100%)`,
+        background: `linear-gradient(180deg, rgba(29, 155, 240, 0.2) 0%, ${SMARTERPOKER_DARK.base} 100%)`,
         border: `2px solid ${SMARTERPOKER_DARK.success}`,
         color: SMARTERPOKER_DARK.success,
         boxShadow: `0 0 20px ${SMARTERPOKER_DARK.successGlow}, 0 2px 8px rgba(0,0,0,0.3)`,

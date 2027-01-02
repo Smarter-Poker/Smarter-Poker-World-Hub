@@ -418,7 +418,7 @@ const styles = {
     linked: {
         position: 'absolute',
         right: 10,
-        color: '#22c55e',
+        color: '#38bdf8',
         fontSize: 14,
         fontWeight: 600,
     },
@@ -440,8 +440,8 @@ const styles = {
         alignItems: 'center',
         gap: 10,
         padding: '10px 14px',
-        background: 'rgba(34,197,94,0.08)',
-        border: '2px solid rgba(34,197,94,0.25)',
+        background: 'rgba(56,189,248,0.08)',
+        border: '2px solid rgba(56,189,248,0.25)',
         borderRadius: 10,
     },
     pinIcon: {
@@ -457,7 +457,7 @@ const styles = {
     confirmedLabel: {
         fontSize: 14,
         fontWeight: 600,
-        color: '#4ade80',
+        color: '#7dd3fc',
     },
     confirmedAddress: {
         fontSize: 14,

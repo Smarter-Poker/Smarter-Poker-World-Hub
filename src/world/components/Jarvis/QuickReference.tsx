@@ -165,7 +165,7 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                             }}>
                                 <span>{row.bet}</span>
                                 <span>{row.odds}</span>
-                                <span style={{ color: '#4CAF50' }}>{row.equity}</span>
+                                <span style={{ color: '#38A6EE' }}>{row.equity}</span>
                             </div>
                         ))}
                     </div>
@@ -186,7 +186,7 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                                     </span>
                                     <span style={{
                                         fontSize: '9px',
-                                        color: pos.advantage === 'Best' ? '#4CAF50' :
+                                        color: pos.advantage === 'Best' ? '#38A6EE' :
                                             pos.advantage === 'Worst' ? '#f44336' : '#86daff'
                                     }}>
                                         {pos.advantage}

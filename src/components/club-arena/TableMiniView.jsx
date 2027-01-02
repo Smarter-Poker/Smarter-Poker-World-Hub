@@ -238,7 +238,7 @@ function TimerRingBox({ endTime, totalTime, children }) {
   const perimeter = 2 * (width + height) - 8 * rx + 2 * Math.PI * rx;
   const offset = perimeter * (1 - p);
   
-  const color = p > 0.4 ? '#39FF14' : (p > 0.15 ? '#86daff' : '#FF003F');
+  const color = p > 0.4 ? '#F4F8FF' : (p > 0.15 ? '#86daff' : '#FF003F');
   const glow = p > 0.15 ? color : '#FF003F';
 
   return (
@@ -473,7 +473,7 @@ export default function TableMiniView({
           const lastAction = seatData.lastAction;
           
           const impact = stack - buyIn;
-          const impactColor = impact > 0 ? '#39FF14' : (impact < 0 ? '#FF4136' : 'rgba(255,255,255,0.4)');
+          const impactColor = impact > 0 ? '#9FDFFE' : (impact < 0 ? '#FF4136' : 'rgba(255,255,255,0.4)');
           const impactSign = impact > 0 ? '+' : '';
 
           // Hole cards shown at showdown
@@ -605,7 +605,7 @@ export default function TableMiniView({
                         <span style={S.sidePotLabel}>{pIdx === 0 ? 'MAIN' : `SIDE ${pIdx}`}</span>
                         <svg width="10" height="10" viewBox="0 0 20 20" style={{ flexShrink: 0 }}>
                           <ellipse cx="10" cy="16" rx="8" ry="3" fill="#C0392B" stroke="#E74C3C" strokeWidth="0.5" />
-                          <ellipse cx="10" cy="13" rx="8" ry="3" fill="#27AE60" stroke="#2ECC71" strokeWidth="0.5" />
+                          <ellipse cx="10" cy="13" rx="8" ry="3" fill="#1D9BF0" stroke="#38BDF8" strokeWidth="0.5" />
                           <ellipse cx="10" cy="10" rx="8" ry="3" fill="#2980B9" stroke="#3498DB" strokeWidth="0.5" />
                           <ellipse cx="10" cy="7" rx="8" ry="3" fill="#F39C12" stroke="#F1C40F" strokeWidth="0.5" />
                         </svg>
@@ -621,7 +621,7 @@ export default function TableMiniView({
                     {/* Chip Stack SVG Icon */}
                     <svg width="10" height="10" viewBox="0 0 20 20" style={{ flexShrink: 0 }}>
                       <ellipse cx="10" cy="16" rx="8" ry="3" fill="#C0392B" stroke="#E74C3C" strokeWidth="0.5" />
-                      <ellipse cx="10" cy="13" rx="8" ry="3" fill="#27AE60" stroke="#2ECC71" strokeWidth="0.5" />
+                      <ellipse cx="10" cy="13" rx="8" ry="3" fill="#1D9BF0" stroke="#38BDF8" strokeWidth="0.5" />
                       <ellipse cx="10" cy="10" rx="8" ry="3" fill="#2980B9" stroke="#3498DB" strokeWidth="0.5" />
                       <ellipse cx="10" cy="7" rx="8" ry="3" fill="#F39C12" stroke="#F1C40F" strokeWidth="0.5" />
                     </svg>
@@ -727,11 +727,11 @@ const S = {
     width: '80%',
     height: 84,
     borderRadius: '50%',
-    background: 'radial-gradient(ellipse, #1a3a1a 30%, #0d1f0d 100%)',
+    background: 'radial-gradient(ellipse, #17334f 30%, #0b1b2d 100%)',
     boxShadow: 'inset 0 2px 12px rgba(0,0,0,0.5), 0 1px 4px rgba(0,0,0,0.4), 0 0 8px rgba(134, 218, 255, 0.1)',
   },
   skeleton: {
-    background: 'linear-gradient(90deg, #0d1f0d 25%, #1a3a1a 50%, #0d1f0d 75%)',
+    background: 'linear-gradient(90deg, #0b1b2d 25%, #17334f 50%, #0b1b2d 75%)',
     backgroundSize: '200% 100%',
     animation: 'miniShimmer 1.5s ease-in-out infinite',
   },
@@ -781,16 +781,16 @@ const S = {
   },
   replayOverlay: {
     position: 'absolute', top: '10%', left: '15%', width: '70%', height: '80%',
-    background: 'rgba(10,15,10,0.95)', border: '1px solid rgba(0,255,100,0.3)',
+    background: 'rgba(10,15,10,0.95)', border: '1px solid rgba(159,223,255,0.3)',
     borderRadius: 8, zIndex: 50, display: 'flex', flexDirection: 'column',
     boxShadow: '0 8px 16px rgba(0,0,0,0.8)', backdropFilter: 'blur(3px)',
   },
   replayHeader: {
     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-    padding: '2px 6px', borderBottom: '0.5px solid rgba(0,255,100,0.2)',
-    background: 'rgba(0,100,30,0.2)',
+    padding: '2px 6px', borderBottom: '0.5px solid rgba(159,223,255,0.2)',
+    background: 'rgba(1,86,138,0.2)',
   },
-  replayTitle: { fontSize: 6, fontWeight: 800, color: '#00FF66', letterSpacing: 0.5, fontFamily: '"Rajdhani",monospace' },
+  replayTitle: { fontSize: 6, fontWeight: 800, color: '#9EDFFF', letterSpacing: 0.5, fontFamily: '"Rajdhani",monospace' },
   replayCloseBtn: { background: 'none', border: 'none', color: '#fff', fontSize: 10, cursor: 'pointer', padding: 0, lineHeight: 1 },
   replayBody: { flex: 1, padding: '4px 6px', display: 'flex', flexDirection: 'column', gap: 2, justifyContent: 'center', alignItems: 'center' },
   replayWinner: { fontSize: 8, fontWeight: 800, color: '#86daff', fontFamily: '"Rajdhani",monospace', textAlign: 'center' },
@@ -837,9 +837,9 @@ const S = {
   },
   seatOccupied: {
     width: 8, height: 8, borderRadius: '50%',
-    background: '#2ECC71',
-    border: '1px solid rgba(46,204,113,0.6)',
-    boxShadow: '0 0 3px rgba(46,204,113,0.4)',
+    background: '#38BDF8',
+    border: '1px solid rgba(56,189,248,0.6)',
+    boxShadow: '0 0 3px rgba(56,189,248,0.4)',
     position: 'relative',
   },
   seatActor: {
@@ -1009,7 +1009,7 @@ const S = {
     fontFamily: '"Rajdhani",monospace', textTransform: 'uppercase',
   },
   winnerAmount: {
-    fontSize: 8, fontWeight: 900, color: '#39FF14',
+    fontSize: 8, fontWeight: 900, color: '#9FDFFE',
     fontFamily: '"Rajdhani",monospace',
   },
 

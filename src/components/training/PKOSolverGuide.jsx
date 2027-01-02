@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const BOUNTY_SCENARIOS = [
-  { name: 'Small Bounty (0.1x)', ratio: 0.1, icon: '●', color: '#22c55e',
+  { name: 'Small Bounty (0.1x)', ratio: 0.1, icon: '●', color: '#38bdf8',
     adjust: 'Minimal adjustment. Play close to standard MTT strategy. The bounty adds ~5% to your calling range.',
     calling: '+3-5% wider calling range. Call with hands like A9o, KTo, 55 that you\'d normally fold.',
     shoving: 'Shove range barely changes. Maybe add lowest suited Aces (A2s-A5s).',
@@ -71,8 +71,8 @@ export default function PKOSolverGuide() {
         <div style={{ fontSize: 16, fontWeight: 800, color: scenario.color, marginBottom: 8 }}>{scenario.icon} {scenario.name}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{scenario.adjust}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>CALLING ADJUSTMENT</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>CALLING ADJUSTMENT</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{scenario.calling}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>
@@ -101,7 +101,7 @@ export default function PKOSolverGuide() {
             borderBottom: '1px solid rgba(255,255,255,0.03)', background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
             <span style={{ fontSize: 12, color: '#e2e8f0', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.stack}</span>
             <span style={{ fontSize: 12, color: '#86daff', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.bounty}</span>
-            <span style={{ fontSize: 12, color: '#22c55e', fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.adj}</span>
+            <span style={{ fontSize: 12, color: '#38bdf8', fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.adj}</span>
             <span style={{ fontSize: 12, color: '#3b82f6', fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.evGain}</span>
           </div>
         ))}

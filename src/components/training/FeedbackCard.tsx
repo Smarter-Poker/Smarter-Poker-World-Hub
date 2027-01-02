@@ -90,9 +90,9 @@ interface FeedbackCardProps {
 
 const COLORS = {
     // Verdict colors
-    correct: '#22c55e',
-    correctBg: 'rgba(34, 197, 94, 0.15)',
-    correctBorder: 'rgba(34, 197, 94, 0.4)',
+    correct: '#f4f8ff',
+    correctBg: 'rgba(244, 248, 255, 0.15)',
+    correctBorder: 'rgba(244, 248, 255, 0.4)',
 
     mistake: '#ff7a86',
     mistakeBg: 'rgba(255, 122, 134, 0.15)',
@@ -686,7 +686,7 @@ export function FeedbackCard({
                         flex: severity === 'correct' ? 1 : 1,
                         padding: '14px',
                         background: severity === 'correct'
-                            ? 'linear-gradient(135deg, #22c55e, #16a34a)'
+                            ? 'linear-gradient(135deg, #0369a1, #075985)'
                             : 'linear-gradient(135deg, #00d4ff, #0099cc)',
                         border: 'none',
                         borderRadius: '10px',
@@ -695,7 +695,7 @@ export function FeedbackCard({
                         fontWeight: 700,
                         cursor: 'pointer',
                         boxShadow: severity === 'correct'
-                            ? '0 0 20px rgba(34, 197, 94, 0.4)'
+                            ? '0 0 20px rgba(244, 248, 255, 0.4)'
                             : '0 0 20px rgba(0, 212, 255, 0.4)'
                     }}
                 >
@@ -822,7 +822,7 @@ function ActionLineRow({ line, isGTO, isUserAction, evDiffFromGTO }: ActionLineR
     const actionColors: Record<string, string> = {
         'Fold': '#ef4444',
         'Check': '#6b7280',
-        'Call': '#22c55e',
+        'Call': '#f4f8ff',
         'Raise': '#38bdf8',
         'All-In': '#60a5fa'
     };
@@ -913,7 +913,7 @@ function ActionLineRow({ line, isGTO, isUserAction, evDiffFromGTO }: ActionLineR
                     style={{
                         fontSize: '16px',
                         fontWeight: 700,
-                        color: line.ev >= 0 ? '#22c55e' : '#ef4444'
+                        color: line.ev >= 0 ? '#f4f8ff' : '#ef4444'
                     }}
                 >
                     {line.ev >= 0 ? '+' : ''}{line.ev.toFixed(2)} BB

@@ -1299,7 +1299,7 @@ export default function LivesPage({ livesListing = null }) {
             top: 80,
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(0, 200, 100, 0.95)',
+            background: 'rgba(3, 105, 161, 0.95)',
             color: 'white',
             padding: '12px 28px',
             borderRadius: 12,

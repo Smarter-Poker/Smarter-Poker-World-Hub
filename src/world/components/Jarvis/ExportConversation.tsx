@@ -183,7 +183,7 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
                     <p style={{
                         margin: '8px 0 0 0',
                         fontSize: '11px',
-                        color: '#4CAF50',
+                        color: '#38A6EE',
                         textAlign: 'center'
                     }}>
                         ✓ Copied To Clipboard!

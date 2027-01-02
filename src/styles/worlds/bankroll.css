@@ -1,16 +1,16 @@
 body.world-bankroll-manager {
-    --world-primary: #22c55e;
-    --world-primary-rgb: 34, 197, 94;
-    --world-primary-glow: rgba(34, 197, 94, 0.4);
-    --world-secondary: #4ade80;
-    --world-secondary-rgb: 74, 222, 128;
+    --world-primary: #38bdf8;
+    --world-primary-rgb: 56, 189, 248;
+    --world-primary-glow: rgba(56, 189, 248, 0.4);
+    --world-secondary: #7dd3fc;
+    --world-secondary-rgb: 125, 211, 252;
     --world-bg-start: #050a08;
-    --world-bg-mid: #0a1a14;
+    --world-bg-mid: #0e1722;
     --world-bg-end: #030504;
     --world-bg-gradient: radial-gradient(ellipse at center, var(--world-bg-mid) 0%, var(--world-bg-start) 70%, var(--world-bg-end) 100%);
-    --world-surface: rgba(15, 50, 35, 0.6);
-    --world-surface-elevated: rgba(20, 70, 50, 0.8);
-    --world-border: rgba(34, 197, 94, 0.3);
+    --world-surface: rgba(23, 44, 66, 0.6);
+    --world-surface-elevated: rgba(30, 62, 91, 0.8);
+    --world-border: rgba(56, 189, 248, 0.3);
 }
 
 /* The product interior owns its chrome. Preserve the native World Hub shell. */

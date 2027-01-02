@@ -125,10 +125,10 @@ function OverBetTrainer() {
           <div>
             <div style={{
               padding: 10, borderRadius: 8, marginBottom: 12, textAlign: 'center',
-              background: quizGuess === spot.sizing ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-              border: `1px solid ${quizGuess === spot.sizing ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+              background: quizGuess === spot.sizing ? 'rgba(56,189,248,0.1)' : 'rgba(239,68,68,0.1)',
+              border: `1px solid ${quizGuess === spot.sizing ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)'}`,
             }}>
-              <span style={{ fontSize: 16, fontWeight: 800, color: quizGuess === spot.sizing ? '#10b981' : '#ef4444' }}>
+              <span style={{ fontSize: 16, fontWeight: 800, color: quizGuess === spot.sizing ? '#38bdf8' : '#ef4444' }}>
                 {quizGuess === spot.sizing ? '✓ Correct!': `✕ Optimal: ${spot.sizing}`}
               </span>
               <span style={{ marginLeft: 12, fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>EV: {spot.evGain}</span>
@@ -137,7 +137,7 @@ function OverBetTrainer() {
             {/* Range Breakdown */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
               {[
-                { label: 'Value Range', range: spot.valueRange, color: '#10b981' },
+                { label: 'Value Range', range: spot.valueRange, color: '#38bdf8' },
                 { label: 'Bluff Range', range: spot.bluffRange, color: '#86daff' },
               ].map(r => (
                 <div key={r.label} style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, borderLeft: `3px solid ${r.color}` }}>

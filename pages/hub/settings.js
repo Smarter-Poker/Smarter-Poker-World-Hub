@@ -1017,7 +1017,7 @@ export default function SettingsPage() {
                     <h1 style={styles.pageTitle}> Settings</h1>
                     {saved && (
                         <span style={{
-                            background: 'linear-gradient(135deg, #00ff88, #00cc66)',
+                            background: 'linear-gradient(135deg, #0369a1, #075985)',
                             padding: '8px 20px',
                             borderRadius: 8,
                             fontSize: 14,
@@ -1172,7 +1172,7 @@ export default function SettingsPage() {
                                 {/* Build Your Avatar Card */}
                                 <div style={{
                                     ...styles.card,
-                                    background: 'linear-gradient(135deg, rgba(24, 119, 242, 0.15), rgba(66, 183, 42, 0.08))',
+                                    background: 'linear-gradient(135deg, rgba(24, 119, 242, 0.15), rgba(29, 155, 240, 0.08))',
                                     border: '1px solid rgba(24, 119, 242, 0.3)',
                                 }}>
                                     <h3 style={{ ...styles.cardTitle, color: '#1877F2', marginBottom: 8 }}>
@@ -1391,7 +1391,7 @@ export default function SettingsPage() {
                                         {passwordResetStatus === 'sending' ? 'Sending...' : 'Change Password'}
                                     </button>
                                     {passwordResetStatus === 'sent' && (
-                                        <div style={{ padding: '8px 12px', marginBottom: 8, background: 'rgba(49, 162, 76, 0.15)', border: '1px solid rgba(49, 162, 76, 0.3)', borderRadius: 8, color: '#31A24C', fontSize: 13 }}>
+                                        <div style={{ padding: '8px 12px', marginBottom: 8, background: 'rgba(29, 155, 240, 0.15)', border: '1px solid rgba(29, 155, 240, 0.3)', borderRadius: 8, color: '#1D9BF0', fontSize: 13 }}>
                                             Password Reset Email Sent! Check Your Inbox.
                                         </div>
                                     )}
@@ -1511,7 +1511,7 @@ export default function SettingsPage() {
                                             href="/hub/settings/notifications"
                                             style={{
                                                 display: 'inline-block', marginTop: '10px', fontSize: '0.9rem',
-                                                color: '#2dd4bf', textDecoration: 'none',
+                                                color: '#38bdf8', textDecoration: 'none',
                                             }}
                                         >
                                             Choose Exactly Which Alerts Reach Your Phone &rarr;
@@ -1922,10 +1922,10 @@ export default function SettingsPage() {
                                                                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
                                                                         <div style={{
                                                                             width: 34, height: 34, borderRadius: 8,
-                                                                            background: isCredit ? 'rgba(49, 162, 76, 0.15)' : 'rgba(240, 40, 73, 0.15)',
+                                                                            background: isCredit ? 'rgba(29, 155, 240, 0.15)' : 'rgba(240, 40, 73, 0.15)',
                                                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                                             fontSize: 15, fontWeight: 700, flexShrink: 0,
-                                                                            color: isCredit ? '#31a24c' : '#f02849',
+                                                                            color: isCredit ? '#1d9bf0' : '#f02849',
                                                                         }}>{isCredit ? '↑' : '↓'}</div>
                                                                         <div style={{ minWidth: 0 }}>
                                                                             <div style={{ fontSize: 13, fontWeight: 500, color: '#e4e6eb', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1938,7 +1938,7 @@ export default function SettingsPage() {
                                                                     </div>
                                                                     <div style={{
                                                                         fontSize: 14, fontWeight: 600, flexShrink: 0, marginLeft: 12,
-                                                                        color: isCredit ? '#31a24c' : '#f02849',
+                                                                        color: isCredit ? '#1d9bf0' : '#f02849',
                                                                     }}>
                                                                         {isCredit ? '+' : ''}{(tx.amount || tx.diamonds || 0).toLocaleString()}
                                                                     </div>
@@ -1990,7 +1990,7 @@ export default function SettingsPage() {
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                                                     {billingOrders.map(order => {
                                                         const statusMap = {
-                                                            completed: { bg: 'rgba(49, 162, 76, 0.12)', color: '#31a24c', label: 'Completed' },
+                                                            completed: { bg: 'rgba(29, 155, 240, 0.12)', color: '#1d9bf0', label: 'Completed' },
                                                             pending: { bg: 'rgba(134, 218, 255, 0.12)', color: '#86daff', label: 'Pending' },
                                                             processing: { bg: 'rgba(35, 116, 225, 0.12)', color: '#2374e1', label: 'Processing' },
                                                             failed: { bg: 'rgba(240, 40, 73, 0.12)', color: '#f02849', label: 'Failed' },
@@ -2157,20 +2157,20 @@ export default function SettingsPage() {
                                             padding: '14px 18px',
                                             borderRadius: 10,
                                             background: promoResult.success
-                                                ? 'rgba(49, 162, 76, 0.15)'
+                                                ? 'rgba(29, 155, 240, 0.15)'
                                                 : 'rgba(255, 71, 87, 0.15)',
-                                            border: `1px solid ${promoResult.success ? 'rgba(49, 162, 76, 0.4)' : 'rgba(255, 71, 87, 0.4)'}`,
+                                            border: `1px solid ${promoResult.success ? 'rgba(29, 155, 240, 0.4)' : 'rgba(255, 71, 87, 0.4)'}`,
                                             display: 'flex',
                                             alignItems: 'center',
                                             gap: 12,
                                             animation: 'fadeIn 0.3s ease',
                                         }}>
                                             <span style={{ fontSize: 24 }}>
-                                                {promoResult.success ? '✅' : '❌'}
+                                                {promoResult.success ? '✓' : '❌'}
                                             </span>
                                             <div>
                                                 <div style={{
-                                                    color: promoResult.success ? '#31A24C' : '#ff4757',
+                                                    color: promoResult.success ? '#1D9BF0' : '#ff4757',
                                                     fontWeight: 600,
                                                     fontSize: 14,
                                                 }}>
@@ -2325,8 +2325,8 @@ export default function SettingsPage() {
                                                                 </div>
                                                             </div>
                                                             <div style={{ display: 'flex', gap: 16, marginTop: 10, fontSize: 12, color: '#B0B3B8', flexWrap: 'wrap' }}>
-                                                                <span>Payment Type: <strong style={{ color: agent.is_prepaid ? '#31A24C' : '#ea580c' }}>{agent.is_prepaid ? 'Prepaid' : 'Credit'}</strong></span>
-                                                                <span>Status: <strong style={{ color: agent.status === 'active' ? '#31A24C' : '#FA383E' }}>{agent.status}</strong></span>
+                                                                <span>Payment Type: <strong style={{ color: agent.is_prepaid ? '#1D9BF0' : '#ea580c' }}>{agent.is_prepaid ? 'Prepaid' : 'Credit'}</strong></span>
+                                                                <span>Status: <strong style={{ color: agent.status === 'active' ? '#1D9BF0' : '#FA383E' }}>{agent.status}</strong></span>
                                                                 {(agent.rakeback_percentage || 0) > 0 && (
                                                                     <span>Player Rakeback You Can Offer: <strong style={{ color: '#2374E1' }}>{((agent.rakeback_percentage || 0) * 100).toFixed(0)}%</strong></span>
                                                                 )}
@@ -2514,7 +2514,7 @@ export default function SettingsPage() {
                                         {exportLoading ? 'Compiling Data...' : 'Download My Data'}
                                     </button>
                                     {exportFeedback && (
-                                        <div style={{ padding: '8px 12px', marginTop: 8, background: exportFeedback.type === 'success' ? 'rgba(49, 162, 76, 0.15)' : 'rgba(255, 71, 87, 0.15)', border: `1px solid ${exportFeedback.type === 'success' ? 'rgba(49, 162, 76, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`, borderRadius: 8, color: exportFeedback.type === 'success' ? '#31A24C' : '#ff4757', fontSize: 13 }}>
+                                        <div style={{ padding: '8px 12px', marginTop: 8, background: exportFeedback.type === 'success' ? 'rgba(29, 155, 240, 0.15)' : 'rgba(255, 71, 87, 0.15)', border: `1px solid ${exportFeedback.type === 'success' ? 'rgba(29, 155, 240, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`, borderRadius: 8, color: exportFeedback.type === 'success' ? '#1D9BF0' : '#ff4757', fontSize: 13 }}>
                                             {exportFeedback.message}
                                         </div>
                                     )}

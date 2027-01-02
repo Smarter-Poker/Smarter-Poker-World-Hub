@@ -192,7 +192,7 @@ export default function AggregateReports() {
                   </article>
                   <article className={`sd-metric ${s.card}`}>
                     <span className={s.eyebrow}>Weighted Flop Bet Freq</span>
-                    <strong className={s.subTitle} style={{ color: '#6ee7b7', fontSize: 22 }}>
+                    <strong className={s.subTitle} style={{ color: '#a5dcfb', fontSize: 22 }}>
                       {totals ? `${totals.betPct}%` : '--'}
                     </strong>
                     <p className={s.copy}>Across {totals?.spots ?? 0} Flop Nodes</p>
@@ -264,7 +264,7 @@ export default function AggregateReports() {
                               <td style={{ padding: '10px 8px', fontWeight: 700, color: '#e2e8f0' }}>{row.key}</td>
                               <td style={{ padding: '10px 8px', color: '#94a3b8' }}>{row.spots}</td>
                               <td style={{ padding: '10px 8px', color: '#38bdf8', fontWeight: 700 }}>{row.betPct}%</td>
-                              <td style={{ padding: '10px 8px', color: '#6ee7b7', fontWeight: 700 }}>{row.checkPct}%</td>
+                              <td style={{ padding: '10px 8px', color: '#a5dcfb', fontWeight: 700 }}>{row.checkPct}%</td>
                               <td style={{ padding: '10px 8px', color: '#f87171', fontWeight: 700 }}>{row.raisePct}%</td>
                               <td style={{ padding: '10px 8px', minWidth: 140 }}>
                                 <div
@@ -272,7 +272,7 @@ export default function AggregateReports() {
                                   style={{ display: 'flex', height: 8, width: '100%', background: '#0f172a', borderRadius: 4, overflow: 'hidden' }}
                                 >
                                   <div style={{ width: `${betW}%`, background: '#0ea5e9' }} />
-                                  <div style={{ width: `${checkW}%`, background: '#22c55e' }} />
+                                  <div style={{ width: `${checkW}%`, background: '#38bdf8' }} />
                                   <div style={{ width: `${raiseW}%`, background: '#ef4444' }} />
                                 </div>
                               </td>

@@ -123,7 +123,7 @@ export default function TriviaUpcomingCountdownBanner({
                     gap: '10px',
                     padding: '10px 14px',
                     borderRadius: '10px',
-                    border: '1px solid #4ade80',
+                    border: '1px solid #5b9dff',
                     background: 'rgba(10, 28, 38, 0.96)',
                     color: '#f2f7ff',
                     fontSize: '13px',
@@ -146,7 +146,7 @@ export default function TriviaUpcomingCountdownBanner({
                             padding: '0 14px',
                             borderRadius: '8px',
                             background: '#0c4ea9',
-                            border: '1px solid #4ade80',
+                            border: '1px solid #5b9dff',
                             color: '#f2f7ff',
                             fontSize: '13px',
                             fontWeight: 700,
@@ -243,7 +243,7 @@ export default function TriviaUpcomingCountdownBanner({
                             <strong
                                 role="timer"
                                 aria-live="off"
-                                style={{ color: '#4ade80', fontVariantNumeric: 'tabular-nums' }}
+                                style={{ color: '#5b9dff', fontVariantNumeric: 'tabular-nums' }}
                             >
                                 {model.clockText}
                             </strong>

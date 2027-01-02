@@ -10,7 +10,7 @@ import { countLabel } from '../../lib/format/countLabel.mjs';
 const DEFAULT_GOALS = [
   { id: 'hands', label: 'Hands Played', target: 500, current: 0, unit: 'hands', icon: '', color: '#3b82f6'},
   { id: 'study', label: 'Study Time', target: 60, current: 0, unit: 'min', icon: '', color: '#86daff'},
-  { id: 'drills', label: 'Drills Completed', target: 20, current: 0, unit: 'drills', icon: '', color: '#10b981'},
+  { id: 'drills', label: 'Drills Completed', target: 20, current: 0, unit: 'drills', icon: '', color: '#f4f8ff'},
   { id: 'accuracy', label: 'GTO Accuracy', target: 75, current: 0, unit: '%', icon: '✓', color: '#86daff'},
   { id: 'reviews', label: 'Hand Reviews', target: 10, current: 0, unit: 'hands', icon: '', color: '#86daff'},
   { id: 'evloss', label: 'Max EV Loss', target: 5, current: 0, unit: 'bb/100', icon: '', color: '#ef4444', inverted: true },
@@ -46,7 +46,7 @@ function ProgressBar({ current, target, color, inverted }) {
           position: 'absolute',
           left: 0, top: 0, bottom: 0,
           width: `${pct}%`,
-          background: isComplete ? '#10b981' : color,
+          background: isComplete ? '#f4f8ff' : color,
           borderRadius: 4,
           transition: 'width 0.3s ease',
         }}
@@ -65,16 +65,16 @@ function GoalCard({ goal, onUpdate }) {
   return (
     <div style={{
       padding: 14,
-      background: isComplete ? 'rgba(16,185,129,0.08)' : 'rgba(255,255,255,0.03)',
+      background: isComplete ? 'rgba(244,248,255,0.08)' : 'rgba(255,255,255,0.03)',
       borderRadius: 10,
-      border: `1px solid ${isComplete ? 'rgba(16,185,129,0.3)' : 'rgba(255,255,255,0.08)'}`,
+      border: `1px solid ${isComplete ? 'rgba(244,248,255,0.3)' : 'rgba(255,255,255,0.08)'}`,
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 18 }}>{goal.icon}</span>
           <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>{goal.label}</span>
         </div>
-        {isComplete && <span style={{ fontSize: 12, fontWeight: 700, color: '#10b981', background: 'rgba(16,185,129,0.15)', padding: '2px 8px', borderRadius: 4 }}>DONE</span>}
+        {isComplete && <span style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff', background: 'rgba(244,248,255,0.15)', padding: '2px 8px', borderRadius: 4 }}>DONE</span>}
       </div>
 
       <ProgressBar current={goal.current} target={goal.target} color={goal.color} inverted={goal.inverted} />
@@ -163,10 +163,10 @@ function SessionGoalTracker() {
         <div style={{ marginBottom: 16, padding: 12, background: 'rgba(96, 165, 250,0.08)', borderRadius: 8, border: '1px solid rgba(96, 165, 250,0.2)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
             <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>Session Progress</span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: totalPct >= 100 ? '#10b981' : '#86daff' }}>{totalPct}%</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: totalPct >= 100 ? '#f4f8ff' : '#86daff' }}>{totalPct}%</span>
           </div>
           <div style={{ height: 10, background: 'rgba(255,255,255,0.08)', borderRadius: 5, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${totalPct}%`, background: totalPct >= 100 ? '#10b981' : 'linear-gradient(90deg, #60a5fa, #60a5fa)', borderRadius: 5, transition: 'width 0.3s ease' }} />
+            <div style={{ height: '100%', width: `${totalPct}%`, background: totalPct >= 100 ? '#f4f8ff' : 'linear-gradient(90deg, #60a5fa, #60a5fa)', borderRadius: 5, transition: 'width 0.3s ease' }} />
           </div>
           <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
             <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Current Streak: <span style={{ color: '#86daff', fontWeight: 700 }}>{countLabel(currentStreak, 'Day')}</span></span>
@@ -197,11 +197,11 @@ function SessionGoalTracker() {
               <div key={i} style={{
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                 padding: '10px 12px', background: 'rgba(255,255,255,0.03)', borderRadius: 8,
-                border: `1px solid ${s.completed >= s.total ? 'rgba(16,185,129,0.2)' : 'rgba(255,255,255,0.06)'}`,
+                border: `1px solid ${s.completed >= s.total ? 'rgba(244,248,255,0.2)' : 'rgba(255,255,255,0.06)'}`,
               }}>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                   <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{s.date}</span>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: s.completed >= s.total ? '#10b981' : s.completed >= s.total - 1 ? '#86daff' : '#ef4444' }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: s.completed >= s.total ? '#f4f8ff' : s.completed >= s.total - 1 ? '#86daff' : '#ef4444' }}>
                     {s.completed}/{s.total} Goals
                   </span>
                 </div>

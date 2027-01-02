@@ -3,7 +3,7 @@
  * wall. The rims, readout wells and buttons are the VIP kit's own (composed
  * from VipKit.module.css or rendered by its components); this file adds only
  * the wall's bevelled title bar and LED-seamed rows. Inks are white, silver
- * and ice blue; green and red mark a real win or loss and nothing else.
+ * and ice blue; success ink and red mark a real win or loss and nothing else.
  */
 .panel {
   composes: kit frame from '../vip/VipKit.module.css';
@@ -336,7 +336,7 @@
   text-shadow: 0 1px 2px #000;
 }
 .pot { composes: meta; text-align: right; }
-.up { color: var(--sd-green, #4dc660) !important; }
+.up { color: var(--sd-green, #5b9dff) !important; }
 .down { color: var(--sd-red, #ff8a93) !important; }
 .detail {
   display: grid;

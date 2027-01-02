@@ -18,7 +18,7 @@ const TURN_TEXTURES = [
     effect: 'Connected turns (making 4-to-a-straight) slow down both players.',
     ipAction: 'Reduce c-bet frequency. Check back medium-strength hands for pot control.',
     oopAction: 'Lead with made straights. Check-raise bluff representing the straight.' },
-  { card: 'Brick / Low Card', type: 'Static', color: '#22c55e', icon: '■',
+  { card: 'Brick / Low Card', type: 'Static', color: '#38bdf8', icon: '■',
     effect: 'Board stays similar. Whoever had range advantage on flop keeps it.',
     ipAction: 'Continue your flop line. Double barrel bluffs with equity. Value bet thin.',
     oopAction: 'If you check-called flop, continue check-calling. Your range is defined.' },
@@ -61,8 +61,8 @@ export default function TurnTextureGuide() {
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{tex.effect}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>In Position</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>In Position</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{tex.ipAction}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

@@ -129,8 +129,8 @@ const styles = {
     },
 
     answerButtonCorrect: {
-        background: 'linear-gradient(180deg, #14df75 0%, #00ad4e 56%, #006d30 100%)',
-        border: '1px solid #86efac',
+        background: 'linear-gradient(180deg, #38bdf8 0%, #0284c7 56%, #075985 100%)',
+        border: '1px solid #bae6fd',
     },
 
     answerButtonWrong: {
@@ -506,7 +506,7 @@ export default function GTOQuestionCard({
                     const coach = catalogCoach(gameId, question, selectedId);
                     const cue = (pt && coach && portugueseMethod(coach.method)) || coach;
                     const localizedExplanation = translated ? question.ptReview : pt && portugueseExplanation(question.explanation || explanation);
-                    const resultColor = isCorrect ? '#53f2a0' : '#ff6670';
+                    const resultColor = isCorrect ? '#94dcfe' : '#ff6670';
                     const selectedText = question.options?.find(option => option.id === selectedId)?.text || selectedId || 'No Answer';
                     const correctText = question.options?.find(option => option.id === question.correctAnswer)?.text || question.correctAnswer || 'Not Available';
                     return (
@@ -533,7 +533,7 @@ export default function GTOQuestionCard({
                                     color: resultColor,
                                     border: `2px solid ${resultColor}`,
                                     background: 'linear-gradient(145deg, rgba(255,255,255,.18), rgba(0,0,0,.5))',
-                                    boxShadow: `inset 0 1px rgba(255,255,255,.3), 0 0 30px ${isCorrect ? 'rgba(28,222,128,.35)' : 'rgba(255,55,75,.38)'}`,
+                                    boxShadow: `inset 0 1px rgba(255,255,255,.3), 0 0 30px ${isCorrect ? 'rgba(87,201,255,.35)' : 'rgba(255,55,75,.38)'}`,
                                 }}
                             >
                                 {isCorrect ? '✓' : '✕'}
@@ -549,13 +549,13 @@ export default function GTOQuestionCard({
                                 width: '100%',
                                 marginBottom: 14,
                             }}>
-                                <div style={{ padding: 12, background: 'rgba(0,0,0,.42)', border: `1px solid ${isCorrect ? 'rgba(83,242,160,.5)' : 'rgba(255,102,112,.55)'}` }}>
+                                <div style={{ padding: 12, background: 'rgba(0,0,0,.42)', border: `1px solid ${isCorrect ? 'rgba(148,220,254,.5)' : 'rgba(255,102,112,.55)'}` }}>
                                     <div style={{ color: '#91a9b7', fontSize: 12, fontWeight: 850, letterSpacing: 1.4, textTransform: 'uppercase' }}>{pt ? 'Sua resposta' : 'Your Answer'}</div>
                                     <div style={{ color: resultColor, fontSize: 15, fontWeight: 850, marginTop: 4 }}>{optionText(selectedText)}</div>
                                 </div>
-                                <div style={{ padding: 12, background: 'rgba(0,0,0,.42)', border: '1px solid rgba(83,242,160,.55)' }}>
+                                <div style={{ padding: 12, background: 'rgba(0,0,0,.42)', border: '1px solid rgba(148,220,254,.55)' }}>
                                     <div style={{ color: '#91a9b7', fontSize: 12, fontWeight: 850, letterSpacing: 1.4, textTransform: 'uppercase' }}>{pt ? 'Resposta correta' : 'Correct Answer'}</div>
-                                    <div style={{ color: '#53f2a0', fontSize: 15, fontWeight: 850, marginTop: 4 }}>{optionText(correctText)}</div>
+                                    <div style={{ color: '#94dcfe', fontSize: 15, fontWeight: 850, marginTop: 4 }}>{optionText(correctText)}</div>
                                 </div>
                             </div>
                             <div

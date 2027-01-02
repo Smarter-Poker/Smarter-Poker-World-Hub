@@ -384,7 +384,7 @@ const mtt_bubble_abuse: GameDefinition = {
 
     visuals: {
         themeSkin: 'tournament_green',
-        accentColor: '#22c55e'
+        accentColor: '#38bdf8'
     },
 
     difficulty: {
@@ -864,7 +864,7 @@ const sat_bubble_folding: GameDefinition = {
 
     visuals: {
         themeSkin: 'tournament_green',
-        accentColor: '#22c55e'
+        accentColor: '#38bdf8'
     },
 
     difficulty: {

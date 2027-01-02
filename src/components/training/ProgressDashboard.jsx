@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const PROGRESS_AREAS = [
-  { area: 'Preflop Fundamentals', icon: '◇', color: '#22c55e',
+  { area: 'Preflop Fundamentals', icon: '◇', color: '#38bdf8',
     skills: ['Open-raise ranges by position', '3-bet/4-bet ranges', 'Blind defense frequencies', 'Squeeze play spots'],
     metrics: 'VPIP: 22-28% | PFR: 18-24% | 3-Bet: 7-10%',
     checkpoints: '[ ] Can recite UTG range from memory | [ ] Know 3-bet ranges vs each position | [ ] Understand SB 3-bet or fold',
@@ -76,8 +76,8 @@ export default function ProgressDashboard() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Checkpoints</div>
             <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', whiteSpace: 'pre-wrap' }}>{area.checkpoints}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Mastery Signal</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>Mastery Signal</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{area.mastery}</div>
           </div>
         </div>

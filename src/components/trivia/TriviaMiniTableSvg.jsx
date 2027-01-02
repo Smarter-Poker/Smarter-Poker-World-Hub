@@ -310,12 +310,12 @@ export default function TriviaMiniTableSvg({ text, fourColor = null }) {
                 {/* Hero position + stack badge (bottom-center) */}
                 {heroBadgeText ? (
                     <g transform="translate(180, 142)">
-                        <rect x="-86" y="-10" width="172" height="20" rx="10" fill="#050607" stroke="#4ade80" strokeWidth="1.2" />
+                        <rect x="-86" y="-10" width="172" height="20" rx="10" fill="#050607" stroke="#5b9dff" strokeWidth="1.2" />
                         <text
                             x="0"
                             y="3.5"
                             textAnchor="middle"
-                            fill="#4ade80"
+                            fill="#5b9dff"
                             fontFamily="system-ui, -apple-system, sans-serif"
                             fontWeight="800"
                             fontSize="9.5"

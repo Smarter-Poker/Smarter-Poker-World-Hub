@@ -50,7 +50,7 @@ function getHeatColor(value, maxVal) {
   if (value === 0) return 'rgba(255,255,255,0.03)';
   const ratio = Math.min(value / (maxVal || 1), 1);
   if (ratio < 0.25) return `rgba(59, 130, 246, ${0.15 + ratio * 1.4})`;
-  if (ratio < 0.5) return `rgba(16, 185, 129, ${0.2 + ratio * 1.2})`;
+  if (ratio < 0.5) return `rgba(189, 208, 226, ${0.2 + ratio * 1.2})`;
   if (ratio < 0.75) return `rgba(56, 189, 248, ${0.3 + ratio * 0.8})`;
   return `rgba(239, 68, 68, ${0.4 + ratio * 0.6})`;
 }
@@ -212,7 +212,7 @@ function PositionFrequencyHeatmap() {
                           fontSize: 12,
                           fontWeight: 600,
                           cursor: 'pointer',
-                          background: delta > 0 ? `rgba(16,185,129,${Math.min(Math.abs(delta) / 20, 0.6)})` :
+                          background: delta > 0 ? `rgba(3,105,161,${Math.min(Math.abs(delta) / 20, 0.6)})` :
                                      delta < 0 ? `rgba(239,68,68,${Math.min(Math.abs(delta) / 20, 0.6)})` :
                                      'rgba(255,255,255,0.03)',
                           color: delta !== 0 ? '#fff' : 'rgba(255,255,255,0.3)',
@@ -244,7 +244,7 @@ function PositionFrequencyHeatmap() {
         <div style={{ display: 'flex', gap: 16, marginTop: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
           {[
             { label: 'Low (0-12%)', color: 'rgba(59,130,246,0.5)' },
-            { label: 'Medium (13-25%)', color: 'rgba(16,185,129,0.5)' },
+            { label: 'Medium (13-25%)', color: 'rgba(189,208,226,0.5)' },
             { label: 'High (26-40%)', color: 'rgba(56, 189, 248,0.6)' },
             { label: 'Very High (40%+)', color: 'rgba(239,68,68,0.7)' },
           ].map(l => (
@@ -260,7 +260,7 @@ function PositionFrequencyHeatmap() {
           <div style={{ marginTop: 16, padding: 14, background: 'rgba(56, 189, 248,0.08)', borderRadius: 8, border: '1px solid rgba(56, 189, 248,0.2)' }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>{positionSummary.pos} Summary</div>
             <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>
-              Primary Action: <span style={{ color: '#10b981', fontWeight: 600 }}>{positionSummary.topAction}</span> At {positionSummary.topFreq}% Frequency.
+              Primary Action: <span style={{ color: '#bdd0e2', fontWeight: 600 }}>{positionSummary.topAction}</span> At {positionSummary.topFreq}% Frequency.
               {' '}Combined Action Frequency Across All Lines: {positionSummary.total}%.
               {selectedCell?.action && (
                 <span> Currently Viewing: <span style={{ color: '#86daff', fontWeight: 600 }}>{selectedCell.action}</span> = {data[selectedCell.pos]?.[selectedCell.action] || 0}%

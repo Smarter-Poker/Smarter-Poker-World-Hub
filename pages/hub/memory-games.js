@@ -250,7 +250,7 @@ const ALL_RANGE_LAB_SCENARIOS = [
 // loading an entire game bundle just to render the range grid.
 const ACTION_COLORS = {
   fold: { bg: 'rgba(100, 116, 139, 0.3)', border: '#64748B', label: 'FOLD', key: '1' },
-  call: { bg: 'rgba(16, 185, 129, 0.5)', border: '#10B981', label: 'CALL', key: '2' },
+  call: { bg: 'rgba(56, 189, 248, 0.5)', border: '#38BDF8', label: 'CALL', key: '2' },
   raise: { bg: 'rgba(239, 68, 68, 0.5)', border: '#EF4444', label: 'RAISE', key: '3' },
   raise_small: { bg: 'rgba(249, 115, 22, 0.5)', border: '#F97316', label: 'RAISE SM', key: '4' },
   raise_big: { bg: 'rgba(168, 85, 247, 0.5)', border: '#A855F7', label: 'RAISE BIG', key: '5' },
@@ -1341,7 +1341,7 @@ export default function MemoryGamesPage() {
         particleCount: 200,
         spread: 120,
         origin: { y: 0.6 },
-        colors: ['#86daff', '#1981ec', '#39e9a5'],
+        colors: ['#86daff', '#1981ec', '#f4f8ff'],
       });
 
       // Update combo
@@ -1447,7 +1447,7 @@ export default function MemoryGamesPage() {
     const y = rect
       ? Math.max(40, Math.min(viewportH - 40, rect.top + Math.min(rect.height, viewportH) / 2))
       : viewportH / 2;
-    EffectsEngine.particles(x, y, 20, '#00ff88');
+    EffectsEngine.particles(x, y, 20, '#74dfff');
   };
 
   // Next scenario
@@ -1819,7 +1819,7 @@ export default function MemoryGamesPage() {
 
   // Timer color
   const getTimerColor = () => {
-    if (timeRemaining > 30) return '#00ff88';
+    if (timeRemaining > 30) return '#74dfff';
     if (timeRemaining > 10) return '#ff8a3d';
     return '#ff4444';
   };
@@ -2643,7 +2643,7 @@ export default function MemoryGamesPage() {
                           const isLast = i === arr.length - 1;
                           const color =
                             (s.score || 0) >= 85
-                              ? '#22C55E'
+                              ? '#38BDF8'
                               : (s.score || 0) >= 60
                                 ? '#3B82F6'
                                 : '#bdd0e2';
@@ -2691,7 +2691,7 @@ export default function MemoryGamesPage() {
                                       : 'D';
                             const gradeColor = {
                               S: '#86daff',
-                              A: '#22C55E',
+                              A: '#38BDF8',
                               B: '#3B82F6',
                               C: '#bdd0e2',
                               D: '#EF4444',

@@ -10,7 +10,7 @@ const TOTAL_LEVELS = TRAINING_CONFIG.totalLevels;
 
 const CATEGORY_META = {
     MTT: { label: 'Tournament Sector', accent: '#86daff' },
-    CASH: { label: 'Cash Sector', accent: '#62e9a6' },
+    CASH: { label: 'Cash Sector', accent: '#f4f8ff' },
     SPINS: { label: 'Spin Sector', accent: '#86daff' },
     PSYCHOLOGY: { label: 'Mental Sector', accent: '#86daff' },
     ADVANCED: { label: 'Solver Sector', accent: '#68d8ff' },
@@ -184,7 +184,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress, pl
                     letter-spacing: .08em;
                     text-transform: uppercase;
                 }
-                .sp-casino-game-mastered { color: #70f2bf; border-color: rgba(75,238,176,.58); }
+                .sp-casino-game-mastered { color: #a0e0ff; border-color: rgba(140,218,255,.58); }
                 .sp-casino-game-body {
                     display: flex;
                     min-width: 0;

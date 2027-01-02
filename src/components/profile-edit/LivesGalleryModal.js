@@ -89,7 +89,7 @@ export default function LivesGalleryModal({ isOpen, onClose, userLives, user, se
                                             {/* Status badge */}
                                             <div style={{
                                                 position: 'absolute', top: 8, left: 8,
-                                                background: live.is_posted ? '#42B72A' : '#FA383E',
+                                                background: live.is_posted ? '#0369A1' : '#FA383E',
                                                 color: 'white',
                                                 padding: '4px 8px', borderRadius: 4, fontSize: 11, fontWeight: 600
                                             }}>{live.is_posted ? 'Posted' : 'Draft'}</div>

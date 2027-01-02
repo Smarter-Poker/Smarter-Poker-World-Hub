@@ -156,7 +156,7 @@ function ColumnPlot({ mode, model, bins, displayEUR }) {
           {mode === 'bar' && (
             <Bar dataKey="cents" maxBarSize={34} isAnimationActive={false}>
               {rows.map((row) => (
-                <Cell key={row.date} fill={row.cents < 0 ? '#f68487' : '#67cba0'} />
+                <Cell key={row.date} fill={row.cents < 0 ? '#f68487' : '#60c0f1'} />
               ))}
             </Bar>
           )}

@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const CAPPED_SPOTS = [
-  { action: 'Villain calls flop + turn on K♠Q♦7♣ 4♥', capped: true, color: '#22c55e',
+  { action: 'Villain calls flop + turn on K♠Q♦7♣ 4♥', capped: true, color: '#38bdf8',
     maxHand: 'KQ two pair (usually just Kx or Qx)',
     reason: 'If they had KK, QQ, or a set, they would have raised. Calling twice = capped at top pair.',
     exploit: 'Overbet the river. They can\'t have the nuts, so your overbets get max fold equity.' },
@@ -14,11 +14,11 @@ const CAPPED_SPOTS = [
     maxHand: 'AA, AK (uncapped)',
     reason: '3-bet range includes AA, AK. They\'re not capped - their range is strong.',
     exploit: 'Don\'t try to overbet bluff. Their range has too many nutted hands.' },
-  { action: 'Villain checks back flop on T♥9♣5♠', capped: true, color: '#22c55e',
+  { action: 'Villain checks back flop on T♥9♣5♠', capped: true, color: '#38bdf8',
     maxHand: 'Medium pairs, weak Tx, draws',
     reason: 'Checking back as PFR = giving up on strong hands. Sets, overpairs, and ATo+ would c-bet.',
     exploit: 'Probe turn and river aggressively. Their range is face-up weak.' },
-  { action: 'Villain calls pre, flop, turn on J♣T♠6♦2♥', capped: true, color: '#22c55e',
+  { action: 'Villain calls pre, flop, turn on J♣T♠6♦2♥', capped: true, color: '#38bdf8',
     maxHand: 'Top pair (Jx), maybe JT',
     reason: 'Three streets of calling = never a raise. Their hand is mediocre and they know it.',
     exploit: 'Polarize on river: overbet with nuts and bluffs. They fold everything but the top of their capped range.' },
@@ -34,7 +34,7 @@ export default function CappedRangeDetector() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #0284c7, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Capped Range Detector
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Spot When Villain's Range Has A Ceiling - Then Crush Them.</p>
@@ -55,8 +55,8 @@ export default function CappedRangeDetector() {
         <div style={{ fontSize: 13, color: '#e2e8f0', fontWeight: 600, marginBottom: 8 }}>{spot.action}</div>
 
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          <div style={{ background: `${spot.capped ? '#22c55e' : '#ef4444'}15`, borderRadius: 8, padding: '6px 16px' }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: spot.capped ? '#22c55e' : '#ef4444' }}>
+          <div style={{ background: `${spot.capped ? '#38bdf8' : '#ef4444'}15`, borderRadius: 8, padding: '6px 16px' }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: spot.capped ? '#38bdf8' : '#ef4444' }}>
               {spot.capped ? '✓ CAPPED': '✕ UNCAPPED'}
             </div>
           </div>

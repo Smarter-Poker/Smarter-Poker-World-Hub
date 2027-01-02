@@ -120,7 +120,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     // still get 500 diamonds for verifying there phone number... make that the
     // promo"). The paid $1 VIP signup adds its own 500 Diamonds and 25 chips, so
     // the console owns the subtitle and both reward labels in every visible state.
-    // An account made Dec 23, 2026 to Feb 28, 2027 also earns 25 free chips with the phone alone.
+    // An account made Dec 23, 2026 to Jan 31, 2027 also earns 25 free chips with the phone alone.
     const decemberChips = isDecemberSignup(signedUpAt);
     const headline = choice === 'both' && decemberChips
         ? (isCode ? 'Enter The Code For Your First 25 Chips And 500 Diamonds' : 'Verify For 25 Chips + 500 Diamonds. Double Both With $1 VIP')

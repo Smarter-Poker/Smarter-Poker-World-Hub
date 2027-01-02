@@ -58,7 +58,7 @@ export default function BeginnerLeakRadarCard({ leaks = [], courseOrder }) {
             padding: 16,
             borderRadius: 6,
             background: '#06101F',
-            border: '1px solid rgba(74, 222, 128, 0.3)',
+            border: '1px solid rgba(125, 211, 252, 0.3)',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
@@ -67,7 +67,7 @@ export default function BeginnerLeakRadarCard({ leaks = [], courseOrder }) {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} aria-hidden="true" />
+            <CheckCircle2 size={18} color="#7DD3FC" style={{ flexShrink: 0 }} aria-hidden="true" />
             <span style={{ fontSize: 13.5, color: '#E2E8F0', fontWeight: 600 }}>
               No Active Beginner Leaks Detected - Take A Course Quiz Or Boss Exam To Populate Your Radar
             </span>
@@ -199,9 +199,9 @@ export default function BeginnerLeakRadarCard({ leaks = [], courseOrder }) {
                       minHeight: 44,
                       padding: '0 10px',
                       borderRadius: 6,
-                      background: 'rgba(74, 222, 128, 0.12)',
-                      border: '1px solid rgba(74, 222, 128, 0.34)',
-                      color: '#86EFAC',
+                      background: 'rgba(125, 211, 252, 0.12)',
+                      border: '1px solid rgba(125, 211, 252, 0.34)',
+                      color: '#BAE6FD',
                       fontSize: 12.5,
                       fontWeight: 700,
                       textDecoration: 'none',

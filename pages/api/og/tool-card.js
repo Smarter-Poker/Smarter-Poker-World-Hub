@@ -171,7 +171,7 @@ export function buildToolCardModel(searchParams) {
       {
         label: 'GTO ACCURACY SCORE',
         value: score !== null ? `${score}%` : '5-HAND DIAGNOSTIC',
-        accent: score !== null && score >= 80 ? '#34D399' : '#38BDF8',
+        accent: score !== null && score >= 80 ? '#BDD0E2' : '#38BDF8',
       },
       {
         label: 'PRIMARY LEAK',
@@ -181,7 +181,7 @@ export function buildToolCardModel(searchParams) {
       {
         label: bb100 !== null ? 'EST. BB/100 LEAK' : 'CHALLENGE',
         value: bb100 !== null ? `-${bb100} BB/100` : 'BEAT MY SCORE FREE',
-        accent: bb100 !== null && Number(bb100) > 0 ? '#F87171' : '#34D399',
+        accent: bb100 !== null && Number(bb100) > 0 ? '#F87171' : '#BDD0E2',
       },
     ];
 
@@ -194,7 +194,7 @@ export function buildToolCardModel(searchParams) {
       metrics,
       domain: 'Smarter.Poker/Tools/GTO-Leak-Finder',
       accentColor: '#38BDF8',
-      pillColor: '#34D399',
+      pillColor: '#BDD0E2',
     };
   }
 
@@ -219,7 +219,7 @@ export function buildToolCardModel(searchParams) {
       {
         label: 'SOLVER GRADE',
         value: grade,
-        accent: isOptimalGrade ? '#34D399' : '#86DAFF',
+        accent: isOptimalGrade ? '#BDD0E2' : '#86DAFF',
       },
     ];
 
@@ -232,7 +232,7 @@ export function buildToolCardModel(searchParams) {
       metrics,
       domain: 'Smarter.Poker/Hub/Training',
       accentColor: '#38BDF8',
-      pillColor: '#34D399',
+      pillColor: '#BDD0E2',
     };
   }
 
@@ -256,7 +256,7 @@ export function buildToolCardModel(searchParams) {
       {
         label: 'GTO ACCURACY',
         value: `${pct}%`,
-        accent: pct >= 80 ? '#34D399' : '#86DAFF',
+        accent: pct >= 80 ? '#BDD0E2' : '#86DAFF',
       },
     ];
 
@@ -269,7 +269,7 @@ export function buildToolCardModel(searchParams) {
       metrics,
       domain: `Smarter.Poker/Tools/Preflop-Ranges/${pos}`,
       accentColor: '#38BDF8',
-      pillColor: '#34D399',
+      pillColor: '#BDD0E2',
     };
   }
 
@@ -289,7 +289,7 @@ export function buildToolCardModel(searchParams) {
       {
         label: `${handB} EQUITY`,
         value: `${eqB}%`,
-        accent: '#34D399',
+        accent: '#BDD0E2',
       },
       {
         label: 'VARIANT',
@@ -307,7 +307,7 @@ export function buildToolCardModel(searchParams) {
       metrics,
       domain: 'Smarter.Poker/Tools/Odds',
       accentColor: '#38BDF8',
-      pillColor: '#34D399',
+      pillColor: '#BDD0E2',
     };
   }
 
@@ -447,7 +447,7 @@ export function buildToolCardModel(searchParams) {
       {
         label: statLabel,
         value: statValue,
-        accent: isFreerolls ? '#34D399' : '#38BDF8',
+        accent: isFreerolls ? '#BDD0E2' : '#38BDF8',
       },
     ],
     domain: isTrivia
@@ -462,7 +462,7 @@ export function buildToolCardModel(searchParams) {
               ? 'Smarter.Poker/Hub/Poker-Series'
               : 'Smarter.Poker/Tools',
     accentColor: '#38BDF8',
-    pillColor: '#34D399',
+    pillColor: '#BDD0E2',
   };
 }
 
@@ -508,7 +508,7 @@ export default async function handler(req) {
               left: 0,
               width: '100%',
               height: 6,
-              background: 'linear-gradient(90deg, #2563eb 0%, #38bdf8 55%, #34d399 100%)',
+              background: 'linear-gradient(90deg, #2563eb 0%, #38bdf8 55%, #0284c7 100%)',
               display: 'flex',
             }}
           />
@@ -524,7 +524,7 @@ export default async function handler(req) {
               borderRadius: 190,
               background:
                 model.mode === 'freerolls'
-                  ? 'radial-gradient(circle, rgba(52,211,153,0.18) 0%, rgba(52,211,153,0) 70%)'
+                  ? 'radial-gradient(circle, rgba(189,208,226,0.18) 0%, rgba(189,208,226,0) 70%)'
                   : 'radial-gradient(circle, rgba(56,189,248,0.2) 0%, rgba(56,189,248,0) 70%)',
               display: 'flex',
             }}
@@ -576,8 +576,8 @@ export default async function handler(req) {
                 alignItems: 'center',
                 padding: '8px 16px',
                 borderRadius: 0,
-                background: 'rgba(52,211,153,0.12)',
-                border: '1px solid rgba(52,211,153,0.45)',
+                background: 'rgba(189,208,226,0.12)',
+                border: '1px solid rgba(189,208,226,0.45)',
                 color: model.pillColor,
                 fontSize: 14,
                 fontWeight: 800,
