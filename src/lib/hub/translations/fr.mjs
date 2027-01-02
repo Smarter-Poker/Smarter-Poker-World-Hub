@@ -250,6 +250,8 @@ gJoinHint|Vous avez un code ? Commencez ici
 gEvent|Prochain événement
 gTonight|Poker ce soir
 gMiles|À {0} mi
+gTown|Où jouez-vous ?
+gTownHint|Parties à proximité
 gReview|Écrire un avis
 gReviewHint|Votre avis compte
 gPage|Voir la page

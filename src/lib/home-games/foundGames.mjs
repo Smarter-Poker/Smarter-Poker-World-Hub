@@ -271,10 +271,12 @@ const PLAIN = /^(?:the|a|an|at|of|and|bar|grill|pub|club|sports|restaurant|loung
 // Free Poker Network draws its week in the browser from data inside the page, so the words a
 // reader sees name no day. 115 good nights would have ended on January 31, 2027 over that.
 // Leagues that stopped stay in the same data without a season, so only a running one counts.
+// One it switched off keeps its season too, and says so before its week. With all of them off, no day is left.
 const weekInData = (html) => {
   const data = html.replaceAll('\\', '');
   const leagues = [...data.matchAll(/"schedule":\[((?:\{"day":"\w+day","times":\[[^\]]*\]\},?)+)\],"current_data":\{"current_season":("|null)/g)].filter(([, , season]) => season === '"');
-  return new Set(leagues.flatMap(([, week]) => [...week.matchAll(/"day":"(\w+day)"/g)].map(([, day]) => day)));
+  const on = leagues.filter((one) => !data.slice(data.lastIndexOf('"is_active":', one.index)).startsWith('"is_active":false'));
+  return leagues.length ? new Set(on.flatMap(([, week]) => [...week.matchAll(/"day":"(\w+day)"/g)].map(([, day]) => day))) : null;
 };
 /**
  * True when the page still speaks of poker and of this game's own place and day, false when it
@@ -284,7 +286,7 @@ const weekInData = (html) => {
 export function stillAdvertised(html, name, address = null) {
   const words = visible(html);
   const data = weekInData(html);
-  if (!data.size && !DAYS.some((one) => words.toLowerCase().includes(one.toLowerCase()))) return null;
+  if (!data && !DAYS.some((one) => words.toLowerCase().includes(one.toLowerCase()))) return null;
   const day = dayIn(name);
   // A league page lists many bars. One that left must not stay because another plays that day.
   const place = / At (.+?)(?: Poker)?(?:, |$)/.exec(name)?.[1] || '';
@@ -292,7 +294,7 @@ export function stillAdvertised(html, name, address = null) {
   // A bar renamed on the page is the same bar at the same door.
   const spot = /^\d+ \S+/.exec(address || '')?.[0];
   return (!mark || letters(words).includes(letters(mark)) || Boolean(spot && words.includes(spot))) && /\b(?:poker|hold[\s'-]{0,2}em|omaha)\b/i.test(words)
-    && (!day || (data.size ? data.has(day) : RegExp(`\\b(?:${day}s?|${day.slice(0, 3)}s?)\\b`, 'i').test(words)));
+    && (!day || (data ? data.has(day) : RegExp(`\\b(?:${day}s?|${day.slice(0, 3)}s?)\\b`, 'i').test(words)));
 }
 
 const NIGHT = new RegExp(`, (?:((?:${WEEKS.join('|')})(?: And (?:${WEEKS.join('|')}))*) )?(${DAYS.join('|')})(?: (\\d{1,2}):(\\d\\d) (AM|PM))?$`);
@@ -379,7 +381,7 @@ export const LEAGUE_SCHEDULES = Object.freeze({
   Riverchasers: regions('riverchasers'),
   'KB Kings Poker': regions('kb-kings-poker-company'),
   'Gorilla Games': regions('gorilla-games'),
-  'KOntenders Poker USA': regions('kontenders-poker-usa', 'austin', 'san-antonio', 'houston', 'dallas-fort-worth', 'temple-tx', 'charlotte', 'raleigh-durham'),
+  'KOntenders Poker USA': regions('kontenders-poker-usa', 'austin', 'san-antonio', 'houston', 'dallas-fort-worth', 'temple-tx', 'charlotte', 'raleigh-durham', 'sandhills-nc'),
 });
 const core = (words) => words.split(/[^A-Za-z0-9']+/).filter((word) => !PLAIN.test(word)).map(letters).join('');
 const LAST_WEEK = 7 * 86400000, THREE_WEEKS = 21 * 86400000;
@@ -478,6 +480,7 @@ function underDays(html, bar = () => false) {
   });
 }
 const RNR_TOWNS = { '9060 W Commercial Blvd': 'Sunrise', '503 SW 2nd Ave': 'Fort Lauderdale', '4437 Lyons Rd Suite 101': 'Coconut Creek' };
+const PRESTIGE_TOWNS = { pourhousebar: 'Shawnee', thesocialbargrill: 'Shawnee' };
 const nextOn = (now, day) => Array.from({ length: 7 }, (_, i) => new Date(now + i * DATE).toISOString().slice(0, 10)).find((date) => dayOf(date) === day);
 const HOLIDAYS = { 'christmas eve': '12-24', 'christmas day': '12-25', christmas: '12-25', "new year's eve": '12-31', "new year's day": '01-01', 'july 4th': '07-04', '4th of july': '07-04', 'independence day': '07-04', halloween: '10-31' };
 /** The date in "No game on 12/15/26" or "No game on Christmas Day" when it is near, or null. */
@@ -492,6 +495,34 @@ export function calledOff(line, now) {
   const years = year ? [Number(year.slice(-2)) + 2000] : [here, here + 1];
   return years.map((one) => one + '-' + part).find((day) => { const at = Date.parse(day + 'T12:00:00Z'); return at > now - 2 * DATE && at < now + 45 * DATE; }) || null;
 }
+/** "7:00 PM", "7pm" or "Noon" as 19:00 and 12:00, or nothing. */
+const at24 = (said) => {
+  const [, hour, minute, half] = /^(\d{1,2})(?::(\d\d))? ?([ap])m$/i.exec(text(said).replace(/^noon$/i, '12pm')) || [];
+  return hour && String(Number(hour) % 12 + (/p/i.test(half) ? 12 : 0)).padStart(2, '0') + ':' + (minute || '00');
+};
+const plain = (html) => text(visible(html || '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' '));
+// West of these lines a state may keep another clock, so a bar there is confirmed and never added.
+const SURE_EAST_OF = { ND: -101.5, SD: -100, NE: -100, KS: -100, TX: -104, KY: -86.1, IN: -86.3, MI: -87, FL: -84.5 };
+const SPECIAL = /\b(?:monthly|quarterly|ladies|championship|finals?|q[1-4])\b/i;
+/** The weekly nights of a league that keeps the WordPress events calendar. Its single events are left out. */
+function calendarNights(body, state, zipped) {
+  const { events, total_pages: pages } = JSON.parse(body);
+  // More than one page would mean that some bars are missing from this one.
+  if (!Array.isArray(events) || pages > 1) throw Error('The Calendar Changed');
+  return events.flatMap((event) => {
+    const title = plain(event.title), place = [event.venue].flat()[0] || {};
+    if (SPECIAL.test(title) || event.status !== 'publish' || event.all_day) return [];
+    const [, town, said] = /^\(([^()]+)\).* at (.+?)(?: \([^()]*\))? [–-] /i.exec(title) || [];
+    const city = text(place.city) || town;
+    const kept = plain(place.venue).replace(/ [–-] (.+)$/, (tail, last) => (last === city ? '' : tail));
+    // The title often has the whole name, "The Berkeley Inn", and sometimes only half of one.
+    const named = tidyBar(said || title);
+    const date = String(event.start_date).slice(0, 10);
+    return feedNight({ bar: !kept || letters(named).includes(letters(kept)) ? named : kept, day: dayOf(date), date, at: String(event.start_date).slice(11, 16), city, state, street: plain(place.address), phone: place.phone,
+      ...(zipped && { zip: text(place.zip), detail: event.url }) });
+  });
+}
+const twoWeeks = (site) => (now) => [0, 7].map((from) => `${site}/wp-json/tribe/events/v1/events?per_page=50&start_date=${[from, from + 6].map((days) => new Date(now + days * DATE).toISOString().slice(0, 10)).join('&end_date=')}`);
 /**
  * Leagues that print every bar they run in one reading, with its street and its own phone.
  * The address of each is fixed here. A representative's private mailbox in the answer is never read.
@@ -594,6 +625,131 @@ export const LEAGUE_FEEDS = Object.freeze({
       const [, street, city, state, zip] = /data-address="([^"]+), ([^",]+), ([A-Z]{2}) (\d{5})"/.exec(html) || [];
       return { street: street?.replace(/&#39;/g, "'").replace(/&amp;/g, '&'), city, state, zip };
     } },
+  // Its own site draws from two lists: every bar with its town, and every night by date, fifty at a
+  // time. Ten pages are two weeks. A bar's street with its ZIP and its phone stand on its own page.
+  'Free Poker Network': { page: 'https://freepokernetwork.com/venues', format: 'json', also: 'https://freepokernetwork.com/api/v1/venues/map',
+    urls: () => Array.from({ length: 10 }, (_, i) => `https://freepokernetwork.com/api/v1/upcoming-games?page=${i + 1}&per_page=50`),
+    nights: (body) => {
+      const [map, list] = body.split('\n').map((part) => JSON.parse(part).data);
+      const bars = new Map(map.map((bar) => [bar.alias, bar]));
+      if (!bars.size) throw Error('The Bar List Changed');
+      // A weekly night is named by its own date. Playoffs and special events have a name.
+      const weekly = list.items.filter((game) => /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) \w{3} \d\d \d{4}$/.test(game.name) && bars.has(game.venue?.alias));
+      const same = (game) => weekly.filter((one) => one.venue.alias === game.venue.alias && one.start_date === game.start_date).map((one) => one.start_time).sort();
+      return weekly.filter((game, i) => weekly.findIndex((one) => one.venue.alias === game.venue.alias && one.start_date === game.start_date) === i).flatMap((game) => {
+        const bar = bars.get(game.venue.alias), state = stateCode(text(bar.state)), starts = same(game);
+        const edge = SURE_EAST_OF[state];
+        return feedNight({ several: new Set(starts).size > 1, bar: bar.name, day: dayOf(game.start_date), date: game.start_date, at: starts[0], city: bar.city, state,
+          ...((!edge || (bar.lng && Number(bar.lng) > edge)) && { detail: 'https://freepokernetwork.com/venues/' + bar.alias }) });
+      });
+    },
+    place: (html) => {
+      const [, street, city, state, zip] = lines(html).map((line) => /^(?:● ?)?(\d.*), ([^,]+), ([A-Za-z]{2,}), (\d{5})$/.exec(line)).find(Boolean) || [];
+      // The league's own office number stands on every page.
+      const phone = [...html.matchAll(/"tel:([\d() .+-]{10,16})"/g)].map(([, one]) => usPhone(one)).find((one) => one && one !== '+17012939400');
+      return { street, city, state: stateCode(text(state)), zip, phone };
+    } },
+  'Not Quite Vegas': { page: 'https://www.notquitevegas.net/when', format: 'html',
+    urls: () => ['https://www.notquitevegas.net/when'],
+    nights: (body, _, now) => {
+      const pages = new Map([...body.matchAll(/<a href="venues\/(\d+)"[^<>]*>([^<]+)<\/a>/g)].map(([, id, name]) => [plain(name), id]));
+      let day = null;
+      return lines(body).flatMap((line, i, all) => {
+        if (DAYS.includes(line)) { day = line; return []; }
+        const at = at24(line), id = pages.get(all[i - 1]);
+        // "Cocoa/Port St. John" and "Cocoa Village" are both Cocoa.
+        return day && at && id ? feedNight({ weekly: true, bar: all[i - 1], day, date: nextOn(now, day), at, city: (all[i + 1] || '').split('/')[0].replace(/ Village$/, ''), state: 'FL', detail: 'https://www.notquitevegas.net/venues/' + id }) : [];
+      });
+    },
+    place: (html) => {
+      const print = lines(html);
+      const [, street, city, zip] = print.map((line) => /^(\d.*), ([A-Z][\w. ]+), FL (\d{5})$/.exec(line)).find(Boolean) || [];
+      return { street, city, state: 'FL', zip, phone: print.find((line) => /^\(\d{3}\) \d{3}-\d{4}$/.test(line)) };
+    } },
+  'Rocky Mountain Poker Venues': { page: 'https://rockymountainpokervenues.com/calendar/', format: 'json', urls: twoWeeks('https://rockymountainpokervenues.com'), nights: (body) => calendarNights(body, 'CO', true) },
+  // It typed a ZIP of the next county for one bar, so a street is completed from the map instead.
+  'All In Poker League': { page: 'https://www.allinleaguepoker.com/events/list/', format: 'json', urls: twoWeeks('https://www.allinleaguepoker.com'), nights: (body) => calendarNights(body, 'GA', false) },
+  // The names and numbers of its two hosts stand under the week and are never read.
+  'The Gamblers League': { page: 'https://www.thegamblersleague.com/', format: 'html',
+    urls: () => ['https://www.thegamblersleague.com/'],
+    nights: (body, _, now) => {
+      const row = (line) => /^- ?(\w+day)s - .*?\b1st game (\d{1,2}(?::\d\d)? ?[ap]m)(.*)$/i.exec(line);
+      return lines(body).flatMap((line, i, all) => {
+        const [, day, start, more] = row(line) || [];
+        if (!day) return [];
+        const bar = all.slice(0, i).reverse().find((one) => !row(one));
+        const end = all.slice(i + 1, i + 9).find((one) => !row(one)) || '';
+        const [, before, zip] = /^(\d.+), TN (\d{5})$/.exec(end) || [];
+        if (!before) return [];
+        // "555 South Lowry Street Smyrna" is printed without its comma.
+        const cut = before.includes(', ') ? before.lastIndexOf(', ') : before.lastIndexOf(' ');
+        return feedNight({ weekly: true, several: /2nd game/i.test(more), bar, day, date: nextOn(now, day), at: at24(start), city: before.slice(cut).replace(/^,? /, ''), state: 'TN', zip, street: before.slice(0, cut) });
+      });
+    } },
+  'Freeroll Atlanta': { page: 'https://www.freerollatlanta.com/schedule-2/', format: 'html',
+    urls: () => ['https://www.freerollatlanta.com/schedule-2/'],
+    nights: (body, _, now) => body.split('<h2 class="fre-schedule-day">').slice(1).flatMap((part) => {
+      const [, day, month, date] = /^(\w+day) (\d{1,2})\/(\d{1,2})</.exec(part) || [];
+      const year = new Date(now).getUTCFullYear();
+      const on = [year, year + 1].map((one) => new Date(Date.UTC(one, month - 1, date, 12))).find((one) => one > now - 2 * DATE && one < now + 21 * DATE)?.toISOString().slice(0, 10);
+      if (!on || dayOf(on) !== day) return [];
+      const rows = [...part.matchAll(/schedule-time">([^<]+)<\/span>\s*<span class="fre-schedule-venue">\s*<a href="(https:\/\/www\.freerollatlanta\.com\/venue\/[\w-]+\/)">([^<]+)<\/a>/g)];
+      return rows.filter(([, , link], i) => rows.findIndex((row) => row[2] === link) === i).flatMap(([, start, link, bar]) => feedNight({ several: rows.filter((row) => row[2] === link).length > 1, bar: plain(bar), day, date: on, at: at24(start), city: 'Atlanta', state: 'GA', detail: link }));
+    }),
+    place: (html) => {
+      const [, street, city, zip] = lines(html).map((line) => /^(\d.*), ([A-Z][\w. ]+), GA (\d{5})$/.exec(line)).find(Boolean) || [];
+      return { street, city, state: 'GA', zip };
+    } },
+  'Down To The Felt Amateur Poker League': { page: 'https://apl.downtothefeltonline.com/pages/venues/index.cfm', format: 'html',
+    urls: () => ['https://apl.downtothefeltonline.com/pages/venues/index.cfm'],
+    nights: (body, _, now) => body.split(/<h2>\s*(?=\w+day\s*<)/).slice(1).flatMap((part) => {
+      const day = /^\w+/.exec(part)[0];
+      return [...part.matchAll(/<article class="venue-card">[\s\S]*?<\/article>/g)].flatMap(([card]) => {
+        const [, id, bar] = /<h3>\s*<a href="\/pages\/venues\/profile\.cfm\?id=(\w{1,8})">([^<]+)</.exec(card) || [];
+        const [, city, state] = /● ?(.+?) ?, ([A-Z]{2})$/.exec(plain(/<p class="venue-location">([\s\S]*?)<\/p>/.exec(card)?.[1])) || [];
+        const start = /Start Time<\/span>\s*<strong>([^<]+)</.exec(card)?.[1];
+        return id && city && /Weekly Tournament/.test(card) ? feedNight({ weekly: true, bar: plain(bar), day, date: nextOn(now, day), at: at24(start), city, state, detail: 'https://apl.downtothefeltonline.com/pages/venues/profile.cfm?id=' + id }) : [];
+      });
+    }),
+    place: (html) => {
+      const print = lines(html), at = print.indexOf('Address');
+      const [, city, state, zip] = /^(.+?), ?([A-Z]{2}) (\d{5})$/.exec(print.slice(at + 2, at + 4).join(' ')) || [];
+      return { street: print[at + 1], city, state, zip, phone: print[print.indexOf('Phone', at) + 1] };
+    } },
+  // It prints no morning or evening: its games start between one in the afternoon and ten at night.
+  'Prestige Poker League': { page: 'https://prestigepoker.ning.com/', format: 'html',
+    urls: () => ['https://prestigepoker.ning.com/'],
+    nights: (body, _, now) => lines(body).flatMap((line, i, all) => {
+      const [, day, name] = /^(\w+day)s: ?(.{3,60})$/.exec(line) || [];
+      const [, first, second, place] = /^:? ?(\d{1,2}:\d\d) ?(?:& ?(\d{1,2}:\d\d))? (\d.+)$/.exec(all[i + 1] || '') || [];
+      if (!DAYS.includes(day) || !first || !/^(?:[1-9]|10):/.test(first)) return [];
+      // "CroninsBar&Grill" is typed without its spaces.
+      const bar = name.replace(/([a-z])(?=[A-Z&])/g, '$1 ').replace(/&(?=\w)/g, '& ');
+      const [, street, town] = /^(.+?)\.? ([A-Z][A-Za-z]+), ?KS$/.exec(place) || [];
+      const city = town === 'OP' ? 'Overland Park' : town || PRESTIGE_TOWNS[letters(bar)];
+      return city ? feedNight({ weekly: true, several: Boolean(second), bar, day, date: nextOn(now, day), at: at24(first + ' PM'), city, state: 'KS', street: street || place }) : [];
+    }) },
+  'Pub Poker Championship': { page: 'https://pubpokerchampionship.org/', format: 'html', also: 'https://pubpokerchampionship.org/index.php/home/locations/',
+    urls: () => ['https://pubpokerchampionship.org/'],
+    nights: (body, _, now) => {
+      const print = lines(body);
+      const bars = print.flatMap((line, i) => { const [, city, zip] = /^(.+), NC (\d{5})$/.exec(line) || []; return city ? [{ name: print[i - 2], street: print[i - 1], city, zip, phone: print[i + 1] }] : []; });
+      if (!bars.length) throw Error('The Bar List Changed');
+      return print.flatMap((line) => {
+        const [, day, name, start] = /^(\w+day)s?: (.+?) [–-] (\d{1,2}:\d\d [AP]M)$/.exec(line) || [];
+        // "Zee's" in the week is "Zee's Tavern" in the list of bars.
+        const found = bars.filter((one) => letters(one.name || '').startsWith(letters(name || '-')));
+        return DAYS.includes(day) && found.length === 1 ? feedNight({ weekly: true, bar: found[0].name, day, date: nextOn(now, day), at: at24(start), city: found[0].city, state: 'NC', zip: found[0].zip, street: found[0].street, phone: found[0].phone }) : [];
+      });
+    } },
+  "Everybody's Poker League": { page: 'https://everybodyspokerleague.com/tournament-schedule', format: 'html',
+    urls: () => ['https://everybodyspokerleague.com/tournament-schedule'],
+    nights: (body, _, now) => lines(body).flatMap((line, i, all) => {
+      const [, day, start] = /^(\w+day)s \| (\d{1,2}:\d\d [ap]m)$/i.exec(line) || [];
+      if (!DAYS.includes(day)) return [];
+      const [, bar, street] = /^(.+?)(?: - (\d.+))?$/.exec(all[i + 1] || '') || [];
+      return bar ? feedNight({ weekly: true, bar: bar.replace(/ and /g, ' & '), day, date: nextOn(now, day), at: at24(start), city: 'Las Vegas', state: 'NV', street: street || (/^\d+ \D/.test(all[i + 2] || '') ? all[i + 2] : '') }) : [];
+    }) },
 });
 /** Keeps the nights a league's public schedule still prints. Runs daily: one page shows only the next few days. */
 export async function confirmLeagueNights(db, { now = Date.now(), read = readSource, schedules = LEAGUE_SCHEDULES, feeds = LEAGUE_FEEDS, readFeed = readLeagueFeed, lookUp = lookUpTown, zipOf = streetWithZip, until = Infinity, clockNow = Date.now } = {}) {
@@ -605,12 +761,13 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
   const leagues = [
     ...Object.entries(schedules).map(([organizer, pages]) => ({ organizer, page: pages[0], urls: pages, print: (html) => scheduleNights(html, now),
       open: (url) => read({ url, format: 'html', city: 'Las Vegas', state: 'NV', country: 'US', timezone: 'America/Los_Angeles' }, run) })),
-    ...Object.entries(feeds).map(([organizer, feed]) => ({ organizer, page: feed.page, urls: feed.urls(now), whole: true, keepOnly: feed.keepOnly, print: (body, url) => feed.nights(body, url, now), open: async (url) => (feed.also ? await readFeed(feed.also, feed.format, run) : '') + await readFeed(url, feed.format, run),
+    ...Object.entries(feeds).map(([organizer, feed]) => { let also; return { organizer, page: feed.page, urls: feed.urls(now), whole: true, keepOnly: feed.keepOnly, print: (body, url) => feed.nights(body, url, now), // A list of bars that stands beside several pages is read once.
+      open: async (url) => (feed.also ? await (also ||= readFeed(feed.also, feed.format, run)) + '\n' : '') + await readFeed(url, feed.format, run),
       place: async (night) => {
         if (!night.detail) return { address: await zipOf(night) };
         const found = feed.place(await readFeed(night.detail, 'html', run));
         return { address: feedStreet(found), ...(usPhone(found.phone) && { phone: usPhone(found.phone) }) };
-      } })),
+      } }; }),
   ];
   for (const { organizer, page, urls, whole, keepOnly, place, open: fetchPage, print } of leagues) {
     const printedNights = [];
@@ -730,13 +887,15 @@ async function addNewNights(db, { organizer, page, nights, data, now, counts, lo
   // it agrees with nearly every start we already know; otherwise the night is added without one.
   const clocks = data.flatMap((game) => { const night = startIn(game.name) && nights.find((one) => onSchedule([one], game)); return night ? [nights.some((one) => onSchedule([one], game) && one.time === startIn(game.name))] : []; });
   const punctual = clocks.length > 4 && clocks.filter(Boolean).length >= clocks.length * 0.9;
+  // Every word of "Free Poker Network" is a plain one, and a name with nothing left matches every bar.
+  const brand = core(organizer).slice(0, 8);
   const seen = new Set();
   let opened = 0;
   // Nights whose street nobody can complete would otherwise stand in front of every new one.
   const start = Math.floor(now / DATE) * NEW_A_DAY % nights.length;
   for (const night of [...nights.slice(start), ...nights.slice(0, start)]) {
     if (counts.found >= NEW_A_DAY) return;
-    if (!night.venue || !(night.address || (place && (night.detail || night.street))) || /\bonline\b/i.test(night.words) || core(night.venue).length < 4 || core(night.venue).startsWith(core(organizer).slice(0, 8))) continue;
+    if (!night.venue || !(night.address || (place && (night.detail || night.street))) || /\bonline\b/i.test(night.words) || core(night.venue).length < 4 || (brand && core(night.venue).startsWith(brand))) continue;
     const key = [night.venue, night.city, night.day].join('|').toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
