@@ -11,3 +11,5 @@ first (#5486); these pictures had green painted into them:
 
 Each is the same approved picture with its greens turned to the site's blue and its light kept.
 Left alone: felts, avatars, venue photos, plants, the clubs suit and lesson recordings.
+
+The Poker Academy banner's chips are blue too (`graduate-poker-room-blue.webp`), with the same picture in the magazine's Poker Academy and Push/Fold pages.
