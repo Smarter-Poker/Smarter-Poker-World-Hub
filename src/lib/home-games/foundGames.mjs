@@ -754,7 +754,7 @@ function oneLetterOff(a, b) {
   while (back < Math.min(a.length, b.length) - from && a.at(-1 - back) === b.at(-1 - back)) back += 1;
   return from > 0 && from + back >= Math.max(a.length, b.length) - 1;
 }
-const plainRoad = (street) => street.toLowerCase().replace(/^\S+ /, '').replace(/'/g, '').replace(/\b([ns])\. ?([ew])\b\.?/g, '$1$2').replace(/\bm\.?l\.?k\b\.?/g, 'martin luther king').replace(/\b(o|mc) (?=[a-z]{3})/g, '$1');
+const plainRoad = (street) => street.replace(/\bM\.?L\.?K\b\.?/i, 'Martin Luther King').toLowerCase().replace(/^\S+ /, '').replace(/'/g, '').replace(/\b([ns])\. ?([ew])\b\.?/g, '$1$2').replace(/\b(o|mc) (?=[a-z]{3})/g, '$1');
 function roadOf(street) {
   const line = plainRoad(street);
   const owner = /\bus\b/.test(line) ? 'us' : /\b(?:county|cr|co)\b/.test(line) ? 'county' : /\b(?:state|sr)\b|\b[a-z]{2}-\d/.test(line) ? 'state' : '';
