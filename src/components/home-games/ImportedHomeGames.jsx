@@ -309,7 +309,7 @@ function TownAlert({ current, city, state }) {
         <LobbyPodField label="Your State"><select required value={value.state} onChange={event => setForm({ ...value, state: event.target.value })}><option value="">Choose</option>{PNM_US_STATE_CODES.map(code => <option key={code} value={code}>{code}</option>)}</select></LobbyPodField>
       </div>
       <Switch label="Tell Me When A New Game Opens" checked={value.new_games} onChange={checked => setForm({ ...value, new_games: checked })} />
-      <Switch label="Send Me Poker Near You This Week, Every Thursday" checked={value.weekly} onChange={checked => setForm({ ...value, weekly: checked })} />
+      <Switch label="Send Me Poker Near You This Week, Every Thursday Afternoon" checked={value.weekly} onChange={checked => setForm({ ...value, weekly: checked })} />
       <div className="pnm-lobby-pod__actions">
         <LobbyPodAction type="submit" disabled={busy}>{mine ? 'Save Alerts' : 'Turn On Alerts'}</LobbyPodAction>
         {mine && <LobbyPodAction variant="secondary" disabled={busy} onClick={() => void send({ action: 'unalert' }, () => 'Alerts Are Off.')}>Turn Off</LobbyPodAction>}

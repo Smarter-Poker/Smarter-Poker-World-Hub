@@ -4093,6 +4093,12 @@
       "sha256": "9154b6f86b9232263b42771566c13ecdf31686366bacbcda979baa00071b7d5e",
       "installedVersion": "20270102102750",
       "installedName": "the_weekly_message_comes_thursday_afternoon"
+    },
+    {
+      "path": "supabase/migrations/20270102040500_home_game_nightly_undo_closures_and_alerts.sql",
+      "sha256": "32b4023c1500c44edbd20ec69f5c7acc460bde9788c5b710ea97638fb83888f2",
+      "installedVersion": "20270102141521",
+      "installedName": "home_game_nightly_undo_closures_and_alerts"
     }
   ]
 }

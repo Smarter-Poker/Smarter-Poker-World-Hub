@@ -1071,9 +1071,9 @@ test('a player who names a town hears once about each new game within 25 miles',
   const weekly = { on: true, city: 'Largo', state: 'FL', user: ACTOR, weekly: true, newGames: false };
   assert.deepEqual((await townAlert(db, weekly)).alert, { city: 'Largo', state: 'FL', new_games: false, weekly: true });
   const list = async (_, filters) => { assert.deepEqual([filters.radius, filters.limit], [25, 200]); return { listings: [...Array.from({ length: 5 }, (_, i) => ({ id: 'n' + i, title: 'League At Near ' + i, when: 'Tonight 7:00 PM', starts: '2027-01-15T19:00:00-05:00' })), { id: 'z', title: 'Far Away', when: 'Fri, Jan 29', starts: '2027-01-29T19:00:00-05:00' }] }; };
-  assert.deepEqual(await tellPokerWeek(db, list, new Date('2027-01-13T17:42:00Z')), { due: false }, 'Thursday only');
-  assert.equal((await tellPokerWeek(db, list, new Date('2027-01-14T17:42:00Z'))).sent, 1);
-  assert.equal((await tellPokerWeek(db, list, new Date('2027-01-14T17:59:00Z'))).sent, 0, 'once a week');
+  for (const early of ['2027-01-13T21:42:00Z', '2027-01-14T17:42:00Z']) assert.deepEqual(await tellPokerWeek(db, list, new Date(early)), { due: false }, 'Thursday afternoon only');
+  assert.equal((await tellPokerWeek(db, list, new Date('2027-01-14T21:42:00Z'))).sent, 1);
+  assert.equal((await tellPokerWeek(db, list, new Date('2027-01-14T21:59:00Z'))).sent, 0, 'once a week');
   assert.equal(db.tables.notifications.at(-1).message, 'League At Near 0, Tonight 7:00 PM. League At Near 1, Tonight 7:00 PM. League At Near 2, Tonight 7:00 PM. And 2 More Within 25 Miles Of Largo. Call Before You Go.');
   assert.equal((await townAlert(db, { ...weekly, weekly: false })).alert, null, 'both switched off is off');
   await townAlert(db, { on: false, user: ACTOR });

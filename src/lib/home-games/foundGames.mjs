@@ -1417,11 +1417,12 @@ export async function tellNewGames(db, now = new Date()) {
   return counts;
 }
 
-const WEEK_MINUTE = 42;
-/** Thursday in the eighteen minutes before noon, the nearest public nights of the coming week, for players who asked for it. `list` reads them. */
+// Owner's order, January 2, 2027: a weekly message goes out Thursday afternoon, before the weekend.
+const WEEK_HOUR = 15, WEEK_MINUTE = 42;
+/** Thursday in the eighteen minutes before 4 PM Central, the nearest public nights of the coming week, for players who asked for it. `list` reads them. */
 export async function tellPokerWeek(db, list, now = new Date()) {
   const day = localDay('America/Chicago', now);
-  if (now.getUTCMinutes() < WEEK_MINUTE || localHour('America/Chicago', now) !== ALERT_HOUR || new Date(day + 'T12:00:00Z').getUTCDay() !== 4) return { due: false };
+  if (now.getUTCMinutes() < WEEK_MINUTE || localHour('America/Chicago', now) !== WEEK_HOUR || new Date(day + 'T12:00:00Z').getUTCDay() !== 4) return { due: false };
   const counts = { due: true, sent: 0 };
   try {
     const { data: wanted, error } = await db.from('pnm_game_area_alerts').select('user_id,city,state,lat,lng,weekly_on').eq('weekly', true).order('user_id').limit(1000);
