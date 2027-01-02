@@ -372,6 +372,24 @@ export async function findPublicGameTrouble(admin, now = Date.now()) {
   return null;
 }
 
+/** Opens what a player opens: the public list, one bar's page and its calendar file. Read only, signed out. */
+export async function findPublicPageTrouble(read = fetch, site = 'https://smarter.poker') {
+  const open = async (path) => {
+    const answer = await read(site + path, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'SmarterPoker-LiveCheck/1.0' } });
+    return { ok: answer.ok, status: answer.status, text: await answer.text() };
+  };
+  const list = await open('/api/public/home-games/imported?bars=1&limit=20');
+  if (!list.ok) return `the public poker nights answer ${list.status} to a signed out player`;
+  const bar = JSON.parse(list.text).listings.find((row) => row.starts && row.contact?.kind !== 'home_group');
+  if (!bar) return 'no public poker night near the top of the list has a next date';
+  const file = await open('/api/public/home-games/imported?calendar=' + bar.id);
+  if (!file.ok || !/^BEGIN:VCALENDAR\r\n[\s\S]*\r\nDTSTART;TZID=[\s\S]*END:VCALENDAR\r\n$/.test(file.text)) return `the calendar file of ${bar.title} is broken (${file.status})`;
+  const page = await open('/hub/home-games/imported/' + bar.id);
+  const word = /[A-Za-z0-9]+/.exec(bar.title)[0];
+  if (!page.ok || !new RegExp('<title[^>]*>[^<]*' + word).test(page.text)) return `a shared link to ${bar.title} does not show its name (${page.status})`;
+  return null;
+}
+
 /** Plays the notices the database sends on a schedule, for this pair only. Every row is undone. */
 export async function runHostLoopCanary(admin) {
   const ids = {};
@@ -410,7 +428,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     } else if (command === 'host-loop-canary') {
       const check = async () => {
         const shown = await findPublicTestClubs(admin);
-        const trouble = await findPublicGameTrouble(admin);
+        const trouble = await findPublicGameTrouble(admin) || await findPublicPageTrouble();
         if (trouble) return { ok: false, failure: trouble };
         return shown.length ? { ok: false, failure: `a test club is public: ${shown.join(', ')}` } : runHostLoopCanary(admin);
       };

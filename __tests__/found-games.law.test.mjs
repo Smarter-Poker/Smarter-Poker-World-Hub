@@ -13,7 +13,7 @@ import { queueGameInvitations } from '../src/lib/growth/claimInvitations.server.
 import { hasCommercialProspectPageSignals, isMeetupTopicPage, isPokerNewsDesk, runsAGame } from '../src/lib/growth/pokerLeadEngine.mjs';
 import { problems } from './home-game-migrations-meet-the-applier-laws.law.test.mjs';
 import { liveNames } from './home-game-migrations-pass-the-live-table-guard.law.test.mjs';
-import { findPublicGameTrouble } from '../scripts/ci/home-games-qa-identity.mjs';
+import { findPublicGameTrouble, findPublicPageTrouble } from '../scripts/ci/home-games-qa-identity.mjs';
 import { hostPrefill } from '../src/lib/home-games/localInterest.mjs';
 import { PUSH_TYPE_KEYS } from '../src/lib/push/push-prefs.js';
 import { lintMigration } from '../scripts/ci/migration-security-lint.mjs';
@@ -539,7 +539,7 @@ test('the live check fails when the poker nights are leaving, not a month later'
   assert.match(await ask(749, 0, 300, 5), /end within 7 days/);
   assert.match(await ask(749, 0, 0, 0), /not working/);
   await assert.rejects(ask(null, 0, 0, 0), /could not be counted/);
-  assert.match(read('scripts/ci/home-games-qa-identity.mjs'), /const trouble = await findPublicGameTrouble\(admin\)/);
+  assert.match(read('scripts/ci/home-games-qa-identity.mjs'), /const trouble = await findPublicGameTrouble\(admin\) \|\| await findPublicPageTrouble\(\)/);
 });
 
 test('a claimed listing opens the setup form with its nights, and nothing else can fill it', () => {
@@ -1007,4 +1007,22 @@ test('a night called off stays off until it has passed, on a page that no longer
   assert.deepEqual(off(), [['tampa', '2027-01-08']], 'a page that starts tomorrow has said nothing about tonight');
   const shen = (now) => LEAGUE_FEEDS['Shenanigans Events'].nights("<p>Mondays</p><p>Pub @ 6:30pm</p><p>*No game on 1/4/27*</p><p>833 Texas Street, Fairfield, CA</p>", '', now).map((night) => [night.date, Boolean(night.off)]);
   assert.deepEqual(shen(Date.parse('2027-01-01T05:20:00Z')), [['2027-01-11', false], ['2027-01-04', true]], 'in its own week the closed night is not also a night it plays');
+});
+
+test('the live check opens the list, a shared link and a calendar file as a signed out player', async () => {
+  const good = { list: JSON.stringify({ listings: [{ id: 'h', starts: 'x', title: 'Home', contact: { kind: 'home_group' } }, { id: 'a', starts: 'x', title: "Joe's League At Bar", contact: { kind: 'bar' } }] }),
+    calendar: 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nDTSTART;TZID=America/Chicago:20270104T190000\r\nEND:VCALENDAR\r\n', page: '<title>Joe&#x27;s League At Bar In Joliet, IL</title>' };
+  const ask = (over = {}, status = 200) => findPublicPageTrouble(async (url) => { const body = { ...good, ...over }[url.includes('calendar=') ? 'calendar' : url.includes('/hub/') ? 'page' : 'list']; return { ok: status === 200, status, text: async () => body }; }, '');
+  assert.equal(await ask(), null);
+  assert.match(await ask({ calendar: '{"success":false}' }), /calendar file/);
+  assert.match(await ask({ page: '<title>Unclaimed Home Game</title>' }), /shared link/);
+  assert.match(await ask({ list: '{"listings":[]}' }), /next date/);
+  assert.match(await ask({}, 503), /answer 503/);
+});
+
+test('a shared bar has its own name and one address, and a private host has neither', () => {
+  const page = read('pages/hub/home-games/imported/[id].js');
+  assert.match(page, /contact\.kind === 'home_group'\) return \{ props: \{ bar: null \} \}/);
+  assert.match(page, /: <SEOHead noindex/);
+  assert.match(page, /map\(\(night\) => night\.id\)\.sort\(\)\[0\]/, 'every night of a bar names one page for search engines');
 });

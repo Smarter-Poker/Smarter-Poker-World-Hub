@@ -550,16 +550,18 @@ test('staff undo one night by its date, and see what players use', async () => {
 
   const env = world({});
   const { GameScorecard } = load('src/components/admin/GameDiscoveryMetrics.jsx', env);
-  const undone = [];
+  const undone = [], shown = [];
   const card = { weeks: [{ week: '2026-12-28', used: { call: 3 } }], towns: [{ city: 'Largo', state: 'FL', views: 9, reached: 3 }], gaps: [{ city: 'Tulsa', state: 'OK', searches: 4 }],
     leagues: [{ organizer: 'AHL Poker', nights: 40, read_at: '2026-12-29T05:20:00+00:00', failing_since: '2026-12-30T05:20:00+00:00' }, { organizer: 'World Tavern Poker', nights: 200, read_at: '2027-01-01T05:20:00+00:00', failing_since: null }],
     nightly: [{ day: '2027-01-01', changed: 700, added: 2, renamed: 1, undone_at: null }, { day: '2026-12-31', changed: 5, added: 0, renamed: 0, undone_at: '2027-01-01T01:00:00+00:00' }] };
-  const view = await mount(GameScorecard, { card, busy: false, onUndo: day => undone.push(day) }, env);
+  const view = await mount(GameScorecard, { card, busy: false, onShow: day => shown.push(day), night: { day: '2027-01-01', changes: [{ id: 'a', name: 'League At Bar 1, Monday 1:00 PM', city: 'Largo', state: 'FL', added: false, changed: { name: ['League At Bar 1, Monday 1:00 PM', 'League At Bar 1, Monday 7:00 PM'] } }] }, onUndo: day => undone.push(day) }, env);
   try {
-    for (const words of [/Largo, FL/, /Tulsa, OK/, /AHL Poker · Not Readable Since Dec 30/, /1 Of 2 Read/]) assert.match(view.text(), words);
+    for (const words of [/Largo, FL/, /Tulsa, OK/, /AHL Poker · Not Readable Since Dec 30/, /1 Of 2 Read/, /Name And Time: League At Bar 1, Monday 1:00 PM → League At Bar 1, Monday 7:00 PM/]) assert.match(view.text(), words);
     const buttons = view.root.findAllByType('button');
-    assert.equal(buttons.length, 1, 'a night already undone has no button');
+    assert.equal(buttons.length, 3, 'a night already undone can be read and not undone again');
     await view.do(() => buttons[0].props.onClick());
+    assert.deepEqual(shown, ['2027-01-01']);
+    await view.do(() => buttons[1].props.onClick());
     assert.deepEqual(undone, ['2027-01-01']);
   } finally { await view.close(); }
 });
