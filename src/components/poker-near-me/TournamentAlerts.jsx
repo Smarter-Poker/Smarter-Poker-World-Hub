@@ -22,7 +22,7 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CADENCE = {
     earliest: ['Earliest Eligible', 'Next 24 Hours · First Eligible Match · At Most Once Per 24 Hours'],
     daily: ['Daily', 'Biggest Guarantee In The Next 24 Hours · From 8 AM · At Most Once Per 24 Hours'],
-    weekly: ['Weekly', 'Biggest Guarantee In The Next 7 Days · Thursday Afternoons'],
+    weekly: ['Weekly', 'Biggest Guarantee In The Next 7 Days · From 8 AM · At Most Once Per 7 Days'],
 };
 const STORAGE_KEY = 'poker-tournament-alert-prefs';
 const SYNC_DEBOUNCE_MS = 400;
@@ -134,7 +134,7 @@ export const QUICK_ALERTS = [
     ['Under $200 Near Me', { gameTypes: [], minBuyin: '', maxBuyin: 200, days: [], frequency: 'earliest' }],
     ['PLO Near Me', { gameTypes: ['PLO'], minBuyin: '', maxBuyin: '', days: [], frequency: 'earliest' }],
     ['Weekends Near Me', { gameTypes: [], minBuyin: '', maxBuyin: '', days: ['Fri', 'Sat', 'Sun'], frequency: 'earliest' }],
-    ['This Weekend, Every Thursday Afternoon', { gameTypes: [], minBuyin: '', maxBuyin: '', days: [], frequency: 'weekly' }],
+    ['The Week Ahead, Once A Week', { gameTypes: [], minBuyin: '', maxBuyin: '', days: [], frequency: 'weekly' }],
 ];
 
 const DEFAULT_ALERT_PREFS = {
