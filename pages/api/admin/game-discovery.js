@@ -49,6 +49,10 @@ async function handler(req, res) {
       if (req.query.view === 'scorecard') {
         return res.status(200).json({ success: true, scorecard: await read(db.rpc('pnm_game_scorecard')) });
       }
+      if (req.query.view === 'night') {
+        if (!/^\d{4}-\d\d-\d\d$/.test(req.query.day || '')) return fail(400, 'Choose A Night');
+        return res.status(200).json({ success: true, changes: await read(db.rpc('pnm_game_nightly_changes', { p_day: req.query.day })) });
+      }
       const [sources, listings, requests, metrics, expired, suggestions] = await Promise.all([
         read(
           db

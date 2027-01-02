@@ -9,7 +9,12 @@ const USES = [['view', 'Opened'], ['call', 'Calls'], ['directions', 'Directions'
   ['save', 'Saves'], ['alert', 'Town Alerts'], ['vote', 'Votes'], ['visit', 'I Went'], ['arena', 'Club Arena'], ['gap', 'Found Nothing']];
 const day = (value) => new Date(value.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 /** Eight weeks of use, the towns behind it, each league's last good reading, and each night's changes with an undo. */
-export function GameScorecard({ card, busy, onUndo }) {
+const FIELDS = { name: 'Name And Time', status: 'Shown', phone: 'Phone', email: 'Email', other_phone: 'Second Phone', address: 'Address' };
+function NightChanges({ night }) {
+  return <ul>{!night.changes.length && <li>Every Game Was Only Seen Again</li>}{night.changes.map((row) => <li key={row.id}>
+    <a href={`/hub/home-games/imported/${row.id}`}>{row.name}</a>, {row.city}, {row.state} · {row.added ? 'Added' : Object.entries(row.changed).map(([key, [was, is]]) => `${FIELDS[key]}: ${was || 'None'} → ${is || 'None'}`).join(' · ')}{row.undone && ' · Undone'}</li>)}</ul>;
+}
+export function GameScorecard({ card, busy, night, onShow, onUndo }) {
   const failing = card.leagues.filter((row) => row.failing_since);
   return <section aria-label="Public Game Scorecard">
     <h3>How Players Use The Listings</h3>
@@ -26,8 +31,9 @@ export function GameScorecard({ card, busy, onUndo }) {
     <details><summary>Every League</summary><ul>{card.leagues.map((row) => <li key={row.organizer}>{row.organizer} · {row.nights} Nights · {row.read_at ? 'Read ' + day(row.read_at) : 'Never Read'}</li>)}</ul></details>
     <h3>What The Nightly Job Changed</h3>
     {!card.nightly.length && <p>No Night Recorded Yet</p>}
-    {card.nightly.map((row) => <p key={row.day}>{day(row.day)} · {row.changed} Updated · {row.renamed} New Start Times · {row.added} Added{' '}
-      {row.undone_at ? 'Undone' : <button type="button" disabled={busy} onClick={() => onUndo(row.day)}>Undo {day(row.day)}</button>}</p>)}
+    {card.nightly.map((row) => <div key={row.day}><p>{day(row.day)} · {row.changed} Updated · {row.renamed} New Start Times · {row.added} Added{row.cut_off && ' · This Night Was Cut Off'}{' '}
+      <button type="button" disabled={busy} onClick={() => onShow(row.day)}>Show {day(row.day)}</button>{' '}
+      {row.undone_at ? 'Undone' : <button type="button" disabled={busy} onClick={() => onUndo(row.day)}>Undo {day(row.day)}</button>}</p>{night?.day === row.day && <NightChanges night={night} />}</div>)}
     <style jsx>{`
       .wide { overflow-x:auto }
       table { border-collapse:collapse;font-size:.85rem }

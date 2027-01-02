@@ -22,9 +22,9 @@ export default function VenuePhotoReview() {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => ask().then((j) => { setPhotos(Array.isArray(j.photos) ? j.photos : []); setProblem(null); }, setProblem), []);
   useEffect(() => { load(); }, [load]);
-  async function decide({ id, listingId }, decision) {
+  async function decide({ id, url, listingId }, decision) {
     setBusy(true); setProblem(null);
-    try { await ask({ id, decision, ...(listingId && { game: true }) }); setPhotos((list) => list.filter((p) => p.id !== id)); } catch (error) { setProblem(error); } finally { setBusy(false); }
+    try { await ask({ id, decision, ...(listingId && { game: true, url }) }); setPhotos((list) => list.filter((p) => p.id !== id)); } catch (error) { setProblem(error); } finally { setBusy(false); }
   }
   return (
     <section id="photos" className={styles.panel}>

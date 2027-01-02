@@ -73,10 +73,12 @@ export async function waitingPhotos(db) {
 }
 
 /** Approve shows it. Refuse, or take down later, removes the file as well. */
-export async function decidePhoto(db, { id, decision, game = false }, actor) {
+export async function decidePhoto(db, { id, decision, url, game = false }, actor) {
   if (!isId(id) || !['approved', 'rejected'].includes(decision) || !isId(actor)) return { code: 400, error: 'Choose A Photo And A Decision' };
   if (game) {
-    const [shown] = await read(db.from('pnm_game_visits').update({ photo_status: decision === 'approved' ? 'shown' : 'hidden', photo_reviewed_by: actor }).eq('id', id).eq('photo_status', 'review').select('id, photo_url'));
+    const [shown] = await read(db.from('pnm_game_visits').update({ photo_status: decision === 'approved' ? 'shown' : 'hidden', photo_reviewed_by: actor })
+      // A player may have sent another picture since staff opened this page. The yes is for the one they saw.
+      .eq('id', id).eq('photo_status', 'review').eq('photo_url', String(url || '')).select('id, photo_url'));
     if (!shown) return { code: 409, error: 'This Photo Was Already Decided' };
     const path = GAME_PATH.exec(shown.photo_url || '')?.[1];
     if (decision === 'rejected' && path) { const { error } = await db.storage.from(PHOTO_BUCKET).remove([path]); if (error) throw error; }

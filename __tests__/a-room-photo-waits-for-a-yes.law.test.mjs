@@ -84,7 +84,8 @@ test('a poker night photo waits for the same yes, belongs to a player who said t
   assert.deepEqual(await shownGamePhotos(w.db, GAME), []);
   const [waiting] = await waitingPhotos(w.db);
   assert.deepEqual([waiting.id, waiting.listingId, 'user_id' in waiting], [PHOTO, GAME, false]);
-  await decidePhoto(w.db, { id: PHOTO, decision: 'approved', game: true }, ACTOR);
+  assert.equal((await decidePhoto(w.db, { id: PHOTO, decision: 'approved', url: 'https://x.example/other.jpg', game: true }, ACTOR)).code, 409, 'a yes is for the picture staff saw, not one sent since');
+  await decidePhoto(w.db, { id: PHOTO, decision: 'approved', url: waiting.url, game: true }, ACTOR);
   assert.deepEqual(Object.keys((await shownGamePhotos(w.db, GAME))[0]).sort(), ['id', 'takenAt', 'url']);
   assert.equal((await decidePhoto(w.db, { id: PHOTO, decision: 'rejected', game: true }, ACTOR)).code, 409);
   await addGamePhoto(w.db, photo);

@@ -34,7 +34,7 @@ test('one night of changes is put back word by word, and nothing a person did si
       create schema auth; create table auth.users(id uuid primary key, email text); insert into auth.users values ('${id(90)}', 'ana@example.com'), ('${id(91)}', 'vip-menu@probe.smarter.poker');
       create table public.bug_report_routing(id boolean primary key, recipient_user_id uuid); insert into public.bug_report_routing values (true, '${id(99)}');
       create table public.push_outbox(recipient_user_id uuid, title text, body text, url text, event text, tag text, status text, related_entity_id uuid, created_at timestamptz default now());
-      create table public.pnm_game_imports(id uuid primary key, name text not null, city text, state text, status text not null, reviewed_by uuid, reviewed_at timestamptz, last_seen_at timestamptz, expires_at timestamptz,
+      create table public.pnm_game_imports(id uuid primary key, name text not null, city text, state text, status text not null, reviewed_by uuid, reviewed_at timestamptz, last_seen_at timestamptz, expires_at timestamptz, first_seen_at timestamptz default '2026-12-01',
         check (status = 'review' or reviewed_by is not null));
       create table public.pnm_game_contacts(listing_id uuid primary key references public.pnm_game_imports(id), phone text, email text, other_phone text, address text, lat double precision, lng double precision, check ((lat is null) = (lng is null)));
       create table public.pnm_game_taps(listing_id uuid references public.pnm_game_imports(id), day date, kind text not null constraint pnm_game_taps_kind_check check (kind in ('call','email','page','directions')), taps integer default 1, primary key (listing_id, day, kind));
@@ -52,9 +52,13 @@ test('one night of changes is put back word by word, and nothing a person did si
       update public.pnm_game_imports set expires_at = '2027-04-01', last_seen_at = '2027-01-02' where id = '${id(3)}';
       update public.pnm_game_contacts set phone = '+13125550199' where listing_id = '${id(4)}';
       update public.pnm_game_imports set name = 'League At Bar 5, Monday 3:00 PM' where id = '${id(5)}';
-      insert into public.pnm_game_imports values ('${id(7)}', 'League At Bar 7, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', null, now(), '2027-04-01');
+      insert into public.pnm_game_imports(id, name, city, state, status, reviewed_by, reviewed_at, last_seen_at, expires_at) values ('${id(7)}', 'League At Bar 7, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', null, now(), '2027-04-01');
       insert into public.pnm_game_contacts(listing_id, phone) values ('${id(7)}', '+13125550142');`);
     assert.equal(asService(`select public.pnm_game_nightly_finish('2027-01-02')`), '6', 'the bar nobody changed leaves no row');
+
+    const said = JSON.parse(asService(`select public.pnm_game_nightly_changes('2027-01-02')`));
+    assert.deepEqual(said.map((row) => [row.id.at(-1), row.added, Object.keys(row.changed || {})]), [['1', false, ['name']], ['2', false, ['address']], ['4', false, ['phone']], ['5', false, ['name']], ['7', true, []]], 'a game only seen again is not a change');
+    assert.deepEqual(said[0].changed.name, ['League At Bar 1, Monday 7:00 PM', 'League At Bar 1, Monday 3:00 PM']);
 
     // The next morning staff fix one phone by hand, and hide one listing.
     asService(`update public.pnm_game_contacts set phone = '+13125550111' where listing_id = '${id(4)}'; update public.pnm_game_imports set status = 'suppressed' where id = '${id(5)}';`);
@@ -68,6 +72,29 @@ test('one night of changes is put back word by word, and nothing a person did si
     assert.equal(now[7][1], 'review', 'a listing added that night is hidden, never deleted');
     assert.deepEqual(JSON.parse(asService(`select public.pnm_game_nightly_undo('2027-01-02')`)), { kept: 2, hidden: 0, put_back: 0 }, 'a second press changes nothing more');
 
+    const one = (what, n) => sql(`select ${what} from public.pnm_game_imports i left join public.pnm_game_contacts c on c.listing_id = i.id where i.id = '${id(n)}'`);
+    assert.equal(one('reviewed_at is not null', 7), 't', 'the next run never publishes it again by itself');
+    assert.equal(sql(`select start || ' ' || first_seen from public.pnm_game_start_hints where listing_id = '${id(1)}'`), '3:00 PM infinity', 'the start that was put back is not believed again');
+    assert.equal(one('published_at is not null', 7), 't', 'the day players first saw it is written by the database');
+
+    // A second run on a day that was undone can be undone again.
+    asService(`select public.pnm_game_nightly_begin('2027-01-02'); update public.pnm_game_imports set name = 'League At Bar 6, Monday 2:00 PM' where id = '${id(6)}'; select public.pnm_game_nightly_finish('2027-01-02'); select public.pnm_game_nightly_undo('2027-01-02')`);
+    assert.equal(one('name', 6), 'League At Bar 6, Monday 7:00 PM');
+
+    // A street one night, its pin the next: undoing the first may not leave the pin without its street.
+    asService(`update public.pnm_game_contacts set address = null, lat = null, lng = null where listing_id = '${id(6)}'; select public.pnm_game_nightly_begin('2027-01-03'); update public.pnm_game_contacts set address = '5 New St, Town, TX 75001' where listing_id = '${id(6)}';
+      select public.pnm_game_nightly_finish('2027-01-03'); update public.pnm_game_contacts set lat = 40, lng = -80 where listing_id = '${id(6)}'`);
+    assert.deepEqual(JSON.parse(asService(`select public.pnm_game_nightly_undo('2027-01-03')`)), { kept: 1, hidden: 0, put_back: 0 });
+    assert.equal(one(`address || lat`, 6), '5 New St, Town, TX 7500140');
+
+    // A run that was cut off has no last word, and can still be put back.
+    asService(`select public.pnm_game_nightly_begin('2027-01-04'); update public.pnm_game_imports set name = 'League At Bar 6, Monday 1:00 PM' where id = '${id(6)}';
+      insert into public.pnm_game_imports(id, name, city, state, status, reviewed_by, first_seen_at) values ('${id(8)}', 'League At Bar 8, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', '2027-01-04 23:21 America/Chicago')`);
+    const night = (date) => JSON.parse(asService('select public.pnm_game_scorecard()')).nightly.find((row) => row.day === date);
+    assert.equal(night('2027-01-04').cut_off, true, 'staff see a night that was cut off');
+    assert.deepEqual(JSON.parse(asService(`select public.pnm_game_nightly_undo('2027-01-04')`)), { kept: 0, hidden: 1, put_back: 1 });
+    assert.deepEqual([one('name', 6), one('status', 8)], ['League At Bar 6, Monday 7:00 PM', 'review']);
+
     assert.throws(() => asService(`select public.pnm_game_nightly_finish('2027-01-05')`), /never begun/);
     asService(`select public.pnm_game_nightly_begin('2027-01-20')`);
     assert.equal(sql(`select count(*) from public.pnm_game_nightly where day = '2027-01-02'`), '0', 'fourteen days are kept');
@@ -79,7 +106,7 @@ test('one night of changes is put back word by word, and nothing a person did si
     assert.deepEqual([card.gaps, card.towns], [[{ city: 'Tulsa', state: 'OK', searches: 2 }], [{ city: 'Town', state: 'TX', views: 4, reached: 2 }]]);
     for (const role of ['anon', 'authenticated']) {
       assert.throws(() => sql(`set role ${role}; select public.pnm_game_nightly_undo('2027-01-20')`), /permission denied/);
-      for (const table of ['pnm_game_nightly', 'pnm_league_reads', 'pnm_game_closures', 'pnm_game_area_alerts', 'pnm_game_visits', 'pnm_game_gaps']) assert.throws(() => sql(`set role ${role}; select * from public.${table}`), /permission denied/);
+      for (const table of ['pnm_game_nightly', 'pnm_league_reads', 'pnm_game_closures', 'pnm_game_area_alerts', 'pnm_game_visits', 'pnm_game_gaps', 'pnm_game_start_hints', 'pnm_game_going', 'pnm_game_player_settings']) assert.throws(() => sql(`set role ${role}; select * from public.${table}`), /permission denied/);
     }
     assert.throws(() => asService(`insert into public.pnm_game_visits(listing_id, user_id, went_on, photo_url) values ('${id(1)}', '${id(90)}', '2027-01-04', 'https://x.example/a.webp')`), /check constraint/, 'a photo always has a review state');
 

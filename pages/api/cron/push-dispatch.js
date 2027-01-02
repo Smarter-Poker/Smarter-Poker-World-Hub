@@ -2,7 +2,8 @@ import { deliverClubJoinEmails } from '../../../src/lib/push/clubJoinEmail.mjs';
 import { deliverWeeklyRakebackEmails } from '../../../src/lib/email/weeklyRakeback.mjs';
 import { deliverHomeGameAlertEmails } from '../../../src/lib/push/homeGameEmail.mjs';
 import { sweepSavedSearchAlerts } from '../../../src/lib/home-games/savedSearchAlerts.mjs';
-import { askAfterGames, remindSavedGames, tellNewGames } from '../../../src/lib/home-games/foundGames.mjs';
+import { publicImports } from '../../../src/lib/home-games/importServer.mjs';
+import { askAfterGames, remindSavedGames, tellNewGames, tellPokerWeek } from '../../../src/lib/home-games/foundGames.mjs';
 import { sendHostNotices } from '../../../src/lib/home-games/hostNotices.mjs';
 import { mayDeliverNotification } from '../../../src/lib/notifications/deliveryPolicy.mjs';
 /**
@@ -287,7 +288,7 @@ async function handler(req, res) {
     //  - saved poker nights (2027-01-01), one minute an hour: a player who saved a
     //    public game is told on the day it meets, and asked the next day how it went.
     //    Once a day, a player who asked for a town hears of its new games.
-    [stats.homeEmails, stats.joinEmails, stats.homeSavedSearches, stats.hostNotices, stats.savedPokerNights, stats.askedAfterGames, stats.newPokerNights] = await Promise.all([
+    [stats.homeEmails, stats.joinEmails, stats.homeSavedSearches, stats.hostNotices, stats.savedPokerNights, stats.askedAfterGames, stats.newPokerNights, stats.pokerWeek] = await Promise.all([
         deliverHomeGameAlertEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 })),
         deliverClubJoinEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 })),
         sweepSavedSearchAlerts(supabase).catch(() => ({ failed: 1 })),
@@ -295,6 +296,7 @@ async function handler(req, res) {
         remindSavedGames(supabase).catch(() => ({ failed: 1 })),
         askAfterGames(supabase).catch(() => ({ failed: 1 })),
         tellNewGames(supabase).catch(() => ({ failed: 1 })),
+        tellPokerWeek(supabase, publicImports).catch(() => ({ failed: 1 })),
     ]);
     try {
         const { data, error } = await supabase.rpc('hg_fatigue_summaries');

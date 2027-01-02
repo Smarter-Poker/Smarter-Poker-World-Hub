@@ -585,7 +585,8 @@ export const LEAGUE_FEEDS = Object.freeze({
       const night = { weekly: true, bar, day, at: String(Number(hour) % 12 + (/p/i.test(half) ? 12 : 0)).padStart(2, '0') + ':' + (minute || '00'), city, state: 'CA', street };
       // "*No game on 12/15/26*" and "*No game on Christmas Day*" stand under the bar they close.
       const gone = after.map((next) => calledOff(next, now)).find(Boolean);
-      return [...feedNight({ ...night, date: nextOn(now, day) }), ...(gone && dayOf(gone) === day ? feedNight({ ...night, date: gone, off: true }) : [])];
+      const next = nextOn(now, day);
+      return [...feedNight({ ...night, date: next === gone ? new Date(Date.parse(next) + 7 * DATE).toISOString().slice(0, 10) : next }), ...(gone && dayOf(gone) === day ? feedNight({ ...night, date: gone, off: true }) : [])];
     }) },
   'MAD Poker': { page: 'http://www.madpoker.info/locations.html', format: 'html', keepOnly: true,
     urls: () => ['http://www.madpoker.info/locations.html'],
@@ -622,7 +623,7 @@ export const LEAGUE_FEEDS = Object.freeze({
 });
 /** Keeps the nights a league's public schedule still prints. Runs daily: one page shows only the next few days. */
 export async function confirmLeagueNights(db, { now = Date.now(), read = readSource, schedules = LEAGUE_SCHEDULES, feeds = LEAGUE_FEEDS, readFeed = readLeagueFeed, lookUp = lookUpTown, zipOf = streetWithZip, until = Infinity, clockNow = Date.now } = {}) {
-  const counts = { confirmed: 0, unread: 0, found: 0, published: 0, retimed: 0, off: 0 };
+  const counts = { confirmed: 0, unread: 0, found: 0, published: 0, retimed: 0, doubted: 0, off: 0 };
   const stamp = new Date(now).toISOString();
   const run = new Map();
   // A slow map service may not use up the time of the steps after this one.
@@ -660,15 +661,19 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
       .eq('pnm_game_contacts.organizer', organizer).in('status', ['published', 'review']).gt('expires_at', stamp).limit(1000);
     if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
     // A night the league calls off this week is shown as off. One it calls on again is taken back.
-    const gone = printedNights.filter((night) => night.off).flatMap((night) => data.filter((game) => onSchedule([night], game) && !nights.some((other) => other.date === night.date && onSchedule([other], game))).map((game) => ({ listing_id: game.id, off_on: night.date, seen_at: stamp })));
+    // A bar of the same name in another town is not that bar.
+    const its = (night, game) => onSchedule([night], game) && night.state === game.state && (letters(night.city || '') === letters(game.city) || sameNumber(game, night));
+    const gone = printedNights.filter((night) => night.off).flatMap((night) => data.filter((game) => its(night, game) && !nights.some((other) => other.date === night.date && its(other, game))).map((game) => ({ listing_id: game.id, off_on: night.date, seen_at: stamp })));
     for (const row of gone) {
       const { error: unmarked } = await db.from('pnm_game_closures').upsert(row, { onConflict: 'listing_id,off_on' });
       if (unmarked) throw unmarked;
       counts.off += 1;
     }
+    // A page that starts tomorrow has said nothing about tonight.
+    const from = printedNights.map((night) => night.date).sort()[0];
     if (whole && counts.unread === missed) for (let start = 0; start < data.length; start += 100) {
       // in-list: bounded to 100 ids
-      const { error: kept } = await db.from('pnm_game_closures').delete().in('listing_id', data.slice(start, start + 100).map((game) => game.id)).gt('off_on', new Date(now - DATE).toISOString().slice(0, 10)).lt('seen_at', stamp);
+      const { error: kept } = await db.from('pnm_game_closures').delete().in('listing_id', data.slice(start, start + 100).map((game) => game.id)).gte('off_on', from).lt('seen_at', stamp);
       if (kept) throw kept;
     }
     const alive = data.filter((game) => onSchedule(nights, game) || nights.some((night) => sameNumber(game, night)));
@@ -690,7 +695,9 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
     // A bar that moved its start from 7:00 to 6:30 would send players half an hour late.
     const moved = whole && !keepOnly ? alive.flatMap((game) => { const time = newStart(nights, game, data); return time ? [{ game, time }] : []; }) : [];
     // When many moved at once it is the page that changed, not the bars.
-    for (const { game, time } of moved.length <= Math.max(2, alive.length / 10) ? moved : []) {
+    const believed = moved.length <= Math.max(2, alive.length / 10) ? await twiceSaid(db, moved, whole && !keepOnly ? alive : [], now) : [];
+    counts.doubted += moved.length - believed.length;
+    for (const { game, time } of believed) {
       const { error: unmoved } = await db.from('pnm_game_imports').update({ name: game.name.replace(/ \d{1,2}:\d\d [AP]M$/, ' ' + time) }).eq('id', game.id).eq('name', game.name);
       if (unmoved) throw unmoved;
       counts.retimed += 1;
@@ -722,6 +729,34 @@ function newStart(nights, game, data) {
   const own = nights.filter((night) => night.time && letters(night.venue || '') === at(game.name) && night.day === dayIn(game.name) && night.state === game.state && letters(night.city || '') === letters(game.city));
   const starts = new Set(own.map((night) => night.time));
   return starts.size === 1 && !starts.has(shown) && !own.some((night) => night.several) ? [...starts][0] : null;
+}
+const SMALL_MOVE = 90;
+const minutes = (start) => { const [, hour, minute, half] = /^(\d{1,2}):(\d\d) ([AP])M$/.exec(start); return (Number(hour) % 12 + (half === 'P' ? 12 : 0)) * 60 + Number(minute); };
+/**
+ * A start that moved a little is believed at once. One that moved by more than ninety minutes may be
+ * a holiday hour or a typing slip, so it waits until the page says the same on a later night.
+ */
+async function twiceSaid(db, moved, alive, now) {
+  const far = moved.filter(({ game, time }) => Math.abs(minutes(time) - minutes(startIn(game.name))) > SMALL_MOVE);
+  const { data: hints, error } = await db.from('pnm_game_start_hints').select('listing_id,start,first_seen').limit(1000);
+  if (error) throw error;
+  const today = new Date(now).toISOString().slice(0, 10);
+  const held = (id) => hints.find((hint) => hint.listing_id === id);
+  const refused = ({ game, time }) => held(game.id)?.start === time && held(game.id).first_seen === 'infinity';
+  // A page that says the old start again takes its doubt back.
+  const settled = hints.filter((hint) => alive.some((game) => game.id === hint.listing_id) && !moved.some(({ game }) => game.id === hint.listing_id)).map((hint) => hint.listing_id).slice(0, 100);
+  // in-list: bounded to 100 ids
+  const { error: kept } = settled.length ? await db.from('pnm_game_start_hints').delete().in('listing_id', settled) : {};
+  if (kept) throw kept;
+  const sure = [];
+  for (const one of far) {
+    const hint = held(one.game.id);
+    if (hint?.start === one.time && hint.first_seen < today) { sure.push(one); continue; }
+    if (hint?.start === one.time) continue;
+    const { error: unsaved } = await db.from('pnm_game_start_hints').upsert({ listing_id: one.game.id, start: one.time, first_seen: today }, { onConflict: 'listing_id' });
+    if (unsaved) throw unsaved;
+  }
+  return moved.filter((one) => !refused(one) && (!far.includes(one) || sure.includes(one)));
 }
 // Two bars of one town may share a word. A street goes to the bar with the whole name, or to the only one it can be.
 function ownNight(found, game) {
@@ -1071,6 +1106,20 @@ async function mayTell(db, user, now) {
   if (limits.error || prefs.error) throw limits.error || prefs.error;
   return !hasPlayLimit(limits.data, now.getTime()) && prefs.data?.mute_all !== true;
 }
+const A_WEEK = 3;
+/** False once a player has had three of one kind this week. What they chose day by day, a saved game's reminder, is not counted. */
+async function underCap(db, user, kind, now) {
+  const { count, error } = await db.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', user).eq('type', 'venue_alert').eq('data->>kind', kind)
+    .gt('created_at', new Date(now.getTime() - 7 * DATE).toISOString());
+  if (error) throw error;
+  return count < A_WEEK;
+}
+/** The players who switched one message about their saved games off. */
+async function switchedOff(db, key) {
+  const { data, error } = await db.from('pnm_game_player_settings').select('user_id').eq(key, false).limit(10000);
+  if (error || !Array.isArray(data)) throw error || Error('Player Settings Unavailable');
+  return new Set(data.map((row) => row.user_id));
+}
 /**
  * Tells a player in the morning that a game they saved meets today. Only a saved game, only
  * its own player, once a day. Rides the minute push dispatcher, and never throws.
@@ -1079,6 +1128,7 @@ export async function remindSavedGames(db, now = new Date()) {
   if (now.getUTCMinutes() !== REMINDER_MINUTE) return { due: false };
   const counts = { due: true, sent: 0 };
   try {
+    const off = await switchedOff(db, 'remind');
     for (let start = 0, page; !page || page.length === 1000; start += 1000) {
       const { data, error } = await db.from('pnm_game_saves')
         .select('user_id,listing_id,reminded_on,pnm_game_imports!inner(name,city,state,frequency,expires_at,pnm_game_closures(off_on),pnm_game_sources!inner(state,timezone,enabled))')
@@ -1092,7 +1142,7 @@ export async function remindSavedGames(db, now = new Date()) {
         const timezone = zoneOf(game);
         const night = nextNight({ ...game, timezone, closed: closedDates(game) }, now);
         const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: timezone, hourCycle: 'h23', hour: 'numeric' }).format(now));
-        if (!enabled || !night?.sure || night.days !== 0 || hour < 9 || hour > 20 || (night.starts !== null && hour * 60 >= night.starts) || row.reminded_on >= night.date) continue;
+        if (!enabled || !night?.sure || night.days !== 0 || hour < 9 || hour > 20 || (night.starts !== null && hour * 60 >= night.starts) || row.reminded_on >= night.date || off.has(row.user_id)) continue;
         if (!await mayTell(db, row.user_id, now)) continue;
         // Claimed first, so two dispatchers in one minute cannot both send it.
         const { data: mine, error: refused } = await db.from('pnm_game_saves').update({ reminded_on: night.date })
@@ -1122,6 +1172,7 @@ export async function askAfterGames(db, now = new Date()) {
   if (now.getUTCMinutes() !== ASK_MINUTE) return { due: false };
   const counts = { due: true, sent: 0 };
   try {
+    const off = await switchedOff(db, 'ask_after');
     const since = new Date(now.getTime() - ASK_AGAIN).toISOString().slice(0, 10);
     for (let start = 0, page; !page || page.length === 1000; start += 1000) {
       const { data, error } = await db.from('pnm_game_saves')
@@ -1134,10 +1185,10 @@ export async function askAfterGames(db, now = new Date()) {
         const game = { ...row.pnm_game_imports, timezone: zoneOf(row.pnm_game_imports), closed: closedDates(row.pnm_game_imports) };
         const hour = localHour(game.timezone, now);
         const yesterday = localDay(game.timezone, new Date(now.getTime() - DATE));
-        if (hour < 11 || hour > 18 || row.asked_on > since || lastNight(game, now, 1) !== yesterday) continue;
+        if (hour < 11 || hour > 18 || row.asked_on > since || off.has(row.user_id) || lastNight(game, now, 1) !== yesterday) continue;
         // Saved this morning, after the game: there is nothing to ask about yet.
         if (localDay(game.timezone, new Date(row.saved_at)) > yesterday || !nextNight(game, now)?.sure) continue;
-        if (!await mayTell(db, row.user_id, now)) continue;
+        if (!await mayTell(db, row.user_id, now) || !await underCap(db, row.user_id, 'poker_night_check', now)) continue;
         const { data: mine, error: refused } = await db.from('pnm_game_saves').update({ asked_on: yesterday })
           .eq('user_id', row.user_id).eq('listing_id', row.listing_id).or(`asked_on.is.null,asked_on.lt.${yesterday}`).select('listing_id');
         if (refused) throw refused;
@@ -1165,24 +1216,30 @@ export async function tellNewGames(db, now = new Date()) {
   const counts = { due: true, sent: 0 };
   try {
     const stamp = now.toISOString();
-    const { data: wanted, error } = await db.from('pnm_game_area_alerts').select('user_id,city,state,lat,lng,told_through').order('told_through').limit(1000);
+    const { data: wanted, error } = await db.from('pnm_game_area_alerts').select('user_id,city,state,lat,lng,told_through').eq('new_games', true).order('told_through').limit(1000);
     if (error || !Array.isArray(wanted)) throw error || Error('Town Alerts Unavailable');
     if (!wanted.length) return counts;
-    const oldest = wanted[0].told_through;
-    const { data: fresh, error: unread } = await db.from('pnm_game_imports').select('id,name,city,state,first_seen_at,pnm_game_contacts!inner(kind,phone,email,lat,lng)')
-      .eq('status', 'published').gt('expires_at', stamp).gt('first_seen_at', oldest).order('first_seen_at').limit(1000);
-    if (unread || !Array.isArray(fresh)) throw unread || Error('Public Games Unavailable');
+    // A game two weeks old is not news, so one quiet town cannot make this read every game we list.
+    const oldest = new Date(Math.max(Date.parse(wanted[0].told_through), now.getTime() - 14 * DATE)).toISOString();
+    const fresh = [];
+    for (let start = 0, page; !page || page.length === 1000; start += 1000) {
+      const { data, error: unread } = await db.from('pnm_game_imports').select('id,name,city,state,published_at,pnm_game_contacts!inner(kind,phone,email,lat,lng)')
+        .eq('status', 'published').gt('expires_at', stamp).gt('published_at', oldest).order('published_at').order('id').range(start, start + 999);
+      if (unread || !Array.isArray(data)) throw unread || Error('Public Games Unavailable');
+      page = data;
+      fresh.push(...page);
+    }
     const towns = fresh.length ? await knownTowns(db) : {};
     for (const alert of wanted) {
       const near = fresh.filter((game) => {
         const contact = [game.pnm_game_contacts].flat()[0];
-        if (Date.parse(game.first_seen_at) <= Date.parse(alert.told_through) || !(contact?.phone || contact?.email || contact?.kind === 'home_group')) return false;
+        if (Date.parse(game.published_at) <= Date.parse(alert.told_through) || !(contact?.phone || contact?.email || contact?.kind === 'home_group')) return false;
         const miles = Number.isFinite(contact.lat) ? milesToPoint(alert, [contact.lat, contact.lng]) : milesToTown(alert, game.city, game.state, towns);
         return miles !== null && miles <= ALERT_MILES;
       });
-      if (!near.length || !await mayTell(db, alert.user_id, now)) continue;
+      if (!near.length || !await mayTell(db, alert.user_id, now) || !await underCap(db, alert.user_id, 'new_poker_nights', now)) continue;
       // Claimed first: a second dispatcher in this minute finds nothing left to tell.
-      const { data: mine, error: refused } = await db.from('pnm_game_area_alerts').update({ told_through: near.at(-1).first_seen_at })
+      const { data: mine, error: refused } = await db.from('pnm_game_area_alerts').update({ told_through: near.at(-1).published_at })
         .eq('user_id', alert.user_id).eq('told_through', alert.told_through).select('user_id');
       if (refused) throw refused;
       if (!mine.length) continue;
@@ -1197,6 +1254,36 @@ export async function tellNewGames(db, now = new Date()) {
   } catch (error) {
     counts.error = String(error?.message || error).slice(0, 160);
     console.warn('[home-games] new poker night alerts failed:', counts.error);
+  }
+  return counts;
+}
+
+const WEEK_MINUTE = 42;
+/** Thursday before noon, the nearest public nights of the coming week, for players who asked for it. `list` reads them. */
+export async function tellPokerWeek(db, list, now = new Date()) {
+  const day = localDay('America/Chicago', now);
+  if (now.getUTCMinutes() !== WEEK_MINUTE || localHour('America/Chicago', now) !== ALERT_HOUR || new Date(day + 'T12:00:00Z').getUTCDay() !== 4) return { due: false };
+  const counts = { due: true, sent: 0 };
+  try {
+    const { data: wanted, error } = await db.from('pnm_game_area_alerts').select('user_id,city,state,lat,lng,weekly_on').eq('weekly', true).order('user_id').limit(1000);
+    if (error || !Array.isArray(wanted)) throw error || Error('Town Alerts Unavailable');
+    for (const alert of wanted) {
+      if (alert.weekly_on >= day) continue;
+      const { listings, total } = await list(db, { from: { lat: alert.lat, lng: alert.lng }, radius: ALERT_MILES, bars: true, offset: 0, limit: 3 }, now);
+      if (!listings.length || !await mayTell(db, alert.user_id, now)) continue;
+      const { data: mine, error: refused } = await db.from('pnm_game_area_alerts').update({ weekly_on: day }).eq('user_id', alert.user_id)
+        .or(`weekly_on.is.null,weekly_on.lt.${day}`).select('user_id');
+      if (refused) throw refused;
+      if (!mine.length) continue;
+      const { error: unsent } = await db.from('notifications').insert({ user_id: alert.user_id, type: 'venue_alert', title: 'Poker Near You This Week',
+        message: `${listings.map((row) => [row.title, row.when].filter(Boolean).join(', ')).join('. ')}.${total > 3 ? ` And ${total - 3} More Within ${ALERT_MILES} Miles Of ${alert.city}.` : ''} Call Before You Go.`,
+        link: '/hub/home-games/imported/' + listings[0].id, data: { kind: 'poker_week', date: day } });
+      if (unsent) throw unsent;
+      counts.sent += 1;
+    }
+  } catch (error) {
+    counts.error = String(error?.message || error).slice(0, 160);
+    console.warn('[home-games] weekly poker nights failed:', counts.error);
   }
   return counts;
 }

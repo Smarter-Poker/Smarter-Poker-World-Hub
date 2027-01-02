@@ -202,6 +202,30 @@ function WentLine({ went }) {
   return <p>{[went.players === 1 ? '1 Player Says They Went' : went.players + ' Players Say They Went', went.tables && (went.tables === 1 ? '1 Table' : 'About ' + went.tables + ' Tables'),
     PRIZE_NAMES[went.prize] && 'Prize: ' + PRIZE_NAMES[went.prize], went.asked > 1 && went.again + ' Of ' + went.asked + ' Would Go Again'].filter(Boolean).join(' · ')}</p>;
 }
+/** Who is going to the next night, as a number. Nobody's name is shown. */
+function GoingTonight({ row, mine }) {
+  const [pressed, setPressed] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const on = pressed ?? mine;
+  const others = Math.max(0, (row.going || 0) - (mine ? 1 : 0));
+  const total = others + (on ? 1 : 0);
+  if (!row.starts) return null;
+  async function press() {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    const { answer, note: problem } = await ask({ action: on ? 'notgoing' : 'going', id: row.id }, listingPath(row.id));
+    setBusy(false);
+    if (answer) setPressed(answer.going);
+    setNote(answer ? (answer.going ? 'You Are Counted. Call Before You Go.' : 'You Were Taken Off.') : problem);
+  }
+  return <section className="grid gap-2 border-t border-slate-600 py-3" aria-label="Who Is Going">
+    <p className="text-base font-bold text-white">{row.when} · {total === 1 ? '1 Player Is Going' : total ? total + ' Players Are Going' : 'Be The First To Say You Are Going'}</p>
+    <LobbyPodAction variant="secondary" className={WIDE} disabled={busy} aria-pressed={on} onClick={press}>{on ? 'Going' : 'I Am Going'}</LobbyPodAction>
+    <p role="status">{note}</p>
+  </section>;
+}
 const SELECT = 'mt-1 block min-h-[44px] w-full border border-slate-500 bg-slate-950 px-3 text-base text-white';
 /** A player who went says how it was: every answer is a choice, so nothing typed is ever shown. */
 function WentForm({ row }) {
@@ -235,6 +259,30 @@ function WentForm({ row }) {
     <VenuePhotos key={done || row.id} listingId={done || row.id} venueName={row.title || row.name} />
   </section>;
 }
+const Switch = ({ label, checked, onChange, disabled = false }) => <label className="flex min-h-[44px] items-center gap-3">
+  <input type="checkbox" className="h-5 w-5" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} />{label}
+</label>;
+/** An off switch for each message about a player's saved games. */
+function SavedGameMessages({ current }) {
+  const [settings, setSettings] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const value = settings || current;
+  async function change(key, checked) {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    const { answer, note: problem } = await ask({ action: 'settings', ...value, [key]: checked }, '/hub/home-games');
+    setBusy(false);
+    if (answer) setSettings(answer.settings);
+    setNote(answer ? 'Saved.' : problem);
+  }
+  return <>
+    <Switch label="Remind Me The Morning A Saved Game Meets" checked={value.remind} disabled={busy} onChange={checked => void change('remind', checked)} />
+    <Switch label="Ask Me How It Went The Next Day" checked={value.ask_after} disabled={busy} onChange={checked => void change('ask_after', checked)} />
+    <p role="status">{note}</p>
+  </>;
+}
 /** The one town a player wants to hear about when a new game opens near it. */
 function TownAlert({ current, city, state }) {
   const [alert, setAlert] = useState(undefined);
@@ -242,7 +290,7 @@ function TownAlert({ current, city, state }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const mine = alert === undefined ? current : alert;
-  const value = form || { city: city || '', state: state || '' };
+  const value = form || { city: mine?.city || city || '', state: mine?.state || state || '', new_games: mine?.new_games ?? true, weekly: mine?.weekly ?? false };
   async function send(body, said) {
     if (busy) return;
     setBusy(true);
@@ -251,16 +299,19 @@ function TownAlert({ current, city, state }) {
     setBusy(false);
     if (!answer) return setNote(problem);
     setAlert(answer.alert);
+    setForm(null);
     setNote(said(answer.alert));
   }
   return <details><summary className="min-h-[44px] cursor-pointer py-3 font-semibold text-sky-300">{mine ? 'New Game Alerts: ' + mine.city + ', ' + mine.state : 'Tell Me About New Games Near Me'}</summary>
-    <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void send({ action: 'alert', ...value }, saved => 'Saved. We Will Tell You When A New Game Opens Within 25 Miles Of ' + saved.city + '.'); }}>
+    <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void send({ action: 'alert', ...value }, saved => (saved ? 'Saved For Games Within 25 Miles Of ' + saved.city + '.' : 'Alerts Are Off.')); }}>
       <div className="pnm-lobby-pod__field-row">
         <LobbyPodField label="Your Town"><input required maxLength={60} autoComplete="address-level2" className="text-base" value={value.city} onChange={event => setForm({ ...value, city: event.target.value })} /></LobbyPodField>
         <LobbyPodField label="Your State"><select required value={value.state} onChange={event => setForm({ ...value, state: event.target.value })}><option value="">Choose</option>{PNM_US_STATE_CODES.map(code => <option key={code} value={code}>{code}</option>)}</select></LobbyPodField>
       </div>
+      <Switch label="Tell Me When A New Game Opens" checked={value.new_games} onChange={checked => setForm({ ...value, new_games: checked })} />
+      <Switch label="Send Me Poker Near You This Week, Every Thursday" checked={value.weekly} onChange={checked => setForm({ ...value, weekly: checked })} />
       <div className="pnm-lobby-pod__actions">
-        <LobbyPodAction type="submit" disabled={busy}>{mine ? 'Change Town' : 'Turn On Alerts'}</LobbyPodAction>
+        <LobbyPodAction type="submit" disabled={busy}>{mine ? 'Save Alerts' : 'Turn On Alerts'}</LobbyPodAction>
         {mine && <LobbyPodAction variant="secondary" disabled={busy} onClick={() => void send({ action: 'unalert' }, () => 'Alerts Are Off.')}>Turn Off</LobbyPodAction>}
       </div>
     </form>
@@ -318,6 +369,7 @@ function ListingCard({ row, detail = false, saved = false, onSaved = () => {} })
     <ReachGame id={row.id} contact={row.contact} />
     <KeepGame row={row} />
     {ASK_FIRST[row.contact?.kind] && <p>{ASK_FIRST[row.contact.kind]}</p>}
+    {row.going > 0 && !detail && <p>{row.going === 1 ? '1 Player Is' : row.going + ' Players Are'} Going</p>}
     <WentLine went={row.went} />
     {row.votes?.closed > 0 && <p><strong className="text-white">{row.votes.closed === 1 ? 'A Player Says' : row.votes.closed + ' Players Say'} This Game Has Stopped.</strong> Call Before You Go.</p>}
     {row.votes?.running > 0 && !row.votes.closed && <p>{row.votes.running === 1 ? 'A Player' : row.votes.running + ' Players'} Confirmed This Game In The Last 30 Days</p>}
@@ -337,6 +389,8 @@ function useSaved(wanted) {
   const [rows, setRows] = useState([]);
   const [ids, setIds] = useState(() => new Set());
   const [alert, setAlert] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [going, setGoing] = useState(() => new Set());
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const token = wanted && getAccessToken();
@@ -348,6 +402,8 @@ function useSaved(wanted) {
         if (!Array.isArray(body?.listings)) return;
         setRows(body.listings);
         setAlert(body.alert || null);
+        setSettings(body.settings || null);
+        setGoing(new Set(body.going || []));
         setIds(new Set(body.listings.flatMap(row => (row.nights || [row]).map(night => night.id))));
       }).catch(() => { /* The directory stands without it. */ });
     return () => controller.abort();
@@ -356,7 +412,7 @@ function useSaved(wanted) {
     setIds(previous => { const next = new Set(previous); for (const id of changed) { if (on) next.add(id); else next.delete(id); } return next; });
     setRevision(n => n + 1);
   }
-  return { rows, ids, mark, alert };
+  return { rows, ids, mark, alert, settings, going };
 }
 
 const DAY_CODES = Object.fromEntries(DAYS.map(name => [name, name.toLowerCase()]));
@@ -470,6 +526,7 @@ export function ImportedListing({ id, userId }) {
     <Status reply={reply} refresh={refresh} />
     {reply?.rows && <>
       <ListingCard row={reply.rows[0]} detail saved={saved.ids.has(id)} onSaved={saved.mark} />
+      <GoingTonight row={reply.rows[0]} mine={saved.going.has(id)} />
       <WentForm row={reply.rows[0]} />
       <p className="border-t border-slate-600 py-3 text-sm text-slate-200">No Game Tonight? Play Online With Your Friends In Club Arena. <a className={ACT} href="/hub/club-arena/" onClick={() => tap(id, 'arena')}>Open Club Arena</a></p>
       <BarPokerHelp />
@@ -484,6 +541,8 @@ function Directory({ defaultState, near }) {
   const [city, setCity] = useState('');
   const [state, setState] = useState(defaultState);
   const [day, setDay] = useState('');
+  const [start, setStart] = useState('');
+  const [prize, setPrize] = useState('');
   const [all, setAll] = useState(false);
   const [filters, setFilters] = useState({ state: defaultState, city: '', day: '', all: false, offset: 0 });
   const from = coarsePoint(near);
@@ -492,6 +551,8 @@ function Directory({ defaultState, near }) {
   if (filters.state) params.set('state', filters.state);
   if (filters.city) params.set('city', filters.city);
   if (filters.day) params.set('day', filters.day);
+  if (filters.start) params.set('start', filters.start);
+  if (filters.prize) params.set('prize', filters.prize);
   if (filters.all) params.set('all', '1');
   if (from) { params.set('lat', String(from.lat)); params.set('lng', String(from.lng)); }
   const { reply, refresh } = useListings(params.toString());
@@ -502,7 +563,7 @@ function Directory({ defaultState, near }) {
       return;
     }
     setInvalid(false);
-    setFilters({ state, city: city.trim(), day, all, offset: 0 });
+    setFilters({ state, city: city.trim(), day, start, prize, all, offset: 0 });
     refresh();
   }
   return <div className="grid min-w-0 gap-3 text-slate-200">
@@ -525,6 +586,20 @@ function Directory({ defaultState, near }) {
             {DAYS.map(name => <option key={name}>{name}</option>)}
           </select>
         </LobbyPodField>
+        <LobbyPodField label="Start" icon="filter">
+          <select value={start} onChange={e => setStart(e.target.value)}>
+            <option value="">Any Time</option>
+            <option value="day">Before 5 PM</option>
+            <option value="evening">5 PM To 6:59 PM</option>
+            <option value="late">7 PM Or Later</option>
+          </select>
+        </LobbyPodField>
+        <LobbyPodField label="Prize Players Report" icon="filter">
+          <select value={prize} onChange={e => setPrize(e.target.value)}>
+            <option value="">Any Prize</option>
+            {Object.entries(PRIZE_NAMES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </LobbyPodField>
       </div>
       <label className="flex min-h-[44px] items-center gap-3">
         <input type="checkbox" className="h-5 w-5" checked={all} onChange={e => setAll(e.target.checked)} />
@@ -538,6 +613,7 @@ function Directory({ defaultState, near }) {
     <SuggestHomeGame defaultState={defaultState} />
     <TownAlert current={saved.alert} city={filters.city} state={filters.state} />
     {saved.rows.length > 0 && <details><summary className="min-h-[44px] cursor-pointer py-3 font-semibold text-sky-300">My Saved Games ({saved.rows.length})</summary>
+      {saved.settings && <SavedGameMessages current={saved.settings} />}
       {saved.rows.map(row => <ListingCard key={row.id} row={row} saved={saved.ids.has(row.id)} onSaved={saved.mark} />)}
     </details>}
     <Status reply={reply} refresh={refresh} />

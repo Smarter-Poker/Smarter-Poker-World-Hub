@@ -37,6 +37,7 @@ async function request(payload, query) {
 export default function GameDiscovery() {
   const [coverage, setCoverage] = useState(null);
   const [scorecard, setScorecard] = useState(null);
+  const [night, setNight] = useState(null);
   const [problem, setProblem] = useState(null);
   const [target, setTarget] = useState(null);
   const lock = useRef(false);
@@ -74,7 +75,12 @@ export default function GameDiscovery() {
         setScorecard((await request(null, 'view=scorecard')).scorecard);
         return;
       }
+      if (body?.action === 'showNight') {
+        setNight({ day: body.day, changes: (await request(null, 'view=night&day=' + body.day)).changes });
+        return;
+      }
       if (body?.action === 'undoNight') {
+        setNight(null);
         const { undone, scorecard: fresh } = await request(body, '');
         setScorecard(fresh);
         setNote(`${undone.put_back} Put Back · ${undone.hidden} New Games Moved To Review · ${undone.kept} Left Alone Because Someone Changed Them Since`);
@@ -178,7 +184,7 @@ export default function GameDiscovery() {
       <button type="button" disabled={busy} onClick={() => run({ action: 'scorecard' })}>
         {scorecard ? 'Refresh Scorecard' : 'Show Scorecard And Nightly Changes'}
       </button>
-      {scorecard && <GameScorecard card={scorecard} busy={busy} onUndo={(day) => {
+      {scorecard && <GameScorecard card={scorecard} busy={busy} night={night} onShow={(day) => run({ action: 'showNight', day })} onUndo={(day) => {
         if (window.confirm('Put Back Every Listing The Nightly Job Changed On ' + day + '? Games It Added Go To Review.')) run({ action: 'undoNight', day });
       }} />}
       <form
