@@ -410,6 +410,10 @@ test('a page that keeps its week in data is read there, and a page that prints n
   assert.deepEqual(await recheckFoundGames(db, { now: NOW.getTime(), read: async () => '<h1>Poker At Millerville Club</h1>' }), { kept: 0, silent: 1, ended: 0 });
   assert.equal(db.tables.pnm_game_imports[0].expires_at, '2027-04-01T00:00:00.000Z');
   assert.equal(db.tables.pnm_game_imports[0].last_seen_at, seen, 'it is not called seen, so its card says Needs Confirmation');
+  // Fifty-one of its nights were switched off for the winter and still carried the winter's name.
+  const off = (one) => '\\"is_active\\":false,' + one, live = (one) => '\\"is_active\\":true,' + one;
+  const at = (...leagues) => stillAdvertised('<p>Free Poker At Muggs</p><script>' + leagues.join(',') + '</script>', 'Free Poker Network At Muggs, Tuesday 7:00 PM');
+  assert.deepEqual([at(live(week('Tuesday', '\\"Winter 2027\\"'))), at(off(week('Tuesday', '\\"Winter 2027\\"'))), at(off(week('Tuesday', '\\"Winter 2027\\"')), live(week('Friday', '\\"Winter 2027\\"'))), at(live(week('Tuesday', 'null')))], [true, false, false, null]);
 });
 
 test('the daily round keeps to its time, and a step that fails is named and stops no other', async () => {

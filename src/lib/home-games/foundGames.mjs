@@ -271,10 +271,12 @@ const PLAIN = /^(?:the|a|an|at|of|and|bar|grill|pub|club|sports|restaurant|loung
 // Free Poker Network draws its week in the browser from data inside the page, so the words a
 // reader sees name no day. 115 good nights would have ended on January 31, 2027 over that.
 // Leagues that stopped stay in the same data without a season, so only a running one counts.
+// One it switched off keeps its season too, and says so before its week. With all of them off, no day is left.
 const weekInData = (html) => {
   const data = html.replaceAll('\\', '');
   const leagues = [...data.matchAll(/"schedule":\[((?:\{"day":"\w+day","times":\[[^\]]*\]\},?)+)\],"current_data":\{"current_season":("|null)/g)].filter(([, , season]) => season === '"');
-  return new Set(leagues.flatMap(([, week]) => [...week.matchAll(/"day":"(\w+day)"/g)].map(([, day]) => day)));
+  const on = leagues.filter((one) => !data.slice(data.lastIndexOf('"is_active":', one.index)).startsWith('"is_active":false'));
+  return leagues.length ? new Set(on.flatMap(([, week]) => [...week.matchAll(/"day":"(\w+day)"/g)].map(([, day]) => day))) : null;
 };
 /**
  * True when the page still speaks of poker and of this game's own place and day, false when it
@@ -284,7 +286,7 @@ const weekInData = (html) => {
 export function stillAdvertised(html, name, address = null) {
   const words = visible(html);
   const data = weekInData(html);
-  if (!data.size && !DAYS.some((one) => words.toLowerCase().includes(one.toLowerCase()))) return null;
+  if (!data && !DAYS.some((one) => words.toLowerCase().includes(one.toLowerCase()))) return null;
   const day = dayIn(name);
   // A league page lists many bars. One that left must not stay because another plays that day.
   const place = / At (.+?)(?: Poker)?(?:, |$)/.exec(name)?.[1] || '';
@@ -292,7 +294,7 @@ export function stillAdvertised(html, name, address = null) {
   // A bar renamed on the page is the same bar at the same door.
   const spot = /^\d+ \S+/.exec(address || '')?.[0];
   return (!mark || letters(words).includes(letters(mark)) || Boolean(spot && words.includes(spot))) && /\b(?:poker|hold[\s'-]{0,2}em|omaha)\b/i.test(words)
-    && (!day || (data.size ? data.has(day) : RegExp(`\\b(?:${day}s?|${day.slice(0, 3)}s?)\\b`, 'i').test(words)));
+    && (!day || (data ? data.has(day) : RegExp(`\\b(?:${day}s?|${day.slice(0, 3)}s?)\\b`, 'i').test(words)));
 }
 
 const NIGHT = new RegExp(`, (?:((?:${WEEKS.join('|')})(?: And (?:${WEEKS.join('|')}))*) )?(${DAYS.join('|')})(?: (\\d{1,2}):(\\d\\d) (AM|PM))?$`);
