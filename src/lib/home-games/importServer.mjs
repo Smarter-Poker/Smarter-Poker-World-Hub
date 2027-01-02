@@ -498,7 +498,7 @@ const VISIT_LIFE = 120 * 86400000;
 const most = (values) => { const tally = new Map(); for (const value of values) tally.set(value, (tally.get(value) || 0) + 1); return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0]; };
 /** What players who went say about a bar: { nights, tables, prize, again } from the last four months. */
 function went(row, now) {
-  const visits = [...new Set([row, ...(row.nights || [])])].flatMap((night) => night.pnm_game_visits || []).filter((visit) => Date.parse(visit.went_on) > now.getTime() - VISIT_LIFE);
+  const visits = (row.nights || [row]).flatMap((night) => night.pnm_game_visits || []).filter((visit) => Date.parse(visit.went_on) > now.getTime() - VISIT_LIFE);
   if (!visits.length) return null;
   const tables = visits.map((visit) => visit.table_count).filter(Boolean).sort((a, b) => a - b);
   const again = visits.filter((visit) => visit.again !== null && visit.again !== undefined);
