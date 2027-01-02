@@ -240,13 +240,80 @@ function createInMemorySupabase(seedTables = {}) {
           filters.push((r) => set.has(resolveCol(r, col)));
           return builder;
         },
-        ilike(col, pattern) {
-          const escaped = String(pattern || '')
-            .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-            .replace(/%/g, '.*')
-            .replace(/_/g, '.');
-          const re = new RegExp(`^${escaped}$`, 'i');
+        like(col, pattern) {
+          const sqlPattern = String(pattern || '');
+          let regexBody = '';
+          for (let i = 0; i < sqlPattern.length; i += 1) {
+            const ch = sqlPattern[i];
+            if (ch === '\\' && i + 1 < sqlPattern.length) {
+              regexBody += sqlPattern[i + 1].replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+              i += 1;
+            } else if (ch === '%') {
+              regexBody += '.*';
+            } else if (ch === '_') {
+              regexBody += '.';
+            } else {
+              regexBody += ch.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+            }
+          }
+          const re = new RegExp(`^${regexBody}$`);
           filters.push((r) => re.test(String(resolveCol(r, col) ?? '')));
+          return builder;
+        },
+        ilike(col, pattern) {
+          const sqlPattern = String(pattern || '');
+          let regexBody = '';
+          for (let i = 0; i < sqlPattern.length; i += 1) {
+            const ch = sqlPattern[i];
+            if (ch === '\\' && i + 1 < sqlPattern.length) {
+              const next = sqlPattern[i + 1];
+              regexBody += next.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+              i += 1;
+            } else if (ch === '%') {
+              regexBody += '.*';
+            } else if (ch === '_') {
+              regexBody += '.';
+            } else {
+              regexBody += ch.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+            }
+          }
+          const re = new RegExp(`^${regexBody}$`, 'i');
+          filters.push((r) => re.test(String(resolveCol(r, col) ?? '')));
+          return builder;
+        },
+        or(expr) {
+          const clauses = String(expr || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const matchClause = (r, clause) => {
+            const parts = clause.split('.');
+            if (parts.length < 3) return false;
+            const col = parts[0];
+            const op = parts[1];
+            const val = parts.slice(2).join('.');
+            const cell = resolveCol(r, col);
+            if (op === 'eq') return String(cell ?? '') === val;
+            if (op === 'ilike') {
+              let regexBody = '';
+              for (let i = 0; i < val.length; i += 1) {
+                const ch = val[i];
+                if (ch === '\\' && i + 1 < val.length) {
+                  regexBody += val[i + 1].replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+                  i += 1;
+                } else if (ch === '%') {
+                  regexBody += '.*';
+                } else if (ch === '_') {
+                  regexBody += '.';
+                } else {
+                  regexBody += ch.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+                }
+              }
+              return new RegExp(`^${regexBody}$`, 'i').test(String(cell ?? ''));
+            }
+            return false;
+          };
+          filters.push((r) => clauses.some((c) => matchClause(r, c)));
           return builder;
         },
         gte(col, val) {
@@ -1301,4 +1368,738 @@ test('#224 & #225: cron telemetry parity, resolveBookedSetupCallTargetMs explici
   // Dynamic publishedYear on pages/club-commander/{index.js,[slug].js}
   assert.doesNotMatch(read('pages/club-commander/index.js'), /publishedYear="2026"/);
   assert.doesNotMatch(read('pages/club-commander/[slug].js'), /publishedYear="2026"/);
+});
+
+test('Phase 23 (#270-#281): Owner approval gate on behavioral follow-up, 10-state B2B geo-allowlist, silent B2B SMS TwiML, MRR KPI parity, zero-email venue CHECK guard, hand-raiser vertical preservation, JAQK remote pulse, cross-app Club Arena/warmup contracts, uniform batch-upsert key-padding guard, hot demo pre-sort, partner SSR & MCP error separation', async () => {
+  const clubInvite = await import('../src/lib/clubInvite.js');
+  const firstStops = await import('../src/lib/firstStops.mjs');
+  const jaqkSandbox = await import('../src/lib/growth/clubJaqkSandbox.server.mjs');
+
+  // 1. #271: 10-State B2B Geo-Block Allowlist in middleware.ts & config/geo-blocks.json
+  const geoJson = JSON.parse(read('config/geo-blocks.json'));
+  const mwSrc = read('middleware.ts');
+  for (const requiredPath of [
+    '/commander',
+    '/commander/',
+    '/club-commander',
+    '/club-commander/',
+    '/preview/',
+    '/partners',
+  ]) {
+    assert.equal(
+      geoJson.allow_paths.includes(requiredPath),
+      true,
+      `config/geo-blocks.json must allowlist ${requiredPath} (#271)`
+    );
+    assert.equal(
+      mwSrc.includes(`'${requiredPath}'`),
+      true,
+      `middleware.ts AUTH_ALWAYS_ALLOW must include ${requiredPath} (#271)`
+    );
+  }
+
+  // 2. #272: growth-sms-inbound.js returns silent empty TwiML (<Response></Response>) for B2B organizer replies when AUTO_REPLIES_APPROVED === false
+  const b2bSmsSb = createInMemorySupabase({
+    growth_auto_outreach_queue: [
+      {
+        id: 'q_b2b_sms_272',
+        tracking_token: 'ao_1111222233334444555566667777',
+        prospect_email: 'gm@motorcitycardroom.com',
+        prospect_phone: '+13135550142',
+        organization_name: 'Motor City Cardroom',
+        vertical: 'poker_clubs',
+        outreach_status: 'touch1_sent',
+        metadata: {},
+      },
+    ],
+  });
+  const prevTwilioAuth = process.env.TWILIO_AUTH_TOKEN;
+  process.env.TWILIO_AUTH_TOKEN = 'test_twilio_secret_272';
+  try {
+    const smsMod = loadTranspiledModule('pages/api/webhooks/growth-sms-inbound.js', {
+      modules: {
+        'apiSupabase.js': { getServiceSupabase: () => b2bSmsSb },
+        'apiRateLimit.js': { applyRateLimit: () => true, LIMITS: {} },
+        'apiErrorHandler.js': { reportApiError: () => {} },
+      },
+    });
+    const smsParams = {
+      From: '+13135550142',
+      To: '+17085550199',
+      Body: 'Sounds interesting, how much is the monthly pricing for 18 tables?',
+      MessageSid: 'SM_p23_272',
+    };
+    const smsSig = computeTwilioSignature(
+      process.env.TWILIO_AUTH_TOKEN,
+      'https://smarter.poker/api/webhooks/growth-sms-inbound',
+      smsParams
+    );
+    const smsRes = createMockRes();
+    await smsMod.default(
+      {
+        method: 'POST',
+        url: '/api/webhooks/growth-sms-inbound',
+        headers: {
+          host: 'smarter.poker',
+          'x-forwarded-proto': 'https',
+          'x-twilio-signature': smsSig,
+        },
+        body: smsParams,
+      },
+      smsRes
+    );
+    assert.equal(smsRes.statusCode, 200);
+    assert.doesNotMatch(
+      String(smsRes.body || ''),
+      /Text JOIN followed by your table code/,
+      'B2B organizer SMS reply must never fall through to player JOIN instructions (#272)'
+    );
+    assert.match(String(smsRes.body || ''), /<Response><\/Response>/);
+    assert.equal(b2bSmsSb.tables.growth_auto_outreach_queue[0].outreach_status, 'replied');
+  } finally {
+    if (prevTwilioAuth === undefined) delete process.env.TWILIO_AUTH_TOKEN;
+    else process.env.TWILIO_AUTH_TOKEN = prevTwilioAuth;
+  }
+
+  // 3. #273: computeClosedLoopMrrAttribution & AdminGrowthLeadsClient normalizeTopSeparatedKpis key parity
+  const mrrSb = createInMemorySupabase({
+    commander_subscriptions: [
+      {
+        id: 'sub_trial_1',
+        venue_id: 4101,
+        status: 'trialing',
+        monthly_amount_cents: 100,
+        is_dollar_trial: true,
+      },
+      {
+        id: 'sub_paid_1',
+        venue_id: 4102,
+        status: 'active',
+        monthly_amount_cents: 39900,
+      },
+    ],
+    growth_auto_outreach_queue: [
+      {
+        id: 'q_mrr_1',
+        venue_id: 4101,
+        prospect_email: 'owner@trialroom.com',
+        organization_name: 'Trial Room',
+        vertical: 'poker_clubs',
+        subject_variant: 'a',
+      },
+      {
+        id: 'q_mrr_2',
+        venue_id: 4102,
+        prospect_email: 'owner@paidroom.com',
+        organization_name: 'Paid Room',
+        vertical: 'poker_clubs',
+        subject_variant: 'b',
+      },
+    ],
+    growth_captured_leads: [],
+  });
+  const mrrAttr = await lifecycle.computeClosedLoopMrrAttribution(mrrSb);
+  assert.equal(mrrAttr.activeDollarTrialsCount, 1);
+  assert.equal(mrrAttr.activeTrialsCount, 1);
+  assert.equal(mrrAttr.activePaidRoomsCount, 1);
+  assert.equal(mrrAttr.paidRoomsCount, 1);
+  assert.equal(mrrAttr.attributedMrrCents, 39900);
+
+  const adminClientSrc = read('src/components/growth/clients/AdminGrowthLeadsClient.jsx');
+  assert.match(adminClientSrc, /mrr\.activeDollarTrialsCount \?\?\s*mrr\.activeTrialsCount/);
+  assert.match(adminClientSrc, /mrr\.activePaidRoomsCount \?\?\s*mrr\.paidRoomsCount/);
+
+  // 4. #274: persistZeroEmailVenueContactPacket skips growth_captured_leads when !foundPhone (avoiding Postgres 23514) and inserts when phone_e164 is present
+  const venuePacketSb = createInMemorySupabase({
+    poker_venues: [
+      { id: 901, name: ' Emerald City Poker ', city: 'Seattle', state: 'WA' },
+      { id: 902, name: ' Wolverine Social Club ', city: 'Detroit', state: 'MI', phone: '(313) 867-5309' },
+    ],
+    growth_captured_leads: [],
+  });
+  const formOnlyOutcome = await scraper.persistZeroEmailVenueContactPacket(venuePacketSb, {
+    venue: {
+      id: 901,
+      name: 'Emerald City Poker',
+      city: 'Seattle',
+      state: 'WA',
+      phone: null,
+      contact_form_url: 'https://emeraldcitypoker.com/contact',
+      social_links: { instagram: 'https://www.instagram.com/emeraldcitypoker' },
+    },
+    targetVertical: 'poker_clubs',
+    normalizedVenueType: 'card_room',
+    normalizedSite: 'https://emeraldcitypoker.com',
+    contactPacket: { channels: ['contact_form', 'instagram'] },
+    nowIso: '2027-01-02T10:00:00.000Z',
+  });
+  assert.equal(Boolean(formOnlyOutcome), true);
+  assert.equal(formOnlyOutcome.persistedOnVenueOnly, true);
+  assert.equal(
+    venuePacketSb.tables.growth_captured_leads.length,
+    0,
+    'form/social-only venue with no email and no phone must never insert into growth_captured_leads (#274)'
+  );
+  assert.equal(
+    venuePacketSb.tables.poker_venues[0].contact_form_url,
+    'https://emeraldcitypoker.com/contact'
+  );
+
+  const phoneVenueOutcome = await scraper.persistZeroEmailVenueContactPacket(venuePacketSb, {
+    venue: {
+      id: 902,
+      name: 'Wolverine Social Club',
+      city: 'Detroit',
+      state: 'MI',
+      phone: '(313) 867-5309',
+      contact_form_url: 'https://wolverinepoker.com/contact',
+      social_links: {},
+    },
+    targetVertical: 'poker_clubs',
+    normalizedVenueType: 'card_room',
+    normalizedSite: 'https://wolverinepoker.com',
+    contactPacket: { channels: ['phone', 'contact_form'] },
+    nowIso: '2027-01-02T10:00:00.000Z',
+  });
+  assert.equal(phoneVenueOutcome, true);
+  assert.equal(venuePacketSb.tables.growth_captured_leads.length, 1);
+  assert.equal(venuePacketSb.tables.growth_captured_leads[0].phone_e164, '+13138675309');
+
+  // 5. #275 & #277: capture_jaqk_demo_handraiser preserves charity/bar_league vertical & updates qRow.captured_lead_id in place + cleanRefPlayerToken spaced aliases
+  const handraiserSb = createInMemorySupabase({
+    growth_captured_leads: [
+      {
+        id: 'cap_charity_existing',
+        capture_token_hash: 'hash_charity_1',
+        table_code: 'CH-778899',
+        vertical: 'charities',
+        role_type: 'charity_organizer',
+        contact_key: 'email:info@hopegala.org',
+        email: 'info@hopegala.org',
+        organization_name: 'Hope Foundation Gala',
+        city: 'Chicago',
+        state: 'IL',
+        whale_score: 92,
+        triage_status: 'new',
+        tool_config: { autoScraped: true },
+      },
+    ],
+    growth_auto_outreach_queue: [
+      {
+        id: 'q_charity_275',
+        tracking_token: 'ao_aaaa1111bbbb2222cccc3333dddd',
+        vertical: 'charities',
+        prospect_email: 'info@hopegala.org',
+        organization_name: 'Hope Foundation Gala',
+        outreach_status: 'clicked',
+        captured_lead_id: 'cap_charity_existing',
+        demo_surfaces_explored: ['/commander/tournaments'],
+        metadata: {},
+      },
+    ],
+  });
+  const captureMod = loadTranspiledModule('pages/api/growth/capture.js', {
+    modules: {
+      'apiSupabase.js': { getServiceSupabase: () => handraiserSb },
+      'apiRateLimit.js': { applyRateLimit: () => true, LIMITS: {} },
+      'apiErrorHandler.js': { reportApiError: () => {} },
+    },
+  });
+  assert.equal(captureMod.cleanRefPlayerToken('Shark 99'), 'Shark 99');
+  assert.equal(captureMod.cleanRefPlayerToken('  Ace   High_7  '), 'Ace High_7');
+  assert.equal(captureMod.cleanRefPlayerToken('Player'), null);
+
+  const hrRes = createMockRes();
+  await captureMod.default(
+    {
+      method: 'POST',
+      headers: {},
+      body: {
+        action: 'capture_jaqk_demo_handraiser',
+        venueName: 'Hope Foundation Annual Poker Night',
+        contactName: 'Elena Alvarez',
+        email: 'elena@hopegala.org',
+        rolePersona: 'td',
+        tableCount: 14,
+        outreachToken: 'ao_aaaa1111bbbb2222cccc3333dddd',
+        exploredSurfaces: ['/commander/tournaments', '/commander/clock-setup'],
+      },
+    },
+    hrRes
+  );
+  assert.equal(hrRes.statusCode, 200);
+  assert.equal(
+    handraiserSb.tables.growth_captured_leads.length,
+    1,
+    'hand-raiser must update qRow.captured_lead_id in place rather than duplicating under poker_clubs (#275)'
+  );
+  assert.equal(handraiserSb.tables.growth_captured_leads[0].id, 'cap_charity_existing');
+  assert.equal(handraiserSb.tables.growth_captured_leads[0].vertical, 'charities');
+  assert.equal(handraiserSb.tables.growth_captured_leads[0].role_type, 'charity_organizer');
+
+  // 6. #276: runClubJaqk24x7FloorHeartbeatFromHub remote Commander pulse + seamless local fallback & normalized keys
+  let pulsedUrl = null;
+  let pulsedAuth = null;
+  const remotePulseSummary = await jaqkSandbox.runClubJaqk24x7FloorHeartbeatFromHub(
+    createInMemorySupabase(),
+    {
+      env: { CRON_SECRET: 'cron_secret_276' },
+      fetchImpl: async (url, init) => {
+        pulsedUrl = url;
+        pulsedAuth = init?.headers?.Authorization;
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            runningCashGamesCount: 8,
+            activeWaitlistCount: 17,
+            runningTournamentsCount: 1,
+            registrationTournamentsCount: 2,
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      },
+    }
+  );
+  assert.equal(pulsedUrl, 'https://commander.smarter.poker/api/demo/jaqk-heartbeat');
+  assert.equal(pulsedAuth, 'Bearer cron_secret_276');
+  assert.equal(remotePulseSummary.remoteCommanderPulse, true);
+  assert.equal(remotePulseSummary.runningCashGamesCount, 8);
+  assert.equal(remotePulseSummary.runningCashGames, 8);
+  assert.equal(remotePulseSummary.waitlistCount, 17);
+  assert.equal(remotePulseSummary.tournamentsMaintained, 3);
+
+  const fallbackPulseSummary = await jaqkSandbox.runClubJaqk24x7FloorHeartbeatFromHub(
+    createInMemorySupabase(),
+    {
+      env: { CRON_SECRET: 'cron_secret_276' },
+      fetchImpl: async () => {
+        throw new Error('network timeout');
+      },
+    }
+  );
+  assert.equal(fallbackPulseSummary.ok, true);
+  assert.equal(typeof fallbackPulseSummary.runningCashGames, 'number');
+  assert.equal(
+    fallbackPulseSummary.runningCashGames,
+    fallbackPulseSummary.runningCashGamesCount
+  );
+  assert.ok(fallbackPulseSummary.tournamentsMaintained >= 2);
+
+  // 7. #277: safeClubArenaPath, firstStops Club Arena arrival-intent bypass, TvSpectatorClient warmupUrl, and viral warmup email URL
+  assert.equal(clubInvite.safeClubArenaPath('/hub/club-arena'), '/hub/club-arena');
+  assert.equal(
+    clubInvite.safeClubArenaPath('/hub/club-arena?warmup=1&return_clock=HG-123456'),
+    '/hub/club-arena?warmup=1&return_clock=HG-123456'
+  );
+  assert.equal(clubInvite.safeClubArenaPath('/hub/club-arena-evil'), null);
+  assert.equal(clubInvite.safeClubArenaPath('/hub/club-arena/../admin'), null);
+
+  assert.equal(firstStops.isInvitedDestination('/hub/club-arena/'), false);
+  assert.equal(firstStops.isInvitedDestination('/hub/club-arena'), false);
+  for (const arrivalUrl of [
+    '/hub/club-arena?rescue=1&return_clock=HG-123456',
+    '/hub/club-arena/?warmup=1&auto=1&table=HG-123456',
+    '/hub/club-arena?rainout=1',
+    '/hub/club-arena?create=1',
+    '/hub/club-arena/?club=25450',
+    '/hub/club-arena/?clubId=25450',
+    '/hub/club-arena/?c=ABC1234',
+  ]) {
+    assert.equal(firstStops.isInvitedDestination(arrivalUrl), true, arrivalUrl);
+    assert.equal(firstStops.newPlayerFirstScreen({ destination: arrivalUrl }), null, arrivalUrl);
+    assert.equal(
+      firstStops.stopAfterVerify({ nextPath: arrivalUrl, promoChips: 25 }),
+      arrivalUrl,
+      arrivalUrl
+    );
+  }
+  assert.match(
+    read('src/components/growth/clients/TvSpectatorClient.jsx'),
+    /if \(queryWarmup \|\| \(queryRescue && queryMode === 'warmup'\)\) \{\s*setOnlineWarmupClubUrl\(queryWarmup \|\| queryRescue\);/
+  );
+  assert.match(
+    read('src/lib/growth/growthEventLifecycle.server.mjs'),
+    /\$\{SITE_ORIGIN\}\/hub\/club-arena\/\?warmup=1&auto=1&table=\$\{codeEnc\}/
+  );
+
+  // 8. #278: growthIngestHandler uniform batch-upsert key-padding protection, closed-room suppression, single peakCrunchBoost, Whale Preview sync & outreachEnqueueErrors
+  const ingestSb = createInMemorySupabase({
+    growth_social_leads: [
+      {
+        id: 'sl_existing_1',
+        ref_code: 'lf_existing1',
+        vertical: 'charities',
+        language: 'en',
+        platform: 'web',
+        source_kind: 'event_schema',
+        author_handle: 'rotarygala',
+        normalized_handle: 'rotarygala',
+        post_url: 'https://rotarygalapoker.org/2027',
+        raw_text: 'Annual Rotary Charity Poker Tournament fundraiser.',
+        extracted_email: 'chair@rotarygalapoker.org',
+        deep_crawled_at: '2026-12-30T10:00:00.000Z',
+        extracted_website: 'https://rotarygalapoker.org',
+        nonprofit_ein: '36-1234567',
+        nonprofit_revenue_dollars: 850000,
+        status: 'found',
+      },
+      {
+        id: 'sl_closed_2',
+        ref_code: 'lf_closed2',
+        vertical: 'poker_clubs',
+        language: 'en',
+        platform: 'web',
+        source_kind: 'venue_b2b',
+        author_handle: 'shutteredcardroom',
+        normalized_handle: 'shutteredcardroom',
+        post_url: 'https://shutteredcardroom.com/',
+        raw_text: 'Shuttered Card Room poker tables and tournaments.',
+        extracted_email: 'old@shutteredcardroom.com',
+        status: 'found',
+      },
+    ],
+  });
+  let observedBatchUpsertPayload = null;
+  const origFrom = ingestSb.from.bind(ingestSb);
+  const trackedIngestSb = {
+    ...ingestSb,
+    from(tbl) {
+      const b = origFrom(tbl);
+      if (tbl === 'growth_social_leads') {
+        const origUpsert = b.upsert.bind(b);
+        b.upsert = (payload, opts) => {
+          observedBatchUpsertPayload = payload;
+          return origUpsert(payload, opts);
+        };
+      }
+      return b;
+    },
+  };
+  const enqueueCalls = [];
+  const prevCronSecret = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'cron_ingest_278';
+  try {
+    const remindersMod = loadTranspiledModule('pages/api/cron/live-reminders.js', {
+      modules: {
+        '@supabase/supabase-js': { createClient: () => trackedIngestSb },
+        cronHealth: { withCronHealth: (_name, fn) => fn },
+        notify: { notify: async () => {} },
+        'taskReminders.mjs': { runTaskReminders: async () => ({}) },
+        'comebackNudges.mjs': { runComebackNudges: async () => ({}) },
+        'replyProbe.mjs': { runReplyProbe: async () => ({ state: 'healthy' }) },
+        'outreachLetters.server.mjs': { sendApprovedLetters: async () => ({}) },
+        'growthEventLifecycle.server.mjs': {
+          ...lifecycle,
+          upsertScrapedLeadAndEnqueueOutreach: async (_sb, args) => {
+            enqueueCalls.push(args);
+            if (args.organizationName === 'Error Trigger Club') {
+              throw new Error('simulated_enqueue_failure');
+            }
+            return { ok: true };
+          },
+        },
+      },
+    });
+
+    const ingestRes = createMockRes();
+    await remindersMod.default(
+      {
+        method: 'POST',
+        query: { mode: 'growth-ingest' },
+        headers: { authorization: 'Bearer cron_ingest_278' },
+        body: {
+          leads: [
+            {
+              // Re-ingested WITHOUT extracted_email / nonprofit_ein: must preserve existing values & uniform keys!
+              platform: 'web',
+              vertical: 'charities',
+              author_handle: 'rotarygala',
+              post_url: 'https://rotarygalapoker.org/2027',
+              raw_text: 'Annual Rotary Charity Poker Tournament fundraiser tonight!',
+              instagram_handle: '@rotarygalapoker',
+              whale_score: 91,
+              peak_crunch_trigger: 'charity_gala_window',
+              whale_preview_slug: 'rotary-gala-2027',
+              whale_preview_url: 'https://smarter.poker/preview/rotary-gala-2027',
+              whale_preview_poster: 'rotary-gala-poster.png',
+              license_number: 'CH-IL-9921',
+              is_annual_gala_recap_lead: true,
+              eligible_for_public_directory: false,
+              extractor_version: 'v18.1',
+            },
+            {
+              // Permanently closed room: must suppress status & wipe extracted_email to null
+              platform: 'web',
+              vertical: 'poker_clubs',
+              author_handle: 'shutteredcardroom',
+              post_url: 'https://shutteredcardroom.com/',
+              raw_text: 'Shuttered Card Room poker tables and tournaments.',
+              extracted_email: 'old@shutteredcardroom.com',
+              directory_hygiene_status: 'permanently_closed',
+              exclude_from_outreach: true,
+            },
+            {
+              // Triggers simulated enqueue error to verify outreachEnqueueErrors counter
+              platform: 'web',
+              vertical: 'poker_clubs',
+              author_handle: 'errortriggerclub',
+              resolved_org_name: 'Error Trigger Club',
+              post_url: 'https://errortriggerclub.com/',
+              raw_text: 'Looking for tournament clock and waitlist software for 12 poker tables.',
+              extracted_email: 'gm@errortriggerclub.com',
+            },
+          ],
+        },
+      },
+      ingestRes
+    );
+    assert.equal(ingestRes.statusCode, 200);
+    assert.equal(ingestRes.body.ingestedCount, 3);
+    assert.equal(ingestRes.body.outreachEnqueueErrors, 1);
+
+    // Every object in toUpsert MUST share identical top-level column keys (PostgREST batch key-padding safety)
+    assert.equal(Array.isArray(observedBatchUpsertPayload), true);
+    assert.equal(observedBatchUpsertPayload.length, 3);
+    const refKeys = Object.keys(observedBatchUpsertPayload[0]).sort();
+    for (const rowObj of observedBatchUpsertPayload) {
+      assert.deepEqual(Object.keys(rowObj).sort(), refKeys);
+    }
+    assert.equal(observedBatchUpsertPayload[0].extracted_email, 'chair@rotarygalapoker.org');
+    assert.equal(observedBatchUpsertPayload[0].extracted_website, 'https://rotarygalapoker.org');
+    assert.equal(observedBatchUpsertPayload[0].nonprofit_ein, '36-1234567');
+    assert.equal(observedBatchUpsertPayload[1].extracted_email, null);
+    assert.equal(observedBatchUpsertPayload[1].status, 'suppressed');
+
+    const rotaryCall = enqueueCalls.find((c) => c.email === 'chair@rotarygalapoker.org');
+    assert.ok(rotaryCall, 'preserved email + derived instagramUrl must flow into outreach sync');
+    assert.equal(rotaryCall.extraMetadata.peakCrunchBoost, 0);
+    assert.equal(rotaryCall.extraMetadata.whalePreviewSlug, 'rotary-gala-2027');
+    assert.equal(
+      rotaryCall.extraMetadata.whalePreviewUrl,
+      'https://smarter.poker/preview/rotary-gala-2027'
+    );
+    assert.equal(rotaryCall.extraMetadata.whalePreviewPoster, 'rotary-gala-poster.png');
+    assert.equal(rotaryCall.extraMetadata.licenseNumber, 'CH-IL-9921');
+    assert.equal(rotaryCall.extraMetadata.isAnnualGalaRecapLead, true);
+    assert.equal(rotaryCall.extraMetadata.eligibleForPublicDirectory, false);
+    assert.equal(rotaryCall.extraMetadata.extractorVersion, 'v18.1');
+    assert.equal(
+      rotaryCall.socialLinks?.instagramUrl,
+      'https://www.instagram.com/rotarygalapoker'
+    );
+
+    // Verify autonomousLeadScraper respects peakCrunchBoost: 0 (no +10 double-boost!)
+    const singleBoostSb = createInMemorySupabase();
+    await scraper.upsertScrapedLeadAndEnqueueOutreach(singleBoostSb, {
+      email: 'director@singleboostclub.com',
+      organizationName: 'Single Boost Club',
+      vertical: 'poker_clubs',
+      sourceType: 'poker_venue_website',
+      websiteUrl: 'https://singleboostclub.com',
+      whaleScore: 85,
+      extraMetadata: {
+        extractionMethod: 'mailto',
+        peakCrunchTrigger: 'upcoming_series',
+        peakCrunchBoost: 0,
+      },
+    });
+    assert.equal(singleBoostSb.tables.growth_captured_leads[0].whale_score, 85);
+  } finally {
+    if (prevCronSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = prevCronSecret;
+  }
+
+  // 9. #279: pages/api/admin/growth-leads.js pre-sorts 3+-screen hot demo visitors, replies & human clicks ahead of untouched queued rows before slice(0, 120)
+  const bulkQueued = Array.from({ length: 130 }, (_, idx) => ({
+    id: `q_untouched_${idx}`,
+    prospect_email: `info@queued${idx}.com`,
+    organization_name: `Queued Room ${idx}`,
+    outreach_status: 'queued',
+    touch_count: 0,
+    human_click_count: 0,
+    demo_surfaces_explored: [],
+    updated_at: '2027-01-02T09:50:00.000Z',
+  }));
+  const hotOlderRow = {
+    id: 'q_hot_3plus_older',
+    prospect_email: 'gm@hotdemo3screens.com',
+    organization_name: 'Hot 3-Screen Demo Room',
+    outreach_status: 'clicked',
+    touch_count: 1,
+    human_click_count: 3,
+    demo_launched_at: '2026-12-28T12:00:00.000Z',
+    demo_surfaces_explored: ['/commander/tables', '/commander/cashier', '/commander/tournaments'],
+    updated_at: '2026-12-28T12:05:00.000Z',
+  };
+  const repliedOlderRow = {
+    id: 'q_replied_older',
+    prospect_email: 'owner@repliedroom.com',
+    organization_name: 'Replied Card Room',
+    outreach_status: 'replied',
+    replied_at: '2026-12-29T15:00:00.000Z',
+    touch_count: 1,
+    human_click_count: 1,
+    demo_surfaces_explored: [],
+    updated_at: '2026-12-29T15:00:00.000Z',
+  };
+  const adminSortSb = createInMemorySupabase({
+    growth_auto_outreach_queue: [...bulkQueued, repliedOlderRow, hotOlderRow],
+  });
+  const prevAdminSecret = process.env.ADMIN_ROUTE_SECRET;
+  const prevAdminSbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const prevAdminAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const prevAdminSrKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.ADMIN_ROUTE_SECRET = 'admin_secret_279';
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon_key_279';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'sr_key_279';
+  try {
+    const adminApiMod = loadTranspiledModule('pages/api/admin/growth-leads.js', {
+      modules: {
+        'supabaseServerClient.js': { createClient: () => adminSortSb },
+        'apiRateLimit.js': { applyRateLimit: () => true, LIMITS: {} },
+        'apiErrorHandler.js': { reportApiError: () => {} },
+        'adminSecondFactor.js': {
+          verifyAdminSecondFactor: async () => ({ ok: true }),
+          withAdminSecondFactor: (fn) => fn,
+        },
+      },
+    });
+    const pipelineSummary = await adminApiMod.loadAutonomousOutreachPipelineSummary(adminSortSb);
+    assert.equal(pipelineSummary.items.length, 120);
+    assert.equal(pipelineSummary.items[0].id, 'q_hot_3plus_older');
+    assert.equal(pipelineSummary.items[1].id, 'q_replied_older');
+  } finally {
+    if (prevAdminSecret === undefined) delete process.env.ADMIN_ROUTE_SECRET;
+    else process.env.ADMIN_ROUTE_SECRET = prevAdminSecret;
+    if (prevAdminSbUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = prevAdminSbUrl;
+    if (prevAdminAnonKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevAdminAnonKey;
+    if (prevAdminSrKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevAdminSrKey;
+  }
+
+  // 10. #280: pages/partner/[code].js SIGNUP_PORTAL_CODES SSR metadata & role_type.eq.creator_partner + escaped _ ILIKE
+  let partnerDbQueried = false;
+  const partnerSb = createInMemorySupabase({
+    growth_dealer_ambassadors: [],
+    growth_captured_leads: [
+      {
+        id: 'cap_wildcard_trap',
+        table_code: 'CREATORX1',
+        vertical: 'home_games',
+        role_type: 'creator_partner',
+        organization_name: 'Wildcard Trap Streamer',
+        city: 'Miami',
+        state: 'FL',
+        updated_at: '2027-01-02T09:00:00.000Z',
+      },
+      {
+        id: 'cap_creator_real',
+        table_code: 'CREATOR_1',
+        vertical: 'home_games',
+        role_type: 'creator_partner',
+        organization_name: 'Vegas Vlog Poker',
+        city: 'Las Vegas',
+        state: 'NV',
+        updated_at: '2027-01-02T08:00:00.000Z',
+      },
+    ],
+  });
+  const prevSbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const prevSbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'service_key_280';
+  try {
+    const partnerPageMod = loadTranspiledModule('pages/partner/[code].js', {
+      modules: {
+        supabaseServerClient: {
+          createClient: () => {
+            partnerDbQueried = true;
+            return partnerSb;
+          },
+        },
+      },
+    });
+    const joinSsr = await partnerPageMod.getServerSideProps({
+      req: { headers: {} },
+      res: createMockRes(),
+      params: { code: 'join' },
+      query: {},
+    });
+    assert.equal(partnerDbQueried, false, 'JOIN portal code must skip DB lookup (#280)');
+    assert.equal(
+      joinSsr.props.partnerName,
+      'Certified Tournament Director & Dealer Network'
+    );
+
+    const creatorSsr = await partnerPageMod.getServerSideProps({
+      req: { headers: {} },
+      res: createMockRes(),
+      params: { code: 'CREATOR_1' },
+      query: {},
+    });
+    assert.equal(partnerDbQueried, true);
+    assert.equal(creatorSsr.props.partnerName, 'Vegas Vlog Poker');
+    assert.equal(creatorSsr.props.partnerKind, 'creator');
+    assert.equal(creatorSsr.props.partnerCity, 'Las Vegas');
+  } finally {
+    if (prevSbUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = prevSbUrl;
+    if (prevSbKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevSbKey;
+  }
+
+  // 11. #281: pages/api/mcp/index.js separates 400/-32700 JSON parse errors from 500/-32603 runtime errors without raw err.message leakage
+  let forceMcpThrow = false;
+  const mcpRouteMod = loadTranspiledModule('pages/api/mcp/index.js', {
+    modules: {
+      'apiRateLimit.js': { applyRateLimit: () => true, LIMITS: { read: {} } },
+      'venueStats.mjs': { getVenueStats: async () => ({ totalVenues: 900 }) },
+      'serviceRoleKey.js': { sendServiceKeyMissing: () => false },
+      'mcpServer.mjs': {
+        MCP_SERVER_INFO: { name: 'smarter-poker-mcp', version: '2.2.0', packageVersion: '2.2.0' },
+        MCP_TOOLS: [],
+        MCP_PROMPTS: [],
+        MCP_RESOURCE_TEMPLATES: [],
+        buildA2AAgentCard: () => ({}),
+        handleMcpRpc: async () => {
+          if (forceMcpThrow) {
+            throw new Error('SECRET_DB_CONN_STRING_LEAK_TEST');
+          }
+          return { jsonrpc: '2.0', id: 1, result: { ok: true } };
+        },
+      },
+    },
+  });
+
+  const badJsonRes = createMockRes();
+  await mcpRouteMod.default(
+    {
+      method: 'POST',
+      headers: { host: 'smarter.poker' },
+      body: '{"jsonrpc":"2.0", bad_json',
+    },
+    badJsonRes
+  );
+  assert.equal(badJsonRes.statusCode, 400);
+  assert.equal(badJsonRes.body?.error?.code, -32700);
+  assert.equal(badJsonRes.body?.error?.message, 'Parse error: Invalid JSON payload');
+
+  forceMcpThrow = true;
+  const runtimeErrRes = createMockRes();
+  await mcpRouteMod.default(
+    {
+      method: 'POST',
+      headers: { host: 'smarter.poker' },
+      body: { jsonrpc: '2.0', id: 42, method: 'tools/list' },
+    },
+    runtimeErrRes
+  );
+  assert.equal(runtimeErrRes.statusCode, 500);
+  assert.equal(runtimeErrRes.body?.id, 42);
+  assert.equal(runtimeErrRes.body?.error?.code, -32603);
+  assert.equal(runtimeErrRes.body?.error?.message, 'Internal MCP server error');
+  assert.doesNotMatch(JSON.stringify(runtimeErrRes.body), /SECRET_DB_CONN_STRING_LEAK_TEST/);
 });

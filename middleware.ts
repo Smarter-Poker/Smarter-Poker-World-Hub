@@ -68,11 +68,17 @@ const AUTH_ALWAYS_ALLOW = [
   // Live poker-club players and counter displays in restricted US states and
   // international venues must reach these routes without a 307 to
   // /jurisdiction-blocked before vercel.json proxies them to Club Commander.
+  '/commander',
+  '/commander/',
   '/commander/prefill',
   '/commander/demo',
   '/api/commander/demo',
+  '/club-commander',
+  '/club-commander/',
   '/club-commander/demo',
   '/club-commander/demo.md',
+  '/preview/',
+  '/partners',
   '/partner/',
   '/commander/pass',
   '/commander/pass/',

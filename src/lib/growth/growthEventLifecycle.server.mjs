@@ -12977,6 +12977,7 @@ export async function maybeDispatchBehavioralDemoFollowup(
     nowIso = new Date().toISOString(),
     env = process.env,
     fetchImpl = globalThis.fetch,
+    approval = ownerApproved,
   } = {}
 ) {
   if (!supabase || typeof supabase.from !== 'function' || !queueRow?.id) {
@@ -13116,6 +13117,39 @@ export async function maybeDispatchBehavioralDemoFollowup(
     };
   }
 
+  if (
+    !approval(
+      { ...queueRow, prospect_email: cleanEmail },
+      'behavioral_demo_followup',
+      emailFingerprint(emailContent)
+    )
+  ) {
+    const nextMeta = {
+      ...meta,
+      behavioralDemoFollowupQueuedAt: meta.behavioralDemoFollowupQueuedAt || nowIso,
+      behavioralExploredModules: exploredModules,
+    };
+    await Promise.resolve(
+      supabase
+        .from('growth_auto_outreach_queue')
+        .update({
+          metadata: nextMeta,
+          last_error: 'owner_approval_required',
+          updated_at: nowIso,
+        })
+        .eq('id', queueRow.id)
+        .select('id')
+    ).catch(() => null);
+    return {
+      ok: true,
+      dispatched: false,
+      queuedForPacer: false,
+      queuedForApproval: true,
+      exploredModules,
+      reason: 'owner_approval_required',
+    };
+  }
+
   let claimQuery = supabase
     .from('growth_auto_outreach_queue')
     .update({ demo_followup_sent_at: nowIso, updated_at: nowIso })
@@ -13138,15 +13172,16 @@ export async function maybeDispatchBehavioralDemoFollowup(
   }
 
   const sender = outreachSender(queueRow.tracking_token, env);
+  const resolvedReplyTo = sender.replyTo || 'organizers@smarter.poker';
   const mailRes = await sendTransactionalEmail({
     to: cleanEmail,
     subject: emailContent.subject,
     html: emailContent.html,
     text: emailContent.text,
     from: sender.from || 'Smarter.Poker Organizers <organizers@smarter.poker>',
-    replyTo: 'organizers@smarter.poker',
+    replyTo: resolvedReplyTo,
     headers: {
-      'Reply-To': 'organizers@smarter.poker',
+      'Reply-To': resolvedReplyTo,
       'List-Unsubscribe': `<${emailContent.unsubscribeUrl}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     },
@@ -13569,7 +13604,7 @@ export async function runOrganizerActivationAutopilot(
       );
     } else {
       stampKey = 'activation_viral_sent_at';
-      ctaUrl = `${SITE_ORIGIN}/hub/club-arena?warmup=1&ref=${codeEnc}`;
+      ctaUrl = `${SITE_ORIGIN}/hub/club-arena/?warmup=1&auto=1&table=${codeEnc}`;
       ctaLabel = `Open Online Club Arena Rainout & Warmup Table`;
       const hostShareUrl = `${SITE_ORIGIN}/start/home-game?ref=${codeEnc}`;
       subject = sanitizeDashes(
@@ -15551,7 +15586,12 @@ export async function runGrowthPipelineWatchdog(
                     durationMs: healDurationMs,
                     selfHealedBy: 'growth-pipeline-watchdog',
                     venueId: healRes?.venueId || 1996,
-                    runningCashGames: Number(healRes?.runningCashGames || 0),
+                    runningCashGames: Number(
+                      healRes?.runningCashGamesCount ?? healRes?.runningCashGames ?? 0
+                    ),
+                    tournamentsMaintained: Number(
+                      healRes?.tournamentsMaintained ?? healRes?.runningTournamentsCount ?? 0
+                    ),
                   },
                 },
                 { onConflict: 'cron_name' }
@@ -16062,7 +16102,9 @@ export async function computeClosedLoopMrrAttribution(
   });
   const emptyResult = {
     activeDollarTrialsCount: 0,
+    activeTrialsCount: 0,
     activePaidRoomsCount: 0,
+    paidRoomsCount: 0,
     attributedMrrCents: 0,
     attributedArrCents: 0,
     byVertical: {},
@@ -16289,7 +16331,9 @@ export async function computeClosedLoopMrrAttribution(
 
   return {
     activeDollarTrialsCount,
+    activeTrialsCount: activeDollarTrialsCount,
     activePaidRoomsCount,
+    paidRoomsCount: activePaidRoomsCount,
     attributedMrrCents,
     attributedArrCents: attributedMrrCents * 12,
     byVertical,

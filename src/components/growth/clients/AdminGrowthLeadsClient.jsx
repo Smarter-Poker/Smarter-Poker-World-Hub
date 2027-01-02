@@ -1049,7 +1049,8 @@ export function normalizeTopSeparatedKpis(
     0,
     Math.round(
       Number(
-        mrr.activeTrialsCount ??
+        mrr.activeDollarTrialsCount ??
+          mrr.activeTrialsCount ??
           mrr.attributedActiveTrials ??
           mrr.trialCount ??
           pipe.cohortFunnel?.trialProvisionedCount ??
@@ -1061,7 +1062,11 @@ export function normalizeTopSeparatedKpis(
     0,
     Math.round(
       Number(
-        mrr.paidRoomsCount ?? mrr.paidSubscriptionsCount ?? mrr.activePaidCount ?? 0
+        mrr.activePaidRoomsCount ??
+          mrr.paidRoomsCount ??
+          mrr.paidSubscriptionsCount ??
+          mrr.activePaidCount ??
+          0
       ) || 0
     )
   );

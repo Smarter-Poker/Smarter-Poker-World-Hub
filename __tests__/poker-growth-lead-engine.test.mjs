@@ -6417,11 +6417,44 @@ test('Phase 22 Master Suite: Vertical-Matched Club JAQK Deep-Links (#9), In-Demo
     if (prevBulkResend !== undefined) process.env.RESEND_BULK_API_KEY = prevBulkResend;
   }
 
-  // With RESEND_API_KEY present: dispatches tailored behavioral follow-up with Reply-To + RFC 8058 List-Unsubscribe & stamps demo_followup_sent_at ONCE
+  // With RESEND_API_KEY present but WITHOUT owner approval (#270): holds for owner approval without stamping demo_followup_sent_at or sending mail
+  const unapprovedHoldRes = await lifecycle.maybeDispatchBehavioralDemoFollowup(memSb, hotQueueRow, {
+    nowIso: '2026-12-31T18:59:00.000Z',
+    env: { RESEND_API_KEY: 're_test_behavioral_p22', CRON_SECRET: 'test-secret' },
+    fetchImpl: async () => {
+      throw new Error('Must never send behavioral follow-up without owner approval (#270)');
+    },
+  });
+  assert.equal(unapprovedHoldRes.ok, true);
+  assert.equal(unapprovedHoldRes.dispatched, false);
+  assert.equal(unapprovedHoldRes.queuedForApproval, true);
+  assert.equal(unapprovedHoldRes.reason, 'owner_approval_required');
+  assert.equal(hotQueueRow.demo_followup_sent_at, null);
+  assert.equal(hotQueueRow.last_error, 'owner_approval_required');
+
+  // With RESEND_API_KEY + RESEND_BULK_API_KEY & explicit owner approval (#270): dispatches tailored behavioral follow-up with subaddressed Reply-To + RFC 8058 List-Unsubscribe & stamps demo_followup_sent_at ONCE
+  const outreachIdentity = await import('../src/lib/growth/outreachIdentity.mjs');
+  const draftedBehavioral = lifecycle.buildBehavioralDemoFollowupEmail(hotQueueRow, {
+    exploredSurfaces: hotQueueRow.demo_surfaces_explored,
+  });
+  hotQueueRow.metadata = {
+    ...hotQueueRow.metadata,
+    ownerApproval: {
+      recipient: hotQueueRow.prospect_email,
+      touches: ['behavioral_demo_followup'],
+      fingerprints: [outreachIdentity.emailFingerprint(draftedBehavioral)],
+      at: '2026-12-31T18:59:30.000Z',
+      words: 'Approved behavioral follow-up',
+    },
+  };
   const behavioralPayloads = [];
   const dispatchRes = await lifecycle.maybeDispatchBehavioralDemoFollowup(memSb, hotQueueRow, {
     nowIso: '2026-12-31T19:00:00.000Z',
-    env: { RESEND_API_KEY: 're_test_behavioral_p22', CRON_SECRET: 'test-secret' },
+    env: {
+      RESEND_API_KEY: 're_test_behavioral_p22',
+      RESEND_BULK_API_KEY: 're_bulk_behavioral_p23',
+      CRON_SECRET: 'test-secret',
+    },
     fetchImpl: async (_url, init) => {
       behavioralPayloads.push(JSON.parse(init.body));
       return new Response(JSON.stringify({ id: 'msg_behav_1' }), {
@@ -6434,8 +6467,14 @@ test('Phase 22 Master Suite: Vertical-Matched Club JAQK Deep-Links (#9), In-Demo
   assert.equal(dispatchRes.dispatched, true);
   assert.equal(hotQueueRow.demo_followup_sent_at, '2026-12-31T19:00:00.000Z');
   assert.equal(behavioralPayloads.length, 1);
-  assert.equal(behavioralPayloads[0].reply_to, 'organizers@smarter.poker');
-  assert.equal(behavioralPayloads[0].headers['Reply-To'], 'organizers@smarter.poker');
+  assert.equal(
+    behavioralPayloads[0].reply_to,
+    'organizers+3333444455556666777788889999@outreach.smarter.poker'
+  );
+  assert.equal(
+    behavioralPayloads[0].headers['Reply-To'],
+    'organizers+3333444455556666777788889999@outreach.smarter.poker'
+  );
   assert.match(behavioralPayloads[0].headers['List-Unsubscribe'], /^<https:\/\/smarter\.poker\/api\/growth\/unsubscribe\?t=/);
   assert.equal(
     behavioralPayloads[0].headers['List-Unsubscribe-Post'],

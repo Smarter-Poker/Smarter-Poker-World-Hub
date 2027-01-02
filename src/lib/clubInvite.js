@@ -126,7 +126,9 @@ export function isSafeRelativePath(path) {
 export function safeClubArenaPath(path) {
     if (typeof path !== 'string') return null;
     if (!isSafeRelativePath(path)) return null;
-    if (!path.startsWith(CLUB_ARENA_PREFIX) || path.startsWith('//') || path.includes('\\')) return null;
+    const isClubArenaRootOrChild =
+        path === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(path);
+    if (!isClubArenaRootOrChild || path.startsWith('//') || path.includes('\\')) return null;
     // No dot segments, plain or encoded: /hub/club-arena/../x would resolve outside Club Arena.
     if (/(^|\/)(\.|%2e){2}(\/|\?|#|$)/i.test(path)) return null;
     return path;

@@ -5,6 +5,11 @@ import { createClient } from '../../src/lib/supabaseServerClient';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 const PARTNER_CODE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{2,46}[A-Za-z0-9]$/;
+const SIGNUP_PORTAL_CODES = new Set(['JOIN', 'APPLY', 'PARTNERS']);
+
+function escapeIlikePattern(raw) {
+  return String(raw || '').replace(/([\\%_])/g, '\\$1');
+}
 
 function humanizePartnerCode(rawCode) {
   const stripped = String(rawCode || '')
@@ -47,32 +52,37 @@ export async function getServerSideProps({ req, res, params, query }) {
   }
 
   const codeUpper = rawParam.toUpperCase();
+  const isSignupPortal = SIGNUP_PORTAL_CODES.has(codeUpper);
   const wantsMd =
     query?.format === 'md' ||
     String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
   const canonicalUrl = `https://smarter.poker/partner/${encodeURIComponent(codeUpper)}`;
 
-  let partnerName = humanizePartnerCode(rawParam);
-  let partnerKind = inferPartnerKind(codeUpper);
+  let partnerName = isSignupPortal
+    ? 'Certified Tournament Director & Dealer Network'
+    : humanizePartnerCode(rawParam);
+  let partnerKind = isSignupPortal ? 'dealer' : inferPartnerKind(codeUpper);
   let partnerCity = '';
   let partnerState = '';
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
   const hasKey = Boolean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
-  if (supabaseUrl && hasKey) {
+  if (!isSignupPortal && supabaseUrl && hasKey) {
     try {
       const adm = createClient(supabaseUrl);
+      const escapedCode = escapeIlikePattern(codeUpper);
+      const escapedOrg = escapeIlikePattern(rawParam.replace(/[-_]+/g, ' '));
       const [ambRes, leadRes] = await Promise.all([
         adm
           .from('growth_dealer_ambassadors')
           .select('dealer_code, display_name, home_city, home_state')
-          .ilike('dealer_code', codeUpper)
+          .ilike('dealer_code', escapedCode)
           .limit(1),
         adm
           .from('growth_captured_leads')
-          .select('table_code, vertical, organization_name, display_name, city, state')
-          .in('vertical', ['casino_vendors', 'creators'])
-          .or(`table_code.ilike.${codeUpper},organization_name.ilike.${rawParam.replace(/[-_]+/g, ' ')}`)
+          .select('table_code, vertical, role_type, organization_name, display_name, city, state')
+          .or('vertical.eq.casino_vendors,role_type.eq.creator_partner')
+          .or(`table_code.ilike.${escapedCode},organization_name.ilike.${escapedOrg}`)
           .order('updated_at', { ascending: false })
           .limit(1),
       ]);
@@ -87,7 +97,10 @@ export async function getServerSideProps({ req, res, params, query }) {
         partnerName = String(lead.organization_name || lead.display_name || partnerName).trim();
         partnerCity = String(lead.city || '').trim();
         partnerState = String(lead.state || '').trim().toUpperCase();
-        partnerKind = lead.vertical === 'creators' ? 'creator' : 'vendor';
+        partnerKind =
+          lead.role_type === 'creator_partner' || lead.vertical === 'creators'
+            ? 'creator'
+            : 'vendor';
       }
     } catch {
       /* graceful fallback to humanized partner code */

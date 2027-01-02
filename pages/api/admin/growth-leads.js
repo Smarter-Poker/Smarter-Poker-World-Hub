@@ -40,6 +40,7 @@ import {
   VERTICAL_CONFIG,
   buildGovernanceSafeSocialDraft,
   buildPersonalizedStartAssetPath,
+  describeExploredCommanderSurfaces,
   detectEventMonthAndAnniversary,
   detectSocialLeadUrgency,
   draftLeadMessages,
@@ -809,7 +810,7 @@ export function buildNonEmailVenuePlaybooks(noEmailVenues = []) {
   };
 }
 
-async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' } = {}) {
+export async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' } = {}) {
   const enabled = process.env.GROWTH_AUTO_OUTREACH_DISABLED !== '1';
   const emptyMultiChannelRooms = { totalCount: 0, items: [] };
   const emptyCohortFunnel = {
@@ -1143,7 +1144,46 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
       };
     });
 
-    const items = normalizedAll.slice(0, 120);
+    const rankOutreachEngagementTier = (row) => {
+      const exploredCount = describeExploredCommanderSurfaces(
+        row?.demo_surfaces_explored || []
+      ).length;
+      const st = String(row?.outreach_status || '').toLowerCase();
+      if (exploredCount >= 3) return 6;
+      if (
+        Boolean(row?.replied_at) ||
+        st === 'replied' ||
+        Boolean(row?.trial_provisioned_at) ||
+        Boolean(row?.custom_mirror_requested_at) ||
+        st === 'converted'
+      ) {
+        return 5;
+      }
+      if (st === 'claimed') return 4;
+      if (Boolean(row?.demo_launched_at) || exploredCount > 0) return 3;
+      if (Number(row?.human_click_count || 0) > 0 || st === 'clicked') return 2;
+      if (
+        Number(row?.touch_count || 0) >= 1 ||
+        ['touch1_sent', 'touch2_sent', 'touch3_sent'].includes(st)
+      ) {
+        return 1;
+      }
+      if (['skipped', 'bounced', 'unsubscribed'].includes(st)) return -1;
+      return 0;
+    };
+
+    const sortedAll = [...normalizedAll].sort((a, b) => {
+      const tierDiff = rankOutreachEngagementTier(b) - rankOutreachEngagementTier(a);
+      if (tierDiff !== 0) return tierDiff;
+      const aTs = Date.parse(String(a?.updated_at || a?.created_at || ''));
+      const bTs = Date.parse(String(b?.updated_at || b?.created_at || ''));
+      if (Number.isFinite(aTs) && Number.isFinite(bTs) && bTs !== aTs) {
+        return bTs - aTs;
+      }
+      return 0;
+    });
+
+    const items = sortedAll.slice(0, 120);
     const cohortFunnel = {
       totalScrapedQueued: fullList.length,
       mxVerifiedCount,
