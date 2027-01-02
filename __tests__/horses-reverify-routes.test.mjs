@@ -680,6 +680,24 @@ test('club-arena-admin user_search ships masked email to a clubs.read operator a
   assert.equal(god.results[0].email, 'daniel@example.com');
 });
 
+// 2027-01-02: the headline counted every row: 218 clubs where 8 real ones were open.
+test('club-arena-admin overview asks the database which clubs count and never counts rows itself', async () => {
+  const ask = async (answer) => {
+    const db = fakeDb({ clubs: { rows: [{ id: CLUB_ID, name: 'Closed' }, { id: APPROVAL_ID, name: 'Test' }] } }, { fn_sp_headline_counts: answer });
+    const op = { db, user: { id: OPERATOR_ID }, role: 'user', permissions: ALL_PERMISSIONS, requestId: 'req-count' };
+    const out = await quiet(() => caHandle({ req: fakeReq({ method: 'GET' }), body: {}, query: { section: 'overview' }, method: 'GET', db, op }));
+    return { db, out };
+  };
+  const { db, out } = await ask({ data: { clubs: 8, members: 1899, tables: 167 }, error: null });
+  assert.deepEqual([out.stats.totalClubs, out.stats.totalMembers, out.stats.totalTables], [8, 1899, 167]);
+  assert.deepEqual(db.calls.filter((c) => ['clubs', 'club_members', 'tables'].includes(c.table) && c.head), []);
+
+  // Unreadable is said, and is never a zero or the old count.
+  const broken = await ask({ data: null, error: { code: 'PGRST202', message: 'no function' } });
+  assert.deepEqual([broken.out.stats.totalClubs, broken.out.stats.totalMembers, broken.out.stats.totalTables], [null, null, null]);
+  assert.ok(broken.out.failedSources.some((line) => line.startsWith('headline_counts')));
+});
+
 // ------------------------------------------------------------ house rules
 
 test('the files this pass touched obey the house rules', () => {
