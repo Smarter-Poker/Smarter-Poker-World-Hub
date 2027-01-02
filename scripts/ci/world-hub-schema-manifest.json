@@ -7919,6 +7919,7 @@
     "live_games": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "at_room",
         "confirmation_count",
         "created_at",
         "expires_at",
