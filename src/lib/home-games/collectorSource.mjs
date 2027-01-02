@@ -1,6 +1,7 @@
 // Server only. The caller supplies a permission-checked source registry row.
 // Never fetch an event's link, embed, redirect, image or user-submitted URL.
 import dns from 'node:dns';
+import http from 'node:http';
 import https from 'node:https';
 import { isIPv4 } from 'node:net';
 import { generalArea } from './safety.mjs';
@@ -92,10 +93,14 @@ export async function readSource(source, run = new Map()) {
   return readPublicSource(url, format, GAME_AGENT);
 }
 
-/** A league's own published week, at an address written in our code and never one anybody typed. */
+/**
+ * A league's own published week, at an address written in our code and never one anybody typed.
+ * Two leagues have no secure website. Theirs is read as it is, and may only keep a night we
+ * already list: anybody on the way could have changed the page, so nothing on it is copied.
+ */
 export async function readLeagueFeed(url, format, run = new Map()) {
   await robotsAllow(url, run, 'league');
-  return readPublicSource(url, format, GAME_AGENT);
+  return readPublicSource(url, format, GAME_AGENT, false, MAX_PAGE_BYTES);
 }
 
 // Contact discovery uses the same socket-bound public resolver and body limits.
@@ -117,10 +122,9 @@ export async function readBusinessPage(input) {
   }
 }
 
-async function readPublicSource(url, format, agent, robots = false) {
-  const limit = agent.startsWith(BUSINESS_BOT) && !robots ? MAX_PAGE_BYTES : MAX_BYTES;
+async function readPublicSource(url, format, agent, robots = false, limit = agent.startsWith(BUSINESS_BOT) && !robots ? MAX_PAGE_BYTES : MAX_BYTES) {
   const response = await new Promise((resolve, reject) => {
-    https.get(url, {
+    (url.startsWith('http:') ? http : https).get(url, {
       agent: false, family: 4, lookup, signal: AbortSignal.timeout(6000),
       headers: { Accept: media[format].join(', '), 'Accept-Encoding': 'identity',
         'User-Agent': agent },

@@ -104,6 +104,26 @@ export const ORGANIZER_LOGOS = Object.freeze([
   'allinpokerleague',
   'meetinghousetavern',
   'niteowlpoker',
+  'worldtavernpoker',
+  'ahlpoker',
+  'interstatepokerclub',
+  'highstaxpoker',
+  'notquitevegas',
+  'missourilegendspokerleague',
+  'globalpokerfederation',
+  'shenanigansevents',
+  'thegamblersleague',
+  'prestigepokerleague',
+  'freerollatlanta',
+  'pubpokerchampionship',
+  'allinatlanta',
+  'btownpokerleague',
+  'chipandachairpoker',
+  'elitecardplayers',
+  'dreamdealers',
+  'beermetaproom',
+  'everybodyspokerleague',
+  'pocketeightspoker',
 ]);
 
 /** Which cell of the picture holds the organizer's logo, or null. "(RnR)" and the like are not part of a name. */
@@ -245,7 +265,8 @@ export async function addFoundGame(db, input, actor, now = new Date()) {
   return { id: listing.id };
 }
 
-const visible = (html) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^<>]*>/g, ' ').replace(/&#0?39;|&#x27;|&rsquo;|’/gi, "'");
+const visible = (html) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^<>]*>/g, ' ')
+  .replace(/&#(\d{2,5});/g, (_, code) => String.fromCharCode(code)).replace(/&#x27;|&rsquo;|’/gi, "'").replace(/[\u200b-\u200d\ufeff]/g, '');
 const PLAIN = /^(?:the|a|an|at|of|and|bar|grill|pub|club|sports|restaurant|lounge|tavern|league|free|poker|network|post|lodge|american|center|senior)$/i;
 // Free Poker Network draws its week in the browser from data inside the page, so the words a
 // reader sees name no day. 115 good nights would have ended on January 31, 2027 over that.
@@ -434,9 +455,21 @@ function feedNight({ bar, day, date, at, city, state, timezone, phone, ...place 
   const time = /^([01]\d|2[0-3]):[0-5]\d/.exec(at || '')?.[0];
   if (!venue || !town || !state || !time || !DAYS.includes(day)) return [];
   return [{ day, date, time: clock(time), venue, words: `${venue} ${town}`, city: town, state, phone: usPhone(phone), address: feedStreet({ ...place, city: town, state }),
-    ...(place.detail && { detail: place.detail }), timezone: zipClock(state, place.zip) || (TWO_CLOCKS.test(state) && OFFSETS[timezone] ? OFFSETS[timezone] : US_STATE_TIME_ZONES[state]) }];
+    ...(place.detail && { detail: place.detail }), ...(place.street && !place.zip && { street: text(place.street) }), timezone: zipClock(state, place.zip) || (TWO_CLOCKS.test(state) && OFFSETS[timezone] ? OFFSETS[timezone] : US_STATE_TIME_ZONES[state]) }];
 }
 const dayOf = (date) => DAYS[(new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7];
+/** A page that prints its week under the names of the days, as [day, line, the four lines after it on that day]. */
+function underDays(html) {
+  const heading = (line) => DAYS.find((day) => RegExp(`^${day}s?:?$`).test(line));
+  let day = null;
+  return lines(html).flatMap((line, i, all) => {
+    if (heading(line)) { day = heading(line); return []; }
+    const after = all.slice(i + 1, i + 5);
+    const end = after.findIndex(heading);
+    return day ? [[day, line, ...(end < 0 ? after : after.slice(0, end))]] : [];
+  });
+}
+const nextOn = (now, day) => Array.from({ length: 7 }, (_, i) => new Date(now + i * DATE).toISOString().slice(0, 10)).find((date) => dayOf(date) === day);
 /**
  * Leagues that print every bar they run in one reading, with its street and its own phone.
  * The address of each is fixed here. A representative's private mailbox in the answer is never read.
@@ -475,6 +508,30 @@ export const LEAGUE_FEEDS = Object.freeze({
       const [, city, zip] = /^(.+), GA (\d{5})$/.exec(print[at] || '') || [];
       return { street: print[at - 1], city, state: 'GA', zip, phone: print[at + 1] };
     } },
+  'Global Poker Federation': { page: 'https://www.gpf.poker/events/calendar', format: 'json',
+    urls: (now) => ['https://www.gpf.poker/v1/game/list/0/0/0/' + [1, 8].map((days) => new Date(now + days * DATE).toISOString().slice(0, 10)).join('/')],
+    // Its own site names 1 a weekly night and 5 an Omaha one. The others are satellites and finals.
+    nights: (body) => JSON.parse(body).rows.filter((row) => !row.canceled && [1, 5].includes(row.eventType)).flatMap((row) => feedNight({ bar: row.venueName, day: dayOf(row.gameAt.slice(0, 10)), date: row.gameAt.slice(0, 10),
+      at: row.gameAt.slice(11, 16), city: row.venueCity, state: stateCode(text(row.venueState)), street: row.venueAddress })) },
+  'Shenanigans Events': { page: 'https://www.shenanigansevents.com/events', format: 'html',
+    urls: () => ['https://www.shenanigansevents.com/events'],
+    nights: (body, _, now) => underDays(body).flatMap(([day, line, ...after]) => {
+      const [, bar, hour, minute, half] = /^(.+?) @ (\d{1,2})(?::(\d\d))? ?([ap])m$/i.exec(line) || [];
+      const [, street, city] = after.map((next) => /^(\d.+?), ([A-Z][A-Za-z ]+), CA\b/.exec(next)).find(Boolean) || [];
+      return bar && city ? feedNight({ bar, day, date: nextOn(now, day), at: String(Number(hour) % 12 + (/p/i.test(half) ? 12 : 0)).padStart(2, '0') + ':' + (minute || '00'), city, state: 'CA', street }) : [];
+    }) },
+  'MAD Poker': { page: 'http://www.madpoker.info/locations.html', format: 'html', keepOnly: true,
+    urls: () => ['http://www.madpoker.info/locations.html'],
+    nights: (body, _, now) => underDays(body).flatMap(([day, line, next = '']) => {
+      const [, bar, place] = /^(.+?) ?,? g ?ame starts at [\d: ]+\. ?(.+), OR$/.exec(line) || [];
+      return bar && !/on hold/i.test(next) ? [{ day, date: nextOn(now, day), venue: tidyBar(bar), words: bar + ' ' + place, city: place.split(', ').pop(), state: 'OR' }] : [];
+    }) },
+  'Missouri Legends Poker League': { page: 'http://missourilegendspokerleague.com/venues.html', format: 'html', keepOnly: true,
+    urls: () => ['http://missourilegendspokerleague.com/venues.html'],
+    nights: (body, _, now) => underDays(body).flatMap(([day, bar, ...after]) => {
+      const city = after.map((next) => /^(?:\d.*, )?([A-Z][A-Za-z. ]+?),? M[Oo]\b/.exec(next)?.[1]).find(Boolean);
+      return city && !/^\d/.test(bar) ? [{ day, date: nextOn(now, day), venue: tidyBar(bar), words: bar + ' ' + after.join(' '), city, state: 'MO' }] : [];
+    }) },
   // One page prints the whole week. A night marked cancelled is off this week, so it waits.
   'High Stax Poker': { page: 'https://www.highstaxpoker.net/venues', format: 'html',
     urls: () => ['https://www.highstaxpoker.net/venues'],
@@ -495,17 +552,21 @@ export const LEAGUE_FEEDS = Object.freeze({
     } },
 });
 /** Keeps the nights a league's public schedule still prints. Runs daily: one page shows only the next few days. */
-export async function confirmLeagueNights(db, { now = Date.now(), read = readSource, schedules = LEAGUE_SCHEDULES, feeds = LEAGUE_FEEDS, readFeed = readLeagueFeed, lookUp = lookUpTown } = {}) {
+export async function confirmLeagueNights(db, { now = Date.now(), read = readSource, schedules = LEAGUE_SCHEDULES, feeds = LEAGUE_FEEDS, readFeed = readLeagueFeed, lookUp = lookUpTown, zipOf = streetWithZip } = {}) {
   const counts = { confirmed: 0, unread: 0, found: 0, published: 0 };
   const stamp = new Date(now).toISOString();
   const run = new Map();
   const leagues = [
     ...Object.entries(schedules).map(([organizer, pages]) => ({ organizer, page: pages[0], urls: pages, print: (html) => scheduleNights(html, now),
       open: (url) => read({ url, format: 'html', city: 'Las Vegas', state: 'NV', country: 'US', timezone: 'America/Los_Angeles' }, run) })),
-    ...Object.entries(feeds).map(([organizer, feed]) => ({ organizer, page: feed.page, urls: feed.urls(now), whole: true, print: (body, url) => feed.nights(body, url, now), open: (url) => readFeed(url, feed.format, run),
-      place: feed.place && (async ({ detail }) => { const found = feed.place(await readFeed(detail, 'html', run)); return { address: feedStreet(found), ...(usPhone(found.phone) && { phone: usPhone(found.phone) }) }; }) })),
+    ...Object.entries(feeds).map(([organizer, feed]) => ({ organizer, page: feed.page, urls: feed.urls(now), whole: true, keepOnly: feed.keepOnly, print: (body, url) => feed.nights(body, url, now), open: (url) => readFeed(url, feed.format, run),
+      place: async (night) => {
+        if (!night.detail) return { address: await zipOf(night) };
+        const found = feed.place(await readFeed(night.detail, 'html', run));
+        return { address: feedStreet(found), ...(usPhone(found.phone) && { phone: usPhone(found.phone) }) };
+      } })),
   ];
-  for (const { organizer, page, urls, whole, place, open: fetchPage, print } of leagues) {
+  for (const { organizer, page, urls, whole, keepOnly, place, open: fetchPage, print } of leagues) {
     const nights = [];
     const missed = counts.unread;
     // A page that changed its shape is a page we could not read. It never stops the next league.
@@ -514,10 +575,10 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
       if (printed === null) counts.unread += 1; else nights.push(...printed);
     }
     if (!nights.length) continue;
-    const { data, error } = await db.from('pnm_game_imports').select('id,name,city,state,status,source_id,first_seen_at,pnm_game_contacts!inner(organizer,address),pnm_game_sources!inner(url,created_by,state,timezone)')
+    const { data, error } = await db.from('pnm_game_imports').select('id,name,city,state,status,source_id,first_seen_at,pnm_game_contacts!inner(organizer,address,phone),pnm_game_sources!inner(url,created_by,state,timezone)')
       .eq('pnm_game_contacts.organizer', organizer).in('status', ['published', 'review']).gt('expires_at', stamp).limit(1000);
     if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
-    const alive = data.filter((game) => onSchedule(nights, game));
+    const alive = data.filter((game) => onSchedule(nights, game) || nights.some((night) => sameNumber(game, night)));
     // A feed read from end to end prints every night of the league, so one it dropped ends on its
     // own date. Its page is drawn in the browser and would only look silent, which keeps a game.
     const open = new Set(whole && counts.unread === missed ? [] : data.filter((game) => !alive.includes(game)).map((game) => game.source_id));
@@ -533,18 +594,29 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
       if (unsaved) throw unsaved;
     }
     counts.confirmed += alive.length;
+    let streets = 0;
     for (const game of alive) {
       const contact = [game.pnm_game_contacts].flat()[0];
-      const printed = contact && !contact.address && nights.find((night) => night.address && night.state === game.state && onSchedule([night], game));
-      if (!printed) continue;
-      const { error: unplaced } = await db.from('pnm_game_contacts').update({ address: printed.address, lat: null, lng: null }).eq('listing_id', game.id).neq('kind', 'home_group');
+      const printed = contact && !contact.address && nights.find((night) => (night.address || night.street) && night.state === game.state && onSchedule([night], game));
+      if (!printed || keepOnly) continue;
+      // A street without its ZIP takes two lookups, so a few are finished each day.
+      if (!printed.address && (streets += 1) > 5) continue;
+      const address = printed.address || await zipOf(printed).catch(() => null);
+      if (!address) continue;
+      const { error: unplaced } = await db.from('pnm_game_contacts').update({ address, lat: null, lng: null }).eq('listing_id', game.id).neq('kind', 'home_group');
       if (unplaced) throw unplaced;
     }
-    await addNewNights(db, { organizer, page, nights, data, now, counts, lookUp, place });
+    if (!keepOnly) await addNewNights(db, { organizer, page, nights, data, now, counts, lookUp, place });
   }
   return counts;
 }
 
+// A league typed a North Carolina ZIP for a bar in New Jersey. Its name, number and day still say which bar it is.
+function sameNumber(game, night) {
+  const phone = [game.pnm_game_contacts].flat()[0]?.phone;
+  const place = / At (.+?)(?: Poker)?(?:, |$)/.exec(game.name)?.[1] || '';
+  return Boolean(phone && phone === night.phone && dayIn(game.name) === night.day && letters(place) === letters(night.venue));
+}
 const door = (address) => /^(\d+).* (\d{5})$/.exec(address || '')?.slice(1).join(' ');
 /** One bar spelled two ways: the same street number and ZIP that day, or the same town and hour under a name that starts alike. */
 function sameDoor(game, night) {
@@ -589,11 +661,11 @@ async function addNewNights(db, { organizer, page, nights, data, now, counts, lo
   let opened = 0;
   for (const night of nights) {
     if (counts.found >= NEW_A_DAY) return;
-    if (!night.venue || !(night.address || (place && night.detail)) || /\bonline\b/i.test(night.words) || core(night.venue).length < 4 || core(night.venue).startsWith(core(organizer).slice(0, 8))) continue;
+    if (!night.venue || !(night.address || (place && (night.detail || night.street))) || /\bonline\b/i.test(night.words) || core(night.venue).length < 4 || core(night.venue).startsWith(core(organizer).slice(0, 8))) continue;
     const key = [night.venue, night.city, night.day].join('|').toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    if (data.some((game) => game.state === night.state && (onSchedule([night], game) || sameDoor(game, night)))) continue;
+    if (data.some((game) => sameNumber(game, night) || (game.state === night.state && (onSchedule([night], game) || sameDoor(game, night))))) continue;
     const [, hour, minute, half] = /^(\d{1,2}):(\d\d) ([AP])M$/.exec(night.time) || [];
     if (!hour) continue;
     if (!night.address) {
@@ -616,23 +688,47 @@ async function addNewNights(db, { organizer, page, nights, data, now, counts, lo
   }
 }
 
+const CENSUS = 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?';
+/**
+ * One printed door as { lat, lng, zip }, or null. The Census misses new streets, highways and many
+ * small towns, so OpenStreetMap is asked second, at most once a second as its rules ask. Its answer
+ * counts only for the same house number in the same state and ZIP area: a street alone is not a door.
+ */
+async function findDoor(address, { fetcher = fetch, rest = 1100 } = {}) {
+  const asked = address.replace(/,? (?:#|Suite|Ste|Unit) ?[\w-]+/i, '');
+  const [, number, state, zip] = /^(\d+)\b.*, ([A-Z]{2})(?: (\d{5}))?$/.exec(asked) || [];
+  if (!number) return null;
+  const ask = (url) => fetcher(url, { headers: { 'User-Agent': 'Smarter.Poker Home Games (+https://smarter.poker/)' }, signal: AbortSignal.timeout(6000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
+  const near = (found) => !zip || found?.slice(0, 3) === zip.slice(0, 3);
+  const point = (lat, lng, found) => (lat > 17 && lat < 72 && lng > -180 && lng < -64 && /^\d{5}$/.test(found || zip) ? { lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5, zip: found || zip } : null);
+  const match = (await ask(CENSUS + new URLSearchParams({ address: asked, benchmark: 'Public_AR_Current', format: 'json' })))?.result?.addressMatches?.[0];
+  const [, there, posted] = /, ([A-Z]{2}), (\d{5})$/.exec(match?.matchedAddress || '') || [];
+  if (match && (!there || there === state)) return point(match.coordinates?.y, match.coordinates?.x, posted);
+  await new Promise((done) => setTimeout(done, rest));
+  const places = await ask('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: asked, countrycodes: 'us', format: 'jsonv2', addressdetails: '1', limit: '3' }));
+  const door = Array.isArray(places) && places.find(({ address: at }) => at?.house_number === number && at['ISO3166-2-lvl4'] === 'US-' + state && near(at.postcode));
+  return door ? point(Number(door.lat), Number(door.lon), door.address.postcode?.slice(0, 5)) : null;
+}
+/** The full address of a street a league prints without its ZIP, or null when nobody knows that door. */
+export async function streetWithZip({ street, city, state }, options) {
+  const door = await findDoor(`${street}, ${city}, ${state}`, options);
+  return door && feedStreet({ street, city, state, zip: door.zip });
+}
 // A street or a town nobody can place stays on the list for good. Starting each day where the
 // last one stopped keeps fifteen of those from holding back every new one behind them.
 const todaysShare = (list, size, now) => { const start = Math.floor(now / DATE) * size % (list.length || 1); return [...list.slice(start), ...list.slice(0, start)].slice(0, size); };
 const PLACES_RUN = 15;
-/** Puts a printed street on the map with the Census address lookup, so directions, pins and distances are exact. */
-export async function placeAddresses(db, { fetcher = fetch, now = Date.now(), until = Infinity, clockNow = Date.now } = {}) {
+/** Puts a printed street on the map, so directions, pins and distances are exact. */
+export async function placeAddresses(db, { fetcher = fetch, rest, now = Date.now(), until = Infinity, clockNow = Date.now } = {}) {
   const counts = { placed: 0, unknown: 0 };
   const { data, error } = await db.from('pnm_game_contacts').select('listing_id,address').not('address', 'is', null).is('lat', null).neq('kind', 'home_group')
     .order('listing_id').limit(1000);
   if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
   for (const address of todaysShare([...new Set(data.map((row) => row.address))], PLACES_RUN, now)) {
     if (clockNow() > until) break;
-    const answer = await fetcher('https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?' + new URLSearchParams({ address: address.replace(/,? (?:#|Suite|Ste|Unit) ?[\w-]+/i, ''), benchmark: 'Public_AR_Current', format: 'json' }),
-      { signal: AbortSignal.timeout(6000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
-    const { x: lng, y: lat } = answer?.result?.addressMatches?.[0]?.coordinates || {};
-    if (!(lat > 17 && lat < 72 && lng > -180 && lng < -64)) { counts.unknown += 1; continue; }
-    const { error: unsaved } = await db.from('pnm_game_contacts').update({ lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5 }).eq('address', address).is('lat', null).neq('kind', 'home_group');
+    const door = await findDoor(address, { fetcher, rest });
+    if (!door) { counts.unknown += 1; continue; }
+    const { error: unsaved } = await db.from('pnm_game_contacts').update({ lat: door.lat, lng: door.lng }).eq('address', address).is('lat', null).neq('kind', 'home_group');
     if (unsaved) throw unsaved;
     counts.placed += 1;
   }

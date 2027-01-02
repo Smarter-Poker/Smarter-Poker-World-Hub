@@ -1,7 +1,7 @@
 /**
  * OG Club Arena Table & Lightning Card
  * GET /api/og/club-game?kind=table|lightning&id=<uuid>
- * GET /api/og/club-game?page=home|help|legal|tos|privacy|fair-gaming|promotions|promo-chips
+ * GET /api/og/club-game?page=<a key of ARENA_PAGE_CARDS>
  *
  * The 1200x630 preview image a messaging app shows for smarter.poker/g/<id>
  * and smarter.poker/l/<id>: game name, club, variant, stakes, buy-in range

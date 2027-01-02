@@ -660,10 +660,12 @@ test('Ledger chart modes, venue ordering, history and staking privacy use the di
   await expect(page.getByRole('region',{name:'Variance Analysis'})).toContainText('3 With Recorded Hours');
   const history=page.getByRole('region',{name:'Historical Comparison'});
   await history.getByRole('button',{name:'Year'}).click();
-  // In the first days of January these sessions fall in two years, and a year shows only its own.
-  const thisYear = rows.filter(row => row.entry_date.slice(0,4) === String(new Date().getFullYear()));
-  const yearNet = (thisYear.length ? thisYear : rows).reduce((sum, row) => sum + row.net_result, 0);
-  await expect(history).toContainText('+$' + yearNet.toFixed(2));
+  // The rows are days old, so in the first days of January they fall in two years: each
+  // year shows its own total (2027-01-02, when one fixed total held every merge).
+  for (const year of new Set(dates.map(date => date.slice(0,4)))) {
+    const net = rows.filter(row => row.entry_date.startsWith(year)).reduce((sum,row) => sum + row.net_result, 0);
+    await expect(history).toContainText((net < 0 ? '\u2212' : '+') + '$' + Math.abs(net).toFixed(2));
+  }
   await shots(page.locator('[data-tutorial="analytics"]'),'analytics-grid');
   await page.goto('/hub/bankroll-manager?view=staking-profile');
   const profile=page.getByRole('region',{name:'Staking Profile Card'});

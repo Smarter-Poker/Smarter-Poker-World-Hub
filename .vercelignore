@@ -1298,3 +1298,22 @@ _legacy_sql/
 # Supabase CLI scratch (2027-01-01): read by nothing in the app or build:vercel. The upload
 # was one file under its 13,650 ceiling.
 /supabase/.temp/
+# Loose pictures and empty leftovers at the repo root (2027-01-01). The site serves pictures
+# from /public, so nothing in the app, the build or a build test reads these. Main sat within
+# a few files of the upload ceiling, and a replaced picture has to stay one release.
+/club-arena-design.png
+/club-arena-design.webp
+/club-stats-panel.svg
+/shark-card.svg
+/poker-table-bg.png
+/poker-table-bg.webp
+/poker-chip-logo.webp
+/jaqk_logo.jpg
+/0
+/3
+/monthly
+/yearly
+/.mcp.json
+/.prettierrc
+/.cursorrules
+/.editorconfig

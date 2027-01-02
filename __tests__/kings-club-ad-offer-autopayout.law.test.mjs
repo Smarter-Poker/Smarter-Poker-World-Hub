@@ -952,7 +952,9 @@ test('LAW: Promo funnel hardening — auth email sync, Welcome Promo copy, alrea
   assert.match(payoutSrc, /type: 'kings_club_reload_ready'/);
 
   const verifyPhoneSrc = readRepo('pages/hub/verify-phone.js');
-  assert.match(verifyPhoneSrc, /else if \(emailOfferUnlocked\?\.playUrl\) window\.location\.replace\((?:chipsLanding\()?emailOfferUnlocked\.playUrl\)?\)/);
+  // The next stop is decided in one place now (stopAfterVerify, src/lib/firstStops.mjs).
+  assert.match(verifyPhoneSrc, /stopAfterVerify\(\{[^}]*emailOffer: emailOfferUnlocked/);
+  assert.match(readRepo('src/lib/firstStops.mjs'), /emailOffer\?\.playUrl \? \{ \.\.\.emailOffer\.adOffer, playUrl: emailOffer\.playUrl \}/);
 
   const healthSignupSrc = readRepo('pages/api/health/signup.js');
   assert.match(healthSignupSrc, /pendingPhoneVerify24h/);
