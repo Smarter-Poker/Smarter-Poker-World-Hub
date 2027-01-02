@@ -1,9 +1,11 @@
 /**
- * The $1 VIP offer, 20 minutes after a player joins KINGS CLUB (Dan, 2026-12-31):
+ * The $1 VIP offer, 2 hours after a player joins KINGS CLUB (Dan, 2026-12-31):
  *
  *   "nudge every player who doesn't sign up for the $1 VIP to do it 20 minutes
  *    after they join the Kings Club. They should receive a message and a push
  *    notification, and if they aren't online an email."
+ *
+ * Dan, 2027-01-01: "MOVE THE $1 VIP NUDGE TO 2 HOURS AFTER THEY JOIN."
  *
  * One Messenger message from the club owner, one bell notice that also rings the
  * phone, and an email when the player is not online. Once ever for each player.
@@ -14,8 +16,8 @@
  * the free week still has the offer (CLAUDE.md 10.46).
  *
  * It rides /api/messenger/dispatch-scheduled, which runs every minute, because an
- * hourly job cannot keep a 20 minute promise. A joiner stays due for two hours, so
- * a short outage is caught up and a release never reaches back to older members.
+ * hourly job cannot keep a promise to the minute. A joiner stays due for two more
+ * hours, so a short outage is caught up and a release never reaches back to older members.
  *
  * The same day he added every account that has not signed up, wherever they play:
  * message, push and email for all of them, online or not. runVipSignupSweep works
@@ -38,13 +40,14 @@ import { rangPhone } from './promoLimit.mjs';
 import { inSendHours } from './sendRules.mjs';
 import { POSTAL_ADDRESS } from '../email/postalAddress.mjs';
 
+/** Named for its first timing. Stored receipts and message cards use it, so it never changes: a new name would tell everybody twice. */
 export const VIP_NUDGE_STAGE = 'vip_signup_20m';
-export const VIP_NUDGE_AFTER_MS = 20 * 60_000;
-export const VIP_NUDGE_UNTIL_MS = 2 * 3_600_000;
+export const VIP_NUDGE_AFTER_MS = 2 * 3_600_000;
+export const VIP_NUDGE_UNTIL_MS = 4 * 3_600_000;
 export const VIP_FOLLOWUP_STAGE = 'vip_signup_48h';
 export const VIP_FOLLOWUP_AFTER_MS = 48 * 3_600_000;
 export const VIP_FOLLOWUP_UNTIL_MS = 72 * 3_600_000;
-/** Accounts opened before this are swept once; later ones get the 20 minute nudge. */
+/** Accounts opened before this are swept once; later ones get the 2 hour nudge. */
 export const VIP_SWEEP = Object.freeze({ openedBefore: '2026-12-31T20:00:00Z', until: '2027-01-04T02:00:00Z' });
 /** The $1 month's own page, where the card is entered. */
 export const VIP_PAGE = '/hub/vip-membership/monthly';
@@ -245,7 +248,7 @@ async function tellThem(sb, people, { limit, deadline, ...tools }) {
 }
 
 /**
- * Whoever joined 20 minutes ago. `push` and `sendEmail` are the gate's
+ * Whoever joined 2 hours ago. `push` and `sendEmail` are the gate's
  * (promoLimit.mjs), `notify` is the master bell and phone gateway, `resolveOffer`
  * is checkout's own decision.
  */
