@@ -186,12 +186,12 @@ async function homeCity(req, { tables = {}, broken = null, fetchImpl } = {}) {
         },
     };
     const lists = await import('../src/lib/poker-near-me/listedRooms.mjs');
-    const daily = await import('../src/lib/poker-near-me/dailyTournamentData.mjs');
     const route = await loadModule('pages/api/growth/home-city.js', {
         supabaseServerClient: { createClient: () => db }, serviceRoleKey: { requireServiceRoleKey: () => 'k', sendServiceKeyMissing() {} },
         serverAuth: { getServerUserWithFallback: async () => ({ user: req.anonymous ? null : { id: ID } }) },
         apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
-        cityWelcome: { cleanCityName, cleanRegion }, listedRooms: lists, dailyTournamentData: daily,
+        cityWelcome: { cleanCityName, cleanRegion }, listedRooms: lists,
+        intentPagesServer: { nextTournamentsAt: async () => [], requestOrigin: () => 'https://smarter.poker' }, tonightNearTown: { roomsAround: async () => [] },
     }, createRouteContext({ fetch: async (url) => { sent.push(String(url)); return fetchImpl(); }, URLSearchParams, AbortSignal, console: { warn() {} } }));
     const res = response();
     await route.namespace.default({ query: {}, headers: {}, ...req }, res);

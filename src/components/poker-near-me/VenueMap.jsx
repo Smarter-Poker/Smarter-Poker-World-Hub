@@ -369,7 +369,7 @@ export default function VenueMap({
         maxBounds: usBounds.pad(0.05),
         maxBoundsViscosity: 1.0,
         // Zoom four crops a coast on phones even after fitBounds.
-        minZoom: homeGameDirectory ? 2 : 4,
+        minZoom: homeGameDirectory ? 2 : container.clientWidth < 600 ? 3 : 4,
         dragging: true,
         tap: true,
         touchZoom: true,

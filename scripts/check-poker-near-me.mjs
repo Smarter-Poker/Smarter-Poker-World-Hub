@@ -25,11 +25,16 @@ const shards = Array.from({ length: 4 }, (_, n) => files.filter((_file, index) =
 const jobs = [
   ['npx', 'tsc', '--noEmit', '-p', '.'], ...checks,
   ...shards.map((list) => ['node', '--experimental-vm-modules', '--test', ...list]),
+  // The release runs its tests in shared processes, where one test's leftovers reach the next.
+  // Three tests that passed alone stopped a release there on 2027-01-02.
+  ...['_test-guards-exist.test.mjs', 'shared-run/part-2.mjs', 'shared-run/part-3.mjs', 'shared-run/part-4.mjs'].map((file) => ['node', '--experimental-vm-modules', '--test',
+    // One needs Linux's libfaketime and one starts test runs of its own; the release runs both.
+    '--test-skip-pattern=stays tonight at|a change that breaks a rule is refused', `__tests__/${file}`]),
 ];
 
 const failed = [];
 const run = (job) => new Promise((done) => {
-  const child = spawn(job[0], job.slice(1), { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, TMPDIR: fs.realpathSync(os.tmpdir()) } });
+  const child = spawn(job[0], job.slice(1), { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SHARED_RUN_PARTS: '4', TMPDIR: fs.realpathSync(os.tmpdir()) } });
   let output = '';
   child.stdout.on('data', (chunk) => { output += chunk; });
   child.stderr.on('data', (chunk) => { output += chunk; });

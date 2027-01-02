@@ -43,6 +43,18 @@ const open = async (path) => {
   need(response?.ok(), `${path} answered ${response?.status()}`);
 };
 
+// Every other step has an area. A first visit has none, and that map was empty for weeks.
+await step('A first visit sees the whole country on the map', async () => {
+  const visitor = await browser.newContext({ ...devices['iPhone 14 Pro'] });
+  try {
+    await visitor.route(/\/api\/poker\/(search-telemetry|search-gaps)/, (route) => route.fulfill({ status: 204, body: '' }));
+    const first = await visitor.newPage();
+    await first.goto(`${base}/hub/poker-near-me/map`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await first.waitForFunction(() => Number(document.querySelector('[data-map-total-count]')?.getAttribute('data-map-total-count')) >= 300
+      && document.querySelectorAll('.pnm-painted-marker, .pnm-painted-cluster').length >= 3, null, { timeout: 45000 });
+    return `${await first.locator('[data-map-total-count]').first().getAttribute('data-map-total-count')} rooms`;
+  } finally { await visitor.close(); }
+});
 await step('Rooms appear on the map', async () => {
   await open('/hub/poker-near-me/map');
   await page.waitForFunction(() => document.querySelectorAll('.pnm-painted-marker, .pnm-painted-cluster').length >= 3, null, { timeout: 45000 });
@@ -60,6 +72,43 @@ await step('A tapped map fills the screen', async () => {
   const width = await page.locator('.pnm-map-surface--fullscreen').first().evaluate((el) => el.getBoundingClientRect().width);
   need(width >= 390, `full screen is only ${width}px wide`);
   return `${width}px wide`;
+});
+// Measured and touched, not only present: on 2027-01-01 both of these were on the page and
+// neither could be used.
+await step('The full screen controls are whole and can be tapped', async () => {
+  const where = page.getByRole('button', { name: 'Show Where I Am' });
+  await where.waitFor({ timeout: 10000 });
+  const found = await page.locator('.pnm-map-overlay-stack').first().evaluate((stack) => [...stack.querySelectorAll('button, [role="button"]')].map((el) => {
+    const box = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return { name: (el.getAttribute('aria-label') || el.textContent || '').trim(), width: Math.round(box.width), height: Math.round(box.height), inside: box.left >= 0 && box.right <= innerWidth, hit: Boolean(hit && (el === hit || el.contains(hit))) };
+  }));
+  const bad = found.filter((one) => one.width < 60 || one.height > 64 || one.height < 44 || !one.inside || !one.hit);
+  need(found.length >= 2 && !bad.length, `cannot be used: ${JSON.stringify(bad.length ? bad : found)}`);
+  await page.getByRole('button', { name: 'Map Key' }).tap();
+  const key = page.locator('.venue-map-legend').first();
+  const words = await key.innerText();
+  for (const label of ['You Are Here', 'A Poker Room', 'A Room You Saved', 'Rooms Close Together']) need(words.includes(label), `the map key does not say ${label}`);
+  need(await key.evaluate((el) => el.scrollWidth - el.clientWidth <= 1), 'a label in the map key is cut off');
+  await page.getByRole('button', { name: 'Map Key' }).tap();
+  return found.map((one) => `${one.name} ${one.width}x${one.height}`).join(', ');
+});
+await step('The map says where the player is, and a room opens from it', async () => {
+  need(await page.locator('.pnm-you-are-here').count() === 1, 'no You Are Here pin');
+  await open('/hub/poker-near-me/venues');
+  await page.locator('.pnm-leaflet-map').first().scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelector('.pnm-leaflet-map [title] .pnm-painted-marker, .pnm-leaflet-map .pnm-painted-cluster'), null, { timeout: 20000 });
+  const pins = page.locator('.pnm-leaflet-map .leaflet-marker-icon[title]:not(.user-location-pin)').filter({ has: page.locator('.pnm-painted-marker') });
+  let room = null;
+  // Some pins are tournament series, which open their own page.
+  for (let index = 0; index < Math.min(8, await pins.count()) && !room; index += 1) {
+    await pins.nth(index).tap({ timeout: 4000 }).catch(() => {});
+    const details = page.locator('.venue-popup .fsp-trigger').last();
+    if (/\/hub\/venues\/\d+/.test(await details.getAttribute('data-url', { timeout: 4000 }).catch(() => '') || '')) { room = await details.getAttribute('data-title'); await details.tap(); }
+  }
+  if (!room) return 'only groups and series are drawn here';
+  await page.getByRole('dialog', { name: room }).waitFor({ timeout: 15000 });
+  return `${room} opened over the map`;
 });
 await step('Search finds rooms in a named city', async () => {
   await open('/hub/poker-near-me/more');
@@ -85,6 +134,34 @@ await step('A room page opens', async () => {
   await open('/hub/venues/3096');
   await page.waitForSelector('h1', { timeout: 20000 });
   return (await page.locator('h1').first().innerText()).slice(0, 60);
+});
+await step('A table estimate says what it rests on', async () => {
+  const feed = await (await context.request.get(`${base}/api/poker/live-tables`)).json();
+  const room = feed.venues?.find((one) => one.tables_running_total > 0 && one.venue_id);
+  if (!room) return 'no room has tables running right now';
+  await open(`/hub/venues/${room.venue_id}`);
+  const line = page.locator('[data-testid="estimate-basis"]').first();
+  for (let down = 0; down < 8 && !(await line.count()); down += 1) { await page.mouse.wheel(0, 700).catch(() => {}); await page.evaluate(() => window.scrollBy(0, 700)); await page.waitForTimeout(700); }
+  need(await line.count(), `room ${room.venue_id} shows a count and not what it rests on`);
+  return line.innerText();
+});
+
+await step('A city page starts with its next tournaments, and one opens', async () => {
+  await open('/hub/poker-near-me/in/nv/las-vegas');
+  const list = page.locator('[data-testid="city-next-up"] a');
+  need(await list.count(), 'Las Vegas lists no coming tournament');
+  const name = (await list.first().locator('strong').innerText()).trim();
+  const opened = await context.request.get(base + await list.first().getAttribute('href'));
+  need(opened.ok(), `${name} answered ${opened.status()}`);
+  return `${await list.count()} listed, first ${await list.first().locator('b').innerText()} ${name}`;
+});
+await step('A shared room has its own picture', async () => {
+  const html = await (await context.request.get(`${base}/hub/venues/3096`)).text();
+  const image = /property="og:image" content="([^"]+)"/.exec(html)?.[1]?.replace(/&amp;/g, '&');
+  need(image?.includes('/api/og/venue-card'), `the picture is ${image}`);
+  const picture = await context.request.get(image.replace('https://smarter.poker', base));
+  need(picture.ok() && /image\/png/.test(picture.headers()['content-type'] || ''), `the picture answered ${picture.status()}`);
+  return `${(await picture.body()).length} bytes`;
 });
 
 // On January 1, 2027 the bar poker list on Home Games Near Me was 24px wide on a phone. The page

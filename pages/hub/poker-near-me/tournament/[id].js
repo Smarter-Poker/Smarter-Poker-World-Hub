@@ -17,7 +17,7 @@ import { AskAFriend, GoingButton, ShareTournamentButton } from '../../../../src/
 import { buildVenueNavigationLinks, describeLateRegWindow } from '../../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { buildBankrollSessionHandoffUrl } from '../../../../src/lib/poker-near-me/tournamentIntelligence.mjs';
 import { calendarLinkForMatch } from '../../../../src/lib/poker-near-me/alertWindow.mjs';
-import { lastCheckedCopy } from '../../../../src/lib/poker-near-me/venueLastChecked.mjs';
+import { isOldListing, lastCheckedCopy } from '../../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { tournamentDay, tournamentPagePath, tournamentShareImage, tournamentShareText, tournamentTime, tournamentTitle } from '../../../../src/lib/poker-near-me/tournamentPage.mjs';
 import { fetchPublicTournament, requestOrigin } from '../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 
@@ -120,6 +120,7 @@ export default function TournamentPage({ tournament: t, unavailable }) {
             </div>
             <p className="pnm-tournament-page__checked">
               {checked && <span>{checked}</span>}
+              {now && isOldListing(t.last_scraped || t.updated_at, now.getTime()) && <strong data-testid="old-listing">Not Rechecked In Over Three Weeks. Call The Room Before You Go.</strong>}
               <button type="button" onClick={() => setReporting(true)}>Is This Right?</button>
             </p>
           </> : <div className="pnm-tournament-page__actions">

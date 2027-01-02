@@ -660,6 +660,23 @@ export const REWARDS = {
       'Two different accounts, each a day old, report the same room and game within an hour, one table apart at most. Once per room per Chicago day.',
   },
 
+  table_report_confirmed_launch: {
+    key: 'table_report_confirmed_launch',
+    label: 'Confirmed Table Report, Chicago',
+    description:
+      'Through February 14, report how many tables are going at a poker room around Chicago. When a second player agrees within an hour, you both earn 25 Diamonds.',
+    diamonds: 25,
+    maxPerDay: 2,
+    category: 'engagement',
+    countsTowardDailyCap: true,
+    lifetime: false,
+    icon: 'MapPin',
+    gate: 'free',
+    oncePerTarget: false,
+    verifyNote:
+      'Two different accounts, each a day old, report the same room and game within an hour, one table apart at most. Once per room per Chicago day.',
+  },
+
   birthday: {
     key: 'birthday',
     label: 'Birthday Bonus',

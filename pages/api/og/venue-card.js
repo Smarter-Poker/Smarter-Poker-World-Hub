@@ -37,6 +37,8 @@ export default async function handler(req) {
     const state = cardText(searchParams.get('state'));
     const type = cardText(searchParams.get('type'), 'poker_room').replace(/_/g, ' ').toUpperCase();
     const tables = cardText(searchParams.get('tables'));
+    // What the room spreads and when it is open, when the page that shares it knows.
+    const facts = [cardText(searchParams.get('hours')).slice(0, 40), cardText(searchParams.get('games')).slice(0, 60)].filter(Boolean).join(' · ');
     const logoParam = searchParams.get('logo') || (id ? buildPublicStorageUrl('venue-logos', `${id}.png`) : '');
 
     const location = [city, state].filter(Boolean).join(', ');
@@ -263,7 +265,7 @@ export default async function handler(req) {
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  fontSize: 16,
+                  fontSize: facts ? 24 : 16,
                   color: '#7DD3FC',
                   fontWeight: 600,
                 }}
@@ -274,7 +276,7 @@ export default async function handler(req) {
                 <svg width="16" height="16" viewBox="0 0 16 16" style={{ marginRight: 8 }}>
                   <path d="M2 8.5 6 12.5 14 3.5" stroke="#7DD3FC" strokeWidth="2.4" fill="none" />
                 </svg>
-                Live Schedules & Cash Games
+                {facts || 'Live Schedules & Cash Games'}
               </div>
             </div>
 

@@ -99,9 +99,9 @@ export default function NearYouPage() {
                         <p role="status">Your Town Is Saved. <Link href="/hub" style={{ ...link, display: 'inline-block', padding: '12px 0' }}>Back To The Hub</Link></p>
                         {shown.nearby ? (
                             <>
+                                <NearbyList title="Next Tournaments" rows={shown.nearby.tournaments} href={(row) => row.href} label={(row) => [row.when, row.name, row.room].filter(Boolean).join(', ')} />
                                 <NearbyList title="Bar And League Poker Nights" rows={shown.nearby.barNights || []} href={(row) => `/hub/home-games/imported/${row.id}`} label={(row) => [row.name, row.when, row.miles > 0 && `${row.miles} Mi Away`].filter(Boolean).join(', ')} none="None Listed Within 25 Miles Yet." />
-                                <NearbyList title="Poker Rooms" rows={shown.nearby.venues} href={(row) => `/hub/venues/${row.id}`} label={(row) => row.name} />
-                                <NearbyList title="Room Tournaments" rows={shown.nearby.tournaments} href={(row) => `/hub/venues/${row.venue_id}`} label={(row) => [row.tournament_name || 'Tournament', row.venue_name, [row.day_of_week, row.start_time].filter(Boolean).join(' ')].filter(Boolean).join(', ')} />
+                                <NearbyList title="Poker Rooms" rows={shown.nearby.venues} href={(row) => `/hub/venues/${row.id}`} label={(row) => (row.miles > 0 ? `${row.name}, ${row.miles} Mi Away` : row.name)} none="None Listed Within 50 Miles Yet." />
                                 <NearbyList title="Public Home Games" rows={shown.nearby.homeGames} href={(row) => `/hub/home-games/${encodeURIComponent(row.slug)}`} label={(row) => row.name} />
                             </>
                         ) : <p>Nearby Games Could Not Be Loaded Just Now.</p>}

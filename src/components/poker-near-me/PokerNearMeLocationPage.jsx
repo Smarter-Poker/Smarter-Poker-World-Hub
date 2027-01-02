@@ -274,6 +274,7 @@ export default function PokerNearMeLocationPage({
   stateName,
   city,
   venues = [],
+  nextTournaments = [],
   nearbyVenues = [],
   nearbyRadiusMiles = null,
   nearbyStates = [],
@@ -571,6 +572,23 @@ export default function PokerNearMeLocationPage({
                 meta: `${entry.venueCount} ${entry.venueCount === 1 ? 'Venue' : 'Venues'}`,
               }))}
             />
+          </section>
+        )}
+
+        {/* What is on comes before who is listed: it is what the visitor searched for. */}
+        {nextTournaments.length > 0 && (
+          <section aria-labelledby="pnm-next-up-heading" data-testid="city-next-up">
+            <PokerNearMePanelShell as="header" className="pnm-location-listing__section-head">
+              <h2 id="pnm-next-up-heading">{`${nextTournaments[0].tonight ? 'Poker Tournaments Today' : 'Next Poker Tournaments'} ${metroPage ? 'Near' : 'In'} ${placeLabel}`}</h2>
+            </PokerNearMePanelShell>
+            <ul className="pnm-next-up">
+              {nextTournaments.map((entry) => (
+                <li key={entry.href}><Link href={entry.href}>
+                  <b>{entry.when.replace(/ ([AP]M)$/, '\u00a0$1')}</b>
+                  <span><strong>{entry.name}</strong>{[entry.room, entry.place].filter(Boolean).join(', ')}{entry.gtd ? ` \u00b7 ${entry.gtd}` : ''}</span>
+                </Link></li>
+              ))}
+            </ul>
           </section>
         )}
 

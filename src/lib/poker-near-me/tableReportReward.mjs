@@ -9,11 +9,21 @@
  * The same two players are paid together at most three times in thirty days: friends who play
  * together are welcome, two accounts confirming each other for a living are not.
  */
+import { milesBetween } from './nearbyRooms.mjs';
+
 export const REPORT_ACTION = 'table_report_confirmed';
 export const AGREE_WITHIN_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const PAIR_LIMIT = 3;
 const PAIR_DAYS = 30;
+
+/** One city first, for six weeks: reports are only worth reading where enough players make them. */
+export const LAUNCH = Object.freeze({ action: 'table_report_confirmed_launch', city: 'Chicago', lat: 41.8781, lng: -87.6298, miles: 90, through: '2027-02-14', diamonds: 25 });
+export const REPORT_DIAMONDS = 10;
+export function inLaunch(room, now = new Date()) {
+  const lat = Number(room?.latitude ?? room?.lat); const lng = Number(room?.longitude ?? room?.lng);
+  return Boolean(lat && lng) && chicagoDay(now) <= LAUNCH.through && milesBetween(LAUNCH, { lat, lng }) <= LAUNCH.miles;
+}
 const named = (report) => `${report.stakes || ''} ${report.game_type || ''}`.toLowerCase().replace(/\$/g, '').replace(/\s+/g, ' ').trim();
 
 /** The newest report by somebody else that agrees with this one, or null. */
@@ -43,14 +53,17 @@ export async function rewardAgreement({ supabase, award, mine, now = new Date(),
     if (!players.every((id) => settled.has(id))) return 0;
     // The game is confirmed whether or not these two are still paid for saying so.
     if (onAgreed) await onAgreed(players);
+    const { data: room } = await supabase.from('poker_venues').select('latitude, longitude').eq('id', mine.venue_id).limit(1);
+    const action = inLaunch(room?.[0], now) ? LAUNCH.action : REPORT_ACTION;
+    // in-list: bounded to the two names one reward goes by
     const { count: together, error: pairError } = await supabase.from('diamond_transactions').select('id', { count: 'exact', head: true })
-      .eq('user_id', mine.user_id).eq('transaction_type', REPORT_ACTION).contains('metadata', { agreed_with: other.user_id })
+      .eq('user_id', mine.user_id).in('transaction_type', [REPORT_ACTION, LAUNCH.action]).contains('metadata', { agreed_with: other.user_id })
       .gte('created_at', new Date(now.getTime() - PAIR_DAYS * DAY_MS).toISOString());
     // Not knowing is not permission to pay.
     if (pairError || !(together < PAIR_LIMIT)) return 0;
     let paid = 0;
     for (const id of players) {
-      const answer = await award(supabase, { p_user_id: id, p_action_key: REPORT_ACTION,
+      const answer = await award(supabase, { p_user_id: id, p_action_key: action,
         p_reference_id: `${REPORT_ACTION}_${mine.venue_id}_${chicagoDay(now)}_${id}`, p_target_id: String(mine.venue_id),
         p_metadata: { venue_id: mine.venue_id, game: named(mine), agreed_with: players.find((player) => player !== id) } });
       if (id === mine.user_id && answer.ok && answer.data?.success === true) paid = Number(answer.data.awarded) || 0;

@@ -13,7 +13,8 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { cleanCityName, cleanRegion } from '../../../src/lib/growth/cityWelcome.mjs';
 import { nightsNearTown } from '../../../src/lib/home-games/importServer.mjs';
 import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
-import { isServableDailyTournamentRow } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { nextTournamentsAt, requestOrigin } from '../../../src/lib/poker-near-me/intentPagesServer.mjs';
+import { roomsAround } from '../../../src/lib/poker-near-me/tonightNearTown.mjs';
 
 const SHOWN = 8;
 
@@ -30,7 +31,7 @@ async function cityAt(lat, lng) {
     return city ? { city, state: cleanRegion(address.state || address.region || '') } : null;
 }
 
-async function nearby(supabase, city, state) {
+async function nearby(supabase, city, state, origin) {
     // Both values passed cleanCityName / cleanRegion, which refuse the pattern characters % _ and *.
     let venuesQuery = supabase
         .from('poker_venues')
@@ -53,28 +54,14 @@ async function nearby(supabase, city, state) {
     if (venues.error) throw venues.error;
     if (games.error) throw games.error;
 
-    const rooms = (venues.data || []).filter(isListedRoom).slice(0, SHOWN);
-    let tournaments = [];
-    if (rooms.length > 0) {
-        const { data, error } = await supabase
-            .from('venue_daily_tournaments')
-            .select('id, venue_id, venue_name, tournament_name, start_time, day_of_week, event_date, is_recurring, last_scraped, scrape_timestamp, flags')
-            .in('venue_id', rooms.slice(0, SHOWN).map((room) => room.id)) // in-list: bounded by SHOWN, 8 rooms
-            .eq('is_active', true)
-            .eq('is_suppressed', false)
-            .limit(300);
-        if (error) throw error;
-        const today = new Date().toISOString().slice(0, 10);
-        tournaments = (data || [])
-            .filter((row) => isServableDailyTournamentRow(row))
-            .filter((row) => row.event_date >= today)
-            .slice(0, 12)
-            .map(({ id, venue_id, venue_name, tournament_name, start_time, day_of_week }) => ({
-                id, venue_id, venue_name, tournament_name, start_time, day_of_week,
-            }));
-    }
+    // A suburb with no card room of its own is still near some: show those, with the miles.
+    const own = (venues.data || []).filter(isListedRoom);
+    const rooms = (own.length ? own : await roomsAround(supabase, { city, state }, 50).catch(() => [])).slice(0, SHOWN);
+    // The next ones to start, in order, each with its own page. The same list as the city pages.
+    const tournaments = (await nextTournamentsAt({ origin, venues: rooms, limit: SHOWN }))
+        .map(({ href, name, room, when }) => ({ id: href, href, name, room, when }));
     return {
-        venues: rooms.map(({ id, name }) => ({ id, name })),
+        venues: rooms.map(({ id, name, miles }) => ({ id, name, ...(Number.isInteger(miles) && { miles }) })),
         homeGames: (games.data || []).filter((game) => game.slug).map(({ id, name, slug }) => ({ id, name, slug })),
         tournaments,
         barNights: bars.map(({ id, title, when, miles }) => ({ id, name: title, when, miles: miles ?? null })),
@@ -101,7 +88,7 @@ export default async function handler(req, res) {
     if (authError || !user) return res.status(401).json({ error: 'Please Sign In' });
 
     // `nearby: null` means it could not be read, never that nothing is there.
-    const lookAround = (city, state) => nearby(supabase, city, state).catch((error) => {
+    const lookAround = (city, state) => nearby(supabase, city, state, requestOrigin(req)).catch((error) => {
         console.warn('[home-city] nearby read failed:', error?.message || error);
         return null;
     });

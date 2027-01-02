@@ -39,6 +39,7 @@ async function myGames(games, first) {
       return first;
     } }) },
     apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
+    intentPagesServer: { requestOrigin: () => 'https://smarter.poker' }, tonightNearTown: { roomTournamentTonight: async () => null },
   }, createRouteContext());
   await route.namespace.default({ method: 'GET', headers: {}, query: {} }, res);
   return { res, asked };
