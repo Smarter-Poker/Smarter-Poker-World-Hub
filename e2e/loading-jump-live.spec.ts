@@ -28,6 +28,8 @@ test('no public page jumps while it loads', async ({ browser, baseURL }, info) =
     }
   }));
   await info.attach('loading-jumps', { body: JSON.stringify(seen, null, 2), contentType: 'application/json' });
+  const unread = Object.entries(seen).filter(([, page]) => page.status !== 200 || page.held === 0 || page.missing.length > 0);
+  expect(unread.map(([route, page]) => `${route} ${page.status} ${page.held} ${page.missing[0] ?? ''}`), 'pages that could not be measured').toEqual([]);
   // Measured twice before it is called a fault: one slow answer on the way is not the page's.
   const jumped: Array<[string, Awaited<ReturnType<typeof measureLoadingJump>>]> = [];
   for (const [route, first] of Object.entries(seen)) {

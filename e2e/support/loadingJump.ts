@@ -29,6 +29,11 @@ export async function measureLoadingJump(browser: Browser, url: string, context:
       }).observe({ type: 'layout-shift', buffered: true });
     });
     let held = 0;
+    // A page whose files are missing stands perfectly still: 0 from it means nothing.
+    const missing: string[] = [];
+    page.on('response', (answer) => {
+      if (answer.status() >= 400 && /\/_next\/static\/.*\.(?:js|css)/.test(answer.url())) missing.push(new URL(answer.url()).pathname);
+    });
     await page.route('**/_next/static/chunks/**', async (route) => {
       if (route.request().resourceType() === 'script') {
         held += 1;
@@ -43,6 +48,7 @@ export async function measureLoadingJump(browser: Browser, url: string, context:
     return {
       status: response?.status() ?? 0,
       held,
+      missing,
       jump: moves.reduce((sum, move) => sum + move.value, 0),
       moves: [...moves].sort((a, b) => b.value - a.value).slice(0, 3),
     };

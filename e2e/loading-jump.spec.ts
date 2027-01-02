@@ -21,6 +21,7 @@ for (const route of ROUTES) {
     const seen = await measureLoadingJump(browser, new URL(route, base).toString(), phone);
     expect(seen.status, `${route} opened`).toBe(200);
     expect(seen.held, 'the scripts were held back, so the loading screen was drawn').toBeGreaterThan(0);
+    expect(seen.missing, 'every script and style arrived').toEqual([]);
     expect(seen.jump, `${route} moved: ${JSON.stringify(seen.moves)}`).toBeLessThanOrEqual(JUMP_LIMIT);
   });
 }
