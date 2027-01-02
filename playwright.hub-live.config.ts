@@ -26,7 +26,7 @@ const signedIn = { storageState: { cookies: [], origins: [{ origin: baseURL, loc
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /(hub|earn-diamonds|loading-jump)-live\.spec\.ts$/,
+  testMatch: /(hub|earn-diamonds|loading-jump|diamond-wallet)-live\.spec\.ts$/,
   forbidOnly: true,
   retries: 0,
   workers: 2,
