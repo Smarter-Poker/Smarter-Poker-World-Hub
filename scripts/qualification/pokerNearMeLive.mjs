@@ -22,7 +22,10 @@ await context.route(/\/api\/poker\/(search-telemetry|search-gaps)/, (route) => r
 const page = await context.newPage();
 page.setDefaultTimeout(30000);
 const crashes = [];
-page.on('pageerror', (error) => crashes.push(String(error.message).slice(0, 160)));
+// Safari's engine reports our own request, cut off because the check opened the next page, as an error
+// "due to access control checks". Our own address has no such check to fail, so that is not a crash.
+const cutOff = /^\S*\/smarter\.poker\/\S* due to access control checks\.?$/;
+page.on('pageerror', (error) => { if (!cutOff.test(String(error.message).trim())) crashes.push(String(error.message).slice(0, 160)); });
 
 async function step(name, run) {
   const started = Date.now();
