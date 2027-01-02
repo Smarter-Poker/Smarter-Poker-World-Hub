@@ -1,4 +1,4 @@
-// LAW: THE $1 VIP OFFER REACHES A NEW KINGS CLUB PLAYER 20 MINUTES AFTER JOINING (Dan, 2026-12-31).
+// LAW: THE $1 VIP OFFER REACHES A NEW KINGS CLUB PLAYER 2 HOURS AFTER JOINING (Dan, 2027-01-01; it was 20 minutes).
 // A message and a push, an email only when they are not online, once ever, never to
 // somebody who subscribed or who asked us to stop.
 import test from 'node:test';
@@ -11,11 +11,11 @@ import { VIP_SIGNUP_PROMO_COPY } from '../src/lib/store/vipSignupPromo.mjs';
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const A = '11111111-1111-4111-8111-111111111111';
 const OWNER = '99999999-9999-4999-8999-999999999999';
-// 2:17 AM in Chicago: they joined twenty minutes ago, so the hour does not hold it.
+// 2:17 AM in Chicago: they joined two hours ago, so the hour does not hold it.
 const NOW = Date.parse('2026-12-26T08:17:00Z');
 const ago = (minutes) => new Date(NOW - minutes * 60_000).toISOString();
 
-function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs = [], role = 'player', email = 'real.player@gmail.com', login = { email }, claimDown = false, subscriber = [], stopped = [], messageStatus = 'sent', now = NOW, subscribed = false } = {}) {
+function world({ joined = 121, lastSeen = 30, offer = { eligible: true }, prefs = [], role = 'player', email = 'real.player@gmail.com', login = { email }, claimDown = false, subscriber = [], stopped = [], messageStatus = 'sent', now = NOW, subscribed = false } = {}) {
     const notices = [];
     const got = { message: [], bell: [], mail: [], support: [] };
     const data = {
@@ -83,8 +83,8 @@ test('online: a message and a push, no email; never seen counts as offline', asy
     assert.deepEqual(unseen.count(), [1, 1, 1]);
 });
 
-test('not before 20 minutes, and never an older member', async () => {
-    for (const [joined, sent] of [[19, 0], [20, 1], [119, 1], [121, 0], [60 * 24, 0]]) {
+test('not before 2 hours, and never an older member', async () => {
+    for (const [joined, sent] of [[20, 0], [119, 0], [120, 1], [239, 1], [241, 0], [60 * 24, 0]]) {
         const w = world({ joined });
         await w.run();
         assert.equal(w.count()[1], sent, `${joined} minutes`);

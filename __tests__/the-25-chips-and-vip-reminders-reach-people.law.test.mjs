@@ -163,7 +163,7 @@ test('switched on, the chips reminder goes once, after its wait, and not to a pl
 });
 
 test('the VIP nudge and its 48 hour reminder go through the code that counts the visit', async () => {
-    for (const [runNudge, hours, entry, now] of [[runVipSignupNudges, 0.5, 'vip_nudge', NOON], [runVipSignupFollowupNudges, 50, 'vip_nudge_48h', NOON]]) {
+    for (const [runNudge, hours, entry, now] of [[runVipSignupNudges, 2.5, 'vip_nudge', NOON], [runVipSignupFollowupNudges, 50, 'vip_nudge_48h', NOON]]) {
         const joined = new Date(NOON - hours * 3_600_000).toISOString();
         const w = world([player(5)], { club_members: [{ user_id: id(5), club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', role: 'player', is_active: true, status: 'active', joined_at: joined }], clubs: [{ id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', owner_id: id(99) }], messenger_blocked: [], social_messages: [] });
         const mails = []; const bells = [];

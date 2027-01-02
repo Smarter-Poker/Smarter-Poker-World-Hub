@@ -23,7 +23,7 @@
  * 2026-12-19 per owner instruction.
  *
  * After the scheduled messages it offers the $1 VIP month to whoever joined KINGS
- * CLUB 20 minutes ago (Dan, 2026-12-31; src/lib/promoCampaigns/vipSignupNudge.mjs).
+ * CLUB 2 hours ago (Dan, 2027-01-01; src/lib/promoCampaigns/vipSignupNudge.mjs).
  * It rides here because this is the job that runs every minute. A failure there is
  * reported and never turns the scheduled messages red.
  *
