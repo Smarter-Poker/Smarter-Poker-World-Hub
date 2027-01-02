@@ -23,6 +23,7 @@ test('every screen that sends Diamonds reads the amount with the shared rule', (
     .flatMap((dir) => readdirSync(join(ROOT, dir), { recursive: true }).map((file) => `${dir}/${file}`))
     .filter((file) => /\.[jt]sx?$/.test(file) && !file.startsWith('pages/api/') && !/__tests__|\.test\./.test(file))
     .filter((file) => readFileSync(join(ROOT, file), 'utf8').includes('/api/store/diamond-transfer'));
+  assert.ok(senders.length >= 1, 'no screen that sends Diamonds was found');
   assert.ok(senders.includes('src/components/store/DiamondWalletModal.jsx'), 'the wallet popup was not found');
   for (const file of senders) {
     assert.match(readFileSync(join(ROOT, file), 'utf8'), /\bparseWholeDiamonds\(/, `${file} sends Diamonds without parseWholeDiamonds`);
