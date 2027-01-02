@@ -484,6 +484,8 @@ export async function nightCalendar(db, id, now = new Date()) {
 }
 
 /** Counts a town somebody searched that had no game at all, so we know where to look next. Who asked is not written. */
+/** Search engines, link previews and our own checks look for games too. Only a player's empty search is a gap. */
+export const isPersonsBrowser = (agent) => /^Mozilla\/5\.0 \(/.test(agent || '') && !/bot|crawl|spider|slurp|preview|headless|facebookexternalhit|https?:/i.test(agent);
 export async function countGap(db, { city, state, day, start, prize, offset }, total) {
   if (total !== 0 || offset || day || start || prize || !city || !state) return;
   await db.rpc('pnm_game_gap', { p_state: state.toUpperCase(), p_city: city.toLowerCase() });

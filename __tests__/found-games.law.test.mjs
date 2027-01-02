@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, zoneOf, LEAGUE_FEEDS, LEAGUE_OFFICES, LEAGUE_SCHEDULES, streetWithZip, tidyBar, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone, calledOff, offLabel, lastNight, askAfterGames, tellNewGames, tellPokerWeek } from '../src/lib/home-games/foundGames.mjs';
 import { US_STATE_TIME_ZONES } from '../src/lib/poker-near-me/pnmToday.mjs';
-import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure , nightCalendar, countGap, pokerTonight, areaPoint, nightsNearTown, visitGame, townAlert, myTownAlert, saveSettings, mySettings, goToGame } from '../src/lib/home-games/importServer.mjs';
+import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure , nightCalendar, countGap, isPersonsBrowser, pokerTonight, areaPoint, nightsNearTown, visitGame, townAlert, myTownAlert, saveSettings, mySettings, goToGame } from '../src/lib/home-games/importServer.mjs';
 import { knownTowns, leagueSlug, milesToTown, publicGameLeagues, publicGameTowns } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
 import { weekRows } from '../src/lib/dailyDigest/homeGames.mjs';
@@ -948,6 +948,10 @@ test('a town searched and found empty is counted, and nothing else is', async ()
   await countGap(db, search, 0);
   for (const [over, total] of [[{}, 3], [{ offset: 20 }, 0], [{ day: 'Friday' }, 0], [{ prize: 'cash' }, 0], [{ start: 'late' }, 0], [{ city: '' }, 0], [{}, null]]) await countGap(db, { ...search, ...over }, total);
   assert.deepEqual(calls, [['pnm_game_gap', { p_state: 'OK', p_city: 'tulsa' }]]);
+  const safari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 20_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/20.1 Mobile/15E148 Safari/604.1';
+  for (const [agent, person] of [[safari, true], [safari.replace('Version', 'HeadlessChrome'), false], ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', false], ['curl/8.5', false], [undefined, false]]) assert.equal(isPersonsBrowser(agent), person, agent);
+  assert.match(read('pages/api/public/home-games/imported.js'), /if \(isPersonsBrowser\(req\.headers\['user-agent'\]\)\) await countGap/);
+  assert.match(read('src/components/home-games/ImportedHomeGames.jsx'), /function tap\(id, kind\) \{[^}]*if \(isAutomatedBrowser\(\)\) return;/, 'the scorecard counts players, not our own checks');
 });
 
 test('the World Hub offers one game near home that starts in the next six hours', async () => {
