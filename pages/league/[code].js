@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import FaqSection from '../../src/components/seo/FaqSection';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
+import { isHeadlineListingCode } from '../../src/lib/growth/publicCharityListings.mjs';
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const isSyntheticProbeToken = (val) => pokerLeadEngine.isSyntheticGrowthRecord({ tableCode: val });
@@ -63,6 +64,7 @@ export async function getServerSideProps({ req, res, params, query }) {
   if (supabaseUrl && hasServerKey && CODE_RE.test(rawCode)) {
     try {
       const adm = createClient(supabaseUrl);
+      if (await isHeadlineListingCode(adm, rawCode)) return { notFound: true };
       const baseCols = 'league_code, circuit_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at';
       const legacyBaseCols = 'league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at';
       const queryStandings = (cols, byCircuit = true) => {

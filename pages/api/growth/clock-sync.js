@@ -49,6 +49,7 @@ import {
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import * as growthLifecycleMod from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { settleHomeGameCashLedger } from '../../../src/lib/home-games/homeGameSolvers.mjs';
+import { isHeadlineListingCode } from '../../../src/lib/growth/publicCharityListings.mjs';
 
 const {
   broadcastTableWebPush,
@@ -1045,6 +1046,12 @@ export default async function handler(req, res) {
     const adm = getServiceSupabase();
     if (!adm) {
       return res.status(503).json({ error: 'Database Service Unavailable' });
+    }
+
+    // A headline our harvester saved is not a table anyone can join, sponsor or watch.
+    const headlineCode = req.method === 'GET' ? req.query?.code : req.body?.tableCode || req.body?.code;
+    if (headlineCode && (await isHeadlineListingCode(adm, headlineCode))) {
+      return res.status(404).json({ error: 'Table Not Found.' });
     }
 
     if (req.method === 'GET') {

@@ -6,6 +6,7 @@ import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain'
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
+import { onlyShownCharityListings } from '../../src/lib/growth/publicCharityListings.mjs';
 
 const CANONICAL_URL = 'https://smarter.poker/charity';
 const isSyntheticGrowthRow = (row) => {
@@ -53,12 +54,11 @@ export async function getServerSideProps({ req, res, query }) {
     try {
       const adm = createClient(supabaseUrl);
       const baseCharityCols = 'id, slug, table_code, organization_name, event_title, city, state, event_date, event_month, expected_players, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, duration_hours, prize_mode, rsvp_player_count, sponsor_pledge_count, is_public, created_at';
-      const queryCharities = (cols) => adm.from('growth_charity_events').select(cols).eq('is_public', true).order('event_date', { ascending: true, nullsFirst: false }).limit(60);
-      let [charityRes, barRes] = await Promise.all([
+      const queryCharities = (cols) => onlyShownCharityListings(adm.from('growth_charity_events').select(cols)).order('event_date', { ascending: true, nullsFirst: false }).limit(60);
+      const [charityRes, barRes] = await Promise.all([
         queryCharities(`${baseCharityCols}, listing_origin`),
         adm.from('growth_live_clocks').select('table_code, vertical, event_title, cobrand_vendor_name, max_seats, game_mode, is_public_league, circuit_code, league_city, league_state, payout_structure, updated_at').eq('vertical', 'bar_leagues').order('updated_at', { ascending: false }).limit(40),
       ]);
-      if (charityRes.error) charityRes = await queryCharities(baseCharityCols);
 
       initialCharityEvents = (!charityRes.error && Array.isArray(charityRes.data) ? charityRes.data : []).filter((ev) => ev && !isSyntheticGrowthRow(ev));
       const rawBars = !barRes.error && Array.isArray(barRes.data) ? barRes.data : [];

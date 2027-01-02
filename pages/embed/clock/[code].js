@@ -10,6 +10,7 @@
 import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
+import { isHeadlineListingCode } from '../../../src/lib/growth/publicCharityListings.mjs';
 
 const DEFAULT_CLOCK_CODE = 'HG-LIVE01';
 const VALID_CLOCK_CODE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{1,23}$/;
@@ -272,6 +273,7 @@ export async function getServerSideProps({ params, query, res }) {
     }
   }
 
+  if (adm && (await isHeadlineListingCode(adm, code))) return { notFound: true };
   const floor = await loadEmbedClockFloorSnapshot(adm, code, { preview: isPreview });
 
   return {
