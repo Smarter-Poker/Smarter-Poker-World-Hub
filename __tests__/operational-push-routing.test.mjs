@@ -106,7 +106,7 @@ function entrypoint(path, exported, dependencies) {
     deliverWeeklyRakebackEmails: async () => ({ sent: 0, unconfirmed: 0 }),
     deliverHomeGameAlertEmails: async () => ({ sent: 0, unconfirmed: 0 }),
     sendHostNotices: async () => ({ due: false }),
-    remindSavedGames: async () => ({ due: false }),
+    remindSavedGames: async () => ({ due: false }), askAfterGames: async () => ({ due: false }), tellNewGames: async () => ({ due: false }), tellPokerWeek: async () => ({ due: false }),
     sweepSavedSearchAlerts: async () => ({ paused: false, claimed: 0, checked: 0, alerted: 0, failed: 0, skipped: 0 }),
     deliverClubJoinEmails: async () => ({ sent: 0, unconfirmed: 0 }),
     dispatchSatelliteAwardMessages: async () => ({ sent: 0, skipped: 0, deferred: 0 }),
