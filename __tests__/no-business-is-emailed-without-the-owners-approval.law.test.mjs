@@ -92,11 +92,70 @@ test('an approved email is not hidden behind older drafts', async () => {
 test('the live job uses the real approval, and no automatic answer leaves by email or text', () => {
   const life = read('src/lib/growth/growthEventLifecycle.server.mjs');
   assert.match(life, /approval = ownerApproved,/);
-  for (const p of ['pages/api/cron/live-reminders.js', 'pages/api/admin/growth-leads.js']) assert.doesNotMatch(read(p), /approval:/, p);
+  for (const p of ['pages/api/cron/live-reminders.js', 'pages/api/admin/growth-leads.js', 'pages/api/growth/capture.js']) {
+    assert.doesNotMatch(read(p), /approval:/, p);
+  }
   assert.equal(identity.AUTO_REPLIES_APPROVED, false);
   assert.match(read('pages/api/webhooks/resend.js'), /if \(\s*AUTO_REPLIES_APPROVED === true &&\s*\(CONCIERGE_AUTO_REPLY_INTENTS/);
-  assert.match(read('pages/api/webhooks/growth-sms-inbound.js'), /closer\.smsReplyDraft && AUTO_REPLIES_APPROVED === true/);
+  assert.match(
+    read('pages/api/webhooks/growth-sms-inbound.js'),
+    /if \(closer\.smsReplyDraft && AUTO_REPLIES_APPROVED === true\) \{\s*return sendTwiml\(res, closer\.smsReplyDraft\);\s*\}\s*return sendTwiml\(res, ''\);/
+  );
   assert.match(read('pages/api/webhooks/twilio-inbound.js'), /b2bCloserSmsReply && AUTO_REPLIES_APPROVED === true/);
+});
+
+test('a 3+-screen behavioral demo visit never emails a business until the owner approved that exact behavioral follow-up', async () => {
+  const hot = row(77, {
+    outreach_status: 'clicked',
+    demo_surfaces_explored: ['/commander/tables', '/commander/cashier', '/commander/tournaments'],
+    demo_followup_sent_at: null,
+  });
+  const db = database({
+    growth_auto_outreach_queue: [hot],
+    growth_captured_leads: [],
+    growth_suppressions: [],
+    newsletter_subscribers: [],
+    notification_preferences: [],
+  });
+  const env = { RESEND_API_KEY: 're_test', RESEND_BULK_API_KEY: 're_bulk', CRON_SECRET: 'fixture' };
+  const held = await lifecycle.maybeDispatchBehavioralDemoFollowup(db, hot, {
+    nowIso: at(0),
+    env,
+    fetchImpl: async () => {
+      throw new Error('behavioral follow-up must never send without owner approval');
+    },
+  });
+  assert.equal(held.dispatched, false);
+  assert.equal(held.queuedForApproval, true);
+  assert.equal(held.reason, 'owner_approval_required');
+  assert.equal(hot.demo_followup_sent_at, null);
+  assert.equal(hot.last_error, 'owner_approval_required');
+
+  const draft = lifecycle.buildBehavioralDemoFollowupEmail(hot, {
+    exploredSurfaces: hot.demo_surfaces_explored,
+  });
+  const approvedHot = approve(hot, [identity.emailFingerprint(draft)], {
+    touches: ['behavioral_demo_followup'],
+  });
+  const dbApproved = database({
+    growth_auto_outreach_queue: [approvedHot],
+    growth_captured_leads: [],
+    growth_suppressions: [],
+    newsletter_subscribers: [],
+    notification_preferences: [],
+  });
+  const sentPayloads = [];
+  const sent = await lifecycle.maybeDispatchBehavioralDemoFollowup(dbApproved, approvedHot, {
+    nowIso: at(0),
+    env,
+    fetchImpl: async (_u, init) => {
+      sentPayloads.push(JSON.parse(init.body));
+      return Response.json({ id: 'm_behav_approved' });
+    },
+  });
+  assert.equal(sent.dispatched, true);
+  assert.equal(sentPayloads.length, 1);
+  assert.match(sentPayloads[0].reply_to, /^organizers\+0+77@outreach\.smarter\.poker$/);
 });
 
 test('no follow-up made for people who signed up can reach a business the scraper found', () => {

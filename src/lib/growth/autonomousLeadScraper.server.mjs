@@ -4778,7 +4778,11 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
         ? {
             trigger: explicitPeakTrigger,
             hookLine: explicitOperationalHook || null,
-            priorityBoost: Number(persistedExtraMetadata.peakCrunchBoost || 10),
+            priorityBoost:
+              persistedExtraMetadata.peakCrunchBoost !== undefined &&
+              persistedExtraMetadata.peakCrunchBoost !== null
+                ? Number(persistedExtraMetadata.peakCrunchBoost) || 0
+                : 10,
           }
         : detectPeakFloorCrunchSignal({
             venue: { name: organizationName || prospectName || '' },
@@ -6507,14 +6511,16 @@ function buildZeroEmailVenueContactPacket(
   };
 }
 
-async function persistZeroEmailVenueContactPacket(
+export async function persistZeroEmailVenueContactPacket(
   supabase,
   { venue, targetVertical, normalizedVenueType, normalizedSite, contactPacket, nowIso }
 ) {
   if (!supabase || typeof supabase.from !== 'function' || !venue?.id || !contactPacket) {
     return false;
   }
-  const foundPhone = normalizePhoneE164(venue.phone || '') || null;
+  const rawFoundPhone = normalizePhoneE164(venue.phone || '') || null;
+  const foundPhone =
+    rawFoundPhone && !/^\+1555\d{7}$/.test(rawFoundPhone) ? rawFoundPhone : null;
   const socialObj =
     venue.social_links && typeof venue.social_links === 'object' && !Array.isArray(venue.social_links)
       ? venue.social_links
@@ -6526,12 +6532,48 @@ async function persistZeroEmailVenueContactPacket(
     return false;
   }
 
+  const venueEnrichmentPatch = {
+    ...(contactFormUrl ? { contact_form_url: contactFormUrl } : {}),
+    ...(facebookUrl || instagramUrl
+      ? {
+          social_links: {
+            ...socialObj,
+            ...(facebookUrl ? { facebook: facebookUrl } : {}),
+            ...(instagramUrl ? { instagram: instagramUrl } : {}),
+          },
+        }
+      : {}),
+  };
+  if (Object.keys(venueEnrichmentPatch).length > 0) {
+    await safeUpdateTableWithPhase14Fallback(
+      supabase,
+      'poker_venues',
+      'id',
+      venue.id,
+      venueEnrichmentPatch
+    );
+  }
+
+  // `growth_captured_leads` enforces `CHECK (email IS NOT NULL OR phone_e164 IS NOT NULL)`.
+  // When `!foundPhone`, persist contact_form_url / social_links cleanly on `poker_venues`
+  // without attempting an invalid null-email + null-phone insert on `growth_captured_leads`.
+  if (!foundPhone) {
+    return { ok: true, persistedOnVenueOnly: true };
+  }
+
   const dbVertical = toDbGrowthVertical(targetVertical);
-  const contactKey =
-    foundPhone && !/^\+1555\d{7}$/.test(foundPhone)
-      ? `phone:${foundPhone}`
-      : `venue_channel:${venue.id}`;
+  const contactKey = `phone:${foundPhone}`;
   const cleanOrg = sanitizeProspectOrganizationName(venue.name, '', normalizedSite).slice(0, 140);
+  const roleByVertical = {
+    poker_clubs: 'club_manager',
+    charities: 'charity_organizer',
+    bar_leagues: 'bar_league_host',
+    casino_vendors: 'vendor_operator',
+    college_corporate: 'campus_organizer',
+    creators: 'creator_partner',
+    home_games: 'host',
+    online_players: 'online_player',
+  };
 
   try {
     const { data: existingRows } = await supabase
@@ -6552,6 +6594,7 @@ async function persistZeroEmailVenueContactPacket(
       await supabase
         .from('growth_captured_leads')
         .update({
+          phone_e164: foundPhone,
           tool_config: {
             ...prevTc,
             autoScraped: true,
@@ -6578,13 +6621,10 @@ async function persistZeroEmailVenueContactPacket(
         capture_token_hash: captureTokenHash,
         table_code: tableCode,
         vertical: dbVertical,
-        role_type: toDbGrowthRoleType(
-          dbVertical === 'charities' ? 'charity_organizer' : 'club_manager',
-          dbVertical
-        ),
+        role_type: toDbGrowthRoleType(roleByVertical[dbVertical] || 'club_manager', dbVertical),
         language: 'en',
         email: null,
-        phone_e164: foundPhone && !/^\+1555\d{7}$/.test(foundPhone) ? foundPhone : null,
+        phone_e164: foundPhone,
         contact_key: contactKey,
         display_name: cleanOrg.slice(0, 120),
         organization_name: cleanOrg,

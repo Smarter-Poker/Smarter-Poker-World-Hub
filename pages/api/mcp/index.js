@@ -143,25 +143,47 @@ export default async function handler(req, res) {
 
   // JSON-RPC HTTP POST handler
   if (req.method === 'POST') {
-    try {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-      if (Array.isArray(body) && (body.length === 0 || body.length > MCP_MAX_BATCH)) {
+    let body;
+    if (typeof req.body === 'string') {
+      try {
+        body = JSON.parse(req.body || '{}');
+      } catch {
         return res.status(400).json({
           jsonrpc: '2.0',
           id: null,
-          error: { code: -32600, message: `Invalid Request: a batch holds 1 to ${MCP_MAX_BATCH} entries` },
+          error: {
+            code: -32700,
+            message: 'Parse error: Invalid JSON payload',
+          },
         });
       }
+    } else {
+      body = req.body || {};
+    }
+
+    if (Array.isArray(body) && (body.length === 0 || body.length > MCP_MAX_BATCH)) {
+      return res.status(400).json({
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32600, message: `Invalid Request: a batch holds 1 to ${MCP_MAX_BATCH} entries` },
+      });
+    }
+
+    try {
       const rpcResponse = await handleMcpRpc(body, { origin, venueStats });
       return res.status(200).json(rpcResponse);
     } catch (err) {
       if (sendServiceKeyMissing(res, err)) return;
-      return res.status(400).json({
+      const rpcId =
+        !Array.isArray(body) && body && typeof body === 'object' && body.id !== undefined
+          ? body.id
+          : null;
+      return res.status(500).json({
         jsonrpc: '2.0',
-        id: null,
+        id: rpcId,
         error: {
-          code: -32700,
-          message: `Parse error: ${err.message}`,
+          code: -32603,
+          message: 'Internal MCP server error',
         },
       });
     }

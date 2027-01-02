@@ -360,12 +360,12 @@ const GENERIC_REF_PLAYER_PLACEHOLDERS = new Set([
   'none',
 ]);
 
-function cleanRefPlayerToken(rawVal) {
+export function cleanRefPlayerToken(rawVal) {
   if (typeof rawVal !== 'string' && typeof rawVal !== 'number') return null;
-  const trimmed = String(rawVal).trim();
+  const trimmed = String(rawVal).replace(/\s+/g, ' ').trim();
   if (!trimmed || trimmed.length < 2 || trimmed.length > 64) return null;
   if (GENERIC_REF_PLAYER_PLACEHOLDERS.has(trimmed.toLowerCase())) return null;
-  if (!/^[A-Za-z0-9_.-]{2,64}$/.test(trimmed)) return null;
+  if (!/^[A-Za-z0-9_.-]+(?: [A-Za-z0-9_.-]+)*$/.test(trimmed)) return null;
   return trimmed;
 }
 
@@ -1967,17 +1967,75 @@ export default async function handler(req, res) {
         : '';
       const nowIso = new Date().toISOString();
 
-      const { data: existingHandraiser } = await adm
+      let qRow = null;
+      if (validOutreachTok) {
+        const { data: qRows } = await adm
+          .from('growth_auto_outreach_queue')
+          .select(
+            'id, tracking_token, vertical, outreach_status, demo_launched_at, demo_surfaces_explored, captured_lead_id, prospect_phone, metadata'
+          )
+          .eq('tracking_token', validOutreachTok)
+          .limit(1);
+        qRow = Array.isArray(qRows) ? qRows[0] || null : null;
+      }
+
+      const rawBodyVertical =
+        typeof body.vertical === 'string' ? body.vertical.trim().toLowerCase() : '';
+      const rawQueueVertical =
+        typeof qRow?.vertical === 'string' ? qRow.vertical.trim().toLowerCase() : '';
+      const personaLower = String(cleanRolePersona || '').trim().toLowerCase();
+      const personaVertical =
+        personaLower === 'td'
+          ? 'charities'
+          : personaLower === 'tablets'
+            ? 'casino_vendors'
+            : 'poker_clubs';
+      const logicalVertical = ALLOWED_VERTICALS.includes(rawBodyVertical)
+        ? rawBodyVertical
+        : ALLOWED_VERTICALS.includes(rawQueueVertical)
+          ? rawQueueVertical
+          : personaVertical;
+      const dbVertical = toDbGrowthVertical(logicalVertical);
+      const handraiserRoleByVertical = {
+        poker_clubs: 'club_manager',
+        charities: 'charity_organizer',
+        bar_leagues: 'bar_league_host',
+        casino_vendors: 'vendor_operator',
+        college_corporate: 'campus_organizer',
+        creators: 'creator_partner',
+        home_games: 'host',
+        online_players: 'online_player',
+      };
+      const requestedRole = ALLOWED_ROLES.has(body.roleType)
+        ? body.roleType
+        : handraiserRoleByVertical[logicalVertical] || 'club_manager';
+      const dbRoleType = toDbGrowthRoleType(requestedRole, logicalVertical);
+
+      const capSelectCols =
+        'id, capture_token_hash, table_code, vertical, role_type, contact_key, organization_name, display_name, email, phone_e164, city, state, table_count, triage_status, whale_score, utm_source, tool_config';
+      let existingById = null;
+      if (qRow?.captured_lead_id) {
+        const { data: capById } = await adm
+          .from('growth_captured_leads')
+          .select(capSelectCols)
+          .eq('id', qRow.captured_lead_id)
+          .maybeSingle();
+        existingById = capById || null;
+      }
+      const { data: existingByContact } = await adm
         .from('growth_captured_leads')
-        .select(
-          'id, capture_token_hash, table_code, organization_name, display_name, email, phone_e164, city, state, table_count, triage_status, whale_score, utm_source, tool_config'
-        )
-        .eq('vertical', 'poker_clubs')
+        .select(capSelectCols)
+        .eq('vertical', dbVertical)
         .eq('contact_key', contact.contactKey)
         .maybeSingle();
 
-      const { tokenHash } = issueProgressiveCaptureToken(contact.contactKey, 'poker_clubs');
-      const tableCode = existingHandraiser?.table_code || generateTableCode('poker_clubs');
+      const existingHandraiser = existingById || existingByContact || null;
+      const hasSeparateContactKeyRow = Boolean(
+        existingById && existingByContact && existingById.id !== existingByContact.id
+      );
+
+      const { tokenHash } = issueProgressiveCaptureToken(contact.contactKey, dbVertical);
+      const tableCode = existingHandraiser?.table_code || generateTableCode(logicalVertical);
       const nextTriage =
         existingHandraiser?.triage_status === 'converted' ? 'converted' : 'vip_starred';
       const nextWhaleScore = Math.max(96, Number(existingHandraiser?.whale_score || 96));
@@ -2005,6 +2063,10 @@ export default async function handler(req, res) {
         .filter(Boolean)
         .join(' | ');
 
+      const resolvedVerticalSubtype =
+        logicalVertical !== dbVertical
+          ? logicalVertical
+          : prevTc.verticalSubtype || qRow?.metadata?.verticalSubtype || null;
       const nextTc = {
         ...prevTc,
         vip_starred: true,
@@ -2012,6 +2074,8 @@ export default async function handler(req, res) {
         whaleScore: nextWhaleScore,
         jaqkDemoHandraiserAt: prevTc.jaqkDemoHandraiserAt || nowIso,
         demoLaunchedAt: prevTc.demoLaunchedAt || nowIso,
+        ...(resolvedVerticalSubtype ? { verticalSubtype: resolvedVerticalSubtype } : {}),
+        ...(requestedRole !== dbRoleType ? { roleSubtype: requestedRole } : {}),
         ...(cleanTableCount
           ? {
               tableCount: cleanTableCount,
@@ -2034,11 +2098,13 @@ export default async function handler(req, res) {
       const handraiserLeadPayload = {
         capture_token_hash: existingHandraiser?.capture_token_hash || tokenHash,
         table_code: tableCode,
-        vertical: 'poker_clubs',
-        role_type: 'club_manager',
+        vertical: dbVertical,
+        role_type: dbRoleType,
         email: contact.email || existingHandraiser?.email || null,
         phone_e164: contact.phoneE164 || existingHandraiser?.phone_e164 || null,
-        contact_key: contact.contactKey,
+        contact_key: hasSeparateContactKeyRow
+          ? existingById.contact_key || contact.contactKey
+          : contact.contactKey,
         display_name: cleanContactName || existingHandraiser?.display_name || null,
         organization_name: cleanVenueName,
         city: cleanCity || existingHandraiser?.city || null,
@@ -2052,13 +2118,20 @@ export default async function handler(req, res) {
         updated_at: nowIso,
       };
 
-      const { data: savedHandraiserLead, error: saveHandraiserErr } = await adm
-        .from('growth_captured_leads')
-        .upsert(handraiserLeadPayload, { onConflict: 'vertical,contact_key' })
-        .select(
-          'id, capture_token_hash, table_code, vertical, organization_name, display_name, email, phone_e164, city, state, table_count, whale_score, triage_status, utm_source, tool_config'
-        )
-        .maybeSingle();
+      const returnSelectCols =
+        'id, capture_token_hash, table_code, vertical, role_type, organization_name, display_name, email, phone_e164, city, state, table_count, whale_score, triage_status, utm_source, tool_config';
+      const { data: savedHandraiserLead, error: saveHandraiserErr } = existingById?.id
+        ? await adm
+            .from('growth_captured_leads')
+            .update(handraiserLeadPayload)
+            .eq('id', existingById.id)
+            .select(returnSelectCols)
+            .maybeSingle()
+        : await adm
+            .from('growth_captured_leads')
+            .upsert(handraiserLeadPayload, { onConflict: 'vertical,contact_key' })
+            .select(returnSelectCols)
+            .maybeSingle();
 
       if (saveHandraiserErr || !savedHandraiserLead) {
         return res.status(500).json({
@@ -2068,55 +2141,45 @@ export default async function handler(req, res) {
       }
 
       let matchedOutreachUpdated = false;
-      if (validOutreachTok) {
-        const { data: qRows } = await adm
-          .from('growth_auto_outreach_queue')
-          .select(
-            'id, tracking_token, outreach_status, demo_launched_at, demo_surfaces_explored, captured_lead_id, prospect_phone, metadata'
-          )
-          .eq('tracking_token', validOutreachTok)
-          .limit(1);
-        const qRow = Array.isArray(qRows) ? qRows[0] || null : null;
-        if (qRow) {
-          const existingQueueSurfaces = Array.isArray(qRow.demo_surfaces_explored)
-            ? qRow.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
-            : [];
-          const mergedQueueSurfaces = [
-            ...new Set([...existingQueueSurfaces, ...cleanExploredSurfaces]),
-          ].slice(0, 16);
-          const nextQueueStatus =
-            qRow.outreach_status === 'converted' ? 'converted' : 'claimed';
-          const prevQueueMeta =
-            qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
-              ? qRow.metadata
-              : {};
-          await Promise.resolve(
-            adm
-              .from('growth_auto_outreach_queue')
-              .update({
-                outreach_status: nextQueueStatus,
-                demo_launched_at: qRow.demo_launched_at || nowIso,
-                demo_surfaces_explored: mergedQueueSurfaces,
-                next_touch_after: null,
-                ...(savedHandraiserLead.id && !qRow.captured_lead_id
-                  ? { captured_lead_id: savedHandraiserLead.id }
-                  : {}),
-                ...(contact.phoneE164 && !qRow.prospect_phone
-                  ? { prospect_phone: contact.phoneE164 }
-                  : {}),
-                metadata: {
-                  ...prevQueueMeta,
-                  jaqkDemoHandraiserAt: nowIso,
-                  ...(cleanTableCount ? { pokerTables: cleanTableCount } : {}),
-                  ...(cleanRolePersona ? { rolePersona: cleanRolePersona } : {}),
-                },
-                updated_at: nowIso,
-              })
-              .eq('id', qRow.id)
-              .select('id')
-          ).catch(() => null);
-          matchedOutreachUpdated = true;
-        }
+      if (qRow) {
+        const existingQueueSurfaces = Array.isArray(qRow.demo_surfaces_explored)
+          ? qRow.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
+          : [];
+        const mergedQueueSurfaces = [
+          ...new Set([...existingQueueSurfaces, ...cleanExploredSurfaces]),
+        ].slice(0, 16);
+        const nextQueueStatus =
+          qRow.outreach_status === 'converted' ? 'converted' : 'claimed';
+        const prevQueueMeta =
+          qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+            ? qRow.metadata
+            : {};
+        await Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .update({
+              outreach_status: nextQueueStatus,
+              demo_launched_at: qRow.demo_launched_at || nowIso,
+              demo_surfaces_explored: mergedQueueSurfaces,
+              next_touch_after: null,
+              ...(savedHandraiserLead.id && !qRow.captured_lead_id
+                ? { captured_lead_id: savedHandraiserLead.id }
+                : {}),
+              ...(contact.phoneE164 && !qRow.prospect_phone
+                ? { prospect_phone: contact.phoneE164 }
+                : {}),
+              metadata: {
+                ...prevQueueMeta,
+                jaqkDemoHandraiserAt: nowIso,
+                ...(cleanTableCount ? { pokerTables: cleanTableCount } : {}),
+                ...(cleanRolePersona ? { rolePersona: cleanRolePersona } : {}),
+              },
+              updated_at: nowIso,
+            })
+            .eq('id', qRow.id)
+            .select('id')
+        ).catch(() => null);
+        matchedOutreachUpdated = true;
       }
 
       // Strictly NO off-schedule push notification spam: utm_source = 'jaqk_in_demo_clone'
