@@ -28,7 +28,7 @@ import { ensureSmsStopFooter, inSendHours, promoRefusal } from './sendRules.mjs'
  *        A text is the exception: it is recorded, because two a month is every text
  * owner  the owner's own announcement: as news, and it takes the player's day
  * timed  the owner set the minute (2026-12-31): the player's choices, but not the
- *        hour, because they joined 20 minutes ago. Never held for the one a day,
+ *        hour, because they joined 2 hours ago. Never held for the one a day,
  *        and takes the player's day, so nothing else follows it that day. Only a
  *        real choice stops it, never the switch's default (sendRules.mjs).
  * free   none of these: a receipt for what the player just did, or something
@@ -54,7 +54,7 @@ export const MESSAGE_RULES = Object.freeze([
     [/^push:academy_reminder$/, 'free'],
     [/^kings-club-invite-25(?:-rem72)?:/, 'promo', 'club_invite'],
     [/^step2-recovery:/, 'promo', 'finish_signup'],
-    // The $1 VIP offer 20 minutes after joining KINGS CLUB, plus one 48-72h reminder (vipSignupNudge.mjs).
+    // The $1 VIP offer 2 hours after joining KINGS CLUB, plus one 48-72h reminder (vipSignupNudge.mjs).
     [/^vip-signup-20m:/, 'timed', 'vip_signup_20m'],
     [/^vip-signup-48h:/, 'promo', 'vip_signup_48h'],
     // Once-ever recovery nudge after an unpaid $1 VIP Checkout Session expires (vipAbandonedCheckoutNudge.mjs).
