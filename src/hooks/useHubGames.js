@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getAccessToken, getAuthUserId } from '../lib/authUtils';
 import { GAMES_STALE } from '../lib/hub/shortcuts.mjs';
+import { sharedArea } from '../lib/home-games/openSeatsNearby.mjs';
 
 const FRESH_MS = 60000;
 
@@ -25,7 +26,9 @@ export function useHubGames(userId, { left = '', right = '', review = false } = 
             try {
                 const token = getAccessToken();
                 if (!token) { setState(null); return; }
-                const response = await fetch(`/api/hub/my-games${search}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+                // In a header, never the address: addresses are written to logs.
+                const near = sharedArea(userId);
+                const response = await fetch(`/api/hub/my-games${search}`, { headers: { Authorization: `Bearer ${token}`, ...(near && { 'X-Hub-Near': near }) }, cache: 'no-store' });
                 if (response.ok) games = await response.json();
             } catch { /* Offline: the strip steps aside. */ }
             if (live && turn === sequence && getAuthUserId() === userId) setState(games && { userId, search, games });

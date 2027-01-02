@@ -1,6 +1,6 @@
 /**
  * /hub/near-you - pick a city, see the poker in it. Opened from the World Hub's
- * corner reminder or by address; nobody is ever sent here (CLAUDE.md 10.73).
+ * second box or corner reminder, or by address; nobody is ever sent here (CLAUDE.md 10.73).
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -85,7 +85,7 @@ export default function NearYouPage() {
                     <label htmlFor="city-name">City</label>
                     <input id="city-name" value={city} onChange={(e) => setCity(e.target.value)} autoComplete="address-level2" maxLength={80} required style={input} />
                     <label htmlFor="city-state">State Or Region</label>
-                    <input id="city-state" value={state} onChange={(e) => setState(e.target.value)} autoComplete="address-level1" maxLength={40} style={input} />
+                    <input id="city-state" value={state} onChange={(e) => setState(e.target.value)} autoComplete="address-level1" maxLength={40} required style={input} />
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
                         <button type="submit" disabled={busy || checking} style={btn}>Show Games Near Me</button>
                         <button type="button" onClick={locate} disabled={busy || checking} style={btn}>Use My Location</button>
@@ -96,28 +96,29 @@ export default function NearYouPage() {
                 {shown ? (
                     <section style={{ marginTop: 12 }}>
                         <h2 style={{ fontSize: 22 }}>Near {shown.city}</h2>
+                        <p role="status">Your Town Is Saved. <Link href="/hub" style={{ ...link, display: 'inline-block', padding: '12px 0' }}>Back To The Hub</Link></p>
                         {shown.nearby ? (
                             <>
-                                <NearbyList title="Bar And League Poker Nights" rows={shown.nearby.barNights || []} href={(row) => `/hub/home-games/imported/${row.id}`} label={(row) => [row.name, row.when].filter(Boolean).join(', ')} />
+                                <NearbyList title="Bar And League Poker Nights" rows={shown.nearby.barNights || []} href={(row) => `/hub/home-games/imported/${row.id}`} label={(row) => [row.name, row.when, row.miles > 0 && `${row.miles} Mi Away`].filter(Boolean).join(', ')} none="None Listed Within 25 Miles Yet." />
                                 <NearbyList title="Poker Rooms" rows={shown.nearby.venues} href={(row) => `/hub/venues/${row.id}`} label={(row) => row.name} />
                                 <NearbyList title="Room Tournaments" rows={shown.nearby.tournaments} href={(row) => `/hub/venues/${row.venue_id}`} label={(row) => [row.tournament_name || 'Tournament', row.venue_name, [row.day_of_week, row.start_time].filter(Boolean).join(' ')].filter(Boolean).join(', ')} />
                                 <NearbyList title="Public Home Games" rows={shown.nearby.homeGames} href={(row) => `/hub/home-games/${encodeURIComponent(row.slug)}`} label={(row) => row.name} />
                             </>
-                        ) : <p>Your City Is Saved. Nearby Games Could Not Be Loaded Just Now.</p>}
+                        ) : <p>Nearby Games Could Not Be Loaded Just Now.</p>}
                         <p><Link href="/hub/poker-near-me/lobby" style={link}>Search A Wider Area In Poker Near Me</Link></p>
                     </section>
                 ) : null}
-                <p style={{ marginTop: 24 }}><Link href="/hub" style={link}>Back To The Hub</Link></p>
+                {shown ? null : <p style={{ marginTop: 24 }}><Link href="/hub" style={link}>Back To The Hub</Link></p>}
             </main>
         </div>
     );
 }
 
-function NearbyList({ title, rows, href, label }) {
+function NearbyList({ title, rows, href, label, none = 'None Listed In This City Yet.' }) {
     return (
         <div style={{ marginTop: 16 }}>
             <h3 style={{ fontSize: 18, margin: '0 0 6px' }}>{title}</h3>
-            {rows.length === 0 ? <p>None Listed In This City Yet.</p> : (
+            {rows.length === 0 ? <p>{none}</p> : (
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
                     {rows.map((row) => (
                         <li key={row.id}><Link href={href(row)} style={{ ...link, display: 'inline-block', padding: '8px 0', overflowWrap: 'anywhere' }}>{label(row)}</Link></li>

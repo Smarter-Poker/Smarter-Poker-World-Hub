@@ -41,6 +41,7 @@ import { RecentWorldCards } from './RecentWorldCards';
 import { useHubGames } from '../hooks/useHubGames';
 import { useHubSwitches } from '../hooks/useHubSwitches';
 import { gamesStrip, leftClub } from '../lib/hub/myGames.mjs';
+import { townQuestionDue } from '../lib/growth/cityWelcome.mjs';
 import { OPEN_SEARCH } from '../lib/hub/openSearch.mjs';
 import { hubNightCard } from '../lib/home-games/tonightCard.mjs';
 import { HubTools, ExploreButton } from './HubTools';
@@ -545,10 +546,12 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer, 
         };
     };
     const { events: nights } = usePokerNights(section ? null : avatarUser?.id, true);
+    // Read once a visit, so the question does not leave the screen while it is being read.
+    const [askTown] = useState(() => townQuestionDue());
     const games = gamesFor ? gamesStrip(liveGames, new Date(), {
         left: placeOf(shortcuts.left),
         right: shortcuts.right === 'none' ? 'none' : placeOf(shortcuts.right),
-        words, language: display.language,
+        words, language: display.language, askTown,
     }) : null;
     // One slot under the cards. A held seat, or a home game that is tonight or
     // needs an answer, comes first; a later home game yields to games running now.
