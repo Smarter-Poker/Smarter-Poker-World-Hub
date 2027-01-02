@@ -72,7 +72,6 @@ import {
 import { decideLetters, listLetters } from '../../../src/lib/growth/outreachLetters.server.mjs';
 import { loadCommanderDemoReport } from '../../../src/lib/growth/commanderDemoRequest.server.mjs';
 import {
-  approveOutreachDraftBatch,
   backfillUnqueuedPokerVenues,
   buildClosedLoopRoiLeaderboard,
   computeClosedLoopMrrAttribution,
@@ -81,7 +80,6 @@ import {
   previewOutreachDraftBatch,
   promoteVerifiedPublicEventsFromSocialLeads,
   recoverStrandedOwnerApprovalDrafts,
-  rejectOutreachDraftBatch,
   runAutonomousLeadOutreachAndFollowups,
   runAutonomousMultiSourceLeadScraper,
   runHourlyPublicLeadHarvesterAndDigest,
@@ -3098,52 +3096,6 @@ async function handler(req, res) {
         return res.status(preview.ok ? 200 : 400).json({
           ...preview,
           action: 'preview_outreach_draft_batch',
-        });
-      }
-
-      if (body.action === 'approve_outreach_draft_batch') {
-        const mfaGate = await ensureWriteSecondFactor(req, gate);
-        if (!mfaGate.ok) {
-          return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
-        }
-        const batchWords = String(body.words || body.ownerReviewNote || '').trim();
-        if (!batchWords) {
-          return res.status(400).json({
-            ok: false,
-            error: 'Provide Non-Empty `words` Confirming You Reviewed This Outreach Batch.',
-          });
-        }
-        const ids = Array.isArray(body.ids) ? body.ids : [];
-        const actorId = req.adminSecondFactor?.userId || gate.userId || null;
-        const stamped = await approveOutreachDraftBatch(adm, {
-          ids,
-          words: batchWords,
-          touchStep: body.touchStep ?? null,
-          actor: actorId,
-          nowIso: new Date().toISOString(),
-        });
-        return res.status(stamped.ok ? 200 : 400).json({
-          ...stamped,
-          action: 'approve_outreach_draft_batch',
-        });
-      }
-
-      if (body.action === 'reject_outreach_draft_batch') {
-        const mfaGate = await ensureWriteSecondFactor(req, gate);
-        if (!mfaGate.ok) {
-          return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
-        }
-        const ids = Array.isArray(body.ids) ? body.ids : [];
-        const actorId = req.adminSecondFactor?.userId || gate.userId || null;
-        const rejected = await rejectOutreachDraftBatch(adm, {
-          ids,
-          actor: actorId,
-          reason: body.reason || 'owner_rejected_draft',
-          nowIso: new Date().toISOString(),
-        });
-        return res.status(rejected.ok ? 200 : 400).json({
-          ...rejected,
-          action: 'reject_outreach_draft_batch',
         });
       }
 

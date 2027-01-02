@@ -23,6 +23,7 @@ if (typeof vm.SourceTextModule !== 'function') {
   const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 
   const identity = await import('../src/lib/growth/outreachIdentity.mjs');
+  const lettersMod = await import('../src/lib/growth/outreachLetters.server.mjs');
   const scraper = await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
   const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
   const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
@@ -420,9 +421,10 @@ test('Item 7: recoverStrandedOwnerApprovalDrafts restores valid drafts to queued
   );
 });
 
-test('Item 8: previewOutreachDraftBatch, approveOutreachDraftBatch & rejectOutreachDraftBatch stamp emailFingerprint-verified ownerApproval and pass live send gate + 8am/12pm/5pm CT digest pins hot JAQK visitors', async () => {
+test('Item 8: previewOutreachDraftBatch + canonical decideLetters/sendApprovedLetters stamp emailFingerprint-verified ownerApproval and pass live send gate + 8am/12pm/5pm CT digest pins hot JAQK visitors', async () => {
   const draftId1 = '22222222-2222-4222-8222-000000000001';
   const draftId2 = '22222222-2222-4222-8222-000000000002';
+  const ownerActor = '47965354-0e56-43ef-931c-ddaab82af765';
   const nowIso = '2027-01-02T16:30:00.000Z';
 
   const db = createMockSupabase({
@@ -438,6 +440,8 @@ test('Item 8: previewOutreachDraftBatch, approveOutreachDraftBatch & rejectOutre
         organization_name: 'Austin Card Room',
         prospect_name: 'Austin Card Room',
         website_url: 'https://austincardroom.com/',
+        source_url: 'https://austincardroom.com/contact',
+        venue_id: 301,
         recipient_domain: 'austincardroom.com',
         city: 'Austin',
         state: 'TX',
@@ -458,6 +462,8 @@ test('Item 8: previewOutreachDraftBatch, approveOutreachDraftBatch & rejectOutre
         organization_name: 'Suspect Club',
         prospect_name: 'Suspect Club',
         website_url: 'https://suspectclub.com/',
+        source_url: 'https://suspectclub.com/contact',
+        venue_id: 302,
         recipient_domain: 'suspectclub.com',
         city: 'Dallas',
         state: 'TX',
@@ -485,62 +491,70 @@ test('Item 8: previewOutreachDraftBatch, approveOutreachDraftBatch & rejectOutre
     })
   );
 
-  // 2. Reject draft 2
-  const rejected = await lifecycle.rejectOutreachDraftBatch(db, {
-    ids: [draftId2],
-    nowIso,
-  });
+  // 2. Reject draft 2 through canonical decideLetters
+  const rejected = await lettersMod.decideLetters(
+    db,
+    { decision: 'reject', ids: [draftId2] },
+    ownerActor,
+    new Date(nowIso)
+  );
   assert.equal(rejected.ok, true);
-  assert.equal(rejected.rejectedCount, 1);
+  assert.deepEqual(rejected.done, ['Suspect Club']);
   const row2AfterReject = db.tables.growth_auto_outreach_queue.find((r) => r.id === draftId2);
   assert.equal(row2AfterReject.outreach_status, 'skipped');
-  assert.equal(row2AfterReject.last_error, 'owner_rejected_draft');
+  assert.equal(row2AfterReject.last_error, 'owner_rejected');
 
-  // 3. Approve draft 1 with non-empty owner words and prove ownerApproved + actual send dispatch
-  assert.equal((await lifecycle.approveOutreachDraftBatch(db, { ids: [draftId1], words: '' })).ok, false);
-  const approved = await lifecycle.approveOutreachDraftBatch(db, {
-    ids: [draftId1],
-    words: 'Approved verified batch in Admin Growth Leads',
-    nowIso,
-  });
+  // 3. Approve draft 1 through canonical decideLetters and prove sendApprovedLetters dispatch
+  const approved = await lettersMod.decideLetters(
+    db,
+    {
+      decision: 'approve',
+      ids: [draftId1],
+      ...lettersMod.LETTERS.room,
+      words: 'Approved verified batch in Admin Growth Leads',
+    },
+    ownerActor,
+    new Date(nowIso)
+  );
   assert.equal(approved.ok, true);
-  assert.equal(approved.approvedCount, 1);
+  assert.deepEqual(approved.done, ['Austin Card Room']);
 
   const row1AfterApprove = db.tables.growth_auto_outreach_queue.find((r) => r.id === draftId1);
   assert.equal(
-    identity.ownerApproved(row1AfterApprove, 1, preview.drafts[0].fingerprint),
+    identity.ownerApproved(
+      row1AfterApprove,
+      lettersMod.LETTER,
+      identity.emailFingerprint(row1AfterApprove.metadata.letter)
+    ),
     true
   );
 
   const sentPayloads = [];
-  const savedEnv = {
-    RESEND_API_KEY: process.env.RESEND_API_KEY,
-    RESEND_BULK_API_KEY: process.env.RESEND_BULK_API_KEY,
-    CRON_SECRET: process.env.CRON_SECRET,
-  };
-  Object.assign(process.env, {
-    RESEND_API_KEY: 're_test',
-    RESEND_BULK_API_KEY: 're_bulk',
-    CRON_SECRET: 'fixture',
-  });
+  const savedSecret = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'fixture';
   try {
-    const sendRes = await lifecycle.runAutonomousLeadOutreachAndFollowups(db, {
-      referenceDate: new Date('2027-01-02T17:00:00.000Z'), // 11:00 AM CT
-      verifyMxImpl: async () => ({ valid: true }),
+    const sendRes = await lettersMod.sendApprovedLetters(db, {
+      now: Date.parse('2027-01-02T17:00:00.000Z'), // 11:00 AM CT
+      env: { RESEND_API_KEY: 're_test', RESEND_BULK_API_KEY: 're_bulk' },
+      optedOut: async () => false,
+      allowance: async () => ({ left: 10 }),
+      mailbox: async () => ({ valid: true }),
+      invite: async (_db, r) => ({
+        state: 'ready',
+        link: `https://smarter.poker/api/growth/capture?outreach=${r.tracking_token}&dest=%2Fclaim#proof=x`,
+      }),
       fetchImpl: async (_url, init) => {
         sentPayloads.push(JSON.parse(init.body));
         return Response.json({ id: 'msg-approved-1' });
       },
     });
-    assert.equal(sendRes.touch1SentCount, 1);
+    assert.equal(sendRes.sent, 1);
     assert.equal(sentPayloads.length, 1);
     assert.deepEqual([sentPayloads[0].to].flat(), ['td@austincardroom.com']);
-    assert.equal(sentPayloads[0].subject, preview.drafts[0].subject);
+    assert.equal(sentPayloads[0].subject, 'Is this right for Austin Card Room?');
   } finally {
-    for (const [k, v] of Object.entries(savedEnv)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
+    if (savedSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = savedSecret;
   }
 
   // 4. Verify 8am / 12pm / 5pm CT digest schedule lock and #1 Hot Priority Club JAQK visitor pinning
@@ -736,6 +750,7 @@ test('Items 11 & 13: Resend webhook classifies inbound reply intents, halts sequ
         },
         utmAttribution: { classifyClickedEmailSection: () => 'cta' },
         outreachIdentity: identity,
+        'outreachLetters.server': lettersMod,
         resendAccount: await import('../src/lib/email/resendAccount.mjs'),
         pokerLeadEngine: engine,
         'growthEventLifecycle.server': {
@@ -928,7 +943,7 @@ test('Items 11 & 13: Resend webhook classifies inbound reply intents, halts sequ
   assert.equal(qBounce.fallback_attempted, true);
   assert.equal(qBounce.touch_count, 0);
   assert.equal(qBounce.touch1_sent_at, null);
-  assert.equal(qBounce.metadata.ownerApproval, null);
+  assert.equal(qBounce.metadata.ownerApproval, undefined);
   assert.equal(qBounce.metadata.bounced_primary_email, 'dead@bounceroom.com');
   assert.equal(identity.ownerApproved(qBounce, 1), false);
 

@@ -2856,20 +2856,20 @@ export default function AdminGrowthLeadsConsole() {
           type: 'ok',
           text: `Rendered Exact Wording Preview For ${Number(json.count || 0)} Draft(s).`,
         });
-      } else if (actionName === 'approve_outreach_draft_batch') {
+      } else if (actionName === 'decide_letters' && extraBody?.decision === 'approve') {
         setDraftBatchPreviewItems(null);
         setSelectedDraftIds([]);
         setFeedback({
           type: 'ok',
-          text: `Approved ${Number(json.approvedCount || 0)} Verified Outreach Draft(s) With Exact Wording Fingerprint.`,
+          text: `Approved ${Array.isArray(json.done) ? json.done.length : 0} Letter(s) Via Owner Email Approvals.`,
         });
         await loadDashboard();
-      } else if (actionName === 'reject_outreach_draft_batch') {
+      } else if (actionName === 'decide_letters' && extraBody?.decision === 'reject') {
         setDraftBatchPreviewItems(null);
         setSelectedDraftIds([]);
         setFeedback({
           type: 'ok',
-          text: `Rejected ${Number(json.rejectedCount || 0)} Outreach Draft(s).`,
+          text: `Rejected ${Array.isArray(json.done) ? json.done.length : 0} Outreach Draft(s).`,
         });
         await loadDashboard();
       } else if (actionName === 'recover_stranded_outreach_drafts') {
@@ -6270,12 +6270,55 @@ export default function AdminGrowthLeadsConsole() {
                     selectedDraftIds.length === 0 ||
                     !draftBatchReviewNote.trim()
                   }
-                  onClick={() =>
-                    void handleBatchDraftAction('approve_outreach_draft_batch', {
+                  onClick={() => {
+                    const selectedRows = (autoOutreachQueue || []).filter((r) =>
+                      selectedDraftIds.includes(r.id)
+                    );
+                    const first = selectedRows[0];
+                    const tpl = first?.venue_id
+                      ? {
+                          subject: 'Is this right for {{room}}?',
+                          text: [
+                            'Hi,',
+                            "I'm Dan. I run Smarter.Poker, where players look up live games near them. {{room}} is already listed, but I put it together from your website, so I'd like someone who works there to check it.",
+                            "Here's your listing: {{link}}",
+                            "Fix anything that's wrong and claim it, so you control it from now on. It's free.",
+                            "If you'd rather not be listed, just reply and I'll take it down.",
+                            'Dan',
+                          ].join('\n\n'),
+                        }
+                      : first?.vertical === 'bar_leagues'
+                      ? {
+                          subject: 'Helping players find {{room}} games',
+                          text: [
+                            'Hi,',
+                            "I'm Dan, and I run Smarter.Poker, where players look for poker games near them. I'd like to help more of them find {{room}} games.",
+                            'We can list each of your weekly locations for free, with the day, the time and a link back to your site. Just reply with your schedule, or tell me which page to use. We build the listings and send them to you to check before anything goes live.',
+                            "I haven't copied anything from your site, and I won't without your OK.",
+                            'Would you be open to it?',
+                            'Dan\nFounder, Smarter.Poker',
+                          ].join('\n\n'),
+                        }
+                      : {
+                          subject: 'Want more players at your poker night?',
+                          text: [
+                            'Hi,',
+                            "I'm Dan, and I run Smarter.Poker, where players look for poker games near them. I'd love to help more of them find yours. Listing your game is free, and there are two easy ways to do it:",
+                            '1. We do it for you. Just reply with:\n- The name of your game\n- The city\n- The day and time\n- What you play, and the buy-in (or "free")',
+                            "We'll build the listing and send it to you to check before it goes live.",
+                            '2. Do it yourself. Create a free account and list it here:\nhttps://smarter.poker/hub/commander/home-games/create',
+                            'Either way, your street address stays private until you choose to share it with a player.',
+                            "Questions? Just reply. I'm happy to help.",
+                            'Dan\nFounder, Smarter.Poker',
+                          ].join('\n\n'),
+                        };
+                    void handleBatchDraftAction('decide_letters', {
+                      decision: 'approve',
                       ids: selectedDraftIds,
+                      ...tpl,
                       words: draftBatchReviewNote.trim(),
-                    })
-                  }
+                    });
+                  }}
                   style={{
                     background: '#00D4FF',
                     color: '#0B1220',
@@ -6287,7 +6330,7 @@ export default function AdminGrowthLeadsConsole() {
                     opacity: selectedDraftIds.length === 0 ? 0.55 : 1,
                   }}
                 >
-                  {draftBatchActionBusy === 'approve_outreach_draft_batch'
+                  {draftBatchActionBusy === 'decide_letters'
                     ? 'Approving Batch...'
                     : `Approve Selected Batch (${selectedDraftIds.length})`}
                 </button>
@@ -6297,7 +6340,8 @@ export default function AdminGrowthLeadsConsole() {
                   data-testid="reject-selected-batch-btn"
                   disabled={Boolean(draftBatchActionBusy) || selectedDraftIds.length === 0}
                   onClick={() =>
-                    void handleBatchDraftAction('reject_outreach_draft_batch', {
+                    void handleBatchDraftAction('decide_letters', {
+                      decision: 'reject',
                       ids: selectedDraftIds,
                     })
                   }
@@ -6312,7 +6356,7 @@ export default function AdminGrowthLeadsConsole() {
                     opacity: selectedDraftIds.length === 0 ? 0.55 : 1,
                   }}
                 >
-                  {draftBatchActionBusy === 'reject_outreach_draft_batch'
+                  {draftBatchActionBusy === 'decide_letters'
                     ? 'Rejecting...'
                     : 'Reject Selected'}
                 </button>
