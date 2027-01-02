@@ -9,6 +9,7 @@ import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink
 import { getSessionToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { sendContributionRequest } from '../../../src/components/poker-near-me/venueContributionClient.mjs';
 import { captureInboundPnmReferral, trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
+import { venueClaimHoldsTheForm, venueClaimWords } from '../../../src/lib/poker-near-me/venueClaimWords.mjs';
 import ReverseDemandClaimBanner from '../../../src/components/growth/ReverseDemandClaimBanner';
 
 const INITIAL_FORM = {
@@ -46,7 +47,8 @@ export default function CommanderClaimVenuePage() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [claimReceipt, setClaimReceipt] = useState(null);
+  const [ownClaim, setOwnClaim] = useState(null);
+  const [ownClaimUnread, setOwnClaimUnread] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [preloadingVenue, setPreloadingVenue] = useState(false);
   const [preloadNotice, setPreloadNotice] = useState('');
@@ -97,6 +99,32 @@ export default function CommanderClaimVenuePage() {
     return () => { cancelled = true; };
   }, [router.isReady, router.query.venue_id, organizer]);
 
+  // A claim already sent is shown, never asked for again.
+  const selectedVenueId = selectedVenue?.id || null;
+  const readOwnClaim = useCallback(async (isCurrent = () => true) => {
+    setOwnClaim(null);
+    setOwnClaimUnread(false);
+    if (!selectedVenueId || !signedIn) return;
+    try {
+      const token = await getFreshAccessToken();
+      const res = await fetch(`/api/poker/venue-contributions?venue_id=${encodeURIComponent(selectedVenueId)}`, {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json();
+      if (!res.ok || json?.success !== true) throw new Error('unread');
+      if (isCurrent()) setOwnClaim(json.access?.claim || null);
+    } catch {
+      if (isCurrent()) setOwnClaimUnread(true);
+    }
+  }, [selectedVenueId, signedIn]);
+
+  useEffect(() => {
+    let current = true;
+    readOwnClaim(() => current);
+    return () => { current = false; };
+  }, [readOwnClaim]);
+
   const handleSearch = useCallback(async (ev) => {
     if (ev) ev.preventDefault();
     const q = searchQuery.trim();
@@ -132,7 +160,6 @@ export default function CommanderClaimVenuePage() {
     }
     setSubmitting(true);
     setSubmitError('');
-    setClaimReceipt(null);
     try {
       const opId = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
         ? crypto.randomUUID()
@@ -156,7 +183,8 @@ export default function CommanderClaimVenuePage() {
         },
         token,
       );
-      setClaimReceipt(receipt);
+      setOwnClaimUnread(false);
+      setOwnClaim({ id: opId, status: receipt?.status || 'under_review', ...receipt?.claim });
       setForm(INITIAL_FORM);
     } catch (err) {
       setSubmitError(err?.message || 'Claim Request Could Not Be Submitted.');
@@ -364,7 +392,6 @@ export default function CommanderClaimVenuePage() {
                         type="button"
                         onClick={() => {
                           setSelectedVenue(v);
-                          setClaimReceipt(null);
                           setSubmitError('');
                         }}
                         style={{
@@ -453,6 +480,21 @@ export default function CommanderClaimVenuePage() {
                 </div>
               )}
 
+              {signedIn && ownClaim && (
+                <div role="status" style={{ marginBottom: '14px', padding: '12px 14px', borderRadius: '8px', background: 'rgba(20, 57, 83, 0.35)', border: '1px solid #0369a1', color: '#bae6fd', fontSize: '14px', overflowWrap: 'anywhere' }}>
+                  <strong>{venueClaimWords(ownClaim)?.title}</strong>
+                  <div>{venueClaimWords(ownClaim)?.detail}</div>
+                  {ownClaim.rejection_reason && <div>Review Note: {ownClaim.rejection_reason}</div>}
+                  <div>Receipt ID: {ownClaim.id}</div>
+                </div>
+              )}
+              {signedIn && ownClaimUnread && (
+                <p role="status" style={{ margin: '0 0 14px', fontSize: '14px', color: '#cbd5e1' }}>
+                  We Could Not Read Whether You Already Sent A Claim For This Venue.{' '}
+                  <button type="button" onClick={() => readOwnClaim()} style={{ minHeight: '44px', padding: '8px 14px', borderRadius: '8px', border: '1px solid #38bdf8', background: 'transparent', color: '#bae6fd', cursor: 'pointer' }}>Try Again</button>
+                </p>
+              )}
+
               {!signedIn ? (
                 <div style={{ padding: '14px', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155' }}>
                   <p style={{ margin: '0 0 12px', fontSize: '14px', color: '#cbd5e1' }}>
@@ -476,7 +518,7 @@ export default function CommanderClaimVenuePage() {
                     Sign In To Claim Venue
                   </Link>
                 </div>
-              ) : (
+              ) : venueClaimHoldsTheForm(ownClaim) ? null : (
                 <form onSubmit={handleClaimSubmit} style={{ display: 'grid', gap: '14px' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
                     <label style={{ display: 'grid', gap: '6px', fontSize: '14px', color: '#e2e8f0' }}>
@@ -555,15 +597,6 @@ export default function CommanderClaimVenuePage() {
                     <p role="alert" style={{ margin: 0, fontSize: '14px', color: '#fca5a5' }}>
                       {submitError}
                     </p>
-                  )}
-
-                  {claimReceipt && (
-                    <div role="status" style={{ padding: '12px 14px', borderRadius: '8px', background: 'rgba(20, 57, 83, 0.35)', border: '1px solid #0369a1', color: '#bae6fd', fontSize: '14px' }}>
-                      <strong>
-                        Claim Recorded ({String(claimReceipt.status || 'Pending').replace(/^\w/, (c) => c.toUpperCase())})
-                      </strong>
-                      <div>Receipt ID: {claimReceipt.claim?.id || claimReceipt.operation_id}</div>
-                    </div>
                   )}
 
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>

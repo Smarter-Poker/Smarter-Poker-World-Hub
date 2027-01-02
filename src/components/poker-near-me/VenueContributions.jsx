@@ -6,6 +6,7 @@ import {
   readContributionJson, readContributionOperation, savePendingContribution, sendContributionRequest,
 } from './venueContributionClient.mjs';
 import styles from './VenueContributions.module.css';
+import { venueClaimHoldsTheForm, venueClaimWords } from '../../lib/poker-near-me/venueClaimWords.mjs';
 
 export function ContributionButton({ primary = false, className = '', ...props }) {
   return <button type="button" className={`${styles.button} ${primary ? styles.primary : ''} ${className}`} {...props} />;
@@ -230,10 +231,10 @@ export default function VenueContributions({ venue, onAccessChange }) {
     {loading && <p role="status" className={styles.notice}>Reading Your Venue Permissions...</p>}
     {readError && <><p role="alert" className={`${styles.notice} ${styles.error}`}>{readError}</p><ContributionButton onClick={load}>Retry Permissions</ContributionButton></>}
     {!signedIn && !loading && <a className={`${styles.button} ${styles.primary}`} href={login}>Sign In To Contribute</a>}
-    {ownClaim && <div className={styles.receipt}><strong>Your Claim: {ownClaim.status}</strong><span>Claim Receipt: {ownClaim.id}</span>{ownClaim.rejection_reason && <span>Review Note: {ownClaim.rejection_reason}</span>}</div>}
+    {ownClaim && <div className={styles.receipt}><strong>{venueClaimWords(ownClaim)?.title}</strong><span>{venueClaimWords(ownClaim)?.detail}</span><span>Claim Receipt: {ownClaim.id}</span>{ownClaim.rejection_reason && <span>Review Note: {ownClaim.rejection_reason}</span>}</div>}
     {signedIn && <div className={styles.actions}>
       <ContributionButton disabled={!canSubmit} onClick={() => { writer.clearRefusal(); setMode('correction'); }}>Suggest A Correction</ContributionButton>
-      <ContributionButton disabled={!canSubmit || ['pending', 'under_review', 'approved'].includes(ownClaim?.status)} onClick={() => { writer.clearRefusal(); setMode('claim'); }}>Claim This Venue</ContributionButton>
+      <ContributionButton disabled={!canSubmit || venueClaimHoldsTheForm(ownClaim)} onClick={() => { writer.clearRefusal(); setMode('claim'); }}>Claim This Venue</ContributionButton>
     </div>}
     <ContributionWriteState writer={writer} />
     {mode === 'claim' && <form className={styles.form} onSubmit={submitClaim}>
