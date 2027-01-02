@@ -10,7 +10,7 @@ back 1.5 seconds. Nine moved by more than 0.1, Google's limit.
 | Page | Moved | Cause |
 | --- | --- | --- |
 | Poker Series, Poker Tours | 0.39, 0.37 | The map loads only in the browser and its place was not kept |
-| Poker Near Me lobby | 0.34 | "Loading Nearby Poker" was 46px tall, the panel it stands for 397px |
+| Poker Near Me lobby | 0.34 | "Loading Nearby Poker" was 46px tall, the panel it stands for 397px (fixed in #5539, measured here) |
 | GTO News | 0.34 | The tip and the sample note were put in above the search after the answer came |
 | Position Mastery, Tilt Guard, Autopilot | 0.33, 0.21, 0.11 | A short loading card, with the About section riding up under it |
 | Sandbox | 0.20 | Its font list named no stand-in face, so the buttons wrapped to a third row until the font came |
