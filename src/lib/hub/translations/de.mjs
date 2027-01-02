@@ -248,6 +248,8 @@ gMyClub|Mein Club
 gJoin|Tritt deinem ersten Club bei
 gJoinHint|Clubcode? Hier starten
 gEvent|Nächstes Event
+gTonight|Poker heute
+gMiles|{0} mi weit
 gReview|Bewertung schreiben
 gReviewHint|Wie findest du uns?
 gPage|Seite öffnen

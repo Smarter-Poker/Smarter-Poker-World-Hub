@@ -103,7 +103,10 @@ function automatic(games, now, speech, left) {
   const when = nextEvent?.id ? startsIn(nextEvent.startsAt, now, speech) : '';
   const asked = reviewProduct(games.reviewInvite);
   const review = asked && { href: `${reviewPath(asked.id)}#write`, title: say('gReview'), detail: say('gReviewHint') };
-  const side = waiting ?? (entry && box(entry)) ?? review ?? (club?.id && when ? { href: link('tournaments', nextEvent.id), title: say('gEvent'), detail: when } : null);
+  // A real table a few miles away starts once. The club's next event comes round again.
+  const near = games.pokerTonight?.id ? { href: '/hub/home-games/imported/' + encodeURIComponent(games.pokerTonight.id), title: say('gTonight'), counted: 'poker-near-me',
+    detail: [games.pokerTonight.clock, Number.isInteger(games.pokerTonight.miles) && say('gMiles', games.pokerTonight.miles.toLocaleString(speech.locale))].filter(Boolean).join(' · ') } : null;
+  const side = waiting ?? (entry && box(entry)) ?? review ?? near ?? (club?.id && when ? { href: link('tournaments', nextEvent.id), title: say('gEvent'), detail: when } : null);
   return { kind: club?.id ? 'club' : 'join', main: home, ...(side ? { side } : {}) };
 }
 

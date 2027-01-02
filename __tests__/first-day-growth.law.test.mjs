@@ -113,6 +113,17 @@ test('the review box shows only when nothing needs the player', () => {
   for (const language of ['de', 'es', 'fr', 'pt']) assert.match(read(`src/lib/hub/translations/${language}.mjs`), /\ngReview\|.+\ngReviewHint\|.{1,19}\n/, 'half the strip on a phone fits 19 letters');
 });
 
+test('a game near home tonight is offered when nothing needs the player, and the strip stays readable on a phone', () => {
+  const near = { club, nextEvent: event, pokerTonight: { id: 'a b', name: 'League At Bar', clock: '7:00 PM', miles: 3 } };
+  assert.deepEqual(gamesStrip(near, morning).side, { href: '/hub/home-games/imported/a%20b', title: 'Poker Tonight', counted: 'poker-near-me', detail: '7:00 PM · 3 Mi Away' });
+  assert.equal(gamesStrip({ pokerTonight: near.pokerTonight }, morning).side.title, 'Poker Tonight', 'a player with no club sees it too');
+  assert.equal(gamesStrip({ ...near, entered: { id: 'm', startsAt: event.startsAt } }, morning).side.title, 'Your Tournament');
+  assert.equal(gamesStrip({ ...near, requests: { toMe: 2, clubId: 'c1' } }, morning).side.title, 'Cash Out Requests');
+  assert.equal(gamesStrip({ ...near, seat: { id: 't' } }, morning).side, undefined);
+  assert.equal(gamesStrip({ ...near, pokerTonight: undefined }, morning).side.title, 'Next Event');
+  for (const language of ['de', 'es', 'fr', 'pt']) assert.match(read(`src/lib/hub/translations/${language}.mjs`), /\ngTonight\|.{1,19}\ngMiles\|/);
+});
+
 test('a day is spent on the question only when the Hub can show it', async () => {
   const ask = async (games, query, answer = { data: 'private-poker-clubs' }) => {
     const asked = [];
