@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const tool = (name) => [process.env.PNM_POSTGRES_BIN && join(process.env.PNM_POSTGRES_BIN, name), process.env.PG17_BINDIR && join(process.env.PG17_BINDIR, name),
+  join('/opt/homebrew/opt/postgresql@17/bin', name), join('/usr/lib/postgresql/17/bin', name)].filter(Boolean).find(existsSync);
+async function portNumber() {
+  const server = net.createServer();
+  await new Promise((done, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', done); });
+  const { port } = server.address();
+  await new Promise((done) => server.close(done));
+  return port;
+}
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+test('one night of changes is put back word by word, and nothing a person did since is touched', async () => {
+  const port = await portNumber();
+  const scratch = mkdtempSync(join(tmpdir(), 'pnm-night-'));
+  const data = join(scratch, 'db');
+  const sql = (input) => execFileSync(tool('psql'), ['-X', '-h', '127.0.0.1', '-p', String(port), '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atq'], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  const asService = (input) => sql(`set role service_role; ${input}`);
+  let started = false;
+  try {
+    execFileSync(tool('initdb'), ['-D', data, '-U', 'postgres', '-A', 'trust', '--no-locale', '--encoding=UTF8'], { stdio: 'ignore' });
+    execFileSync(tool('pg_ctl'), ['-D', data, '-l', join(scratch, 'log'), '-o', `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`, '-w', 'start'], { stdio: 'ignore', env: postgresEnv() });
+    started = true;
+    sql(`create role anon; create role authenticated; create role service_role bypassrls; grant usage on schema public to anon, authenticated, service_role;
+      create schema auth; create table auth.users(id uuid primary key); insert into auth.users values ('${id(90)}');
+      create table public.pnm_game_imports(id uuid primary key, name text not null, city text, state text, status text not null, reviewed_by uuid, reviewed_at timestamptz, last_seen_at timestamptz, expires_at timestamptz,
+        check (status = 'review' or reviewed_by is not null));
+      create table public.pnm_game_contacts(listing_id uuid primary key references public.pnm_game_imports(id), phone text, email text, other_phone text, address text, lat double precision, lng double precision, check ((lat is null) = (lng is null)));
+      create table public.pnm_game_taps(listing_id uuid references public.pnm_game_imports(id), day date, kind text not null constraint pnm_game_taps_kind_check check (kind in ('call','email','page','directions')), taps integer default 1, primary key (listing_id, day, kind));
+      create table public.pnm_game_saves(user_id uuid, listing_id uuid, saved_at timestamptz default now(), reminded_on date);
+      create table public.pnm_game_votes(listing_id uuid, user_id uuid, vote text, voted_at timestamptz default now());
+      grant select, insert, update, delete on all tables in schema public to service_role;
+      insert into public.pnm_game_imports values
+       ${[1, 2, 3, 4, 5, 6].map((n) => `('${id(n)}', 'League At Bar ${n}, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', null, '2026-12-20', '2027-01-20')`).join(',')};
+      insert into public.pnm_game_contacts select id, '+13125550142', null, null, '1 Main St, Town, TX 75001', 30, -95 from public.pnm_game_imports;`);
+    sql(readFileSync(join(root, 'supabase/migrations/20270102040500_home_game_nightly_undo_closures_and_alerts.sql'), 'utf8'));
+
+    assert.equal(asService(`select public.pnm_game_nightly_begin('2027-01-02')`), '6');
+    asService(`update public.pnm_game_imports set name = 'League At Bar 1, Monday 3:00 PM' where id = '${id(1)}';
+      update public.pnm_game_contacts set address = '9 Wrong Ave, Town, TX 75001', lat = 31, lng = -96 where listing_id = '${id(2)}';
+      update public.pnm_game_imports set expires_at = '2027-04-01', last_seen_at = '2027-01-02' where id = '${id(3)}';
+      update public.pnm_game_contacts set phone = '+13125550199' where listing_id = '${id(4)}';
+      update public.pnm_game_imports set name = 'League At Bar 5, Monday 3:00 PM' where id = '${id(5)}';
+      insert into public.pnm_game_imports values ('${id(7)}', 'League At Bar 7, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', null, now(), '2027-04-01');
+      insert into public.pnm_game_contacts(listing_id, phone) values ('${id(7)}', '+13125550142');`);
+    assert.equal(asService(`select public.pnm_game_nightly_finish('2027-01-02')`), '6', 'the bar nobody changed leaves no row');
+
+    // The next morning staff fix one phone by hand, and hide one listing.
+    asService(`update public.pnm_game_contacts set phone = '+13125550111' where listing_id = '${id(4)}'; update public.pnm_game_imports set status = 'suppressed' where id = '${id(5)}';`);
+    assert.deepEqual(JSON.parse(asService(`select public.pnm_game_nightly_undo('2027-01-02')`)), { kept: 2, hidden: 1, put_back: 3 });
+    const now = JSON.parse(sql(`select json_object_agg(right(i.id::text, 1), json_build_array(i.name, i.status, (i.expires_at at time zone 'UTC')::date, c.phone, c.address, c.lat)) from public.pnm_game_imports i join public.pnm_game_contacts c on c.listing_id = i.id`));
+    assert.equal(now[1][0], 'League At Bar 1, Monday 7:00 PM');
+    assert.deepEqual(now[2].slice(4), ['1 Main St, Town, TX 75001', 30], 'a street and its pin go back together');
+    assert.equal(now[3][2], sql(`select ('2027-01-20'::timestamptz at time zone 'UTC')::date`));
+    assert.equal(now[4][3], '+13125550111', 'what staff typed since is theirs');
+    assert.deepEqual([now[5][1], now[5][0]], ['suppressed', 'League At Bar 5, Monday 3:00 PM'], 'a listing staff hid stays hidden');
+    assert.equal(now[7][1], 'review', 'a listing added that night is hidden, never deleted');
+    assert.deepEqual(JSON.parse(asService(`select public.pnm_game_nightly_undo('2027-01-02')`)), { kept: 2, hidden: 0, put_back: 0 }, 'a second press changes nothing more');
+
+    assert.throws(() => asService(`select public.pnm_game_nightly_finish('2027-01-05')`), /never begun/);
+    asService(`select public.pnm_game_nightly_begin('2027-01-20')`);
+    assert.equal(sql(`select count(*) from public.pnm_game_nightly where day = '2027-01-02'`), '0', 'fourteen days are kept');
+
+    asService(`select public.pnm_game_gap('OK', ' tulsa '); select public.pnm_game_gap('OK', 'Tulsa'); insert into public.pnm_game_taps values ('${id(1)}', (now() at time zone 'America/Chicago')::date, 'view', 4), ('${id(1)}', (now() at time zone 'America/Chicago')::date, 'call', 2)`);
+    const card = JSON.parse(asService('select public.pnm_game_scorecard()'));
+    assert.equal(card.weeks.length, 8);
+    assert.deepEqual(card.weeks[0].used, { gap: 2, call: 2, view: 4 });
+    assert.deepEqual([card.gaps, card.towns], [[{ city: 'Tulsa', state: 'OK', searches: 2 }], [{ city: 'Town', state: 'TX', views: 4, reached: 2 }]]);
+    for (const role of ['anon', 'authenticated']) {
+      assert.throws(() => sql(`set role ${role}; select public.pnm_game_nightly_undo('2027-01-20')`), /permission denied/);
+      for (const table of ['pnm_game_nightly', 'pnm_league_reads', 'pnm_game_closures', 'pnm_game_area_alerts', 'pnm_game_visits', 'pnm_game_gaps']) assert.throws(() => sql(`set role ${role}; select * from public.${table}`), /permission denied/);
+    }
+    assert.throws(() => asService(`insert into public.pnm_game_visits(listing_id, user_id, went_on, photo_url) values ('${id(1)}', '${id(90)}', '2027-01-04', 'https://x.example/a.webp')`), /check constraint/, 'a photo always has a review state');
+  } finally {
+    if (started) execFileSync(tool('pg_ctl'), ['-D', data, '-m', 'immediate', 'stop'], { stdio: 'ignore' });
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
