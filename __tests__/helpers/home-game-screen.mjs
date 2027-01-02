@@ -132,6 +132,7 @@ export function load(file, env, modules = {}) {
     react: React, router: { __esModule: true, default: router, useRouter: () => router },
     dynamic: { __esModule: true, default: () => named('dynamic', 'default') },
     supabase: { supabase: env.supabase },
+    attribution: { isAutomatedBrowser: () => false },
     authUtils: { getAccessToken: () => (env.user ? 'token' : null), getFreshAccessToken: async () => (env.user ? 'token' : null),
       ensureAuthReady: async () => (env.user ? { id: env.user } : null), getSafeUser: async () => (env.user ? { id: env.user } : null),
       getAuthUser: () => (env.user ? { id: env.user } : null), useRequireAuth: () => ({ user: { id: env.user }, checking: false }) },

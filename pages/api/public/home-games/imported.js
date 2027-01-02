@@ -3,6 +3,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import {
   countGap,
+  isPersonsBrowser,
   countTap,
   goToGame,
   isId,
@@ -37,7 +38,7 @@ export default async function handler(req, res) {
       if (!filters) return fail(400, 'Check Search Filters');
       const db = getServiceSupabase();
       const found = await publicImports(db, filters);
-      await countGap(db, filters, found.total).catch(() => null);
+      if (isPersonsBrowser(req.headers['user-agent'])) await countGap(db, filters, found.total).catch(() => null);
       return res.status(200).json({ success: true, ...found });
     }
     if (!['GET', 'POST'].includes(req.method)) return fail(405, 'Method Not Allowed');
