@@ -60,3 +60,11 @@ export function askAFriendHref(friendId, tournament) {
   const text = `Want To Play? ${when} At ${tournament.venue_name}: ${tournamentTitle(tournament)}`.slice(0, 199 - link.length).trim();
   return `/hub/messenger?recipientId=${encodeURIComponent(friendId)}&suggest=${encodeURIComponent(`${text} ${link}`)}`;
 }
+
+/** The picture beside a shared poker room: its logo, name, place, hours and games. A bare logo said none of it. */
+export function roomShareImage(room) {
+  const games = (Array.isArray(room?.stakes_cash) ? room.stakes_cash : []).filter((one) => typeof one === 'string' && /[a-z]{2}/i.test(one)).slice(0, 2).join(', ');
+  const hours = /^\s*(24|open 24)/i.test(String(room?.hours || '')) ? 'Open 24 Hours' : '';
+  const query = new URLSearchParams({ id: String(room?.id ?? ''), name: String(room?.name || 'Poker Room'), city: String(room?.city || ''), state: String(room?.state || ''), ...(hours && { hours }), ...(games && { games }) });
+  return `https://smarter.poker/api/og/venue-card?${query}`;
+}

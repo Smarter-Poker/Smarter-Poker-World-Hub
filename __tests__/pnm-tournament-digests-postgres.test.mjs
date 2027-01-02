@@ -91,6 +91,7 @@ test('automatic nearby tournament digests respect explicit consent, local starts
     sql(readFileSync(migration,'utf8'));
     sql(readFileSync(join(root,'supabase/migrations/20261229053030_pnm_digest_delivery_options.sql'),'utf8'));
     sql(readFileSync(join(root,'supabase/migrations/20270101200407_the_daily_message_leads_with_the_biggest_guarantee.sql'),'utf8'));
+    sql(readFileSync(join(root,'supabase/migrations/20270102080100_the_weekly_message_comes_thursday_afternoon.sql'),'utf8'));
     assert.equal(sql("select digest_frequency || ':' || digest_paused::text from tournament_alert_preferences"),'earliest:false');
     assert.throws(()=>sql("update tournament_alert_preferences set digest_frequency='hourly'"),/pnm_valid_digest_delivery/);
     const tick = "select smarter_private.pnm_queue_tournament_digests(now()+interval '2 minutes')";
@@ -153,7 +154,9 @@ test('automatic nearby tournament digests respect explicit consent, local starts
     sql("update tournament_alert_preferences set digest_frequency='daily'");
     assert.equal(check('01 09:00'),'0');
     sql("update tournament_alert_preferences set digest_frequency='weekly'");
-    assert.equal(check('01 09:00'),'1');
+    // 2099-01-01 is a Thursday. The weekly message waits for that afternoon.
+    for (const early of ['01 09:00','01 14:59','02 16:00']) assert.equal(check(early),'0');
+    assert.equal(check('01 15:00'),'1');
     assert.equal(sql("select count(*) from notifications where data->>'digest_frequency'='weekly' and data->>'total'='1' and message like '%Future Weekly%'"),'1');
     assert.equal(sql('select digest_horizon_hours from pnm_follow_alert_deliveries'),'168');
     sql(`delete from notifications;

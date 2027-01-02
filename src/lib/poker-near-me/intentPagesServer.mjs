@@ -8,6 +8,8 @@
  * back) instead of 404 (gone), and the sitemap and links leave tournament
  * pages out of that build rather than list one that may not exist.
  */
+import { tournamentDay, tournamentPagePath, tournamentTime, tournamentTitle } from './tournamentPage.mjs';
+import { parseTimeToMinutes } from './tournamentValue.mjs';
 import { getWeekendDates } from './weekendSchedule.mjs';
 import { addDaysToIsoDate, isoDateInTimeZone } from './pnmToday.mjs';
 import { cityTitleToSlug } from '../home-games/locationUtils.js';
@@ -211,4 +213,43 @@ export async function fetchPublicTournament({ origin, id, lookup }) {
   const day = String(found.event_date).slice(0, 10);
   const { ok, rows } = await readDay(origin, day, { venue: found.venue_id });
   return { ok, row: rows.find((row) => String(row.id).toLowerCase() === String(id).toLowerCase()) || null };
+}
+
+let nextDays = null;
+
+/**
+ * What these rooms are running next: today's tournaments that have not started where the room
+ * is, then tomorrow's. A city page listed thirteen rooms and not one start time, and "poker
+ * tonight" is what people search for. One national read per day, kept five minutes; anything
+ * slow or broken leaves the section out.
+ */
+export async function nextTournamentsAt({ origin, venues, now = new Date(), limit = 8, waitMs = 1800, read = fetchIntentRows }) {
+  const rooms = new Set((venues || []).map((venue) => Number(venue.id)).filter(Boolean));
+  if (!rooms.size) return [];
+  const today = isoDateInTimeZone(now);
+  const dates = [today, addDaysToIsoDate(today, 1)];
+  const key = `${origin}|${dates.join()}`;
+  let rows = nextDays?.key === key && nextDays.until > Date.now() ? nextDays.rows : null;
+  if (!rows) {
+    const answer = await Promise.race([read({ origin, dates }), new Promise((done) => { setTimeout(() => done(null), waitMs); })]).catch(() => null);
+    if (!answer?.complete) return [];
+    rows = answer.rows;
+    nextDays = { key, rows, until: Date.now() + 5 * 60 * 1000 };
+  }
+  return rows.filter((row) => rooms.has(Number(row.venue_id)) && tournamentPagePath(row.id) && parseTimeToMinutes(row.start_time) != null)
+    .map((row) => {
+      const zone = row.venue_timezone || 'America/Chicago';
+      const clock = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((part) => [part.type, part.value]));
+      const here = `${clock.year}-${clock.month}-${clock.day}`;
+      const day = String(row.event_date || '').slice(0, 10);
+      const starts = parseTimeToMinutes(row.start_time);
+      const nowHere = Number(clock.hour) * 60 + Number(clock.minute);
+      const minutesAway = Math.round((Date.parse(`${day}T00:00Z`) - Date.parse(`${here}T00:00Z`)) / 60000) + starts - nowHere;
+      return { row, day, minutesAway, over: !(minutesAway > 0), tonight: day === here };
+    })
+    .filter((item) => !item.over)
+    .sort((a, b) => a.minutesAway - b.minutesAway)
+    .slice(0, limit)
+    .map(({ row, day, minutesAway, tonight }) => ({ venueId: Number(row.venue_id), minutesAway, clock: tournamentTime(row.start_time), href: tournamentPagePath(row.id), name: tournamentTitle(row), room: String(row.venue_name || ''), place: [row.city, row.state].filter(Boolean).join(', '),
+      when: `${tonight ? 'Today' : tournamentDay(day, { weekday: 'long' })} ${tournamentTime(row.start_time)}`, gtd: Number(row.guaranteed) > 0 ? `$${Number(row.guaranteed).toLocaleString('en-US')} Guaranteed` : null, tonight }));
 }

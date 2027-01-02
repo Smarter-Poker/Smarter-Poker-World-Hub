@@ -116,6 +116,9 @@ test('the review box shows only when nothing needs the player', () => {
 test('a game near home tonight is offered when nothing needs the player, and the strip stays readable on a phone', () => {
   const near = { club, nextEvent: event, pokerTonight: { id: 'a b', name: 'League At Bar', clock: '7:00 PM', miles: 3 } };
   assert.deepEqual(gamesStrip(near, morning).side, { href: '/hub/home-games/imported/a%20b', title: 'Poker Tonight', counted: 'poker-near-me', detail: '7:00 PM · 3 Mi Away' });
+  const card = '/hub/poker-near-me/tournament/11111111-2222-3333-4444-555555555555';
+  assert.equal(gamesStrip({ ...near, pokerTonight: { ...near.pokerTonight, href: card } }, morning).side.href, card, 'a card room tournament opens its own page');
+  assert.equal(gamesStrip({ ...near, pokerTonight: { ...near.pokerTonight, href: '//evil.example' } }, morning).side.href, '/hub/home-games/imported/a%20b');
   assert.equal(gamesStrip({ pokerTonight: near.pokerTonight }, morning).side.title, 'Poker Tonight', 'a player with no club sees it too');
   assert.equal(gamesStrip({ ...near, entered: { id: 'm', startsAt: event.startsAt } }, morning).side.title, 'Your Tournament');
   assert.equal(gamesStrip({ ...near, requests: { toMe: 2, clubId: 'c1' } }, morning).side.title, 'Cash Out Requests');
@@ -138,6 +141,7 @@ test('a day is spent on the question only when the Hub can show it', async () =>
     const route = await loadModule('pages/api/hub/my-games.js', {
       serverAuth: { getServerUserWithFallback: async () => ({ user: { id: randomUUID(), role: 'authenticated' } }) },
       apiSupabase: { getServiceSupabase: () => db }, apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
+      intentPagesServer: { requestOrigin: () => 'https://smarter.poker' }, tonightNearTown: { roomTournamentTonight: async () => null },
     }, createRouteContext());
     await route.namespace.default({ method: 'GET', headers: {}, query }, res);
     return { invite: res.body.reviewInvite, asked: asked.includes('fn_product_review_invite'), status: res.statusCode };

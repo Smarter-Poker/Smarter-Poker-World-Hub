@@ -9,7 +9,7 @@ import { firstThatFits, roomsDescription } from '../../../../../src/lib/seo/titl
 import { pokerNearMeLocationIntro } from '../../../../../src/lib/seo/pokerNearMeLocationIntro.mjs';
 import { nearbyStatesWithRooms } from '../../../../../src/lib/seo/nearbyPokerPlaces.mjs';
 import { findMajorMetro, majorMetroRooms } from '../../../../../src/lib/seo/majorMetroPages.mjs';
-import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
+import { intentRelatedLinks, nextTournamentsAt, requestOrigin } from '../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 // AEO phase 3 (2026-09-18): one template with nothing measuring it. The
 // longest live combination, "Poker Rooms in Multiple Locations, North
 // Carolina", rendered at 65 characters once SEOHead appends the brand, so
@@ -77,6 +77,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     }
     res.setHeader('Vary', 'Accept');
     res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
+    const nextUp = nextTournamentsAt({ origin: requestOrigin(req), venues: result.venues }).catch(() => []);
     const searchLinks = await intentRelatedLinks({
       origin: requestOrigin(req),
       state,
@@ -94,7 +95,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     });
     const national = await fetchPokerVenueLocation({ req, state: undefined }).catch(() => ({ venues: [] }));
     const nearbyStates = nearbyStatesWithRooms(state.code, national.venues || []);
-    return { props: { ...result, state, city: canonicalCity, locationIntro, nearbyStates, searchLinks, metroPage } };
+    return { props: { ...result, state, city: canonicalCity, locationIntro, nearbyStates, searchLinks, metroPage, nextTournaments: await nextUp } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');

@@ -209,6 +209,8 @@ export function parseCanonicalCashGame(gameName, buyinRange = null) {
   }
 
   const buyin = parseBuyinRange(buyinRange || embeddedBuyin);
+  // A spread game's two numbers are the least and the most a player may bet, not two blinds.
+  const isSpread = /\bspread\b/i.test(raw);
   const stakesLabel = smallBlind != null && bigBlind != null
     ? (thirdBlind != null
       ? `${formatBlind(smallBlind)}/${formatBlind(bigBlind)}/${formatBlind(thirdBlind)}`
@@ -216,8 +218,10 @@ export function parseCanonicalCashGame(gameName, buyinRange = null) {
     : null;
   const familyLabel = FAMILY_LABELS[family] || 'Poker';
   const canonicalLabel = [
-    stakesLabel,
+    isSpread && stakesLabel ? stakesLabel.replaceAll('/', '-') : stakesLabel,
+    isSpread ? 'Spread' : null,
     familyLabel,
+    family === 'LIMIT_OMAHA' && /8\/b|\bo8\b|8[\s-]?or[\s-]?better/i.test(raw) ? '8/b' : null,
     isBombPot ? 'Bomb Pot' : null,
   ].filter(Boolean).join(' ');
 

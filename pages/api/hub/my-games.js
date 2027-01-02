@@ -3,6 +3,8 @@ import { applyRateLimit } from '../../../src/lib/apiRateLimit.js';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 import { pokerTonight } from '../../../src/lib/home-games/importServer.mjs';
+import { requestOrigin } from '../../../src/lib/poker-near-me/intentPagesServer.mjs';
+import { roomTournamentTonight } from '../../../src/lib/poker-near-me/tonightNearTown.mjs';
 import { cleanCityName, cleanRegion } from '../../../src/lib/growth/cityWelcome.mjs';
 
 const KINGS = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
@@ -36,10 +38,13 @@ async function clubActivity(db, id) {
   return result;
 }
 
-/** A bar game near the player's own saved town tonight. An extra: without it the answer stands. */
-async function gameNearHome(db, user) {
+/** Poker near the player's own saved town tonight: a card room's tournament, else a bar's game. An extra: without it the answer stands. */
+async function gameNearHome(db, user, origin) {
   const { data } = await db.from('profiles').select('city,state').eq('id', user).maybeSingle();
-  return data?.city && data?.state ? pokerTonight(db, { city: cleanCityName(data.city), state: cleanRegion(data.state) }) : null;
+  if (!data?.city || !data?.state) return null;
+  const town = { city: cleanCityName(data.city), state: cleanRegion(data.state) };
+  const [room, bar] = await Promise.all([roomTournamentTonight(db, { ...town, origin }).catch(() => null), pokerTonight(db, town).catch(() => null)]);
+  return room || bar;
 }
 
 export default async function handler(req, res) {
@@ -69,7 +74,7 @@ export default async function handler(req, res) {
     }
     const shown = clubs.filter(club => club.id === data.club?.id ||
       club.id === req.query?.left || club.id === req.query?.right);
-    const tonight = gameNearHome(db, session.user.id).catch(() => null);
+    const tonight = gameNearHome(db, session.user.id, requestOrigin(req)).catch(() => null);
     const activity = Promise.all(shown.map(async ({ id }) =>
       [id, await clubActivity(db, id).catch(() => ({}))]));
     // The older RPC's open seats and Free Buy belong to the last-played club.

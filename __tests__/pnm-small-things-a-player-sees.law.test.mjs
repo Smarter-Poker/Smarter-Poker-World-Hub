@@ -93,10 +93,15 @@ test('our own tests are not counted as players', () => {
   const sent = [];
   const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const as = (webdriver) => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { webdriver, sendBeacon: (url) => { sent.push(url); return true; } } });
-  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  let touch = null;
+  globalThis.window = { matchMedia: () => ({ matches: true }), addEventListener: (_name, heard) => { touch = heard; }, removeEventListener() {} };
   try {
     as(true); assert.equal(trackPnmAttribution('page_view', { surface: 'map' }), false);
     as(false); assert.equal(trackPnmAttribution('page_view', { surface: 'map' }), true);
+    assert.equal(sent.length, 0, 'an opened page nobody has touched is not a visit yet');
+    touch({ isTrusted: false });
+    assert.equal(sent.length, 0, 'a program pretending to touch it is not a person');
+    touch({ isTrusted: true });
     assert.equal(sent.length, 1);
   } finally { delete globalThis.window; if (before) Object.defineProperty(globalThis, 'navigator', before); }
 });

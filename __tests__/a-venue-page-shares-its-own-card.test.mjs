@@ -59,9 +59,11 @@ test('a page meta that duplicates a shared tag must at least reuse its key', () 
 });
 
 test('the share image and card type are passed as props', () => {
-    assert.match(PAGE, /ogImage=\{seo\.image \|\| undefined\}/,
+    assert.match(PAGE, /ogImage=\{seo\.shareImage \|\| seo\.image \|\| undefined\}/,
         'the venue image must reach SEOHead as a prop, not a sibling meta');
-    assert.match(PAGE, /twitterCard="summary"/,
+    // 2027-01-02: the room's own 1200x630 card, which draws that mark beside the name, place,
+    // hours and games, is what goes large. The bare mark alone still goes small.
+    assert.match(PAGE, /twitterCard=\{seo\.shareImage \? 'summary_large_image' : 'summary'\}/,
         'the mirrored art is a wordmark between 154x173 and 371x136; a large '
         + 'image card prints mostly empty bars');
 });

@@ -51,6 +51,7 @@ async function call(path, { session, db, req = {}, proof } = {}) {
     apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
     adminSecondFactor: { withAdminSecondFactor: handler => handler },
     switches: { HUB_SWITCHES, switchedOff },
+    intentPagesServer: { requestOrigin: () => 'https://smarter.poker' }, tonightNearTown: { roomTournamentTonight: async () => null },
     operatorAudit: { auditOperatorAction: async () => ({ ok: true }) },
   }, createRouteContext());
   await route.namespace.default({ method: 'GET', headers: {}, query: { userId: randomUUID() }, adminSecondFactor: proof, ...req }, res);

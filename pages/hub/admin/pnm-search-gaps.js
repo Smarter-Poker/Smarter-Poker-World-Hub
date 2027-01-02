@@ -40,7 +40,7 @@ function filterText(filters) {
 
 const EVENT_LABELS = {
   page_view: 'Page Opened', search_executed: 'Search', directions_click: 'Directions', call_waitlist: 'Call The Waitlist', call_click: 'Call', website_click: 'Room Website', calendar_subscribe: 'Added To Calendar',
-  claim_click: 'Claim This Room', bankroll_prefill: 'Log Session', waitlist_join_click: 'Join Waitlist', tournament_prereg_click: 'Tournament Registration',
+  claim_click: 'Claim This Room', found_it: 'Found What They Needed', not_found: 'Did Not Find It', missing: 'What Was Missing', bankroll_prefill: 'Log Session', waitlist_join_click: 'Join Waitlist', tournament_prereg_click: 'Tournament Registration',
   reminder_set: 'Set A Reminder', going_set: 'Said They Are Going', checkin_done: 'Checked In', tables_reported: 'Reported Tables',
   review_sent: 'Wrote A Review', room_saved: 'Saved A Room', alert_saved: 'Saved Tournament Alerts',
 };

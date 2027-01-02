@@ -9,6 +9,9 @@ const KEY = 'pnm_heading_to';
 const SOON = 20 * 60 * 1000; // still driving
 const LATE = 6 * 60 * 60 * 1000; // gone home
 
+const HOME = 3 * 60 * 60 * 1000; // long enough to have played
+const FORGOTTEN = 48 * 60 * 60 * 1000;
+
 const box = (store) => { try { return store ?? window.localStorage; } catch { return null; } };
 
 /** The player tapped Directions or a ride. */
@@ -22,8 +25,26 @@ export function roomToAskAbout(now = Date.now(), store) {
   try {
     const trip = JSON.parse(box(store)?.getItem(KEY) || 'null');
     const age = now - Number(trip?.at);
-    return trip?.id && trip.name && age >= SOON && age <= LATE ? { id: trip.id, name: trip.name } : null;
+    return trip?.id && trip.name && !trip.told && age >= SOON && age <= LATE ? { id: trip.id, name: trip.name } : null;
   } catch { return null; }
+}
+
+/** The day after: the room a player went to, so the session can be logged while it is fresh. */
+export function roomToLog(now = Date.now(), store) {
+  try {
+    const trip = JSON.parse(box(store)?.getItem(KEY) || 'null');
+    const age = now - Number(trip?.at);
+    const played = trip?.told ? age >= HOME : age > LATE;
+    return trip?.id && trip.name && played && age <= FORGOTTEN ? { id: trip.id, name: trip.name } : null;
+  } catch { return null; }
+}
+
+/** The tables were reported: that question is over, the session is still to come. */
+export function tablesTold(now = Date.now(), store) {
+  try {
+    const trip = JSON.parse(box(store)?.getItem(KEY) || 'null');
+    if (trip?.id) box(store)?.setItem(KEY, JSON.stringify({ ...trip, told: now }));
+  } catch { /* nothing to remember */ }
 }
 
 /** Answered, or not there. */

@@ -5,6 +5,7 @@
  * Fetches venue data from /api/poker/venues?id=X
  */
 
+import { roomShareImage } from '../../../src/lib/poker-near-me/tournamentPage.mjs';
 import { roomLogo } from '../../../src/lib/poker-near-me/roomLogo.mjs';
 import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -194,6 +195,7 @@ const VenueReviews = dynamic(
 // player opens it, the notes after hydration. Neither is in the first load.
 const RoomWeek = dynamic(() => import('../../../src/components/poker-near-me/RoomWeek'), { ssr: false });
 const ConfirmRoom = dynamic(() => import('../../../src/components/poker-near-me/RoomWeek').then((m) => m.ConfirmRoom), { ssr: false });
+const FoundIt = dynamic(() => import('../../../src/components/poker-near-me/FoundIt'), { ssr: false });
 const WasThisRight = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight'), { ssr: false });
 const RoomConfirmed = dynamic(() => import('../../../src/components/poker-near-me/WasThisRight').then((m) => m.RoomConfirmed), { ssr: false });
 const VenueReportProblem = dynamic(
@@ -322,6 +324,7 @@ function buildVenueSeo(venue, routeId, scheduleCount) {
     image: toAbsoluteImageUrl(getVenueLogoUrl(venue))
       || toAbsoluteImageUrl(safeImageUrl(venue.cover_photo_url))
       || `https://smarter.poker/api/og/venue-card?id=${encodeURIComponent(venue.id || '')}&name=${encodeURIComponent(venue.name || 'Poker Room')}&city=${encodeURIComponent(venue.city || '')}&state=${encodeURIComponent(venue.state || '')}`,
+    shareImage: roomShareImage(venue),
     geoRegion: venue.state ? `US-${String(venue.state).trim().toUpperCase()}` : null,
     geoPlacename: [venue.city, venue.state].filter(Boolean).join(', ') || null,
     geoPosition: (venue.latitude != null && venue.longitude != null && !isNaN(parseFloat(venue.latitude)) && !isNaN(parseFloat(venue.longitude)))
@@ -2800,8 +2803,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           return (livePrefix + seo.description).slice(0, 300);
         })()}
         canonical={seo.canonical}
-        ogImage={seo.image || undefined}
-        twitterCard="summary"
+        ogImage={seo.shareImage || seo.image || undefined}
+        twitterCard={seo.shareImage ? 'summary_large_image' : 'summary'}
         noindex={!isIndexable || !venue}
         geoRegion={seo.geoRegion}
         geoPlacename={seo.geoPlacename}
@@ -3127,35 +3130,41 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               {/* Action Buttons */}
               <div className="action-buttons">
                 {/* Save lives once, in the deck's actions above. */}
-                <button
-                  className={'action-btn follow-btn' + (isFollowed ? ' followed' : '')}
-                  onClick={handleFollow}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={isFollowed ? '#00D4FF' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                    <circle cx="8.5" cy="7" r="4" fill={isFollowed ? '#00D4FF' : 'none'} />
-                    {!isFollowed && (
-                      <>
-                        <line x1="20" y1="8" x2="20" y2="14" />
-                        <line x1="23" y1="11" x2="17" y2="11" />
-                      </>
-                    )}
-                  </svg>
-                  {isFollowed ? 'Following' : 'Follow'}
-                  {followerCount > 0 && <span className="follow-count">{followerCount}</span>}
-                </button>
-                <button
-                  type="button"
-                  data-testid="venue-stake-alert-btn"
-                  className={'action-btn stake-alert-btn' + (isFollowed ? ' active' : '')}
-                  onClick={handleStakeAlert}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={isFollowed ? '#7dd3fc' : '#38bdf8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                  </svg>
-                  {isFollowed ? 'Game Alerts On' : 'Tell Me When A Game Is On'}
-                </button>
+                {/* One button. Following a room is how a player is told a game is on; a home
+                    game has no such alert, so there it is only Follow. */}
+                {venue.venue_type === 'home_game' ? (
+                  <button
+                    className={'action-btn follow-btn' + (isFollowed ? ' followed' : '')}
+                    onClick={handleFollow}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={isFollowed ? '#00D4FF' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                      <circle cx="8.5" cy="7" r="4" fill={isFollowed ? '#00D4FF' : 'none'} />
+                      {!isFollowed && (
+                        <>
+                          <line x1="20" y1="8" x2="20" y2="14" />
+                          <line x1="23" y1="11" x2="17" y2="11" />
+                        </>
+                      )}
+                    </svg>
+                    {isFollowed ? 'Following' : 'Follow'}
+                    {followerCount > 0 && <span className="follow-count">{followerCount}</span>}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="venue-stake-alert-btn"
+                    className={'action-btn stake-alert-btn' + (isFollowed ? ' active' : '')}
+                    onClick={handleStakeAlert}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={isFollowed ? '#7dd3fc' : '#38bdf8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                    </svg>
+                    {isFollowed ? 'Game Alerts On' : 'Tell Me When A Game Is On'}
+                    {followerCount > 0 && <span className="follow-count">{followerCount}</span>}
+                  </button>
+                )}
                 {venue.venue_type === 'home_game' && venue.owner_id && (clientAuthUser?.id !== venue.owner_id) && (
                   <>
                     <button
@@ -3394,7 +3403,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       </p>
                     )}
                     {holidayNotice && <p className="bravo-live-source" data-testid="holiday-hours">{holidayNotice}</p>}
-                    <ReportTables venueId={id} games={bravoLiveTables.games} onReported={fetchLiveGames} ask={justCheckedIn || ask === 'tables'}
+                    <ReportTables venueId={id} room={venue} games={bravoLiveTables.games} onReported={fetchLiveGames} ask={justCheckedIn || ask === 'tables'}
                       onOther={function () { setReportError(''); setShowReportGame(true); openQuietSection('live-games-section'); }} />
                   </div>
                 )}
@@ -3649,6 +3658,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       {venueHours.rows.map(function (row) {
                         return <span key={row.label} style={{ display: 'block' }}>{row.label + ': ' + row.value}</span>;
                       })}
+                      {/* Hours, phone and stakes are checked together, so one date answers for all three. */}
+                      {formatLastChecked(venue.last_verified_at, { timeZone: venueZone, withTime: false }) && (
+                        <small data-testid="facts-checked" style={{ display: 'block', marginTop: 4, fontSize: 13, color: '#b9c8d7' }}>{'Hours, Phone And Stakes Checked ' + formatLastChecked(venue.last_verified_at, { timeZone: venueZone, withTime: false })}</small>
+                      )}
                     </dd>
                   ) : (
                     <dd className="info-value muted" data-venue-hours="unknown">Not Listed</dd>
@@ -5293,6 +5306,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               </section>
             )}
+            {lowerNear && venue.venue_type !== 'home_game' && <FoundIt venueId={venue.id} />}
             {/* This room comes first; where the player has been sits with the other rooms. */}
             <PokerNearMeRecentRail currentHref={'/hub/venues/' + encodeURIComponent(String(id))} />
 
