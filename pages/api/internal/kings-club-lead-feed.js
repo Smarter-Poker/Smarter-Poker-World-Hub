@@ -483,9 +483,9 @@ export default async function handler(req, res) {
         try {
           const dayKey = new Date().toISOString().slice(0, 10);
           await supabase.rpc('fn_record_operational_alert', {
-            p_source: 'kings-club-lead-feed',
+            p_source: 'kings-club-ad-offers',
             p_event_key: `kc_feed_payout_stall:${dayKey}`,
-            p_alertname: 'KingsClubAutoPayoutQueueStalled',
+            p_alertname: 'KingsClubAdOfferAutoPayoutStalled',
             p_status: 'firing',
             p_severity: 'critical',
             p_payload: {
