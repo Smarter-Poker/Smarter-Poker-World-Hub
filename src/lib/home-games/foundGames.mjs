@@ -575,7 +575,7 @@ export const LEAGUE_FEEDS = Object.freeze({
 });
 /** Keeps the nights a league's public schedule still prints. Runs daily: one page shows only the next few days. */
 export async function confirmLeagueNights(db, { now = Date.now(), read = readSource, schedules = LEAGUE_SCHEDULES, feeds = LEAGUE_FEEDS, readFeed = readLeagueFeed, lookUp = lookUpTown, zipOf = streetWithZip, until = Infinity, clockNow = Date.now } = {}) {
-  const counts = { confirmed: 0, unread: 0, found: 0, published: 0 };
+  const counts = { confirmed: 0, unread: 0, found: 0, published: 0, retimed: 0 };
   const stamp = new Date(now).toISOString();
   const run = new Map();
   // A slow map service may not use up the time of the steps after this one.
@@ -618,6 +618,14 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
       if (unsaved) throw unsaved;
     }
     counts.confirmed += alive.length;
+    // A bar that moved its start from 7:00 to 6:30 would send players half an hour late.
+    const moved = whole && !keepOnly ? alive.flatMap((game) => { const time = newStart(nights, game); return time ? [{ game, time }] : []; }) : [];
+    // When many moved at once it is the page that changed, not the bars.
+    for (const { game, time } of moved.length <= Math.max(2, alive.length / 10) ? moved : []) {
+      const { error: unmoved } = await db.from('pnm_game_imports').update({ name: game.name.replace(/ \d{1,2}:\d\d [AP]M$/, ' ' + time) }).eq('id', game.id).eq('name', game.name);
+      if (unmoved) throw unmoved;
+      counts.retimed += 1;
+    }
     const bare = alive.filter((game) => { const contact = [game.pnm_game_contacts].flat()[0]; return contact && !contact.address; })
       .flatMap((game) => { const printed = ownNight(nights.filter((night) => (night.address || night.street) && night.state === game.state && onSchedule([night], game)), game); return printed ? [{ game, printed }] : []; });
     // A street without its ZIP takes two lookups, so a few are finished each day, never the same few.
@@ -633,6 +641,15 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
   return counts;
 }
 
+/** The start a league now prints for this bar on its next date, when it is not the one we show. */
+function newStart(nights, game) {
+  const place = letters(/ At (.+?)(?: Poker)?(?:, |$)/.exec(game.name)?.[1] || '');
+  const own = nights.filter((night) => night.time && night.date && letters(night.venue || '') === place && onSchedule([night], game));
+  const next = own.map((night) => night.date).sort()[0];
+  const starts = own.filter((night) => night.date === next).map((night) => night.time);
+  const minutes = (time) => { const [, hour, minute, half] = /^(\d+):(\d\d) ([AP])/.exec(time); return (Number(hour) % 12 + (half === 'P' ? 12 : 0)) * 60 + Number(minute); };
+  return startIn(game.name) && starts.length && !starts.includes(startIn(game.name)) ? starts.sort((a, b) => minutes(a) - minutes(b))[0] : null;
+}
 // Two bars of one town may share a word. A street goes to the bar with the whole name, or to the only one it can be.
 function ownNight(found, game) {
   const place = letters(/ At (.+?)(?: Poker)?(?:, |$)/.exec(game.name)?.[1] || '');

@@ -328,6 +328,9 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | One Bar Could Be Given The Next Bar's Street, Town Or Week. | A league page was read a few lines ahead without asking whether those lines still spoke of the same bar, and a single event was read as every week. | Reading stops at the next bar, the next day and a list of single events. A page that prints towns confirms a bar in its own town only. | `found-games.law.test.mjs` |
 | A Slow Map Or A Page Built To Be Slow Could Stop The Nightly Job. | The league step did not look at the clock, and two searches took far longer on a long page than on a short one. | The step has an end time, pages that are not secure keep the small size limit, and a test reads four such pages in under three seconds each. | `found-games.law.test.mjs` |
 | Streets Nobody Can Find Held Back Every New One Behind Them. | Each day began at the top of the same list. | Each day begins where the last one stopped. | `found-games.law.test.mjs` |
+| Some Map Pins Were On The Wrong Side Of Town. | The Census answers 736 S Benton Dr with 736 Benton Dr N when it knows only one, and its first answer was taken as it came. | The side of town, the road's own name, the state and the ZIP area must all agree, and two answers far apart are no answer. All 819 printed doors were checked again with this rule. | `found-games.law.test.mjs` |
+| Rock N Roll Poker League Had No Streets And No Daily Check. | Its week is on one page and its bars on another, and a reader could only read one. | Both are read as one each day. A bar list that changes its shape counts as a page not read. | `found-games.law.test.mjs` |
+| Two Bars Were Listed Half An Hour Late. | A night was confirmed by its day alone, so a start that moved was never noticed. | The daily check corrects a start the league changed. When many change at once it is taken for a broken page and nothing moves. | `found-games.law.test.mjs` |
 
 ## Club Commander
 
