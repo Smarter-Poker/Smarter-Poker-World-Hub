@@ -2976,6 +2976,7 @@ export function parseSocialLeadMeta(adminNotesRaw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         return {
+          ...parsed,
           note: typeof parsed.note === 'string' ? parsed.note : '',
           originalPlatform: typeof parsed.originalPlatform === 'string' ? parsed.originalPlatform : null,
           verticalSubtype: typeof parsed.verticalSubtype === 'string' ? parsed.verticalSubtype : null,

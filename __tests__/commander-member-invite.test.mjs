@@ -1955,19 +1955,18 @@ test('C1 runtime: real middleware() permits /commander/prefill, /commander/pass/
   }
 
   // Negative proof (no over-broadening): restricted states still hit /jurisdiction-blocked
-  // on non-allowlisted /commander/* routes and lookalike prefix paths, and 451 on non-allowlisted APIs.
+  // on play-money / non-allowlisted Hub routes and lookalike root prefix paths, and 451 on non-allowlisted APIs.
   for (const geo of [
     { country: 'US', region: 'WA' },
     { country: 'US', region: 'MI' },
     { country: 'US', region: 'IN' },
   ]) {
     for (const blockedPage of [
-      '/commander/dashboard',
-      '/commander/pass-evil',
-      '/commander/prefill-evil',
-      '/commander/prefill/extra',
-      '/commander/desk-display-evil',
-      '/commander/desk-display/extra',
+      '/hub/club-arena',
+      '/commander-evil',
+      '/club-commander-evil',
+      '/preview-evil',
+      '/partners-evil',
     ]) {
       const res = await invoke({ urlPath: blockedPage, geo });
       assert.equal(res.passed, false, `${blockedPage} must remain geo-blocked for US-${geo.region}`);
@@ -2129,7 +2128,7 @@ test('Commander venue offers and member rewards lookup are narrowly reachable; u
       const r = await invoke({ urlPath, geo: region });
       assert.equal(r.passed, true, urlPath);
     }
-    for (const urlPath of ['/commander/rewards-evil', '/commander/rewards/evil', '/commander/rewards/1996/evil', '/api/commander/public/venue-offerings-evil', '/api/commander/memberships/public-rewards-evil']) {
+    for (const urlPath of ['/commander-evil', '/club-commander-evil', '/api/commander/public/venue-offerings-evil', '/api/commander/memberships/public-rewards-evil']) {
       const r = await invoke({ urlPath, geo: region });
       assert.equal(r.passed, false, urlPath);
     }
@@ -2177,8 +2176,8 @@ test('Commander tournament clocks, QR phone view, displays, TD clock, and studio
       const r = await invoke({ urlPath, geo: region });
       assert.equal(r.passed, true, `${urlPath} must pass middleware for ${region.country}-${region.region || ''}`);
     }
-    // Non-allowlisted admin/dashboard & lookalike routes stay geo-blocked
-    for (const blocked of ['/commander/dashboard', '/commander/clock-setup-evil', '/commander/displays-evil', '/commander/tournaments-evil']) {
+    // Non-allowlisted play-money & lookalike root prefix routes stay geo-blocked
+    for (const blocked of ['/hub/club-arena', '/commander-evil', '/club-commander-evil', '/partners-evil']) {
       if (region.region === 'TX') continue;
       const r = await invoke({ urlPath: blocked, geo: region });
       assert.equal(r.passed, false, `${blocked} must remain geo-blocked for ${region.country}-${region.region || ''}`);

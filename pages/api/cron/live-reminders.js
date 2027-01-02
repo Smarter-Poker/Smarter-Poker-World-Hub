@@ -315,9 +315,15 @@ async function growthEventRemindersHandler(req, res) {
           recordedAt: new Date().toISOString(),
           durationMs: jaqkDurationMs,
           venueId: jaqkSummary?.venueId || 1996,
-          runningCashGames: Number(jaqkSummary?.runningCashGames || 0),
-          waitlistCount: Number(jaqkSummary?.waitlistCount || 0),
-          tournamentsMaintained: Number(jaqkSummary?.tournamentsMaintained || 0),
+          runningCashGames: Number(
+            jaqkSummary?.runningCashGamesCount ?? jaqkSummary?.runningCashGames ?? 0
+          ),
+          waitlistCount: Number(
+            jaqkSummary?.activeWaitlistCount ?? jaqkSummary?.waitlistCount ?? 0
+          ),
+          tournamentsMaintained: Number(
+            jaqkSummary?.tournamentsMaintained ?? jaqkSummary?.runningTournamentsCount ?? 0
+          ),
         },
       });
     }
@@ -859,7 +865,7 @@ async function growthIngestHandler(req, res) {
           const { data: exRows, error: exErr } = await supabase
             .from('growth_social_leads')
             .select(
-              'platform, normalized_handle, post_url, ref_code, city, state, matched_venue_slug, matched_venue_name, admin_notes, hourly_digest_included_at, morning_playbook_included_at'
+              'platform, normalized_handle, post_url, ref_code, city, state, matched_venue_slug, matched_venue_name, admin_notes, hourly_digest_included_at, morning_playbook_included_at, extracted_email, deep_crawled_at, extracted_website, nonprofit_ein, nonprofit_revenue_dollars, status'
             )
             // in-list: bounded max 100 cron-ingested post_url values
             .in('post_url', urls.slice(0, 100));
@@ -1074,24 +1080,6 @@ async function growthIngestHandler(req, res) {
         prebuilt_asset_path: prebuiltAssetPath,
       });
 
-      const adminNotes = serializeSocialLeadMeta(existingRow?.admin_notes || '', {
-        ...(cleanedNote || tagParts.length > 0
-          ? {
-              note: [tagParts.join(' '), cleanedNote].filter(Boolean).join(' ').trim(),
-            }
-          : {}),
-        ...(logicalPlatform !== dbPlatform ? { originalPlatform: logicalPlatform } : {}),
-        ...(logicalVertical !== dbVertical ? { verticalSubtype: logicalVertical } : {}),
-        ...(urgency.urgencyTier !== 'standard' ? { urgencyTier: urgency.urgencyTier } : {}),
-        ...(existingRow?.hourly_digest_included_at
-          ? { hourlyDigestIncludedAt: existingRow.hourly_digest_included_at }
-          : {}),
-        ...(existingRow?.morning_playbook_included_at
-          ? { morningPlaybookIncludedAt: existingRow.morning_playbook_included_at }
-          : {}),
-        approvalDraftText,
-      });
-
       const rawEventMonth = Number(item.event_month ?? item.eventMonth);
       const explicitEventMonth =
         Number.isInteger(rawEventMonth) && rawEventMonth >= 1 && rawEventMonth <= 12
@@ -1137,12 +1125,23 @@ async function growthIngestHandler(req, res) {
         .slice(0, 4);
       const rawPhoneE164 = String(item.phoneE164 || item.phone_e164 || '').trim();
       const validPhoneE164 = /^\+[1-9]\d{7,14}$/.test(rawPhoneE164) ? rawPhoneE164 : null;
+      const rawInstagramHandle = String(item.instagram_handle || item.instagramHandle || '')
+        .trim()
+        .replace(/^@+/, '')
+        .replace(/[/?#].*$/, '')
+        .trim();
+      const instagramHandle = /^[A-Za-z0-9._]{1,60}$/.test(rawInstagramHandle)
+        ? rawInstagramHandle
+        : null;
       const validFacebookUrl = item.facebookUrl || item.facebook_url
         ? ingestSanitizeHttpUrl(String(item.facebookUrl || item.facebook_url), 300)
         : null;
-      const validInstagramUrl = item.instagramUrl || item.instagram_url
-        ? ingestSanitizeHttpUrl(String(item.instagramUrl || item.instagram_url), 300)
-        : null;
+      const validInstagramUrl =
+        item.instagramUrl || item.instagram_url
+          ? ingestSanitizeHttpUrl(String(item.instagramUrl || item.instagram_url), 300)
+          : instagramHandle
+            ? `https://www.instagram.com/${instagramHandle}`
+            : null;
       const validContactFormUrl = item.contactFormUrl || item.contact_form_url
         ? ingestSanitizeHttpUrl(String(item.contactFormUrl || item.contact_form_url), 400)
         : null;
@@ -1265,11 +1264,26 @@ async function growthIngestHandler(req, res) {
         ? ingestSanitizeHttpUrl(rawJaqkUrl, 500) ||
           (rawJaqkUrl.startsWith('/') ? rawJaqkUrl.slice(0, 240) : null)
         : null;
-      const instagramHandle =
-        String(item.instagram_handle || item.instagramHandle || '')
+      const whalePreviewSlug =
+        String(item.whale_preview_slug || item.whalePreviewSlug || '')
           .trim()
-          .replace(/^@+/, '')
-          .slice(0, 80) || null;
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]/g, '')
+          .slice(0, 120) || null;
+      const rawWhalePreviewUrl = String(item.whale_preview_url || item.whalePreviewUrl || '').trim();
+      const whalePreviewUrl = rawWhalePreviewUrl
+        ? ingestSanitizeHttpUrl(rawWhalePreviewUrl, 500) ||
+          (rawWhalePreviewUrl.startsWith('/') ? rawWhalePreviewUrl.slice(0, 240) : null)
+        : null;
+      const rawWhalePreviewPoster = String(
+        item.whale_preview_poster || item.whalePreviewPoster || ''
+      ).trim();
+      const whalePreviewPoster = rawWhalePreviewPoster
+        ? ingestSanitizeHttpUrl(rawWhalePreviewPoster, 500) ||
+          (/^[A-Za-z0-9._-]{1,160}\.(?:png|jpe?g|webp|gif)$/i.test(rawWhalePreviewPoster)
+            ? rawWhalePreviewPoster
+            : null)
+        : null;
       const whalePreviewMp4 =
         item.whale_preview_mp4 || item.whalePreviewMp4
           ? ingestSanitizeHttpUrl(String(item.whale_preview_mp4 || item.whalePreviewMp4), 500)
@@ -1278,6 +1292,86 @@ async function growthIngestHandler(req, res) {
         item.whale_preview_gif || item.whalePreviewGif
           ? ingestSanitizeHttpUrl(String(item.whale_preview_gif || item.whalePreviewGif), 500)
           : null;
+      const licenseNumber =
+        String(item.license_number || item.licenseNumber || '')
+          .trim()
+          .slice(0, 80) || null;
+      const rawAnnualGala = item.is_annual_gala_recap_lead ?? item.isAnnualGalaRecapLead;
+      const isAnnualGalaRecapLead = typeof rawAnnualGala === 'boolean' ? rawAnnualGala : null;
+      const rawEligibleDir =
+        item.eligible_for_public_directory ?? item.eligibleForPublicDirectory;
+      const eligibleForPublicDirectory =
+        typeof rawEligibleDir === 'boolean' ? rawEligibleDir : null;
+      const quarantinedEmail =
+        String(item.quarantined_email || item.quarantinedEmail || '')
+          .trim()
+          .toLowerCase()
+          .slice(0, 160) || null;
+      const extractorVersion =
+        String(item.extractor_version || item.extractorVersion || '')
+          .trim()
+          .slice(0, 64) || null;
+
+      const persistedExtractedEmail = excludeFromOutreach
+        ? null
+        : validExtractedEmail || existingRow?.extracted_email || null;
+      const persistedDeepCrawledAt = validExtractedEmail
+        ? nowIso
+        : existingRow?.deep_crawled_at || null;
+      const persistedExtractedWebsite =
+        validExtractedWebsite || existingRow?.extracted_website || null;
+      const persistedNonprofitEin = nonprofitEin || existingRow?.nonprofit_ein || null;
+      const persistedNonprofitRevenueDollars =
+        nonprofitRevenueDollars !== null
+          ? nonprofitRevenueDollars
+          : existingRow?.nonprofit_revenue_dollars ?? null;
+      const resolvedStatus = excludeFromOutreach
+        ? 'suppressed'
+        : existingRow?.status || 'found';
+
+      const adminNotes = serializeSocialLeadMeta(existingRow?.admin_notes || '', {
+        ...(cleanedNote || tagParts.length > 0
+          ? {
+              note: [tagParts.join(' '), cleanedNote].filter(Boolean).join(' ').trim(),
+            }
+          : {}),
+        ...(logicalPlatform !== dbPlatform ? { originalPlatform: logicalPlatform } : {}),
+        ...(logicalVertical !== dbVertical ? { verticalSubtype: logicalVertical } : {}),
+        ...(urgency.urgencyTier !== 'standard' ? { urgencyTier: urgency.urgencyTier } : {}),
+        ...(existingRow?.hourly_digest_included_at
+          ? { hourlyDigestIncludedAt: existingRow.hourly_digest_included_at }
+          : {}),
+        ...(existingRow?.morning_playbook_included_at
+          ? { morningPlaybookIncludedAt: existingRow.morning_playbook_included_at }
+          : {}),
+        ...(persistedNonprofitEin ? { nonprofitEin: persistedNonprofitEin } : {}),
+        ...(persistedNonprofitRevenueDollars !== null &&
+        persistedNonprofitRevenueDollars !== undefined
+          ? { nonprofitRevenueDollars: persistedNonprofitRevenueDollars }
+          : {}),
+        ...(directoryHygieneStatus ? { directoryHygieneStatus } : {}),
+        ...(excludeFromOutreach ? { excludeFromOutreach: true, triageStatus: 'suppressed' } : {}),
+        ...(operatorGroupKey ? { operatorGroupKey } : {}),
+        ...(venueRollupCount !== null ? { venueRollupCount } : {}),
+        ...(isMultiVenueOperator !== null ? { isMultiVenueOperator } : {}),
+        ...(peakCrunchTrigger ? { peakCrunchTrigger } : {}),
+        ...(operationalHookLine ? { operationalHookLine } : {}),
+        ...(competitorMentioned ? { competitorMentioned } : {}),
+        ...(buyingWindowTier !== null ? { buyingWindowTier } : {}),
+        ...(eventKickoffDate ? { eventKickoffDate } : {}),
+        ...(instagramHandle ? { instagramHandle } : {}),
+        ...(whalePreviewSlug ? { whalePreviewSlug } : {}),
+        ...(whalePreviewUrl ? { whalePreviewUrl } : {}),
+        ...(whalePreviewPoster ? { whalePreviewPoster } : {}),
+        ...(whalePreviewMp4 ? { whalePreviewMp4 } : {}),
+        ...(whalePreviewGif ? { whalePreviewGif } : {}),
+        ...(licenseNumber ? { licenseNumber } : {}),
+        ...(isAnnualGalaRecapLead !== null ? { isAnnualGalaRecapLead } : {}),
+        ...(eligibleForPublicDirectory !== null ? { eligibleForPublicDirectory } : {}),
+        ...(quarantinedEmail ? { quarantinedEmail } : {}),
+        ...(extractorVersion ? { extractorVersion } : {}),
+        approvalDraftText,
+      });
 
       const extraSyncContactMeta = {
         resolvedOrgName,
@@ -1301,13 +1395,22 @@ async function growthIngestHandler(req, res) {
         buyingWindowTier,
         daysUntilEvent,
         eventKickoffDate,
-        nonprofitEin,
-        nonprofitRevenueDollars,
+        nonprofitEin: persistedNonprofitEin,
+        nonprofitRevenueDollars: persistedNonprofitRevenueDollars,
         roiCalculatorUrl,
         clubJaqkDemoUrl,
         instagramHandle,
+        whalePreviewSlug,
+        whalePreviewUrl,
+        whalePreviewPoster,
         whalePreviewMp4,
         whalePreviewGif,
+        licenseNumber,
+        isAnnualGalaRecapLead,
+        eligibleForPublicDirectory,
+        quarantinedEmail,
+        extractorVersion,
+        candidateExtractedEmail: validExtractedEmail,
         alternateEmails: validAlternateEmails,
         phoneE164: validPhoneE164,
         facebookUrl: validFacebookUrl,
@@ -1342,16 +1445,14 @@ async function growthIngestHandler(req, res) {
         urgency_tier: urgency.urgencyTier,
         city,
         state,
-        ...(matchedVenueSlug ? { matched_venue_slug: matchedVenueSlug } : {}),
-        ...(matchedVenueName ? { matched_venue_name: matchedVenueName } : {}),
-        ...(nonprofitEin ? { nonprofit_ein: nonprofitEin } : {}),
-        ...(nonprofitRevenueDollars !== null
-          ? { nonprofit_revenue_dollars: nonprofitRevenueDollars }
-          : {}),
-        ...(validExtractedEmail
-          ? { extracted_email: validExtractedEmail, deep_crawled_at: nowIso }
-          : {}),
-        ...(validExtractedWebsite ? { extracted_website: validExtractedWebsite } : {}),
+        matched_venue_slug: matchedVenueSlug || null,
+        matched_venue_name: matchedVenueName || null,
+        nonprofit_ein: persistedNonprofitEin,
+        nonprofit_revenue_dollars: persistedNonprofitRevenueDollars,
+        extracted_email: persistedExtractedEmail,
+        deep_crawled_at: persistedDeepCrawledAt,
+        extracted_website: persistedExtractedWebsite,
+        status: resolvedStatus,
         event_month: eventMonth,
         next_anniversary_remind_at: nextAnniversaryRemindAt,
         search_query:
@@ -1379,6 +1480,7 @@ async function growthIngestHandler(req, res) {
       return dbCols;
     });
     let saved = [];
+    let outreachEnqueueErrors = 0;
     if (!dryRun && toUpsert.length > 0) {
       const { data: upsertedRows, error: upErr } = await supabase
         .from('growth_social_leads')
@@ -1410,7 +1512,8 @@ async function growthIngestHandler(req, res) {
               syncMeta.instagramUrl ||
               syncMeta.phoneE164
           );
-          if (!payload.extracted_email && !hasMultiChannel) continue;
+          const syncEmail = payload.extracted_email || syncMeta.candidateExtractedEmail || null;
+          if (!syncEmail && !hasMultiChannel) continue;
 
           const resolvedOrg = syncMeta.resolvedOrgName || payload.author_handle;
           const resolvedSourceType =
@@ -1419,7 +1522,7 @@ async function growthIngestHandler(req, res) {
 
           await growthLifecycle
             .upsertScrapedLeadAndEnqueueOutreach(supabase, {
-              email: payload.extracted_email || null,
+              email: syncEmail,
               alternateEmails: syncMeta.alternateEmails || [],
               phoneE164: syncMeta.phoneE164 || null,
               contactFormUrl: syncMeta.contactFormUrl || null,
@@ -1450,6 +1553,7 @@ async function growthIngestHandler(req, res) {
               whaleScore: payload.whale_score || 82,
               extraMetadata: {
                 resolvedOrgName: resolvedOrg,
+                peakCrunchBoost: 0,
                 ...(syncMeta.sourceType ? { sourceType: syncMeta.sourceType } : {}),
                 ...(syncMeta.directoryHygieneStatus
                   ? { directoryHygieneStatus: syncMeta.directoryHygieneStatus }
@@ -1514,8 +1618,30 @@ async function growthIngestHandler(req, res) {
                   : {}),
                 ...(syncMeta.clubJaqkDemoUrl ? { clubJaqkDemoUrl: syncMeta.clubJaqkDemoUrl } : {}),
                 ...(syncMeta.instagramHandle ? { instagramHandle: syncMeta.instagramHandle } : {}),
+                ...(syncMeta.whalePreviewSlug
+                  ? { whalePreviewSlug: syncMeta.whalePreviewSlug }
+                  : {}),
+                ...(syncMeta.whalePreviewUrl ? { whalePreviewUrl: syncMeta.whalePreviewUrl } : {}),
+                ...(syncMeta.whalePreviewPoster
+                  ? { whalePreviewPoster: syncMeta.whalePreviewPoster }
+                  : {}),
                 ...(syncMeta.whalePreviewMp4 ? { whalePreviewMp4: syncMeta.whalePreviewMp4 } : {}),
                 ...(syncMeta.whalePreviewGif ? { whalePreviewGif: syncMeta.whalePreviewGif } : {}),
+                ...(syncMeta.licenseNumber ? { licenseNumber: syncMeta.licenseNumber } : {}),
+                ...(syncMeta.isAnnualGalaRecapLead !== null &&
+                syncMeta.isAnnualGalaRecapLead !== undefined
+                  ? { isAnnualGalaRecapLead: syncMeta.isAnnualGalaRecapLead }
+                  : {}),
+                ...(syncMeta.eligibleForPublicDirectory !== null &&
+                syncMeta.eligibleForPublicDirectory !== undefined
+                  ? { eligibleForPublicDirectory: syncMeta.eligibleForPublicDirectory }
+                  : {}),
+                ...(syncMeta.quarantinedEmail
+                  ? { quarantinedEmail: syncMeta.quarantinedEmail }
+                  : {}),
+                ...(syncMeta.extractorVersion
+                  ? { extractorVersion: syncMeta.extractorVersion }
+                  : {}),
                 ...(syncMeta.facebookUrl ? { facebookUrl: syncMeta.facebookUrl } : {}),
                 ...(syncMeta.instagramUrl ? { instagramUrl: syncMeta.instagramUrl } : {}),
                 ...(syncMeta.contactFormUrl ? { contactFormUrl: syncMeta.contactFormUrl } : {}),
@@ -1525,7 +1651,14 @@ async function growthIngestHandler(req, res) {
               },
               nowIso,
             })
-            .catch(() => null);
+            .catch((enqueueErr) => {
+              outreachEnqueueErrors += 1;
+              console.warn(
+                '[growth-lead-ingest] upsertScrapedLeadAndEnqueueOutreach failed:',
+                enqueueErr?.message || enqueueErr
+              );
+              return null;
+            });
         }
       }
     }
@@ -1543,6 +1676,7 @@ async function growthIngestHandler(req, res) {
           received: rawLeads.length,
           ingestedCount: saved.length,
           rejectedCount: rejected.length,
+          outreachEnqueueErrors,
         },
       });
     }
@@ -1554,6 +1688,7 @@ async function growthIngestHandler(req, res) {
       received: rawLeads.length,
       ingestedCount: saved.length,
       rejectedCount: rejected.length,
+      outreachEnqueueErrors,
       saved,
       rejected,
     });

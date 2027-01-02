@@ -58,6 +58,8 @@ const MONEY_FUNCTIONS = new Set([
   'fn_spin_reserve_wallet_fund_op', 'fn_union_fund_bbj_pool', 'fn_union_bbj_backup_transfer',
   'fn_union_settle_player_pnl_guarded', 'fn_union_close_club_tables_for_join',
   'fn_union_issue_weekly_invoices', 'fn_union_issue_weekly_invoices_as',
+  // 2027-01-02: a club crossing a union. The door in closes the club's own tables; all three move who settles whom.
+  'fn_union_admit_club', 'fn_union_release_club', 'fn_union_decide_leave',
 ]);
 /** Read in production on 2026-12-28: these read, or write nothing that holds money or a seat. */
 const NOT_MONEY = new Set([
@@ -118,6 +120,11 @@ export function readRoute(source) {
       const block = node.parent;
       const outer = ts.isIfStatement(block.parent) ? /^(\w+)\.includes\(action\)$/.exec(block.parent.expression.getText()) : null;
       guards.push({ pos: node.pos, block, actions: outer ? actionLists.get(outer[1]) : null, outer: block.parent?.parent });
+      return;
+    }
+    // src/lib/club-arena/unionDoors.js: runUnionDoor(db, res, 'fn_...', args) is the same call with its refusal answered.
+    if (ts.isCallExpression(node) && node.expression.getText() === 'runUnionDoor') {
+      writes.push({ kind: 'rpc', name: named(node.arguments[2]), pos: node.pos, node });
       return;
     }
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return;
@@ -197,6 +204,7 @@ test('the reader refuses the shapes that shipped', () => {
   assert.deepEqual(unguardedWrites(handler(`${listed} if (action === 'b') { ${debit} }`)), ['rpc fn_debit_chips']);
   const player = "const mine = createClient(url, anon, { global: { headers: { Authorization: t } } });";
   assert.deepEqual(unguardedWrites(handler(`${player} await mine.rpc('fn_debit_chips');`)), []);
+  assert.deepEqual(unguardedWrites(handler("await runUnionDoor(db, res, 'fn_union_release_club', {});")), ['rpc fn_union_release_club']);
   // delete-club, as it was: the table is a variable.
   assert.deepEqual(forbiddenDeletes(handler("for (const table of tables) await getSupabase().from(table).delete().eq('club_id', id);")), ['delete (name not readable)']);
   assert.deepEqual(forbiddenDeletes(handler("await db.from('rake_records').delete();")), ['delete rake_records']);

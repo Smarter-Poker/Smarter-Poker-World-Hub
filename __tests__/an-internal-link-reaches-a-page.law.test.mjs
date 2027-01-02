@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { createRequire } from 'node:module';
 import { readGlossaryTerms, glossaryLinksFor } from '../src/lib/learn/glossaryLinks.js';
 
 const ROOT = process.cwd();
@@ -74,11 +75,56 @@ test('a rules page links only the glossary terms that have a page', () => {
 test('a series page links its state directory only when that directory has rooms', () => {
   const page = read('pages/hub/series/[id].js');
   assert.match(page, /async function stateDirectoryPathFor\(state\)/);
-  assert.match(page, /fetchPokerVenueLocation\(\{ state: resolved\.code \}\)/);
-  assert.match(page, /result\?\.venues\?\.length \? `\/hub\/poker-near-me\/in\/\$\{resolved\.slug\}` : null/);
+  assert.match(page, /return pokerRoomsPathFor\(state\);/);
   assert.match(page, /seoSeries\.stateDirectoryPath = await stateDirectoryPathFor\(seoSeries\.state\)/);
   assert.doesNotMatch(page, /poker-near-me\/in\/\$\{stateCode\}/, 'no link built from the bare state code');
   assert.match(page, /<a href=\{stateDirectoryPath\}>/);
+});
+
+test('a page about a town links its poker rooms page only when that page has rooms', async () => {
+  const require = createRequire(import.meta.url);
+  const ts = require('typescript');
+  const rooms = [
+    { id: 1, name: 'Room One', city: 'St. Augustine', state: 'FL' },
+    { id: 2, name: 'Room Two', city: 'Hammond', state: 'IN', latitude: 41.69, longitude: -87.51 },
+  ];
+  let down = false;
+  const modules = {
+    '../home-games/locationUtils': await import('../src/lib/home-games/locationUtils.js'),
+    '../supabaseServerClient': { createClient: () => ({}) },
+    './venueDirectoryServer': {
+      fetchVenueDirectoryResilient: async ({ params }) => {
+        if (down) throw new Error('down');
+        return { data: rooms.filter((room) => !params.state || room.state === params.state) };
+      },
+    },
+    '../../../data/poker-venue-directory-snapshot.json': { default: { venues: [] } },
+    './hostedVenueImage.mjs': await import('../src/lib/poker-near-me/hostedVenueImage.mjs'),
+    '../seo/majorMetroPages.mjs': await import('../src/lib/seo/majorMetroPages.mjs'),
+    './nearbyRooms.mjs': await import('../src/lib/poker-near-me/nearbyRooms.mjs'),
+  };
+  const load = () => {
+    const module = { exports: {} };
+    const code = ts.transpileModule(read('src/lib/poker-near-me/locationPages.js'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    new Function('require', 'module', 'exports', code)((name) => modules[name] ?? assert.fail(name), module, module.exports);
+    return module.exports.pokerRoomsPathFor;
+  };
+  const path = load();
+  assert.equal(await path('FL', 'st-augustine'), '/hub/poker-near-me/in/fl/st-augustine');
+  assert.equal(await path('FL'), '/hub/poker-near-me/in/fl');
+  assert.equal(await path('IL', 'chicago'), '/hub/poker-near-me/in/il/chicago', 'a big city with rooms around it has a page');
+  assert.equal(await path('CO', 'denver'), null, 'and has none when nothing is near it');
+  assert.equal(await path('FL', 'miami'), null, 'a town with no room has no page');
+  assert.equal(await path('SC'), null, 'nor has a state');
+  assert.equal(await path('??', 'x'), null);
+  down = true;
+  assert.equal(await load()('FL'), null, 'nobody can say, so no link');
+  for (const file of ['pages/hub/home-games/in/[state]/index.js', 'pages/hub/home-games/in/[state]/[city].js']) {
+    assert.match(read(file), /\{roomsHref && \(\s*<Link\s+href=\{roomsHref\}/);
+    assert.doesNotMatch(read(file), /poker-near-me\/in\/\$\{/, `${file} builds no rooms address of its own`);
+  }
 });
 
 test('the series breadcrumb names the state only when its directory has rooms', async () => {

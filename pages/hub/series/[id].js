@@ -393,15 +393,8 @@ async function primarySeriesRouteId(series) {
  */
 async function stateDirectoryPathFor(state) {
   if (typeof state !== 'string' || !/^[A-Za-z]{2}$/.test(state.trim())) return null;
-  try {
-    const { resolveStateSlug, fetchPokerVenueLocation } = await import('../../../src/lib/poker-near-me/locationPages');
-    const resolved = resolveStateSlug(state.trim());
-    if (!resolved) return null;
-    const result = await fetchPokerVenueLocation({ state: resolved.code });
-    return result?.venues?.length ? `/hub/poker-near-me/in/${resolved.slug}` : null;
-  } catch (_) {
-    return null;
-  }
+  const { pokerRoomsPathFor } = await import('../../../src/lib/poker-near-me/locationPages');
+  return pokerRoomsPathFor(state);
 }
 
 export async function getServerSideProps({ params, req, res }) {

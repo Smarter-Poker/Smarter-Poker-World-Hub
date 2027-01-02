@@ -1150,6 +1150,7 @@ export default async function handler(req, res) {
         if (closer.smsReplyDraft && AUTO_REPLIES_APPROVED === true) {
           return sendTwiml(res, closer.smsReplyDraft);
         }
+        return sendTwiml(res, '');
       }
     } catch {
       /* fallback to standard table check-in instructions */

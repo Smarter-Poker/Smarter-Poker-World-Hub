@@ -35,7 +35,7 @@ export function stopAfterVerify({ choice = null, nextPath = null, emailOffer = n
     // The email step answers with the plain lobby address, so the offer itself says it was chips.
     if (paid) return paid.offerType === 'chips25' ? TAKE_A_SEAT_PATH : chipsLanding(paid.playUrl || TAKE_A_SEAT_PATH);
     if (wheelPath) return wheelPath;
-    if (nextPath?.startsWith('/hub/club-arena/invite/')) return nextPath;
+    if (nextPath?.startsWith('/hub/club-arena/invite/') || isClubArenaArrivalIntentPath(nextPath)) return nextPath;
     if (promoChips > 0) return TAKE_A_SEAT_PATH;
     return nextPath || null;
 }
@@ -66,12 +66,43 @@ export function isBonusClaimPath(path) {
     return typeof path === 'string' && /^\/start(?:[/?#]|$)/.test(path);
 }
 
+const CLUB_ARENA_ARRIVAL_INTENT_KEYS = [
+    'rescue',
+    'rainout',
+    'warmup',
+    'return_clock',
+    'create',
+    'club',
+    'clubId',
+    'c',
+];
+
+function hasTruthyArrivalParam(searchParams, key) {
+    const val = searchParams.get(key);
+    if (val === null) return false;
+    const trimmed = val.trim().toLowerCase();
+    return trimmed !== '' && trimmed !== '0' && trimmed !== 'false';
+}
+
+function isClubArenaArrivalIntentUrl(url) {
+    if (url.pathname !== '/hub/club-arena' && !url.pathname.startsWith('/hub/club-arena/')) {
+        return false;
+    }
+    return CLUB_ARENA_ARRIVAL_INTENT_KEYS.some((key) => hasTruthyArrivalParam(url.searchParams, key));
+}
+
+function isClubArenaArrivalIntentPath(path) {
+    if (!isSafeRedirectPath(path)) return false;
+    return isClubArenaArrivalIntentUrl(new URL(path, 'https://same.origin.invalid'));
+}
+
 /** An address that itself carries an invitation: a club invite, a join code or a referral. */
 export function isInvitedDestination(path) {
     if (!isSafeRedirectPath(path)) return false;
     const url = new URL(path, 'https://same.origin.invalid');
     return /^\/(?:hub\/club-arena\/invite|club-invite|i|join)\//.test(url.pathname)
-        || ['ref', 'invite', 'i', 'join', 'pt'].some((key) => url.searchParams.has(key));
+        || ['ref', 'invite', 'i', 'join', 'pt'].some((key) => url.searchParams.has(key))
+        || isClubArenaArrivalIntentUrl(url);
 }
 
 /**

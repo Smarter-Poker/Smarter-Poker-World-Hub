@@ -1199,22 +1199,38 @@ export default function BigScreenTvSpectatorPage({
         const storedTok = window.localStorage.getItem(`sp_host_token_${activeCode}`);
         if (storedTok) setLeadToken((prev) => prev || storedTok);
         const searchParams = new URLSearchParams(window.location.search || '');
-        const fromSearch = (searchParams.get('rescueUrl') || '').trim();
-        if (fromSearch) {
+        const searchMode = (searchParams.get('mode') || '').trim().toLowerCase();
+        const fromWarmup = (searchParams.get('warmupUrl') || '').trim();
+        const fromRescue = (searchParams.get('rescueUrl') || '').trim();
+        if (fromWarmup || (fromRescue && searchMode === 'warmup')) {
+          setOnlineWarmupClubUrl(fromWarmup || fromRescue);
+          setDirectorControlsOpen(true);
+        } else if (fromRescue) {
           pendingQueryRescueUrlRef.current = true;
-          setClubArenaRescueUrl(fromSearch);
+          setClubArenaRescueUrl(fromRescue);
           setDirectorControlsOpen(true);
         }
       } catch {
         /* ignore */
       }
     }
-    if (router.isReady && typeof router.query.rescueUrl === 'string' && router.query.rescueUrl.trim()) {
-      pendingQueryRescueUrlRef.current = true;
-      setClubArenaRescueUrl(router.query.rescueUrl.trim());
-      setDirectorControlsOpen(true);
+    if (router.isReady) {
+      const queryMode =
+        typeof router.query.mode === 'string' ? router.query.mode.trim().toLowerCase() : '';
+      const queryWarmup =
+        typeof router.query.warmupUrl === 'string' ? router.query.warmupUrl.trim() : '';
+      const queryRescue =
+        typeof router.query.rescueUrl === 'string' ? router.query.rescueUrl.trim() : '';
+      if (queryWarmup || (queryRescue && queryMode === 'warmup')) {
+        setOnlineWarmupClubUrl(queryWarmup || queryRescue);
+        setDirectorControlsOpen(true);
+      } else if (queryRescue) {
+        pendingQueryRescueUrlRef.current = true;
+        setClubArenaRescueUrl(queryRescue);
+        setDirectorControlsOpen(true);
+      }
     }
-  }, [activeCode, router.isReady, router.query.rescueUrl]);
+  }, [activeCode, router.isReady, router.query.mode, router.query.rescueUrl, router.query.warmupUrl]);
 
   const handleBroadcastRainoutRescue = async () => {
     const cleanRescue = clubArenaRescueUrl.trim();

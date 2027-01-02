@@ -212,9 +212,7 @@ async function sectionOverview(db, op, query, c) {
   const txnsPage = pageFor(query, 'transactions', PAGE_OPTS.transactions);
 
   const [
-    clubsCount,
-    membersCount,
-    tablesCount,
+    headlineRes,
     cashoutsRes,
     cashoutSumRes,
     clubsRes,
@@ -222,12 +220,11 @@ async function sectionOverview(db, op, query, c) {
     mintsRes,
     txnsRes,
   ] = await Promise.all([
-    db.from('clubs').select('id', { count: 'exact', head: true }),
-    db.from('club_members').select('user_id', { count: 'exact', head: true }),
-    db
-      .from('tables')
-      .select('id', { count: 'exact', head: true })
-      .in('status', ['running', 'active', 'waiting']),
+    // Open clubs of real owners, the memberships in force in them and their
+    // open tables. These were counts of every row: 218 clubs on 2027-01-02,
+    // where 8 were open, the rest closed or made by the release checks. Which
+    // club counts is one rule, kept in the database, never a list here.
+    db.rpc('fn_sp_headline_counts'),
     runPaged(
       db
         .from('cashout_requests')
@@ -268,9 +265,7 @@ async function sectionOverview(db, op, query, c) {
   ]);
 
   // Surface real failures rather than rendering a confident zero.
-  c.check('clubs_count', clubsCount);
-  c.check('members_count', membersCount);
-  c.check('tables_count', tablesCount);
+  c.check('headline_counts', headlineRes);
   c.check('cashouts', cashoutsRes);
   c.check('cashout_total', cashoutSumRes);
   c.check('clubs', clubsRes);
@@ -313,9 +308,9 @@ async function sectionOverview(db, op, query, c) {
 
   return {
     stats: {
-      totalClubs: clubsCount.count ?? null,
-      totalMembers: membersCount.count ?? null,
-      totalTables: tablesCount.count ?? null,
+      totalClubs: headlineRes.data?.clubs ?? null,
+      totalMembers: headlineRes.data?.members ?? null,
+      totalTables: headlineRes.data?.tables ?? null,
       // The exact number waiting, not the size of the page being rendered.
       pendingCashouts: cashoutsRes.count ?? cashoutRows.length,
       pendingCashoutTotal,

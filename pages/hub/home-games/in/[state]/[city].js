@@ -246,6 +246,9 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
+  const { pokerRoomsPathFor } = await import('../../../../../src/lib/poker-near-me/locationPages');
+  const roomsHref = await pokerRoomsPathFor(stateCode, citySlug);
+
   return {
     props: {
       stateCode,
@@ -257,6 +260,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       publicGames: publicRows(town.games),
       publicNights: town.nights,
       events,
+      roomsHref,
       directoryUnavailable: false,
     },
   };
@@ -402,6 +406,7 @@ function CityPage({
   publicNights = 0,
   events = [],
   directoryUnavailable = false,
+  roomsHref = null,
 }) {
   const total = games.length + publicNights;
   // AEO phase 3 (2026-09-18): this hung " - Cash Games & Tournaments" off
@@ -618,12 +623,14 @@ function CityPage({
                   Club Commander Software In {cityTitle} →
                 </Link>
               )}
-              <Link
-                href={`/hub/poker-near-me/in/${stateSlug}/${citySlug}`}
-                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
-              >
-                Live Poker Rooms In {cityTitle} →
-              </Link>
+              {roomsHref && (
+                <Link
+                  href={roomsHref}
+                  className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
+                >
+                  Live Poker Rooms In {cityTitle} →
+                </Link>
+              )}
               <Link
                 href="/tools/blind-structure-calculator"
                 className="inline-flex items-center px-4 py-2.5 rounded-lg border border-[#334155] hover:border-[#86DAFF] text-[#86DAFF] font-medium text-sm transition-colors"

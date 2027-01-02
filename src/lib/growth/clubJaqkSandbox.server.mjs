@@ -240,16 +240,77 @@ function redactPublicPlayerName(rawName) {
 
 export async function runClubJaqk24x7FloorHeartbeatFromHub(
   supabase,
-  { now = new Date(), dryRun = false } = {}
+  { now = new Date(), dryRun = false, env = process.env, fetchImpl = globalThis.fetch } = {}
 ) {
-  if (!supabase || typeof supabase.from !== 'function') {
-    return { ok: false, error: 'Database Service Unavailable', venueId: CLUB_JAQK_VENUE_ID };
-  }
-
   const refDate = now instanceof Date ? now : new Date(now);
   const nowMs = refDate.getTime();
   const nowIso = refDate.toISOString();
   const { isoDate: todayIso, dayStartIso } = getChicagoDayBounds(refDate);
+
+  const cronSecret = typeof env?.CRON_SECRET === 'string' ? env.CRON_SECRET.trim() : '';
+  if (!dryRun && cronSecret && typeof fetchImpl === 'function') {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 10_000) : null;
+    try {
+      const remoteRes = await fetchImpl(
+        'https://commander.smarter.poker/api/demo/jaqk-heartbeat',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cronSecret}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ forceReset: false }),
+          ...(controller ? { signal: controller.signal } : {}),
+        }
+      );
+      if (remoteRes && remoteRes.ok) {
+        const payload = await remoteRes.json().catch(() => null);
+        const src =
+          payload && typeof payload === 'object'
+            ? payload.summary && typeof payload.summary === 'object'
+              ? { ...payload, ...payload.summary }
+              : payload
+            : null;
+        if (src && src.ok !== false && src.success !== false) {
+          const cashVal = Number(
+            src.runningCashGamesCount ?? src.runningCashGames ?? src.cashGamesCount ?? 0
+          );
+          const runningTCount = Number(
+            src.runningTournamentsCount ?? (src.runningTournamentLevel ? 1 : 0)
+          );
+          const regTCount = Number(src.registrationTournamentsCount ?? 0);
+          const wlVal = Number(src.activeWaitlistCount ?? src.waitlistCount ?? 0);
+          const maintVal = Number(src.tournamentsMaintained ?? runningTCount + regTCount);
+          return {
+            ...src,
+            ok: true,
+            dryRun: false,
+            remoteCommanderPulse: true,
+            venueId: Number(src.venueId || CLUB_JAQK_VENUE_ID),
+            chicagoDate: src.chicagoDate || todayIso,
+            runningCashGamesCount: cashVal,
+            runningCashGames: cashVal,
+            waitlistCount: wlVal,
+            activeWaitlistCount: wlVal,
+            runningTournamentsCount: runningTCount,
+            registrationTournamentsCount: regTCount,
+            tournamentsMaintained: maintVal,
+            recordedAt: src.recordedAt || nowIso,
+          };
+        }
+      }
+    } catch {
+      /* seamless fallback to local Supabase heartbeat */
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+  }
+
+  if (!supabase || typeof supabase.from !== 'function') {
+    return { ok: false, error: 'Database Service Unavailable', venueId: CLUB_JAQK_VENUE_ID };
+  }
+
   const quarterHourBucket = Math.floor(nowMs / (15 * 60 * 1000));
   const halfHourBucket = Math.floor(nowMs / (30 * 60 * 1000));
 
@@ -341,6 +402,7 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
 
     if (dryRun) {
       const runningT = tournaments.find((t) => t.status === 'running') || null;
+      const runningTCount = runningT ? 1 : 0;
       const regCount = tournaments.filter((t) => t.status === 'registration').length;
       const compTodayCount = tournaments.filter(
         (t) => t.status === 'completed' && ((t.ended_at && t.ended_at >= dayStartIso) || (t.scheduled_start && t.scheduled_start >= dayStartIso))
@@ -350,10 +412,14 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
         dryRun: true,
         venueId: CLUB_JAQK_VENUE_ID,
         runningCashGamesCount: runningGames.length,
+        runningCashGames: runningGames.length,
         activeDealerRotationsCount: openRotations.length,
         waitlistCount: waitlistRows.length,
+        activeWaitlistCount: waitlistRows.length,
+        runningTournamentsCount: runningTCount,
         runningTournamentLevel: Number(runningT?.current_level || 0) || null,
         registrationTournamentsCount: regCount,
+        tournamentsMaintained: runningTCount + regCount,
         completedTodayCount: compTodayCount,
         recordedAt: nowIso,
       };
@@ -813,16 +879,21 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
       completedTodayTournaments = safeArray(insCompRes?.data, insCompRes?.error);
     }
 
+    const runningTournamentsCount = runningTournament ? 1 : 0;
     return {
       ok: true,
       dryRun: false,
       venueId: CLUB_JAQK_VENUE_ID,
       chicagoDate: todayIso,
       runningCashGamesCount: runningGames.length,
+      runningCashGames: runningGames.length,
       activeDealerRotationsCount: openRotations.length,
       waitlistCount: waitlistRows.length,
+      activeWaitlistCount: waitlistRows.length,
+      runningTournamentsCount,
       runningTournamentLevel: activeRunningLevel,
       registrationTournamentsCount: registrationTournaments.length,
+      tournamentsMaintained: runningTournamentsCount + registrationTournaments.length,
       completedTodayCount: completedTodayTournaments.length,
       dealersRotated: shouldRotateDealers,
       recordedAt: nowIso,
