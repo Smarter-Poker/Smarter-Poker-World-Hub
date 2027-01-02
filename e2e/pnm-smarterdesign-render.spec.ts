@@ -808,7 +808,8 @@ test('the phone walk-through: open the map, tap a room, wait, leave, come back, 
   await map.scrollIntoViewIfNeeded();
   await expect(map).toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
   await expect(map.locator('.pnm-you-are-here')).toHaveText('You Are Here');
-  const pin = map.locator('.leaflet-marker-icon[title^="Fixture"]').first();
+  // A room by name: which pin comes first differs by browser, and one of them is a series.
+  const pin = map.locator('.leaflet-marker-icon[title="Fixture Desert Card Club"]');
   const name = (await pin.getAttribute('title'))!;
   await pin.click();
   const card = page.locator('.venue-popup');
