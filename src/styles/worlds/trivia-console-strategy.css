@@ -29,6 +29,17 @@
     padding: max(76px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(96px, calc(76px + env(safe-area-inset-bottom))) max(8px, env(safe-area-inset-left));
 }
 
+/* THE LOADING SCREEN HOLDS A SCREEN OF HEIGHT. A signed-out visitor's guest bar
+   zeroes the page shells' min-height (`div:has(> .sd-guest-bar)`), so the short
+   loading card left the page summary in view and the lobby then pushed it away:
+   a 0.212 layout shift whenever the first paint beat the scripts (four of the
+   last 58 browser gates, 2027-01-02). Only the loading state uses this main. */
+.strategy-trivia-page .trivia-console-standalone::after {
+    content: '';
+    height: 100vh;
+    height: 100dvh;
+}
+
 /* ── Lobby: the scene on the glass, then the table terms as steel panels ── */
 
 .strategy-trivia .strategy-lobby {
