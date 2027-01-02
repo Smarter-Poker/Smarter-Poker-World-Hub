@@ -148,7 +148,6 @@ test('Round 5 APIs enforce payload budgets, venue linking, auth/MFA guards, and 
 test('Round 5 UI surfaces, embed widget, compare page, and PWA catalog caching are wired end-to-end', () => {
   const venuePage = read('pages/hub/venues/[id].js');
   assert.match(venuePage, /VenuePersonalStatsBadge/);
-  assert.match(venuePage, /VenueActivityTrendsChart/);
 
   const seriesPage = read('pages/hub/series/[id].js');
   assert.match(seriesPage, /get\('itinerary'\)/);

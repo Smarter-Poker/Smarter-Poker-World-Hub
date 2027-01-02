@@ -1131,13 +1131,7 @@
     "pages/api/poker/checkins/global-leaderboard.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
-    "pages/api/poker/checkins/heatmap.js": {
-      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
     "pages/api/poker/checkins/leaderboard.js": {
-      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
-    "pages/api/poker/checkins/popular-hours.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/poker/checkins/stats.js": {
@@ -1178,12 +1172,6 @@
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
-    "pages/api/poker/game-predictions.js": {
-      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
-    "pages/api/poker/game-trends.js": {
-      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
     "pages/api/poker/gen-lobby-bg.js": {
       "LIMITS.ai": "Sized for one person (a verified sign-in is counted by account, anyone else by address) asking for a paid model answer by hand; generic LIMITS.ai 5 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -1205,9 +1193,6 @@
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: one PUT per poker notification marked read, 4 at a time; more than 30 poker notifications marked at once passes the cap (worst 30 a minute)"
     },
     "pages/api/poker/pages.js": {
-      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
-    "pages/api/poker/peak-activity.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/poker/platform-counts.js": {
@@ -1286,9 +1271,6 @@
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
       "{ max: 5, windowMs: 60_000, scope: 'pnm-venue-note' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 5, windowMs: 60_000, scope: 'pnm-venue-note' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
-    "pages/api/poker/venue-predictions-batch.js": {
-      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/poker/venue-reports.js": {
       "{ max: 3, windowMs: 60_000, scope: 'pnm-venue-report' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 3, windowMs: 60_000, scope: 'pnm-venue-report' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",

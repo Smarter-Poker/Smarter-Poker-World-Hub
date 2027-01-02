@@ -97,8 +97,7 @@ test('painted conversion preserves each tool data and interaction contract', () 
   assert.match(tripCost, /disabled=\{!selectedVenue\}/);
 
   const heatmap = sources['PeakActivityHeatmap.jsx'];
-  assert.match(heatmap, /fetch\(url, \{ signal: controller\.signal \}\)/);
-  assert.match(heatmap, /eventBus\.on\(EventType\.DATA_MUTATED/);
+  assert.match(heatmap, /fetch\('\/api\/poker\/live-tables\?week=1', \{ signal: controller\.signal \}\)/);
   assert.match(heatmap, /role="grid"/);
   assert.match(heatmap, /role="gridcell"/);
   assert.match(heatmap, /data-allow-small-target="true"/);

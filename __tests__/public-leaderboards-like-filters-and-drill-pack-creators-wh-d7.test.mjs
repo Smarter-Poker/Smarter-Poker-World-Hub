@@ -6,10 +6,7 @@
  *      in a signed-out, CDN-shared answer. Entries now carry an opaque
  *      per-response key; a signed-in caller gets `is_viewer` on their own row
  *      in a private answer.
- *   2. GET /api/poker/game-predictions and /api/poker/peak-activity matched a
- *      venue name in ILIKE with its LIKE wildcards stripped, not escaped, and
- *      the timezone lookup wrapped a raw name in %...%. Names are now matched
- *      literally (\% \_ \\ escaped).
+ *   2. (The two venue-name readers were removed on 2027-01-02.)
  *   3. POST /api/training/drill-pack signed a share link for any anonymous
  *      caller with a caller-chosen creator name. Sign-in is required and the
  *      creator name comes from the caller's profile.
@@ -124,42 +121,6 @@ test('restricted: a token that does not verify marks nobody and is never shared-
     assert.equal(res.headers['Cache-Control'], 'private, no-store');
     assert.ok(res.body.leaders.every((l) => l.is_viewer === undefined));
 });
-
-// --- ILIKE venue names -------------------------------------------------------
-
-const VENUE = { id: 7, name: 'Bob_s 100% Poker', state: 'NV' };
-
-async function pokerRoute(path, query) {
-    const log = [];
-    const db = database({ poker_venues: [VENUE], game_live_history: [], venue_live_history: [] }, log);
-    const context = createRouteContext({ process: { env: ENV }, ...globals });
-    const route = await loadModule(path, {
-        supabaseServerClient: { createClient: () => db },
-        'normalize-game': { gameShortLabel: (g) => g, normalizeGameName: (g) => g },
-        apiErrorHandler: { reportApiError() {} },
-        httpCache: { sendJsonWithEtag: (_req, res, body) => res.status(200).json(body) },
-        apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {} } },
-        dataTruth: {
-            PNM_TRUTH_CONTRACT_VERSION: 'test',
-            QUALIFIED_OBSERVED_SOURCES: ['observed'],
-            historicalCoverage: () => ({ distinctDays: 0, qualifies: false }),
-            tableCountFromRow: (r) => Number(r?.tables || 0),
-        },
-    }, context);
-    const res = response();
-    await route.namespace.default({ method: 'GET', headers: {}, query, url: '/x' }, res);
-    const ilikes = log.flatMap((q) => q.calls.filter((c) => c[0] === 'ilike').map((c) => [q.table, c[1], c[2]]));
-    return { res, ilikes };
-}
-
-for (const path of ['pages/api/poker/game-predictions.js', 'pages/api/poker/peak-activity.js']) {
-    test(`restricted: ${path} matches a venue name literally, wildcards escaped (FAILS before the fix)`, async () => {
-        const { ilikes } = await pokerRoute(path, { venue_id: '7' });
-        const history = ilikes.find(([table, column]) => table.endsWith('live_history') && column === 'venue_name');
-        assert.ok(history, JSON.stringify(ilikes));
-        assert.equal(history[2], 'Bob\\_s 100\\% Poker');
-    });
-}
 
 // --- drill packs -------------------------------------------------------------
 

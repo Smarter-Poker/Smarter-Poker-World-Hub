@@ -170,9 +170,6 @@ test('Phase 3 Wave A: all poker APIs wire ETag/304, compact venues, parallel eve
     'pages/api/poker/promotions.js',
     'pages/api/poker/reviews.js',
     'pages/api/poker/results.js',
-    'pages/api/poker/peak-activity.js',
-    'pages/api/poker/game-predictions.js',
-    'pages/api/poker/venue-predictions-batch.js',
     'pages/api/poker/venue-tournament-calendar.js',
   ]) {
     const src = read(apiPath);
@@ -238,7 +235,6 @@ test('Phase 3 Wave C: tournament badges, itinerary webcal, print schedules, map 
 
   const venuePage = read('pages/hub/venues/[id].js');
   assert.match(venuePage, /const VenueOwnerClaimCard = dynamic\(/, 'unclaimed B2B owner card is lazy-loaded');
-  assert.match(venuePage, /const VenueActivityTrendsChart = dynamic\(/, 'heavy trends chart is lazy-loaded');
   assert.match(venuePage, /const VenueTrustBreakdown = dynamic\(/, 'trust breakdown is lazy-loaded');
 
   const lobby = read('pages/hub/poker-near-me/lobby.js');

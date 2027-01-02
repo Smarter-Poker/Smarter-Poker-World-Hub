@@ -78,19 +78,7 @@ test('high/medium-frequency pollers register and remove visibilitychange foregro
   }
 });
 
-test('venue-predictions-batch.js and og/tool.js set explicit public Cache-Control headers on 200 GET', () => {
-  const vpb = read('pages/api/poker/venue-predictions-batch.js');
-  assert.match(
-    vpb,
-    /res\.setHeader\('Cache-Control',\s*'public, s-maxage=300, stale-while-revalidate=600'\)/,
-    'venue-predictions-batch.js early 200 response must set explicit Cache-Control'
-  );
-  assert.match(
-    vpb,
-    /cacheControl:\s*anyChunkFailed\s*\?\s*'private, no-store'\s*:\s*'public, s-maxage=300, stale-while-revalidate=600'/,
-    'venue-predictions-batch.js main 200 response must retain explicit Cache-Control'
-  );
-
+test('og/tool.js sets an explicit public Cache-Control header on 200 GET', () => {
   const ogTool = read('pages/api/og/tool.js');
   assert.match(
     ogTool,
