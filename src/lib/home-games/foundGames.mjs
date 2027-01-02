@@ -718,15 +718,33 @@ async function addNewNights(db, { organizer, page, nights, data, now, counts, lo
 }
 
 const CENSUS = 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?';
-// One word of the road's own name, never its direction or kind, must be in both.
-const ROAD_WORDS = /^(?:[nsew]|[ns][ew]|north|south|east|west|northeast|northwest|southeast|southwest|st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|ln|lane|hwy|highway|route|rt|us|state|county|co|pkwy|parkway|way|ct|court|pl|place|plaza|the)$/;
+// One word of the road's own name, never its direction or kind, must be in both. "State St" and "West Ave"
+// have no other word, so those count when nothing else is left. A league may leave out one letter.
+// The number of a highway is never the number of a street: "ND-8" is not 8th Ave.
+const HIGHWAY = /\b(?:hwy|highway|rte|route|rt|us|sr|cr|co|county|state)\b|\b[a-z]{2}-\d/;
+const ROAD_KINDS = /^(?:[nsew]|[ns][ew]|st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|ln|lane|hwy|highway|pkwy|parkway|way|the)$/;
+const ROAD_WORDS = /^(?:north|south|east|west|northeast|northwest|southeast|southwest|rte|us|state|county|co|ct|court|pl|place|plaza)$/;
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+function oneLetterOff(a, b) {
+  let from = 0, back = 0;
+  while (from < Math.min(a.length, b.length) && a[from] === b[from]) from += 1;
+  while (back < Math.min(a.length, b.length) - from && a.at(-1 - back) === b.at(-1 - back)) back += 1;
+  return from + back >= Math.max(a.length, b.length) - 1;
+}
 function sameRoad(street, road) {
-  const own = (words) => (words || '').toLowerCase().match(/[a-z0-9]+/g)?.filter((word) => !ROAD_WORDS.test(word)) || [];
+  const own = (words) => {
+    const line = words.toLowerCase().replace(/'/g, '');
+    const mark = HIGHWAY.test(line) ? 'highway ' : '';
+    const kept = (line.match(/[a-z0-9]+/g) || []).filter((word) => !ROAD_KINDS.test(word))
+      .map((word) => (ORDINALS.includes(word) ? String(ORDINALS.indexOf(word) + 1) : word.replace(/^(\d+)[a-z]+$/, '$1').replace(/^(?:rt|route)$/, 'rte')).replace(/^\d+$/, (number) => mark + number));
+    const names = kept.filter((word) => !ROAD_WORDS.test(word));
+    return names.length ? names : kept;
+  };
   const asked = own(street.replace(/^\S+ /, ''));
-  return own(road).some((word) => asked.includes(word));
+  return own(road.replace(/^\d+ /, '')).some((word) => asked.some((name) => name === word || (word.length > 5 && oneLetterOff(name, word))));
 }
 // "736 S Benton Dr" and "736 Benton Dr N" are two doors, a mile apart. A "NE-2" is a Nebraska highway and no direction.
-const sides = (street) => (street.toLowerCase().match(/(?<![\w-])(?:(?:n|north|s|south)?(?:e|east|w|west)|n|north|s|south)(?![\w-])/g) || [])
+const sides = (street) => (street.toLowerCase().replace(/'/g, '').match(/(?<![\w-])(?:(?:n|north|s|south)?(?:e|east|w|west)|n|north|s|south)(?![\w-])/g) || [])
   .map((word) => word.replace(/north|south|east|west/g, (name) => name[0])).sort().join();
 /**
  * One printed door as { lat, lng, zip } The Census misses new streets, highways and many
@@ -753,7 +771,7 @@ async function findDoor(address, { fetcher = fetch, rest = 1100 } = {}) {
   if (!number) return null;
   await new Promise((done) => setTimeout(done, rest));
   const places = await ask('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: asked, countrycodes: 'us', format: 'jsonv2', addressdetails: '1', limit: '3' }));
-  const door = Array.isArray(places) && places.find(({ address: at }) => at?.house_number?.toUpperCase() === number && sameRoad(street, at.road) && (!sides(at.road) || !sides(street) || sides(at.road) === sides(street)) && at['ISO3166-2-lvl4'] === 'US-' + state && near(at.postcode));
+  const door = Array.isArray(places) && places.find(({ address: at }) => at?.house_number?.toUpperCase() === number && sameRoad(street, at.road || '') && (!sides(at.road) || !sides(street) || sides(at.road) === sides(street)) && at['ISO3166-2-lvl4'] === 'US-' + state && near(at.postcode));
   return door ? point(Number(door.lat), Number(door.lon), door.address.postcode?.slice(0, 5)) : null;
 }
 /** The full address of a street a league prints without its ZIP, or null when nobody knows that door. */
