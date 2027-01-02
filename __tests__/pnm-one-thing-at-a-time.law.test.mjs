@@ -34,13 +34,13 @@ test('what a page is stays in its HTML, closed until it is asked for', () => {
   assert.match(tab, /<summary>Featured Poker Rooms<\/summary>\s*<section className="pnm-ssr-directory"/);
 });
 
-test('a phone starts Daily Tournaments with five filters and a way to the rest', () => {
+test('a phone starts Daily Tournaments with one row of filters and a way to the rest', () => {
   const page = read('pages/hub/daily-tournaments.js');
   assert.match(page, /data-all=\{allFilters\}/);
   assert.match(page, /'Fewer Filters' : 'All Filters'/);
   const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
   const hidden = between(css, '.filters-dropdown-group[data-all="false"]', '{display:none');
-  for (const kept of ['dt-buyin-filter', 'dt-game-filter', 'dt-distance-filter', 'playing-tonight', 'pnm-clear-btn']) assert.ok(!hidden.includes(kept), kept);
+  for (const kept of ['dt-buyin-filter', 'dt-all-filters', 'pnm-console-cta']) assert.ok(!hidden.includes(kept), kept);
   for (const id of hidden.match(/#dt-[a-z-]+/g)) assert.ok(page.includes(`id="${id.slice(1)}"`), id);
   for (const id of hidden.match(/data-testid="([^"]+)"/g)) assert.ok(page.includes(id), id);
 });

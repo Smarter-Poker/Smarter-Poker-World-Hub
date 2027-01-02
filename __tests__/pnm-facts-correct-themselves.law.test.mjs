@@ -90,8 +90,8 @@ test('far from the room the phone comes first, and a tournament nobody rechecked
 
 test('a room has one button to follow it, and the page asks what was missing', () => {
   const page = read('pages/hub/venues/[id].js');
-  const buttons = page.slice(page.indexOf('<div className="action-buttons">'), page.indexOf('className="action-btn share-btn"'));
-  assert.match(buttons, /venue\.venue_type === 'home_game' \? \(\s*<button\s+className=\{'action-btn follow-btn'/);
+  const buttons = page.slice(page.indexOf('<RoomAnswer'), page.indexOf('data-testid="venue-stake-alert-btn"'));
+  assert.match(buttons, /venue\.venue_type === 'home_game' \? \(\s*<button\s+aria-pressed=\{isFollowed\}\s+onClick=\{handleFollow\}/);
   assert.match(page, /<FoundIt venueId=\{venue\.id\} \/>/);
   assert.match(page, /data-testid="facts-checked"/);
   const route = read('pages/api/poker/search-telemetry.js');

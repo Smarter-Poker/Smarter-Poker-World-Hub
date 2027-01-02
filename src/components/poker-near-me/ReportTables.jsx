@@ -30,7 +30,6 @@ export default function ReportTables({ venueId, room = null, games, onReported, 
   const earns = inLaunch(room) ? LAUNCH.diamonds : REPORT_DIAMONDS;
 
   const start = () => {
-    if (!getAuthUserId()) { openQuickSignup({ source: 'venue_report_game' }); return; }
     if (!choices.length) { onOther(); return; }
     setNote(null);
     setOpen(true);
@@ -47,6 +46,8 @@ export default function ReportTables({ venueId, room = null, games, onReported, 
   }, [ask, ready]);
   const send = async (tables) => {
     if (busy) return;
+    // Asked at the end, once there is something to lose by not joining.
+    if (!getAuthUserId()) { openQuickSignup({ source: 'venue_report_game', title: 'Join Free To Send It And Earn Diamonds', redirectPath: `/hub/venues/${venueId}?ask=tables` }); return; }
     setBusy(true);
     setNote(null);
     try {

@@ -27,7 +27,7 @@ const BANNED = ['play chips', '18+', 'real money', 'real-money', 'no real money'
 
 test('state and city pages build answer first intros from real venue rows only', () => {
   const empty = pokerNearMeLocationIntro({ city: 'Chicago', stateName: 'Illinois', stateCode: 'IL', venues: [] });
-  assert.match(empty.intro, /Lists No Poker Rooms/);
+  assert.match(empty.intro, /We List No Poker Rooms/);
   const metroIntro = pokerNearMeLocationIntro({
     city: 'Chicago',
     stateName: 'Illinois',

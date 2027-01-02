@@ -4,7 +4,7 @@
 // let a player's report fall out of the owner's Report A Bug inbox.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 import {
   VENUE_REPORT_FIELDS, buildVenueReportTicket, validateVenueReport,
@@ -22,7 +22,8 @@ const notesApi = read('pages/api/poker/venue-notes.js');
 const migration = read('supabase/migrations/20261201152044_pnm_venue_reports_and_player_notes.sql');
 
 test('report fields in code and in the table constraint are the same set', () => {
-  const m = migration.match(/check \(field in \(([^)]*)\)\)/);
+  const m = read('supabase/migrations/' + readdirSync(new URL('../supabase/migrations/', import.meta.url)).find((file) => file.endsWith('_a_saved_room_says_when_it_changes.sql')))
+    .match(/check \(field = any \(array\[([^\]]*)\]\)\)/);
   assert.ok(m, 'field constraint present');
   const sqlFields = m[1].split(',').map((v) => v.trim().replace(/'/g, ''));
   assert.ok(sqlFields.length > 0);
@@ -136,7 +137,7 @@ test('catalog rows are Games Spread and never a table count; observed counts are
   for (const g of live.spread) assert.equal('tables' in g, false);
   assert.equal(live.observedCheckedAt, new Date(Date.parse(at(5))).toISOString());
   assert.equal(live.spreadCheckedAt, at(600));
-  for (const copy of ['<h2 className="bravo-live-title">Running Now</h2>', '<h2 className="bravo-live-title">Games Spread</h2>', 'Estimated Activity']) {
+  for (const copy of ['<h2 className="bravo-live-title">Running Now</h2>', '<h2 className="bravo-live-title">Games Spread</h2>']) {
     assert.ok(page.includes(copy), copy);
   }
   assert.doesNotMatch(page, /'Cash Games Offered'|'Live Tables Reported'/);

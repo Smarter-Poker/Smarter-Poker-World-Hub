@@ -34,5 +34,5 @@ test('a missing table count is never shown as zero, and a room page has one tota
   assert.equal(label(room), 'Live Count Unavailable');
   assert.equal(label({ ...room, tables_running: null, tables_running_total: 3 }), 'Approx. 3 Tables');
   assert.equal(label({ ...room, tables_running: 0 }), 'Usually None At This Hour');
-  assert.match(read('pages/hub/venues/[id].js'), /tables_running: venueLiveGameSections\(bravoLiveTables\)\.tablesEstimated/);
+  assert.match(read('src/components/poker-near-me/RoomAnswer.jsx'), /live\.tablesEstimated > 0/);
 });

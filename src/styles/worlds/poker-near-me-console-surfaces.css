@@ -345,9 +345,7 @@ body.world-poker-near-me :is(.load-more-btn, .pnm-empty-state button, .empty-sta
     display: none !important;
   }
 
-  body.world-poker-near-me .lobby-card-scroll {
-    padding-top: 8px;
-  }
+
 }
 
 @media (max-width: 560px) {
@@ -355,19 +353,11 @@ body.world-poker-near-me :is(.load-more-btn, .pnm-empty-state button, .empty-sta
     flex-basis: 100%;
   }
 
-  body.world-poker-near-me .lobby-search-wrap {
-    min-height: 58px;
-  }
 
-  body.world-poker-near-me .lobby-location-prompt > .pnc-icon {
-    width: 38px;
-    height: 38px;
-    flex-basis: 38px;
-  }
 
-  body.world-poker-near-me .lobby-location-prompt__detail {
-    font-size: 10px;
-  }
+
+
+
 
   body.world-poker-near-me :is(.pnm-top-tab, .pnm-sub-tab, .day-btn, .daily-filter-chip) {
     width: calc(33.333% - 3px);

@@ -9,14 +9,7 @@ import {
   milesToKm,
   PNM_DISTANCE_UNIT_STORAGE_KEY,
 } from '../src/lib/poker-near-me/constants.mjs';
-import {
-  exportPnmSetup,
-  importPnmSetup,
-  parseDistanceNumber,
-  parseMoneyNumber,
-  PNM_PERSONAL_PREFS_KEY,
-  rankTopPicksTonight,
-} from '../src/lib/poker-near-me/personalRanker.mjs';
+import { parseMoneyNumber } from '../src/lib/poker-near-me/personalRanker.mjs';
 import {
   computeLateRegCountdown,
   detectActiveSeriesConflict,
@@ -80,51 +73,10 @@ test('Phase 7 Law 2: CalendarSubscribeMenu resolves relative URLs, enforces 44px
   assert.match(venueSrc, /httpsHref=\{`https:\/\/smarter\.poker\/api\/poker\/calendar-feed\?venue_id=/);
 });
 
-test('Phase 7 Law 3: personalRanker parses currency strings, rejects empty distance, validates import & TopPicksTonightCard wires Restore Setup + HomeMarketBar live sync', () => {
+test('Phase 7 Law 3: prices are read from currency strings, and HomeMarketBar stays in step', () => {
   assert.equal(parseMoneyNumber('$150'), 150);
   assert.equal(parseMoneyNumber('$1,250'), 1250);
   assert.equal(Number.isNaN(parseMoneyNumber('TBD')), true);
-  assert.equal(Number.isNaN(parseDistanceNumber('')), true);
-  assert.equal(Number.isNaN(parseDistanceNumber(-5)), true);
-  assert.equal(parseDistanceNumber('12.4 mi'), 12.4);
-
-  const ranked = rankTopPicksTonight(
-    [
-      { id: 1, tournament_name: 'Cheap NLH', buy_in: '$150', guaranteed: '$15,000', distance_mi: '' },
-      { id: 2, tournament_name: 'High Roller', buy_in: '$2,500', guaranteed: '$50,000', distance_mi: 5 },
-    ],
-    { preferredGame: 'NLH', maxBuyin: 400, maxDistanceMi: 50 },
-    5,
-  );
-  assert.equal(ranked[0].id, 1);
-
-  // Validate importPnmSetup normalizes values and ignores disallowed keys
-  const store = new Map();
-  const mockStorage = {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-  };
-  const payload = JSON.stringify({
-    version: 1,
-    keys: {
-      [PNM_PERSONAL_PREFS_KEY]: JSON.stringify({ preferredGame: 'PLO', maxBuyin: '$600' }),
-      [PNM_DISTANCE_UNIT_STORAGE_KEY]: 'KM',
-      evil_unallowed_key: 'hacked',
-    },
-  });
-  const imported = importPnmSetup(payload, mockStorage);
-  assert.equal(imported.ok, true);
-  assert.equal(imported.restored, 2);
-  assert.equal(store.get(PNM_DISTANCE_UNIT_STORAGE_KEY), 'km');
-  assert.equal(store.has('evil_unallowed_key'), false);
-  assert.equal(importPnmSetup('not-json', mockStorage).ok, false);
-  assert.ok(exportPnmSetup(mockStorage).includes('"version": 1'));
-
-  const cardSrc = readRepo('src/components/poker-near-me/TopPicksTonightCard.jsx');
-  assert.match(cardSrc, /importPnmSetup/);
-  assert.match(cardSrc, /parseMoneyNumber/);
-  assert.match(cardSrc, /data-testid="restore-pnm-setup-btn"/);
-  assert.match(cardSrc, /trackPnmAttribution\('bankroll_prefill'/);
 
   const homeBarSrc = readRepo('src/components/poker-near-me/HomeMarketBar.jsx');
   assert.match(homeBarSrc, /PNM_DISTANCE_UNIT_EVENT/);

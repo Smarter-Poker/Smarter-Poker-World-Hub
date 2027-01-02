@@ -1307,6 +1307,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const [tournamentScheduleCheckedAt, setTournamentScheduleCheckedAt] = useState(null);
   // Report A Problem: null when closed, else { field, tournament }.
   const [reportTarget, setReportTarget] = useState(null);
+  // The staff code on the card at the poker desk opens the correction form.
+  useEffect(() => { if (ask === 'fix') setReportTarget({ field: 'hours', tournament: null }); }, [ask]);
   const [allGames, setAllGames] = useState(false);
   const closeVenueReport = useCallback(function () { setReportTarget(null); }, []);
   const [tournamentScheduleLoading, setTournamentScheduleLoading] = useState(false);
@@ -5053,6 +5055,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 }}
               >
                 Get Free Embed
+              </Link>
+              <Link
+                href={`/hub/poker-near-me/desk-card?venue=${encodeURIComponent(String(venue.id || ''))}`}
+                style={{ fontSize: 13, fontWeight: 800, color: '#00d4ff', textDecoration: 'underline', whiteSpace: 'nowrap' }}
+              >
+                Print A Desk Card
               </Link>
             </div>
             {lowerNear && venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (

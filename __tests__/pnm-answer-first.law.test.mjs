@@ -90,6 +90,7 @@ test('no bar and no email box over Poker Near Me: the ask comes on the tap, and 
   assert.match(read('src/components/news/NewsletterCaptureBar.js'), /!isPokerNearMePath\(activePath\)/);
   const pages = ['pages/hub/daily-tournaments.js', 'pages/hub/events-calendar.js', 'pages/hub/poker-tours.js', 'pages/hub/poker-series.js', 'pages/hub/series/[id].js', 'pages/hub/venues/[id].js',
     ...readdirSync(new URL('../pages/hub/poker-near-me/', import.meta.url), { recursive: true }).filter((file) => file.endsWith('.js')).map((file) => `pages/hub/poker-near-me/${file}`)];
+  assert.ok(pages.length > 8);
   for (const page of pages) {
     const source = read(page);
     assert.ok(!/<(SmarterConversionCta|SmarterScheduleAlertBar|SmarterLocalGeoActionBar)\b/.test(source), page);
@@ -101,5 +102,20 @@ test('no bar and no email box over Poker Near Me: the ask comes on the tap, and 
 test('plain words: no screen talks about engines, signals, grids or radars', () => {
   const files = ['pages/hub/daily-tournaments.js', 'pages/hub/venues/[id].js', 'pages/hub/poker-near-me/lobby.js',
     ...readdirSync(new URL('../src/components/poker-near-me/', import.meta.url), { recursive: true }).filter((file) => /\.jsx?$/.test(file) && !/ScraperHealth/.test(file)).map((file) => `src/components/poker-near-me/${file}`)];
+  assert.ok(files.length > 50);
   for (const file of files) assert.doesNotMatch(read(file), /Venue Intelligence|Intelligence Engine|Live Directory Synchronized|Regional Poker Network|Player Signals|Discovery Signals|Default Radar|Signal Grid|Discovery Grid|Live Count Unknown/, file);
+});
+
+test('the card on the poker desk opens the two things it says it opens', () => {
+  const card = read('pages/hub/poker-near-me/desk-card.js');
+  assert.match(card, /\?ask=tables&ref=qr_\$\{id\}/);
+  assert.match(card, /\?ask=fix&ref=qr_\$\{id\}/);
+  const room = read('pages/hub/venues/[id].js');
+  assert.match(room, /ask === 'tables'/);
+  assert.match(room, /if \(ask === 'fix'\) setReportTarget\(/);
+  assert.match(room, /\/hub\/poker-near-me\/desk-card\?venue=/);
+  // A guest picks the game and the number first, and is asked to join on the send.
+  const report = read('src/components/poker-near-me/ReportTables.jsx');
+  assert.ok(report.indexOf("source: 'venue_report_game'") > report.indexOf('const send = async'));
+  assert.equal(report.split('openQuickSignup(').length, 2);
 });

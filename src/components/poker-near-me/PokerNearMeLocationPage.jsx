@@ -21,6 +21,7 @@ import {
   findLiveCashGameEntry,
   isModeledCashGameData,
 } from '../../lib/poker-near-me/liveCashGameData';
+import styles from './LocationPage.module.css';
 import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
 /**
@@ -399,7 +400,7 @@ export default function PokerNearMeLocationPage({
   );
 
   return (
-    <div className="pnm-location-listing" data-pnm-realism="machined-v2">
+    <div className={`pnm-location-listing ${styles.listing}`} data-pnm-realism="machined-v2">
       <SEOHead
         title={title}
         description={description}

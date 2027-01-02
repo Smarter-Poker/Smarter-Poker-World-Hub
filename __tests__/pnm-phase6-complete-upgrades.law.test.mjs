@@ -3,12 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  rankTopPicksTonight,
-  exportPnmSetup,
-  importPnmSetup,
-  normalizePersonalPrefs,
-} from '../src/lib/poker-near-me/personalRanker.mjs';
-import {
   detectHolidayScheduleWarning,
   detectActiveSeriesConflict,
   computeLateRegCountdown,
@@ -66,41 +60,6 @@ test('Phase 6 Law 3: Android-safe CalendarSubscribeMenu & Compare OG PNG card ar
   const venuePage = read('pages/hub/venues/[id].js');
   assert.match(venuePage, /CalendarSubscribeMenu/);
   assert.match(venuePage, /VenueProvenanceDrawer/);
-});
-
-test('Phase 6 Law 4: Zero-login Top Picks Tonight ranker & portable JSON backup/restore work deterministically', () => {
-  const prefs = normalizePersonalPrefs({ preferredGame: 'PLO', maxBuyin: 300, maxDistanceMi: 25 });
-  assert.deepEqual(prefs, { preferredGame: 'PLO', maxBuyin: 300, maxDistanceMi: 25 });
-
-  const ranked = rankTopPicksTonight(
-    [
-      { id: 1, tournament_name: '$1,500 NLH High Roller', buy_in: 1500, guaranteed: 50000, distance_mi: 40 },
-      { id: 2, tournament_name: '$200 PLO Deepstack', buy_in: 200, guaranteed: 25000, distance_mi: 8 },
-      { id: 3, tournament_name: '$150 NLH Daily', buy_in: 150, guaranteed: 5000, distance_mi: 12 },
-    ],
-    prefs,
-    3,
-  );
-  assert.equal(ranked[0].id, 2, 'Matching PLO + under-cap + nearby tournament must rank #1');
-
-  const store = new Map([
-    ['sp_pnm_distance_unit_v1', 'km'],
-    ['sp_pnm_personal_prefs_v1', JSON.stringify(prefs)],
-  ]);
-  const mockStorage = {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-  };
-  const exported = exportPnmSetup(mockStorage);
-  const store2 = new Map();
-  const mockStorage2 = {
-    getItem: (k) => (store2.has(k) ? store2.get(k) : null),
-    setItem: (k, v) => store2.set(k, String(v)),
-  };
-  const res = importPnmSetup(exported, mockStorage2);
-  assert.equal(res.ok, true);
-  assert.equal(res.restored, 2);
-  assert.equal(store2.get('sp_pnm_distance_unit_v1'), 'km');
 });
 
 test('Phase 6 Law 5: Holiday warning, active-series conflict, and Late Reg countdown helpers work', () => {

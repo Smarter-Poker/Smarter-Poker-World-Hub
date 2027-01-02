@@ -137,7 +137,7 @@ test('Phase 2 Wave 3A: geo-directory, intent pages, and all 6 home-games pages s
 test('Phase 2 Wave 3B: daily-tournaments, events-calendar, series, tours, and embeds stay hardened', () => {
   const dt = read('pages/hub/daily-tournaments.js');
   assert.match(dt, /compact=1|compact:\s*'1'/, 'daily-tournaments fetches compact payload');
-  assert.match(dt, /NextStartingEventBanner/, 'daily-tournaments mounts NextStartingEventBanner');
+  assert.match(dt, /className="card-lead"/, 'every row leads with its time, price and guarantee');
   assert.match(dt, /buildWebcalFeedUrl|webcal:\/\//, 'daily-tournaments offers live webcal subscribe');
 
   const ec = read('pages/hub/events-calendar.js');

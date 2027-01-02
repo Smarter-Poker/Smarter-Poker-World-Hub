@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import * as pnmToday from '../src/lib/poker-near-me/pnmToday.mjs';
 import * as weekendSchedule from '../src/lib/poker-near-me/weekendSchedule.mjs';
 import * as dailyTournamentData from '../src/lib/poker-near-me/dailyTournamentData.mjs';
+import * as lobbyGames from '../src/lib/poker-near-me/lobbyGames.mjs';
 import * as locationUtils from '../src/lib/home-games/locationUtils.js';
 
 const require = createRequire(import.meta.url);
@@ -56,6 +57,7 @@ async function compiled(path, dependencies = {}) {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
     if (Object.hasOwn(dependencies, name)) return dependencies[name];
     if (name.endsWith('/manualOrigin.mjs')) return require('../src/lib/poker-near-me/manualOrigin.mjs');
+    if (name.endsWith('/lobbyGames.mjs')) return lobbyGames;
     if (name.endsWith('/useOriginPicker')) return {__esModule:true, default: () => ({manual:false, picker:null, open:assert.fail})};
     return chrome;
   }, mod, mod.exports);

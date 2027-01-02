@@ -35,7 +35,7 @@ function dailyHydrationFixture() {
     '../../src/lib/poker-near-me/offlineCache': { isBrowserOffline: () => false, getSavedOfflineState: () => null, listSavedOfflineStates: () => [], etagFetchJson: async () => null },
     '../../src/components/poker-near-me/TournamentTogether': { GoingButton: () => null, ShareTournamentButton: () => null },
     '../../src/lib/poker-near-me/tournamentPage.mjs': { tournamentPagePath: () => null },
-    '../../src/lib/poker-near-me/lobbyGames.mjs': { playingToday: (rows) => rows.map((row) => ({ row })) },
+    '../../src/lib/poker-near-me/lobbyGames.mjs': { lobbyCaps: [150, 400], readMyGame: () => ({ game: 'ALL', cap: 0 }), playingToday: (rows) => rows.map((row) => ({ row })) },
     '../../src/lib/poker-near-me/tournamentValue.mjs': { parseTimeToMinutes: () => 0, describeLateRegWindow: () => null, gradeTournamentStructure: () => null },
     '../../src/hooks/useDistanceUnit': () => 'mi',
     '../../src/lib/poker-near-me/constants.mjs': { formatRadiusOption: (m) => `${m} Mi` },

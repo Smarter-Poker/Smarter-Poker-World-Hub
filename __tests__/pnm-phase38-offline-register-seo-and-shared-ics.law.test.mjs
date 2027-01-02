@@ -37,7 +37,6 @@ test('Phase 38: calendar-feed.js reuses shared foldIcsLine from commanderTournam
 
 test('Phase 38: PokerNearMeLocationPage surfaces Club Commander Live count and appends ref=pnm_location on Commander room links', () => {
   const src = read('src/components/poker-near-me/PokerNearMeLocationPage.jsx');
-  assert.match(src, /const commanderLiveCount = useMemo\(/);
-  assert.match(src, /label: 'Club Commander Live'/);
+  assert.match(src, /data-testid="location-commander-badge">Club Commander Live</);
   assert.match(src, /\?ref=pnm_location/);
 });

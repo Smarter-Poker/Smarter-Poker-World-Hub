@@ -25,6 +25,7 @@
  *         in UNLOCK_COPY_MAP (including google-one-tap, guest-bar, engaged-*, hand-paste-teaser)
  *         and peak-utility PWA copy covers google-one-tap & hand-paste-teaser.
  */
+import * as guestOffers from '../src/lib/seo/guestOffers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -331,6 +332,7 @@ test('FORENSIC LAW FH-7: Embed builder emits ?embed=true and both GuestConversio
     './SmarterQuickSignupSheet': { openQuickSignup: () => {} },
     '../../lib/venueCount.mjs': { VENUE_COUNT_LABEL: '470+' },
     '../../lib/seo/seoExperiment': { getAiWelcomeContext: () => null },
+    '../../lib/seo/guestOffers.mjs': guestOffers,
   });
   assert.equal(guestBarMod.isGuestBarHiddenRoute('/tools/pot-odds-calculator?embed=true'), true);
   assert.equal(guestBarMod.isGuestBarHiddenRoute('/tools/pot-odds-calculator?embed=1'), true);

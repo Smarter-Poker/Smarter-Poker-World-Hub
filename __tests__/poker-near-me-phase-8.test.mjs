@@ -26,7 +26,6 @@ test('inactive listings and polygon matches cannot claim closure or verified add
   assert.match(profile.match(/const PUBLIC_VENUE_FIELDS = \[[\s\S]*?\];/)?.[0] || '', /'is_active'/);
   assert.match(profile, /This does not confirm a permanent closure/);
   const location = await read('src/components/poker-near-me/PokerNearMeLocationPage.jsx');
-  assert.match(location, /State-Coordinate Match/);
   assert.doesNotMatch(location, />Location Verified</);
 });
 

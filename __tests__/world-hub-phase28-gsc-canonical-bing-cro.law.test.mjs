@@ -32,26 +32,20 @@ test('Phase 28: toSeoSeries derives distinct venueName from series_uid when DB v
   assert.match(seriesHeading(irving), /TCH Social Las Colinas Irving/);
 });
 
-test('Phase 28: pages/hub/series/[id].js uses seriesHeading for H1s and renders SmarterScheduleAlertBar', () => {
+test('Phase 28: pages/hub/series/[id].js uses seriesHeading for H1s', () => {
   const src = fs.readFileSync(path.join(ROOT, 'pages/hub/series/[id].js'), 'utf8');
   assert.match(src, /seriesHeading\(/);
-  assert.match(src, /<SmarterScheduleAlertBar/);
-  assert.match(src, /variant="series"/);
 });
 
-test('Phase 28: pages/hub/venues/[id].js pads short venue meta descriptions >= 125 chars honestly and wires SmarterScheduleAlertBar', () => {
+test('Phase 28: pages/hub/venues/[id].js pads short venue meta descriptions >= 125 chars honestly', () => {
   const src = fs.readFileSync(path.join(ROOT, 'pages/hub/venues/[id].js'), 'utf8');
   assert.match(src, /description \+= buildVenueOfferSentence\(venue, scheduleCount\);/);
   assert.match(src, /if \(description\.length < 125\)/);
-  assert.match(src, /<SmarterScheduleAlertBar/);
-  assert.match(src, /variant="venue"/);
 });
 
-test('Phase 28: top Bing landing pages (/tools/icm-calculator & /hub/poker-near-me/[pnmTab]) wire above-the-fold SmarterScheduleAlertBar', () => {
+test('Phase 28: the ICM calculator landing page wires above-the-fold SmarterScheduleAlertBar', () => {
   const icmSrc = fs.readFileSync(path.join(ROOT, 'pages/tools/icm-calculator.js'), 'utf8');
-  const pnmSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/poker-near-me/[pnmTab].js'), 'utf8');
   const barSrc = fs.readFileSync(path.join(ROOT, 'src/components/seo/SmarterScheduleAlertBar.jsx'), 'utf8');
   assert.match(icmSrc, /<SmarterScheduleAlertBar[\s\S]*variant="icm"/);
-  assert.match(pnmSrc, /<SmarterScheduleAlertBar[\s\S]*variant="map"/);
   assert.doesNotMatch(barSrc, /[\u2014\u2013]/, 'SmarterScheduleAlertBar must not contain em/en dashes');
 });

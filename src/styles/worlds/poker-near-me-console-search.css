@@ -489,25 +489,14 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder img {
   transform: translateY(-2.5%);
 }
 
-body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder__text {
-  max-width: 68%;
-  overflow: hidden;
-  color: #e4e7ec;
-  font: 800 12px/1 var(--font-rajdhani), Rajdhani, Inter, sans-serif;
-  letter-spacing: 0;
-  text-align: center;
-  transform: translateY(-2.5%);
-  white-space: nowrap;
-}
+
 
 body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder--detail {
   width: 76px;
   height: 76px;
 }
 
-body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder--detail .gso-holder__text {
-  font-size: 18px;
-}
+
 
 /* ---- Results summary, empty, error and loading states ---- */
 
