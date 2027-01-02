@@ -1545,18 +1545,18 @@ export async function runKingsClubAdOfferSweep(
       .order('created_at', { ascending: false })
       .limit(100);
     if (Array.isArray(pendingQueueRows) && pendingQueueRows.length > 0) {
-      const pqUids = [...new Set(pendingQueueRows.map((q) => q.user_id).filter(Boolean))];
+      const pqUids = [...new Set(pendingQueueRows.map((q) => q.user_id).filter(Boolean))].slice(0, 100);
       const [{ data: pqAwards }, { data: pqDenials }] = await Promise.all([
         supabase
           .from('sp_signup_welcome_back_awards')
           .select('user_id, awarded_at, transaction_id')
           .eq('status', 'awarded')
-          .in('user_id', pqUids),
+          .in('user_id', pqUids.slice(0, 100)),
         supabase
           .from('ca_signup_bonus_reviews')
           .select('user_id')
           .eq('decision', 'denied')
-          .in('user_id', pqUids),
+          .in('user_id', pqUids.slice(0, 100)),
       ]);
       const awardByUid = new Map((pqAwards || []).map((a) => [a.user_id, a]));
       const deniedSet = new Set((pqDenials || []).map((r) => r.user_id));
