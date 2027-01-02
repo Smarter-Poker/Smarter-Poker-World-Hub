@@ -594,11 +594,16 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
       if (unsaved) throw unsaved;
     }
     counts.confirmed += alive.length;
+    let streets = 0;
     for (const game of alive) {
       const contact = [game.pnm_game_contacts].flat()[0];
-      const printed = contact && !contact.address && nights.find((night) => night.address && night.state === game.state && onSchedule([night], game));
-      if (!printed) continue;
-      const { error: unplaced } = await db.from('pnm_game_contacts').update({ address: printed.address, lat: null, lng: null }).eq('listing_id', game.id).neq('kind', 'home_group');
+      const printed = contact && !contact.address && nights.find((night) => (night.address || night.street) && night.state === game.state && onSchedule([night], game));
+      if (!printed || keepOnly) continue;
+      // A street without its ZIP takes two lookups, so a few are finished each day.
+      if (!printed.address && (streets += 1) > 5) continue;
+      const address = printed.address || await zipOf(printed).catch(() => null);
+      if (!address) continue;
+      const { error: unplaced } = await db.from('pnm_game_contacts').update({ address, lat: null, lng: null }).eq('listing_id', game.id).neq('kind', 'home_group');
       if (unplaced) throw unplaced;
     }
     if (!keepOnly) await addNewNights(db, { organizer, page, nights, data, now, counts, lookUp, place });
@@ -684,29 +689,46 @@ async function addNewNights(db, { organizer, page, nights, data, now, counts, lo
 }
 
 const CENSUS = 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?';
-/** The full address of a street a league prints without its ZIP, or null when the Census does not know it in that town. */
-export async function streetWithZip({ street, city, state }, fetcher = fetch) {
-  const answer = await fetcher(CENSUS + new URLSearchParams({ address: `${street}, ${city}, ${state}`, benchmark: 'Public_AR_Current', format: 'json' }), { signal: AbortSignal.timeout(6000) }).then((reply) => (reply.ok ? reply.json() : null));
-  const [, zip] = RegExp(`, ${state}, (\\d{5})$`).exec(answer?.result?.addressMatches?.[0]?.matchedAddress || '') || [];
-  return zip ? feedStreet({ street, city, state, zip }) : null;
+/**
+ * One printed door as { lat, lng, zip }, or null. The Census misses new streets, highways and many
+ * small towns, so OpenStreetMap is asked second, at most once a second as its rules ask. Its answer
+ * counts only for the same house number in the same state and ZIP area: a street alone is not a door.
+ */
+async function findDoor(address, { fetcher = fetch, rest = 1100 } = {}) {
+  const asked = address.replace(/,? (?:#|Suite|Ste|Unit) ?[\w-]+/i, '');
+  const [, number, state, zip] = /^(\d+)\b.*, ([A-Z]{2})(?: (\d{5}))?$/.exec(asked) || [];
+  if (!number) return null;
+  const ask = (url) => fetcher(url, { headers: { 'User-Agent': 'Smarter.Poker Home Games (+https://smarter.poker/)' }, signal: AbortSignal.timeout(6000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
+  const near = (found) => !zip || found?.slice(0, 3) === zip.slice(0, 3);
+  const point = (lat, lng, found) => (lat > 17 && lat < 72 && lng > -180 && lng < -64 && /^\d{5}$/.test(found || zip) ? { lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5, zip: found || zip } : null);
+  const match = (await ask(CENSUS + new URLSearchParams({ address: asked, benchmark: 'Public_AR_Current', format: 'json' })))?.result?.addressMatches?.[0];
+  const [, there, posted] = /, ([A-Z]{2}), (\d{5})$/.exec(match?.matchedAddress || '') || [];
+  if (match && (!there || there === state)) return point(match.coordinates?.y, match.coordinates?.x, posted);
+  await new Promise((done) => setTimeout(done, rest));
+  const places = await ask('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: asked, countrycodes: 'us', format: 'jsonv2', addressdetails: '1', limit: '3' }));
+  const door = Array.isArray(places) && places.find(({ address: at }) => at?.house_number === number && at['ISO3166-2-lvl4'] === 'US-' + state && near(at.postcode));
+  return door ? point(Number(door.lat), Number(door.lon), door.address.postcode?.slice(0, 5)) : null;
+}
+/** The full address of a street a league prints without its ZIP, or null when nobody knows that door. */
+export async function streetWithZip({ street, city, state }, options) {
+  const door = await findDoor(`${street}, ${city}, ${state}`, options);
+  return door && feedStreet({ street, city, state, zip: door.zip });
 }
 // A street or a town nobody can place stays on the list for good. Starting each day where the
 // last one stopped keeps fifteen of those from holding back every new one behind them.
 const todaysShare = (list, size, now) => { const start = Math.floor(now / DATE) * size % (list.length || 1); return [...list.slice(start), ...list.slice(0, start)].slice(0, size); };
 const PLACES_RUN = 15;
-/** Puts a printed street on the map with the Census address lookup, so directions, pins and distances are exact. */
-export async function placeAddresses(db, { fetcher = fetch, now = Date.now(), until = Infinity, clockNow = Date.now } = {}) {
+/** Puts a printed street on the map, so directions, pins and distances are exact. */
+export async function placeAddresses(db, { fetcher = fetch, rest, now = Date.now(), until = Infinity, clockNow = Date.now } = {}) {
   const counts = { placed: 0, unknown: 0 };
   const { data, error } = await db.from('pnm_game_contacts').select('listing_id,address').not('address', 'is', null).is('lat', null).neq('kind', 'home_group')
     .order('listing_id').limit(1000);
   if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
   for (const address of todaysShare([...new Set(data.map((row) => row.address))], PLACES_RUN, now)) {
     if (clockNow() > until) break;
-    const answer = await fetcher(CENSUS + new URLSearchParams({ address: address.replace(/,? (?:#|Suite|Ste|Unit) ?[\w-]+/i, ''), benchmark: 'Public_AR_Current', format: 'json' }),
-      { signal: AbortSignal.timeout(6000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
-    const { x: lng, y: lat } = answer?.result?.addressMatches?.[0]?.coordinates || {};
-    if (!(lat > 17 && lat < 72 && lng > -180 && lng < -64)) { counts.unknown += 1; continue; }
-    const { error: unsaved } = await db.from('pnm_game_contacts').update({ lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5 }).eq('address', address).is('lat', null).neq('kind', 'home_group');
+    const door = await findDoor(address, { fetcher, rest });
+    if (!door) { counts.unknown += 1; continue; }
+    const { error: unsaved } = await db.from('pnm_game_contacts').update({ lat: door.lat, lng: door.lng }).eq('address', address).is('lat', null).neq('kind', 'home_group');
     if (unsaved) throw unsaved;
     counts.placed += 1;
   }

@@ -652,7 +652,7 @@ test('the four leagues whose nights could not be checked are read the way each p
   const added = memory({ pnm_game_sources: [], pnm_game_contacts: [], pnm_game_imports: [held('Global Poker Federation', 'Global Poker Federation At Old Tap, Monday 7:00 PM', 'Largo', 'FL')] });
   const counts = await confirmLeagueNights(added, { now, schedules: {}, feeds: only('Global Poker Federation'), readFeed: async () => gpf, lookUp: async () => [27.9, -82.7], zipOf: async ({ street, city, state }) => `${street}, ${city}, ${state} 33770` });
   assert.deepEqual([counts.found, added.tables.pnm_game_contacts[0]?.address], [1, '12 Main St, Largo, FL 33770'], 'a street without its ZIP is completed by the Census');
-  const census = (matchedAddress) => async () => ({ ok: true, json: async () => ({ result: { addressMatches: [{ matchedAddress }] } }) });
+  const census = (matchedAddress) => ({ rest: 0, fetcher: async (url) => ({ ok: true, json: async () => (url.includes('census') ? { result: { addressMatches: [{ matchedAddress, coordinates: { x: -82.7, y: 27.9 } }] } } : []) }) });
   assert.equal(await streetWithZip({ street: '12 Main St', city: 'Largo', state: 'FL' }, census('12 MAIN ST, LARGO, FL, 33770')), '12 Main St, Largo, FL 33770');
   assert.equal(await streetWithZip({ street: '12 Main St', city: 'Largo', state: 'FL' }, census('12 MAIN ST, LARGO, MD, 20774')), null, 'never another state');
 
@@ -678,10 +678,19 @@ test('one bar cannot be listed twice for one night by a host and a league', asyn
 test('a printed street is put on the map, and one the map does not know is left alone', async () => {
   const db = memory({ pnm_game_contacts: [{ listing_id: 1, kind: 'bar', address: '5 Ocean Ave, Suite 2, Jupiter, FL 33477', lat: null }, { listing_id: 2, kind: 'bar', address: '9 Nowhere, Naples, FL 34102', lat: null }, { listing_id: 3, kind: 'home_group', address: '7 Secret, Naples, FL 34102', lat: null }] });
   const asked = [];
-  const fetcher = async (url) => { asked.push(new URL(url).searchParams.get('address')); return { ok: true, json: async () => ({ result: { addressMatches: url.includes('Ocean') ? [{ coordinates: { x: -80.071234567, y: 26.93 } }] : [] } }) }; };
-  assert.deepEqual(await placeAddresses(db, { fetcher }), { placed: 1, unknown: 1 });
-  assert.deepEqual(asked.sort(), ['5 Ocean Ave, Jupiter, FL 33477', '9 Nowhere, Naples, FL 34102'], 'a private street is never sent anywhere');
+  const fetcher = async (url) => { asked.push(new URL(url).searchParams.get('address') || new URL(url).searchParams.get('q')); if (url.includes('openstreetmap')) return { ok: true, json: async () => [{ lat: '26.1', lon: '-81.8', address: { 'ISO3166-2-lvl4': 'US-FL', postcode: '34102', road: 'Nowhere' } }] }; return { ok: true, json: async () => ({ result: { addressMatches: url.includes('Ocean') ? [{ coordinates: { x: -80.071234567, y: 26.93 } }] : [] } }) }; };
+  assert.deepEqual(await placeAddresses(db, { fetcher, rest: 0 }), { placed: 1, unknown: 1 });
+  assert.deepEqual([...new Set(asked)].sort(), ['5 Ocean Ave, Jupiter, FL 33477', '9 Nowhere, Naples, FL 34102'], 'a private street is never sent anywhere');
   assert.deepEqual(db.tables.pnm_game_contacts.map((row) => [row.lat, row.lng]), [[26.93, -80.07123], [null, undefined], [null, undefined]]);
+});
+
+test('a door the Census does not know is asked of OpenStreetMap, and only the same house number there counts', async () => {
+  const at = async (found) => {
+    const db = memory({ pnm_game_contacts: [{ listing_id: 1, kind: 'bar', address: '518 Main St, Cando, ND 58324', lat: null }] });
+    await placeAddresses(db, { rest: 0, fetcher: async (url) => ({ ok: true, json: async () => (url.includes('census') ? { result: { addressMatches: [] } } : [{ lat: '48.4898085', lon: '-99.2033675', address: { house_number: '518', 'ISO3166-2-lvl4': 'US-ND', postcode: '58324', ...found } }]) }) });
+    return db.tables.pnm_game_contacts[0].lat;
+  };
+  assert.deepEqual([await at({}), await at({ house_number: '51' }), await at({ 'ISO3166-2-lvl4': 'US-SD' }), await at({ postcode: '56501' })], [48.48981, null, null, null]);
 });
 
 test('a town with only bar nights never tells a player to request a seat, and both copies of the questions are one', () => {
