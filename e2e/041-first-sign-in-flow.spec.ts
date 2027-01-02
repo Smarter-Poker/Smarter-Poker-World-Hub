@@ -419,7 +419,7 @@ test('a refused code says so where the player is looking, and checks the number 
 });
 
 // 42 of 171 verified players never played, 36 of them holding chips (2026-12-26).
-test('a player with chips is offered one game they can afford, and always has a way to the lobby', async ({ page, context }) => {
+test('a player with chips is offered one game they can afford, and always has a way to the lobby', async ({ page, context }, testInfo) => {
   const arena: string[] = [];
   const offer = { kind: 'table', id: 't1', name: 'NLH 0.10/0.25 Classic', cost: 12.5, chips: 25, clubId: 'c1', club: 'KINGS CLUB' };
   let answer: object = { club: { id: 'c1', name: 'KINGS CLUB' }, firstGame: offer };
@@ -427,7 +427,9 @@ test('a player with chips is offered one game they can afford, and always has a 
   await context.route(/\/api\/hub\/my-games/, (route) => route.fulfill({ json: answer }));
   await context.route(/\/hub\/club-arena\//, (route) => { arena.push(new URL(route.request().url()).pathname + new URL(route.request().url()).search); return route.fulfill({ contentType: 'text/html', body: 'Arena' }); });
   await page.goto('/hub/take-a-seat');
-  await expect(page.getByRole('heading', { name: 'You Have 25 Chips' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'NLH 0.10/0.25 Classic' })).toBeVisible();
+  await expect(page.getByText('In Your KINGS CLUB Wallet')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('take-a-seat.png') });
   await expect(page.getByText('A Seat Is Open. Sit Down With 12.5 Chips.')).toBeVisible();
   await expect(page.locator('[data-header-theme]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -440,4 +442,38 @@ test('a player with chips is offered one game they can afford, and always has a 
   answer = { club: { id: 'c1' } };
   await page.goto('/hub/take-a-seat');
   await expect.poll(() => arena.at(-1)).toBe('/hub/club-arena/?welcome=chips&lobby=1');
+});
+
+// The whole way: a code, the chips, and the table they open (2027-01-01). Before this the
+// chips were on screen for two seconds and the page left by itself.
+test('a verified phone shows the chips with a seat behind the button, and waits for the tap', async ({ page, context }, testInfo) => {
+  const arena: string[] = [];
+  await stage(context, newSession());
+  await context.route(/\/api\/sms\/send-otp/, (route) => route.fulfill({
+    json: route.request().method() === 'POST'
+      ? { success: true, channel: 'sms', phone: '+13125550123', messageId: null }
+      : { success: true, channels: { sms: true, call: true, whatsapp: false }, homeDialCode: '+1' },
+  }));
+  await context.route(/\/api\/sms\/verify-otp/, (route) => route.fulfill({ json: { success: true, packageStatus: 'granted', welcomeDiamonds: 500, promoChipsGranted: 25, promoChipsStatus: 'granted' } }));
+  await context.route(/\/api\/hub\/my-games/, (route) => route.fulfill({ json: { club: { id: 'c1', name: 'KINGS CLUB' }, firstGame: { kind: 'table', id: 't1', name: 'NLH 0.10/0.25 Classic', cost: 10, chips: 25, clubId: 'c1', club: 'KINGS CLUB' } } }));
+  await context.route(/\/hub\/club-arena\//, (route) => { arena.push(new URL(route.request().url()).pathname + new URL(route.request().url()).search); return route.fulfill({ contentType: 'text/html', body: 'Arena' }); });
+  await page.goto('/hub/verify-phone?choice=phone');
+  await page.locator('#vp-phone').fill('3125550123');
+  await page.getByRole('button', { name: 'Send Verification Code' }).click();
+  await page.locator('#vp-code').fill('123456');
+  await page.getByRole('button', { name: 'Verify And Claim' }).click();
+  const seat = page.getByRole('button', { name: 'Take A Seat' });
+  await expect(seat).toBeInViewport();
+  await expect(page.getByText('Free Chips', { exact: true })).toBeVisible();
+  await expect(page.getByText('+500 Diamonds Added Too')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('chips-landed.png') });
+  // Longer than the two seconds after which the old receipt left.
+  await page.waitForTimeout(3000);
+  expect(arena).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(seat).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('chips-landed-computer.png') });
+  await seat.click();
+  await expect.poll(() => arena).toEqual(['/hub/club-arena/table/t1?buyin=1']);
 });
