@@ -14,6 +14,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
 import { hashPhoneForLeadMatch } from '../../../src/lib/meta/leadPhoneMatch.mjs';
+import { isDualVerifiedOfferStalled } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 const KINGS_CLUB_UUID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 
@@ -329,22 +330,52 @@ export default async function handler(req, res) {
       ));
       let profiles = [];
       let offers = [];
+      let awardedUsers = new Set();
+      let deniedUsers = new Set();
+      let platformFrozen = false;
+      try {
+        const [{ data: pfData }, { data: efData }] = await Promise.all([
+          supabase.rpc('fn_platform_frozen'),
+          supabase.rpc('fn_entry_purchases_frozen'),
+        ]);
+        platformFrozen = pfData === true || efData === true;
+      } catch {
+        // Non-blocking: grace window still prevents transient false positives
+      }
       if (memberIds.length > 0) {
-        const [{ data: pRows, error: fhProfErr }, { data: oRows, error: fhOffErr }] = await Promise.all([
+        const batchIds = memberIds.slice(0, 200);
+        const [
+          { data: pRows, error: fhProfErr },
+          { data: oRows, error: fhOffErr },
+          { data: awardRows },
+          { data: reviewRows },
+        ] = await Promise.all([
           supabase
             .from('profiles')
             .select('id, username, full_name, email, phone, phone_verified, email_verified, is_horse, created_at')
-            .in('id', memberIds.slice(0, 200)),
+            .in('id', batchIds),
           supabase
             .from('club_invite_promo_offers')
-            .select('user_id, offer_type, status, hold_reason, ad_id')
-            .in('user_id', memberIds.slice(0, 200)),
+            .select('user_id, offer_type, status, hold_reason, ad_id, created_at, updated_at')
+            .in('user_id', batchIds),
+          supabase
+            .from('sp_signup_welcome_back_awards')
+            .select('user_id')
+            .eq('status', 'awarded')
+            .in('user_id', batchIds),
+          supabase
+            .from('ca_signup_bonus_reviews')
+            .select('user_id')
+            .eq('decision', 'denied')
+            .in('user_id', batchIds),
         ]);
         if (fhProfErr || fhOffErr) {
           return res.status(503).json({ ok: false, error: 'Failed to read funnel profiles' });
         }
         profiles = pRows || [];
         offers = oRows || [];
+        awardedUsers = new Set((awardRows || []).map((r) => r.user_id).filter(Boolean));
+        deniedUsers = new Set((reviewRows || []).map((r) => r.user_id).filter(Boolean));
       }
 
       const offerByUser = new Map(offers.map((o) => [o.user_id, o]));
@@ -387,7 +418,16 @@ export default async function handler(req, res) {
           || (phoneHash ? leadIntakeByPhoneHash.get(phoneHash) : null)
           || null;
         if (o?.status === 'manual_review') manualReviewCount += 1;
-        if (pv && ev && o?.status === 'pending') pendingDualVerifiedCount += 1;
+        if (isDualVerifiedOfferStalled({
+          phoneVerified: pv,
+          emailVerified: ev,
+          offer: o,
+          alreadyAwarded: awardedUsers.has(p.id),
+          alreadyDenied: deniedUsers.has(p.id),
+          platformFrozen,
+        })) {
+          pendingDualVerifiedCount += 1;
+        }
         const adKey = o?.ad_id ? String(o.ad_id) : (li?.adId || 'unattributed');
         if (!byAd[adKey]) {
           const meta = adMetaById.get(adKey) || {};
@@ -441,6 +481,7 @@ export default async function handler(req, res) {
           purchases: purchaseCount,
           manualReview: manualReviewCount,
           pendingDualVerified: pendingDualVerifiedCount,
+          platformFrozen,
           promoWalletChips,
           promoWalletFloor,
           capiSent,
