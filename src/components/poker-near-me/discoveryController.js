@@ -131,7 +131,7 @@ export const ROUTE_META = {
   more: {
     heading: 'DISCOVERY TOOLS',
     breadcrumb: 'Tools',
-    title: 'Poker Discovery Tools: Trends And Alerts',
+    title: 'Poker More Tools: Trends And Alerts',
     description:
       'Plan live poker trips, compare cardroom schedules, review regional game trends, configure custom tournament alerts, and save favorite poker venues.',
   },

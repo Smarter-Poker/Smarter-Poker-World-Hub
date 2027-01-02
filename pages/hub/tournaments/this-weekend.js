@@ -31,7 +31,6 @@ import { isoDateInTimeZone, viewerTimeZone, viewerTodayIso } from '../../../src/
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../../src/lib/seo/hubPageSchema';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
-import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import { tournamentEventNode } from '../../../src/lib/poker-near-me/eventSchema.mjs';
@@ -826,11 +825,6 @@ function TournamentsThisWeekendPage({
             </dl>
           </header>
 
-          <SmarterScheduleAlertBar
-            variant="daily"
-            label="Weekend Poker Tournaments"
-            redirectPath="/hub/tournaments/this-weekend"
-          />
 
           {/* Interactive Filters Bar */}
           <div className="weekend-controls">
@@ -1025,7 +1019,7 @@ function TournamentsThisWeekendPage({
             </div>
           </section>
           <div style={{ margin: '28px 0' }}>
-            <SmarterAccountUnlockGate
+            <SmarterAccountUnlockGate compact
               variant="live-venue-intel"
               context="weekend-tournaments"
               title="Sync Weekend Tournament Alerts, Buy-Ins & Late Reg Reminders Free"

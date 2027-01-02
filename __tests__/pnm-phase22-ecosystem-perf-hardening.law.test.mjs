@@ -130,7 +130,7 @@ test('Phase 22 Law 6: Geo-SEO location pages, AEO Markdown/llms.txt, post-deploy
     assert.match(locPage, /Compare Top Rooms/, 'PokerNearMeLocationPage must cross-link to Compare Top Rooms');
     assert.match(locPage, /data-testid="location-commander-badge"/, 'PokerNearMeLocationPage cards must surface Club Commander Live badge');
     assert.match(cityPage, /venues:\s*result\.venues/, 'City Geo-SEO GSSP must pass venues to intentRelatedLinks');
-    assert.match(mdSrc, /## Related Live Poker Discovery Tools/, 'Location Markdown export must include Related Live Poker Discovery Tools');
+    assert.match(mdSrc, /## Related Live Poker More Tools/, 'Location Markdown export must include Related Live Poker More Tools');
     assert.match(llmsTxt, /\/hub\/poker-near-me\/in\/nv\/las-vegas\?format=md/, 'llms.txt must advertise Geo-SEO Markdown deep links');
     assert.match(verifySrc, /geoCitySeoOk/, 'post-deploy verify must assert Geo-SEO HTML + JSON-LD + cross-links');
     assert.match(verifySrc, /commanderOfferingsFeedOk/, 'post-deploy verify must assert Commander public venue-offerings feed');

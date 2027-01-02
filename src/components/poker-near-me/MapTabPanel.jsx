@@ -209,7 +209,7 @@ export default function MapTabPanel({
                             onChooseArea={requestGpsLocation}
                             radiusMiles={userLocation ? filters.radius : null}
                             mapEyebrow={userLocation ? 'Within ' + filters.radius + ' mi' : 'Every Poker Room'}
-                            mapTitle="Poker Discovery Map"
+                            mapTitle="Poker Room Map"
                             mapDetail={boundsFilter
                                 ? `${filteredVenues.length} listings in selected map area`
                                 : `${filteredVenues.length} matching listings · drag to explore`}

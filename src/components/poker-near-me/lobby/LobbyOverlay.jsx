@@ -2,8 +2,10 @@ import { tournamentPagePath } from '../../../lib/poker-near-me/tournamentPage.mj
 import styles from './ManualSearch.module.css';
 import React from 'react';
 import { localRows, milesFrom } from '../../../lib/poker-near-me/localDiscovery.mjs';
-import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritizeCash, cashPicks, playingToday, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
+import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritizeCash, cashPicks, playingToday, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, rememberMyGame, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
 import { bestEntry } from '../../../lib/poker-near-me/worthTheDrive.mjs';
+import { atMyStakes, tonightPicks } from '../../../lib/poker-near-me/tonightPick.mjs';
+import TonightPick from '../TonightPick';
 import PokerIdentityMark from '../PokerIdentityMark';
 import { NearbyPokerNights } from '../NearestRooms';
 import { AlertPrompt, HowDidItGo } from '../TournamentTogether';
@@ -75,13 +77,16 @@ export default function LobbyOverlay({
   React.useEffect(() => {
     try {
       const saved = JSON.parse(window.localStorage.getItem(profileKey) || 'null');
-      setProfile({key:profileKey,choices:lobbyPreferences(saved,account)});
+      const own = lobbyPreferences(saved,account);
+      setProfile({key:profileKey,choices:own});
+      rememberMyGame(own);
       setStorageError(false);
     } catch { setStorageError(true); }
   }, [profileKey,account]);
   function setChoices(next) {
     const clean = lobbyPreferences(next,account);
     setProfile({key:profileKey,choices:clean});
+    rememberMyGame(clean);
     setMoreCash(false);
     setMoreStarts(false);
     try {
@@ -98,7 +103,7 @@ export default function LobbyOverlay({
     setChoices({...choices,[key]:value});
   }
   const eligible = nearby.filter(room=>eligibleRoom(room,choices,favorites,now));
-  const cash = prioritizeCash(cashPicks(eligible, searchQuery, now, choices.game), choices.live);
+  const cash = prioritizeCash(cashPicks(eligible, searchQuery, now, choices.game).filter(({labels}) => labels.some(label => atMyStakes(label, choices.stakes))), choices.live);
   const matchingRooms = new Set(cash.map(item=>item.room));
   const tonight = React.useMemo(() => playingToday(events, searchQuery, now), [events, searchQuery, now]);
   const isToday = (listing) => tonight.some(({row}) => row === listing);
@@ -114,8 +119,9 @@ export default function LobbyOverlay({
   // A player sent here from a club lobby sees the best nearby tournament of the day first.
   const best = center ? bestEntry(soonest.filter(({row}) => tonight.some(item => item.row === row)), center, new Date(now)) : null;
   const picks = best ? [best.entry, ...soonest.filter(entry => entry !== best.entry)] : soonest;
+  const answers = tonightPicks({rooms:nearby, tonight, choices, favorites, center, now});
   const expandTo = [10,25,50,100,150].find(value => value > Number(radius));
-  const venues = eligible.filter(room=>(!choices.live && choices.game==='ALL') || matchingRooms.has(room)).filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
+  const venues = eligible.filter(room=>(!choices.live && choices.game==='ALL' && choices.stakes==='ANY') || matchingRooms.has(room)).filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const shortcuts = [['livegames','Cash',0],['calendar','Tournaments',1],['nearme','Venues',2]];
   if (!areaReady) return <div className={styles.loading} role="status">Loading Nearby Poker…</div>;
   return (
@@ -129,20 +135,44 @@ export default function LobbyOverlay({
         <button type="button" onClick={onSearchBarClick} aria-label={searchQuery || 'Search Venues, Tours, Series'}><DiscoveryArt index={14}/></button>
       </div>
       {gpsError && <p className="pnm-gps-status" role={gpsLoading ? "status" : "alert"}>{gpsError}</p>}
-      {center && !gpsLoading && <p className={styles.areaActions} role="group" aria-label="Area And Game Filters">
+      {center && !gpsLoading && !manual && <p className={styles.areaActions} role="group" aria-label="Your Area">
         {liveGps && <span>Live GPS · Updates While Open</span>}
-        <button type="button" aria-expanded={expanded} aria-controls="nearby-game-filters" onClick={()=>setExpanded(v=>!v)}>
-          <DiscoveryArt index={14}/> Game Filters{active ? ' · '+active : ''}
-        </button>
         <button type="button" onClick={() => onGpsClick({disable:liveGps})}>
-          {manual ? 'Change Area' : liveGps ? 'Stop GPS' : 'Use Live GPS'}
+          {liveGps ? 'Stop GPS' : 'Use Live GPS'}
         </button>
       </p>}
-      {center && <section className={styles.filters} id="nearby-game-filters" hidden={!expanded} aria-label="Game Filters">
+      {/* About a trip the player already made, so they need no chosen area: coming from a room's own page picks none. */}
+      <ArrivalAsk/>
+      <HowDidItGo/>
+      {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
+      {searchQuery && <button type="button" className="pnm-query" onClick={onClearSearch}>Clear Search · {searchQuery}</button>}
+      {!center && manual ? <div className={`pnm-feature ${styles.search}`}>
+        <strong>Find Nearby Poker</strong>
+        <button type="button" onClick={onManualLocation}>Enter ZIP Code</button>
+        <button type="button" onClick={onPin}>Drop A Pin</button>
+      </div> : !center ? <button className="pnm-feature" disabled={gpsLoading} onClick={onGpsClick}>
+        <strong>{gpsLoading ? 'Finding Games…' : 'Find Nearby Poker'}</strong>
+        Use GPS Or Choose A City Above
+      </button> : <>
+        {previewAt && <p role="status" className={styles.preview}>Saved Listings · {new Date(previewAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} · {roomsError || status === 'error' ? 'Offline Copy' : 'Refreshing'}</p>}
+        <TonightPick picks={answers} choices={choices} evening={evening} radius={radius} changing={expanded}
+          checking={roomsLoading || status === 'loading'} onChangeGame={()=>setExpanded(v=>!v)}/>
+      <section className={styles.filters} id="nearby-game-filters" hidden={!expanded} aria-label="My Game">
+        <label>I Play
+          <select value={choices.kind} onChange={e=>changeChoice('kind',e.target.value)}>
+            <option value="ANY">Cash And Tournaments</option><option value="CASH">Cash Games</option><option value="TOURNAMENT">Tournaments</option>
+          </select>
+        </label>
         <label>Game
           <select value={choices.game} onChange={e=>changeChoice('game',e.target.value)}>
             <option value="ALL">All Games</option><option value="NLH">NLH</option>
             <option value="PLO">PLO</option><option value="MIXED">Mixed And Stud</option>
+          </select>
+        </label>
+        <label>Cash Stakes
+          <select value={choices.stakes} onChange={e=>changeChoice('stakes',e.target.value)}>
+            <option value="ANY">Any Stakes</option><option value="LOW">$1/$3 And Under</option>
+            <option value="MID">$2/$5</option><option value="HIGH">$5/$10 And Up</option>
           </select>
         </label>
         <label>Tournament Buy-In
@@ -160,23 +190,9 @@ export default function LobbyOverlay({
         <button type="button" aria-pressed={choices.live} onClick={()=>changeChoice('live',!choices.live)}>Confirmed Live Cash Only</button>
         <button type="button" aria-pressed={choices.open} onClick={()=>changeChoice('open',!choices.open)}>Cash Rooms Open Now</button>
         {signedIn && <button type="button" aria-pressed={choices.saved} onClick={()=>changeChoice('saved',!choices.saved)}>Saved Venues Only</button>}
-        <button type="button" onClick={()=>setChoices(defaultLobbyChoices)}>Clear Game Filters</button>
-        <small>{storageError ? 'Filters Could Not Be Saved On This Device.' : 'Lobby Filters Are Remembered On This Device.'} Travel Time Is Your Estimate. Starts Use Each Room’s Local Time.</small>
-      </section>}
-      {/* About a trip the player already made, so they need no chosen area: coming from a room's own page picks none. */}
-      <ArrivalAsk/>
-      <HowDidItGo/>
-      {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
-      {searchQuery && <button type="button" className="pnm-query" onClick={onClearSearch}>Clear Search · {searchQuery}</button>}
-      {!center && manual ? <div className={`pnm-feature ${styles.search}`}>
-        <strong>Find Nearby Poker</strong>
-        <button type="button" onClick={onManualLocation}>Enter ZIP Code</button>
-        <button type="button" onClick={onPin}>Drop A Pin</button>
-      </div> : !center ? <button className="pnm-feature" disabled={gpsLoading} onClick={onGpsClick}>
-        <strong>{gpsLoading ? 'Finding Games…' : 'Find Nearby Poker'}</strong>
-        Use GPS Or Choose A City Above
-      </button> : <>
-        {previewAt && <p role="status" className={styles.preview}>Saved Listings · {new Date(previewAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} · {roomsError || status === 'error' ? 'Offline Copy' : 'Refreshing'}</p>}
+        <button type="button" onClick={()=>setChoices(defaultLobbyChoices)}>Clear My Game</button>
+        <small>{storageError ? 'Your Game Could Not Be Saved On This Device.' : 'Your Game Is Remembered On This Device.'} Travel Time Is Your Estimate. Starts Use Each Room’s Local Time.</small>
+      </section>
         {mine.length>0 && <div data-testid="my-rooms"><h2>Your Rooms <a href="/hub/poker-near-me/saved">All Saved</a></h2>
           {mine.map(room => {
             const next = tonight.find(({row}) => String(row.venue_id) === String(room.id));
@@ -214,7 +230,7 @@ export default function LobbyOverlay({
         {tonight.length>0 && <a className={styles.more} href={'/hub/daily-tournaments?tonight=1&distance='+radius}>All {tonight.length} You Can Still Enter {evening ? 'Tonight' : 'Today'}</a>}
         {status === 'ready' && <AlertPrompt/>}
         {(!picks.length || status === 'error') && <p role="status">{status === 'loading' ? 'Checking Today’s Schedule…' : status === 'error' ? 'Schedule Unavailable' : 'No Upcoming Tournaments Within '+radius+' Mi'}</p>}
-        {active>0 && (!picks.length || !cash.length) && !expanded && <button className={styles.more} type="button" onClick={()=>setChoices(defaultLobbyChoices)}>Clear Game Filters</button>}
+        {active>0 && (!picks.length || !cash.length) && !expanded && <button className={styles.more} type="button" onClick={()=>setChoices(defaultLobbyChoices)}>Clear My Game</button>}
         {expandTo && !roomsError && !roomsLoading && status === 'ready' && (!cash.length || !picks.length) &&
           <button className={styles.expand} type="button" onClick={() => onRadiusChange(expandTo)}>
             Expand Search To {expandTo} Mi

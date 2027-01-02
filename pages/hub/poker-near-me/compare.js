@@ -581,7 +581,7 @@ export default function PokerRoomComparePage({
           {offlineCatalogCachedAt && (
             <VenueOfflineBanner
               cachedAt={offlineCatalogCachedAt}
-              entityLabel="Room Comparison Directory"
+              entityLabel="Compare Rooms"
               onRetry={() => typeof window !== 'undefined' && window.location.reload()}
             />
           )}

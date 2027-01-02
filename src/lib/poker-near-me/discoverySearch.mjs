@@ -314,7 +314,7 @@ export function cashGameEvidenceLabel(games) {
   const running = list.reduce((sum, g) => sum + confirmedTables(g), 0);
   const names = [...new Set(list.map((g) => String(g.game || '').trim()).filter(Boolean))].slice(0, 2).join(', ');
   if (running > 0) return `${names}: ${running} ${running === 1 ? 'Table' : 'Tables'} Reported`;
-  return `${names}: Listed, Live Count Unknown`;
+  return `${names}: Listed, Ask For Tables`;
 }
 
 /* ─── Series overlap ────────────────────────────────────────────────────── */

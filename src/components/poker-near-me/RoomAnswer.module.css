@@ -1,0 +1,53 @@
+.room {
+  box-sizing: border-box;
+  display: grid;
+  gap: 12px;
+  margin: 8px 10px 16px;
+  padding: 14px;
+  border: 1px solid #7e9ab4;
+  border-radius: 14px;
+  background: linear-gradient(170deg, #17324f 0%, #0b1b31 45%, #071322);
+  color: #f4f9ff;
+}
+.who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.who h1 { margin: 0; color: #fff; font: 800 clamp(22px, 6.2vw, 34px)/1.1 var(--pnm-type, system-ui), sans-serif; overflow-wrap: anywhere; }
+.who p { margin: 4px 0 0; color: #b9cbdc; font-size: 15px; line-height: 1.3; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.tile { min-width: 0; border: 1px solid #35536f; border-radius: 10px; background: #0a1a2c; }
+.tile > a { display: block; color: inherit; text-decoration: none; }
+.tile dt { padding: 9px 11px 0; color: #8fc7f2; font-size: 13px; font-weight: 700; }
+.tile dd { margin: 0; padding: 2px 11px 10px; }
+.tile strong { display: block; color: #fff; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.tile span { display: block; margin-top: 2px; color: #b9cbdc; font-size: 13px; line-height: 1.3; }
+.tile > a:focus-visible { outline: 3px solid #94deff; outline-offset: 2px; border-radius: 10px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions > :is(button, a) {
+  flex: 1 1 140px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid #6c8eae;
+  border-radius: 10px;
+  background: #143252;
+  color: #fff;
+  font: 700 16px/1.2 var(--pnm-type, system-ui), sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.actions > [data-main='true'] { background: #1265cc; border-color: #7bcfff; }
+.actions > :is(button, a):focus-visible { outline: 3px solid #94deff; outline-offset: 2px; }
+.crumbs ol { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.crumbs li { display: flex; align-items: center; color: #9fb3c6; }
+.crumbs li + li::before { content: '/'; margin-right: 6px; color: #64809a; }
+.crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: #b9dcf7; }
+@media (min-width: 769px) {
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .actions > :is(button, a) { flex: 0 1 auto; padding-inline: 20px; }
+}
+/* The bar along the bottom of a phone already holds Directions and Call. */
+@media (max-width: 768px) { .actions > [data-on-bar='true'] { display: none; } }

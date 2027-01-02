@@ -579,7 +579,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
   return (
     <MapSurfaceFrame
       className="pnm-map-surface--fill pnm-map-surface--primary"
-      eyebrow="National Discovery Grid"
+      eyebrow="Every Poker Room"
       title="Explore poker rooms"
       detail={`${mappedVenueCount} mapped locations · pan the map to search another area`}
       onLayoutChange={handleMapLayoutChange}

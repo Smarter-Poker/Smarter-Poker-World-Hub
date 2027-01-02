@@ -5,6 +5,7 @@ import { fetchShared } from '../../lib/poker-near-me/sharedGet';
 import dynamic from 'next/dynamic';
 import { supabase } from '../../lib/supabase';
 import { haversineMiles, timeAgo, getHeatLevel, getVenueLogoUrl, getVenueLogoFallback, saveFilters, loadFilters, isStaleData } from './pnm-utils';
+import { readMyGame } from '../../lib/poker-near-me/lobbyGames.mjs';
 import { cashRoomView, cashStatuses, cashVariants } from '../../lib/poker-near-me/cashGameView.mjs';
 import { PAGE_SIZE_LIVE, INITIAL_VISIBLE_LIVE } from './discoveryController';
 import { busEmit } from '../../engine/EventBus';
@@ -142,7 +143,7 @@ function SourceBadge({ source, dataMode }) {
                 background: 'rgba(170,184,196,0.1)', border: '1px solid rgba(170,184,196,0.28)',
                 padding: '2px 6px', borderRadius: 4, fontWeight: 800,
             }} title="Game Listing Only; Current Table Count Is Unknown">
-                Catalog
+                Listed
             </span>
         );
     }
@@ -182,7 +183,7 @@ function SourceBadge({ source, dataMode }) {
             borderRadius: 4,
             fontWeight: 800,
         }}>
-            {isLive ? 'Live Observed' : (source === 'catalog' ? 'Catalog' : 'No Current Data')}
+            {isLive ? 'Live Observed' : (source === 'catalog' ? 'Listed' : 'No Current Data')}
         </span>
     );
 }
@@ -259,7 +260,7 @@ function LiveGamesFeed({
         savedFiltersRef.current = typeof window !== 'undefined' ? loadFilters('lgf', {}) : {};
     }
     const savedFilters = savedFiltersRef.current;
-    const [mapExpanded, setMapExpanded] = useState(savedFilters.mapExpanded ?? true);
+    const [mapExpanded, setMapExpanded] = useState(savedFilters.mapExpanded ?? !(typeof window !== 'undefined' && window.innerWidth <= 768));
 
     // ─── GPS LOCATION CARRYOVER — restore from localStorage when prop is null ───
     const [restoredLocation, setRestoredLocation] = useState(null);
@@ -325,7 +326,9 @@ function LiveGamesFeed({
         : internalFilterStakes;
 
     const filterSort = internalFilterSort;
+    // Starts on the game saved on the lobby; the two share their names.
     const [cashVariant, setCashVariant] = useState('all');
+    useEffect(() => { const { game } = readMyGame(); if (game !== 'ALL') setCashVariant(game); }, []);
     const [cashStatus, setCashStatus] = useState('all');
     // DEAD-CODE FIX: setFilterRadius / setFilterSort had no consumer — the radius change
     // path that survives lives in the handler further down (see setGlobalFilters below).
@@ -566,7 +569,7 @@ function LiveGamesFeed({
     }, [fetchGlobalLiveData]);
 
     // ─── FILTER & MERGE (with fallback to last-known data) ───
-    const eligibleVenues = useMemo(() => {
+    const { eligibleVenues, everyRoom } = useMemo(() => {
         const liveEntries = Object.values(liveData || {});
 
         const directoryIndex = buildVenueDirectoryIdentityIndex(venues);
@@ -707,7 +710,10 @@ function LiveGamesFeed({
         }
 
         // 2. Filter by Distance
+        // With no area chosen the list asks for one; the map still shows where poker is.
+        let everyRoom = null;
         if (filterRadius !== 'any') {
+            if (!effectiveLocation) everyRoom = list;
             list = effectiveLocation ? localRows(list, effectiveLocation, filterRadius) : [];
         }
 
@@ -715,7 +721,9 @@ function LiveGamesFeed({
         // players or open seats. A room's other games cannot satisfy a filter.
         const now = Date.now();
         const scope = { gameType: filterGameType, stakes: filterStakes, variant: cashVariant, status: cashStatus };
-        list = list.map(venue => cashRoomView(venue, scope, now)).filter(Boolean);
+        const inScope = (rooms) => rooms.map(venue => cashRoomView(venue, scope, now)).filter(Boolean);
+        list = inScope(list);
+        if (everyRoom) everyRoom = inScope(everyRoom);
 
         // 5. Sort (null-safe for unknown catalog counts; falls back from distance to
         //    activity order when no location is active so live rooms surface first)
@@ -745,7 +753,7 @@ function LiveGamesFeed({
             return compareByActivity(a, b);
         });
 
-        return list;
+        return { eligibleVenues: list, everyRoom };
     }, [venues, liveData, filterState, filterRadius, filterSort, filterGameType, filterStakes, effectiveLocation, calcDist, cashVariant, cashStatus]);
 
     // ─── SEARCH LOGIC ───
@@ -985,7 +993,7 @@ function LiveGamesFeed({
                             the running badge; catalog rows keep the count unknown. */}
                         {isCatalog ? (
                             <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(170,184,196,0.1)', color: '#d8e4ec', border: '1px solid rgba(170,184,196,0.28)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                {runsOnEventDays(v.hours) ? 'Runs On Event Days' : 'Games Listed, Live Count Unknown'}
+                                {runsOnEventDays(v.hours) ? 'Runs On Event Days' : 'Games Listed, Ask For Tables'}
                             </span>
                         ) : v._hasPublishedActivity && isModelled ? (
                             /* Modelled counts: no pulsing "live" dot, no "Running" claim. */
@@ -1263,9 +1271,9 @@ function LiveGamesFeed({
                         <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
                     </svg>
                     <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: LGF_CAUTION.ink }}>Using Cached Data - Intelligence Engines Are Syncing</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: LGF_CAUTION.ink }}>Showing Saved Listings</div>
                         <div style={{ fontSize: 12, color: LGF_CAUTION.inkSoft, marginTop: 1 }}>
-                            Showing Saved Listings While The Feed Is Unavailable.
+                            Live Counts Are Not Loading Right Now.
                         </div>
                     </div>
                     <button
@@ -1328,7 +1336,7 @@ function LiveGamesFeed({
                     <div>
                         <div style={{ fontSize: 13, fontWeight: 700, color: LGF_CAUTION.ink }}>Live Data May Be Outdated</div>
                         <div style={{ fontSize: 12, color: LGF_CAUTION.inkSoft, marginTop: 2 }}>
-                            Last Network Sync: {globalStats.lastScrape ? timeAgo(globalStats.lastScrape) : 'Unknown'}. Intelligence Engines May Be Experiencing Delays.
+                            Last Updated: {globalStats.lastScrape ? timeAgo(globalStats.lastScrape) : 'Unknown'}. New Counts Are Late.
                         </div>
                     </div>
                 </div>
@@ -1350,10 +1358,10 @@ function LiveGamesFeed({
                     {mapExpanded && (
                         <div id="pnm-live-games-map">
                             <VenueMap
-                                venues={mergedVenues.filter(v => v.latitude && v.longitude)}
+                                venues={(mergedVenues.length || !everyRoom ? mergedVenues : everyRoom).filter(v => v.latitude && v.longitude)}
                                 userLocation={effectiveLocation}
                                 radiusMiles={filterRadius}
-                                mapEyebrow="Cash Game Signal Grid"
+                                mapEyebrow="Cash Games"
                                 mapTitle="Where Games Usually Run"
                                 mapDetail={mergedVenues.some(v => v._isLive)
                                     ? 'Select A Room For Table Counts And Waitlists'
@@ -1421,7 +1429,7 @@ function LiveGamesFeed({
                                     <div style={{ width: 64, height: 64, borderRadius: 32, background: LGF_CAUTION.wellSoft, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
                                         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={LGF_CAUTION.glyphSoft} strokeWidth="1.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                                     </div>
-                                    <p style={{ fontSize: 16, fontWeight: 700, color: LGF_CAUTION.ink, margin: '0 0 4px' }}>Intelligence Engines Are Syncing</p>
+                                    <p style={{ fontSize: 16, fontWeight: 700, color: LGF_CAUTION.ink, margin: '0 0 4px' }}>Live Counts Are Not Loading</p>
                                     <p style={{ fontSize: 13, color: LGF_CAUTION.inkSoft, marginBottom: 16 }}>Live Game Data Is Being Refreshed. Check Back In A Few Minutes.</p>
                                     <button onClick={() => fetchGlobalLiveData(true)} disabled={isRefreshing} style={{ padding: '10px 20px', borderRadius: 10, background: LGF_CAUTION.well, border: `1px solid ${LGF_CAUTION.edge}`, color: LGF_CAUTION.ink, fontSize: 13, fontWeight: 700, cursor: isRefreshing ? 'wait' : 'pointer', fontFamily: 'inherit' }}>
                                         {isRefreshing ? 'Retrying...' : 'Retry Now'}
@@ -1567,7 +1575,7 @@ class LiveGamesFeedErrorBoundary extends React.Component {
                         <path d="M3 22v-6h6"/><path d="M21 12a9 9 0 01-15 6.7L3 16"/>
                     </svg>
                 </div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: LGF_CAUTION.ink, marginBottom: 6 }}>Intelligence Engines Syncing</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: LGF_CAUTION.ink, marginBottom: 6 }}>Live Counts Are Not Loading</div>
                 <div style={{ fontSize: 12, color: LGF_CAUTION.inkSoft, marginBottom: 20 }}>Live Data Is Refreshing. Retrying Automatically...</div>
                 <button onClick={() => this.setState({ hasError: false })} style={{ padding: '9px 20px', borderRadius: 10, fontSize: 13, fontWeight: 700, background: LGF_CAUTION.well, border: `1px solid ${LGF_CAUTION.edge}`, color: LGF_CAUTION.ink, cursor: 'pointer', fontFamily: 'inherit' }}>Retry Now</button>
             </div>

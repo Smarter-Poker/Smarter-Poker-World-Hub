@@ -7,7 +7,7 @@
  * Calculator entry that the calculator could not back. A sweep of every
  * other entry against the code of the page it describes found many more:
  * features that do not exist (Jarvis chat, cash game alerts, venue compare
- * in Discovery Tools, league qualification, a home game seating chart),
+ * in More Tools, league qualification, a home game seating chart),
  * paused systems described as running (training challenges and training
  * tournament registration), a news feed called hourly that is gathered
  * every two to four hours, counts that were wrong (glossary terms, angle
@@ -44,7 +44,7 @@ const REMOVED = [
   [/Curated Rather Than Scraped|Jarvis Adds Tactical Analysis/, 'Video Library ingests channel feeds; no Jarvis analysis is mounted there'],
   [/And 71 More|Seventy Four Terms/, 'The glossary count is not 74'],
   [/Shows What Is Actually Running|What Is Running Right Now, Room By Room|What Is Running Right Now Without Waiting/, 'Running table counts are unavailable without qualified observations'],
-  [/Compare Two Venues Side By Side|Game Trends And Peak Hours/, 'Discovery Tools have no venue compare; peak hours are VIP and need observed history'],
+  [/Compare Two Venues Side By Side|Game Trends And Peak Hours/, 'More Tools have no venue compare; peak hours are VIP and need observed history'],
   [/A Cash Game Running At Your Stakes/, 'Alerts match published tournaments only'],
   [/Filtered By Distance|Buy In, Guarantee And Distance/, 'Daily tournaments filter by day, game, buy in and guarantee'],
   [/A Home Game You Have Asked To Join/, 'Saved Places holds rooms, tours and series'],

@@ -11,8 +11,6 @@ import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-
 import { qualifiedScheduleZone, scheduleDateStatus } from '../../../src/lib/poker-near-me/scheduleTemporal.mjs';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
-import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
-import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 import useHasMounted from '../../../src/hooks/useHasMounted';
 import {
@@ -610,11 +608,6 @@ function SeriesSummary({ series }) {
     <section className="series-summary" aria-label="Series Summary">
       <h1>{(typeof seriesHeading === 'function' ? seriesHeading(series) : '') || series.name}</h1>
       {factKernel && <p className="series-aeo-kernel">{factKernel}</p>}
-      <SmarterScheduleAlertBar
-        variant="series"
-        label={(typeof seriesHeading === 'function' ? seriesHeading(series) : '') || series.name}
-        redirectPath={`/hub/series/${encodeURIComponent(String(series.id || ''))}`}
-      />
       <dl className="stats-grid-dl">
         {place && (
           <div>
@@ -1580,11 +1573,6 @@ export default function SeriesDetailPage({ seoSeries = null }) {
           </div>
         </PokerNearMePanelShell>
 
-        <SmarterScheduleAlertBar
-          variant="series"
-          label={decodeHtml((typeof seriesHeading === 'function' ? seriesHeading(series) : '') || series.name)}
-          redirectPath={`/hub/series/${encodeURIComponent(String(series.id || id || ''))}`}
-        />
 
         {/* Key Stats Grid */}
         <PokerNearMePanelShell className="stats-grid" bodyClassName="stats-grid__body" aria-label="Tournament Series Quick Facts">
@@ -1640,21 +1628,11 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         </PokerNearMePanelShell>
 
         <div style={{ margin: '18px 0', display: 'grid', gap: 18 }}>
-          <SmarterAccountUnlockGate
+          <SmarterAccountUnlockGate compact
             variant="live-venue-intel"
             context={`series-${String(id || 'detail')}`}
             title={`Track ${series?.name || 'This Poker Series'} Events, Buy-Ins & Alerts Free`}
             redirectPath={`/hub/series/${id || ''}`}
-          />
-          <SmarterConversionCta
-            eyebrow="Free Tournament Series Companion"
-            title="Save This Series Schedule & Track Live Buy-Ins Free"
-            description="Create A Free Smarter.Poker Account To Bookmark Events, Sync Tournament Schedules, And Track Your Live Poker Bankroll."
-            primaryLabel="Create Free Account"
-            primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/series/${id || ''}`)}&src=series`}
-            secondaryLabel="Sign In"
-            secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/hub/series/${id || ''}`)}`}
-            highlights={['Free Account', 'Schedule Alerts', 'Bankroll Tracker']}
           />
         </div>
 

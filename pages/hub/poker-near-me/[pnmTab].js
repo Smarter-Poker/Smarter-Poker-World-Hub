@@ -26,7 +26,6 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import { datasetSchema } from '../../../src/lib/seo/hubPageSchema';
 import HubPageSummary, { HUB_PAGE_SUMMARIES } from '../../../src/components/seo/HubPageSummary';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
-import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { useRouter } from 'next/router';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
@@ -1942,7 +1941,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
     // REQUEST FLOOD FIX (2026-11-28): the merge keeps `prev` when nothing
     // changed, so a re-fetch of the same venues no longer hands every
-    // directory consumer (map, geofence, the Discovery Tools) a new array.
+    // directory consumer (map, geofence, the More Tools) a new array.
     // Social pages and standalone home groups (tagged by fetchVenues) still
     // get pins, and fresh fields still overwrite catalog venues.
     setAllVenuesForMap((prev) => mergeLiveVenuesIntoMapDirectory(prev, venues));
@@ -3749,7 +3748,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     >
       <div className={leadingPrimary === 'more' ? 'pnm-route-announcer' : undefined}>
         <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-          <h2 id="pnm-section-more-title" className="pnm-section__title">Discovery Tools</h2>
+          <h2 id="pnm-section-more-title" className="pnm-section__title">More Tools</h2>
           <p className="pnm-section__hint">Best Time To Go, Road Trips, The Social Feed, Game Alerts, Near Me Now And Trip Costs.</p>
         </PokerNearMePanelShell>
       </div>
@@ -4379,13 +4378,6 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               </p>
               <div className="pnm-main">
                 <div id="main-content" className="pnm-content" ref={contentRef}>
-                  {['map', 'events-calendar', 'venues', 'tournaments'].includes(canonicalSlug) && (
-                    <SmarterScheduleAlertBar
-                      variant="map"
-                      label={canonicalSlug === 'events-calendar' ? 'Poker Events & Schedules' : 'Poker Rooms Near You'}
-                      redirectPath={`/hub/poker-near-me/${canonicalSlug}`}
-                    />
-                  )}
                   {/* Fetch error retry banner — A11Y FIX: this was a clickable <div>,
                       which made the page's primary recovery affordance unreachable by
                       keyboard. aria-live announces the failure without overriding the
@@ -4496,7 +4488,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                 body, and it renders on the server for the tab the URL asks
                 for. */}
             <div style={{ margin: '20px auto', maxWidth: 1120, padding: '0 16px' }}>
-              <SmarterAccountUnlockGate
+              <SmarterAccountUnlockGate compact
                 variant="live-venue-intel"
                 context={`pnm-tab-${canonicalSlug}`}
                 title="Save Your Rooms & Hear When A Game Is On With A Free Account"

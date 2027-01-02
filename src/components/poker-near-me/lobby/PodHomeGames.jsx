@@ -374,7 +374,7 @@ export default function PodHomeGames({
 
           {discovering ? (
             <LobbyPodState kind="loading" title="Searching Home Games">
-              <p>Checking The Club Commander Directory For Matching Public Games.</p>
+              <p>Looking For Public Games.</p>
             </LobbyPodState>
           ) : null}
 

@@ -175,7 +175,7 @@ const PodVenueSearchEngine = ({
   return (
     <LobbyPodConsole className="pnm-lobby-pod--venue-search">
       <LobbyPodControlPanel
-        title="Discovery Controls"
+        title="Filters"
         description="Set Location, Venue, Game, State, Buy-In, And Sort Preferences."
         icon="filter"
       >
@@ -346,10 +346,10 @@ const PodVenueSearchEngine = ({
       {fetchError && (
         <LobbyPodState
           kind="error"
-          title="Venue Directory Unavailable"
+          title="Rooms Are Not Loading"
           action={onRetry ? (
             <LobbyPodAction variant="danger" onClick={onRetry} disabled={loading}>
-              {loading ? 'Retrying Directory' : 'Retry Directory'}
+              {loading ? 'Trying Again' : 'Try Again'}
             </LobbyPodAction>
           ) : null}
         >
@@ -371,7 +371,7 @@ const PodVenueSearchEngine = ({
 
           {loading && results.length === 0 ? (
             <LobbyPodState kind="loading" title="Searching Venues">
-              <p>Applying Your Location And Discovery Filters.</p>
+              <p>Finding Rooms Around You.</p>
             </LobbyPodState>
           ) : null}
 

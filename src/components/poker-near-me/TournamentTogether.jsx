@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { getAuthUserId, getFreshAccessToken } from '../../lib/authUtils';
 import { buildBankrollSessionHandoffUrl } from '../../lib/poker-near-me/tournamentIntelligence.mjs';
 import { rememberAlerts, suggestAlerts } from '../../lib/poker-near-me/alertPrompt.mjs';
+import { openQuickSignup } from '../seo/quickSignup';
 import { remindMeToo } from './TournamentValueBadges';
 import { askAFriendHref, friendsGoingLine, tournamentPagePath, tournamentShareText } from '../../lib/poker-near-me/tournamentPage.mjs';
 
@@ -71,10 +72,10 @@ export function GoingButton({ tournament, timeZone, className, style }) {
   if (!listed || account === undefined) return null;
   if (!account) {
     return (
-      <a className={className} style={style} data-testid="tournament-going"
-        href={`/auth/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}>
-        Sign In To Say You Are Going
-      </a>
+      <button type="button" className={className} style={style} data-testid="tournament-going"
+        onClick={() => openQuickSignup({ source: 'tournament_going', title: 'Say You Are Going, Free', redirectPath: window.location.pathname + window.location.search })}>
+        I&rsquo;m Going
+      </button>
     );
   }
   const mine = store.account === account;

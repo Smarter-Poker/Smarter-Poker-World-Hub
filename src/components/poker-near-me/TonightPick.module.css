@@ -1,0 +1,22 @@
+.pick { box-sizing: border-box; display: grid; gap: 10px; margin: 10px 0 18px; color: #f4f9ff; }
+.pick h2 { margin: 0; font-size: 24px; line-height: 1.15; }
+.pick > .game { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 6px 14px; border: 1px solid #35536f; border-radius: 10px; background: #0a1a2c; color: #d5e5f3; font: 600 15px/1.3 var(--pnm-type, system-ui), sans-serif; text-align: left; cursor: pointer; }
+.game b { color: #8fd0ff; }
+.first { display: grid; gap: 10px; padding: 14px; border: 1px solid #7bb7ea; border-radius: 14px; background: linear-gradient(170deg, #1c4570 0%, #0e2644 50%, #081627); }
+.pick .first > a:first-child { padding: 0; min-height: 0; border: 0; background: none; box-shadow: none; display: block; color: #fff; text-decoration: none; }
+.first strong { display: block; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.first > a span { display: block; margin-top: 3px; color: #cfe6f8; font-size: 17px; font-weight: 600; }
+.first ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.35; }
+.first li { padding-left: 16px; position: relative; }
+.first li::before { content: ''; position: absolute; left: 1px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: #7bcfff; }
+.first p, .pick > p { margin: 0; font-size: 16px; line-height: 1.4; }
+.go { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick .go > a { flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 48px; padding: 8px 12px; border: 1px solid #6c8eae; border-radius: 10px; background: #143252; color: #fff; font: 700 16px/1.2 var(--pnm-type, system-ui), sans-serif; text-align: center; text-decoration: none; }
+.pick .go > a[data-main='true'] { background: #1265cc; border-color: #7bcfff; }
+.rest { display: grid; gap: 8px; }
+.rest h3 { margin: 4px 0 0; color: #b9cbdc; font-size: 15px; }
+.pick .rest > a { display: block; min-height: 48px; box-sizing: border-box; padding: 10px 14px; border: 1px solid #35536f; border-radius: 10px; background: #0a1a2c; color: #fff; text-decoration: none; }
+.rest strong { display: block; font-size: 17px; }
+.rest span { display: block; margin-top: 2px; color: #b9cbdc; font-size: 15px; line-height: 1.35; }
+.pick :is(a, button):focus-visible { outline: 3px solid #94deff; outline-offset: 2px; }
+@media (min-width: 769px) { .rest { grid-template-columns: 1fr 1fr; } .rest h3 { grid-column: 1 / -1; } .go a { flex: 0 1 auto; padding-inline: 22px; } }

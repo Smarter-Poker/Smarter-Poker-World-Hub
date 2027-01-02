@@ -61,7 +61,7 @@ export default function PodTours({
 
       {!toursLoaded && filteredTours.length === 0 ? (
         <LobbyPodState kind="loading" title="Loading Poker Tours">
-          <p>Connecting To The National Tour Directory.</p>
+          <p>Loading Poker Tours.</p>
         </LobbyPodState>
       ) : null}
 

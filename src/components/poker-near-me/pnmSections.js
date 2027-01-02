@@ -19,7 +19,7 @@ export const PRIMARY_SECTIONS = [
   { key: 'live', label: 'Live', heading: 'Cash Games Near Me', live: true },
   { key: 'map', label: 'Map', heading: 'Poker Room Map' },
   { key: 'saved', label: 'Saved', heading: 'Saved Poker Places' },
-  { key: 'more', label: 'More', heading: 'Discovery Tools' },
+  { key: 'more', label: 'More', heading: 'More Tools' },
 ];
 
 export const EVENT_SECTIONS = [
@@ -103,7 +103,7 @@ export function eventSectionForSlug(slug) {
   return resolved && EVENT_SECTION_KEYS.has(resolved) ? resolved : null;
 }
 
-/** Map a route slug onto its specific Discovery Tools subsection, if any. */
+/** Map a route slug onto its specific More Tools subsection, if any. */
 export function moreSectionForSlug(slug) {
   const raw = normalizeSlugKey(slug);
   if (!raw) return null;

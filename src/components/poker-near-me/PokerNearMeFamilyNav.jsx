@@ -28,7 +28,7 @@ const FAMILY_LINKS = [
   { label: 'Trip Planner', href: '/hub/poker-near-me/roadtrip', matches: ['/hub/poker-near-me/roadtrip'] },
   { label: 'Alerts', href: '/hub/poker-near-me/alerts', matches: ['/hub/poker-near-me/alerts'] },
   { label: 'Friends', href: '/hub/friends', matches: ['/hub/friends'] },
-  { label: 'Discovery Tools', href: '/hub/poker-near-me/more', matches: ['/hub/poker-near-me/more'] },
+  { label: 'More Tools', href: '/hub/poker-near-me/more', matches: ['/hub/poker-near-me/more'] },
   { label: 'Compare Venues', href: '/hub/poker-near-me/compare', matches: ['/hub/poker-near-me/compare'] },
 ];
 const sections = [
@@ -110,7 +110,7 @@ export default function PokerNearMeFamilyNav({ className = '' }) {
         </Link>;
       })}
       <button type="button" aria-label="Search Poker Near Me" aria-haspopup="dialog" onClick={openSearch}>
-        <DiscoveryArt index={14}/>Search
+        <DiscoveryArt index={14}/><span>Search<span className="pnm-explore__more"> Rooms</span></span>
       </button>
       <button type="button" aria-label="Explore Poker" aria-haspopup="dialog" onClick={() => directory.current?.showModal()}>
         <DiscoveryArt index={8}/>Explore

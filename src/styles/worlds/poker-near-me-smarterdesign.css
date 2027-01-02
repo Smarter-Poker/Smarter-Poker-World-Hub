@@ -600,8 +600,25 @@ body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button)
 /* Search and Explore are buttons, and the site's 16px phone rule for buttons outranks the
    size above, so they stood larger than the three links beside them. */
 nav.pnm-explore.pnm-explore.pnm-explore > button {font-size:clamp(13px,3.65vw,18px)}
-@media(max-width:480px) {
-  body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button) {flex-direction:column;gap:0}
+/* A phone has Nearby, Map and Events in the bar along its bottom. The top keeps what that bar
+   does not have, a search you can see and everything else, and the title takes one line. The
+   two rows used to fill a fifth of the first screen (2027-01-02). */
+.pnm-explore__more {display:none}
+@media(max-width:768px) {
+  body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore {gap:8px;padding:6px 12px}
+  body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > a {display:none}
+  body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > button {min-height:46px;gap:8px;font-size:16px}
+  nav.pnm-explore.pnm-explore.pnm-explore > button {font-size:16px}
+  body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > button[aria-label="Search Poker Near Me"] {justify-content:flex-start;padding-inline:12px;color:#c8daea!important}
+  body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > button[aria-label="Explore Poker"] {flex:0 0 auto;padding-inline:12px;background:var(--discovery-glass)!important;border-color:#51759c!important}
+  .pnm-explore__more {display:inline}
+  body.world-poker-near-me .venue-page .pnm-map-surface:not(.pnm-map-surface--fullscreen) {height:330px;min-height:0}
+  /* A room's own name is the title of its page. */
+  .pnm-sd-top[data-phone="none"] {display:none}
+  .pnm-explore > button .pnm-art {width:26px}
+  :is(.pnm-sd-top,.pnm-sd-titlebar) header.pnm-sd-header.pnm-sd-header {--seal-size:36px;min-height:52px;padding:5px 54px 5px 10px;gap:9px}
+  :is(.pnm-sd-top,.pnm-sd-titlebar) header.pnm-sd-header.pnm-sd-header > div {padding-right:0;padding-top:0}
+  :is(.pnm-sd-top,.pnm-sd-titlebar) header.pnm-sd-header.pnm-sd-header :is(h1,p) {font-size:22px!important;line-height:1.05}
 }
 body.world-poker-near-me .pnm-nearby a.pnm-game {
   background:radial-gradient(ellipse at 0 0,#28538677,transparent 65%),var(--discovery-glass)!important;
@@ -1334,7 +1351,7 @@ body.world-poker-near-me nav.pnm-sub-tabs.pnm-sub-tabs > .pnm-sub-tab.pnm-sub-ta
 }
 @media (max-width: 720px) {
   /* Six tools do not fit one row on a phone, and the cards just below open the same six. */
-  body.world-poker-near-me nav.pnm-sub-tabs.pnm-sub-tabs[aria-label='Discovery Tools'] {
+  body.world-poker-near-me nav.pnm-sub-tabs.pnm-sub-tabs[aria-label='More Tools'] {
     display: none !important;
   }
 }
@@ -1504,6 +1521,7 @@ body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true
   .dt-all-filters.dt-all-filters {display:flex!important;align-items:center;order:9}
   .filters-dropdown-group[data-all="false"] > :is(#dt-state-filter,#dt-type-filter,#dt-gtd-filter,#dt-sort-filter,#dt-time-slot-filter,#dt-grade-filter,
     [data-testid="late-reg-open-filter-btn"],[data-testid="daily-value-filter-btn"],[data-testid="daily-export-csv-btn"],[data-testid="daily-compare-top3-link"],
+    #dt-game-filter,#dt-distance-filter,[data-testid="playing-tonight-filter-btn"],[data-testid="daily-save-radar-btn"],.pnm-clear-btn,
     [data-testid="daily-webcal-subscribe-link"],.pnm-print-schedule-btn,[aria-label="Tournament Format"],.dt-plan-note) {display:none!important}
 }
 
@@ -1630,3 +1648,53 @@ body.world-poker-near-me .pnm-map-surface .pnm-where-i-am__note {margin:0;paddin
 .pnm-next-up span {min-width:0;font-size:14px;line-height:1.35;color:#b9c8d7}
 .pnm-next-up strong {display:block;color:#fff;font-size:16px}
 .pnm-next-up a:focus-visible {outline:2px solid #8fd0ff;outline-offset:2px}
+
+/* City and state pages: the place, what is on, then a list of rooms a thumb can run down. */
+body .pnm-location-listing .pnm-location-hero.pnm-location-hero {display:block;box-sizing:border-box;max-width:1120px;margin:8px auto 10px;padding:0 16px;color:#f4f9ff}
+.pnm-location-hero h1 {margin:0;font:800 clamp(24px,6.6vw,38px)/1.12 var(--pnm-type,system-ui),sans-serif;color:#fff;overflow-wrap:anywhere}
+.pnm-location-hero ol {display:flex;flex-wrap:wrap;gap:0 6px;margin:0;padding:0;list-style:none;font-size:14px}
+.pnm-location-hero li + li::before {content:'/';margin-right:6px;color:#64809a}
+.pnm-location-hero li a {display:inline-flex;align-items:center;min-height:44px;color:#b9dcf7}
+.pnm-location-more {display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.pnm-location-more a {flex:1 1 150px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:48px;padding:8px 12px;border:1px solid #6c8eae;border-radius:10px;background:#143252;color:#fff;font:700 16px/1.2 var(--pnm-type,system-ui),sans-serif;text-align:center;text-decoration:none}
+@media screen and (max-width:768px) {
+  body.world-poker-near-me .pnm-location-listing .pnm-location-listing__grid {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card.pnm-location-card {min-height:0;margin:0;padding:0;border:1px solid #35536f;border-radius:12px;background:#0a1a2c}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card a[aria-label] {display:grid!important;grid-template-columns:84px minmax(0,1fr)!important;gap:12px;align-items:center;min-height:0;padding:10px 12px!important;text-decoration:none}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card__media.pnm-location-card__media {position:relative;width:84px;height:56px;min-height:0;aspect-ratio:auto;margin:0;border-radius:8px;overflow:hidden;background:#0d2136}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card__media img {position:static;width:100%;height:100%;max-width:none;object-fit:contain;transform:none}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card__body.pnm-location-card__body {min-height:0;padding:0;background:none}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card__body > span {display:none}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card__body h2 {margin:0;font-size:18px;line-height:1.2}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card__body > p {margin:2px 0 4px;font-size:14px}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card__facts {display:flex;flex-wrap:wrap;gap:0 8px;margin:0;font-size:14px}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card__facts > span {border:0;padding:0;background:none;color:#b9cbdc;font-size:14px;line-height:1.4}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card__cash[data-catalog='true'] {display:none}
+  body.world-poker-near-me .pnm-location-listing .pnm-next-up > li:nth-child(n+6) {display:none}
+  body.world-poker-near-me .pnm-location-listing .pnm-location-card__facts > .pnm-location-card__cash {background:none;flex:1 0 100%;color:#8fd0ff;font-weight:700}
+}
+
+/* A tournament leads with when, how much and for how much. */
+body.world-poker-near-me .tournament-card .card-lead {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0 0 8px}
+body.world-poker-near-me .tournament-card .card-lead > span {display:inline;margin:0;padding:0;border:0;background:none;color:#fff;font:800 21px/1.2 var(--pnm-type,system-ui),sans-serif;white-space:nowrap}
+body.world-poker-near-me .tournament-card .card-lead .card-tz {font-size:14px;font-weight:600;color:#b9cbdc}
+body.world-poker-near-me .tournament-card .card-lead .card-gtd {color:#8fd0ff;font-size:18px}
+body.world-poker-near-me .tournament-card .card-top-meta {padding:0}
+body.world-poker-near-me .tournament-card :is(.card-tournament-name,.card-tournament-name a) {color:#e8f2fb;font-size:17px;font-weight:700}
+body.world-poker-near-me .tournament-card .card-venue.card-venue {color:#b9dcf7;font-size:16px}
+@media screen and (max-width:640px) {
+  body.world-poker-near-me .filters-dropdown-group[data-all="false"] {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px;padding:0}
+  body.world-poker-near-me .filters-dropdown-group[data-all="false"] > :is(button,select) {width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;padding-inline:10px!important;text-align:center}
+  body.world-poker-near-me .filters-dropdown-group[data-all="false"] > .pnm-console-cta {order:-1;font-size:14px}
+  body.world-poker-near-me .dt-header .dt-source-state--ready,body.world-poker-near-me .dt-header .dt-source-state time {display:none}
+  body.world-poker-near-me .day-selector .day-tabs-row {display:grid!important;grid-template-columns:minmax(0,1fr) 52px;gap:6px}
+  body.world-poker-near-me .day-selector .calendar-btn.calendar-btn {width:52px!important;min-width:52px!important;padding:0!important}
+  body.world-poker-near-me .day-selector .calendar-btn > span {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
+
+/* The map page on a phone: the map from edge to edge, under one row of controls. */
+@media screen and (max-width:640px) {
+  body.world-poker-near-me .map-tab-container .pnm-map-surface__identity {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  body.world-poker-near-me .map-tab-container .pnm-map-surface__header {justify-content:center}
+  body.world-poker-near-me .map-tab-container .pnm-map-surface {width:100vw;margin-inline:calc(50% - 50vw);height:calc(100dvh - 150px)}
+}

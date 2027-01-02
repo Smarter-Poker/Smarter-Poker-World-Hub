@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/router';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
-import { getActiveGuestOffer, subscribeGuestOffers } from '../../lib/seo/guestOffers.mjs';
+import { getActiveGuestOffer, isPokerNearMePath, subscribeGuestOffers } from '../../lib/seo/guestOffers.mjs';
 import styles from './NewsletterCaptureBar.module.css';
 
 export const WIRE_SUBSCRIBED_KEY = 'sp_wire_subscribed_v1';
@@ -437,7 +437,7 @@ export default function NewsletterCaptureBar({
     }, [activePath, alwaysVisible]);
 
     const cleanPath = normalizeCapturePath(activePath);
-    const routeEligible = isNewsletterCaptureRoute(activePath);
+    const routeEligible = isNewsletterCaptureRoute(activePath) && !isPokerNearMePath(activePath);
     const effectiveSource = String(source || '').trim() || deriveCaptureSource(cleanPath);
 
     // Article, Weekly Wire index, Magazine newsstand, Live Edition and issue pages mount

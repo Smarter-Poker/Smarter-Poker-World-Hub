@@ -1802,7 +1802,7 @@ export function renderLocationDirectoryMarkdown({
     ? `?venues=${encodeURIComponent(venues.slice(0, 3).map((v) => v.id).filter(Boolean).join(','))}`
     : '';
   lines.push(
-    '## Related Live Poker Discovery Tools',
+    '## Related Live Poker More Tools',
     '',
     `- [Daily & Nightly Poker Tournaments](https://smarter.poker/hub/daily-tournaments${stParam})`,
     `- [Upcoming Poker Events & Festival Calendar](https://smarter.poker/hub/events-calendar${stParam})`,

@@ -258,7 +258,7 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Poker Venue Directory', href: '/hub/poker-near-me/venues', text: 'The Same Rooms As A Filterable List.' },
       { name: 'Road Trip Planner', href: '/hub/poker-near-me/roadtrip', text: 'Poker Rooms Along A Route You Are Driving.' },
       { name: 'Browse By Location', href: '/hub/poker-near-me/in', text: 'Every State And City With A Poker Room.' },
-      { name: 'Discovery Tools', href: '/hub/poker-near-me/more', text: 'Best Time To Go, Road Trips, Alerts And Trip Costs.' },
+      { name: 'More Tools', href: '/hub/poker-near-me/more', text: 'Best Time To Go, Road Trips, Alerts And Trip Costs.' },
     ],
   },
   'pnm-live-games': {
@@ -313,9 +313,9 @@ export const HUB_PAGE_SUMMARIES = {
     ],
   },
   'pnm-more': {
-    heading: 'About The Poker Discovery Tools',
+    heading: 'About The Poker More Tools',
     lead:
-      'Discovery Tools Are The Parts Of Poker Near Me That Answer A Question Rather Than List A Place: The Best Time To Go When Enough Observed History Exists, A Road Trip Planner, A Social Feed For Nearby Venues, Tournament Alerts, The Closest Rooms To You Right Now, And A Trip Cost Calculator. The Road Trip Planner And Trip Cost Calculator Need VIP Or A Diamond Day Pass. Every Tool Reads The Same Venue Directory.',
+      'More Tools Are The Parts Of Poker Near Me That Answer A Question Rather Than List A Place: The Best Time To Go When Enough Observed History Exists, A Road Trip Planner, A Social Feed For Nearby Venues, Tournament Alerts, The Closest Rooms To You Right Now, And A Trip Cost Calculator. The Road Trip Planner And Trip Cost Calculator Need VIP Or A Diamond Day Pass. Every Tool Reads The Same Venue Directory.',
     links: [
       { name: 'Road Trip Planner', href: '/hub/poker-near-me/roadtrip', text: 'Poker Rooms Along A Route You Are Driving.' },
       { name: 'Poker Room Map', href: '/hub/poker-near-me/map', text: 'See The Whole Directory Geographically.' },

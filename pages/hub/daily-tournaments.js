@@ -28,19 +28,17 @@ import { PokerNearMeConsoleIcon } from '../../src/components/poker-near-me/Poker
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import PokerIdentityMark from '../../src/components/poker-near-me/PokerIdentityMark';
-import NextStartingEventBanner from '../../src/components/poker-near-me/NextStartingEventBanner';
 import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges, { TournamentReminderButton } from '../../src/components/poker-near-me/TournamentValueBadges';
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
-import TopPicksTonightCard from '../../src/components/poker-near-me/TopPicksTonightCard';
 import ThinGeoDemandCaptureCard from '../../src/components/growth/ThinGeoDemandCaptureCard';
 import { detectHolidayScheduleWarning } from '../../src/lib/poker-near-me/scheduleIntelligence.mjs';
 import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates, etagFetchJson } from '../../src/lib/poker-near-me/offlineCache';
 import TournamentFormatSelect from '../../src/components/poker-near-me/TournamentFormatSelect';
 import { GoingButton, ShareTournamentButton } from '../../src/components/poker-near-me/TournamentTogether';
 import { tournamentPagePath } from '../../src/lib/poker-near-me/tournamentPage.mjs';
-import { playingToday } from '../../src/lib/poker-near-me/lobbyGames.mjs';
+import { lobbyCaps, playingToday, readMyGame } from '../../src/lib/poker-near-me/lobbyGames.mjs';
 import { TOURNAMENT_FORMATS, matchesTournamentFormat, describeLateRegWindow, gradeTournamentStructure, findBustOutBackups, parseTimeToMinutes } from '../../src/lib/poker-near-me/tournamentValue.mjs';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
@@ -144,6 +142,7 @@ const BUYIN_RANGES = [
     { label: '$50 - $100', min: 50, max: 100 },
     { label: '$100 - $200', min: 100, max: 200 },
     { label: '$200+', min: 200, max: null },
+    ...lobbyCaps.map((max) => ({ label: `Up To $${max}`, min: null, max })),
 ];
 
 function formatTime(timeStr) {
@@ -623,6 +622,10 @@ export default function DailyTournaments() {
         if (!q.state && !q.game && !q.buyin && !q.maxBuyin && q.tonight !== '1' && typeof window !== 'undefined') {
             try {
                 const rawRadar = window.localStorage?.getItem('sp_pnm_player_radar_v1');
+                // The game saved on the lobby, until this screen has filters of its own.
+                const mine = readMyGame();
+                if (!rawRadar && mine.game !== 'ALL') setSelectedGameType(mine.game.toLowerCase());
+                if (!rawRadar && mine.cap) setSelectedBuyin(BUYIN_RANGES.find((r) => r.label === `Up To $${mine.cap}`) || BUYIN_RANGES[0]);
                 if (rawRadar) {
                     const radar = JSON.parse(rawRadar);
                     if (radar?.state && typeof radar.state === 'string') {
@@ -1544,6 +1547,10 @@ export default function DailyTournaments() {
                             Export CSV
                         </button>
 
+                        <button type="button" className="pnm-filter-select" data-testid="daily-save-radar-btn" onClick={handleSaveDefaultRadar}>
+                            {radarSavedToast ? 'Saved For Next Time' : 'Remember These Filters'}
+                        </button>
+
                         <PrintScheduleButton label="Print Schedule" />
 
                         <Link href={top3CompareHref} legacyBehavior>
@@ -1576,19 +1583,9 @@ export default function DailyTournaments() {
 
                     {/* Center - Tournament Cards */}
                     <div className="tournament-feed">
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
-                            <button
-                                type="button"
-                                data-testid="daily-save-radar-btn"
-                                onClick={handleSaveDefaultRadar}
-                                style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.35)', background: 'rgba(15,23,42,0.85)', color: '#bae6fd', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
-                            >
-                                {radarSavedToast ? 'Default Poker Radar Saved' : 'Save As Default Radar'}
-                            </button>
                             <span role="status" aria-live="polite" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
                                 {loading ? 'Loading Daily Tournaments' : `${sortedTournaments.length.toLocaleString()} Daily Tournaments Shown`}
                             </span>
-                        </div>
                         {!liveSwrData && offlineDailyFallback && (
                             <VenueOfflineBanner
                                 cachedAt={offlineDailyFallback.cachedAt}
@@ -1815,9 +1812,6 @@ export default function DailyTournaments() {
                                 })()}
                             </section>
                         )}
-                        {!loading && !tonightOnly && Array.isArray(sortedTournaments) && sortedTournaments.length > 0 && (
-                            <TopPicksTonightCard tournaments={sortedTournaments} viewerNow={viewerNow} center={userLocation} />
-                        )}
                         {error && !loading && !offlineDailyFallback ? (
                             <div className="empty-state error-state" style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)' }}>
                                 <p>Failed To Load Schedule</p>
@@ -1836,10 +1830,6 @@ export default function DailyTournaments() {
                             </div>
                         ) : (
                             <>
-                                {sortedTournaments.length > 1 && <NextStartingEventBanner
-                                    tournaments={sortedTournaments}
-                                    title={`Next Starting ${selectedDay} Tournament`}
-                                />}
                                 <div className="tournament-list">
                                     {(() => {
                                         const highlightedId = router?.query?.event ? String(router.query.event) : '';
@@ -1907,6 +1897,8 @@ export default function DailyTournaments() {
                     
                 </div>
 
+                <details className="pnm-about">
+                <summary>More Ways To Play And Plan</summary>
                 <section
                     data-testid="tournaments-online-warmup-capture-bar"
                     aria-label="Online Tournament Warmup Tables"
@@ -1996,8 +1988,9 @@ export default function DailyTournaments() {
                         </span>
                     </div>
                 </div>
+                </details>
                 <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
-                    <SmarterAccountUnlockGate
+                    <SmarterAccountUnlockGate compact
                         variant="live-venue-intel"
                         context="daily-tournaments"
                         redirectPath="/hub/daily-tournaments"
@@ -2999,19 +2992,23 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
             data-testid={isHighlighted ? 'daily-highlighted-event' : undefined}
             style={isHighlighted ? { outline: '2px solid #38bdf8', boxShadow: '0 0 0 4px rgba(56, 189, 248, 0.25)' } : undefined}
         >
-            {/* ── TOP ROW: Logo + Time badge (left) + Buy-in (right) ── */}
+            {/* When, how much, and for how much: what a player decides on, in the largest type. */}
+            <div className="card-lead">
+                <span className="card-time">
+                    {formatTime(t.start_time)}
+                    {(() => {
+                        const tzAbbr = formatRoomTimezoneAbbr(t.state, t.timezone || t.venue_timezone);
+                        return tzAbbr ? <span className="card-tz" data-testid="daily-card-tz"> {tzAbbr}</span> : null;
+                    })()}
+                </span>
+                <span className="card-buyin">{typeof t.buy_in === 'number' && t.buy_in > 0 ? `$${t.buy_in}` : (t.buy_in === 0 ? 'Free' : 'TBD')}</span>
+                {t.guaranteed > 0 && <span className="card-gtd">{formatMoney(t.guaranteed)} Guaranteed</span>}
+            </div>
             <div className="card-top">
                 <div className="card-logo-wrap">
                     <PokerIdentityMark src={t.logo_url} name={t.venue_name} size={56} />
                 </div>
                 <div className="card-top-meta">
-                    <span className="card-time">
-                        {formatTime(t.start_time)}
-                        {(() => {
-                            const tzAbbr = formatRoomTimezoneAbbr(t.state, t.timezone || t.venue_timezone);
-                            return tzAbbr ? <span className="card-tz" data-testid="daily-card-tz"> {tzAbbr}</span> : null;
-                        })()}
-                    </span>
                     {t.tournament_name && t.tournament_name !== t.venue_name && !t.tournament_name.match(/Buy In$/i) && !t.tournament_name.match(/^(pdf_action|viewport|fc-head|rh-flat|cookie|null|undefined)$/i) && t.tournament_name.length < 120 && (
                         <p className="card-tournament-name">{tournamentPagePath(t.id) ? <Link href={tournamentPagePath(t.id)}>{t.tournament_name}</Link> : t.tournament_name}</p>
                     )}
@@ -3036,7 +3033,6 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         )}
                         <span className={`tag game-type ${(t.game_type || '').toLowerCase()}`}>{formatGameType(t.game_type)}</span>
                         {t.format && <span className="tag format">{t.format}</span>}
-                        {t.guaranteed > 0 && <span className="tag guaranteed">{formatMoney(t.guaranteed)} GTD</span>}
                         {Number(t.bounty_amount) > 0 && <span className="tag" data-testid="daily-bounty-badge">${Number(t.bounty_amount).toLocaleString()} Bounty</span>}
                         {liveCashTables > 0 ? (
                             <span className="tag" data-testid="daily-live-cash-pill" style={{ borderColor: 'rgba(120, 194, 255, 0.45)', color: '#a7d8ff' }}>
@@ -3057,7 +3053,6 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         <TournamentValueBadges tournament={t} max={2} />
                     </div>
                 </div>
-                <span className="card-buyin">{typeof t.buy_in === 'number' && t.buy_in > 0 ? `$${t.buy_in}` : (t.buy_in === 0 ? 'Free' : 'TBD')}</span>
             </div>
 
             {/* Two things to do, and everything else behind More. */}

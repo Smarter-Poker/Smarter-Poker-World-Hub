@@ -832,7 +832,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
             })()}
 
             {/* Published cash-game count with its provenance (Live Now / Approx. /
-                Live + Estimated / Games Listed, Live Count Unknown) as live text. */}
+                Live + Estimated / Games Listed, Ask For Tables) as live text. */}
             {hasCashGameSignal && publishedCashGameLabel && (
                 <div className="pnm-console-card__provenance" data-mode={cashGameMode}>
                     {cashGameMode === 'live' && <span className="pnm-console-card__signal" aria-hidden="true" />}
@@ -891,7 +891,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                                                     {!repeatsSummary && (
                                                         <span className="vc3-game-tables" data-mode={rowCountUnknown ? 'catalog' : g?.is_simulated ? 'estimated' : 'reported'}>
                                                             {rowCountUnknown
-                                                                ? 'Live Count Unknown'
+                                                                ? 'Ask For Tables'
                                                                 : <>{g?.is_simulated ? 'Approx. ' : ''}{Number(g?.tables_running) || 0} {Number(g?.tables_running) === 1 ? 'Table' : 'Tables'}</>}
                                                         </span>
                                                     )}

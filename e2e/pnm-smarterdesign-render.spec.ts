@@ -367,7 +367,7 @@ async function pageSpecificFixes(page: Page, key: string) {
   }
   if (key === 'more') {
     for (const tool of ['.road-trip-planner', '.trip-calc', '.near-me-feed', '.tournament-alerts', '.social-layer', '.peak-activity-heatmap']) {
-      await expect(page.locator(tool).first(), `Discovery Tools mounts ${tool}`).toBeAttached({ timeout: 30_000 });
+      await expect(page.locator(tool).first(), `More Tools mounts ${tool}`).toBeAttached({ timeout: 30_000 });
     }
   }
   if (key === 'venue') {

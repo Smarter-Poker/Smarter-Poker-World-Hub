@@ -63,7 +63,7 @@ test('a room that runs on event days says so', () => {
   for (const hours of ['Event days 12:30pm-12:30am (confirm host and date)', 'Charity event weekends only (confirm dates with the organizer)', 'Annual charity event (see website for next date)', 'Times vary by host and event (check the regional calendar)']) assert.ok(runsOnEventDays(hours), hours);
   for (const hours of ['24/7', 'Daily 10am-4am', '', null, 'Sun 12pm-2am (closed for private events)']) assert.ok(!runsOnEventDays(hours), String(hours));
   assert.equal(cashGameCountLabel({ data_mode: 'catalog' }, 'Event days 12pm'), 'Runs On Event Days');
-  assert.equal(cashGameCountLabel({ data_mode: 'catalog' }, '24/7'), 'Games Listed, Live Count Unknown');
+  assert.equal(cashGameCountLabel({ data_mode: 'catalog' }, '24/7'), 'Games Listed, Ask For Tables');
 });
 
 test('staff see the rooms nobody has checked, and one alert while there are too many', async () => {

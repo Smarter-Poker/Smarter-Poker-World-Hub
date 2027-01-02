@@ -6,7 +6,7 @@ import { matchesPokerVariant, parseMoneyNumber } from './personalRanker.mjs';
 import { getVenueOpenStatus } from './openNow.mjs';
 
 export { getVenueOpenStatus };
-export const defaultLobbyChoices = Object.freeze({game:'ALL', cap:0, lead:0, saved:false, open:false, live:false});
+export const defaultLobbyChoices = Object.freeze({kind:'ANY', stakes:'ANY', game:'ALL', cap:0, lead:0, saved:false, open:false, live:false});
 
 export const lobbyCaps = [75,100,150,250,400,500,1000];
 export const travelMinutes = [15,30,45,60,90,120];
@@ -19,6 +19,8 @@ export function lobbyProfileKey(account) {
 // saved-room ID or an unknown choice from older versions of this screen.
 export function lobbyPreferences(input, account) {
   return {
+    kind: ['CASH','TOURNAMENT'].includes(input?.kind) ? input.kind : 'ANY',
+    stakes: ['LOW','MID','HIGH'].includes(input?.stakes) ? input.stakes : 'ANY',
     game: ['NLH','PLO','MIXED'].includes(input?.game) ? input.game : 'ALL',
     cap: lobbyCaps.includes(input?.cap) ? input.cap : 0,
     lead: travelMinutes.includes(input?.lead) ? input.lead : 0,
@@ -26,6 +28,17 @@ export function lobbyPreferences(input, account) {
     open: input?.open === true,
     live: input?.live === true,
   };
+}
+
+// The game a player saved on the lobby, for every other screen to start from. It holds what they
+// play and nothing about where they are or who they are.
+const MY_GAME_KEY = 'pnm:my-game:v1';
+export function rememberMyGame(choices) {
+  const {kind, stakes, game, cap} = lobbyPreferences(choices, null);
+  try { window.localStorage.setItem(MY_GAME_KEY, JSON.stringify({kind, stakes, game, cap})); } catch { /* Storage is optional. */ }
+}
+export function readMyGame() {
+  try { return lobbyPreferences(JSON.parse(window.localStorage.getItem(MY_GAME_KEY)), null); } catch { return defaultLobbyChoices; }
 }
 
 // Stable within each group so the nearest confirmed game appears first.
