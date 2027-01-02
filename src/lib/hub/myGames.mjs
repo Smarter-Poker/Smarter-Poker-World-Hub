@@ -79,7 +79,7 @@ export function sayFirstGame(game) {
 }
 
 /** What the strip says on its own. It always says something true, so the art never moves for it. */
-function automatic(games, now, speech, left) {
+function automatic(games, now, speech, left, askTown) {
   const { say } = speech;
   if (!games || typeof games !== 'object') return waitingFor(speech);
   const { club, seat, requests } = games;
@@ -106,7 +106,10 @@ function automatic(games, now, speech, left) {
   // A real table a few miles away starts once. The club's next event comes round again.
   const near = games.pokerTonight?.id ? { href: '/hub/home-games/imported/' + encodeURIComponent(games.pokerTonight.id), title: say('gTonight'), counted: 'poker-near-me',
     detail: [games.pokerTonight.clock, Number.isInteger(games.pokerTonight.miles) && say('gMiles', games.pokerTonight.miles.toLocaleString(speech.locale))].filter(Boolean).join(' · ') } : null;
-  const side = waiting ?? (entry && box(entry)) ?? review ?? near ?? (club?.id && when ? { href: link('tournaments', nextEvent.id), title: say('gEvent'), detail: when } : null);
+  const event = club?.id && when ? { href: link('tournaments', nextEvent.id), title: say('gEvent'), detail: when } : null;
+  // Asked where nothing else would be shown, and over the club's next event once a day.
+  const town = games.askTown === true && (askTown || !event) ? { href: '/hub/near-you', title: say('gTown'), counted: 'poker-near-me', detail: say('gTownHint'), town: true } : null;
+  const side = waiting ?? (entry && box(entry)) ?? review ?? near ?? town ?? event;
   return { kind: club?.id ? 'club' : 'join', main: home, ...(side ? { side } : {}) };
 }
 
@@ -134,9 +137,9 @@ function chosenBox(place, games, speech) {
 const NEEDED_MINUTES = 15;
 
 /** The strip with the player's own choices. A held seat, or a tournament about to start, comes first. */
-export function gamesStrip(games, now = new Date(), { left = null, right = null, words = null, language = 'en' } = {}) {
+export function gamesStrip(games, now = new Date(), { left = null, right = null, words = null, language = 'en', askTown = false } = {}) {
   const speech = speaker(words, language);
-  const auto = automatic(games, now, speech, left);
+  const auto = automatic(games, now, speech, left, askTown);
   const needed = auto.kind === 'seat' || (auto.kind === 'tournament' && tournament(games.entered, now, speech).minutes <= NEEDED_MINUTES);
   const mine = needed ? null : chosen(left, games, speech);
   const second = right === 'none' ? null : chosen(right, games, speech);

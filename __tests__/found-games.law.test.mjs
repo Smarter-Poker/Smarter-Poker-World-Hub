@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, zoneOf, LEAGUE_FEEDS, LEAGUE_OFFICES, LEAGUE_SCHEDULES, streetWithZip, tidyBar, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone, calledOff, offLabel, lastNight, askAfterGames, tellNewGames, tellPokerWeek } from '../src/lib/home-games/foundGames.mjs';
 import { US_STATE_TIME_ZONES } from '../src/lib/poker-near-me/pnmToday.mjs';
-import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure , nightCalendar, countGap, pokerTonight, visitGame, townAlert, myTownAlert, saveSettings, mySettings, goToGame } from '../src/lib/home-games/importServer.mjs';
+import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure , nightCalendar, countGap, pokerTonight, areaPoint, nightsNearTown, visitGame, townAlert, myTownAlert, saveSettings, mySettings, goToGame } from '../src/lib/home-games/importServer.mjs';
 import { knownTowns, leagueSlug, milesToTown, publicGameLeagues, publicGameTowns } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
 import { weekRows } from '../src/lib/dailyDigest/homeGames.mjs';
@@ -955,6 +955,37 @@ test('the World Hub offers one game near home that starts in the next six hours'
   assert.equal(await ask('2027-01-04T14:00:00Z'), null, 'not at nine in the morning');
   assert.equal(await ask('2027-01-05T01:00:00Z'), null, 'not once it has started');
   for (const town of [{ city: 'Nowhere', state: 'FL' }, { city: 'Largo', state: 'Florida' }, { city: null, state: 'FL' }]) assert.equal(await ask('2027-01-04T19:00:00Z', town), null);
+
+  // An area the device shared answers for itself, and each area has its own miles.
+  const miles = async (text) => (await ask('2027-01-04T19:00:00Z', areaPoint(text)))?.miles;
+  assert.equal(await miles('27.91,-82.79'), 0);
+  assert.equal(await miles('28.06,-82.79'), 10);
+  assert.equal(await miles('27.91,-82.79'), 0, 'a player ten miles away does not change it');
+  assert.equal(await miles('40.71,-74.01'), undefined, 'nothing within 25 miles');
+  const nights = await nightsNearTown(db, { city: 'Largo', state: 'FL', limit: 8 }, new Date('2027-01-04T19:00:00Z'));
+  assert.equal(nights.at(-1).id, 'later', 'tonight before tomorrow');
+  assert.ok(nights.every((row) => row.miles === 0), 'Miami is not near Largo');
+  assert.equal((await nightsNearTown(db, { city: 'Nowhere', state: 'FL', limit: 8 })).length, 0);
+});
+
+test('an area is a place to about a mile, or it is refused', () => {
+  assert.deepEqual(areaPoint('27.91,-82.79'), { lat: 27.91, lng: -82.79 });
+  for (const text of ['27.912,-82.79', '27.91,-82.7901', '0,0', '0.00,0.00', '91,0', '10,181', '27.91', '27.91, -82.79', 'NaN,NaN', '1e1,2', '', undefined, null, ['27.91,-82.79'], { lat: 27.91, lng: -82.79 }]) assert.equal(areaPoint(text), null, String(text));
+});
+
+test('the answers kept for ten minutes never grow past their limit', async () => {
+  let reads = 0;
+  const table = { pnm_game_towns: [], pnm_game_imports: [] };
+  const inner = memory(table);
+  const db = { ...inner, from: (name) => { if (name === 'pnm_game_imports') reads++; return inner.from(name); } };
+  const now = new Date('2027-03-01T19:00:00Z');
+  const at = (n) => pokerTonight(db, { lat: 30 + Math.floor(n / 100) / 100, lng: -90 - (n % 100) / 100 }, now);
+  for (let n = 0; n < 501; n++) await at(n);
+  const before = reads;
+  await at(500);
+  assert.equal(reads, before, 'the newest is kept');
+  await at(0);
+  assert.ok(reads > before, 'the oldest made room');
 });
 
 const ID = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');

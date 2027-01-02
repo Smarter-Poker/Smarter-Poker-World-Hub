@@ -96,6 +96,8 @@ export const WORDS = Object.freeze({
   gEvent: 'Next Event',
   gTonight: 'Poker Tonight',
   gMiles: '{0} Mi Away',
+  gTown: 'Pick Your Town',
+  gTownHint: 'See Games Near You',
   gReview: 'Write A Review',
   gReviewHint: 'How Are We Doing?',
   gPage: 'Visit Page',

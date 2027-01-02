@@ -8,6 +8,7 @@ import { cleanIcsText } from '../poker-near-me/calendarExport.mjs';
 import { nextNight, lastNight, offLabel, closedDates, nightLabel, organizerLogo, whosePhone, zoneOf } from './foundGames.mjs';
 import { cityTitleToSlug } from './locationUtils.js';
 import { knownTowns, leagueSlug, milesToPoint, milesToTown, statesWithin } from './geoDirectoryServer.mjs';
+import { coarsePoint } from './savedSearchMatch.mjs';
 import { tournamentStartDate } from '../poker-near-me/eventSchema.mjs';
 
 export const isId = (value) =>
@@ -371,20 +372,46 @@ export async function publicImports(db, filters, now = new Date()) {
 
 const NEAR = 25;
 const AHEAD = 6 * 3600000;
+const KEPT = 500;
 const asked = new Map();
-/**
- * The nearest public game that starts in the next six hours within 25 miles of a town, or null.
- * The World Hub asks each minute for every player, so a town's answer is kept ten minutes.
- */
-export async function pokerTonight(db, { city, state }, now = new Date()) {
+
+/** "27.91,-82.79" as the Hub sends it. Anything finer than about a mile, or not a place, is refused. */
+export function areaPoint(text) {
+  const [, lat, lng] = /^(-?\d{1,2}(?:\.\d{1,2})?),(-?\d{1,3}(?:\.\d{1,2})?)$/.exec(typeof text === 'string' ? text : '') || [];
+  return +lat || +lng ? coarsePoint({ lat, lng }) : null;
+}
+
+/** Where a town is, by its name in any case, or null when we do not know it. */
+async function townPoint(db, city, state) {
   if (!city || !/^[A-Z]{2}$/.test(state || '')) return null;
-  const key = state + '|' + city.toLowerCase();
+  const at = Object.entries((await knownTowns(db))[state] || {}).find(([name]) => name.toLowerCase() === city.toLowerCase())?.[1];
+  return at ? { lat: at[0], lng: at[1] } : null;
+}
+
+/** The public nights within 25 miles of a town, tonight's first. A town we cannot place answers for itself. */
+export async function nightsNearTown(db, { city, state, limit }, now = new Date()) {
+  const from = await townPoint(db, city, state);
+  return (await publicImports(db, { ...(from ? { from, radius: NEAR } : { city, state }), bars: true, offset: 0, limit }, now)).listings;
+}
+
+/**
+ * The nearest public game that starts in the next six hours within 25 miles of a town or a
+ * shared area ({ lat, lng } from areaPoint), or null. The World Hub asks each minute for every
+ * player, so an answer is kept ten minutes. An area is kept under its own rounded point: two
+ * players share an answer only when they stand in the same place, so its miles are right for both.
+ */
+export async function pokerTonight(db, { city, state, lat, lng }, now = new Date()) {
+  const point = coarsePoint({ lat, lng });
+  if (!point && (!city || !/^[A-Z]{2}$/.test(state || ''))) return null;
+  const key = point ? point.lat + ',' + point.lng : state + '|' + city.toLowerCase();
   const kept = asked.get(key);
   let bars = kept && now.getTime() - kept.at < 600000 && now.getTime() >= kept.at ? kept.bars : null;
   if (!bars) {
-    const town = Object.entries((await knownTowns(db))[state] || {}).find(([name]) => name.toLowerCase() === city.toLowerCase())?.[1];
-    bars = town ? (await publicImports(db, { from: { lat: town[0], lng: town[1] }, radius: NEAR, bars: true, offset: 0, limit: 20 }, now)).listings : [];
-    if (asked.size > 500) asked.clear();
+    const from = point || await townPoint(db, city, state);
+    bars = from ? (await publicImports(db, { from, radius: NEAR, bars: true, offset: 0, limit: 20 }, now)).listings : [];
+    // The oldest answer goes, never all of them: areas are many more than towns.
+    asked.delete(key);
+    if (asked.size >= KEPT) asked.delete(asked.keys().next().value);
     asked.set(key, { at: now.getTime(), bars });
   }
   const bar = bars.find((row) => { const ahead = Date.parse(row.starts) - now.getTime(); return ahead > 0 && ahead < AHEAD && row.contact?.kind !== 'home_group'; });
