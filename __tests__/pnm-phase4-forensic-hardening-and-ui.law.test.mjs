@@ -97,7 +97,6 @@ test('Phase 4 Law 6: Public poker GET APIs never set public s-maxage before DB q
   // responses to be cached at the Vercel CDN for 5-30 minutes.
   for (const rel of [
     'pages/api/poker/venue-tournament-calendar.js',
-    'pages/api/poker/peak-activity.js',
     'pages/api/poker/results.js',
     'pages/api/poker/tours.js',
   ]) {

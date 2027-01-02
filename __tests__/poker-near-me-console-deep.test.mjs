@@ -199,14 +199,6 @@ test('venue schedule and live report states use complete painted panels without 
   assert.match(css, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
 });
 
-test('observed intelligence carries painted rails in loading, empty and populated states', () => {
-  const widget = read('src/components/poker-near-me/BestTimeToGoWidget.jsx');
-  assert.equal((widget.match(/<PokerNearMePanelShell className="bttg-widget/g) || []).length, 3);
-  assert.match(widget, /Modeled Estimates Are Excluded/);
-  assert.match(widget, /heatData\?\.data_mode === 'observed_history'/);
-  assert.match(widget, /className="bttg-widget bttg-empty venue-console-body" role="status"/);
-});
-
 test('the signal deck prints its description once', () => {
   const deck = read('src/components/poker-near-me/DeepRouteSignalDeck.jsx');
   // The console head used to be handed the same string the body prints, so
@@ -476,7 +468,9 @@ test('empty venue sections fold into one Not Yet Available group and keep their 
   assert.match(page, /\{!checkinsQuiet && \(\s*<section id="checkins-section" className="checkins-section">/);
   assert.match(page, /\{!activityQuiet && \(\s*<section className="activity-section" id="activity-section">/);
   assert.match(page, /<section id=\{reviewsQuiet \? undefined : 'reviews-section'\} hidden=\{reviewsQuiet \|\| undefined\}/);
-  assert.match(page, /<BestTimeToGoWidget venueId=\{id\} venueName=\{venue.name\} onAvailabilityChange=\{onBestTimeAvailability\} \/>/);
+  // "Best Time To Go" could never fill in; the room's usual day is drawn from the estimate instead.
+  assert.doesNotMatch(page, /BestTimeToGo|VenueActivityTrends/);
+  assert.match(page, /<UsualDay hours=/);
   // It offered VIP for a chart with no data at any room; the same facts are free above it (2027-01-02).
   assert.doesNotMatch(page, /PeakHoursHeatmap|Unlock Peak Analytics/);
   // A quiet row that took the section's anchor still answers ?action= links.
@@ -489,8 +483,6 @@ test('empty venue sections fold into one Not Yet Available group and keep their 
   // A section open for input is never folded away.
   assert.match(page, /var checkinsQuiet = checkins.length === 0 && !showCheckinForm && !hasCheckedIn/);
   assert.match(page, /var liveGamesQuiet = liveGames.length === 0 && !showReportGame;/);
-  const widget = read('src/components/poker-near-me/BestTimeToGoWidget.jsx');
-  assert.match(widget, /if \(isEmpty\) \{\s*if \(onAvailabilityChange\) return null;/);
   const reviews = read('src/components/poker/VenueReviews.js');
   assert.match(reviews, /if \(openFormRequest\) \{ setShowForm\(true\); setError\(''\); \}/);
   assert.match(reviews, /onAvailabilityChange\(reviewsQuiet \? \{ canWrite \} : false\)/);

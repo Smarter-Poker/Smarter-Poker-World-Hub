@@ -104,3 +104,26 @@ test('no page offers an account for data nobody collects', () => {
 test('the menu has no switch that nothing reads', () => {
   assert.doesNotMatch(read('src/config/hamburgerMenus.js'), /Newcomer-Friendly/);
 });
+
+test('the usual week adds up every room in its own time, and is the same estimate as the counts', async () => {
+  const { usualTablesByGame, usualWeek } = await import('../src/lib/poker-near-me/usualTables.mjs');
+  const room = { timezone: 'America/Los_Angeles', hours: 'Open 24 Hours', poker_tables: 4 };
+  const games = [{ runs: 'Always' }, { runs: 'Friday And Saturday' }];
+  const now = Date.parse('2027-01-02T20:00:00-08:00');
+  const week = usualWeek([{ games, room }, { games, room: { ...room, timezone: 'America/New_York' } }, { games: [{ runs: 'Rarely' }], room }], now);
+  assert.equal(week.rooms, 2, 'a listing that says too little adds nothing');
+  assert.equal(week.cells.length, 168);
+  const saturday = week.cells.find((cell) => cell.day === 6 && cell.hour === 20).tables;
+  assert.equal(saturday, 2 * usualTablesByGame(games, room, now).reduce((sum, count) => sum + (count || 0), 0));
+  assert.ok(saturday > week.cells.find((cell) => cell.day === 2 && cell.hour === 20).tables, 'a weekend game does not run on Tuesday');
+  assert.equal(usualWeek([], now), null);
+});
+
+test('games being played are counted from the table counts on the page', () => {
+  const lobby = read('pages/hub/poker-near-me/lobby.js');
+  assert.match(lobby, /setLiveRooms\(j\.venues\)/);
+  assert.match(lobby, /<GamesBeingPlayed rooms=\{liveRooms\}/);
+  for (const gone of ['peak-activity', 'game-predictions', 'venue-predictions-batch', 'game-trends']) {
+    assert.equal(fs.existsSync(new URL(`../pages/api/poker/${gone}.js`, import.meta.url)), false, `${gone} answered from history nobody collects`);
+  }
+});

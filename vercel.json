@@ -668,22 +668,6 @@
       ]
     },
     {
-      "source": "/api/poker/checkins/heatmap",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
-        { "key": "Pragma", "value": "" },
-        { "key": "Expires", "value": "" }
-      ]
-    },
-    {
-      "source": "/api/poker/checkins/popular-hours",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
-        { "key": "Pragma", "value": "" },
-        { "key": "Expires", "value": "" }
-      ]
-    },
-    {
       "source": "/api/poker/checkins/trending",
       "headers": [
         { "key": "Cache-Control", "value": "public, s-maxage=120, stale-while-revalidate=300" },
@@ -701,31 +685,7 @@
       ]
     },
     {
-      "source": "/api/poker/game-predictions",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
-        { "key": "Pragma", "value": "" },
-        { "key": "Expires", "value": "" }
-      ]
-    },
-    {
-      "source": "/api/poker/game-trends",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, s-maxage=60, stale-while-revalidate=300" },
-        { "key": "Pragma", "value": "" },
-        { "key": "Expires", "value": "" }
-      ]
-    },
-    {
       "source": "/api/poker/live-tables",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
-        { "key": "Pragma", "value": "" },
-        { "key": "Expires", "value": "" }
-      ]
-    },
-    {
-      "source": "/api/poker/peak-activity",
       "headers": [
         { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
         { "key": "Pragma", "value": "" },

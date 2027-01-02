@@ -502,7 +502,7 @@ test('a room page loads its lower half when the player gets near it, and loses n
   await installPnmOffline(context, page, new URL(baseURL!).origin, false);
   const asked: string[] = [];
   page.on('request', (request) => asked.push(new URL(request.url()).pathname));
-  const lower = ['/api/poker/checkins/leaderboard', '/api/poker/activity', '/api/poker/game-predictions', '/api/poker/venue-photos', '/api/poker/venue-notes'];
+  const lower = ['/api/poker/checkins/leaderboard', '/api/poker/activity', '/api/poker/venue-photos', '/api/poker/venue-notes'];
   const count = () => lower.filter((path) => asked.includes(path)).length;
   await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
   await expect(page.locator('[data-venue-live-games]')).toBeVisible({ timeout: 30_000 });

@@ -66,7 +66,6 @@ test('2. Read-only API endpoints emit bounded Cache-Control headers', () => {
   const expectedHeaders = [
     ['pages/api/avatars.js', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800'],
     ['pages/api/poker/checkins/batch-counts.js', 'public, s-maxage=60, stale-while-revalidate=300'],
-    ['pages/api/poker/checkins/popular-hours.js', 'public, s-maxage=3600, stale-while-revalidate=86400'],
     ['pages/api/club-arena/sticker-assets.js', 'private, max-age=300, stale-while-revalidate=3600'],
     ['pages/api/club-arena/bbj.js', 'private, max-age=15, stale-while-revalidate=30'],
   ];

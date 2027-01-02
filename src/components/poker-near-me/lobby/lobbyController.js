@@ -197,7 +197,7 @@ export const POD_FEATURES = {
   tripcost: { title: 'Trip Cost Calculator', tab: 'tripcost' },
   compare: { title: 'Compare Venues', tab: 'compare' },
   scraperhealth: { title: 'Scraper Health', tab: 'scraperhealth' },
-  peakheatmap: { title: 'Peak Activity', tab: 'peakheatmap' },
-  gametrends: { title: 'Game Trends', tab: 'gametrends' },
+  peakheatmap: { title: 'Busiest Hours', tab: 'peakheatmap' },
+  gametrends: { title: 'Games Being Played', tab: 'gametrends' },
   gamealerts: { title: 'Game Alerts', tab: 'gamealerts' },
 };

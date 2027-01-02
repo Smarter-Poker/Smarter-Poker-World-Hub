@@ -126,11 +126,6 @@ const VenuePersonalStatsBadge = dynamic(
   { ssr: false }
 );
 
-const VenueActivityTrendsChart = dynamic(
-  () => import('../../../src/components/poker-near-me/VenueActivityTrendsChart'),
-  { ssr: false }
-);
-
 const NextStartingEventBanner = dynamic(
   () => import('../../../src/components/poker-near-me/NextStartingEventBanner'),
   { ssr: false }
@@ -171,11 +166,6 @@ const VenueProvenanceDrawer = dynamic(
 
 const CalendarSubscribeMenu = dynamic(
   () => import('../../../src/components/poker-near-me/CalendarSubscribeMenu'),
-  { ssr: false }
-);
-
-const BestTimeToGoWidget = dynamic(
-  () => import('../../../src/components/poker-near-me/BestTimeToGoWidget'),
   { ssr: false }
 );
 
@@ -1324,7 +1314,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       return next;
     });
   }, []);
-  const onBestTimeAvailability = useCallback(function (empty) { markQuietWidget('bestTime', empty); }, [markQuietWidget]);
   const onReviewsAvailability = useCallback(function (state) { markQuietWidget('reviews', state); }, [markQuietWidget]);
 
   // Account-specific permissions, never another user's claim.
@@ -2741,9 +2730,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       key: 'checkins', anchor: 'checkins-section', label: 'Check-Ins', note: 'No Check-Ins Yet Today',
       action: { label: 'Check In', onClick: function () { setShowCheckinForm(true); openQuietSection('checkins-section'); } },
     },
-    quietWidgets.bestTime === true && {
-      key: 'bestTime', label: 'Best Time To Go', note: 'Not Enough Activity Data Yet',
-    },
     reviewsQuiet && {
       key: 'reviews', anchor: 'reviews-section', label: 'Player Reviews', note: 'No Reviews Yet',
       action: quietWidgets.reviews && quietWidgets.reviews.canWrite
@@ -3117,7 +3103,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </div>
                 );
               })()}
-              <VenueActivityTrendsChart venueId={venue.id} venueName={venue.name} />
 
               {/* Action Buttons */}
               <div className="action-buttons">
@@ -4025,11 +4010,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
 
-            {/* ============================================ */}
-            {/* BEST TIME TO GO WIDGET                      */}
-            {/* ============================================ */}
             <div ref={lowerMark} aria-hidden="true" />
-            {lowerNear && <BestTimeToGoWidget venueId={id} venueName={venue.name} onAvailabilityChange={onBestTimeAvailability} />}
 
             {/* Daily Tournaments Section */}
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (

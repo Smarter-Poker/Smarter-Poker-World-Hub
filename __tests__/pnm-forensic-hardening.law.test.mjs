@@ -207,10 +207,6 @@ test('frontend PNM components reset cross-venue state, sort trends chronological
   assert.match(badge, /view=log-session&category=cash&venue_name=/);
   assert.match(badge, /execCommand\('copy'\)/);
 
-  const trends = read('src/components/poker-near-me/VenueActivityTrendsChart.jsx');
-  assert.match(trends, /setData\(null\)/);
-  assert.match(trends, /orderedHours/);
-
   const mobileBar = read('src/components/poker-near-me/VenueMobileActionBar.jsx');
   assert.match(mobileBar, /grid-auto-columns:\s*minmax\(0, 1fr\)/);
   assert.doesNotMatch(mobileBar, /scrollbar-width:\s*none/);

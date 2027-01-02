@@ -210,9 +210,6 @@ test('no rail, no snap, no hidden scrollbar, no label cull: everything wraps', (
   const daily = stripComments(read(`${COMPONENT_DIR}/DailyTournamentsPanel.jsx`));
   assert.doesNotMatch(daily, /overflowX: 'auto'|scrollbarWidth/, 'the day and state strips wrap');
   assert.match(daily, /flexWrap: 'wrap'/);
-  const bttg = read(`${COMPONENT_DIR}/BestTimeToGoWidget.jsx`);
-  assert.doesNotMatch(bttg, /overflow-x: auto/);
-  assert.match(bttg, /\.bttg-hm-cells \{ display: grid; grid-template-columns: repeat\(8, minmax\(0, 1fr\)\);/, 'the hour strip is an 8-per-row grid');
   const heat = stripComments(read(`${COMPONENT_DIR}/PeakActivityHeatmap.jsx`));
   assert.doesNotMatch(heat, /overflowX: 'auto'|minWidth: 600/);
   assert.match(heat, /data-allow-small-target="true"/);

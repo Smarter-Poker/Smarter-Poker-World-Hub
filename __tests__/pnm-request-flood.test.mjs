@@ -182,38 +182,23 @@ test('Social Feed requests friends once after the token settles and never re-fet
   }
 });
 
-test('Best Time To Go refetches on a live_tables announcement at most once per five minutes', async () => {
+test('the usual week is asked for once, however often table counts refresh', async () => {
   const previousFetch = globalThis.fetch;
-  const spy = fetchSpy(() => ({ heatmap: [] }));
+  const cells = Array.from({ length: 168 }, (_, index) => ({ day: Math.floor(index / 24), hour: index % 24, tables: index === 5 * 24 + 19 ? 40 : 1, intensity: index === 5 * 24 + 19 ? 100 : 2 }));
+  const spy = fetchSpy(() => ({ data_mode: 'estimated', week: { rooms: 3, cells, busiest: { day: 5, hour: 19, tables: 40 } } }));
   globalThis.fetch = spy;
-  const handlers = [];
-  const eventBus = { on: (type, fn) => { handlers.push(fn); return () => handlers.splice(handlers.indexOf(fn), 1); } };
-  const heat = await compiled('src/components/poker-near-me/PeakActivityHeatmap.jsx', {
-    '../../engine/EventBus': { eventBus, EventType: { DATA_MUTATED: 'DATA_MUTATED' } },
-    './PokerNearMeConsole': consoleStub,
-  });
-  const realNow = Date.now;
-  let now = realNow();
-  Date.now = () => now;
+  const heat = await compiled('src/components/poker-near-me/PeakActivityHeatmap.jsx', { './PokerNearMeConsole': consoleStub });
   let tree;
   try {
     await renderer.act(async () => { tree = renderer.create(React.createElement(heat.default)); });
     await renderer.act(flush);
     assert.equal(spy.calls.length, 1);
-    for (let i = 0; i < 10; i++) {
-      now += 30 * 1000;
-      await renderer.act(async () => handlers.forEach((fn) => fn({ payload: { entity: 'live_tables' } })));
-    }
-    await renderer.act(flush);
-    assert.equal(spy.calls.length, 2, 'ten announcements over five minutes cost one refetch');
-    await renderer.act(async () => handlers.forEach((fn) => fn({ payload: { entity: 'social' } })));
-    assert.equal(spy.calls.length, 2, 'other entities never refetch');
-    assert.equal(heat.HEATMAP_REFRESH_FLOOR_MS, 5 * 60 * 1000);
+    const text = JSON.stringify(tree.toJSON());
+    assert.match(text, /"Busiest: Fridays From About 7 PM"/);
+    assert.match(text, /Friday At 7 PM: About 40 Tables/);
   } finally {
-    Date.now = realNow;
     await renderer.act(async () => tree?.unmount());
     globalThis.fetch = previousFetch;
-    assert.equal(handlers.length, 0, 'the bus listener is removed on unmount');
   }
 });
 
