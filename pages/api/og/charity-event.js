@@ -41,7 +41,7 @@ async function fetchPublicCharityBySlug(slug) {
   const serviceKey = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!baseUrl || !serviceKey) return null;
   try {
-    const endpoint = `${baseUrl}/rest/v1/growth_charity_events?slug=eq.${encodeURIComponent(slug)}&is_public=eq.true&select=slug,listing_origin,table_code,organization_name,event_title,city,state,event_date,target_raise_dollars,suggested_buyin_dollars,table_sponsor_dollars,cobrand_vendor_name,prize_mode&limit=1`;
+    const endpoint = `${baseUrl}/rest/v1/growth_charity_events?slug=eq.${encodeURIComponent(slug)}&select=slug,is_public,listing_origin,table_code,organization_name,event_title,city,state,event_date,target_raise_dollars,suggested_buyin_dollars,table_sponsor_dollars,cobrand_vendor_name,prize_mode&limit=1`;
     const resp = await fetch(endpoint, {
       method: 'GET',
       headers: {
@@ -111,7 +111,8 @@ export default async function handler(req) {
     const { searchParams } = new URL(req.url);
     const rawSlug = String(searchParams.get('slug') || '').trim().toLowerCase();
     const dbRow = rawSlug ? await fetchPublicCharityBySlug(rawSlug) : null;
-    if (isHeadlineListing(dbRow)) {
+    // The address also carries the title, so a listing that is not shown must be refused, not redrawn.
+    if (dbRow && (isHeadlineListing(dbRow) || dbRow.is_public === false)) {
       return new Response('Charity Event Not Found', {
         status: 404,
         headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },

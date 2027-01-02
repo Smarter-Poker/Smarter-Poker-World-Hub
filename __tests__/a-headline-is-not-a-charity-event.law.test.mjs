@@ -107,6 +107,24 @@ test('Google is told an event only when its organizer dated it, and a price only
   assert.equal(formatStatedDollars(5000), '$5,000');
 });
 
+test('no picture is drawn for a headline, whatever its address says', async () => {
+  const { fetchPublicFlyerDataByCode } = await import('../pages/api/og/event-flyer.js');
+  const env = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SECRET_KEY };
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_SECRET_KEY = 'test-only';
+  try {
+    const answer = (url) => ({ ok: true, json: async () => (url.includes('growth_charity_events') ? [rows()[0]] : []) });
+    assert.deepEqual(await fetchPublicFlyerDataByCode('CH-LDLH3P', async (url) => answer(url)), { rejectedSynthetic: true });
+  } finally {
+    for (const [name, value] of [['NEXT_PUBLIC_SUPABASE_URL', env.url], ['SUPABASE_SECRET_KEY', env.key]]) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+  const card = read('pages/api/og/charity-event.js');
+  assert.match(card, /if \(dbRow && \(isHeadlineListing\(dbRow\) \|\| dbRow\.is_public === false\)\) \{\s*return new Response\('Charity Event Not Found', \{\s*status: 404/);
+  assert.doesNotMatch(card, /growth_charity_events\?slug=[^`]*is_public=eq/, 'a hidden row must be read to be refused');
+});
+
 test('the sitemap lists only the organizer\'s event', async () => {
   const urls = JSON.stringify(await buildPublicCharityEventUrls(rows()));
   assert.match(urls, /rotary-las-vegas/);

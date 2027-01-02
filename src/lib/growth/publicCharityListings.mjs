@@ -12,9 +12,6 @@ export function onlyShownCharityListings(query) {
   return query.eq('is_public', true).eq('listing_origin', SHOWN_LISTING_ORIGIN);
 }
 
-/** The same rule for a raw /rest/v1 address. */
-export const SHOWN_CHARITY_LISTING_REST_FILTER = `is_public=eq.true&listing_origin=eq.${SHOWN_LISTING_ORIGIN}`;
-
 export function isHeadlineListing(row) {
   return row?.listing_origin === 'public_unclaimed';
 }
