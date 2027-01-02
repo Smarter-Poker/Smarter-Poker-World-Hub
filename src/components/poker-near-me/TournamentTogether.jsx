@@ -74,7 +74,7 @@ export function GoingButton({ tournament, timeZone, className, style }) {
     return (
       <button type="button" className={className} style={style} data-testid="tournament-going"
         onClick={() => openQuickSignup({ source: 'tournament_going', title: 'Say You Are Going, Free', redirectPath: window.location.pathname + window.location.search })}>
-        I&rsquo;m Going
+        {'I\u2019m Going'}
       </button>
     );
   }

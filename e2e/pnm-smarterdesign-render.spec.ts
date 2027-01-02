@@ -1093,3 +1093,53 @@ test('a guest who checks in is asked to sign in, and is never told it worked', a
   expect(sent).toEqual([]);
   await expect(page.locator('body')).not.toContainText('Checked In!');
 });
+
+// Owner order 2027-01-02: answer first. These hold the answer on the first screen of a phone.
+test('a room page answers on its first screen: tables, stakes, hours, next tournament, and what to do', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  const answer = page.getByTestId('room-answer');
+  await expect(answer.locator('h1')).toHaveCount(1);
+  await expect(page.locator('h1')).toHaveCount(1);
+  for (const label of ['Tables Now', 'Stakes', 'Hours', 'Next Tournament']) {
+    const tile = answer.locator('dt', { hasText: label });
+    await expect(tile).toBeVisible({ timeout: 30_000 });
+    const bottom = await tile.evaluate((el) => el.parentElement!.getBoundingClientRect().bottom);
+    expect(bottom, `${label} is on the first screen`).toBeLessThan(700);
+  }
+  await expect(answer.getByRole('button', { name: 'Save Room' })).toBeInViewport();
+  // Nothing floats over it asking for an account or an email.
+  await expect(page.getByTestId('guest-conversion-bar')).toHaveCount(0);
+  await expect(page.locator('[data-smarter-conversion-cta]')).toHaveCount(1);
+});
+
+test('the lobby says where to play, from the game the player saved, and remembers it for Daily Tournaments', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.addInitScript((room) => localStorage.setItem('pnm_manual_area_v1', JSON.stringify({ ...room, label: '60453', city: 'Oak Lawn', state: 'IL', source: 'zip', radius: 50, account: null, time: Date.now() })),
+    { lat: VENUES[2].latitude, lng: VENUES[2].longitude });
+  await page.goto('/hub/poker-near-me/lobby', { waitUntil: 'load' });
+  const pick = page.getByTestId('tonight-pick');
+  await expect(pick).toBeVisible({ timeout: 30_000 });
+  await expect(pick.locator('h2')).toBeInViewport();
+  await expect(pick.getByTestId('tonight-first').or(pick.getByTestId('tonight-online'))).toBeVisible({ timeout: 30_000 });
+  await pick.getByRole('button', { name: /Change/ }).click();
+  const mine = page.locator('#nearby-game-filters');
+  await mine.getByLabel('I Play').selectOption('TOURNAMENT');
+  await mine.getByLabel('Tournament Buy-In').selectOption('250');
+  await expect(pick).toContainText('Tournaments · Up To $250');
+  await page.goto('/hub/daily-tournaments', { waitUntil: 'load' });
+  await expect(page.locator('#dt-buyin-filter')).toHaveValue('Up To $250', { timeout: 30_000 });
+});
+
+test('the Live Games map shows rooms before an area is chosen', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.addInitScript(() => localStorage.removeItem('pnm_manual_area_v1'));
+  await page.goto('/hub/poker-near-me/live-games', { waitUntil: 'load' });
+  const toggle = page.locator('.pnm-live-map-toggle');
+  await expect(toggle).toBeVisible({ timeout: 30_000 });
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  await expect.poll(() => page.locator('#pnm-live-games-map :is(.pnm-painted-marker, .pnm-painted-cluster)').count(), { timeout: 30_000 }).toBeGreaterThan(0);
+});

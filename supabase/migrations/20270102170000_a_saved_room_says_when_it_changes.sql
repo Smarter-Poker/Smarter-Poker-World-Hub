@@ -1,3 +1,7 @@
+-- TIER: 2   AFFECTS: alerts to players who saved or follow a room; one check constraint on pnm_venue_reports
+-- IRREVERSIBLE: no
+-- ROLLBACK: drop trigger pnm_saved_room_hours_changed on public.poker_venues; run the function in
+--   20261201160557_pnm_follow_alerts_per_recipient.sql again.
 -- A room a player saved tells them when it changes (owner order 2027-01-02).
 --
 -- Until now only players who pressed Follow heard about a room, and only when new tournaments were
@@ -8,7 +12,17 @@
 --   3. New hours say so, once a day at most, and never for the same hours written another way.
 -- The Venue Alerts switch, mute, quiet hours and the never-twice key are the ones already in place.
 
-create or replace function smarter_private.pnm_room_watchers(p_venue bigint)
+BEGIN;
+SET LOCAL lock_timeout = '2s';
+do $$
+begin
+  if md5(pg_get_functiondef('public.pnm_follow_alerts_on_tournaments()'::regprocedure))
+       is distinct from '62afbd98fdfe15db205a7daa3053d289' then
+    raise exception 'Installed follow alert function changed';
+  end if;
+end $$;
+
+create function smarter_private.pnm_room_watchers(p_venue bigint)
 returns table(user_id uuid)
 language sql
 stable
@@ -135,7 +149,7 @@ begin
 end;
 $$;
 
-create or replace function public.pnm_saved_room_hours_changed()
+create function public.pnm_saved_room_hours_changed()
 returns trigger
 language plpgsql
 security definer
@@ -167,7 +181,6 @@ exception when others then
 end;
 $$;
 revoke all on function public.pnm_saved_room_hours_changed() from public, anon, authenticated;
-drop trigger if exists pnm_saved_room_hours_changed on public.poker_venues;
 create trigger pnm_saved_room_hours_changed
   after update of hours on public.poker_venues
   for each row when (old.hours is distinct from new.hours)
@@ -178,3 +191,4 @@ alter table public.pnm_venue_reports
   drop constraint pnm_venue_reports_field_known,
   add constraint pnm_venue_reports_field_known
     check (field = any (array['time', 'hours', 'stakes', 'closed', 'phone', 'address', 'website', 'other']));
+COMMIT;

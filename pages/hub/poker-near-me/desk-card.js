@@ -3,10 +3,14 @@
  * from saying how many tables are going, and the staff can fix their own hours and stakes.
  * ?venue=24 prints one room twice on a page. With no room, every listed room around the launch city.
  */
+import { useState } from 'react';
 import Head from 'next/head';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { renderQrSvgString } from '../../../src/lib/growth/qrSvg.mjs';
 import { inLaunch, LAUNCH, REPORT_DIAMONDS } from '../../../src/lib/poker-near-me/tableReportReward.mjs';
+import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
+import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import styles from '../../../src/components/poker-near-me/DeskCard.module.css';
 
 const SITE = 'https://smarter.poker';
@@ -27,7 +31,8 @@ export async function getServerSideProps({ res, query }) {
   const ids = asked ? [Number(asked)] : (await roomsAround(db, LAUNCH, LAUNCH.miles)).map((room) => room.id).slice(0, 60);
   const { data, error } = await db.from('poker_venues')
     .select('id, name, city, state, hours, latitude, longitude, venue_type, is_active, is_suppressed, canonical_venue_id, source, data_quality')
-    .in('id', ids); // in-list: bounded to one room, or sixty around the launch city
+    // in-list: bounded to one room, or sixty around the launch city
+    .in('id', ids);
   if (error) { res.statusCode = 503; return { props: { rooms: [] } }; }
   const rooms = (data || []).filter((room) => isListedRoom(room) && !ROOM_IS_SHUT.test(room.hours || ''))
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -61,6 +66,7 @@ function Card({ room }) {
 }
 
 export default function DeskCardPage({ rooms }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const single = rooms.length === 1;
   const cards = single ? [rooms[0], rooms[0]] : rooms;
   return (
@@ -71,6 +77,9 @@ export default function DeskCardPage({ rooms }) {
         {/* Only the cards go on paper, whatever else the site has floating over the page. */}
         <style>{'@media print{html,body{background:#fff!important}body *{visibility:hidden!important}#main-content,#main-content *{visibility:visible!important}}'}</style>
       </Head>
+      <UniversalHeader pageDepth={2} onMenuClick={() => setMenuOpen(true)} />
+      <PokerNearMeFamilyNav />
+      <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
       <header className={styles.top}>
         <h1>{single ? `Desk Card For ${rooms[0].name}` : `Desk Cards For ${rooms.length} Rooms Around ${LAUNCH.city}`}</h1>
         <p>Two Cards To A Page. Print On Plain Or Card Stock, Cut Across The Middle, And Stand One At The Poker Desk.</p>

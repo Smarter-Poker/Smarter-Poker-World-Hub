@@ -13,7 +13,7 @@ import { makeScratchDir, postgresEnv } from './helpers/postgres-scratch.mjs';
 const dir = path.resolve(import.meta.dirname, '../supabase/migrations');
 const named = (ending) => readFileSync(path.join(dir, readdirSync(dir).filter((file) => file.endsWith(ending)).sort().at(-1)), 'utf8');
 const base = named('_pnm_follow_alerts.sql');
-const piece = (name) => { const at = base.indexOf(`create or replace function public.${name}(`); return base.slice(at, base.indexOf('$$;', at) + 3); };
+const piece = (name, from = base) => { const at = from.indexOf(`create or replace function public.${name}(`); return from.slice(at, from.indexOf('$$;', at) + 3); };
 
 test('saving a room is asking: new events, a bigger guarantee and new hours reach the player once', { timeout: 120000 }, async () => {
   const bin = [process.env.PNM_POSTGRES_BIN, '/opt/homebrew/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin'].filter(Boolean).find((at) => existsSync(path.join(at, 'initdb')));
@@ -45,7 +45,8 @@ test('saving a room is asking: new events, a bigger guarantee and new hours reac
       create table user_notification_preferences(user_id uuid, venue_alerts boolean);
       create table pnm_venue_reports(field text constraint pnm_venue_reports_field_known check (field in ('time','other')));
       create table notifications(id uuid primary key default gen_random_uuid(), user_id uuid, type text, title text, message text, data jsonb, link text, action_url text);`);
-    for (const name of ['pnm_follow_alert_allowed', 'pnm_follow_alert_send', 'pnm_follow_alert_money', 'pnm_follow_alerts_on_tournaments']) await db.query(piece(name));
+    for (const name of ['pnm_follow_alert_allowed', 'pnm_follow_alert_send', 'pnm_follow_alert_money']) await db.query(piece(name));
+    await db.query(piece('pnm_follow_alerts_on_tournaments', named('_pnm_follow_alerts_per_recipient.sql')));
     await db.query('create trigger on_add after insert on venue_daily_tournaments referencing new table as added for each statement execute function pnm_follow_alerts_on_tournaments()');
     await db.query(named('_a_saved_room_says_when_it_changes.sql'));
 
