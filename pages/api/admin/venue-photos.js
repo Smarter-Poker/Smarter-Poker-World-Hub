@@ -12,7 +12,7 @@ async function handler(req, res) {
   try {
     const db = getServiceSupabase();
     if (req.method === 'GET') return res.status(200).json({ success: true, photos: await waitingPhotos(db) });
-    const done = await decidePhoto(db, { id: req.body?.id, decision: req.body?.decision }, req.adminSecondFactor?.userId);
+    const done = await decidePhoto(db, { id: req.body?.id, decision: req.body?.decision, game: req.body?.game === true }, req.adminSecondFactor?.userId);
     return done.error ? fail(done.code, done.error) : res.status(200).json({ success: true });
   } catch (error) {
     console.error('[admin/venue-photos]', error?.code || error?.message);

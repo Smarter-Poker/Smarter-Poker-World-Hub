@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
 import SuggestHomeGame from './SuggestHomeGame';
+import VenuePhotos from '../poker-near-me/VenuePhotos';
 import { OrganizerMark } from '../poker-near-me/NearestRooms';
 import { coarsePoint } from '../../lib/home-games/savedSearchMatch.mjs';
 import { importFreshness } from '../../lib/home-games/importFreshness.mjs';
@@ -174,6 +175,98 @@ export function BarPokerHelp() {
 }
 
 const WIDE = '!m-0 !w-full !min-w-0 !max-w-none';
+/** One signed-in request. Signed out, the player is sent to sign in and comes back to this page. */
+async function ask(body, back) {
+  const token = getAccessToken();
+  if (!token) { window.location.assign('/auth/login?redirect=' + encodeURIComponent(back)); return { note: '' }; }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(ENDPOINT, { method: 'POST', signal: controller.signal,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const answer = await response.json();
+    if (response.status === 401) return { note: 'Your Session Ended. Sign In Again.' };
+    if (response.status === 404) return { note: 'This Game Is No Longer Listed.' };
+    if (!response.ok || answer?.success !== true) return { note: response.status === 400 && answer?.error ? answer.error : 'Not Saved. Try Again.' };
+    return { answer };
+  } catch {
+    return { note: 'Not Saved. Try Again.' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+const PRIZE_NAMES = { points: 'Points', gift: 'Gift Cards', food: 'Food Or Drinks', seat: 'A Bigger Tournament Seat', cash: 'Cash', none: 'No Prize' };
+/** What players who went say, in one line. */
+function WentLine({ went }) {
+  if (!went) return null;
+  return <p>{[went.players === 1 ? '1 Player Says They Went' : went.players + ' Players Say They Went', went.tables && (went.tables === 1 ? '1 Table' : 'About ' + went.tables + ' Tables'),
+    PRIZE_NAMES[went.prize] && 'Prize: ' + PRIZE_NAMES[went.prize], went.asked > 1 && went.again + ' Of ' + went.asked + ' Would Go Again'].filter(Boolean).join(' · ')}</p>;
+}
+const SELECT = 'mt-1 block min-h-[44px] w-full border border-slate-500 bg-slate-950 px-3 text-base text-white';
+/** A player who went says how it was: every answer is a choice, so nothing typed is ever shown. */
+function WentForm({ row }) {
+  const nights = row.nights?.length ? row.nights : [{ id: row.id, name: row.name }];
+  const [form, setForm] = useState({ id: row.id, tables: '', prize: '', again: '' });
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [done, setDone] = useState('');
+  const change = key => event => setForm(previous => ({ ...previous, [key]: event.target.value }));
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    const { answer, note: problem } = await ask({ action: 'visit', id: form.id, tables: form.tables, prize: form.prize, again: form.again === '' ? null : form.again === 'yes' }, listingPath(row.id) + '#went');
+    setBusy(false);
+    if (!answer) return setNote(problem);
+    setDone(form.id);
+    setNote('Thank You. Other Players Can Now See This Game Ran.');
+  }
+  return <section id="went" className="grid min-w-0 gap-3 border-t border-slate-600 py-3" aria-label="I Went">
+    <h2 className="text-lg font-bold text-white">Did You Play Here?</h2>
+    <form className="grid min-w-0 gap-3" onSubmit={submit}>
+      {nights.length > 1 && <label>Which Night<select className={SELECT} value={form.id} onChange={change('id')}>{nights.map(night => <option key={night.id} value={night.id}>{night.name}</option>)}</select></label>}
+      <label>How Many Tables<select className={SELECT} value={form.tables} onChange={change('tables')}><option value="">Not Sure</option>{Array.from({ length: 30 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
+      <label>What Did The Winner Get<select className={SELECT} value={form.prize} onChange={change('prize')}><option value="">Not Sure</option>{Object.entries(PRIZE_NAMES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Would You Go Again<select className={SELECT} value={form.again} onChange={change('again')}><option value="">Skip</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+      <LobbyPodAction type="submit" disabled={busy}>{busy ? 'Saving...' : 'I Went'}</LobbyPodAction>
+    </form>
+    <p role="status">{note}</p>
+    <VenuePhotos key={done || row.id} listingId={done || row.id} venueName={row.title || row.name} />
+  </section>;
+}
+/** The one town a player wants to hear about when a new game opens near it. */
+function TownAlert({ current, city, state }) {
+  const [alert, setAlert] = useState(undefined);
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const mine = alert === undefined ? current : alert;
+  const value = form || { city: city || '', state: state || '' };
+  async function send(body, said) {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    const { answer, note: problem } = await ask(body, '/hub/home-games');
+    setBusy(false);
+    if (!answer) return setNote(problem);
+    setAlert(answer.alert);
+    setNote(said(answer.alert));
+  }
+  return <details><summary className="min-h-[44px] cursor-pointer py-3 font-semibold text-sky-300">{mine ? 'New Game Alerts: ' + mine.city + ', ' + mine.state : 'Tell Me About New Games Near Me'}</summary>
+    <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void send({ action: 'alert', ...value }, saved => 'Saved. We Will Tell You When A New Game Opens Within 25 Miles Of ' + saved.city + '.'); }}>
+      <div className="pnm-lobby-pod__field-row">
+        <LobbyPodField label="Your Town"><input required maxLength={60} autoComplete="address-level2" className="text-base" value={value.city} onChange={event => setForm({ ...value, city: event.target.value })} /></LobbyPodField>
+        <LobbyPodField label="Your State"><select required value={value.state} onChange={event => setForm({ ...value, state: event.target.value })}><option value="">Choose</option>{PNM_US_STATE_CODES.map(code => <option key={code} value={code}>{code}</option>)}</select></LobbyPodField>
+      </div>
+      <div className="pnm-lobby-pod__actions">
+        <LobbyPodAction type="submit" disabled={busy}>{mine ? 'Change Town' : 'Turn On Alerts'}</LobbyPodAction>
+        {mine && <LobbyPodAction variant="secondary" disabled={busy} onClick={() => void send({ action: 'unalert' }, () => 'Alerts Are Off.')}>Turn Off</LobbyPodAction>}
+      </div>
+    </form>
+    <p role="status">{note}</p>
+  </details>;
+}
 /** Keep a bar for later, and tell us in one tap whether its next night still runs. */
 function PlayerActions({ row, saved, onSaved }) {
   const [busy, setBusy] = useState(false);
@@ -181,27 +274,12 @@ function PlayerActions({ row, saved, onSaved }) {
   const [mine, setMine] = useState('');
   const nights = row.nights || [{ id: row.id }];
   async function send(body, done) {
-    const token = getAccessToken();
-    if (!token) { window.location.assign('/auth/login?redirect=' + encodeURIComponent(listingPath(row.id))); return; }
     if (busy) return;
     setBusy(true);
     setNote('');
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-    try {
-      const response = await fetch(ENDPOINT, { method: 'POST', signal: controller.signal,
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const answer = await response.json();
-      if (response.status === 401) return setNote('Your Session Ended. Sign In Again.');
-      if (response.status === 404) return setNote('This Game Is No Longer Listed.');
-      if (!response.ok || answer?.success !== true) return setNote(response.status === 400 && answer?.error ? answer.error : 'Not Saved. Try Again.');
-      done(answer);
-    } catch {
-      setNote('Not Saved. Try Again.');
-    } finally {
-      clearTimeout(timer);
-      setBusy(false);
-    }
+    const { answer, note: problem } = await ask(body, listingPath(row.id));
+    setBusy(false);
+    if (answer) done(answer); else setNote(problem);
   }
   // Pressing the same answer again takes it back.
   const vote = (value, thanks) => send({ action: 'vote', id: row.id, vote: mine === value ? 'none' : value }, () => { setMine(mine === value ? '' : value); setNote(mine === value ? 'Your Answer Was Removed.' : thanks); });
@@ -240,6 +318,7 @@ function ListingCard({ row, detail = false, saved = false, onSaved = () => {} })
     <ReachGame id={row.id} contact={row.contact} />
     <KeepGame row={row} />
     {ASK_FIRST[row.contact?.kind] && <p>{ASK_FIRST[row.contact.kind]}</p>}
+    <WentLine went={row.went} />
     {row.votes?.closed > 0 && <p><strong className="text-white">{row.votes.closed === 1 ? 'A Player Says' : row.votes.closed + ' Players Say'} This Game Has Stopped.</strong> Call Before You Go.</p>}
     {row.votes?.running > 0 && !row.votes.closed && <p>{row.votes.running === 1 ? 'A Player' : row.votes.running + ' Players'} Confirmed This Game In The Last 30 Days</p>}
     {freshness && <p className="text-slate-300" title={'Ad Last Seen ' + seen}>
@@ -257,6 +336,7 @@ function ListingCard({ row, detail = false, saved = false, onSaved = () => {} })
 function useSaved(wanted) {
   const [rows, setRows] = useState([]);
   const [ids, setIds] = useState(() => new Set());
+  const [alert, setAlert] = useState(null);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const token = wanted && getAccessToken();
@@ -267,6 +347,7 @@ function useSaved(wanted) {
       .then(body => {
         if (!Array.isArray(body?.listings)) return;
         setRows(body.listings);
+        setAlert(body.alert || null);
         setIds(new Set(body.listings.flatMap(row => (row.nights || [row]).map(night => night.id))));
       }).catch(() => { /* The directory stands without it. */ });
     return () => controller.abort();
@@ -275,7 +356,7 @@ function useSaved(wanted) {
     setIds(previous => { const next = new Set(previous); for (const id of changed) { if (on) next.add(id); else next.delete(id); } return next; });
     setRevision(n => n + 1);
   }
-  return { rows, ids, mark };
+  return { rows, ids, mark, alert };
 }
 
 const DAY_CODES = Object.fromEntries(DAYS.map(name => [name, name.toLowerCase()]));
@@ -389,6 +470,8 @@ export function ImportedListing({ id, userId }) {
     <Status reply={reply} refresh={refresh} />
     {reply?.rows && <>
       <ListingCard row={reply.rows[0]} detail saved={saved.ids.has(id)} onSaved={saved.mark} />
+      <WentForm row={reply.rows[0]} />
+      <p className="border-t border-slate-600 py-3 text-sm text-slate-200">No Game Tonight? Play Online With Your Friends In Club Arena. <a className={ACT} href="/hub/club-arena/" onClick={() => tap(id, 'arena')}>Open Club Arena</a></p>
       <BarPokerHelp />
       <p className="py-3 text-sm">The Host Has Not Confirmed The Schedule Or Seat Availability.</p>
       <ListingRequest key={id + ':' + userId} id={id} userId={userId} row={reply.rows[0]} onUnavailable={refresh} />
@@ -453,6 +536,7 @@ function Directory({ defaultState, near }) {
     <p className="flex flex-wrap gap-x-4"><Link href="/hub/home-games/in/league" prefetch={false} className={ACT}>Browse Poker Leagues</Link></p>
     <BarPokerHelp />
     <SuggestHomeGame defaultState={defaultState} />
+    <TownAlert current={saved.alert} city={filters.city} state={filters.state} />
     {saved.rows.length > 0 && <details><summary className="min-h-[44px] cursor-pointer py-3 font-semibold text-sky-300">My Saved Games ({saved.rows.length})</summary>
       {saved.rows.map(row => <ListingCard key={row.id} row={row} saved={saved.ids.has(row.id)} onSaved={saved.mark} />)}
     </details>}

@@ -5,12 +5,15 @@ import {
   countGap,
   countTap,
   isId,
+  myTownAlert,
   nightCalendar,
   publicFilters,
   publicImports,
   requestInput,
   savedGames,
   saveGames,
+  townAlert,
+  visitGame,
   voteOnGame,
 } from '../../../../src/lib/home-games/importServer.mjs';
 
@@ -46,9 +49,12 @@ export default async function handler(req, res) {
     if (auth?.unavailable) return fail(503, 'Try Again Later');
     if (!auth?.user?.id) return fail(401, 'Sign In');
     const user = auth.user.id;
-    if (req.method === 'GET') return res.status(200).json({ success: true, ...(await savedGames(db, user)) });
-    if (['vote', 'save', 'unsave'].includes(action)) {
-      const done = action === 'vote' ? await voteOnGame(db, { id: req.body.id, vote: req.body.vote, user })
+    if (req.method === 'GET') return res.status(200).json({ success: true, ...(await savedGames(db, user)), alert: await myTownAlert(db, user).catch(() => null) });
+    if (['vote', 'save', 'unsave', 'visit', 'alert', 'unalert'].includes(action)) {
+      const { id, vote, tables, prize, again, city, state } = req.body;
+      const done = action === 'vote' ? await voteOnGame(db, { id, vote, user })
+        : action === 'visit' ? await visitGame(db, { id, tables, prize, again, user })
+        : action.endsWith('alert') ? await townAlert(db, { on: action === 'alert', city, state, user })
         : await saveGames(db, { ids: req.body.ids, on: action === 'save', user });
       if (done.missing) return fail(404, 'Listing Unavailable');
       return done.error ? fail(400, done.error) : res.status(200).json({ success: true, ...done });

@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, zoneOf, LEAGUE_FEEDS, LEAGUE_OFFICES, LEAGUE_SCHEDULES, streetWithZip, tidyBar, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone, calledOff, offLabel } from '../src/lib/home-games/foundGames.mjs';
+import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, zoneOf, LEAGUE_FEEDS, LEAGUE_OFFICES, LEAGUE_SCHEDULES, streetWithZip, tidyBar, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone, calledOff, offLabel, lastNight, askAfterGames, tellNewGames } from '../src/lib/home-games/foundGames.mjs';
 import { US_STATE_TIME_ZONES } from '../src/lib/poker-near-me/pnmToday.mjs';
-import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure , nightCalendar, countGap, pokerTonight } from '../src/lib/home-games/importServer.mjs';
+import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure , nightCalendar, countGap, pokerTonight, visitGame, townAlert, myTownAlert } from '../src/lib/home-games/importServer.mjs';
 import { knownTowns, leagueSlug, milesToTown, publicGameLeagues, publicGameTowns } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
 import { weekRows } from '../src/lib/dailyDigest/homeGames.mjs';
@@ -108,6 +108,7 @@ function memory(tables) {
     };
     const q = { select: () => q, order: () => q, limit: (n) => { size = n; return q; }, insert: (v) => { mode = 'insert'; patch = v; return q; }, update: (v) => { mode = 'update'; patch = v; return q; },
       eq: (k, v) => { tests.push((row) => row[k] === v); return q; }, in: (k, v) => { tests.push((row) => v.includes(row[k])); return q; },
+      ilike: (k, v) => { tests.push((row) => String(row[k]).toLowerCase().includes(v.replaceAll('%', '').toLowerCase())); return q; },
       neq: (k, v) => { tests.push((row) => row[k] !== v); return q; }, is: (k, v) => { tests.push((row) => (row[k] ?? null) === v); return q; },
       gt: (k, v) => { tests.push((row) => row[k] > v); return q; }, lt: (k, v) => { tests.push((row) => row[k] < v); return q; },
       not: (k, _is, v) => { tests.push((row) => row[k] !== v); return q; }, range: (a, b) => q.limit(b - a + 1), delete: () => { mode = 'delete'; return q; }, upsert: (row, { onConflict }) => { mode = 'upsert'; patch = { row, keys: onConflict.split(',') }; return q; },
@@ -871,4 +872,59 @@ test('the World Hub offers one game near home that starts in the next six hours'
   assert.equal(await ask('2027-01-04T14:00:00Z'), null, 'not at nine in the morning');
   assert.equal(await ask('2027-01-05T01:00:00Z'), null, 'not once it has started');
   for (const town of [{ city: 'Nowhere', state: 'FL' }, { city: 'Largo', state: 'Florida' }, { city: null, state: 'FL' }]) assert.equal(await ask('2027-01-04T19:00:00Z', town), null);
+});
+
+const ID = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+test('a player who went says how it was, for a night that really met, and it counts as still running', async () => {
+  const game = { name: 'League At Bar, Monday 7:00 PM', frequency: 'weekly', timezone: 'America/Chicago' };
+  for (const [time, date] of [['2027-01-05T00:00:00Z', '2026-12-28'], ['2027-01-05T02:00:00Z', '2027-01-04'], ['2027-01-07T18:00:00Z', '2027-01-04']]) assert.equal(lastNight(game, new Date(time)), date, time);
+  assert.equal(lastNight({ ...game, closed: ['2027-01-04'] }, new Date('2027-01-06T18:00:00Z'), 5), null, 'a night the league called off was not played');
+  assert.equal(lastNight({ ...game, name: 'League At Bar, 1st Monday 7:00 PM' }, new Date('2027-01-20T18:00:00Z'), 35), '2027-01-04');
+
+  const row = { id: ID(1), name: game.name, city: 'Joliet', state: 'IL', status: 'published', frequency: 'weekly', expires_at: '2027-01-20T00:00:00.000Z', 'pnm_game_sources.enabled': true, pnm_game_sources: { state: 'IL', timezone: 'America/Chicago' }, pnm_game_contacts: { kind: 'bar', organizer: 'League', phone: '+17085550142' } };
+  const db = memory({ pnm_game_imports: [row] });
+  const now = new Date('2027-01-05T18:00:00Z');
+  const went = (over) => visitGame(db, { id: ID(1), tables: '3', prize: 'gift', again: true, user: ACTOR, ...over }, now);
+  assert.equal((await went()).went_on, '2027-01-04');
+  await went({ tables: '4' });
+  assert.equal(db.tables.pnm_game_visits.length, 1, 'a second answer for one night replaces the first');
+  assert.equal(db.tables.pnm_game_votes[0].vote, 'running');
+  for (const over of [{ tables: 0 }, { tables: 31 }, { tables: 'x' }, { prize: 'a call girl' }, { again: 'yes' }, { id: 'x' }]) assert.ok((await went(over)).error, JSON.stringify(over));
+  assert.equal((await went({ id: ID(2) })).missing, true);
+  row.pnm_game_visits = [{ went_on: '2027-01-04', table_count: 4, prize: 'gift', again: true }, { went_on: '2026-12-28', table_count: 2, prize: 'gift', again: false }, { went_on: '2026-12-21', table_count: null, prize: 'food', again: null }, { went_on: '2026-08-01', table_count: 30, prize: 'cash', again: true }];
+  const [shown] = (await publicImports(db, { id: ID(1), bars: true, offset: 0, limit: 1 }, now)).listings;
+  assert.deepEqual(shown.went, { players: 3, tables: 4, prize: 'gift', again: 1, asked: 2 }, 'the last four months, and nobody named');
+});
+
+test('the morning after a saved game its player is asked once a month, and only if it met', async () => {
+  const save = (listing_id, name, over = {}) => ({ user_id: ACTOR, listing_id, asked_on: null, saved_at: '2026-12-01T00:00:00Z', 'pnm_game_imports.status': 'published', 'pnm_game_imports.expires_at': '2027-02-01',
+    pnm_game_imports: { name, city: 'Oak Lawn', state: 'IL', frequency: 'weekly', pnm_game_closures: [], pnm_game_sources: { state: 'IL', timezone: 'America/Chicago', enabled: true } }, ...over });
+  const db = memory({ responsible_gaming_limits: [{ user_id: 'limited', daily_loss_limit: 50 }], notification_preferences: [], pnm_game_saves: [save('a', 'FPN At Demma\'s, Thursday 7:00 PM'), save('b', 'FPN At Other, Friday 7:00 PM'), save('c', 'FPN At Asked, Thursday 7:00 PM', { asked_on: '2026-12-20' }),
+    save('d', 'FPN At New, Thursday 7:00 PM', { saved_at: '2027-01-01T15:00:00Z' }), save('e', 'FPN At Limit, Thursday 7:00 PM', { user_id: 'limited' }), save('f', 'FPN At Unsure, Thursday 7:00 PM', { pnm_game_imports: { ...save('f', 'FPN At Unsure, Thursday 7:00 PM').pnm_game_imports, frequency: 'biweekly' } }),
+    save('g', 'FPN At Closed, Thursday 7:00 PM', { pnm_game_imports: { ...save('g', 'FPN At Closed, Thursday 7:00 PM').pnm_game_imports, pnm_game_closures: [{ off_on: '2026-12-31' }] } })] });
+  const at = (time) => askAfterGames(db, new Date('2027-01-01T' + time + ':00Z'));
+  assert.deepEqual(await at('18:12'), { due: false });
+  assert.equal((await at('15:22')).sent, 0, 'nine in the morning is too early');
+  assert.equal((await at('18:22')).sent, 1);
+  assert.equal((await at('19:22')).sent, 0);
+  const [notice] = db.tables.notifications;
+  assert.deepEqual([notice.type, notice.link, notice.data.date], ['venue_alert', '/hub/home-games/imported/a#went', '2026-12-31']);
+  for (const job of ['askAfterGames', 'tellNewGames']) assert.match(read('pages/api/cron/push-dispatch.js'), new RegExp(job + '\\(supabase\\)\\.catch'));
+});
+
+test('a player who names a town hears once about each new game within 25 miles', async () => {
+  const game = (id, city, first_seen_at, over) => ({ id, name: `League At ${id}, Monday 7:00 PM`, city, state: 'FL', status: 'published', first_seen_at, expires_at: '2027-02-01T00:00:00.000Z', pnm_game_contacts: { kind: 'bar', phone: '+17275550142' }, ...over });
+  const db = memory({ responsible_gaming_limits: [], notification_preferences: [], pnm_game_towns: [{ state: 'FL', city: 'Largo', lat: 27.91, lng: -82.79 }, { state: 'FL', city: 'Miami', lat: 25.76, lng: -80.19 }],
+    pnm_game_imports: [game('Old', 'Largo', '2027-01-01T00:00:00.000Z'), game('Far', 'Miami', '2027-01-03T00:00:00.000Z'), game('Near', 'Largo', '2027-01-03T00:00:00.000Z'), game('Mute', 'Largo', '2027-01-03T00:00:00.000Z', { pnm_game_contacts: { kind: 'bar', phone: null, email: null } })] });
+  assert.match((await townAlert(db, { on: true, city: 'Nowhere', state: 'FL', user: ACTOR })).error, /Do Not Know That Town/);
+  assert.deepEqual(await townAlert(db, { on: true, city: 'largo ', state: 'fl', user: ACTOR }, new Date('2027-01-02T00:00:00Z')), { alert: { city: 'Largo', state: 'FL' } });
+  assert.equal((await myTownAlert(db, ACTOR)).city, 'Largo');
+  const at = (time) => tellNewGames(db, new Date(time));
+  assert.deepEqual(await at('2027-01-04T18:32:00Z'), { due: false }, 'once a day');
+  assert.equal((await at('2027-01-04T17:32:00Z')).sent, 1);
+  assert.equal((await at('2027-01-05T17:32:00Z')).sent, 0, 'never twice about one game');
+  const [notice] = db.tables.notifications;
+  assert.deepEqual([notice.title, notice.message, notice.link], ['A New Poker Night Near You', 'League At Near, Monday 7:00 PM. Within 25 Miles Of Largo. Call Before You Go.', '/hub/home-games/imported/Near']);
+  await townAlert(db, { on: false, user: ACTOR });
+  assert.equal(db.tables.pnm_game_area_alerts.length, 0);
 });

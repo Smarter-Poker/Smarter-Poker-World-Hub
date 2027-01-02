@@ -31,7 +31,9 @@ test('one night of changes is put back word by word, and nothing a person did si
     execFileSync(tool('pg_ctl'), ['-D', data, '-l', join(scratch, 'log'), '-o', `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`, '-w', 'start'], { stdio: 'ignore', env: postgresEnv() });
     started = true;
     sql(`create role anon; create role authenticated; create role service_role bypassrls; grant usage on schema public to anon, authenticated, service_role;
-      create schema auth; create table auth.users(id uuid primary key); insert into auth.users values ('${id(90)}');
+      create schema auth; create table auth.users(id uuid primary key, email text); insert into auth.users values ('${id(90)}', 'ana@example.com'), ('${id(91)}', 'vip-menu@probe.smarter.poker');
+      create table public.bug_report_routing(id boolean primary key, recipient_user_id uuid); insert into public.bug_report_routing values (true, '${id(99)}');
+      create table public.push_outbox(recipient_user_id uuid, title text, body text, url text, event text, tag text, status text, related_entity_id uuid, created_at timestamptz default now());
       create table public.pnm_game_imports(id uuid primary key, name text not null, city text, state text, status text not null, reviewed_by uuid, reviewed_at timestamptz, last_seen_at timestamptz, expires_at timestamptz,
         check (status = 'review' or reviewed_by is not null));
       create table public.pnm_game_contacts(listing_id uuid primary key references public.pnm_game_imports(id), phone text, email text, other_phone text, address text, lat double precision, lng double precision, check ((lat is null) = (lng is null)));
@@ -80,6 +82,14 @@ test('one night of changes is put back word by word, and nothing a person did si
       for (const table of ['pnm_game_nightly', 'pnm_league_reads', 'pnm_game_closures', 'pnm_game_area_alerts', 'pnm_game_visits', 'pnm_game_gaps']) assert.throws(() => sql(`set role ${role}; select * from public.${table}`), /permission denied/);
     }
     assert.throws(() => asService(`insert into public.pnm_game_visits(listing_id, user_id, went_on, photo_url) values ('${id(1)}', '${id(90)}', '2027-01-04', 'https://x.example/a.webp')`), /check constraint/, 'a photo always has a review state');
+
+    // The nobody-reads-it failure: a waiting photo tells staff once an hour, and a test player's never does.
+    const visit = (user, day) => asService(`insert into public.pnm_game_visits(listing_id, user_id, went_on) values ('${id(1)}', '${user}', '${day}'); update public.pnm_game_visits set photo_url = 'https://x.example/a.webp', photo_status = 'review' where user_id = '${user}' and went_on = '${day}'`);
+    visit(id(91), '2027-01-04');
+    assert.equal(sql('select count(*) from public.push_outbox'), '0');
+    visit(id(90), '2027-01-04'); visit(id(90), '2027-01-11');
+    assert.equal(sql(`select string_agg(title || ' ' || url, ',') from public.push_outbox`), 'A Poker Night Photo Is Waiting /admin/venue-reports#photos');
+    assert.throws(() => asService(`insert into public.pnm_game_visits(listing_id, user_id, went_on) values ('${id(1)}', '${id(90)}', '2027-01-11')`), /duplicate key/);
   } finally {
     if (started) execFileSync(tool('pg_ctl'), ['-D', data, '-m', 'immediate', 'stop'], { stdio: 'ignore' });
     rmSync(scratch, { recursive: true, force: true });

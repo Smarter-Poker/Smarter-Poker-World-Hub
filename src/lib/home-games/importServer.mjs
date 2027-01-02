@@ -5,7 +5,7 @@ import { collectHomeGames } from './collector.mjs';
 import { checkedSource, DISALLOWED } from './collectorSource.mjs';
 import { listingTextProblem } from './listingText.mjs';
 import { cleanIcsText } from '../poker-near-me/calendarExport.mjs';
-import { nextNight, offLabel, closedDates, nightLabel, organizerLogo, whosePhone, zoneOf } from './foundGames.mjs';
+import { nextNight, lastNight, offLabel, closedDates, nightLabel, organizerLogo, whosePhone, zoneOf } from './foundGames.mjs';
 import { cityTitleToSlug } from './locationUtils.js';
 import { knownTowns, leagueSlug, milesToPoint, milesToTown, statesWithin } from './geoDirectoryServer.mjs';
 import { tournamentStartDate } from '../poker-near-me/eventSchema.mjs';
@@ -269,7 +269,7 @@ export async function publicImports(db, filters, now = new Date()) {
   const read = (first, last, place = { city, state }) => {
     let q = db
       .from('pnm_game_imports')
-      .select(`${fields},pnm_game_sources!inner(enabled,state,timezone),pnm_game_votes(vote,voted_at),pnm_game_closures(off_on),pnm_game_contacts${reachable ? '!inner' : ''}(organizer,kind,phone,email,contact_url,address,lat,lng,logo_hidden,other_phone)`, { count: 'exact' })
+      .select(`${fields},pnm_game_sources!inner(enabled,state,timezone),pnm_game_votes(vote,voted_at),pnm_game_closures(off_on),pnm_game_visits(went_on,table_count,prize,again),pnm_game_contacts${reachable ? '!inner' : ''}(organizer,kind,phone,email,contact_url,address,lat,lng,logo_hidden,other_phone)`, { count: 'exact' })
       .eq('status', 'published')
       .eq('pnm_game_sources.enabled', true)
       .gt('expires_at', now.toISOString());
@@ -350,6 +350,7 @@ export async function publicImports(db, filters, now = new Date()) {
             ...(row.night?.sure && row.night.starts !== null && { starts: tournamentStartDate({ date: row.night.date,
               time: [Math.floor(row.night.starts / 60), row.night.starts % 60].map((part) => String(part).padStart(2, '0')).join(':'), timeZone: zoneOf(row) }) }) }),
           ...((votes.running || votes.closed) && { votes }),
+          ...(went(row, now) && { went: went(row, now) }),
           ...(contact && { contact: { organizer: contact.organizer, kind: contact.kind, phone: contact.phone, url: contact.contact_url, ...(email && { email }), ...(logo !== null && { logo }),
             ...(contact.phone && { whose: whosePhone(contact, row.name) }), ...(contact.phone && contact.other_phone && { unsure: true }),
             // A bar is a public place. A private host's street is never stored, and never sent if it were.
@@ -490,6 +491,54 @@ export async function voteOnGame(db, { id, vote, user }, now = new Date()) {
     if (refused) throw refused;
   }
   return { votes: { running, closed }, hidden: change?.status === 'review' };
+}
+
+export const PRIZES = Object.freeze(['points', 'gift', 'food', 'seat', 'cash', 'none']);
+const VISIT_LIFE = 120 * 86400000;
+const most = (values) => { const tally = new Map(); for (const value of values) tally.set(value, (tally.get(value) || 0) + 1); return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0]; };
+/** What players who went say about a bar: { nights, tables, prize, again } from the last four months. */
+function went(row, now) {
+  const visits = [...new Set([row, ...(row.nights || [])])].flatMap((night) => night.pnm_game_visits || []).filter((visit) => Date.parse(visit.went_on) > now.getTime() - VISIT_LIFE);
+  if (!visits.length) return null;
+  const tables = visits.map((visit) => visit.table_count).filter(Boolean).sort((a, b) => a - b);
+  const again = visits.filter((visit) => visit.again !== null && visit.again !== undefined);
+  const prize = most(visits.map((visit) => visit.prize).filter(Boolean));
+  return { players: visits.length, ...(tables.length && { tables: tables[Math.floor(tables.length / 2)] }), ...(prize && { prize }), ...(again.length && { again: again.filter((visit) => visit.again).length, asked: again.length }) };
+}
+/** One player's word on the last night they played. Saying they went also says the game still runs. */
+export async function visitGame(db, { id, tables, prize, again, user }, now = new Date()) {
+  const count = tables === undefined || tables === null || tables === '' ? null : Number(tables);
+  if (!isId(id) || (count !== null && (!Number.isInteger(count) || count < 1 || count > 30)) || (prize && !PRIZES.includes(prize)) || ![undefined, null, true, false].includes(again)) return { error: 'Check Your Answers' };
+  const { data: row, error } = await db.from('pnm_game_imports').select('id,name,state,frequency,pnm_game_sources!inner(state,timezone),pnm_game_closures(off_on)').eq('id', id).eq('status', 'published').gt('expires_at', now.toISOString()).maybeSingle();
+  if (error) throw error;
+  if (!row) return { missing: true };
+  const on = lastNight({ ...row, timezone: zoneOf(row), closed: closedDates(row) }, now, 35);
+  if (!on) return { error: 'This Night Has Not Met Yet' };
+  const { error: unsaved } = await db.from('pnm_game_visits').upsert({ listing_id: id, user_id: user, went_on: on, table_count: count, prize: prize || null, again: again ?? null }, { onConflict: 'listing_id,user_id,went_on' });
+  if (unsaved) throw unsaved;
+  const voted = await voteOnGame(db, { id, vote: 'running', user }, now);
+  return { went_on: on, ...(voted.votes && { votes: voted.votes }) };
+}
+
+/** One town whose new games a player wants to hear about, or none. */
+export async function townAlert(db, { on, city, state, user }, now = new Date()) {
+  if (!on) {
+    const { error } = await db.from('pnm_game_area_alerts').delete().eq('user_id', user);
+    if (error) throw error;
+    return { alert: null };
+  }
+  const code = typeof state === 'string' ? state.trim().toUpperCase() : '';
+  const town = typeof city === 'string' && /^[A-Z]{2}$/.test(code) && Object.entries((await knownTowns(db))[code] || {}).find(([name]) => name.toLowerCase() === city.trim().toLowerCase());
+  if (!town) return { error: 'We Do Not Know That Town. Try The Nearest Bigger One.' };
+  const [name, [lat, lng]] = town;
+  const { error } = await db.from('pnm_game_area_alerts').upsert({ user_id: user, state: code, city: name, lat, lng, told_through: now.toISOString() }, { onConflict: 'user_id' });
+  if (error) throw error;
+  return { alert: { city: name, state: code } };
+}
+export async function myTownAlert(db, user) {
+  const { data, error } = await db.from('pnm_game_area_alerts').select('city,state').eq('user_id', user).maybeSingle();
+  if (error) throw error;
+  return data || null;
 }
 
 const SAVES = 100;

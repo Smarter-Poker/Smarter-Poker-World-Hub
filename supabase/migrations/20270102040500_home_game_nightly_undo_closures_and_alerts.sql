@@ -1,4 +1,4 @@
--- TIER: 3. Six new service-only tables, five new functions, two new columns and a wider list of tap kinds. No existing row changes.
+-- TIER: 3. Six new service-only tables, seven new functions, one trigger, two new columns and a wider list of tap kinds. No existing row changes.
 -- @live-proof: to_regclass('public.pnm_game_nightly') IS NOT NULL
 --
 -- Why. 2027-01-01: the nightly job began to change times, addresses and listings by itself, and a
@@ -11,6 +11,7 @@
 -- BEGIN;
 -- DROP FUNCTION public.pnm_game_nightly_begin(date), public.pnm_game_nightly_finish(date), public.pnm_game_nightly_undo(date), public.pnm_game_facts(uuid), public.pnm_game_gap(text, text), public.pnm_game_scorecard();
 -- DROP TABLE public.pnm_game_nightly, public.pnm_league_reads, public.pnm_game_closures, public.pnm_game_area_alerts, public.pnm_game_visits, public.pnm_game_gaps;
+-- DROP FUNCTION public.pnm_game_photo_tells_staff();
 -- ALTER TABLE public.pnm_game_saves DROP COLUMN asked_on;
 -- DELETE FROM public.pnm_game_taps WHERE kind IN ('view','share','calendar','arena');
 -- ALTER TABLE public.pnm_game_taps DROP CONSTRAINT pnm_game_taps_kind_check, ADD CONSTRAINT pnm_game_taps_kind_check CHECK (kind IN ('call','email','page','directions'));
@@ -22,7 +23,7 @@ BEGIN
  IF to_regclass('public.pnm_game_nightly') IS NOT NULL OR to_regprocedure('public.pnm_game_nightly_begin(date)') IS NOT NULL
   OR to_regprocedure('public.pnm_game_nightly_finish(date)') IS NOT NULL OR to_regprocedure('public.pnm_game_nightly_undo(date)') IS NOT NULL
   OR to_regprocedure('public.pnm_game_facts(uuid)') IS NOT NULL OR to_regprocedure('public.pnm_game_gap(text,text)') IS NOT NULL
-  OR to_regprocedure('public.pnm_game_scorecard()') IS NOT NULL
+  OR to_regprocedure('public.pnm_game_scorecard()') IS NOT NULL OR to_regprocedure('public.pnm_game_photo_tells_staff()') IS NOT NULL
  THEN RAISE EXCEPTION 'Already installed'; END IF;
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.pnm_game_taps'::regclass AND conname='pnm_game_taps_kind_check')
  THEN RAISE EXCEPTION 'The tap kinds are not where this file expects them'; END IF;
@@ -212,6 +213,24 @@ LANGUAGE sql STABLE SET search_path TO '' SET timezone TO 'America/Chicago' AS $
   'nightly', COALESCE((SELECT jsonb_agg(to_jsonb(d) ORDER BY d.day DESC) FROM (SELECT day, count(*) FILTER (WHERE before IS NULL) AS added, count(*) FILTER (WHERE before IS NOT NULL) AS changed,
     count(*) FILTER (WHERE before ->> 'name' IS DISTINCT FROM after ->> 'name' AND before IS NOT NULL) AS renamed, max(undone_at) AS undone_at FROM public.pnm_game_nightly WHERE after IS NOT NULL GROUP BY day) d), '[]'::jsonb));
 $fn$;
+
+-- A photo waits for a yes, so whoever gives it is told: one notice an hour at most, the same one room photos use.
+CREATE FUNCTION public.pnm_game_photo_tells_staff() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $fn$
+DECLARE cfg public.bug_report_routing%ROWTYPE; v_game text;
+BEGIN
+ IF EXISTS (SELECT 1 FROM auth.users u WHERE u.id = NEW.user_id AND u.email LIKE '%@probe.smarter.poker') THEN RETURN NULL; END IF;
+ SELECT * INTO cfg FROM public.bug_report_routing WHERE id;
+ IF cfg.recipient_user_id IS NULL OR EXISTS (SELECT 1 FROM public.push_outbox o WHERE o.tag = 'venue_photo_waiting' AND o.recipient_user_id = cfg.recipient_user_id AND o.created_at > now() - interval '1 hour') THEN RETURN NULL; END IF;
+ SELECT i.name INTO v_game FROM public.pnm_game_imports i WHERE i.id = NEW.listing_id;
+ INSERT INTO public.push_outbox(recipient_user_id, title, body, url, event, tag, status, related_entity_id)
+ VALUES (cfg.recipient_user_id, 'A Poker Night Photo Is Waiting', left('A Player Added A Photo Of ' || COALESCE(v_game, 'A Poker Night') || '. Approve It Or Turn It Down.', 300), '/admin/venue-reports#photos', 'bug_report', 'venue_photo_waiting', 'pending', NEW.id);
+ RETURN NULL;
+EXCEPTION WHEN OTHERS THEN
+ RAISE WARNING 'game photo % not announced: %', NEW.id, SQLERRM; RETURN NULL;
+END $fn$;
+REVOKE ALL ON FUNCTION public.pnm_game_photo_tells_staff() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER pnm_game_photo_tells_staff AFTER UPDATE OF photo_url ON public.pnm_game_visits FOR EACH ROW WHEN (NEW.photo_status = 'review') EXECUTE FUNCTION public.pnm_game_photo_tells_staff();
 
 REVOKE ALL ON FUNCTION public.pnm_game_facts(uuid), public.pnm_game_nightly_begin(date), public.pnm_game_nightly_finish(date), public.pnm_game_nightly_undo(date), public.pnm_game_gap(text, text), public.pnm_game_scorecard() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.pnm_game_facts(uuid), public.pnm_game_nightly_begin(date), public.pnm_game_nightly_finish(date), public.pnm_game_nightly_undo(date), public.pnm_game_gap(text, text), public.pnm_game_scorecard() TO service_role;
