@@ -10,9 +10,10 @@ import { handle as stableAdmin } from '../pages/api/horses/stable-admin.js';
 import { openTaskHelpTicket } from '../src/lib/offerwall/helpTicket.mjs';
 import { PROOF_BUCKET, PROOF_KEEP_DAYS, PROOF_MAX_BYTES, deleteOldProofs, readProof } from '../src/lib/offerwall/proof.mjs';
 import { PROOF_LINE } from '../src/lib/offerwall/proofLine.mjs';
-import { namesPartnerPrize, sendTaskToPhone, taskWords } from '../src/lib/offerwall/sendToPhone.mjs';
+import { historyTitle, namesPartnerPrize, sendTaskToPhone, taskWords } from '../src/lib/offerwall/sendToPhone.mjs';
 import { alertWords } from '../src/lib/offerwall/bigOfferAlerts.mjs';
 import { REMINDER_HOURS, chicagoDayAndHour, reminderWords } from '../src/lib/offerwall/taskReminders.mjs';
+import { buildUserOfferHistory } from '../src/lib/offerwall/feed/aggregate.mjs';
 import { gateDecision } from '../src/lib/push/push-gate.js';
 import { groupedPushTypes } from '../src/lib/push/push-prefs.js';
 import { CRON_SECRET, fakeReq, fakeRes, loadRoute, withEnv } from './helpers/admin-second-factor-harness.mjs';
@@ -231,6 +232,15 @@ test('no notice repeats a prize the partner promises', () => {
     }
   }
   for (const title of ['OneShot Pool', 'Coin Bank', 'Playback Rewards', 'Cash Tornado Slots', 'Spades', 'Pin Jam']) assert.equal(taskWords(title), title);
+});
+
+test('the Completed list never shows a partner prize beside what we paid', () => {
+  const at = new Date().toISOString();
+  const row = (id, title, n) => ({ provider: 'offerwallgg', offer_id: id, event: 'credit', transaction_id: id, diamonds: n, title, created_at: at });
+  const { completed } = buildUserOfferHistory({ ledgerRows: [], catalogRows: [], now: Date.now(),
+    activityRows: [row('1', 'eBay $500 Gift Card', 111), row('2', 'OneShot Pool', 14)] });
+  assert.deepEqual(completed.map((item) => [item.title, item.diamonds]).sort((a, b) => a[1] - b[1]), [['OneShot Pool', 14], ['Micro Task', 111]]);
+  assert.equal(historyTitle('Claim Your Bonus!'), 'Micro Task');
 });
 
 test('the reminder has its own switch in Settings, waits overnight and is held by it', () => {

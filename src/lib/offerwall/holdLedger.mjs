@@ -6,7 +6,7 @@
  * is waiting, what is held, and what the partner took back.
  */
 
-import { cleanMicroTaskTitle } from './ratings.mjs';
+import { historyTitle } from './sendToPhone.mjs';
 
 const HOLD_SCREEN_STATUSES = new Set(['held', 'pending', 'reversed', 'already_reversed']);
 
@@ -22,7 +22,7 @@ function titleOf(row, catalogByKey) {
   const provider = String(row?.provider || '').trim().toLowerCase();
   const offerId = offerIdOf(row);
   const catalog = catalogByKey.get(`${provider}:${offerId}`) || null;
-  return cleanMicroTaskTitle(
+  return historyTitle(
     catalog?.title || payload.offerName || payload.of_name || payload.o_name || `${provider} Offer`,
   );
 }

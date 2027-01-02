@@ -12,3 +12,7 @@ promises a prize (gift card, voucher, cash, a money amount) is replaced with "Yo
 
 **Kept true by** `__tests__/offerwall-guidance-routes.test.mjs` and
 `__tests__/micro-task-proof-phone-and-reminders.law.test.mjs`.
+
+**The same words in the player's own list.** Completed, In Progress and On Hold drew the partner's title beside the
+Diamonds, so "eBay $500 Gift Card" would have stood there as something we paid. Those lists say "Micro Task" for a
+title that promises a prize. Plain names are unchanged.

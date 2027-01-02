@@ -18,11 +18,16 @@ export function microTaskLink(offerKey) {
   return `/hub/club-arena/promotions?view=micro&task=${encodeURIComponent(offerKey)}`;
 }
 
-const PARTNER_PRIZE_RE = /[$\u20ac\u00a3]\s*\d|\bgift\s*-?cards?\b|\bvouchers?\b|\bcash\s?app\b|\bapple\s(?:cash|pay)\b|\bpaypal\b|\bvenmo\b|\bsweep(?:s|stakes?)\b|\bwin\s(?:an?|up\sto|free|cash|prizes?)\b|\bfree\s(?:samples?|cash|money|gifts?)\b|\b(?:rewarded|earn|real)\s(?:real\s)?(?:cash|money)\b/i;
+const PARTNER_PRIZE_RE = /[$\u20ac\u00a3]\s*\d|\bgift\s*-?cards?\b|\bvouchers?\b|\bcash\s?app\b|\bapple\s(?:cash|pay)\b|\bpaypal\b|\bvenmo\b|\bsweep(?:s|stakes?)\b|\bwin\s(?:an?|up\sto|free|cash|prizes?)\b|\bfree\s(?:samples?|cash|money|gifts?)\b|\bclaim\s(?:your|an?)\b|\b(?:rewarded|earn|real)\s(?:real\s)?(?:cash|money)\b/i;
 
-/** Words that read as a prize from the partner. We cannot prove one, so no notice of ours repeats it. */
+/** Words that read as a prize from the partner. We cannot prove one, so nothing we send or record for a player repeats it. */
 export function namesPartnerPrize(text) {
   return PARTNER_PRIZE_RE.test(String(text || ''));
+}
+
+/** A task's name in the player's own list, where "Paid" beside a partner's prize would read as the prize. */
+export function historyTitle(title) {
+  return namesPartnerPrize(title) ? 'Micro Task' : cleanMicroTaskTitle(title);
 }
 
 /** What a player reads as the task's name in a notice, without partner dashes or a partner's prize. */
