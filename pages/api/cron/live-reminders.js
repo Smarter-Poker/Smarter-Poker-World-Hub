@@ -284,6 +284,7 @@ async function growthEventRemindersHandler(req, res) {
         missingWebsiteBatchSize: 3,
         // 211 casinos had never been read on 2026-12-31: at 6 a run they waited behind every club.
         venueBatchSize: 16,
+        venueBackfillBatchSize: 8,
         domainSearchBatchSize: 4,
         bounceRescueBatchSize: 3,
         seriesBatchSize: 4,
@@ -334,6 +335,9 @@ async function growthEventRemindersHandler(req, res) {
     const clickedFollowupSentCount = Number(outreachSummary?.clickedFollowupSentCount || 0);
     const resurrection60dSentCount = Number(outreachSummary?.resurrection60dSentCount || 0);
     const dormantReactivationsSent = Number(summary.dormantReactivationsSent || 0);
+    const recoveredStrandedDraftsCount = Number(
+      summary.recoveredStrandedDraftsCount ?? summary.strandedDraftRecovery?.recoveredCount ?? 0
+    );
     const microScrapeScannedCount = Number(microScrapeSummary?.totalScanned || 0);
     const microScrapeEmailsExtracted = Number(microScrapeSummary?.totalEmailsExtracted || 0);
     const microScrapeQueuedCount = Number(microScrapeSummary?.totalQueuedForOutreach || 0);
@@ -362,6 +366,7 @@ async function growthEventRemindersHandler(req, res) {
           nurtureD7EmailsSent: Number(summary.nurtureD7EmailsSent || 0),
           guestRecapEmailsSent: Number(summary.guestRecapEmailsSent || 0),
           dormantReactivationsSent,
+          recoveredStrandedDraftsCount,
           autoTouch1SentCount,
           autoTouch2SentCount,
           autoTouch3SentCount,
@@ -383,6 +388,7 @@ async function growthEventRemindersHandler(req, res) {
       ...(microScrapeSummary ? { microScrape: microScrapeSummary } : {}),
       ...(outreachSummary ? { autonomousOutreach: outreachSummary } : {}),
       dormantReactivationsSent,
+      recoveredStrandedDraftsCount,
       autoTouch1SentCount,
       autoTouch2SentCount,
       autoTouch3SentCount,
@@ -1807,6 +1813,65 @@ async function growthWatchdogHandler(req, res) {
   }
 }
 
+async function growthVenueBackfillHandler(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return res.status(500).json({ error: 'Server Misconfigured' });
+  }
+  if (!authorizedAlert(req, cronSecret)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  if (req.method && req.method !== 'GET' && req.method !== 'POST') {
+    if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET, POST');
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+  const startedMs = Date.now();
+  try {
+    const dryRun = req.query?.dry === '1';
+    const rawLimit = Number(req.query?.limit || req.body?.maxVenues || 25);
+    const maxVenues = Number.isFinite(rawLimit) ? Math.max(1, Math.min(50, Math.round(rawLimit))) : 25;
+    const runBackfill = growthLifecycle.backfillUnqueuedPokerVenues;
+    if (typeof runBackfill !== 'function') {
+      return res.status(503).json({ success: false, error: 'Venue Contact Backfill Unavailable' });
+    }
+    const summary = await runBackfill(supabase, {
+      maxVenues,
+      dryRun,
+      nowIso: new Date().toISOString(),
+    });
+    const durationMs = Math.max(0, Date.now() - startedMs);
+    const recordedAt = new Date().toISOString();
+    if (!dryRun) {
+      await recordGrowthCronModeTelemetry('growth-venue-backfill', {
+        status: summary?.ok ? 'success' : 'error',
+        durationMs,
+        errorMessage: summary?.ok ? null : summary?.error || 'venue_backfill_failed',
+        metadata: {
+          mode: 'growth-venue-backfill',
+          dryRun,
+          recordedAt,
+          durationMs,
+          maxVenues,
+          scanned: Number(summary?.scanned || 0),
+          emailsExtracted: Number(summary?.emailsExtracted || 0),
+          queuedCount: Number(summary?.queuedCount || 0),
+          disqualifiedCount: Number(summary?.disqualifiedCount || 0),
+          cursorStampedCount: Number(summary?.cursorStampedCount || 0),
+          extractorVersion: Number(summary?.extractorVersion || 22),
+        },
+      });
+    }
+    return res.status(summary?.ok ? 200 : 500).json({
+      success: Boolean(summary?.ok),
+      mode: 'growth-venue-backfill',
+      ...summary,
+    });
+  } catch (err) {
+    console.error('[growth-venue-backfill]', err?.message || err);
+    return res.status(500).json({ success: false, error: String(err?.message || err) });
+  }
+}
+
 // cron telemetry (2026-08-14): cron_health_log had readers, a dashboard and a
 // UNIQUE key — and no writer anywhere, ever. This wrapper is the supply side;
 // it is fail-open and skips unauthorized (401/403) hits.
@@ -1818,6 +1883,7 @@ const growthMorningPlaybook = withCronHealth('growth-morning-playbook', growthMo
 const growthIngest = withCronHealth('growth-lead-ingest', growthIngestHandler);
 const jaqkDemoHeartbeat = withCronHealth('jaqk-demo-heartbeat', jaqkDemoHeartbeatHandler);
 const growthWatchdog = withCronHealth('growth-pipeline-watchdog', growthWatchdogHandler);
+const growthVenueBackfill = withCronHealth('growth-venue-backfill', growthVenueBackfillHandler);
 
 export default function reminders(req, res) {
   if (typeof res?.setHeader === 'function') {
@@ -1830,5 +1896,6 @@ export default function reminders(req, res) {
   if (req.query?.mode === 'growth-ingest') return growthIngest(req, res);
   if (req.query?.mode === 'jaqk-demo-heartbeat') return jaqkDemoHeartbeat(req, res);
   if (req.query?.mode === 'growth-watchdog') return growthWatchdog(req, res);
+  if (req.query?.mode === 'growth-venue-backfill') return growthVenueBackfill(req, res);
   return liveReminders(req, res);
 }

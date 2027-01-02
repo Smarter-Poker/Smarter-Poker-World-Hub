@@ -1641,6 +1641,12 @@ export default function AdminGrowthLeadsConsole() {
   const [showNonEmailPlaybooksDrawer, setShowNonEmailPlaybooksDrawer] = useState(true);
   const [playbookChannelFilter, setPlaybookChannelFilter] = useState('all');
   const [autoOutreachStatusFilter, setAutoOutreachStatusFilter] = useState('all');
+  const [selectedDraftIds, setSelectedDraftIds] = useState([]);
+  const [draftBatchPreviewItems, setDraftBatchPreviewItems] = useState(null);
+  const [draftBatchReviewNote, setDraftBatchReviewNote] = useState(
+    'Approved verified batch in Admin Growth Leads'
+  );
+  const [draftBatchActionBusy, setDraftBatchActionBusy] = useState('');
   const [autoOutreachBusyIds, setAutoOutreachBusyIds] = useState({});
   const [autoPipelineRunBusy, setAutoPipelineRunBusy] = useState('');
   const [autoPipelineRunResult, setAutoPipelineRunResult] = useState(null);
@@ -1716,6 +1722,12 @@ export default function AdminGrowthLeadsConsole() {
     }
     if (typeof q.lead === 'string' && q.lead.trim()) {
       setHighlightedLeadId(q.lead.trim());
+    }
+    if (typeof q.view === 'string' && q.view.trim()) {
+      const cleanView = q.view.trim().toLowerCase();
+      if (['awaiting_review', 'tier_a_plus', 'active_in_jaqk'].includes(cleanView)) {
+        setAutoOutreachStatusFilter(cleanView);
+      }
     }
   }, [router.isReady, router.query]);
 
@@ -2750,6 +2762,136 @@ export default function AdminGrowthLeadsConsole() {
       });
     } finally {
       setAutoPipelineRunBusy('');
+    }
+  };
+
+  const isRowAwaitingDraftReview = useCallback((row) => {
+    if (!row || typeof row !== 'object') return false;
+    const st = String(row.outreach_status || 'queued').trim().toLowerCase();
+    if (['bounced', 'unsubscribed', 'converted', 'skipped', 'sending'].includes(st)) return false;
+    const given = row.metadata?.ownerApproval;
+    const recipient = String(row.prospect_email || '').trim().toLowerCase();
+    if (!recipient) return false;
+    if (st === 'queued' && Number(row.touch_count || 0) === 0) {
+      return !(
+        given?.at &&
+        given?.words &&
+        given?.recipient === recipient &&
+        Array.isArray(given?.touches) &&
+        given.touches.includes(1)
+      );
+    }
+    return row.last_error === 'owner_approval_required';
+  }, []);
+
+  const isRowTierAPlusDirectDomain = useCallback((row) => {
+    if (!row || typeof row !== 'object') return false;
+    const tier = String(
+      row.metadata?.domainConfidenceTier || row.metadata?.domEvidence?.confidenceTier || ''
+    )
+      .trim()
+      .toUpperCase();
+    if (tier === 'A+') return true;
+    const emailDom = String(row.prospect_email || '').includes('@')
+      ? String(row.prospect_email).trim().toLowerCase().split('@')[1]
+      : '';
+    if (!emailDom) return false;
+    try {
+      const siteHost = new URL(String(row.website_url || '')).hostname
+        .toLowerCase()
+        .replace(/^www\./, '');
+      return Boolean(siteHost && (emailDom === siteHost || siteHost.endsWith(`.${emailDom}`)));
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const handleToggleDraftRowSelection = useCallback((rowId) => {
+    if (!rowId) return;
+    setSelectedDraftIds((prev) =>
+      prev.includes(rowId) ? prev.filter((id) => id !== rowId) : [...prev, rowId]
+    );
+  }, []);
+
+  const handleBatchDraftAction = async (actionName, extraBody = {}) => {
+    if (draftBatchActionBusy) return;
+    setDraftBatchActionBusy(actionName);
+    setFeedback(null);
+    const currentDeepLink =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
+        : '/admin/growth-leads';
+    try {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: actionName,
+          ...extraBody,
+        }),
+      });
+      if (redirected || !res) return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setMfaRequired(true);
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required For Batch Draft Action.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Batch Action Failed (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      setMfaRequired(false);
+      if (actionName === 'preview_outreach_draft_batch') {
+        setDraftBatchPreviewItems(Array.isArray(json.drafts) ? json.drafts : []);
+        setFeedback({
+          type: 'ok',
+          text: `Rendered Exact Wording Preview For ${Number(json.count || 0)} Draft(s).`,
+        });
+      } else if (actionName === 'decide_letters' && extraBody?.decision === 'approve') {
+        setDraftBatchPreviewItems(null);
+        setSelectedDraftIds([]);
+        setFeedback({
+          type: 'ok',
+          text: `Approved ${Array.isArray(json.done) ? json.done.length : 0} Letter(s) Via Owner Email Approvals.`,
+        });
+        await loadDashboard();
+      } else if (actionName === 'decide_letters' && extraBody?.decision === 'reject') {
+        setDraftBatchPreviewItems(null);
+        setSelectedDraftIds([]);
+        setFeedback({
+          type: 'ok',
+          text: `Rejected ${Array.isArray(json.done) ? json.done.length : 0} Outreach Draft(s).`,
+        });
+        await loadDashboard();
+      } else if (actionName === 'recover_stranded_outreach_drafts') {
+        setFeedback({
+          type: 'ok',
+          text: `Stranded Draft Recovery: Scanned ${Number(json.scannedCount || 0)}, Restored ${Number(json.recoveredCount || 0)} Valid Draft(s), Disqualified ${Number(json.disqualifiedCount || 0)}.`,
+        });
+        await loadDashboard();
+      } else if (actionName === 'run_venue_contact_backfill') {
+        setFeedback({
+          type: 'ok',
+          text: `Venue Contact Backfill (v${Number(json.extractorVersion || 22)}): Scanned ${Number(json.scanned || 0)} Room(s), Queued ${Number(json.queuedCount || 0)} Verified Draft(s).`,
+        });
+        await loadDashboard();
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Running Batch Outreach Action.',
+      });
+    } finally {
+      setDraftBatchActionBusy('');
     }
   };
 
@@ -4098,6 +4240,30 @@ export default function AdminGrowthLeadsConsole() {
   const contactPacketReadyCount =
     contactPacketReadyRows.length + resolvedAutoOutreach.multiChannelRooms.items.length;
 
+  const awaitingReviewRows = useMemo(
+    () =>
+      resolvedAutoOutreach.items.filter((r) => {
+        if (!r || typeof r !== 'object') return false;
+        if (vertical && r.vertical && r.vertical !== vertical) return false;
+        return isRowAwaitingDraftReview(r);
+      }),
+    [isRowAwaitingDraftReview, resolvedAutoOutreach.items, vertical]
+  );
+  const tierAPlusDraftRows = useMemo(
+    () => awaitingReviewRows.filter((r) => isRowTierAPlusDirectDomain(r)),
+    [awaitingReviewRows, isRowTierAPlusDirectDomain]
+  );
+  const activeInJaqkRows = useMemo(
+    () =>
+      resolvedAutoOutreach.items.filter((r) => {
+        if (!r || typeof r !== 'object') return false;
+        if (vertical && r.vertical && r.vertical !== vertical) return false;
+        const surfaces = Array.isArray(r.demo_surfaces_explored) ? r.demo_surfaces_explored : [];
+        return Boolean(r.demo_launched_at) || surfaces.length > 0;
+      }),
+    [resolvedAutoOutreach.items, vertical]
+  );
+
   const filteredAutoOutreachItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const matched = resolvedAutoOutreach.items.filter((row) => {
@@ -4114,6 +4280,21 @@ export default function AdminGrowthLeadsConsole() {
         : [];
       const demoLaunched = Boolean(row.demo_launched_at) || surfaces.length > 0;
 
+      if (
+        autoOutreachStatusFilter === 'awaiting_review' &&
+        !isRowAwaitingDraftReview(row)
+      ) {
+        return false;
+      }
+      if (
+        autoOutreachStatusFilter === 'tier_a_plus' &&
+        !(isRowAwaitingDraftReview(row) && isRowTierAPlusDirectDomain(row))
+      ) {
+        return false;
+      }
+      if (autoOutreachStatusFilter === 'active_in_jaqk' && !demoLaunched) {
+        return false;
+      }
       if (
         autoOutreachStatusFilter === 'explored_live_demo' &&
         !isHotExploredDemoOutreachRow(row)
@@ -4211,7 +4392,14 @@ export default function AdminGrowthLeadsConsole() {
         return a.index - b.index;
       })
       .map((entry) => entry.row);
-  }, [autoOutreachStatusFilter, resolvedAutoOutreach.items, searchQuery, vertical]);
+  }, [
+    autoOutreachStatusFilter,
+    isRowAwaitingDraftReview,
+    isRowTierAPlusDirectDomain,
+    resolvedAutoOutreach.items,
+    searchQuery,
+    vertical,
+  ]);
 
   return (
     <div style={S.page}>
@@ -5902,6 +6090,394 @@ export default function AdminGrowthLeadsConsole() {
               </div>
             </div>
 
+            {/* Phase 24 Bulk Draft Review & 1-Tap Approve Verified A+ Batch Control Bar */}
+            <div
+              data-testid="bulk-draft-review-bar"
+              style={{
+                background: '#0B1220',
+                border: '1.5px solid #00D4FF',
+                padding: 16,
+                display: 'grid',
+                gap: 12,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <h2 style={{ ...S.h2, margin: 0, color: '#F8FAFC' }}>
+                    Bulk Draft Review &amp; 1-Tap Approve Verified A+ Batch
+                  </h2>
+                  <div style={{ fontSize: 12.5, color: '#94A3B8', marginTop: 3 }}>
+                    Exact-Wording Fingerprint Verification: Every Approved Draft Locks Recipient, Touch Step &amp; Text SHA-256 Before Send
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button
+                    type="button"
+                    data-testid="filter-awaiting-review-pill"
+                    aria-pressed={autoOutreachStatusFilter === 'awaiting_review'}
+                    onClick={() =>
+                      setAutoOutreachStatusFilter((prev) =>
+                        prev === 'awaiting_review' ? 'all' : 'awaiting_review'
+                      )
+                    }
+                    style={{
+                      background:
+                        autoOutreachStatusFilter === 'awaiting_review' ? '#00D4FF' : '#131E32',
+                      color:
+                        autoOutreachStatusFilter === 'awaiting_review' ? '#0B1220' : '#E2E8F0',
+                      border: '1px solid #00D4FF',
+                      padding: '6px 12px',
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {`Awaiting Review (${awaitingReviewRows.length})`}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="filter-tier-a-plus-pill"
+                    aria-pressed={autoOutreachStatusFilter === 'tier_a_plus'}
+                    onClick={() =>
+                      setAutoOutreachStatusFilter((prev) =>
+                        prev === 'tier_a_plus' ? 'all' : 'tier_a_plus'
+                      )
+                    }
+                    style={{
+                      background:
+                        autoOutreachStatusFilter === 'tier_a_plus' ? '#00D4FF' : '#131E32',
+                      color: autoOutreachStatusFilter === 'tier_a_plus' ? '#0B1220' : '#E2E8F0',
+                      border: '1px solid #38BDF8',
+                      padding: '6px 12px',
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {`Tier A+ Direct Domain (${tierAPlusDraftRows.length})`}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="filter-active-in-jaqk-pill"
+                    aria-pressed={autoOutreachStatusFilter === 'active_in_jaqk'}
+                    onClick={() =>
+                      setAutoOutreachStatusFilter((prev) =>
+                        prev === 'active_in_jaqk' ? 'all' : 'active_in_jaqk'
+                      )
+                    }
+                    style={{
+                      background:
+                        autoOutreachStatusFilter === 'active_in_jaqk' ? '#00D4FF' : '#131E32',
+                      color:
+                        autoOutreachStatusFilter === 'active_in_jaqk' ? '#0B1220' : '#E2E8F0',
+                      border: '1px solid #38BDF8',
+                      padding: '6px 12px',
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {`Active In Club JAQK (${activeInJaqkRows.length})`}
+                  </button>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <button
+                  type="button"
+                  data-testid="select-all-tier-a-plus-btn"
+                  onClick={() =>
+                    setSelectedDraftIds(tierAPlusDraftRows.map((r) => r.id).filter(Boolean).slice(0, 100))
+                  }
+                  style={{
+                    background: '#131E32',
+                    color: '#00D4FF',
+                    border: '1px solid #00D4FF',
+                    padding: '8px 14px',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {`Select All Tier A+ Drafts (${tierAPlusDraftRows.length})`}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="preview-exact-wording-btn"
+                  disabled={Boolean(draftBatchActionBusy) || selectedDraftIds.length === 0}
+                  onClick={() =>
+                    void handleBatchDraftAction('preview_outreach_draft_batch', {
+                      ids: selectedDraftIds,
+                    })
+                  }
+                  style={{
+                    background: '#131E32',
+                    color: '#F8FAFC',
+                    border: '1px solid #38BDF8',
+                    padding: '8px 14px',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: selectedDraftIds.length === 0 ? 'not-allowed' : 'pointer',
+                    opacity: selectedDraftIds.length === 0 ? 0.55 : 1,
+                  }}
+                >
+                  {draftBatchActionBusy === 'preview_outreach_draft_batch'
+                    ? 'Rendering Preview...'
+                    : `Preview Exact Wording (${selectedDraftIds.length})`}
+                </button>
+
+                <input
+                  type="text"
+                  aria-label="Batch Approval Review Note"
+                  data-testid="batch-review-note-input"
+                  value={draftBatchReviewNote}
+                  onChange={(e) => setDraftBatchReviewNote(e.target.value)}
+                  placeholder="Approval review note..."
+                  style={{
+                    background: '#131E32',
+                    color: '#F8FAFC',
+                    border: '1px solid #334155',
+                    padding: '8px 10px',
+                    fontSize: 12.5,
+                    minWidth: 230,
+                  }}
+                />
+
+                <button
+                  type="button"
+                  data-testid="approve-selected-batch-btn"
+                  disabled={
+                    Boolean(draftBatchActionBusy) ||
+                    selectedDraftIds.length === 0 ||
+                    !draftBatchReviewNote.trim()
+                  }
+                  onClick={() => {
+                    const selectedRows = (resolvedAutoOutreach.items || []).filter((r) =>
+                      selectedDraftIds.includes(r.id)
+                    );
+                    const first = selectedRows[0];
+                    const tpl = first?.venue_id
+                      ? {
+                          subject: 'Is this right for {{room}}?',
+                          text: [
+                            'Hi,',
+                            "I'm Dan. I run Smarter.Poker, where players look up live games near them. {{room}} is already listed, but I put it together from your website, so I'd like someone who works there to check it.",
+                            "Here's your listing: {{link}}",
+                            "Fix anything that's wrong and claim it, so you control it from now on. It's free.",
+                            "If you'd rather not be listed, just reply and I'll take it down.",
+                            'Dan',
+                          ].join('\n\n'),
+                        }
+                      : first?.vertical === 'bar_leagues'
+                      ? {
+                          subject: 'Helping players find {{room}} games',
+                          text: [
+                            'Hi,',
+                            "I'm Dan, and I run Smarter.Poker, where players look for poker games near them. I'd like to help more of them find {{room}} games.",
+                            'We can list each of your weekly locations for free, with the day, the time and a link back to your site. Just reply with your schedule, or tell me which page to use. We build the listings and send them to you to check before anything goes live.',
+                            "I haven't copied anything from your site, and I won't without your OK.",
+                            'Would you be open to it?',
+                            'Dan\nFounder, Smarter.Poker',
+                          ].join('\n\n'),
+                        }
+                      : {
+                          subject: 'Want more players at your poker night?',
+                          text: [
+                            'Hi,',
+                            "I'm Dan, and I run Smarter.Poker, where players look for poker games near them. I'd love to help more of them find yours. Listing your game is free, and there are two easy ways to do it:",
+                            '1. We do it for you. Just reply with:\n- The name of your game\n- The city\n- The day and time\n- What you play, and the buy-in (or "free")',
+                            "We'll build the listing and send it to you to check before it goes live.",
+                            '2. Do it yourself. Create a free account and list it here:\nhttps://smarter.poker/hub/commander/home-games/create',
+                            'Either way, your street address stays private until you choose to share it with a player.',
+                            "Questions? Just reply. I'm happy to help.",
+                            'Dan\nFounder, Smarter.Poker',
+                          ].join('\n\n'),
+                        };
+                    void handleBatchDraftAction('decide_letters', {
+                      decision: 'approve',
+                      ids: selectedDraftIds,
+                      ...tpl,
+                      words: draftBatchReviewNote.trim(),
+                    });
+                  }}
+                  style={{
+                    background: '#00D4FF',
+                    color: '#0B1220',
+                    border: '1px solid #00D4FF',
+                    padding: '8px 16px',
+                    fontSize: 12.5,
+                    fontWeight: 900,
+                    cursor: selectedDraftIds.length === 0 ? 'not-allowed' : 'pointer',
+                    opacity: selectedDraftIds.length === 0 ? 0.55 : 1,
+                  }}
+                >
+                  {draftBatchActionBusy === 'decide_letters'
+                    ? 'Approving Batch...'
+                    : `Approve Selected Batch (${selectedDraftIds.length})`}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="reject-selected-batch-btn"
+                  disabled={Boolean(draftBatchActionBusy) || selectedDraftIds.length === 0}
+                  onClick={() =>
+                    void handleBatchDraftAction('decide_letters', {
+                      decision: 'reject',
+                      ids: selectedDraftIds,
+                    })
+                  }
+                  style={{
+                    background: '#131E32',
+                    color: '#FCA5A5',
+                    border: '1px solid rgba(248, 113, 113, 0.5)',
+                    padding: '8px 14px',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: selectedDraftIds.length === 0 ? 'not-allowed' : 'pointer',
+                    opacity: selectedDraftIds.length === 0 ? 0.55 : 1,
+                  }}
+                >
+                  {draftBatchActionBusy === 'decide_letters'
+                    ? 'Rejecting...'
+                    : 'Reject Selected'}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="recover-stranded-drafts-btn"
+                  disabled={Boolean(draftBatchActionBusy)}
+                  onClick={() => void handleBatchDraftAction('recover_stranded_outreach_drafts')}
+                  style={{
+                    background: '#131E32',
+                    color: '#38BDF8',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    padding: '8px 14px',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {draftBatchActionBusy === 'recover_stranded_outreach_drafts'
+                    ? 'Recovering Drafts...'
+                    : 'Recover Stranded Drafts'}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="run-venue-backfill-btn"
+                  disabled={Boolean(draftBatchActionBusy)}
+                  onClick={() =>
+                    void handleBatchDraftAction('run_venue_contact_backfill', { maxVenues: 25 })
+                  }
+                  style={{
+                    background: '#131E32',
+                    color: '#7DD3FC',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    padding: '8px 14px',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {draftBatchActionBusy === 'run_venue_contact_backfill'
+                    ? 'Backfilling Venues...'
+                    : 'Backfill 25 Uncrawled Venues'}
+                </button>
+              </div>
+
+              {Array.isArray(draftBatchPreviewItems) && draftBatchPreviewItems.length > 0 ? (
+                <div
+                  data-testid="draft-batch-preview-drawer"
+                  style={{
+                    background: '#131E32',
+                    border: '1px solid rgba(0, 212, 255, 0.45)',
+                    padding: 12,
+                    display: 'grid',
+                    gap: 10,
+                    maxHeight: 420,
+                    overflowY: 'auto',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <strong style={{ fontSize: 13, color: '#00D4FF' }}>
+                      {`Exact Wording Preview (${draftBatchPreviewItems.length} Draft${draftBatchPreviewItems.length === 1 ? '' : 's'})`}
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => setDraftBatchPreviewItems(null)}
+                      style={{
+                        background: 'transparent',
+                        color: '#94A3B8',
+                        border: '1px solid #334155',
+                        padding: '3px 8px',
+                        fontSize: 11.5,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Close Preview
+                    </button>
+                  </div>
+                  {draftBatchPreviewItems.map((draft) => (
+                    <div
+                      key={`preview-${draft.id}`}
+                      style={{
+                        background: '#0B1220',
+                        border: '1px solid rgba(56, 189, 248, 0.28)',
+                        padding: 10,
+                        display: 'grid',
+                        gap: 6,
+                      }}
+                    >
+                      <div style={{ fontSize: 12.5, fontWeight: 800, color: '#F8FAFC' }}>
+                        {`${draft.organizationName} -> ${draft.to} (Touch ${draft.touchStep} · Tier ${draft.confidenceTier || 'B'})`}
+                      </div>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8' }}>
+                        {`Subject: ${draft.subject}`}
+                      </div>
+                      <pre
+                        style={{
+                          margin: 0,
+                          whiteSpace: 'pre-wrap',
+                          fontFamily: 'inherit',
+                          fontSize: 12,
+                          lineHeight: 1.5,
+                          color: '#CBD5E1',
+                        }}
+                      >
+                        {draft.text}
+                      </pre>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
             {/* Action Toolbar + Status Filter Pills */}
             <div
               data-testid="auto-outreach-toolbar"
@@ -6406,6 +6982,25 @@ export default function AdminGrowthLeadsConsole() {
                     >
                       <div style={S.leadCardTop}>
                         <div style={S.badgeWrap}>
+                          <label
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              fontSize: 12,
+                              fontWeight: 800,
+                              color: '#E2E8F0',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedDraftIds.includes(row.id)}
+                              onChange={() => handleToggleDraftRowSelection(row.id)}
+                              aria-label={`Select ${row.organization_name || row.prospect_email || 'Draft'}`}
+                            />
+                            Select
+                          </label>
                           {isHotDemoVisitor ? (
                             <span
                               data-testid="hot-demo-visitor-badge"

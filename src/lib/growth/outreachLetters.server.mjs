@@ -42,6 +42,12 @@ export const LETTERS = {
   ].join('\n\n') },
 };
 export const LINK = '{{link}}';
+/** Strips any prior letter and owner approval when an address rotates so a new recipient requires fresh approval. */
+export function clearOwnerLetterApproval(metadata) {
+  const { ownerApproval, letter: _old, ...kept } =
+    metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata : {};
+  return kept;
+}
 /** A venue in our directory gets the listing letter, a poker night the host letter, a league its own, anyone else none. */
 export const letterKind = (row) => (row?.venue_id ? 'room' : { home_games: 'host', bar_leagues: 'league' }[row?.vertical] || null);
 /** The letter for one business, or null when the words cannot be used for it. */
