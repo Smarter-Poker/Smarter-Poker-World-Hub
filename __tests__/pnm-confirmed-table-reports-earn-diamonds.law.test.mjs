@@ -77,6 +77,6 @@ test('Chicago rooms pay more for the launch weeks, by their own catalog row, and
     assert.deepEqual(db.paid.map((call) => call.p_action_key), [action, action]);
     assert.match(db.paid[0].p_reference_id, /^table_report_confirmed_7_/, 'one reference either way, so a report is never paid twice');
   }
-  const sql = fs.readFileSync(new URL('../supabase/migrations/20270102080000_chicago_table_reports_earn_more_for_six_weeks.sql', import.meta.url), 'utf8');
+  const sql = fs.readFileSync(new URL('../supabase/migrations/20270102062813_chicago_table_reports_earn_more_for_six_weeks.sql', import.meta.url), 'utf8');
   assert.match(sql, new RegExp(`'${LAUNCH.action}', ${LAUNCH.diamonds}, 2, true, false`), 'the amount on the page is the amount the database pays');
 });
