@@ -123,10 +123,10 @@ function resolveBookingInitialTimezone(rawTz = '', rawState = '') {
   return '';
 }
 
-function localWallClockToUtcIso(year, month, day, hour, minute, timeZone) {
+export function localWallClockToUtcIso(year, month, day, hour, minute, timeZone) {
   const guessUtcMs = Date.UTC(year, month - 1, day, hour, minute, 0);
   try {
-    const parts = new Intl.DateTimeFormat('en-US', {
+    const fmt = new Intl.DateTimeFormat('en-US', {
       timeZone,
       year: 'numeric',
       month: '2-digit',
@@ -134,21 +134,25 @@ function localWallClockToUtcIso(year, month, day, hour, minute, timeZone) {
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
-    }).formatToParts(new Date(guessUtcMs));
-    const map = {};
-    for (const p of parts) {
-      if (p.type !== 'literal') map[p.type] = p.value;
-    }
-    const tzAsUtcMs = Date.UTC(
-      Number(map.year || year),
-      Number(map.month || month) - 1,
-      Number(map.day || day),
-      Number(map.hour || hour) % 24,
-      Number(map.minute || minute),
-      0
-    );
-    const offsetMs = tzAsUtcMs - guessUtcMs;
-    return new Date(guessUtcMs - offsetMs).toISOString();
+    });
+    const offsetAt = (utcMs) => {
+      const parts = fmt.formatToParts(new Date(utcMs));
+      const map = {};
+      for (const p of parts) {
+        if (p.type !== 'literal') map[p.type] = p.value;
+      }
+      const tzAsUtcMs = Date.UTC(
+        Number(map.year || year),
+        Number(map.month || month) - 1,
+        Number(map.day || day),
+        Number(map.hour || hour) % 24,
+        Number(map.minute || minute),
+        0
+      );
+      return tzAsUtcMs - utcMs;
+    };
+    const firstGuess = guessUtcMs - offsetAt(guessUtcMs);
+    return new Date(guessUtcMs - offsetAt(firstGuess)).toISOString();
   } catch {
     return new Date(guessUtcMs).toISOString();
   }
@@ -259,12 +263,21 @@ function CommanderNativeSetupSchedulerView({ slug = 'book', prefill = {} }) {
   useEffect(() => {
     const firstSlot = slotDays[0]?.slots?.[0] || null;
     if (!firstSlot) return;
-    const stillValid = slotDays.some((d) => d.slots.some((s) => s.slotIso === selectedSlotIso));
-    if (!selectedSlotIso || !stillValid) {
+    let matchedSlot = null;
+    for (const d of slotDays) {
+      const hit = d.slots.find((s) => s.slotIso === selectedSlotIso);
+      if (hit) {
+        matchedSlot = hit;
+        break;
+      }
+    }
+    if (!selectedSlotIso || !matchedSlot) {
       setSelectedSlotIso(firstSlot.slotIso);
       setSelectedSlotLabel(firstSlot.slotLabel);
+    } else if (matchedSlot.slotLabel !== selectedSlotLabel) {
+      setSelectedSlotLabel(matchedSlot.slotLabel);
     }
-  }, [slotDays, selectedSlotIso]);
+  }, [slotDays, selectedSlotIso, selectedSlotLabel]);
 
   const liveJaqkFloorHref = useMemo(() => {
     const params = new URLSearchParams({
@@ -358,6 +371,7 @@ function CommanderNativeSetupSchedulerView({ slug = 'book', prefill = {} }) {
           slotLabel: selectedSlotLabel,
           currentSystemNotes: notes.trim() || undefined,
           outreachToken: outreachToken || undefined,
+          landingPath: '/club-commander/' + slug,
           honeypot: '',
         }),
       });

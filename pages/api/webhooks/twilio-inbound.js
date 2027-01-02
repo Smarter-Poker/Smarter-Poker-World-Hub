@@ -226,6 +226,28 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'Invalid signature' });
     }
 
+    const rawReplaySid = String(params.MessageSid || params.SmsSid || '').trim();
+    if (rawReplaySid) {
+        try {
+            const replaySb = createClient();
+            const { claimWebhookEventId } = await import(
+                '../../../src/lib/security/webhookReplay.mjs'
+            );
+            if (replaySb && typeof claimWebhookEventId === 'function') {
+                const claim = await claimWebhookEventId(replaySb, {
+                    provider: 'twilio',
+                    eventId: rawReplaySid,
+                    ttlSeconds: 900,
+                });
+                if (claim?.duplicate) {
+                    return sendTwimlResponse(res, '');
+                }
+            }
+        } catch {
+            /* best-effort replay deduplication in isolated VM tests */
+        }
+    }
+
     const phone = sendablePhone(params.From);
     const keyword = String(params.Body || '').trim().toUpperCase().split(/\s+/)[0] || '';
     const isOptOut = isSmsOptOutMessage(params.Body, params.OptOutType);
@@ -951,7 +973,7 @@ export default async function handler(req, res) {
 
                     const { data: growthLeadRows } = await sb
                         .from('growth_captured_leads')
-                        .select('id, table_code, vertical, display_name, organization_name, tool_config, triage_status')
+                        .select('id, table_code, vertical, role_type, email, display_name, organization_name, tool_config, triage_status')
                         .eq('phone_e164', phone)
                         .order('updated_at', { ascending: false })
                         .limit(1)
@@ -964,11 +986,13 @@ export default async function handler(req, res) {
                     try {
                         const {
                             classifyAndDraftMultiTurnCloserReply,
+                            notifyOwnerOnInboundGrowthReply,
+                            recordUnifiedGrowthSuppression,
                         } = await import('../../../src/lib/growth/growthEventLifecycle.server.mjs');
                         const { data: qByPhoneRows } = await Promise.resolve(
                             sb
                                 .from('growth_auto_outreach_queue')
-                                .select('id, organization_name, vertical, city, state, tracking_token, metadata')
+                                .select('id, prospect_email, organization_name, vertical, city, state, tracking_token, metadata')
                                 .eq('prospect_phone', phone)
                                 .limit(1)
                         ).catch(() => ({ data: [] }));
@@ -999,6 +1023,93 @@ export default async function handler(req, res) {
                                 row: matchedQ,
                                 nowIso,
                             });
+
+                            if (closer.intent === 'unsubscribe') {
+                                const isOwnerHandset = isProtectedOwnerPhone({
+                                    phone,
+                                    matchedProfiles: [],
+                                    env: process.env,
+                                });
+                                if (!isOwnerHandset) {
+                                    await Promise.resolve(
+                                        sb
+                                            .from('growth_suppressions')
+                                            .upsert(
+                                                {
+                                                    suppression_type: 'phone',
+                                                    normalized_value: phone,
+                                                    reason: 'sms_stop',
+                                                },
+                                                { onConflict: 'suppression_type,normalized_value' }
+                                            )
+                                            .select('id')
+                                    ).catch(() => null);
+                                    if (typeof recordUnifiedGrowthSuppression === 'function') {
+                                        await recordUnifiedGrowthSuppression(sb, {
+                                            phoneE164: phone,
+                                            email: matchedQ?.prospect_email || growthLead?.email || null,
+                                            channel: 'twilio_sms_reply_optout',
+                                            reason: 'sms_stop',
+                                            nowIso,
+                                        }).catch(() => null);
+                                    }
+                                }
+                                if (matchedQ?.id) {
+                                    await Promise.resolve(
+                                        sb
+                                            .from('growth_auto_outreach_queue')
+                                            .update({
+                                                outreach_status: 'unsubscribed',
+                                                reply_intent: 'unsubscribe',
+                                                next_touch_after: null,
+                                                updated_at: nowIso,
+                                            })
+                                            .eq('id', matchedQ.id)
+                                            .select('id')
+                                    ).catch(() => null);
+                                }
+                                if (growthLead?.id && !isOwnerHandset) {
+                                    const prevTc =
+                                        growthLead.tool_config &&
+                                        typeof growthLead.tool_config === 'object' &&
+                                        !Array.isArray(growthLead.tool_config)
+                                            ? growthLead.tool_config
+                                            : {};
+                                    const prevSmsReplies = Array.isArray(prevTc.inboundSmsReplies)
+                                        ? prevTc.inboundSmsReplies.filter((r) => r && typeof r === 'object')
+                                        : [];
+                                    const nextSmsReplies = [
+                                        ...prevSmsReplies,
+                                        {
+                                            from: phone,
+                                            text: cleanReply,
+                                            intent: 'unsubscribe',
+                                            receivedAt: nowIso,
+                                        },
+                                    ].slice(-25);
+                                    await Promise.resolve(
+                                        sb
+                                            .from('growth_captured_leads')
+                                            .update({
+                                                triage_status: 'suppressed',
+                                                tool_config: {
+                                                    ...prevTc,
+                                                    triageStatus: 'suppressed',
+                                                    lastReplyIntent: 'unsubscribe',
+                                                    inboundSmsReplies: nextSmsReplies,
+                                                },
+                                                updated_at: nowIso,
+                                            })
+                                            .eq('id', growthLead.id)
+                                            .select('id')
+                                    ).catch(() => null);
+                                }
+                                return sendTwimlResponse(
+                                    res,
+                                    'Smarter.Poker: You have opted out of organizer and table alerts. No further messages will be sent.'
+                                );
+                            }
+
                             if (matchedQ?.id) {
                                 const prevMeta =
                                     matchedQ.metadata &&
@@ -1014,6 +1125,7 @@ export default async function handler(req, res) {
                                             replied_at: nowIso,
                                             reply_intent: closer.intent,
                                             smart_reply_draft: closer.replyDraft,
+                                            next_touch_after: null,
                                             metadata: {
                                                 ...prevMeta,
                                                 conversation_history: closer.conversationHistory,
@@ -1032,20 +1144,65 @@ export default async function handler(req, res) {
                                     !Array.isArray(growthLead.tool_config)
                                         ? growthLead.tool_config
                                         : {};
+                                const prevSmsReplies = Array.isArray(prevTc.inboundSmsReplies)
+                                    ? prevTc.inboundSmsReplies.filter((r) => r && typeof r === 'object')
+                                    : [];
+                                const nextSmsReplies = [
+                                    ...prevSmsReplies,
+                                    {
+                                        from: phone,
+                                        text: cleanReply,
+                                        intent: closer.intent,
+                                        ...(closer.replyDraft ? { smartReplyDraft: closer.replyDraft } : {}),
+                                        receivedAt: nowIso,
+                                    },
+                                ].slice(-25);
+                                const nextTriageStatus =
+                                    growthLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
                                 await Promise.resolve(
                                     sb
                                         .from('growth_captured_leads')
                                         .update({
+                                            triage_status: nextTriageStatus,
                                             tool_config: {
                                                 ...prevTc,
+                                                triageStatus: nextTriageStatus,
                                                 conversationHistory: closer.conversationHistory,
                                                 lastReplyIntent: closer.intent,
                                                 smartReplyDraft: closer.replyDraft,
+                                                inboundSmsReplies: nextSmsReplies,
                                             },
                                             updated_at: nowIso,
                                         })
                                         .eq('id', growthLead.id)
                                         .select('id')
+                                ).catch(() => null);
+                            }
+                            if (
+                                closer.requiresImmediateOwnerAlert &&
+                                typeof notifyOwnerOnInboundGrowthReply === 'function'
+                            ) {
+                                await notifyOwnerOnInboundGrowthReply(
+                                    sb,
+                                    growthLead || null,
+                                    {
+                                        from: phone,
+                                        subject: `SMS ${closer.intent}`,
+                                        text: cleanReply,
+                                        snippet: cleanReply,
+                                        intent: closer.intent,
+                                        smartReplyDraft: closer.replyDraft,
+                                        organizationName:
+                                            matchedQ?.organization_name ||
+                                            growthLead?.organization_name ||
+                                            '',
+                                        receivedAt: nowIso,
+                                    },
+                                    {
+                                        queueRows: matchedQ ? [matchedQ] : [],
+                                        nowIso,
+                                        skipReferralEnqueue: true,
+                                    }
                                 ).catch(() => null);
                             }
                             if (

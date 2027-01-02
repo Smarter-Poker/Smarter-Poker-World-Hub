@@ -15,22 +15,50 @@ import {
   normalizeGrowthLang,
 } from '../../../lib/growth/pokerLeadEngine.mjs';
 
-const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
+const CODE_RE = /^[A-Z0-9-]{4,24}$/i;
 const OFFLINE_SCAN_QUEUE_KEY = 'sp_offline_table_scans_v1';
 const ALLOWED_RESCUE_PATH_RE = /^\/(?:hub\/club-arena|clubs|start\/play-online)(?:$|[/?#])/i;
 
-export function buildWaitlistWarmupArenaHref(rawCode) {
+export function buildWaitlistWarmupArenaHref(rawCode, rawWarmupClubUrl = '') {
   const code = String(rawCode || 'HG-LIVE01').trim().toUpperCase() || 'HG-LIVE01';
+  const sanitized = sanitizeClientRescueUrl(rawWarmupClubUrl);
+  if (sanitized) {
+    const isRelative = sanitized.startsWith('/');
+    try {
+      const parsed = isRelative
+        ? new URL(sanitized, 'https://smarter.poker')
+        : new URL(sanitized);
+      parsed.searchParams.delete('auto');
+      parsed.searchParams.set('warmup', '1');
+      parsed.searchParams.set('return_clock', code);
+      if (!parsed.searchParams.get('utm_source')) {
+        parsed.searchParams.set('utm_source', 'waitlist_warmup');
+      }
+      return isRelative
+        ? `${parsed.pathname}${parsed.search}${parsed.hash}`
+        : parsed.toString();
+    } catch {
+      /* fallback below */
+    }
+  }
   return `/hub/club-arena/?warmup=1&return_clock=${encodeURIComponent(code)}&utm_source=waitlist_warmup`;
 }
 
 export function buildPlayerToHostBountyUrls(rawHandle) {
   const cleaned = String(rawHandle || '')
-    .trim()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[@'’‘()#]+/g, '')
+    .trim()
     .replace(/\s+/g, '_')
+    .replace(/[^A-Za-z0-9_.-]/g, '')
     .slice(0, 48);
-  const encodedHandle = encodeURIComponent(cleaned || 'table_player');
+  const safeHandle =
+    cleaned.length >= 2 && !/^(?:player|guest|anonymous|user|null|undefined|none)$/i.test(cleaned)
+      ? cleaned
+      : 'table_player';
+  const encodedHandle = encodeURIComponent(safeHandle);
   const relativePath = `/start/home-game?ref_player=${encodedHandle}&utm_source=qr_checkin_bounty`;
   return {
     encodedHandle,
@@ -246,6 +274,15 @@ export default function TableScanCheckInPage({
         ''
     )
   );
+  const [onlineWarmupClubUrl, setOnlineWarmupClubUrl] = useState(() =>
+    sanitizeClientRescueUrl(
+      initialClock?.online_warmup_club_url ||
+        initialClock?.onlineWarmupClubUrl ||
+        initialTable?.onlineWarmupClubUrl ||
+        initialTable?.online_warmup_club_url ||
+        ''
+    )
+  );
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // Fast 1-Tap Check-In & RSVP Toggle State
@@ -458,6 +495,10 @@ export default function TableScanCheckInPage({
       const rescue = rawClock.club_arena_rescue_url ?? rawClock.clubArenaRescueUrl;
       setClubArenaRescueUrl(rescue ? sanitizeClientRescueUrl(rescue) : '');
     }
+    if ('online_warmup_club_url' in rawClock || 'onlineWarmupClubUrl' in rawClock) {
+      const warmup = rawClock.online_warmup_club_url ?? rawClock.onlineWarmupClubUrl;
+      setOnlineWarmupClubUrl(warmup ? sanitizeClientRescueUrl(warmup) : '');
+    }
 
     const incomingBlinds = rawClock.blind_structure ?? rawClock.blindStructure;
     if (Array.isArray(incomingBlinds) && incomingBlinds.length > 0) {
@@ -513,6 +554,14 @@ export default function TableScanCheckInPage({
           if ('clubArenaRescueUrl' in body.table || 'club_arena_rescue_url' in body.table) {
             const tblRescue = body.table.clubArenaRescueUrl ?? body.table.club_arena_rescue_url;
             setClubArenaRescueUrl(tblRescue ? sanitizeClientRescueUrl(tblRescue) : '');
+          }
+          const topWarmup =
+            body.onlineWarmupClubUrl ??
+            body.online_warmup_club_url ??
+            body.table.onlineWarmupClubUrl ??
+            body.table.online_warmup_club_url;
+          if (topWarmup !== undefined) {
+            setOnlineWarmupClubUrl(topWarmup ? sanitizeClientRescueUrl(topWarmup) : '');
           }
           const lc = body.liveClock || body.table.liveClock;
           if (lc) {
@@ -2930,26 +2979,49 @@ export default function TableScanCheckInPage({
                   </p>
                 </div>
 
-                <a
-                  href={`/hub/club-arena/?warmup=1&return_clock=${encodeURIComponent(code)}&utm_source=waitlist_warmup`}
-                  data-testid="waitlist-warmup-arena-link"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minHeight: '46px',
-                    padding: '0 16px',
-                    borderRadius: '11px',
-                    background: '#38bdf8',
-                    color: '#060d1a',
-                    fontWeight: 900,
-                    fontSize: '13.5px',
-                    textDecoration: 'none',
-                    textAlign: 'center',
-                  }}
-                >
-                  Play Free Warmup Hands In Poker Arena
-                </a>
+                {onlineWarmupClubUrl ? (
+                  <a
+                    href={buildWaitlistWarmupArenaHref(code, onlineWarmupClubUrl)}
+                    data-testid="waitlist-warmup-arena-link"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      padding: '0 16px',
+                      borderRadius: '11px',
+                      background: '#38bdf8',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      textDecoration: 'none',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Play Free Warmup Hands In Poker Arena
+                  </a>
+                ) : (
+                  <a
+                    href={`/hub/club-arena/?warmup=1&return_clock=${encodeURIComponent(code)}&utm_source=waitlist_warmup`}
+                    data-testid="waitlist-warmup-arena-link"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      padding: '0 16px',
+                      borderRadius: '11px',
+                      background: '#38bdf8',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      textDecoration: 'none',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Play Free Warmup Hands In Poker Arena
+                  </a>
+                )}
               </div>
 
               <div
@@ -4470,7 +4542,7 @@ export default function TableScanCheckInPage({
               }}
             >
               <a
-                href={`/hub/club-arena/?warmup=1&auto=1&table=${encodeURIComponent(activeCode)}&title=${encodeURIComponent(table?.title || 'Tonight Warmup Club')}`}
+                href={buildWaitlistWarmupArenaHref(activeCode, onlineWarmupClubUrl)}
                 style={{
                   background: '#0c192e',
                   border: '1px solid rgba(56, 189, 248, 0.45)',

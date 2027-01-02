@@ -306,8 +306,8 @@ export default async function handler(req, res) {
     if (TELEMETRY_EVENTS.has(type)) {
         const rawEngagedTo = event?.data?.to;
         const engagedRecipients = (Array.isArray(rawEngagedTo) ? rawEngagedTo : rawEngagedTo ? [rawEngagedTo] : [])
-            .map((addr) => String(addr || '').trim().toLowerCase())
-            .filter((addr) => addr.length <= 254 && EMAIL_RE.test(addr))
+            .map((addr) => extractCleanEmailAddress(addr))
+            .filter((addr) => addr.length > 0 && addr.length <= 254 && EMAIL_RE.test(addr))
             .slice(0, 5);
         let engagementStamped = 0;
         for (const recipientEmail of engagedRecipients) {
@@ -395,8 +395,8 @@ export default async function handler(req, res) {
 
     const rawTo = event?.data?.to;
     const recipients = (Array.isArray(rawTo) ? rawTo : rawTo ? [rawTo] : [])
-        .map((addr) => String(addr || '').trim().toLowerCase())
-        .filter((addr) => addr.length <= 254 && EMAIL_RE.test(addr));
+        .map((addr) => extractCleanEmailAddress(addr))
+        .filter((addr) => addr.length > 0 && addr.length <= 254 && EMAIL_RE.test(addr));
 
     const nowIso = new Date().toISOString();
     const source = type === 'email.complained' ? 'resend_complaint' : 'resend_bounce';
@@ -564,7 +564,11 @@ function withoutQuotedText(text) {
 }
 
 function extractCleanEmailAddress(rawAddr) {
-    const raw = String(rawAddr || '').trim();
+    const unwrapped =
+        rawAddr && typeof rawAddr === 'object'
+            ? rawAddr.email ?? rawAddr.address ?? ''
+            : rawAddr;
+    const raw = String(unwrapped || '').trim();
     if (!raw) return '';
     const angle = /<([^<>@\s]+@[^<>@\s]+\.[^<>@\s]+)>/.exec(raw);
     const candidate = (angle ? angle[1] : raw).trim().toLowerCase();
@@ -756,7 +760,7 @@ export async function handleInboundGrowthEmailReply(
     const fullBodyText = data.bodyUnavailable ? unread : cleanInboundBodyText(data, 4000);
     const snippet = data.bodyUnavailable ? unread : cleanInboundSnippet(data);
 
-    if (!fromEmail && !tableCodeFromTo) {
+    if (!fromEmail && !tableCodeFromTo && !outreachToken) {
         return { matched: false, reason: 'missing_sender_and_table_code' };
     }
 

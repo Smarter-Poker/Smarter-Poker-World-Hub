@@ -915,7 +915,20 @@ export default function StartHomeGamePage() {
   const preservedBackHref = useMemo(() => {
     const params = new URLSearchParams();
     if (router.isReady) {
-      for (const k of ['ref', 'city', 'state', 'lang', 'venue', 'dealer', 'creator']) {
+      for (const k of [
+        'ref',
+        'ref_player',
+        'ref_handle',
+        'city',
+        'state',
+        'lang',
+        'venue',
+        'dealer',
+        'creator',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+      ]) {
         const val = router.query[k];
         if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
       }

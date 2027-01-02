@@ -240,6 +240,30 @@ export default function PayoutCalculatorPage({
     }
     setCaptureBusy(true);
     setCaptureFeedback(null);
+    const roleByVertical = {
+      poker_clubs: 'club_manager',
+      home_games: 'host',
+      charities: 'charity_organizer',
+      bar_leagues: 'bar_league_host',
+    };
+    const resolvedRoleType = roleByVertical[organizerVertical] || 'host';
+    const payoutSchedule = payoutData.rows.slice(0, 24).map((r) => {
+      const sharePctVal =
+        typeof r.sharePct === 'number' && Number.isFinite(r.sharePct) ? r.sharePct : 0;
+      return {
+        place: r.place,
+        pct: Math.round(sharePctVal),
+        sharePct: sharePctVal,
+        amount: r.payoutDollars,
+        payoutDollars: r.payoutDollars,
+      };
+    });
+    const summaryLines = [
+      `Net Prize Pool: ${formatPayoutDollars(payoutData.netPrizePool)} (${payoutData.safeEntries} Entries + ${payoutData.safeRebuys} Rebuys @ $${payoutData.safeBuyIn}) | ${payoutData.placesPaid} Places Paid`,
+      ...payoutData.rows.slice(0, 10).map(
+        (r) => `Place #${r.place}: ${formatPayoutDollars(r.payoutDollars)} (${r.sharePct}%)`
+      ),
+    ];
     try {
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
@@ -247,16 +271,21 @@ export default function PayoutCalculatorPage({
         body: JSON.stringify({
           email: cleanEmail,
           vertical: organizerVertical,
+          roleType: resolvedRoleType,
+          expectedPlayers: payoutData.safeEntries,
           elapsedMs: Math.max(1800, Date.now() - captureMountedRef.current),
           honeypot: '',
           landingPath: canonicalPath,
           toolConfig: {
             sourceTool: 'payout-calculator',
             entries: payoutData.safeEntries,
+            expectedPlayers: payoutData.safeEntries,
             rebuys: payoutData.safeRebuys,
             buyIn: payoutData.safeBuyIn,
             netPrizePool: payoutData.netPrizePool,
             placesPaid: payoutData.placesPaid,
+            payoutSchedule,
+            summaryLines,
           },
         }),
       });

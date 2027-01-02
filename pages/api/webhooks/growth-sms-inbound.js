@@ -301,12 +301,37 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Invalid Twilio Signature.' });
   }
 
-  if (!applyRateLimit(req, res, LIMITS.write)) return;
+  // Cryptographic X-Twilio-Signature is verified above: never apply shared-IP rate
+  // limiting to signed Twilio webhooks so live table check-in bursts and carrier
+  // STOP opt-outs are never 429-dropped.
+  void applyRateLimit;
+  void LIMITS;
 
   try {
     const adm = getServiceSupabase();
     if (!adm) {
       return res.status(503).json({ error: 'Database Service Unavailable.' });
+    }
+
+    const rawReplaySid = String(params?.MessageSid || params?.SmsSid || '').trim();
+    if (rawReplaySid) {
+      try {
+        const { claimWebhookEventId } = await import(
+          '../../../src/lib/security/webhookReplay.mjs'
+        );
+        if (typeof claimWebhookEventId === 'function') {
+          const claim = await claimWebhookEventId(adm, {
+            provider: 'twilio',
+            eventId: rawReplaySid,
+            ttlSeconds: 900,
+          });
+          if (claim?.duplicate) {
+            return sendTwiml(res, '');
+          }
+        }
+      } catch {
+        /* best-effort replay deduplication in isolated VM tests */
+      }
     }
 
     const fromPhone = normalizePhoneE164(params.From);
@@ -1014,14 +1039,14 @@ export default async function handler(req, res) {
         Promise.resolve(
           adm
             .from('growth_auto_outreach_queue')
-            .select('id, organization_name, vertical, city, state, tracking_token, metadata')
+            .select('id, prospect_email, organization_name, vertical, city, state, tracking_token, metadata')
             .eq('prospect_phone', fromPhone)
             .limit(1)
         ).catch(() => ({ data: [] })),
         Promise.resolve(
           adm
             .from('growth_captured_leads')
-            .select('id, table_code, vertical, role_type, display_name, organization_name, tool_config')
+            .select('id, table_code, vertical, role_type, email, display_name, organization_name, triage_status, tool_config')
             .eq('phone_e164', fromPhone)
             .is('parent_table_code', null)
             .limit(1)
@@ -1055,16 +1080,83 @@ export default async function handler(req, res) {
         });
 
         if (closer.intent === 'unsubscribe') {
-          const { recordUnifiedGrowthSuppression } = await import(
-            '../../../src/lib/growth/growthEventLifecycle.server.mjs'
-          );
-          if (typeof recordUnifiedGrowthSuppression === 'function') {
-            await recordUnifiedGrowthSuppression(adm, {
-              phoneE164: fromPhone,
-              channel: 'growth_sms_reply_optout',
-              reason: 'sms_stop',
-              nowIso,
-            }).catch(() => null);
+          const isOwnerHandset = isProtectedOwnerHandset(fromPhone, [], process.env);
+          if (!isOwnerHandset) {
+            await Promise.resolve(
+              adm
+                .from('growth_suppressions')
+                .upsert(
+                  {
+                    suppression_type: 'phone',
+                    normalized_value: fromPhone,
+                    reason: 'sms_stop',
+                  },
+                  { onConflict: 'suppression_type,normalized_value' }
+                )
+                .select('id')
+            ).catch(() => null);
+            const { recordUnifiedGrowthSuppression } = await import(
+              '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+            );
+            if (typeof recordUnifiedGrowthSuppression === 'function') {
+              await recordUnifiedGrowthSuppression(adm, {
+                phoneE164: fromPhone,
+                email: matchedQ?.prospect_email || matchedCap?.email || null,
+                channel: 'growth_sms_reply_optout',
+                reason: 'sms_stop',
+                nowIso,
+              }).catch(() => null);
+            }
+          }
+          if (matchedQ?.id) {
+            await Promise.resolve(
+              adm
+                .from('growth_auto_outreach_queue')
+                .update({
+                  outreach_status: 'unsubscribed',
+                  reply_intent: 'unsubscribe',
+                  next_touch_after: null,
+                  updated_at: nowIso,
+                })
+                .eq('id', matchedQ.id)
+                .select('id')
+            ).catch(() => null);
+          }
+          if (matchedCap?.id && !isOwnerHandset) {
+            const prevTc =
+              matchedCap.tool_config &&
+              typeof matchedCap.tool_config === 'object' &&
+              !Array.isArray(matchedCap.tool_config)
+                ? matchedCap.tool_config
+                : {};
+            const prevSmsReplies = Array.isArray(prevTc.inboundSmsReplies)
+              ? prevTc.inboundSmsReplies.filter((r) => r && typeof r === 'object')
+              : [];
+            const nextSmsReplies = [
+              ...prevSmsReplies,
+              {
+                from: fromPhone,
+                text: rawBody.slice(0, 500),
+                intent: 'unsubscribe',
+                receivedAt: nowIso,
+              },
+            ].slice(-25);
+            await Promise.resolve(
+              adm
+                .from('growth_captured_leads')
+                .update({
+                  triage_status: 'suppressed',
+                  tool_config: {
+                    ...prevTc,
+                    triageStatus: 'suppressed',
+                    lastReplyIntent: 'unsubscribe',
+                    inboundSmsReplies: nextSmsReplies,
+                  },
+                  updated_at: nowIso,
+                })
+                .eq('id', matchedCap.id)
+                .select('id')
+            ).catch(() => null);
           }
           return sendTwiml(
             res,
@@ -1087,6 +1179,7 @@ export default async function handler(req, res) {
                 replied_at: nowIso,
                 reply_intent: closer.intent,
                 smart_reply_draft: closer.replyDraft,
+                next_touch_after: null,
                 metadata: {
                   ...prevMeta,
                   conversation_history: closer.conversationHistory,
@@ -1105,14 +1198,33 @@ export default async function handler(req, res) {
             !Array.isArray(matchedCap.tool_config)
               ? matchedCap.tool_config
               : {};
+          const prevSmsReplies = Array.isArray(prevTc.inboundSmsReplies)
+            ? prevTc.inboundSmsReplies.filter((r) => r && typeof r === 'object')
+            : [];
+          const nextSmsReplies = [
+            ...prevSmsReplies,
+            {
+              from: fromPhone,
+              text: rawBody.slice(0, 500),
+              intent: closer.intent,
+              ...(closer.replyDraft ? { smartReplyDraft: closer.replyDraft } : {}),
+              receivedAt: nowIso,
+            },
+          ].slice(-25);
+          const nextTriageStatus =
+            matchedCap.triage_status === 'converted' ? 'converted' : 'vip_starred';
           await Promise.resolve(
             adm
               .from('growth_captured_leads')
               .update({
+                triage_status: nextTriageStatus,
                 tool_config: {
                   ...prevTc,
+                  triageStatus: nextTriageStatus,
                   conversationHistory: closer.conversationHistory,
                   lastReplyIntent: closer.intent,
+                  ...(closer.replyDraft ? { smartReplyDraft: closer.replyDraft } : {}),
+                  inboundSmsReplies: nextSmsReplies,
                 },
                 updated_at: nowIso,
               })

@@ -92,7 +92,7 @@ const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
  * get and his approval of exactly that letter to exactly that address. A row that was
  * sent, or that the words do not fit, is returned in refused and is not touched.
  */
-export async function decideLetters(db, { decision, ids, subject, text, words }, actor, now = new Date()) {
+export async function decideLetters(db, { decision, ids, subject, text, words, lettersByKind }, actor, now = new Date()) {
   const wanted = Array.isArray(ids) ? [...new Set(ids)].filter((id) => UUID.test(id)) : [];
   if (!UUID.test(actor || '') || !['approve', 'reject'].includes(decision) || !wanted.length || wanted.length > 100) return { ok: false, error: 'Choose At Least One Business.' };
   // in-list: bounded, 100 ids at most (checked above)
@@ -102,7 +102,12 @@ export async function decideLetters(db, { decision, ids, subject, text, words },
   const done = []; const refused = [];
   for (const row of data) {
     const may = WAITING(row) || row.last_error === 'owner_rejected';
-    const letter = decision === 'approve' && may ? writeLetter(row, { subject, text }) : null;
+    const rowKind = letterKind(row);
+    const kindTemplate =
+      lettersByKind && typeof lettersByKind === 'object' && rowKind && lettersByKind[rowKind] && typeof lettersByKind[rowKind] === 'object'
+        ? lettersByKind[rowKind]
+        : { subject, text };
+    const letter = decision === 'approve' && may ? writeLetter(row, kindTemplate) : null;
     if (!may || row.touch1_sent_at || (decision === 'approve' && !letter)) { refused.push(row.organization_name); continue; }
     const recipient = row.prospect_email.trim().toLowerCase();
     const { ownerApproval, letter: _old, ...kept } = row.metadata || {};

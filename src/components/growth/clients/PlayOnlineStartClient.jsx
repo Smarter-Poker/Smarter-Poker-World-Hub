@@ -288,7 +288,20 @@ export default function StartPlayOnlinePage() {
   const preservedBackHref = useMemo(() => {
     const params = new URLSearchParams();
     if (router.isReady) {
-      for (const k of ['ref', 'city', 'state', 'lang', 'venue', 'dealer', 'creator']) {
+      for (const k of [
+        'ref',
+        'ref_player',
+        'ref_handle',
+        'city',
+        'state',
+        'lang',
+        'venue',
+        'dealer',
+        'creator',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+      ]) {
         const val = router.query[k];
         if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
       }
@@ -321,6 +334,14 @@ export default function StartPlayOnlinePage() {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
       const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
+      const refPlayer =
+        typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+          ? router.query.ref_player.trim()
+          : undefined;
+      const refHandle =
+        typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+          ? router.query.ref_handle.trim()
+          : undefined;
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -337,6 +358,8 @@ export default function StartPlayOnlinePage() {
           smsOptIn,
           onlineOptIn: true,
           ref,
+          refPlayer,
+          refHandle,
           dealerReferralCode,
           creatorReferralCode: creatorReferralCode || undefined,
           honeypot,

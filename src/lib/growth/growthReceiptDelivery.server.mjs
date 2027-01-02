@@ -105,6 +105,42 @@ async function isContactSuppressed(supabase, email, phoneE164) {
   return false;
 }
 
+function buildCalculatorSummaryLines(toolConfig) {
+  if (!toolConfig || typeof toolConfig !== 'object' || Array.isArray(toolConfig)) return [];
+  if (Array.isArray(toolConfig.summaryLines) && toolConfig.summaryLines.length > 0) {
+    return toolConfig.summaryLines
+      .map((line) => String(line || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 220))
+      .filter(Boolean)
+      .slice(0, 16);
+  }
+  const out = [];
+  if (Array.isArray(toolConfig.blindSchedule) && toolConfig.blindSchedule.length > 0) {
+    for (const lvl of toolConfig.blindSchedule.slice(0, 10)) {
+      if (!lvl || typeof lvl !== 'object') continue;
+      const l = Number(lvl.level) || out.length + 1;
+      const sb = Number(lvl.smallBlind ?? lvl.sb) || 0;
+      const bb = Number(lvl.bigBlind ?? lvl.bb) || 0;
+      const ante = Number(lvl.ante) || 0;
+      const mins = Number(lvl.minutes ?? toolConfig.levelMinutes) || 20;
+      if (sb > 0 && bb > 0) {
+        out.push(
+          `Level ${l}: ${sb.toLocaleString('en-US')}/${bb.toLocaleString('en-US')}${
+            ante > 0 ? ` (BB Ante ${ante.toLocaleString('en-US')})` : ''
+          } (${mins} Mins)`
+        );
+      }
+    }
+  } else if (Array.isArray(toolConfig.payoutSchedule) && toolConfig.payoutSchedule.length > 0) {
+    for (const row of toolConfig.payoutSchedule.slice(0, 10)) {
+      if (!row || typeof row !== 'object') continue;
+      const place = Number(row.place ?? row.seat) || out.length + 1;
+      const amt = Number(row.amount ?? row.payoutDollars ?? row.icmChop) || 0;
+      out.push(`Place #${place}: $${amt.toLocaleString('en-US')}`);
+    }
+  }
+  return out;
+}
+
 export async function sendGrowthCaptureReceipt(
   supabase,
   {
@@ -120,6 +156,7 @@ export async function sendGrowthCaptureReceipt(
     charitySlug = null,
     displayName = null,
     existingLead = null,
+    toolConfig = null,
     notifyOwnerClaim = false,
     claimedListingTitle = null,
     nowMs = Date.now(),
@@ -141,27 +178,52 @@ export async function sendGrowthCaptureReceipt(
 
     const cleanCharitySlug = typeof charitySlug === 'string' && charitySlug.trim() ? charitySlug.trim() : null;
     const bypassStep2CharityCooldown = Number(step) === 2 && Boolean(cleanCharitySlug);
+    const effectiveToolConfig =
+      toolConfig && typeof toolConfig === 'object' && !Array.isArray(toolConfig)
+        ? toolConfig
+        : existingLead?.tool_config && typeof existingLead.tool_config === 'object'
+          ? existingLead.tool_config
+          : null;
+    const incomingSourceTool =
+      typeof toolConfig?.sourceTool === 'string' && toolConfig.sourceTool.trim()
+        ? toolConfig.sourceTool.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 64)
+        : null;
 
     if (!bypassStep2CharityCooldown) {
       let priorReceiptAt = existingLead?.receipt_sent_at || null;
-      if (!priorReceiptAt && supabase && typeof supabase.from === 'function') {
+      let priorTc =
+        existingLead?.tool_config && typeof existingLead.tool_config === 'object'
+          ? existingLead.tool_config
+          : null;
+      if ((!priorReceiptAt || (incomingSourceTool && !priorTc?.receiptSentByTool)) && supabase && typeof supabase.from === 'function') {
         try {
           const { data: leadRows, error: leadReadErr } = await supabase
             .from('growth_captured_leads')
-            .select('id, receipt_sent_at')
+            .select('id, receipt_sent_at, tool_config')
             .eq('id', cleanLeadId)
             .limit(1);
           const leadRow = Array.isArray(leadRows) ? leadRows[0] : leadRows;
-          if (!leadReadErr && leadRow?.receipt_sent_at) {
-            priorReceiptAt = leadRow.receipt_sent_at;
+          if (!leadReadErr && leadRow) {
+            if (!priorReceiptAt && leadRow.receipt_sent_at) {
+              priorReceiptAt = leadRow.receipt_sent_at;
+            }
+            if (leadRow.tool_config && typeof leadRow.tool_config === 'object') {
+              priorTc = leadRow.tool_config;
+            }
           }
         } catch {
           /* non-blocking cooldown check */
         }
       }
 
-      if (priorReceiptAt) {
-        const sentMs = Date.parse(String(priorReceiptAt));
+      const toolSpecificReceiptAt = incomingSourceTool
+        ? priorTc?.receiptSentByTool?.[incomingSourceTool] ||
+          (effectiveToolConfig?.receiptSentByTool?.[incomingSourceTool] ?? null)
+        : null;
+      const cooldownAnchorIso = incomingSourceTool ? toolSpecificReceiptAt : priorReceiptAt;
+
+      if (cooldownAnchorIso) {
+        const sentMs = Date.parse(String(cooldownAnchorIso));
         if (Number.isFinite(sentMs) && nowMs - sentMs >= 0 && nowMs - sentMs < RECEIPT_COOLDOWN_MS) {
           return {
             ok: false,
@@ -213,11 +275,20 @@ export async function sendGrowthCaptureReceipt(
         ? `Your Saved Charity Poker Event Kit (${cleanCode}) - Smarter.Poker`
         : `Your Saved Poker Table & Live Blind Clock (${cleanCode}) - Smarter.Poker`;
 
+      const calculatorSummaryLines = buildCalculatorSummaryLines(effectiveToolConfig);
+      const calculatorSummaryHtml =
+        calculatorSummaryLines.length > 0
+          ? `<div style="background:#0b1629;border:1px solid #1d4ed8;padding:14px 16px;margin-bottom:18px;"><div style="font-size:12px;font-weight:800;color:#38bdf8;text-transform:uppercase;margin-bottom:8px;">Calculated Structure Summary</div><ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.55;color:#e2e8f0;">${calculatorSummaryLines
+              .map((line) => `<li>${escapeHtml(line)}</li>`)
+              .join('')}</ul></div>`
+          : '';
+
       const html = [
         '<div style="background:#060d1a;color:#f2f7ff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:600px;margin:0 auto;border:1px solid #2b4663;">',
         '<div style="font-size:13px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">SMARTER.POKER HOST SUITE</div>',
         `<h1 style="font-size:22px;margin:12px 0 8px;color:#ffffff;">Table Code: ${escapeHtml(cleanCode)}</h1>`,
         `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">${greeting} your Smarter.Poker game preset and live QR table links are ready to open on any TV, laptop, tablet, or phone.</p>`,
+        calculatorSummaryHtml,
         '<div style="background:#0b1629;border:1px solid #2b4663;padding:16px;margin-bottom:18px;">',
         `<p style="margin:0 0 10px;font-size:14px;"><strong>1. Live 4K TV Blind Clock:</strong><br><a href="${escapeHtml(tvClockUrl)}" style="color:#38bdf8;">${escapeHtml(tvClockUrl)}</a></p>`,
         `<p style="margin:0 0 10px;font-size:14px;"><strong>2. Saved Organizer Setup:</strong><br><a href="${escapeHtml(clockUrl)}" style="color:#38bdf8;">${escapeHtml(clockUrl)}</a></p>`,
@@ -248,6 +319,12 @@ export async function sendGrowthCaptureReceipt(
       if (charityUrl) {
         textLines.push(`- Public Charity RSVP & Table-Sponsor Page: ${charityUrl}`);
       }
+      if (calculatorSummaryLines.length > 0) {
+        textLines.push('', 'Calculated Structure Summary:');
+        for (const sLine of calculatorSummaryLines) {
+          textLines.push(`- ${sLine}`);
+        }
+      }
       textLines.push('', `One-Click Unsubscribe: ${unsubscribeUrl}`, POSTAL_ADDRESS);
 
       const mailRes = await sendTransactionalEmail({
@@ -255,7 +332,7 @@ export async function sendGrowthCaptureReceipt(
         subject,
         html,
         text: textLines.join('\n'),
-        idempotencyKey: `growth-receipt-${cleanLeadId}-s${Number(step) === 2 ? 2 : 1}${cleanCharitySlug ? `-${cleanCharitySlug}` : ''}`,
+        idempotencyKey: `growth-receipt-${cleanLeadId}-s${Number(step) === 2 ? 2 : 1}${cleanCharitySlug ? `-${cleanCharitySlug}` : ''}${incomingSourceTool ? `-${incomingSourceTool}` : ''}`,
         headers: {
           'List-Unsubscribe': `<${unsubscribeUrl}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -302,13 +379,33 @@ export async function sendGrowthCaptureReceipt(
     }
 
     if ((emailSent || smsSent) && supabase && typeof supabase.from === 'function') {
-      const nowStampIso = new Date().toISOString();
+      const nowStampIso = new Date(nowMs).toISOString();
+      const receiptPatch = {
+        receipt_sent_at: nowStampIso,
+        updated_at: nowStampIso,
+      };
+      if (incomingSourceTool && effectiveToolConfig && typeof effectiveToolConfig === 'object') {
+        const prevMap =
+          effectiveToolConfig.receiptSentByTool &&
+          typeof effectiveToolConfig.receiptSentByTool === 'object' &&
+          !Array.isArray(effectiveToolConfig.receiptSentByTool)
+            ? effectiveToolConfig.receiptSentByTool
+            : existingLead?.tool_config?.receiptSentByTool &&
+                typeof existingLead.tool_config.receiptSentByTool === 'object'
+              ? existingLead.tool_config.receiptSentByTool
+              : {};
+        receiptPatch.tool_config = {
+          ...effectiveToolConfig,
+          lastReceiptSourceTool: incomingSourceTool,
+          receiptSentByTool: {
+            ...prevMap,
+            [incomingSourceTool]: nowStampIso,
+          },
+        };
+      }
       const { data: stamped, error: stampErr } = await supabase
         .from('growth_captured_leads')
-        .update({
-          receipt_sent_at: nowStampIso,
-          updated_at: nowStampIso,
-        })
+        .update(receiptPatch)
         .eq('id', cleanLeadId)
         .select('id')
         .limit(1);
