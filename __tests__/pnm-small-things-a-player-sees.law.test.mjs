@@ -90,7 +90,7 @@ test('a tournament is called by its name, not by its time and price', () => {
 
 test('our own tests are not counted as players', async () => {
   // Its own copy: the module remembers that somebody is there, and other tests share this process.
-  const { trackPnmAttribution } = await import('../src/lib/poker-near-me/attribution.js?our-own-tests');
+  const { trackPnmAttribution } = await import(new URL('../src/lib/poker-near-me/attribution.js', import.meta.url).href + '?our-own-tests');
   const sent = [];
   const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const as = (webdriver) => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { webdriver, sendBeacon: (url) => { sent.push(url); return true; } } });

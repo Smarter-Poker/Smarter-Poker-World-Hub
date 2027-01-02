@@ -55,7 +55,7 @@ test('a page view waits for a person, everything a player does is sent at once',
   const sent = [];
   globalThis.window = { addEventListener: (name, run) => { handlers[name] = run; }, removeEventListener: (name) => { delete handlers[name]; }, localStorage: { getItem: () => null }, matchMedia: () => ({ matches: true }) };
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { webdriver: false, sendBeacon: (_, blob) => { sent.push(blob); return true; } } });
-  const { trackPnmAttribution } = await import('../src/lib/poker-near-me/attribution.js?nobody-yet');
+  const { trackPnmAttribution } = await import(new URL('../src/lib/poker-near-me/attribution.js', import.meta.url).href + '?nobody-yet');
   trackPnmAttribution('page_view', { surface: 'lobby' });
   assert.equal(sent.length, 0);
   trackPnmAttribution('directions_click', {});
