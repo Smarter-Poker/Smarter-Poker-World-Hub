@@ -950,5 +950,6 @@ test('every control on the full screen map is its full size, on top, and can be 
     await reachable('with Recenter beside them');
     await page.getByRole('button', { name: 'Map Key' }).click();
     for (const item of ['You Are Here', 'A Poker Room', 'A Room You Saved', 'Rooms Close Together']) await expect(page.locator('.venue-map-legend')).toContainText(item);
+    expect(await page.locator('.venue-map-legend').evaluate((key) => key.scrollWidth - key.clientWidth), 'no label in the key is cut off').toBeLessThanOrEqual(1);
   }
 });

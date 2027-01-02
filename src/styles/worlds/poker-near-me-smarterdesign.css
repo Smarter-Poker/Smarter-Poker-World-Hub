@@ -1265,6 +1265,13 @@ body.world-poker-near-me .pnm-map-surface .pnm-map-marker-label:not(.venue-label
     flex: none;
     white-space: nowrap;
   }
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack .venue-map-legend {
+    max-width: 100%;
+  }
+  body.world-poker-near-me .pnm-map-surface--fullscreen .venue-map-legend[data-legend-collapsed='true'] {
+    display: grid;
+    align-items: center;
+  }
   body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack .pnm-map-coverage--overlay:has(button) {
     flex: 0 0 100%;
   }
