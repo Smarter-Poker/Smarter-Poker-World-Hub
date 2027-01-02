@@ -14,7 +14,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
 import { hashPhoneForLeadMatch } from '../../../src/lib/meta/leadPhoneMatch.mjs';
-import { isDualVerifiedOfferStalled } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
+import { buildStalledBreakdown, isDualVerifiedOfferStalled } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 const KINGS_CLUB_UUID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 
@@ -333,12 +333,19 @@ export default async function handler(req, res) {
       let awardedUsers = new Set();
       let deniedUsers = new Set();
       let platformFrozen = false;
+      let preflight = null;
       try {
-        const [{ data: pfData }, { data: efData }] = await Promise.all([
-          supabase.rpc('fn_platform_frozen'),
-          supabase.rpc('fn_entry_purchases_frozen'),
-        ]);
-        platformFrozen = pfData === true || efData === true;
+        const { data: pfRpc, error: pfErr } = await supabase.rpc('fn_kings_club_payout_preflight');
+        if (!pfErr && pfRpc && pfRpc.ok === true) {
+          preflight = pfRpc;
+          platformFrozen = pfRpc.platform_frozen === true;
+        } else {
+          const [{ data: pfData }, { data: efData }] = await Promise.all([
+            supabase.rpc('fn_platform_frozen'),
+            supabase.rpc('fn_entry_purchases_frozen'),
+          ]);
+          platformFrozen = pfData === true || efData === true;
+        }
       } catch {
         // Non-blocking: grace window still prevents transient false positives
       }
@@ -398,6 +405,7 @@ export default async function handler(req, res) {
       let purchaseCount = 0;
       let manualReviewCount = 0;
       let pendingDualVerifiedCount = 0;
+      const stalledOffers = [];
       const byAd = {};
 
       for (const p of realProfiles) {
@@ -427,6 +435,7 @@ export default async function handler(req, res) {
           platformFrozen,
         })) {
           pendingDualVerifiedCount += 1;
+          stalledOffers.push(o);
         }
         const adKey = o?.ad_id ? String(o.ad_id) : (li?.adId || 'unattributed');
         if (!byAd[adKey]) {
@@ -468,6 +477,31 @@ export default async function handler(req, res) {
         }
       }
 
+      const { stalledBreakdown, oldestStalledMinutes } = buildStalledBreakdown(stalledOffers);
+
+      if (pendingDualVerifiedCount >= 2 && typeof supabase.rpc === 'function') {
+        try {
+          const dayKey = new Date().toISOString().slice(0, 10);
+          await supabase.rpc('fn_record_operational_alert', {
+            p_source: 'kings-club-ad-offers',
+            p_event_key: `kc_feed_payout_stall:${dayKey}`,
+            p_alertname: 'KingsClubAdOfferAutoPayoutStalled',
+            p_status: 'firing',
+            p_severity: 'critical',
+            p_payload: {
+              problem_key: 'kc_ad_offer_stall',
+              pending_dual_verified: pendingDualVerifiedCount,
+              stalled_breakdown: stalledBreakdown,
+              oldest_stalled_minutes: oldestStalledMinutes,
+              hours,
+              url: '/admin/signup-health#kings-club-tickets',
+            },
+          });
+        } catch {
+          // Non-blocking operational alert sync
+        }
+      }
+
       return res.status(200).json({
         ok: true,
         hours,
@@ -481,9 +515,21 @@ export default async function handler(req, res) {
           purchases: purchaseCount,
           manualReview: manualReviewCount,
           pendingDualVerified: pendingDualVerifiedCount,
+          stalledBreakdown,
+          oldestStalledMinutes,
           platformFrozen,
-          promoWalletChips,
-          promoWalletFloor,
+          breakHeldUnsettled: preflight?.break_held_unsettled ?? null,
+          failedAwards24h: preflight?.failed_awards_24h ?? null,
+          dailyCap: preflight?.daily_cap ?? null,
+          todayAutoIssued: preflight?.today_auto_issued ?? null,
+          dailyCapUtilizationPct: preflight?.daily_cap_utilization_pct ?? null,
+          pausedAll: preflight?.paused_all === true,
+          pausedChips25: preflight?.paused_chips25 === true,
+          pausedTicket35: preflight?.paused_ticket35 === true,
+          reconcileCronStatus: preflight?.reconcile_cron_status ?? null,
+          reconcileCronLastRunAt: preflight?.reconcile_cron_last_run_at ?? null,
+          promoWalletChips: promoWalletChips ?? (preflight?.promo_wallet_chips ?? null),
+          promoWalletFloor: preflight?.promo_wallet_floor != null ? Number(preflight.promo_wallet_floor) : promoWalletFloor,
           capiSent,
           capiFailed,
         },

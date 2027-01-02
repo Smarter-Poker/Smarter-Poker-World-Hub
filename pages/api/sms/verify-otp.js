@@ -951,6 +951,13 @@ export default async function handler(req, res) {
                                   clientIp,
                                   carrierType,
                               });
+                              let triggerAwardReceipt = null;
+                              if (resolvedAdOfferType === 'chips25' && signupBefore === null) {
+                                  try {
+                                      const rec = await signupChipReceipt(supabase, authedUserId);
+                                      if (rec?.op_id) triggerAwardReceipt = rec;
+                                  } catch { /* non-blocking receipt check */ }
+                              }
                               adOffer = await attemptKingsClubAdOfferAutoPayout(supabase, {
                                   userId: authedUserId,
                                   explicitOffer: resolvedAdOfferType,
@@ -959,6 +966,10 @@ export default async function handler(req, res) {
                                   deviceId,
                                   clientIp,
                                   carrierType,
+                                  alreadySettledBySignupBonus: Boolean(triggerAwardReceipt),
+                                  settledReceipt: triggerAwardReceipt
+                                      ? { transactionId: triggerAwardReceipt.transaction_id || null, amount: Number(triggerAwardReceipt.amount || 25) }
+                                      : null,
                               });
                               // Facebook shared no email (Dan, 2026-12-31). The door calls that
                               // account ineligible; what it is missing is the email.

@@ -2680,6 +2680,56 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                         gap: 12,
                     }}
                 >
+                    {(adOfferHealth.preflight?.platformFrozen
+                        || adOfferHealth.pausedAll
+                        || adOfferHealth.pausedChips25
+                        || adOfferHealth.pausedTicket35
+                        || Number(adOfferHealth.preflight?.dailyCapUtilizationPct || 0) >= 80
+                        || Number(adOfferHealth.preflight?.failedAwards24h || 0) > 0) && (
+                        <div
+                            data-testid="ad-offer-preflight-banner"
+                            role="status"
+                            style={{
+                                padding: '8px 12px',
+                                border: `1px solid ${adOfferHealth.pausedAll || Number(adOfferHealth.preflight?.failedAwards24h || 0) > 0 ? '#991b1b' : '#38bdf8'}`,
+                                background: adOfferHealth.pausedAll || Number(adOfferHealth.preflight?.failedAwards24h || 0) > 0 ? 'rgba(153,27,27,0.22)' : '#0b1d33',
+                                color: '#f2f7ff',
+                                fontSize: 12,
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                gap: 12,
+                                alignItems: 'center',
+                            }}
+                        >
+                            {adOfferHealth.preflight?.platformFrozen && (
+                                <span style={{ fontWeight: 700, color: '#86d7fe' }}>
+                                    Scheduled Cutover Break Active - Held Payouts Auto-Settle At :05
+                                    {Number(adOfferHealth.preflight?.breakHeldUnsettled || 0) > 0
+                                        ? ` (${adOfferHealth.preflight.breakHeldUnsettled} Held)`
+                                        : ''}
+                                </span>
+                            )}
+                            {(adOfferHealth.pausedAll || adOfferHealth.pausedChips25 || adOfferHealth.pausedTicket35) && (
+                                <span style={{ fontWeight: 700, color: '#fca5a5' }}>
+                                    Pause Switch Active: {[
+                                        adOfferHealth.pausedAll ? 'All' : null,
+                                        adOfferHealth.pausedChips25 ? '25 Chips' : null,
+                                        adOfferHealth.pausedTicket35 ? '35 Ticket' : null,
+                                    ].filter(Boolean).join(', ')}
+                                </span>
+                            )}
+                            {Number(adOfferHealth.preflight?.dailyCapUtilizationPct || 0) >= 80 && (
+                                <span style={{ color: '#86d7fe' }}>
+                                    Daily Cap Utilization: {adOfferHealth.preflight.dailyCapUtilizationPct}%
+                                </span>
+                            )}
+                            {Number(adOfferHealth.preflight?.failedAwards24h || 0) > 0 && (
+                                <span style={{ color: '#fca5a5' }}>
+                                    Failed Awards (24h): {adOfferHealth.preflight.failedAwards24h} (Auto-Retried Every 30m)
+                                </span>
+                            )}
+                        </div>
+                    )}
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                             <span style={{ ...S.attrBadge, borderColor: '#38bdf8', color: '#a5dcfb' }}>
