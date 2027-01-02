@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { clearBetween, clearNights, clearPhotoCount, playerActions, runSteps } from '../scripts/ci/player-actions-live.mjs';
+import { clearBetween, clearNights, clearPhotoCount, playerActions, runSteps, wentCheck } from '../scripts/ci/player-actions-live.mjs';
 import { reasons } from '../scripts/ci/hub-live-reason.mjs';
 
 const migration = (name) => {
@@ -113,6 +113,38 @@ test('a poker night that says it was saved and was not kept fails, and the answe
   const [, night] = playerActions(args).find(([title]) => title === 'Save A Poker Night, Confirm It And Take Both Back');
   await assert.rejects(night, /was not kept/);
   assert.deepEqual([rows.nights, rows.nightVotes], [[], []]);
+});
+
+test('I Went is tried with its photo, leaves the listing as it was, and fails on an answer that was not kept', async () => {
+  const P = '11111111-1111-4111-8111-111111111111', N = '22222222-2222-4222-8222-222222222222', V = '33333333-3333-4333-8333-333333333333';
+  const url = `https://x.test/venue-photos/game-photos/${N}/${V}.png`;
+  const play = async (broken = '') => {
+    const rows = { pnm_game_imports: [{ id: N, expires_at: 'early' }], pnm_game_visits: [], pnm_game_votes: [] }, removed = [];
+    const admin = { storage: { from: () => ({ remove: async (paths) => { removed.push(...paths); return { error: null }; } }) }, from(table) {
+      let change = null, drop = false; const tests = [];
+      const run = () => { const hit = rows[table].filter((row) => tests.every(([key, value]) => row[key] === value)); if (drop) rows[table] = rows[table].filter((row) => !hit.includes(row)); if (change) for (const row of hit) Object.assign(row, change); return { data: hit.map((row) => ({ ...row })), error: null }; };
+      const q = { select: () => q, eq: (key, value) => { tests.push([key, value]); return q; }, update: (to) => { change = to; return q; }, delete: () => { drop = true; return q; }, maybeSingle: async () => ({ data: run().data[0] || null, error: null }), then: (yes, no) => Promise.resolve(run()).then(yes, no) };
+      return q;
+    } };
+    const say = (body, status = 200) => ({ status, json: async () => body });
+    const fetchImpl = async (to, options = {}) => {
+      if (to.includes('venue-photos')) {
+        if (options.method !== 'POST') return say({ photos: broken === 'shown' ? [{ id: V }] : [] });
+        Object.assign(rows.pnm_game_visits[0], { photo_url: url, photo_status: 'review' }); return say({ id: V }, 201);
+      }
+      if (!options.method) return say({ listings: [{ id: 'answered', starts: 'x', votes: { running: 1 } }, { id: N, starts: 'x' }] });
+      const body = JSON.parse(options.body);
+      rows.pnm_game_imports[0].expires_at = 'later'; rows.pnm_game_votes.push({ listing_id: body.id, user_id: P });
+      rows.pnm_game_visits.push({ id: V, listing_id: body.id, user_id: P, went_on: '2027-01-01', table_count: broken === 'lost' ? null : body.tables, prize: body.prize, again: body.again });
+      return say({ went_on: '2027-01-01' });
+    };
+    const [[, step]] = wentCheck({ admin, first: { id: P, token: 't' }, fetchImpl });
+    const failure = await step().then(() => null, (error) => error.message);
+    return { failure, left: [rows.pnm_game_visits.length, rows.pnm_game_votes.length, rows.pnm_game_imports[0].expires_at], removed };
+  };
+  const clean = [0, 0, 'early'];
+  assert.deepEqual(await play(), { failure: null, left: clean, removed: [`game-photos/${N}/${V}.png`] });
+  for (const [broken, says] of [['lost', /was not kept/], ['shown', /nobody approved is shown/]]) { const { failure, left } = await play(broken); assert.match(failure, says); assert.deepEqual(left, clean, 'and still cleans up'); }
 });
 
 test('the check clears rows between its two players and never anybody else', async () => {
