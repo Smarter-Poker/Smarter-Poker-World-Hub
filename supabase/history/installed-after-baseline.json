@@ -4105,6 +4105,12 @@
       "installedVersion": "20270102143141",
       "path": "supabase/migrations/20270102142000_trivia_schedule_checks_viewer_eligibility_once.sql",
       "sha256": "7415f67773728cc9da3819acbfe601bb93bc22c6303601023a3463db2d85b3cc"
+    },
+    {
+      "path": "supabase/migrations/20270102154055_a_table_report_says_if_the_player_was_there.sql",
+      "sha256": "36e38b87652b2cce8cfa58b69f66be686c4f14ba34cb87e4fd000b762bc0eed2",
+      "installedVersion": "20270102154055",
+      "installedName": "a_table_report_says_if_the_player_was_there"
     }
   ]
 }
