@@ -238,11 +238,15 @@ test('absent radius preserves result framing while Any resets without GPS', asyn
   const calls = [];
   const map = { removeLayer: () => {}, fitBounds: () => calls.push('national'), setView: () => calls.push('radius') };
   const L = { latLng: (...v) => v, latLngBounds: (...v) => v, circle: () => ({ addTo: () => ({}) }) };
-  const run = new Function('radiusMiles', 'userLocation', 'centerLocation', 'mapReady', 'mapInstanceRef', 'radiusCircleRef', 'window', 'radiusToZoom', body);
+  const effectBody = new Function('radiusMiles', 'userLocation', 'centerLocation', 'mapReady', 'mapInstanceRef', 'radiusCircleRef', 'window', 'radiusToZoom', 'countryRef', body);
+  const run = (...given) => effectBody(...given, { current: null });
   run(undefined, { lat: 40, lng: -74 }, null, true, { current: map }, { current: null }, { L }, () => 10);
   assert.deepEqual(calls, [], 'no radius is not an instruction to replace result bounds');
   run('Any', null, null, true, { current: map }, { current: null }, { L }, () => 10);
   assert.deepEqual(calls, ['national'], 'nationwide discovery must work with denied/unavailable GPS');
+  const framed = [];
+  effectBody('Any', null, null, true, { current: map }, { current: null }, { L }, () => 10, { current: { frameNation: () => framed.push('country') } });
+  assert.deepEqual([calls.length, framed], [1, ['country']], 'the country map frames itself');
   for (const radius of [25, 50, 100, 150, 200, 250, 500]) {
     calls.length = 0;
     run(radius, { lat: 40, lng: -74 }, null, true, { current: map }, { current: null }, { L }, () => 10);

@@ -200,6 +200,7 @@ export default function MapTabPanel({
                             key="map-tab-main"
                             daylight={daylight}
                             rememberView
+                            usOnly
                             venues={filteredVenues}
                             userLocation={userLocation}
                             centerLocation={mapCenter}

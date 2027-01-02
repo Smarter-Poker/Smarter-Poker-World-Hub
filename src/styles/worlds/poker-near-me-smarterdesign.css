@@ -1669,3 +1669,76 @@ body.world-poker-near-me .tournament-card .card-venue.card-venue {color:#b9dcf7;
   body.world-poker-near-me .map-tab-container .pnm-map-surface__header {justify-content:center}
   body.world-poker-near-me .map-tab-container .pnm-map-surface {width:100vw;margin-inline:calc(50% - 50vw);height:calc(100dvh - 150px)}
 }
+
+/* ---------------------------------------------------------------------------
+ * The Poker Discovery Map: the United States alone, as a lit plate on a dark
+ * console (src/lib/poker-near-me/usMapArt.mjs). Where the sea and the
+ * neighbouring countries were there is only the console floor.
+ * ------------------------------------------------------------------------- */
+body.world-poker-near-me .pnm-map-surface .pnm-leaflet-map.pnm-us-map {
+  background:
+    radial-gradient(ellipse 75% 55% at 56% 40%, rgb(24 84 176 / 30%), transparent 72%),
+    repeating-linear-gradient(0deg, rgb(92 152 224 / 5%) 0 1px, transparent 1px 36px),
+    repeating-linear-gradient(90deg, rgb(92 152 224 / 5%) 0 1px, transparent 1px 36px),
+    linear-gradient(180deg, #071222, #040a14 55%, #02060c) !important;
+}
+body.world-poker-near-me .pnm-map-surface .pnm-leaflet-map.pnm-us-map--day { background: #dbe5ef !important; }
+body.world-poker-near-me .pnm-us-map :is(.leaflet-pnmPlate-pane, .leaflet-tile-pane) { transition: opacity 220ms ease; }
+body.world-poker-near-me .pnm-us-map .pnm-us-city {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 16px;
+  color: #d5e3f2;
+  font: 650 13px/16px var(--font-rajdhani), var(--font-premium-body), sans-serif;
+  letter-spacing: 0.03em;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #02060c, 0 0 3px #02060c, 0 1px 6px #02060c;
+}
+body.world-poker-near-me .pnm-us-map .pnm-us-city--major { color: #ffffff; font-size: 15px; font-weight: 700; }
+body.world-poker-near-me .pnm-us-map--day .leaflet-pnmPlate-pane { filter: invert(1) hue-rotate(180deg) brightness(0.98); }
+/* Every named city is a point of light. */
+body.world-poker-near-me .pnm-us-map .leaflet-pnmCity-pane > i {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #f2f9ff;
+  box-shadow: 0 0 5px 1px #7cc4ff, 0 0 12px 3px rgb(28 120 255 / 75%);
+}
+body.world-poker-near-me .pnm-us-map--day .pnm-us-city { color: #12263d; text-shadow: 0 0 3px #ffffff, 0 0 3px #ffffff; }
+body.world-poker-near-me .pnm-us-map--day .leaflet-pnmCity-pane > i { background: #0c55c0; box-shadow: none; }
+/* The country view is drawn here, not downloaded as street tiles, so their warning waits. */
+body.world-poker-near-me .pnm-map-stage:has(.pnm-us-map--country[data-map-country='ready']) .pnm-map-tile-warning { display: none; }
+/* The instruments on this map are cut from the same plate. */
+body.world-poker-near-me .pnm-map-stage:has(.pnm-us-map) :is(.venue-map-legend, .pnm-map-coverage) {
+  border: 1px solid #6d8bab !important;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, #14283e, #081321 46%, #040a13) !important;
+  box-shadow: inset 0 1px 0 rgb(214 234 255 / 28%), 0 0 0 1px #02060c, 0 8px 22px rgb(0 0 0 / 60%) !important;
+}
+body.world-poker-near-me .pnm-us-map .pnm-painted-cluster {
+  border: 1px solid #bcd9f5 !important;
+  border-image: none !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 50% 28%, #2c86f2, #0b3f92 52%, #051a3c) !important;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 55%), 0 0 0 3px rgb(4 12 24 / 85%), 0 0 0 4px #6d8bab, 0 0 20px 4px rgb(28 120 255 / 60%) !important;
+  color: #ffffff;
+}
+/* Seen whole, the country matters more than the groups on it: the face shrinks and the
+   44px target around it does not. Two logos never fitted in a coin this small. */
+body.world-poker-near-me .pnm-us-map .pnm-painted-cluster:has(img) { border-radius: 14px !important; }
+body.world-poker-near-me .pnm-us-map.pnm-us-map--country .leaflet-marker-icon .pnm-painted-cluster { border-radius: 50% !important; transform: scale(0.74); font-size: 17px !important; }
+body.world-poker-near-me .pnm-us-map--country .pnm-painted-cluster > span:has(img) { display: none !important; }
+/* A tall window leaves the country its own shape of frame, not a column of floor. A phone
+   opens on one side of the country and uses the height. */
+@media (min-width: 721px) {
+  body.world-poker-near-me .pnm-map-surface--fill:not(.pnm-map-surface--fullscreen):has(.pnm-us-map) { max-height: calc(100vw + 60px); }
+}
+/* Key, location and count stand in one row along the floor, clear of the country. */
+body.world-poker-near-me .pnm-map-stage:has(.pnm-us-map) .pnm-map-overlay-stack { flex-flow: row wrap; align-items: flex-end; gap: 8px; }
+body.world-poker-near-me .pnm-map-stage:has(.pnm-us-map) .pnm-map-overlay-stack > * { flex: none; width: auto !important; }
+body.world-poker-near-me .pnm-map-stage:has(.pnm-us-map) .venue-map-legend[data-legend-collapsed='true'] { display: grid; align-items: center; }
