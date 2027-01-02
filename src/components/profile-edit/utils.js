@@ -17,6 +17,19 @@ export function getDaysInMonth(month, year) {
     if (m === 2) return (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28;
     return 31;
 }
+/** A birthday with its year, month and day all chosen. The three lists fill it one part at a time. */
+export function isWholeBirthday(value) {
+    return /^\d{4}-\d{1,2}-\d{1,2}$/.test(String(value || ''));
+}
+export function isUnder18(birthday, today = new Date()) {
+    const [year, month, day] = birthday.split('-').map(Number);
+    return new Date(year + 18, month - 1, day) > today;
+}
+/** '1984-03-09' as 'March 9, 1984', read as the plain day it is and in no time zone. */
+export function birthdayInWords(birthday) {
+    const [year, month, day] = birthday.split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
 export function stripSocialHandle(value, platform) {
     if (!value) return '';
     let v = value.trim();

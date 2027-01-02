@@ -22,7 +22,6 @@ import {
   assignAndBalanceMultiTableSeats,
   buildClubArenaWarmupUrl,
   calculateLeaguePoints,
-  classifyB2BDomainAndScore,
   computeLeaguePlayoffCutline,
   evaluateCaptureBotSignals,
   generateTableCode,
@@ -34,7 +33,6 @@ import {
   parseCompetitorStandingsImport,
   sanitizeCsvFormulaInjection,
   sanitizeHttpUrl,
-  toDbGrowthRoleType,
   toDbGrowthVertical,
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
@@ -984,7 +982,7 @@ function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
       byPlayer.set(playerKey, {
         player_key: playerKey,
         display_name: r.display_name || playerKey,
-        season_label: r.season_label || '2027 Season 1',
+        season_label: r.season_label || null,
         games_played: 0,
         wins_count: 0,
         podiums_count: 0,
@@ -992,12 +990,10 @@ function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
         season_points: 0,
         last_finish_place: r.last_finish_place ?? null,
         last_played_at: r.last_played_at ?? null,
-        isClaimed: false,
         _venueSet: new Set(),
       });
     }
     const bucket = byPlayer.get(playerKey);
-    if (r.claimed_at || r.isClaimed) bucket.isClaimed = true;
     bucket.games_played += Math.max(0, Math.round(Number(r.games_played) || 0));
     bucket.wins_count += Math.max(0, Math.round(Number(r.wins_count) || 0));
     bucket.podiums_count += Math.max(0, Math.round(Number(r.podiums_count) || 0));
@@ -1024,7 +1020,6 @@ function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
       season_points: b.season_points,
       last_finish_place: b.last_finish_place,
       last_played_at: b.last_played_at,
-      isClaimed: Boolean(b.isClaimed),
       venuesPlayedCount: Math.max(1, memberLeaguesPlayed.length),
       memberLeaguesPlayed,
     };
@@ -1032,6 +1027,9 @@ function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
 
   return computeLeaguePlayoffCutline(aggregated, qualifyingSpots);
 }
+
+// Standings are saved per season, so a season its host did not name is filed under the year it is played in.
+const unnamedSeason = () => `${new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric' }).format(new Date())} Season 1`;
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -1170,7 +1168,7 @@ export default async function handler(req, res) {
           const { data: stRows, error: stErr } = await adm
             .from('growth_league_standings')
             .select(
-              'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at, claimed_at'
+              'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
             )
             // in-list: bounded max 40 member league codes in a regional circuit
             .in('league_code', memberCodes.slice(0, 40))
@@ -1190,7 +1188,7 @@ export default async function handler(req, res) {
           cutlinePoints: standings.cutlinePoints ?? 0,
           championshipDate,
           eventTitle,
-          seasonLabel: standings[0]?.season_label || '2027 Season 1',
+          seasonLabel: standings[0]?.season_label || null,
           standings,
         });
       }
@@ -1232,7 +1230,7 @@ export default async function handler(req, res) {
           ? adm
               .from('growth_league_standings')
               .select(
-                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at, claimed_at'
+                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
               )
               .eq('league_code', code)
               .order('season_points', { ascending: false })
@@ -1336,7 +1334,7 @@ export default async function handler(req, res) {
             const { data: cirStRows, error: cirStErr } = await adm
               .from('growth_league_standings')
               .select(
-                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at, claimed_at'
+                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
               )
               // in-list: bounded max 40 member league codes in a regional circuit
               .in('league_code', memberCodes.slice(0, 40))
@@ -1354,7 +1352,7 @@ export default async function handler(req, res) {
           responseBody.eventTitle = eventTitle;
           responseBody.vertical = vertical;
           responseBody.cobrandVendorName = cobrandVendorName;
-          responseBody.seasonLabel = circuitStandings[0]?.season_label || '2027 Season 1';
+          responseBody.seasonLabel = circuitStandings[0]?.season_label || null;
         } else {
           const isSyntheticHostOrClock = Boolean(
             (clock && isSyntheticGrowthRecord(clock)) ||
@@ -1371,7 +1369,7 @@ export default async function handler(req, res) {
           responseBody.eventTitle = eventTitle;
           responseBody.vertical = vertical;
           responseBody.cobrandVendorName = cobrandVendorName;
-          responseBody.seasonLabel = standings[0]?.season_label || '2027 Season 1';
+          responseBody.seasonLabel = standings[0]?.season_label || null;
         }
       }
 
@@ -1382,223 +1380,10 @@ export default async function handler(req, res) {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const action = typeof body.action === 'string' ? body.action.trim() : '';
 
-    // ── Phase 11 #7: Claim Unclaimed Public League / Clock Listing (`claim_unclaimed_listing`) ──
+    // Nobody becomes a page's organizer by typing an email address (2027-01-02). The old form marked
+    // anyone verified, and handed the caller the key of whoever already used that address here.
     if (action === 'claim_unclaimed_listing') {
-      const cleanCode = normalizeTableCode(body.tableCode || body.code);
-      if (!cleanCode) {
-        return res.status(400).json({ error: 'Valid Table Code Is Required.' });
-      }
-      const claimBot = evaluateCaptureBotSignals({
-        honeypot: body.website_url || body.honeypot,
-        elapsedMs: body.elapsedMs,
-        email: body.email,
-      });
-      if (!claimBot.ok) {
-        return res.status(400).json({ error: claimBot.error, reason: claimBot.reason });
-      }
-      const claimContact = validateAndNormalizeContact({ email: body.email, phone: body.phone });
-      if (!claimContact.ok) {
-        return res.status(400).json({ error: claimContact.error, suggestion: claimContact.suggestion });
-      }
-      let hashedPin = null;
-      if (body.hostPin !== undefined && body.hostPin !== null && String(body.hostPin).trim() !== '') {
-        hashedPin = hashHostPin(body.hostPin);
-        if (!hashedPin) {
-          return res.status(400).json({ error: 'Host PIN Must Be 4-32 Characters.' });
-        }
-      }
-
-      const supVals = [claimContact.email, claimContact.phoneE164].filter(Boolean);
-      if (supVals.length > 0) {
-        const { data: supRows, error: supErr } = await adm
-          .from('growth_suppressions')
-          .select('id')
-          // in-list: bounded max 2 normalized email/phone values on unclaimed league claim
-          .in('normalized_value', supVals.slice(0, 2))
-          .limit(1);
-        if (supErr) {
-          return res.status(500).json({ error: 'Unable To Verify Contact Preferences.' });
-        }
-        if (Array.isArray(supRows) && supRows.length > 0) {
-          return res.status(403).json({ error: 'This Contact Has Opted Out Of Communications.' });
-        }
-      }
-
-      const { data: clockRows, error: clockReadErr } = await adm
-        .from('growth_live_clocks')
-        .select(`${PUBLIC_CLOCK_COLUMNS}, host_lead_id`)
-        .eq('table_code', cleanCode)
-        .limit(1);
-      if (clockReadErr) {
-        return res.status(500).json({ error: 'Failed To Load League Listing.' });
-      }
-      const existingClock = Array.isArray(clockRows) ? clockRows[0] || null : clockRows || null;
-      if (!existingClock) {
-        return res.status(404).json({ error: 'League Listing Not Found.' });
-      }
-      if (
-        existingClock.listing_origin === 'organizer_verified' ||
-        (existingClock.host_lead_id && existingClock.listing_origin !== 'public_unclaimed')
-      ) {
-        return res.status(409).json({
-          error: 'This League Listing Has Already Been Claimed And Verified.',
-        });
-      }
-
-      const nowIso = new Date().toISOString();
-      const dbVert = toDbGrowthVertical(
-        existingClock.vertical || inferVerticalFromTableCode(cleanCode, 'bar_leagues')
-      );
-      const dbRole = toDbGrowthRoleType('bar_league_director', dbVert);
-      const cleanName = cleanSafeSponsorText(body.displayName || body.contactName, 120);
-      const cleanOrg = cleanSafeSponsorText(body.organizationName, 140) || existingClock.event_title;
-      const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(
-        claimContact.contactKey,
-        dbVert
-      );
-
-      const { data: exLeadRows } = await adm
-        .from('growth_captured_leads')
-        .select('id, table_code, tool_config')
-        .eq('vertical', dbVert)
-        .eq('contact_key', claimContact.contactKey)
-        .limit(1);
-      const exLead = Array.isArray(exLeadRows) ? exLeadRows[0] || null : null;
-      const prevTc =
-        exLead?.tool_config && typeof exLead.tool_config === 'object' && !Array.isArray(exLead.tool_config)
-          ? exLead.tool_config
-          : {};
-
-      const b2bScore = classifyB2BDomainAndScore({
-        email: claimContact.email,
-        vertical: dbVert,
-        roleType: dbRole,
-        organizationName: cleanOrg,
-        stepCompleted: 2,
-      });
-
-      const { cleanPayouts, meta } = unpackClockPayoutAndMeta(existingClock);
-      const nextMeta = {
-        ...meta,
-        is_public_league: true,
-        ...(hashedPin ? { host_pin_hash: hashedPin } : {}),
-      };
-      const packedPayouts = packPayoutWithMeta(cleanPayouts, nextMeta);
-
-      const nextTc = {
-        ...prevTc,
-        isPublicLeague: true,
-        leagueCity: existingClock.league_city || prevTc.leagueCity || null,
-        leagueState: existingClock.league_state || prevTc.leagueState || null,
-        ...(hashedPin ? { hostPinHash: hashedPin } : {}),
-        clockMetadata: buildSanitizedClockMetaForStorage(nextMeta),
-        claimedUnclaimedListingCode: cleanCode,
-        claimedUnclaimedListingAt: nowIso,
-        emailDomain: b2bScore.emailDomain || prevTc.emailDomain || null,
-        b2bDomainTier: b2bScore.b2bDomainTier || prevTc.b2bDomainTier || 'freemail',
-        whaleScore: Math.max(Number(prevTc.whaleScore || 0), b2bScore.whaleScore),
-      };
-
-      const { data: savedHostRows, error: hostSaveErr } = await adm
-        .from('growth_captured_leads')
-        .upsert(
-          {
-            capture_token_hash: tokenHash,
-            table_code: exLead?.table_code || cleanCode,
-            vertical: dbVert,
-            role_type: dbRole,
-            language: normalizeGrowthLang(body.language),
-            email: claimContact.email,
-            phone_e164: claimContact.phoneE164,
-            contact_key: claimContact.contactKey,
-            display_name: cleanName,
-            organization_name: cleanOrg,
-            city: existingClock.league_city || null,
-            state: existingClock.league_state || null,
-            whale_score: Math.max(0, Math.min(100, Math.round(Number(nextTc.whaleScore) || 86))),
-            triage_status: 'new',
-            step_completed: 2,
-            sms_opt_in: Boolean(body.smsOptIn),
-            tool_config: nextTc,
-            updated_at: nowIso,
-          },
-          { onConflict: 'vertical,contact_key' }
-        )
-        .select('id, table_code')
-        .limit(1);
-
-      const savedHost = !hostSaveErr && Array.isArray(savedHostRows) ? savedHostRows[0] || null : null;
-      if (!savedHost) {
-        return res.status(500).json({ error: 'Failed To Create Verified Organizer Session.' });
-      }
-
-      const { data: claimedClocks, error: claimClockErr } = await adm
-        .from('growth_live_clocks')
-        .update({
-          host_lead_id: savedHost.id,
-          listing_origin: 'organizer_verified',
-          ...(cleanOrg ? { event_title: cleanOrg } : {}),
-          payout_structure: packedPayouts,
-          updated_at: nowIso,
-        })
-        .eq('table_code', cleanCode)
-        .neq('listing_origin', 'organizer_verified')
-        .select(PUBLIC_CLOCK_COLUMNS)
-        .limit(1);
-
-      const claimedClock =
-        !claimClockErr && Array.isArray(claimedClocks) ? claimedClocks[0] || null : null;
-      if (!claimedClock) {
-        return res.status(409).json({
-          error: 'This League Listing Was Already Claimed.',
-        });
-      }
-
-      await Promise.resolve()
-        .then(() =>
-          adm
-            .from('growth_charity_events')
-            .update({
-              organizer_lead_id: savedHost.id,
-              listing_origin: 'organizer_verified',
-              claimed_at: nowIso,
-              updated_at: nowIso,
-            })
-            .eq('table_code', cleanCode)
-            .select('id')
-            .limit(1)
-        )
-        .catch(() => null);
-
-      if (typeof growthLifecycleMod.sendGrowthCaptureReceipt === 'function') {
-        await growthLifecycleMod
-          .sendGrowthCaptureReceipt(adm, {
-            req,
-            leadId: savedHost.id,
-            step: 2,
-            vertical: dbVert,
-            email: claimContact.email,
-            phoneE164: claimContact.phoneE164,
-            smsOptIn: Boolean(body.smsOptIn),
-            contactKey: claimContact.contactKey,
-            tableCode: cleanCode,
-            displayName: cleanName,
-            notifyOwnerClaim: true,
-            claimedListingTitle: claimedClock.event_title || cleanOrg,
-          })
-          .catch(() => null);
-      }
-
-      return res.status(200).json({
-        ok: true,
-        claimed: true,
-        tableCode: cleanCode,
-        listingOrigin: 'organizer_verified',
-        claimedAt: nowIso,
-        leadId: savedHost.id,
-        captureToken,
-        clock: formatClockForResponse(claimedClock),
-      });
+      return res.status(410).json({ error: 'Listings Can No Longer Be Claimed Here. Create Your Own League At Smarter.Poker/Start/Bar-League.' });
     }
 
     // ── Phase 11 #11: Guest-to-Sponsor Self-Intake (`submit_guest_sponsor_pledge`) ──
@@ -1696,7 +1481,7 @@ export default async function handler(req, res) {
           (charRow ? 'charities' : inferVerticalFromTableCode(cleanCode, 'home_games'))
       );
       const applicantKey = `table:${cleanCode}:sponsor_applicant:${spContact.contactKey}`;
-      const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(applicantKey, dbVert);
+      const { tokenHash } = issueProgressiveCaptureToken(applicantKey, dbVert);
 
       const { data: savedRows, error: saveErr } = await adm
         .from('growth_captured_leads')
@@ -1819,7 +1604,6 @@ export default async function handler(req, res) {
         status: 'pending',
         pledgeId,
         tableCode: cleanCode,
-        captureToken,
         pledge: sanitizePublicPendingPledges([pendingEntry])[0],
         pendingSponsorPledges: sanitizePublicPendingPledges(nextPending),
       });
@@ -2566,7 +2350,7 @@ export default async function handler(req, res) {
         });
       }
 
-      const seasonLabel = cleanStr(body.seasonLabel, 60) || '2027 Season 1';
+      const seasonLabel = cleanStr(body.seasonLabel, 60) || unnamedSeason();
       const circuitCode =
         meta.circuit_code || normalizeCircuitCode(body.circuitCode) || null;
       const nowIso = new Date().toISOString();
@@ -2590,7 +2374,7 @@ export default async function handler(req, res) {
         .from('growth_league_standings')
         .upsert(upsertPayloads, { onConflict: 'league_code,season_label,player_key' })
         .select(
-          'id, league_code, season_label, player_key, display_name, season_points, games_played, wins_count, podiums_count, bounties_won, claimed_at'
+          'id, league_code, season_label, player_key, display_name, season_points, games_played, wins_count, podiums_count, bounties_won'
         );
 
       if (upErr || !Array.isArray(savedRows)) {
@@ -3475,7 +3259,7 @@ export default async function handler(req, res) {
     let isDuplicateFinalize = false;
 
     if (wantFinalizeLeagueNight) {
-      finalizeSeasonLabel = cleanStr(body.seasonLabel ?? body.season_label, 60) || '2027 Season 1';
+      finalizeSeasonLabel = cleanStr(body.seasonLabel ?? body.season_label, 60) || unnamedSeason();
       const trackedBountiesByLowerName = new Map();
       for (const [bName, bCnt] of Object.entries(syncedMeta.player_bounties || {})) {
         const normKey = String(bName || '').trim().toLowerCase();

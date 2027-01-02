@@ -38,6 +38,23 @@ export function hashProgressiveCaptureToken(token) {
   return crypto.createHash('sha256').update(clean).digest('hex');
 }
 
+/**
+ * A seat or pledge answers to the key its own phone was given (2027-01-02).
+ *
+ * Anybody can type somebody else's email address. Saving a record that already exists therefore keeps
+ * its key, and the answer carries the key only for a new record or for a caller who already holds it.
+ * `existing` needs capture_token_hash.
+ */
+export function keyForSavedContact({ contactKey, vertical, existing = null, presentedToken = '' }) {
+  const presentedHash = hashProgressiveCaptureToken(presentedToken);
+  if (existing?.capture_token_hash) {
+    const holdsKey = Boolean(presentedHash) && presentedHash === existing.capture_token_hash;
+    return { holdsKey, captureToken: holdsKey ? String(presentedToken).trim() : null, tokenHash: existing.capture_token_hash };
+  }
+  const { token, tokenHash } = issueProgressiveCaptureToken(contactKey, vertical);
+  return { holdsKey: true, captureToken: token, tokenHash };
+}
+
 export function normalizeUnsubscribeContactKey(rawKey) {
   const clean = String(rawKey || '').trim();
   if (!clean) return null;

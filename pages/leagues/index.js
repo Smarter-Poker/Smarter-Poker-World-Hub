@@ -73,7 +73,7 @@ function unpackPublicLeagueRow(row) {
     circuit_code: typeof rawCircuit === 'string' && rawCircuit.trim() ? rawCircuit.trim().toUpperCase() : null,
     league_city: typeof rawCity === 'string' && rawCity.trim() ? rawCity.trim() : null,
     league_state: typeof rawState === 'string' && rawState.trim() ? rawState.trim().toUpperCase().slice(0, 2) : null,
-    qualifying_spots: Number.isFinite(rawSpots) && rawSpots > 0 ? Math.round(rawSpots) : 9,
+    qualifying_spots: Number.isFinite(rawSpots) && rawSpots > 0 ? Math.round(rawSpots) : null,
     championship_date: typeof rawChampDate === 'string' && rawChampDate.trim() ? rawChampDate.trim() : null,
     qr_scans_total: scansTotal,
   };

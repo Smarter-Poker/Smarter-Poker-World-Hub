@@ -1906,14 +1906,15 @@ export function computeLeaguePlayoffCutline(standings = [], qualifyingSpots = 9)
     const pointsFromCutline = inPlayoffPosition
       ? rowPoints - cutlinePoints
       : cutlinePoints - rowPoints + 1;
-    const { claimed_user_id: _omitClaimedUid, ...publicRow } = row;
+    const { claimed_user_id: _omitClaimedUid, claimed_at: _omitClaimedAt, isClaimed: _omitClaimed, ...publicRow } = row;
     void _omitClaimedUid;
+    void _omitClaimedAt;
+    void _omitClaimed;
     return {
       ...publicRow,
       rank,
       inPlayoffPosition,
       pointsFromCutline,
-      isClaimed: Boolean(row.isClaimed || row.claimed_at),
     };
   });
 
@@ -3431,9 +3432,9 @@ export function renderGrowthPageMarkdown({
               const city = lg.leagueCity || lg.league_city || lg.city || '';
               const st = lg.leagueState || lg.league_state || lg.state || '';
               const loc = sanitizeMdText([city, st].filter(Boolean).join(', ') || 'United States');
-              const spots = Math.max(1, Math.min(500, Math.round(Number(lg.qualifyingSpots ?? lg.qualifying_spots) || 9)));
+              const spots = Math.min(500, Math.round(Number(lg.qualifyingSpots ?? lg.qualifying_spots) || 0));
               const champDate = lg.championshipDate || lg.championship_date;
-              const cutlineText = champDate ? `Top ${spots} (Final: ${sanitizeMdText(champDate)})` : `Top ${spots} Qualify`;
+              const cutlineText = [spots > 0 && `Top ${spots} Qualify`, champDate && `Final: ${sanitizeMdText(champDate)}`].filter(Boolean).join(', ') || 'Ask The League';
               return `| ${title} | \`${code}\` | \`${circuit}\` | ${loc} | ${cutlineText} | ${site}/league/${encodeURIComponent(code)} |`;
             }),
           ]
@@ -5001,6 +5002,8 @@ function buildHarvestedLeadRecord({
     state: resolvedState,
     matched_venue_slug: geo.matched_venue_slug,
     matched_venue_name: geo.matched_venue_name,
+    nonprofit_ein: null,
+    nonprofit_revenue_dollars: null,
     event_month: eventMonth ?? null,
     next_anniversary_remind_at: nextAnniversaryRemindAt ?? null,
     search_query: searchQuery,

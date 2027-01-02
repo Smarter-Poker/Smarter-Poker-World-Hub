@@ -974,10 +974,17 @@ export function isEligibleScrapedOutreachEmail(rawEmail, { pageHost = '', source
   }
 
   if (BLOCKED_EMAIL_DOMAINS.has(domain) || NEWSPAPER_PUBLISHER_DOMAIN_RE.test(domain)) {
-    // Allow personal yahoo mailbox ONLY when explicitly structured or outside news/aggregator pages
+    // Allow personal yahoo mailbox ONLY when explicitly structured or from verified registry/snapshot/page-rescue sources
+    const normalizedMethod = String(sourceMethod || '').replace(/^outbound_org_/, '');
     const isPersonalAllowed =
       PERSONAL_MAILBOX_DOMAINS.has(domain) &&
-      (sourceMethod === 'mailto' || sourceMethod === 'cfemail' || sourceMethod === 'jsonld') &&
+      (normalizedMethod === 'mailto' ||
+        normalizedMethod === 'cfemail' ||
+        normalizedMethod === 'jsonld' ||
+        normalizedMethod === 'host_venue_email' ||
+        normalizedMethod === 'state_registry' ||
+        normalizedMethod === 'venues_snapshot' ||
+        normalizedMethod === 'facebook_page_rescue') &&
       (!pageHost || !hostMatchesDomainList(pageHost, NEWS_AND_AGGREGATOR_DOMAINS));
     if (!isPersonalAllowed) return false;
   }
@@ -1378,6 +1385,26 @@ function sharesBrand(left, right) {
   return false;
 }
 
+const ATTRIBUTABLE_OFF_DOMAIN_METHODS = new Set([
+  'mailto',
+  'cfemail',
+  'pdf_structure',
+  'direct_structure_pdf',
+  'facebook_page_rescue',
+  'domain_search_rescue',
+  'bing_rss_offsite_rescue',
+  'verified_domain_candidate_probe',
+  'host_venue_email',
+  'state_registry',
+  'venues_snapshot',
+]);
+
+const TRUSTED_REGISTRY_OR_PAGE_RESCUE_METHODS = new Set([
+  'state_registry',
+  'venues_snapshot',
+  'facebook_page_rescue',
+]);
+
 /**
  * The one rule for "does this address belong to this business".
  */
@@ -1390,36 +1417,43 @@ export function isAttributableOutreachEmail(
   if (!isEligibleScrapedOutreachEmail(rawEmail, { sourceMethod: sourceMethod || 'mailto' })) {
     return false;
   }
+  const method = String(sourceMethod || '').replace(/^outbound_org_/, '');
+  const isTrustedRegistryOrPageRescue = TRUSTED_REGISTRY_OR_PAGE_RESCUE_METHODS.has(method);
   let siteRoot = '';
   try {
     siteRoot = registrableDomainApprox(new URL(String(websiteUrl || '').trim()).hostname);
   } catch {
-    return false;
+    siteRoot = '';
   }
   const emailRoot = registrableDomainApprox(domain);
-  if (!siteRoot || !emailRoot) return false;
-  if (hostMatchesDomainList(siteRoot, NEWS_AND_AGGREGATOR_DOMAINS)) return false;
-  if (siteRoot === emailRoot) return true;
+  if (!emailRoot) return false;
+  if (!siteRoot && !isTrustedRegistryOrPageRescue) return false;
+  if (siteRoot && hostMatchesDomainList(siteRoot, NEWS_AND_AGGREGATOR_DOMAINS)) return false;
+  if (siteRoot && siteRoot === emailRoot) return true;
 
-  const method = String(sourceMethod || '').replace(/^outbound_org_/, '');
-  if (
-    method !== 'mailto' &&
-    method !== 'cfemail' &&
-    method !== 'pdf_structure' &&
-    method !== 'facebook_page_rescue' &&
-    method !== 'domain_search_rescue' &&
-    method !== 'host_venue_email'
-  ) {
+  if (!ATTRIBUTABLE_OFF_DOMAIN_METHODS.has(method)) {
     return false;
   }
   if (PERSONAL_MAILBOX_DOMAINS.has(domain)) {
-    return method === 'mailto' || method === 'cfemail' || method === 'host_venue_email';
+    return (
+      method === 'mailto' ||
+      method === 'cfemail' ||
+      method === 'host_venue_email' ||
+      isTrustedRegistryOrPageRescue
+    );
+  }
+
+  if (isTrustedRegistryOrPageRescue) {
+    return true;
   }
 
   const role = local.split(/[._-]/)[0];
   if (![...HIGH_VALUE_ROLE_PREFIXES, ...GENERAL_CONTACT_PREFIXES].includes(role)) return false;
   const emailBrand = emailRoot.split('.')[0];
-  return sharesBrand(emailBrand, siteRoot.split('.')[0]) || sharesBrand(emailBrand, organizationName);
+  return (
+    (Boolean(siteRoot) && sharesBrand(emailBrand, siteRoot.split('.')[0])) ||
+    sharesBrand(emailBrand, organizationName)
+  );
 }
 
 export function scoreCandidateEmail(email, { pageHost = '', sourceMethod = 'body' } = {}) {
@@ -4340,6 +4374,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     websiteUrl = null,
     venueId = null,
     venueSlug = null,
+    tableCount = null,
     socialLeadId = null,
     city = null,
     state = null,
@@ -4382,6 +4417,20 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     extraMetadata?.hostVenueName || prospectName || '',
     websiteUrl || sourceUrl || ''
   );
+
+  const rawResolvedTableCount = Number(
+    tableCount ??
+      extraMetadata?.tableCount ??
+      extraMetadata?.table_count ??
+      extraMetadata?.pokerTables ??
+      extraMetadata?.poker_tables
+  );
+  const normalizedTableCount =
+    Number.isFinite(rawResolvedTableCount) &&
+    rawResolvedTableCount >= 1 &&
+    rawResolvedTableCount <= 500
+      ? Math.round(rawResolvedTableCount)
+      : null;
 
   // Multi-channel persistence when no email was extracted, without enqueueing email outreach
   if (!cleanEmail && hasMultiChannelFallback) {
@@ -4499,6 +4548,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
             organization_name: mcOrg,
             city: mcCity,
             state: mcState,
+            ...(normalizedTableCount !== null ? { table_count: normalizedTableCount } : {}),
             ...(mcEventDate ? { event_date: mcEventDate } : {}),
             ...(sourceRefCode ? { source_ref_code: String(sourceRefCode).slice(0, 64) } : {}),
             whale_score: Math.max(55, Math.min(99, Math.round(Number(whaleScore) || 82))),
@@ -4565,7 +4615,11 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
   ) {
     return { queued: false, reason: 'disqualified_non_prospect_domain' };
   }
-  if (!isEligibleScrapedOutreachEmail(cleanEmail, { sourceMethod: 'mailto' })) {
+  if (
+    !isEligibleScrapedOutreachEmail(cleanEmail, {
+      sourceMethod: extraMetadata?.extractionMethod || 'mailto',
+    })
+  ) {
     return { queued: false, reason: 'ineligible_email' };
   }
   if (
@@ -4870,7 +4924,8 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     venueId !== undefined &&
     venueId !== '' &&
     Number.isFinite(Number(venueId)) &&
-    Number(venueId) > 0
+    Number(venueId) > 0 &&
+    Math.trunc(Number(venueId)) !== 1996
       ? Math.trunc(Number(venueId))
       : null;
 
@@ -4889,7 +4944,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
   try {
     const { data: existingCap } = await supabase
       .from('growth_captured_leads')
-      .select('id, table_code, step_completed, converted_user_id, triage_status, tool_config')
+      .select('id, table_code, table_count, step_completed, converted_user_id, triage_status, tool_config')
       .eq('vertical', dbVertical)
       .eq('contact_key', contactKey)
       .limit(1);
@@ -4901,7 +4956,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
       }
       capturedLeadId = foundCap.id;
       tableCode = foundCap.table_code;
-      if (directoryHygiene.excludeFromOutreach) {
+      if (directoryHygiene.excludeFromOutreach || (foundCap.table_count == null && normalizedTableCount !== null)) {
         const prevTc =
           foundCap.tool_config && typeof foundCap.tool_config === 'object' && !Array.isArray(foundCap.tool_config)
             ? foundCap.tool_config
@@ -4910,12 +4965,19 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
           supabase
             .from('growth_captured_leads')
             .update({
-              tool_config: {
-                ...prevTc,
-                directoryHygieneStatus: directoryHygiene.status,
-                excludeFromOutreach: true,
-                directoryHygiene,
-              },
+              ...(foundCap.table_count == null && normalizedTableCount !== null
+                ? { table_count: normalizedTableCount }
+                : {}),
+              ...(directoryHygiene.excludeFromOutreach
+                ? {
+                    tool_config: {
+                      ...prevTc,
+                      directoryHygieneStatus: directoryHygiene.status,
+                      excludeFromOutreach: true,
+                      directoryHygiene,
+                    },
+                  }
+                : {}),
               updated_at: nowIso,
             })
             .eq('id', foundCap.id)
@@ -4941,6 +5003,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
           organization_name: cleanOrg,
           city: cleanCity,
           state: cleanState,
+          ...(normalizedTableCount !== null ? { table_count: normalizedTableCount } : {}),
           ...(cleanEventDate ? { event_date: cleanEventDate } : {}),
           ...(sourceRefCode ? { source_ref_code: String(sourceRefCode).slice(0, 64) } : {}),
           whale_score: effectiveWhaleScore,
@@ -10480,7 +10543,7 @@ export async function discoverDirectWebOrganizerWebsites(
             language: 'en',
             platform: platformForDb,
             source_kind:
-              target.sourceType === 'meetup_event_website' ? 'event_feed' : 'website_scrape',
+              target.sourceType === 'meetup_event_website' ? 'event_feed' : 'venue_b2b',
             author_handle: orgName.slice(0, 100),
             normalized_handle: handle || 'web_organizer',
             author_url: sanitizeHttpUrl(new URL(resolvedSiteUrl).origin, 300),
@@ -10502,7 +10565,7 @@ export async function discoverDirectWebOrganizerWebsites(
             status: 'found',
             updated_at: nowIso,
           },
-          { onConflict: 'ref_code' }
+          { onConflict: 'platform,normalized_handle,post_url' }
         )
         .select('id')
         .maybeSingle();

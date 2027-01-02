@@ -231,7 +231,8 @@ export default async function handler(req, res) {
           p_dealer_code: partnerCode,
           p_table_code: tableCode,
           p_source_ref_code: sourceRefCode,
-          p_player_name: playerName,
+          // A name in a link proves nothing, so no standing is taken over by it (2027-01-02).
+          p_player_name: null,
         });
         linkRes = extCall?.data || null;
         linkErr = extCall?.error || null;

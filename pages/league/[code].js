@@ -46,15 +46,15 @@ export async function getServerSideProps({ req, res, params, query }) {
   const wantsMd = query?.format === 'md' || String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
 
   let initialLeagueTitle = initialCode.startsWith('CIRCUIT-') ? `${initialCode} Regional Circuit Standings` : 'Poker Season Points & Standings';
-  let initialSeasonLabel = '2027 Season 1';
+  // A season or a cutline is shown when this league has one on file, and not otherwise.
+  let initialSeasonLabel = '';
   let initialCircuitCode = initialCode.startsWith('CIRCUIT-') ? initialCode : '';
-  let initialQualifyingSpots = 9;
+  let initialQualifyingSpots = null;
   let initialStandings = [];
   let initialCity = '';
   let initialState = '';
   let initialStartDate = '';
   let initialOrganizerName = '';
-  let initialListingOrigin = '';
   let initialOnlineWarmupClubUrl = '';
   let isSyntheticLeague = isSyntheticProbeToken(initialCode);
 
@@ -75,7 +75,7 @@ export async function getServerSideProps({ req, res, params, query }) {
       const clockCols = 'table_code, event_title, vertical, cobrand_vendor_name, payout_structure, circuit_code, qualifying_spots, league_city, league_state, championship_date, updated_at';
       let [clockRes, standingsRes] = await Promise.all([
         adm.from('growth_live_clocks').select(`${clockCols}, listing_origin, online_warmup_club_url`).or(`table_code.eq.${initialCode},circuit_code.eq.${initialCode}`).limit(1),
-        queryStandings(`${baseCols}, claimed_at`, true),
+        queryStandings(baseCols, true),
       ]);
       if (clockRes.error) {
         clockRes = await adm.from('growth_live_clocks').select(clockCols).or(`table_code.eq.${initialCode},circuit_code.eq.${initialCode}`).limit(1);
@@ -97,7 +97,6 @@ export async function getServerSideProps({ req, res, params, query }) {
           initialState = String(clockRow.league_state || meta.league_state || '').trim().toUpperCase();
           initialStartDate = String(clockRow.championship_date || meta.championship_date || '').slice(0, 10);
           initialOrganizerName = String(clockRow.cobrand_vendor_name || initialLeagueTitle).trim();
-          initialListingOrigin = String(clockRow.listing_origin || meta.listing_origin || '').trim();
           initialOnlineWarmupClubUrl = String(clockRow.online_warmup_club_url || meta.online_warmup_club_url || '').trim();
         }
       }
@@ -114,7 +113,6 @@ export async function getServerSideProps({ req, res, params, query }) {
             rank: idx + 1, display_name: row.display_name, displayName: row.display_name, player_name: row.display_name, playerName: row.display_name,
             season_label: row.season_label || initialSeasonLabel, season_points: pts, total_points: pts, seasonPoints: pts,
             games_played: gp, gamesPlayed: gp, wins_count: w, wins: w, podiums_count: p, podiums: p, bounties_won: b, bounties: b,
-            isClaimed: Boolean(row.claimed_at),
           };
         });
       }
@@ -144,11 +142,11 @@ export async function getServerSideProps({ req, res, params, query }) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     }
   }
-  return { props: { initialCode, initialLeagueTitle, initialSeasonLabel, initialCircuitCode, initialQualifyingSpots, initialStandings, initialCity, initialState, initialStartDate, initialOrganizerName, initialListingOrigin, initialOnlineWarmupClubUrl } };
+  return { props: { initialCode, initialLeagueTitle, initialSeasonLabel, initialCircuitCode, initialQualifyingSpots, initialStandings, initialCity, initialState, initialStartDate, initialOrganizerName, initialOnlineWarmupClubUrl } };
 }
 
 export default function LeagueSeasonLeaderboardPage({
-  initialCode = 'BL-SEASON', initialLeagueTitle = 'Poker Season Points & Standings', initialSeasonLabel = '2027 Season 1', initialCircuitCode = '', initialQualifyingSpots = 9, initialStandings = [], initialCity = '', initialState = '', initialStartDate = '', initialOrganizerName = '', initialListingOrigin = '', initialOnlineWarmupClubUrl = '',
+  initialCode = 'BL-SEASON', initialLeagueTitle = 'Poker Season Points & Standings', initialSeasonLabel = '', initialCircuitCode = '', initialQualifyingSpots = null, initialStandings = [], initialCity = '', initialState = '', initialStartDate = '', initialOrganizerName = '', initialOnlineWarmupClubUrl = '',
 }) {
   const canonicalUrl = `https://smarter.poker/league/${encodeURIComponent(initialCode)}`;
   const ogTitle = `${initialLeagueTitle} (${initialCode}) | Smarter.Poker Standings`;
@@ -174,7 +172,7 @@ export default function LeagueSeasonLeaderboardPage({
       organizer: { '@type': 'Organization', name: initialOrganizerName || initialLeagueTitle },
     };
     const itemList = {
-      '@type': 'ItemList', name: `${initialLeagueTitle} (${initialSeasonLabel})`, numberOfItems: initialStandings.length,
+      '@type': 'ItemList', name: [initialLeagueTitle, initialSeasonLabel && `(${initialSeasonLabel})`].filter(Boolean).join(' '), numberOfItems: initialStandings.length,
       itemListElement: initialStandings.map((row, idx) => ({ '@type': 'ListItem', position: idx + 1, name: `${row.playerName || row.display_name || `Player ${idx + 1}`} (${row.seasonPoints ?? row.season_points ?? 0} Pts)` })),
     };
     return { '@context': 'https://schema.org', '@graph': [...(base['@graph'] || []), ...(eventNode ? [eventNode] : []), itemList] };
@@ -202,7 +200,7 @@ export default function LeagueSeasonLeaderboardPage({
         <LeagueStandingsClient
           initialCode={initialCode} initialLeagueTitle={initialLeagueTitle} initialSeasonLabel={initialSeasonLabel}
           initialCircuitCode={initialCircuitCode} initialQualifyingSpots={initialQualifyingSpots} initialStandings={initialStandings}
-          initialListingOrigin={initialListingOrigin} initialOnlineWarmupClubUrl={initialOnlineWarmupClubUrl}
+          initialOnlineWarmupClubUrl={initialOnlineWarmupClubUrl}
         />
         <FaqSection faqs={LEAGUE_FAQS} />
       </div>

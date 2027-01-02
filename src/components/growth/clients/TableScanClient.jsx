@@ -15,22 +15,50 @@ import {
   normalizeGrowthLang,
 } from '../../../lib/growth/pokerLeadEngine.mjs';
 
-const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
+const CODE_RE = /^[A-Z0-9-]{4,24}$/i;
 const OFFLINE_SCAN_QUEUE_KEY = 'sp_offline_table_scans_v1';
 const ALLOWED_RESCUE_PATH_RE = /^\/(?:hub\/club-arena|clubs|start\/play-online)(?:$|[/?#])/i;
 
-export function buildWaitlistWarmupArenaHref(rawCode) {
+export function buildWaitlistWarmupArenaHref(rawCode, rawWarmupClubUrl = '') {
   const code = String(rawCode || 'HG-LIVE01').trim().toUpperCase() || 'HG-LIVE01';
+  const sanitized = sanitizeClientRescueUrl(rawWarmupClubUrl);
+  if (sanitized) {
+    const isRelative = sanitized.startsWith('/');
+    try {
+      const parsed = isRelative
+        ? new URL(sanitized, 'https://smarter.poker')
+        : new URL(sanitized);
+      parsed.searchParams.delete('auto');
+      parsed.searchParams.set('warmup', '1');
+      parsed.searchParams.set('return_clock', code);
+      if (!parsed.searchParams.get('utm_source')) {
+        parsed.searchParams.set('utm_source', 'waitlist_warmup');
+      }
+      return isRelative
+        ? `${parsed.pathname}${parsed.search}${parsed.hash}`
+        : parsed.toString();
+    } catch {
+      /* fallback below */
+    }
+  }
   return `/hub/club-arena/?warmup=1&return_clock=${encodeURIComponent(code)}&utm_source=waitlist_warmup`;
 }
 
 export function buildPlayerToHostBountyUrls(rawHandle) {
   const cleaned = String(rawHandle || '')
-    .trim()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[@'’‘()#]+/g, '')
+    .trim()
     .replace(/\s+/g, '_')
+    .replace(/[^A-Za-z0-9_.-]/g, '')
     .slice(0, 48);
-  const encodedHandle = encodeURIComponent(cleaned || 'table_player');
+  const safeHandle =
+    cleaned.length >= 2 && !/^(?:player|guest|anonymous|user|null|undefined|none)$/i.test(cleaned)
+      ? cleaned
+      : 'table_player';
+  const encodedHandle = encodeURIComponent(safeHandle);
   const relativePath = `/start/home-game?ref_player=${encodedHandle}&utm_source=qr_checkin_bounty`;
   return {
     encodedHandle,
@@ -57,6 +85,10 @@ export function sanitizeClientRescueUrl(raw) {
     return '';
   }
 }
+
+// Typing an email or a phone number does not prove whose seat it is; the key on the phone does.
+const SEAT_KEY_NEEDED =
+  'To Change Your Seat, Open The Link We Sent You, Use The Phone You Checked In On, Or Ask The Host.';
 
 function normalizeRsvpChoice(raw) {
   const upper = String(raw || '').trim().toUpperCase();
@@ -246,6 +278,15 @@ export default function TableScanCheckInPage({
         ''
     )
   );
+  const [onlineWarmupClubUrl, setOnlineWarmupClubUrl] = useState(() =>
+    sanitizeClientRescueUrl(
+      initialClock?.online_warmup_club_url ||
+        initialClock?.onlineWarmupClubUrl ||
+        initialTable?.onlineWarmupClubUrl ||
+        initialTable?.online_warmup_club_url ||
+        ''
+    )
+  );
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // Fast 1-Tap Check-In & RSVP Toggle State
@@ -264,7 +305,6 @@ export default function TableScanCheckInPage({
     normalizeRsvpChoice(initialRsvpQuery) === 'OUT' ? 'OUT' : 'IN'
   );
   const [rsvpUpdating, setRsvpUpdating] = useState(false);
-  const [rollCallContact, setRollCallContact] = useState('');
   const [rollCallBusy, setRollCallBusy] = useState(false);
   const [rollCallNotice, setRollCallNotice] = useState('');
   const [rollCallError, setRollCallError] = useState('');
@@ -458,6 +498,10 @@ export default function TableScanCheckInPage({
       const rescue = rawClock.club_arena_rescue_url ?? rawClock.clubArenaRescueUrl;
       setClubArenaRescueUrl(rescue ? sanitizeClientRescueUrl(rescue) : '');
     }
+    if ('online_warmup_club_url' in rawClock || 'onlineWarmupClubUrl' in rawClock) {
+      const warmup = rawClock.online_warmup_club_url ?? rawClock.onlineWarmupClubUrl;
+      setOnlineWarmupClubUrl(warmup ? sanitizeClientRescueUrl(warmup) : '');
+    }
 
     const incomingBlinds = rawClock.blind_structure ?? rawClock.blindStructure;
     if (Array.isArray(incomingBlinds) && incomingBlinds.length > 0) {
@@ -514,6 +558,14 @@ export default function TableScanCheckInPage({
             const tblRescue = body.table.clubArenaRescueUrl ?? body.table.club_arena_rescue_url;
             setClubArenaRescueUrl(tblRescue ? sanitizeClientRescueUrl(tblRescue) : '');
           }
+          const topWarmup =
+            body.onlineWarmupClubUrl ??
+            body.online_warmup_club_url ??
+            body.table.onlineWarmupClubUrl ??
+            body.table.online_warmup_club_url;
+          if (topWarmup !== undefined) {
+            setOnlineWarmupClubUrl(topWarmup ? sanitizeClientRescueUrl(topWarmup) : '');
+          }
           const lc = body.liveClock || body.table.liveClock;
           if (lc) {
             applyIncomingClockState(lc);
@@ -563,7 +615,6 @@ export default function TableScanCheckInPage({
     const savedContact = savedGuest.email || savedGuest.phone || '';
     if (typeof savedContact === 'string' && savedContact.trim()) {
       setContactInput((prev) => prev || savedContact.trim());
-      setRollCallContact((prev) => prev || savedContact.trim());
     }
   }, [activeCode, initialRsvpQuery, router.query.rsvp]);
 
@@ -1056,6 +1107,7 @@ export default function TableScanCheckInPage({
 
     const payload = {
       tableCode: activeCode,
+      captureToken: readStoredGuestCheckIn(activeCode)?.captureToken || undefined,
       displayName: displayName.trim() || undefined,
       phone: parsedContact.phone,
       email: parsedContact.email,
@@ -1131,14 +1183,9 @@ export default function TableScanCheckInPage({
       const rsvpTok =
         (tokenOverride !== undefined ? tokenOverride : activeRsvpToken) || '';
       const capTok = checkInDone?.captureToken || '';
-      const rawContact = (rollCallContact || contactInput).trim();
-      const emailVal = rawContact.includes('@') ? rawContact : '';
-      const phoneVal = !rawContact.includes('@') && rawContact ? rawContact : '';
 
-      if (!rsvpTok && !capTok && !emailVal && !phoneVal) {
-        setRollCallError(
-          'Enter Your Registered Email Address Or Mobile Number To Confirm Or Release Your Seat.'
-        );
+      if (!rsvpTok && !capTok) {
+        setRollCallError(SEAT_KEY_NEEDED);
         return;
       }
 
@@ -1155,8 +1202,6 @@ export default function TableScanCheckInPage({
             rsvp: rsvpApiVal,
             ...(rsvpTok ? { rt: rsvpTok } : {}),
             ...(capTok ? { captureToken: capTok } : {}),
-            ...(emailVal ? { email: emailVal } : {}),
-            ...(phoneVal ? { phone: phoneVal } : {}),
           }),
         });
         const body = await res.json().catch(() => ({}));
@@ -1184,7 +1229,7 @@ export default function TableScanCheckInPage({
         setRollCallBusy(false);
       }
     },
-    [activeCode, activeRsvpToken, checkInDone, contactInput, rollCallContact]
+    [activeCode, activeRsvpToken, checkInDone]
   );
 
   useEffect(() => {
@@ -1236,11 +1281,6 @@ export default function TableScanCheckInPage({
     if (!activeCode || passingSeat) return;
     setPassingSeat(true);
     setPassSeatNotice('');
-    const resolvedDisplayName = (
-      displayName.trim() ||
-      actionPlayerName.trim() ||
-      String(checkInDone?.displayName || checkInDone?.display_name || '').trim()
-    ).slice(0, 80);
     try {
       const res = await fetch('/api/growth/table-scan', {
         method: 'POST',
@@ -1252,9 +1292,6 @@ export default function TableScanCheckInPage({
           leadId: checkInDone?.leadId || undefined,
           captureToken: checkInDone?.captureToken || undefined,
           playerPassCode: checkInDone?.playerPassCode || undefined,
-          displayName: resolvedDisplayName || undefined,
-          phone: parsedContact.phone || undefined,
-          email: parsedContact.email || undefined,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -2113,38 +2150,7 @@ export default function TableScanCheckInPage({
               ) : null}
 
               {!activeRsvpToken && !checkInDone?.captureToken ? (
-                <div>
-                  <label
-                    htmlFor="ts-rollcall-contact"
-                    style={{
-                      display: 'block',
-                      fontSize: '12.5px',
-                      fontWeight: 700,
-                      color: '#cbd5e1',
-                      marginBottom: '5px',
-                    }}
-                  >
-                    Registered Email Address Or Mobile Number
-                  </label>
-                  <input
-                    id="ts-rollcall-contact"
-                    type="text"
-                    value={rollCallContact}
-                    onChange={(e) => setRollCallContact(e.target.value)}
-                    placeholder="(555) 234-5678 Or Registered Email"
-                    style={{
-                      width: '100%',
-                      minHeight: '46px',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(56, 189, 248, 0.42)',
-                      background: '#060d1a',
-                      color: '#f8fafc',
-                      padding: '0 14px',
-                      fontSize: '16px',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
+                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#cbd5e1' }}>{SEAT_KEY_NEEDED}</div>
               ) : null}
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '10px' }}>
@@ -2930,26 +2936,49 @@ export default function TableScanCheckInPage({
                   </p>
                 </div>
 
-                <a
-                  href={`/hub/club-arena/?warmup=1&return_clock=${encodeURIComponent(code)}&utm_source=waitlist_warmup`}
-                  data-testid="waitlist-warmup-arena-link"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minHeight: '46px',
-                    padding: '0 16px',
-                    borderRadius: '11px',
-                    background: '#38bdf8',
-                    color: '#060d1a',
-                    fontWeight: 900,
-                    fontSize: '13.5px',
-                    textDecoration: 'none',
-                    textAlign: 'center',
-                  }}
-                >
-                  Play Free Warmup Hands In Poker Arena
-                </a>
+                {onlineWarmupClubUrl ? (
+                  <a
+                    href={buildWaitlistWarmupArenaHref(code, onlineWarmupClubUrl)}
+                    data-testid="waitlist-warmup-arena-link"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      padding: '0 16px',
+                      borderRadius: '11px',
+                      background: '#38bdf8',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      textDecoration: 'none',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Play Free Warmup Hands In Poker Arena
+                  </a>
+                ) : (
+                  <a
+                    href={`/hub/club-arena/?warmup=1&return_clock=${encodeURIComponent(code)}&utm_source=waitlist_warmup`}
+                    data-testid="waitlist-warmup-arena-link"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      padding: '0 16px',
+                      borderRadius: '11px',
+                      background: '#38bdf8',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      textDecoration: 'none',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Play Free Warmup Hands In Poker Arena
+                  </a>
+                )}
               </div>
 
               <div
@@ -4470,7 +4499,7 @@ export default function TableScanCheckInPage({
               }}
             >
               <a
-                href={`/hub/club-arena/?warmup=1&auto=1&table=${encodeURIComponent(activeCode)}&title=${encodeURIComponent(table?.title || 'Tonight Warmup Club')}`}
+                href={buildWaitlistWarmupArenaHref(activeCode, onlineWarmupClubUrl)}
                 style={{
                   background: '#0c192e',
                   border: '1px solid rgba(56, 189, 248, 0.45)',

@@ -10,7 +10,8 @@ import { handle as stableAdmin } from '../pages/api/horses/stable-admin.js';
 import { openTaskHelpTicket } from '../src/lib/offerwall/helpTicket.mjs';
 import { PROOF_BUCKET, PROOF_KEEP_DAYS, PROOF_MAX_BYTES, deleteOldProofs, readProof } from '../src/lib/offerwall/proof.mjs';
 import { PROOF_LINE } from '../src/lib/offerwall/proofLine.mjs';
-import { sendTaskToPhone } from '../src/lib/offerwall/sendToPhone.mjs';
+import { namesPartnerPrize, sendTaskToPhone, taskWords } from '../src/lib/offerwall/sendToPhone.mjs';
+import { alertWords } from '../src/lib/offerwall/bigOfferAlerts.mjs';
 import { REMINDER_HOURS, chicagoDayAndHour, reminderWords } from '../src/lib/offerwall/taskReminders.mjs';
 import { gateDecision } from '../src/lib/push/push-gate.js';
 import { groupedPushTypes } from '../src/lib/push/push-prefs.js';
@@ -216,6 +217,20 @@ test('a reminder says the next step and what it pays, or nothing', () => {
   assert.deepEqual(reminderWords(offer, new Set(['a'])), { title: 'You Are 1 Step From 1,429 Diamonds', body: 'Reach Level 9 In Screwdom.' });
   assert.equal(reminderWords({ ...offer, payoutDiamonds: 0, milestones: [] }), null);
   for (const words of Object.values(reminderWords({ ...offer, title: 'Win \u2014 Big' }))) assert.doesNotMatch(words, /[\u2013\u2014]/);
+});
+
+test('no notice repeats a prize the partner promises', () => {
+  const task = (title, extra = {}) => ({ title, provider: 'offerwallgg', category: 'signups', devices: [], payoutDiamonds: 240, milestones: [], requirements: 'Enter Your Email', ...extra });
+  for (const title of ['eBay $500 Gift Card', 'Win a Cash App Reward!', '250 Amazon giftcard', 'Venmo $750 voucher', '$1000 Apple Pay', 'Free Samples with valid Email!', 'Copper: Earn Cash & Rewards']) {
+    assert.equal(taskWords(title), 'Your Micro Task', title);
+    assert.equal(alertWords({ title, payout_diamonds: 1500 }).body, 'A New Micro Task Is Live. Never Pay To Earn Diamonds.', title);
+    for (const offer of [task(title), task(title, { milestones: [{ id: 'a', title: 'Claim Your $500 Gift Card', payoutDiamonds: 9 }] })]) {
+      const words = reminderWords(offer);
+      assert.ok(words, title);
+      assert.equal(namesPartnerPrize(`${words.title} ${words.body}`), false, words.body);
+    }
+  }
+  for (const title of ['OneShot Pool', 'Coin Bank', 'Playback Rewards', 'Cash Tornado Slots', 'Spades', 'Pin Jam']) assert.equal(taskWords(title), title);
 });
 
 test('the reminder has its own switch in Settings, waits overnight and is held by it', () => {

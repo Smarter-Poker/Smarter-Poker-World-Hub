@@ -38,6 +38,7 @@ import {
   hashHostPin,
   hashProgressiveCaptureToken,
   issueProgressiveCaptureToken,
+  keyForSavedContact,
   verifyHostPin,
   verifyRollCallRsvpToken,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
@@ -48,7 +49,7 @@ import { isHeadlineListingCode, onlyShownCharityListings } from '../../../src/li
 
 const { broadcastTableWebPush } = growthLifecycleMod;
 
-const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
+const CODE_RE = /^[A-Z0-9-]{4,24}$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PUBLIC_CLOCK_COLUMNS =
   'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, rescue_announced_at, last_recap_at, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, listing_origin, source_url, online_warmup_club_url, updated_at';
@@ -1008,7 +1009,7 @@ export default async function handler(req, res) {
           (charRow ? 'charities' : inferVerticalFromTableCode(code, 'home_games'))
       );
       const applicantKey = `table:${code}:sponsor_applicant:${spContact.contactKey}`;
-      const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(applicantKey, dbVert);
+      const { tokenHash } = issueProgressiveCaptureToken(applicantKey, dbVert);
 
       const { data: savedRows, error: saveErr } = await adm
         .from('growth_captured_leads')
@@ -1127,7 +1128,6 @@ export default async function handler(req, res) {
         status: 'pending',
         pledgeId,
         tableCode: code,
-        captureToken,
         pledge: sanitizePublicScanPendingPledges([pendingEntry])[0],
         pendingSponsorPledges: sanitizePublicScanPendingPledges(nextPending),
       });
@@ -1437,28 +1437,11 @@ export default async function handler(req, res) {
       const tokenHash = rawToken ? hashProgressiveCaptureToken(rawToken) : null;
       const rawPassInput = String(body.playerPassCode || body.passCode || '').trim().toUpperCase();
       const cleanPassCode = CODE_RE.test(rawPassInput) ? rawPassInput : null;
-      const cleanEmail =
-        typeof body.email === 'string' && body.email.trim().includes('@')
-          ? body.email.trim().toLowerCase()
-          : null;
-      const cleanPhone =
-        typeof body.phone === 'string' && body.phone.trim()
-          ? normalizePhoneE164(body.phone)
-          : null;
-      const hasBareDisplayNameOnly = Boolean(
-        (typeof body.displayName === 'string' && body.displayName.trim()) ||
-          (typeof body.playerName === 'string' && body.playerName.trim())
-      );
 
-      if (!rsvpClaim && !validLeadId && !tokenHash && !cleanPassCode && !cleanEmail && !cleanPhone) {
-        if (hasBareDisplayNameOnly || rawRsvpTok) {
-          return res.status(403).json({
-            error:
-              'Verified Seat Credential (RSVP Token, Capture Token, Player Pass Code, Lead ID, Email, Or Phone) Is Required To Release A Seat.',
-          });
-        }
-        return res.status(400).json({
-          error: 'Provide rt, captureToken, playerPassCode, leadId, email, Or phone To Pass Your Seat.',
+      // A name, an email address or a phone number says who a seat belongs to, not who is asking.
+      if (!rsvpClaim && !validLeadId && !tokenHash && !cleanPassCode) {
+        return res.status(403).json({
+          error: 'To Pass Your Seat, Use The Phone You Checked In On, Or Ask The Host.',
         });
       }
 
@@ -1507,8 +1490,6 @@ export default async function handler(req, res) {
           if (validLeadId && r.id === validLeadId) return true;
           if (tokenHash && r.capture_token_hash === tokenHash) return true;
           if (cleanPassCode && String(r.table_code || '').trim().toUpperCase() === cleanPassCode) return true;
-          if (cleanEmail && String(r.email || '').trim().toLowerCase() === cleanEmail) return true;
-          if (cleanPhone && String(r.phone_e164 || '').trim() === cleanPhone) return true;
           return false;
         });
 
@@ -1617,21 +1598,13 @@ export default async function handler(req, res) {
       const tokenHash = hashProgressiveCaptureToken(body.captureToken || body.leadToken);
       const rawRsvpPassInput = String(body.playerPassCode || body.passCode || '').trim().toUpperCase();
       const cleanRsvpPassCode = CODE_RE.test(rawRsvpPassInput) ? rawRsvpPassInput : null;
-      const cleanEmail =
-        typeof body.email === 'string' && body.email.trim().includes('@')
-          ? body.email.trim().toLowerCase()
-          : null;
-      const cleanPhone =
-        typeof body.phone === 'string' && body.phone.trim()
-          ? normalizePhoneE164(body.phone)
-          : null;
 
-      if (!rsvpClaim && !tokenHash && !cleanRsvpPassCode && !(cleanCodeParam && (cleanEmail || cleanPhone))) {
+      if (!rsvpClaim && !tokenHash && !cleanRsvpPassCode) {
         if (rawRsvpTok) {
           return res.status(403).json({ error: 'Invalid Or Expired Roll-Call RSVP Token.' });
         }
-        return res.status(400).json({
-          error: 'Valid Roll-Call Token (rt), Capture Token, Player Pass Code, Or Matching Email/Phone Is Required.',
+        return res.status(403).json({
+          error: 'To Change Your Seat, Open The Link We Sent You, Use The Phone You Checked In On, Or Ask The Host.',
         });
       }
 
@@ -1662,7 +1635,7 @@ export default async function handler(req, res) {
         });
       }
 
-      if (!playerLead && cleanCodeParam && (cleanRsvpPassCode || cleanEmail || cleanPhone)) {
+      if (!playerLead && cleanCodeParam && cleanRsvpPassCode) {
         const { data: tableGuests, error: tgErr } = await adm
           .from('growth_captured_leads')
           .select('id, table_code, parent_table_code, email, phone_e164, seat_status, contact_key, display_name, assigned_table_number, assigned_seat_number')
@@ -1676,8 +1649,6 @@ export default async function handler(req, res) {
               if (cleanRsvpPassCode && String(r.table_code || '').trim().toUpperCase() === cleanRsvpPassCode) {
                 return true;
               }
-              if (cleanEmail && String(r.email || '').trim().toLowerCase() === cleanEmail) return true;
-              if (cleanPhone && String(r.phone_e164 || '').trim() === cleanPhone) return true;
               return false;
             }) || null;
         }
@@ -1829,17 +1800,21 @@ export default async function handler(req, res) {
     const onlineOptIn = body.onlineOptIn !== false;
     const vertical = toDbGrowthVertical(inferVerticalFromTableCode(code, 'home_games'));
     const scopedContactKey = `table:${code}:${contact.contactKey}`;
-    const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(scopedContactKey, vertical);
-
     const { data: existingPlayer, error: exPlErr } = await adm
       .from('growth_captured_leads')
-      .select('id, table_code, seat_status')
+      .select('id, table_code, seat_status, display_name, capture_token_hash')
       .eq('vertical', vertical)
       .eq('contact_key', scopedContactKey)
       .maybeSingle();
     if (exPlErr) {
       return res.status(500).json({ error: 'Unable To Check Existing Check-In.' });
     }
+    const { holdsKey, captureToken, tokenHash } = keyForSavedContact({
+      contactKey: scopedContactKey,
+      vertical,
+      existing: existingPlayer,
+      presentedToken: body.captureToken,
+    });
 
     let confirmedQuery = adm
       .from('growth_captured_leads')
@@ -1919,7 +1894,7 @@ export default async function handler(req, res) {
           email: contact.email,
           phone_e164: contact.phoneE164,
           contact_key: scopedContactKey,
-          display_name: cleanDisplayName,
+          display_name: holdsKey ? cleanDisplayName : existingPlayer.display_name,
           city: typeof body.city === 'string' ? body.city.trim().slice(0, 80) : null,
           preferred_game: typeof body.preferredGame === 'string' ? body.preferredGame.trim().slice(0, 60) : 'NLH',
           sms_opt_in: Boolean(body.smsOptIn),
@@ -1982,12 +1957,10 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       checkedIn: true,
-      leadId: saved.id,
+      ...(holdsKey ? { leadId: saved.id, captureToken, playerPassCode: saved.table_code } : { alreadyCheckedIn: true }),
       seatStatus: saved.seat_status || seatStatus,
       assignedTableNumber: saved.assigned_table_number ?? assignedTableNumber,
       assignedSeatNumber: saved.assigned_seat_number ?? assignedSeatNumber,
-      captureToken,
-      playerPassCode: saved.table_code,
       leagueUrl: `/league/${code}`,
       tvUrl: `/tv/${code}`,
       playOnlineUrl: `/start/play-online?ref=lf_qr_${code}`,

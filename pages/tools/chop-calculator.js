@@ -255,6 +255,30 @@ export default function ChopCalculatorPage({
     }
     setCaptureBusy(true);
     setCaptureFeedback(null);
+    const roleByVertical = {
+      poker_clubs: 'club_manager',
+      home_games: 'host',
+      charities: 'charity_organizer',
+      bar_leagues: 'bar_league_host',
+    };
+    const resolvedRoleType = roleByVertical[organizerVertical] || 'host';
+    const payoutSchedule = dealMetrics.rows.map((r) => ({
+      place: r.seat,
+      seat: r.seat,
+      stack: r.stack,
+      pct: Math.round(Number(r.chipPct) || 0),
+      amount: dealMetrics.safeSave > 0 ? r.saveChop : r.icmChop,
+      icmChop: r.icmChop,
+      chipChop: r.chipChop,
+      saveChop: r.saveChop,
+    }));
+    const summaryLines = [
+      `${dealMetrics.safeCount}-Handed Final Table Deal | Remaining Pool: $${dealMetrics.totalPrizePool.toLocaleString('en-US')} | Winner Save: $${dealMetrics.safeSave.toLocaleString('en-US')}`,
+      ...dealMetrics.rows.map(
+        (r) =>
+          `Seat #${r.seat} (${r.stack.toLocaleString('en-US')} Chips / ${r.chipPct}%): ICM $${r.icmChop.toLocaleString('en-US')} | Chip Chop $${r.chipChop.toLocaleString('en-US')} | Save Deal $${r.saveChop.toLocaleString('en-US')}`
+      ),
+    ];
     try {
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
@@ -262,16 +286,21 @@ export default function ChopCalculatorPage({
         body: JSON.stringify({
           email: cleanEmail,
           vertical: organizerVertical,
+          roleType: resolvedRoleType,
+          expectedPlayers: dealMetrics.safeCount,
           elapsedMs: Math.max(1800, Date.now() - captureMountedRef.current),
           honeypot: '',
           landingPath: canonicalPath,
           toolConfig: {
             sourceTool: 'chop-calculator',
             playerCount: dealMetrics.safeCount,
+            expectedPlayers: dealMetrics.safeCount,
             totalPrizePool: dealMetrics.totalPrizePool,
             saveAmount: dealMetrics.safeSave,
             stacks: dealMetrics.activeStacks,
             payouts: dealMetrics.activePayouts,
+            payoutSchedule,
+            summaryLines,
           },
         }),
       });

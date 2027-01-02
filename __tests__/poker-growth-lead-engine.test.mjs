@@ -2966,14 +2966,13 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
     ],
     9
   );
-  assert.equal(cutlineWithClaim[0].isClaimed, true);
+  // A standing taken by typing a player's name earned no badge (2027-01-02).
+  for (const secret of ['isClaimed', 'claimed_at']) assert.equal(secret in cutlineWithClaim[0], false, secret);
   assert.equal('claimed_user_id' in cutlineWithClaim[0], false, 'computeLeaguePlayoffCutline must strip claimed_user_id UUIDs (#70)');
-  assert.equal(cutlineWithClaim[1].isClaimed, false);
 
   const clockSyncSrc = readFileSync(join(REPO_ROOT, 'pages/api/growth/clock-sync.js'), 'utf8');
   assert.match(clockSyncSrc, /set_fundraising_goal/, 'clock-sync.js must guard set_fundraising_goal as host-only (#71)');
   assert.match(clockSyncSrc, /target_raise_dollars/, 'clock-sync.js must persist target_raise_dollars in clock metadata (#71)');
-  assert.match(clockSyncSrc, /claimed_at/, 'clock-sync.js must select claimed_at so live refreshes preserve Verified Claimed Profile badges (#70)');
 
   // 9. 88th Zero-Auth MCP Tool (generate_recurring_game_night_kit) & Discovery Parity (#18)
   assert.equal(MCP_TOOLS_COUNT, 91);
@@ -5739,7 +5738,7 @@ test('Phase 17 Master Suite: Entity-Domain Precision, Scanner-Only Click Isolati
   assert.match(roiUi17, /record_roi_calculation/);
 
   const charityUi17 = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/CharityEventClient.jsx'), 'utf8');
-  assert.match(charityUi17, /charity-unclaimed-pre-rsvp-card/);
+  assert.doesNotMatch(charityUi17, /charity-unclaimed-pre-rsvp-card/);
 
   const adminUi17 = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'), 'utf8');
   assert.match(adminUi17, /auto-outreach-modeled-roi-badge/);

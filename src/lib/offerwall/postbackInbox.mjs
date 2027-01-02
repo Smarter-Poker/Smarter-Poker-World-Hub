@@ -74,16 +74,6 @@ async function closeMessage(supabase, event, result) {
   }
 }
 
-/** The name a player knows the task by: the catalog's, else the partner's, else ''. */
-export async function taskTitle(supabase, { provider, offerId, fallback = '' }) {
-  try {
-    const { data } = await supabase.from('micro_task_offers').select('title').eq('id', `${provider}:${offerId}`).maybeSingle();
-    return String(data?.title || fallback || '');
-  } catch {
-    return String(fallback || '');
-  }
-}
-
 /** A notice that cannot be sent never undoes or delays a payment. */
 export async function tellPlayerPaid(supabase, paid, notify = notifyTaskPaid) {
   try {
@@ -174,9 +164,8 @@ export async function settlePartnerMessage(supabase, message, env = process.env,
     }
   }
   if (event.kind === 'credit' && result.status === 'credited') {
-    const title = await taskTitle(supabase, { provider: event.provider, offerId, fallback: partnerTitle });
     await tellPlayerPaid(supabase, {
-      userId, title, diamonds: result.diamonds, provider: event.provider, transactionId: event.transactionId,
+      userId, diamonds: result.diamonds, provider: event.provider, transactionId: event.transactionId,
     }, act.notify);
   }
   if (stored) await closeMessage(supabase, event, result);
