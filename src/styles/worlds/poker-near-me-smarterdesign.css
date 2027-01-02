@@ -1257,8 +1257,16 @@ body.world-poker-near-me .pnm-map-surface .pnm-map-marker-label:not(.venue-label
 @media (max-width: 768px) {
   /* The key and the count share one short row instead of a bar across the map. */
   body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack {
-    flex-direction: row;
+    flex-flow: row wrap;
     align-items: flex-end;
+  }
+  /* Nothing in the row is ever squeezed: what does not fit goes on the next line. */
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack > :is(.venue-map-legend, .pnm-where-i-am) {
+    flex: none;
+    white-space: nowrap;
+  }
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack .pnm-map-coverage--overlay:has(button) {
+    flex: 0 0 100%;
   }
   body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack .pnm-map-coverage--overlay:not(:has(button)) {
     width: auto !important;

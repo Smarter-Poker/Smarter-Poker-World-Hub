@@ -915,3 +915,40 @@ test('from the full screen map Details opens the room even when no more code can
   expect(await page.evaluate(() => (window as any).__samePage), `page reloaded after ${refused.join(', ')}`).toBe(true);
   await expect(page.getByRole('dialog', { name: 'Fixture Desert Card Club' })).toBeVisible();
 });
+
+// Live on 2027-01-01 "Show Where I Am" was a strip one letter wide and the map key could not
+// be tapped: the test before this measured the button's height and nothing else.
+test('every control on the full screen map is its full size, on top, and can be tapped', async ({ page, context, baseURL }) => {
+  test.setTimeout(90_000);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: Number(VENUES[1].latitude) + 0.3, longitude: Number(VENUES[1].longitude) + 0.3 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.addInitScript((here) => {
+    localStorage.setItem('pnm_location_mode', 'manual');
+    localStorage.setItem('pnm_location_enabled', '1');
+    localStorage.setItem('pnm_last_location', JSON.stringify(here));
+  }, { lat: VENUES[2].latitude, lng: VENUES[2].longitude, source: 'manual' });
+  for (const width of [360, 393, 430]) {
+    await page.setViewportSize({ width, height: 852 });
+    await page.goto('/hub/poker-near-me/map', { waitUntil: 'load' });
+    await expect(page.locator('.pnm-leaflet-map').first()).toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
+    await page.locator('[data-map-fullscreen-control]').first().click();
+    const where = page.getByRole('button', { name: 'Show Where I Am' });
+    const reachable = async (label: string) => {
+      const found = await page.locator('.pnm-map-overlay-stack').first().evaluate((stack) => [...stack.querySelectorAll('button, [role="button"]')].map((el) => {
+        const box = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return { name: (el.getAttribute('aria-label') || el.textContent || '').trim(), wide: box.width >= 60, short: box.height <= 64 && box.height >= 44, inside: box.left >= 0 && box.right <= innerWidth, hit: Boolean(hit && (el === hit || el.contains(hit))) };
+      }));
+      expect(found.length, label).toBeGreaterThanOrEqual(2);
+      for (const one of found) expect(one, `${label} at ${width}`).toEqual({ name: one.name, wide: true, short: true, inside: true, hit: true });
+    };
+    await expect(where).toBeVisible({ timeout: 30_000 });
+    await reachable('opened');
+    await where.click();
+    await expect(page.getByRole('button', { name: 'Recenter On Search Area' })).toBeVisible({ timeout: 15_000 });
+    await reachable('with Recenter beside them');
+    await page.getByRole('button', { name: 'Map Key' }).click();
+    for (const item of ['You Are Here', 'A Poker Room', 'A Room You Saved', 'Rooms Close Together']) await expect(page.locator('.venue-map-legend')).toContainText(item);
+  }
+});
