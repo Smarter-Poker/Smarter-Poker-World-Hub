@@ -169,8 +169,7 @@ test('public venue and home-game routes resolve to the Poker Near Me command wor
 test('the project-bound cinematic environment asset is present and optimized', () => {
   const asset = new URL('../public/images/pnm-redesign/casino-command-map-v1.webp', import.meta.url);
   assert.equal(existsSync(asset), true);
-  assert.ok(statSync(asset).size > 100_000, 'asset should retain enough detail for a cinematic hero');
-  assert.ok(statSync(asset).size < 400_000, 'asset should stay within a practical web delivery budget');
+  assert.ok(statSync(asset).size < 60_000, 'asset should stay within a practical web delivery budget');
 
   const canvas = read('src/components/poker-near-me/lobby/LobbyCanvas.jsx');
   assert.match(canvas, /casino-command-map-v1\.webp/);

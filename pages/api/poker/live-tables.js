@@ -46,6 +46,7 @@ import {
 } from '../../../src/lib/poker-near-me/dataTruth';
 import { operatorRows } from '../../../src/lib/poker-near-me/operatorRows.server.mjs';
 import { fetchCommanderLiveBridge } from '../../../src/lib/poker-near-me/commanderBridge.mjs';
+import { withSavedListings } from '../../../src/lib/poker-near-me/listingsBackup.mjs';
 import { LEARN_DAYS, learnedScales } from '../../../src/lib/poker-near-me/learnedTables.mjs';
 import { SHUT_WORDS, estimateBasis, usualTablesThroughTheDay, usualWeek, withUsualTables } from '../../../src/lib/poker-near-me/usualTables.mjs';
 
@@ -332,9 +333,10 @@ export default async function handler(req, res) {
       // identity in the search list.
       const liveRooms = await operatorRows(supabase, VENUE_META_BY_ID, {}).catch(() => []);
       listNow = Date.now();
+      const { rows: listed } = await withSavedListings(supabase, rows, { nowMs: listNow, since: listCutoffIso }).catch(() => ({ rows }));
       const bySlug = new Map();
-      const learned = learnedScales(await recentPlayerReports(supabase, listNow).catch(() => []), rows, resolveSnapshotMetaForLiveVenue);
-      for (const row of [...liveRooms, ...estimateListedRooms(rows, liveRooms, listNow, learned)]) {
+      const learned = learnedScales(await recentPlayerReports(supabase, listNow).catch(() => []), listed, resolveSnapshotMetaForLiveVenue);
+      for (const row of [...liveRooms, ...estimateListedRooms(listed, liveRooms, listNow, learned)]) {
         if (!row.bravo_slug) continue;
         const basis = activityRowBasis(row);
         if (basis === 'unqualified') continue;
@@ -427,7 +429,7 @@ export default async function handler(req, res) {
       return q;
     };
 
-    const { rows: data, error, truncated } = await fetchAllPages(buildQuery);
+    const { rows: readRows, error, truncated } = await fetchAllPages(buildQuery);
 
     if (error) {
       console.warn('Live tables query error:', error);
@@ -442,6 +444,12 @@ export default async function handler(req, res) {
         venues: [],
       });
     }
+
+    // Listings that stopped being read keep their last good copy, dated when it was read.
+    const wanted = venue ? (row) => row.bravo_slug === venue
+      : search ? (row) => String(row.venue_name || '').toLowerCase().includes(String(search).trim().toLowerCase()) : null;
+    const { rows: data, saved: listingsSaved } = await withSavedListings(supabase, readRows || [], { nowMs: responseNow, since: cutoffIso, only: wanted })
+      .catch(() => ({ rows: readRows || [], saved: false }));
 
     // ══════════════════════════════════════════════════════════
     // LAYER 1: VENUE- AND PROVENANCE-AWARE BATCH FILTERING
@@ -1081,6 +1089,8 @@ export default async function handler(req, res) {
           : (now - newestStamp) > STALE_THRESHOLD_MS,
         stale_threshold_hours: STALE_THRESHOLD_MS / 3600000,
         truncated,
+        // True while the listings source is quiet and its last good copy stands in.
+        listings_saved: listingsSaved,
         data_source: 'Smarter.Poker Intelligence',
         // Slowest feed in the pipeline: bravo-live-daemon SCRAPE_INTERVAL=1800s.
         // (pokeratlas-live-daemon runs at 900s.) Was wrongly advertised as 15 minutes.

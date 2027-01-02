@@ -78,7 +78,7 @@ test('the lobby loads one bounded sprite for all shortcuts instead of separate t
   assert.doesNotMatch(src, /tile-.*\.webp/);
   const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
   assert.match(css,/controls-v3\.webp/);
-  for (const [name, budget] of [['controls-v3',256],['nearby-chips',48]]) {
+  for (const [name, budget] of [['controls-v3',110],['nearby-chips',48]]) {
     const bytes = fs.readFileSync(path.join(ROOT,'public/images/pnm-redesign',name+'.webp'));
     assert.equal(bytes.toString('ascii',8,12),'WEBP');
     assert.ok(bytes.length <= budget*1024);
@@ -93,4 +93,12 @@ test('the header scene is the first screen: eager, high priority and sized', () 
   assert.doesNotMatch(scene[0], /loading="lazy"/, 'the first-screen header must not wait for lazy loading');
   assert.match(scene[0], /width="1200"/);
   assert.match(scene[0], /height="240"/);
+});
+
+test('no logo on our own site is bigger than a phone can use', () => {
+  // The Phoenix's was 676 KB and Ship It's 1.8 MB, shown 64 pixels wide (2027-01-02).
+  const folder = path.join(ROOT, 'public/images/venues/logos');
+  const heavy = fs.readdirSync(folder).filter((name) => fs.statSync(path.join(folder, name)).size > 60 * 1024);
+  assert.deepEqual(heavy, [], 'resize to 360px: sharp(file).resize(360, 360, { fit: "inside" }).png({ palette: true })');
+  for (const [file, budget] of [['default-avatar.png', 30], ['icons/smarter-crest-192.png', 20]]) assert.ok(fs.statSync(path.join(ROOT, 'public', file)).size <= budget * 1024, file);
 });

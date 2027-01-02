@@ -32,6 +32,7 @@ import { esc } from '../../../src/lib/dailyDigest/render.mjs';
 import { watchHetznerSilence } from '../../../src/lib/ops/hetznerSilence.mjs';
 import { messageOwner } from '../../../src/lib/ops/ownerMessenger.mjs';
 import { watchTextChannel } from '../../../src/lib/ops/textChannel.mjs';
+import { keepListings } from '../../../src/lib/poker-near-me/listingsBackup.mjs';
 import { correctRoomFacts, watchPokerNearMe, watchRoomFacts } from '../../../src/lib/ops/pokerNearMeWatch.mjs';
 import { watchScheduledJobs } from '../../../src/lib/ops/scheduledJobWatch.mjs';
 import { watchCommanderSaves } from '../../../src/lib/ops/commanderSaveWatch.mjs';
@@ -169,6 +170,8 @@ async function handler(req, res) {
     try { const facts = await watchRoomFacts(sb); if (!facts.skipped) pokerNearMe = { ...pokerNearMe, facts }; } catch (err) { pokerNearMe = { ...pokerNearMe, facts: { error: err?.message || String(err) } }; }
 
     try { const corrected = await correctRoomFacts(sb); if (!corrected.skipped) pokerNearMe = { ...pokerNearMe, corrected }; } catch (err) { pokerNearMe = { ...pokerNearMe, corrected: { error: err?.message || String(err) } }; }
+
+    try { const listings = await keepListings(sb); if (!listings.skipped) pokerNearMe = { ...pokerNearMe, listings }; } catch (err) { pokerNearMe = { ...pokerNearMe, listings: { error: err?.message || String(err) } }; }
 
     let commanderSaves;
     try { commanderSaves = await watchCommanderSaves(sb); } catch (err) { commanderSaves = { error: err?.message || String(err) }; }
