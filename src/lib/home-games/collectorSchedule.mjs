@@ -1,5 +1,5 @@
 import { DISALLOWED } from './collectorSource.mjs';
-import { refreshSource } from './importServer.mjs';
+import { HOST_SENT, refreshSource } from './importServer.mjs';
 
 // The daily Poker Near Me refresh owns this batch. Keep the work bounded
 // and let older sources go first, including rows that have never run.
@@ -15,7 +15,7 @@ async function attempt(db, row, run) {
   const claim = db.from(TABLE).update({ last_run: stamp }).eq('id', row.id).eq('enabled', true);
   const current = row.last_run == null ? claim.is('last_run', null) : claim.eq('last_run', row.last_run);
   const { data, error } = await current
-    .select('id,url,format,city,state,country,timezone,enabled').maybeSingle();
+    .select('id,url,format,city,state,country,timezone,enabled,read_by').maybeSingle();
   if (error) throw error;
   if (!data) return 'skipped';
   try {
@@ -33,6 +33,7 @@ async function attempt(db, row, run) {
 export async function refreshDueSources(db) {
   const cutoff = new Date(Date.now() - 6 * 3600000).toISOString();
   const { data, error } = await db.from(TABLE).select('id,last_run').eq('enabled', true)
+    .eq('read_by', 'collector').not('url', 'like', HOST_SENT + '%')
     .or('last_run.is.null,last_run.lt.' + cutoff)
     .order('last_run', { ascending: true, nullsFirst: true }).order('id').limit(LIMIT);
   if (error || !Array.isArray(data)) throw Error('Discovery Registry Unavailable');

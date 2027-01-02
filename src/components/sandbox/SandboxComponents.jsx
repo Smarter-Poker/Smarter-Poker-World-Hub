@@ -210,7 +210,7 @@ export function FrequencyBar({ action, isOptimal, ghostFrequency = null }) {
                     style={{
                         height: '100%', borderRadius: R.sm, position: 'relative',
                         background: isOptimal
-                            ? `linear-gradient(90deg, ${T.success}, #4ade80)`
+                            ? `linear-gradient(90deg, ${T.success}, #7dd3fc)`
                             : `linear-gradient(90deg, ${action.color || T.accentPress}, ${action.color || T.accentPress}88)`,
                     }}
                 />
@@ -230,7 +230,7 @@ function getMatrixHandKey(row, col) {
 
 function getMatrixColor(freq) {
     if (freq == null) return 'rgba(255,255,255,0.03)';
-    if (freq >= 90) return '#4DE0A5'; if (freq >= 70) return '#2FBF91';
+    if (freq >= 90) return '#BDD0E2'; if (freq >= 70) return '#8FA6BE';
     if (freq >= 50) return '#63E7FF'; if (freq >= 30) return '#2F9BFF';
     if (freq >= 15) return '#5D7D9E'; if (freq > 0) return '#FF6B7A';
     return 'rgba(255,255,255,0.03)';
@@ -429,7 +429,7 @@ export function classifyBoardTexture(board) {
     else if (isMonotone) { label = 'MONOTONE'; color = 'rgba(255,107,122,0.2)'; textColor = '#fca5a5'; strategy = 'Flush-heavy board · reduce c-bet freq, check more with non-flush hands'; }
     else if (flushPossible) { label = 'FLUSH POSSIBLE'; color = 'rgba(255,107,122,0.15)'; textColor = '#fca5a5'; strategy = 'Three to a flush on board · size down and check back marginal made hands'; }
     else if (isWet) { label = 'WET / CONNECTED'; color = 'rgba(8,124,250,0.22)'; textColor = '#86DAFF'; strategy = 'Many draws possible · polarize bet sizing, protect strong hands'; }
-    else if (isDry) { label = 'DRY'; color = 'rgba(77,224,165,0.2)'; textColor = '#86efac'; strategy = 'Few draws · high c-bet frequency, use small sizing (25-33%)'; }
+    else if (isDry) { label = 'DRY'; color = 'rgba(189,208,226,0.2)'; textColor = '#f4f8ff'; strategy = 'Few draws · high c-bet frequency, use small sizing (25-33%)'; }
     else if (isPaired) { label = 'PAIRED'; color = 'rgba(99,231,255,0.18)'; textColor = '#B3ECFF'; strategy = 'Paired boards favor preflop raiser · c-bet with high frequency'; }
     else if (isHighBoard) { label = 'HIGH CARDS'; color = 'rgba(59,130,246,0.2)'; textColor = '#93c5fd'; strategy = 'Favors the in-position or preflop aggressor range'; }
     else { label = isTwoTone ? 'TWO-TONE' : 'RAINBOW'; color = 'rgba(100,116,139,0.2)'; textColor = '#B8CADB'; strategy = 'Standard texture · play position and range advantage'; }
@@ -969,7 +969,7 @@ const TOUR_STEPS = [
     { target: 'sandbox-setup', title: 'Setup sheet', text: 'Position, stack, game type, villain archetype and felt live in this sheet. Set them once per session and get on with playing.' },
     { target: 'action-history', title: 'Action line', text: 'Build the betting line one tap at a time. Only legal actions are offered, and pot odds, MDF and SPR update as you go.' },
     { target: 'run-analysis', title: 'Analyze', text: 'The bottom bar is thumb-reachable: undo, deal, and the big Analyze button. In Coach Mode it asks for your action first.' },
-    { target: 'results-panel', title: 'Results', text: 'Verdict, Deep Dive and Share tabs. The green badge means real solver data, purple means an AI approximation.' },
+    { target: 'results-panel', title: 'Results', text: 'Verdict, Deep Dive and Share tabs. The white badge means real solver data, purple means an AI approximation.' },
 ];
 
 export function OnboardingTour({ isVisible, onClose, onNext, step = 0 }) {
@@ -1511,7 +1511,7 @@ export function QuizPanel({ onGuess, correctAction, revealed, userGuess, score, 
                 style={{
                     padding: S.md, borderRadius: R.md, marginBottom: S.md,
                     background: isCorrect ? T.successSoft : T.dangerSoft,
-                    border: `1px solid ${isCorrect ? 'rgba(77,224,165,0.4)' : 'rgba(255,107,122,0.4)'}`,
+                    border: `1px solid ${isCorrect ? 'rgba(189,208,226,0.4)' : 'rgba(255,107,122,0.4)'}`,
                 }}>
                 <div style={{ fontSize: F.h3, fontWeight: 800, color: isCorrect ? T.success : T.danger, marginBottom: S.xs, display: 'flex', alignItems: 'center', gap: S.sm }}>
                     {isCorrect ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : <XIcon size={18} strokeWidth={3} aria-hidden="true" />}
@@ -1781,7 +1781,7 @@ export function EquityGraph({ streetHistory, currentEquity, currentStreet, onSel
 // ═══════════════════════════════════════════════════════════════════════════
 // SESSION LOG MODAL · Wave 2 Feature 5
 // ═══════════════════════════════════════════════════════════════════════════
-const SESSION_ACTION_COLORS = { fold: '#FF6B7A', check: '#B8CADB', call: '#56D8FF', bet: '#4DE0A5', raise: '#4DE0A5', allin: '#86DAFF' };
+const SESSION_ACTION_COLORS = { fold: '#FF6B7A', check: '#B8CADB', call: '#56D8FF', bet: '#F4F8FF', raise: '#F4F8FF', allin: '#86DAFF' };
 
 export function SessionLogModal({ isOpen, onClose, sessionLog, onLoadEntry, onClearSession }) {
     // Two-step confirm · the journal is persisted to IndexedDB, so one stray tap
@@ -2018,7 +2018,7 @@ export function CoachVerdict({ userPick, gtoAction, evDelta, evDeltaEstimated = 
             style={{
                 padding: S.lg, borderRadius: R.md, marginBottom: S.md,
                 background: isCorrect ? T.successSoft : T.dangerSoft,
-                border: `1px solid ${isCorrect ? 'rgba(77,224,165,0.35)' : 'rgba(255,107,122,0.35)'}`,
+                border: `1px solid ${isCorrect ? 'rgba(189,208,226,0.35)' : 'rgba(255,107,122,0.35)'}`,
             }}
             role="status"
         >
@@ -2294,7 +2294,7 @@ export function ShareHandModal({ isOpen, onClose, results, scenario, heroHand, b
 
     const actions = [
         { Icon: Camera, label: 'Download Image', sub: 'Save PNG to device', onClick: handleDownload, color: '#63E7FF' },
-        { Icon: Spade, label: isPosting ? 'Posting...' : 'Post to My Profile', sub: 'Share to your Smarter.Poker feed', onClick: handlePostToProfile, color: '#22c55e', primary: true },
+        { Icon: Spade, label: isPosting ? 'Posting...' : 'Post to My Profile', sub: 'Share to your Smarter.Poker feed', onClick: handlePostToProfile, color: '#38bdf8', primary: true },
         { Icon: Share2, label: 'Share Link', sub: 'Copy link or open share sheet', onClick: handleNativeShare, color: '#86DAFF' },
     ];
 
@@ -2358,7 +2358,7 @@ export function VillainReadCard({ villain }) {
     // VPIP is unknown until the user picks an archetype/position · do not paint
     // "unknown" green as if it were a confirmed nit.
     const vpipValue = villain.vpip != null && Number.isFinite(Number(villain.vpip)) ? Number(villain.vpip) : null;
-    const color = vpipValue == null ? '#B7D0DD' : vpipValue > 40 ? '#FF6B7A' : vpipValue > 25 ? '#86DAFF' : '#4DE0A5';
+    const color = vpipValue == null ? '#B7D0DD' : vpipValue > 40 ? '#FF6B7A' : vpipValue > 25 ? '#86DAFF' : '#F4F8FF';
 
     return (
         <div style={{ ...card, margin: '12px 0', padding: 0, overflow: 'hidden' }}>

@@ -126,7 +126,7 @@ export async function resolveOpenDriftAuditAlerts({
         runDate,
         auditStatus: 'healthy',
         verificationMode: mode,
-        message: `✅ RECOVERED ${DRIFT_AUDIT_JOB_PATH} - drift audit healthy (0 findings, mode=${mode}${runDate ? `, runDate=${runDate}` : ''})`,
+        message: `RECOVERED ${DRIFT_AUDIT_JOB_PATH} - drift audit healthy (0 findings, mode=${mode}${runDate ? `, runDate=${runDate}` : ''})`,
       },
     };
   });

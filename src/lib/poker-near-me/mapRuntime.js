@@ -25,7 +25,7 @@ const POKER_MAP_TILE_PROVIDER = Object.freeze({
   // into the browser by using Esri's public Dark Gray Canvas services.
   baseUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
   referenceUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-  attribution: '<a href="https://goto.arcgisonline.com/maps/World_Dark_Gray_Base">Map &copy; Esri, HERE, Garmin, OpenStreetMap + GIS contributors</a>',
+  attribution: 'Map &copy; Esri, HERE, Garmin, OpenStreetMap + GIS contributors',
   maxNativeZoom: 16,
 });
 
@@ -152,6 +152,21 @@ export function followMapFrame(map, container) {
   const observer = new window.MutationObserver(follow);
   observer.observe(frame, { attributes: true, attributeFilter: ['data-map-fullscreen'] });
   return () => observer.disconnect();
+}
+
+/**
+ * Opens a redrawn pin's card where the old one was, without moving the map. The
+ * pin may sit inside a group and so not be on the map itself; the card still can.
+ */
+export function keepPokerPopupOpen(map, marker) {
+  const card = marker?.getPopup?.();
+  if (!map || !card) return false;
+  const { autoPan } = card.options;
+  card.options.autoPan = false;
+  card.setLatLng(marker.getLatLng());
+  map.openPopup(card);
+  card.options.autoPan = autoPan;
+  return true;
 }
 
 /**

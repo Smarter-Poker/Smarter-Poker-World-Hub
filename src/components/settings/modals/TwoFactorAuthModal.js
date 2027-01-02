@@ -358,13 +358,13 @@ export default function TwoFactorAuthModal({
                         {/* ── No verified phone: an actionable path, not an error ── */}
                         {step === 'phone' ? (
                             <div style={{
-                                background: 'rgba(255, 193, 7, 0.1)',
-                                border: '1px solid rgba(255, 193, 7, 0.3)',
+                                background: 'rgba(134, 218, 255, 0.1)',
+                                border: '1px solid rgba(134, 218, 255, 0.3)',
                                 borderRadius: 12,
                                 padding: 20,
                                 marginBottom: 20
                             }}>
-                                <h3 style={{ color: '#FFC107', fontSize: 16, marginBottom: 8 }}>Verify A Mobile Number First</h3>
+                                <h3 style={{ color: '#86daff', fontSize: 16, marginBottom: 8 }}>Verify A Mobile Number First</h3>
                                 <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, margin: '0 0 16px' }}>
                                     Two-Factor Codes Are Sent By Text, So We Need A Mobile Number We Have Confirmed
                                     Is Yours. Add And Verify One Under Settings → Account → Phone Number, Then Come
@@ -565,7 +565,7 @@ export default function TwoFactorAuthModal({
 
                         {/* Inline feedback banner */}
                         {shown && shown.message && (
-                            <div style={{ padding: '8px 12px', marginTop: 12, background: shown.type === 'success' ? 'rgba(49, 162, 76, 0.15)' : 'rgba(255, 71, 87, 0.15)', border: `1px solid ${shown.type === 'success' ? 'rgba(49, 162, 76, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`, borderRadius: 8, color: shown.type === 'success' ? '#31A24C' : '#ff4757', fontSize: 13 }}>
+                            <div style={{ padding: '8px 12px', marginTop: 12, background: shown.type === 'success' ? 'rgba(29, 155, 240, 0.15)' : 'rgba(255, 71, 87, 0.15)', border: `1px solid ${shown.type === 'success' ? 'rgba(29, 155, 240, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`, borderRadius: 8, color: shown.type === 'success' ? '#1D9BF0' : '#ff4757', fontSize: 13 }}>
                                 {shown.message}
                             </div>
                         )}
@@ -573,14 +573,14 @@ export default function TwoFactorAuthModal({
                 ) : (
                     <>
                         <div style={{
-                            background: 'rgba(0, 255, 0, 0.1)',
-                            border: '1px solid rgba(0, 255, 0, 0.3)',
+                            background: 'rgba(119, 221, 255, 0.1)',
+                            border: '1px solid rgba(119, 221, 255, 0.3)',
                             borderRadius: 12,
                             padding: 20,
                             marginBottom: 20,
                             textAlign: 'center'
                         }}>
-                            <h3 style={{ color: '#0f0', fontSize: 18, marginBottom: 8 }}>2FA Is Active</h3>
+                            <h3 style={{ color: '#7df', fontSize: 18, marginBottom: 8 }}>2FA Is Active</h3>
                             <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, margin: 0 }}>
                                 We Text A Code To {phoneHint ? <strong style={{ color: '#fff' }}>{phoneHint}</strong> : 'your verified mobile number'} When
                                 Something Sensitive Needs Confirming - And Not Again For 30 Days On A Remembered Device.
@@ -699,7 +699,7 @@ export default function TwoFactorAuthModal({
                         </button>
 
                         {shown && shown.message && (
-                            <div style={{ padding: '8px 12px', marginTop: 12, background: shown.type === 'success' ? 'rgba(49, 162, 76, 0.15)' : 'rgba(255, 71, 87, 0.15)', border: `1px solid ${shown.type === 'success' ? 'rgba(49, 162, 76, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`, borderRadius: 8, color: shown.type === 'success' ? '#31A24C' : '#ff4757', fontSize: 13 }}>
+                            <div style={{ padding: '8px 12px', marginTop: 12, background: shown.type === 'success' ? 'rgba(29, 155, 240, 0.15)' : 'rgba(255, 71, 87, 0.15)', border: `1px solid ${shown.type === 'success' ? 'rgba(29, 155, 240, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`, borderRadius: 8, color: shown.type === 'success' ? '#1D9BF0' : '#ff4757', fontSize: 13 }}>
                                 {shown.message}
                             </div>
                         )}
@@ -719,7 +719,7 @@ export default function TwoFactorAuthModal({
                             <h4 style={{ color: '#00D4FF', fontSize: 14, fontWeight: 700, margin: 0 }}>Backup Codes</h4>
                             <button
                                 onClick={copyCodes}
-                                style={{ padding: '4px 12px', background: copied || backupCodesCopied ? 'rgba(49, 162, 76, 0.2)' : 'rgba(0, 212, 255, 0.15)', border: `1px solid ${copied || backupCodesCopied ? 'rgba(49, 162, 76, 0.4)' : 'rgba(0, 212, 255, 0.3)'}`, borderRadius: 20, color: copied || backupCodesCopied ? '#31A24C' : '#00D4FF', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                                style={{ padding: '4px 12px', background: copied || backupCodesCopied ? 'rgba(29, 155, 240, 0.2)' : 'rgba(0, 212, 255, 0.15)', border: `1px solid ${copied || backupCodesCopied ? 'rgba(29, 155, 240, 0.4)' : 'rgba(0, 212, 255, 0.3)'}`, borderRadius: 20, color: copied || backupCodesCopied ? '#1D9BF0' : '#00D4FF', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
                             >
                                 {copied || backupCodesCopied ? 'Copied!' : 'Copy All'}
                             </button>

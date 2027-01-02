@@ -252,7 +252,7 @@ export function TournamentSatisfactionPulseSection({ tournamentId }) {
           <div
             role="status"
             data-testid="pulse-submitted-status"
-            className="rounded-xl p-3 bg-[#10B981]/15 border border-[#10B981]/50 text-xs font-bold text-[#10B981] flex items-center gap-2"
+            className="rounded-xl p-3 bg-[#38BDF8]/15 border border-[#38BDF8]/50 text-xs font-bold text-[#38BDF8] flex items-center gap-2"
           >
             <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{tr('pulse_submitted_ok', 'Thank You For Rating This Tournament')}</span>
@@ -482,7 +482,7 @@ export default function TournamentOverviewPage() {
                       <div className="flex flex-wrap items-center gap-3 text-xs text-[#9FB3C8]">
                         {buyinAmount > 0 && (
                           <span className="inline-flex items-center gap-1 font-semibold text-[#F2F7FF]">
-                            <DollarSign className="w-3.5 h-3.5 text-[#10B981]" aria-hidden="true" />
+                            <DollarSign className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
                             <span>{`$${buyinAmount.toLocaleString('en-US')} Buy-In`}</span>
                           </span>
                         )}

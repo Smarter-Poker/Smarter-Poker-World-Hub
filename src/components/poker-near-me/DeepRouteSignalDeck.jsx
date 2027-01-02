@@ -143,8 +143,10 @@ export default function DeepRouteSignalDeck({
       eyebrow={eyebrow}
       title={stageHeading ? headTitle : title}
       subtitle={subtitle}
-      pill={statusTone === 'modeled' ? 'Estimated' : statusTone === 'offline' ? 'Offline' : 'Verified'}
-      pillInk={statusTone === 'modeled' ? 'gold' : statusTone === 'offline' ? 'red' : 'green'}
+      // Only what the page knows. Anything else printed "Verified" over rooms,
+      // cities and home games nobody had checked, until 2026-12-31.
+      pill={statusTone === 'modeled' ? 'Estimated' : statusTone === 'offline' ? 'Offline' : null}
+      pillInk={statusTone === 'offline' ? 'red' : 'blue'}
       crest={CRESTS[kind] || 'locator'}
       className={`pnm-deep-deck${compact ? ' pnm-deep-deck--compact' : ''}`}
       aria-labelledby="pnm-deep-route-title"

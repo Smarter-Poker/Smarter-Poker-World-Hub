@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 const PROMOTION_TYPES = [
-  { value: 'high_hand', label: 'High Hand', description: 'Award Best Hand Each Period', color: '#22C55E', icon: Star },
+  { value: 'high_hand', label: 'High Hand', description: 'Award Best Hand Each Period', color: '#F4F8FF', icon: Star },
   { value: 'bad_beat', label: 'Bad Beat', description: 'Jackpot for Qualifying Bad Beats', color: '#EF4444', icon: Zap },
   { value: 'splash_pot', label: 'Splash Pot', description: 'Random Pot Bonuses', color: '#3B82F6', icon: DollarSign },
   { value: 'happy_hour', label: 'Happy Hour', description: 'Time-based Bonus Rewards', color: '#22D3EE', icon: Clock },
@@ -166,12 +166,12 @@ export default function PromotionBuilder({
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${isActive
                     ? 'bg-[#22D3EE]/20 text-[#22D3EE]'
                     : isDone
-                      ? 'text-[#10B981] hover:bg-[#132240]'
+                      ? 'text-[#F4F8FF] hover:bg-[#132240]'
                       : 'text-[#8FA6BE]'
                     }`}
                 >
                   {isDone ? (
-                    <Check size={16} className="text-[#10B981]" />
+                    <Check size={16} className="text-[#38BDF8]" />
                   ) : (
                     <Icon size={16} />
                   )}
@@ -524,7 +524,7 @@ export default function PromotionBuilder({
                 )}
                 <div>
                   <span className="text-[#9FB3C8]">Prize:</span>
-                  <span className="text-[#10B981] ml-2">
+                  <span className="text-[#38BDF8] ml-2">
                     {formData.prize_amount ? `$${formData.prize_amount}` : formData.prize_description || '-'}
                   </span>
                 </div>
@@ -607,7 +607,7 @@ export default function PromotionBuilder({
             onClick={handleSubmit}
             disabled={isLoading || !canProceed()}
             className="flex items-center gap-2 px-6 h-12 rounded-xl font-medium text-white disabled:opacity-50"
-            style={{ backgroundColor: '#10B981' }}
+            style={{ backgroundColor: '#0369A1' }}
           >
             <Check size={18} />
             {isLoading ? 'Creating...' : 'Create Promotion'}

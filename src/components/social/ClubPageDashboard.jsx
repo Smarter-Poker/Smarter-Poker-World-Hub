@@ -752,7 +752,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
     <span
       style={{
         fontSize: 12,
-        color: metaSaved === 'Error saving' ? '#F02849' : '#42B72A',
+        color: metaSaved === 'Error saving' ? '#F02849' : '#1D9BF0',
         fontWeight: 600,
         marginLeft: 8,
       }}
@@ -1472,7 +1472,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                     height="16"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="#45BD62"
+                    stroke="#38BDF8"
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -1587,7 +1587,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                           <span
                             style={{
                               fontSize: 10,
-                              background: '#FFB800',
+                              background: '#86daff',
                               color: '#000',
                               padding: '2px 6px',
                               borderRadius: 4,
@@ -2101,7 +2101,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                 };
                 const isLive = ['running', 'break', 'final_table'].includes(t.status);
                 const isCompleted = t.status === 'completed';
-                const statusColor = isLive ? '#42B72A' : isCompleted ? '#B0B3B8' : '#1877F2';
+                const statusColor = isLive ? '#1D9BF0' : isCompleted ? '#B0B3B8' : '#1877F2';
                 const statusLabel = isLive
                   ? t.status === 'break'
                     ? 'BREAK'
@@ -2123,9 +2123,9 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                       alignItems: 'center',
                       gap: 10,
                       padding: '12px 14px',
-                      background: isLive ? 'rgba(66,183,42,0.04)' : '#f5f5f5',
+                      background: isLive ? 'rgba(29,155,240,0.04)' : '#f5f5f5',
                       borderRadius: 10,
-                      border: isLive ? '1px solid rgba(66,183,42,0.25)' : '1px solid #e4e6eb',
+                      border: isLive ? '1px solid rgba(29,155,240,0.25)' : '1px solid #e4e6eb',
                       cursor: t.id ? 'pointer' : 'default',
                       transition: 'all 0.15s',
                     }}
@@ -2184,7 +2184,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                             padding: '2px 6px',
                             borderRadius: 4,
                             background: isLive
-                              ? 'rgba(66,183,42,0.12)'
+                              ? 'rgba(29,155,240,0.12)'
                               : isCompleted
                                 ? 'rgba(176,179,184,0.12)'
                                 : 'rgba(24,119,242,0.08)',
@@ -2196,7 +2196,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                                 width: 5,
                                 height: 5,
                                 borderRadius: '50%',
-                                background: '#42B72A',
+                                background: '#1D9BF0',
                                 animation: 'pulse 1.5s infinite',
                               }}
                             />
@@ -2216,7 +2216,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                         <div
                           style={{
                             fontSize: 11,
-                            color: isLive ? '#42B72A' : C.textSec,
+                            color: isLive ? '#1D9BF0' : C.textSec,
                             marginTop: 3,
                             fontWeight: 600,
                           }}
@@ -2483,7 +2483,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                         padding: '12px 16px',
                         background:
                           game.status === 'running'
-                            ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
+                            ? 'linear-gradient(135deg, #0369a1 0%, #075985 100%)'
                             : 'linear-gradient(135deg, #1877F2 0%, #1565c0 100%)',
                         color: '#fff',
                       }}
@@ -2513,12 +2513,12 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                               textTransform: 'uppercase',
                             }}
                           >
-                            {game.status === 'running' ? '🟢 RUNNING' : '🔵 OPEN'}
+                            {game.status === 'running' ? '● RUNNING' : '🔵 OPEN'}
                           </span>
                           <div style={{ fontSize: 11, marginTop: 4, opacity: 0.85 }}>
                             {occupiedCount}/{game.max_seats} Seated
                             {openSeats > 0 && (
-                              <span style={{ color: '#86efac', marginLeft: 4 }}>
+                              <span style={{ color: '#bae6fd', marginLeft: 4 }}>
                                 ({openSeats} Open)
                               </span>
                             )}
@@ -2698,8 +2698,8 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                                   : isCritical
                                     ? '#ef4444'
                                     : isLow
-                                      ? '#f59e0b'
-                                      : '#22c55e';
+                                      ? '#86daff'
+                                      : '#38bdf8';
                                 if (isExpired) timerText = 'EXPIRED';
                               } else {
                                 const elapsed = (session.elapsed_seconds || 0) + timerTick;
@@ -2825,7 +2825,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                           style={{
                             fontSize: 11,
                             fontWeight: 700,
-                            color: '#f59e0b',
+                            color: '#86daff',
                             marginBottom: 4,
                           }}
                         >
@@ -2974,9 +2974,9 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
               alignItems: 'center',
               gap: 10,
               padding: '12px 22px',
-              background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
+              background: 'linear-gradient(135deg, #0369a1 0%, #075985 100%)',
               borderRadius: 50,
-              boxShadow: '0 4px 24px rgba(34,197,94,0.45), 0 0 0 3px rgba(34,197,94,0.15)',
+              boxShadow: '0 4px 24px rgba(56,189,248,0.45), 0 0 0 3px rgba(56,189,248,0.15)',
               color: '#fff',
               fontFamily: 'inherit',
               transition: 'transform 0.2s, box-shadow 0.2s',
@@ -2984,12 +2984,12 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'scale(1.05)';
               e.currentTarget.style.boxShadow =
-                '0 6px 28px rgba(34,197,94,0.55), 0 0 0 4px rgba(34,197,94,0.2)';
+                '0 6px 28px rgba(56,189,248,0.55), 0 0 0 4px rgba(56,189,248,0.2)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'scale(1)';
               e.currentTarget.style.boxShadow =
-                '0 4px 24px rgba(34,197,94,0.45), 0 0 0 3px rgba(34,197,94,0.15)';
+                '0 4px 24px rgba(56,189,248,0.45), 0 0 0 3px rgba(56,189,248,0.15)';
             }}
           >
             <span

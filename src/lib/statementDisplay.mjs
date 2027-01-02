@@ -1,7 +1,7 @@
 // Plain-language display for the weekly agent statement. Pure functions only:
 // the Messenger card reads every word and number from here. Nothing is
 // recomputed; the figures are the stored amounts the Monday run certified.
-import { formatInvoiceAmount, invoiceStatusDisplay, invoiceTimeLabel, invoiceWeekLabel } from './invoiceDisplay.mjs';
+import { comparisonLine, formatInvoiceAmount, invoiceStatusDisplay, invoiceTimeLabel, invoiceWeekLabel } from './invoiceDisplay.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -15,11 +15,27 @@ export function isAgentStatementMeta(meta) {
         && Number.isFinite(Date.parse(meta.period_start));
 }
 
-export function validStatementRequest({ clubId, agentId, weekStart } = {}) {
+export const STATEMENT_PAGE = 50;
+
+export function validStatementRequest({ clubId, agentId, weekStart, membersOf = null, full = false, linesFrom = null } = {}) {
+    if (linesFrom !== null && (!Number.isInteger(linesFrom) || linesFrom < 1 || linesFrom > 5000)) return false;
+    if ((membersOf !== null && !UUID.test(membersOf || '')) || typeof full !== 'boolean') return false;
     if (!UUID.test(clubId || '') || !UUID.test(agentId || '')) return false;
     if (typeof weekStart !== 'string' || weekStart.length > 64) return false;
     const time = Date.parse(weekStart);
     return Number.isFinite(time) && time > Date.UTC(2020, 0, 1) && time < Date.now() + WEEK_MS;
+}
+
+// What the reader sends: the first page of lines, and each sub agent's people only
+// as a count, unless one branch (membersOf), the next lines (linesFrom) or the whole
+// statement (full) is asked for. The biggest statement is hundreds of rows.
+export function statementForWire(statement, { membersOf = null, full = false, linesFrom = null } = {}) {
+    const lines = Array.isArray(statement?.lines) ? statement.lines : null;
+    if (!lines || full) return statement;
+    if (membersOf) return { success: true, members_of: membersOf, members: lines.find(line => line?.user_id === membersOf)?.members || [] };
+    const light = lines.map(line => ({ ...line, member_count: Array.isArray(line?.members) ? line.members.length : 0, members: [] }));
+    if (linesFrom) return { success: true, lines_from: linesFrom, line_count: lines.length, lines: light.slice(linesFrom, linesFrom + STATEMENT_PAGE) };
+    return { ...statement, line_count: lines.length, lines: light.slice(0, STATEMENT_PAGE) };
 }
 
 // An instant inside the week before or after, for Earlier Week and Later Week.
@@ -127,11 +143,17 @@ function rowsFrom(lines) {
             detail: detail || null,
             numbers: numbersText(line),
             level: Math.max(0, (Number(line?.level) || 2) - 2),
+            userId: UUID.test(line?.user_id || '') ? line.user_id : null,
+            memberCount: Math.max(Number(line?.member_count) || 0, Array.isArray(line?.members) ? line.members.length : 0),
             members: Array.isArray(line?.members) && line.members.length > 1 ? rowsFrom(line.members) : [],
             rake: formatStatementAmount(line?.rake),
             rakeback: formatStatementAmount(line?.rakeback),
         };
     });
+}
+
+export function statementMemberRows(members) {
+    return rowsFrom(Array.isArray(members) ? members : []);
 }
 
 // Totals block. Only figures the book stores; rows with no value are dropped.
@@ -164,4 +186,17 @@ export function statementUnavailableText(statement) {
     if (statement?.status === 'week_open') return 'This Week Is Still Open. The Statement Arrives Monday Morning.';
     if (statement?.status === 'not_ready') return 'The Weekly Close Has Not Finished For This Week Yet.';
     return 'No Statement For This Week.';
+}
+
+// This week against the agent's own stored book for the week before.
+export function statementComparison(statement) {
+    const now = statement?.totals;
+    const before = statement?.previous;
+    if (!now || !before) return [];
+    return [
+        comparisonLine('Player Result', now.win_loss, before.win_loss, value => (value < 0 ? 'Lost' : 'Won')),
+        comparisonLine('Total Rake', now.total_rake, before.total_rake),
+        comparisonLine('Your Rakeback Earned', now.rakeback_earned, before.rakeback_earned),
+        comparisonLine('Net You Keep', now.net_kept, before.net_kept),
+    ].filter(Boolean);
 }

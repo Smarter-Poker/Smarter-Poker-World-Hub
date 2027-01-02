@@ -32,6 +32,7 @@ import { esc } from '../../../src/lib/dailyDigest/render.mjs';
 import { watchHetznerSilence } from '../../../src/lib/ops/hetznerSilence.mjs';
 import { messageOwner } from '../../../src/lib/ops/ownerMessenger.mjs';
 import { watchTextChannel } from '../../../src/lib/ops/textChannel.mjs';
+import { watchPokerNearMe, watchRoomFacts } from '../../../src/lib/ops/pokerNearMeWatch.mjs';
 import { watchScheduledJobs } from '../../../src/lib/ops/scheduledJobWatch.mjs';
 import { watchCommanderSaves } from '../../../src/lib/ops/commanderSaveWatch.mjs';
 import commanderEvaluateGameAlerts from '../internal/commander-evaluate-game-alerts';
@@ -56,7 +57,7 @@ function pageEmail(p) {
     const html = `<!doctype html><html><body style="margin:0;background:#05070a;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">`
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px;">`
         + `<table role="presentation" width="100%" style="max-width:600px;background:#0b0f14;border:1px solid #ef4444;border-radius:12px;"><tr><td style="padding:24px;">`
-        + `<div style="color:#4fc1b3;font-weight:800;letter-spacing:3px;font-size:16px;">SMARTER.POKER</div>`
+        + `<div style="color:#62b6e4;font-weight:800;letter-spacing:3px;font-size:16px;">SMARTER.POKER</div>`
         + `<div style="color:#ef4444;font-weight:800;font-size:13px;letter-spacing:1.2px;margin-top:16px;">CRITICAL PAGE</div>`
         + `<div style="color:#ffffff;font-size:20px;font-weight:700;margin-top:6px;">${esc(p.title)}</div>`
         + `<div style="color:#8a97a8;font-size:12px;margin-top:6px;">Detected ${esc(when)} Central. Already sent to the alert-fixing fleet; it will show in tomorrow's digest with its status.</div>`
@@ -162,6 +163,11 @@ async function handler(req, res) {
     let jobs;
     try { jobs = await watchScheduledJobs(sb); } catch (err) { jobs = { error: err?.message || String(err) }; }
 
+    // Every quarter hour: does Poker Near Me still answer with rooms, tables and tournaments?
+    let pokerNearMe;
+    try { pokerNearMe = await watchPokerNearMe(sb); } catch (err) { pokerNearMe = { error: err?.message || String(err) }; }
+    try { const facts = await watchRoomFacts(sb); if (!facts.skipped) pokerNearMe = { ...pokerNearMe, facts }; } catch (err) { pokerNearMe = { ...pokerNearMe, facts: { error: err?.message || String(err) } }; }
+
     let commanderSaves;
     try { commanderSaves = await watchCommanderSaves(sb); } catch (err) { commanderSaves = { error: err?.message || String(err) }; }
 
@@ -190,8 +196,8 @@ async function handler(req, res) {
 
     // A page that did not go out is a failed run: on 2026-12-18 a drill found
     // the text account had been closed for twelve days and nothing had said so.
-    const ok = !hetzner.error && !texts.error && !jobs.error && !commanderSaves.error && !magazine.error && results.every((r) => r.errors.length === 0);
-    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, jobs, commanderSaves, commanderGameAlerts, magazine, triviaFailover });
+    const ok = !hetzner.error && !texts.error && !jobs.error && !commanderSaves.error && !magazine.error && !pokerNearMe.error && results.every((r) => r.errors.length === 0);
+    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, jobs, pokerNearMe, commanderSaves, commanderGameAlerts, magazine, triviaFailover });
 }
 
 export default withCronHealth('critical-pager', handler);

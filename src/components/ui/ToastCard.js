@@ -30,7 +30,7 @@ export const toastStyles = {
         icon: 'ℹ',
     },
     warning: {
-        background: 'linear-gradient(135deg, #ffd700, #ff9900)',
+        background: 'linear-gradient(135deg, #0866ff, #0b57d0)',
         color: '#000',
         icon: '⚠',
     },
@@ -75,7 +75,7 @@ export default function ToastCard({ toast: t, removeToast, as: Wrapper = 'div', 
                 userSelect: 'none',
             }}
         >
-            <span style={{ fontSize: 20, fontWeight: 700, flexShrink: 0, color: t.type === 'success' ? '#10b981' : 'inherit' }}>{style.icon}</span>
+            <span style={{ fontSize: 20, fontWeight: 700, flexShrink: 0, color: t.type === 'success' ? '#38bdf8' : 'inherit' }}>{style.icon}</span>
             <span style={{ flex: 1, fontSize: 14, fontWeight: 600, lineHeight: 1.4 }}>
                 {t.type === 'success' ? toTitleCase(t.message) : t.message}
                 {isActionable && (

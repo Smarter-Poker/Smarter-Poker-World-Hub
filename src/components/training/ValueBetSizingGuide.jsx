@@ -6,7 +6,7 @@ import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 
 const SIZING_TIERS = [
-  { size: '25-33%', label: 'Small', color: '#22c55e', emoji: '',
+  { size: '25-33%', label: 'Small', color: '#38bdf8', emoji: '',
     when: 'When you have range advantage on dry boards. Want calls from many hands.',
     hands: 'Top pair on dry flops, overpairs on low boards, when entire range bets',
     avoid: 'When draws are present - you\'re giving too good a price' },
@@ -38,7 +38,7 @@ export default function ValueBetSizingGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Value Bet Sizing Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Size Your Value Bets To Extract Maximum Chips.</p>
@@ -74,7 +74,7 @@ export default function ValueBetSizingGuide() {
       <motion.div key={selectedTier} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
         style={{ display: 'grid', gap: 8 }}>
         {[
-          { label: '✓ When to Use', text: tier.when, color: '#22c55e'},
+          { label: '✓ When to Use', text: tier.when, color: '#38bdf8'},
           { label: 'Best Hands', text: tier.hands, color: '#3b82f6'},
           { label: '✕ Avoid When', text: tier.avoid, color: '#ef4444'},
         ].map((item, i) => (

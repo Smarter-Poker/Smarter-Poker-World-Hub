@@ -138,7 +138,7 @@ export function GameNote({ children, tone = 'info' }) {
   return (
     <div
       className="preflop-sd-row"
-      style={{ marginBottom: 12, textAlign: 'center', color: tone === 'good' ? '#6ef0b5' : '#f2f7ff', fontWeight: 700 }}
+      style={{ marginBottom: 12, textAlign: 'center', color: tone === 'good' ? '#9adeff' : '#f2f7ff', fontWeight: 700 }}
     >
       {children}
     </div>

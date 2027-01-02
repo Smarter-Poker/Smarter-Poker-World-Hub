@@ -27,14 +27,14 @@ export default function CashCBetAcademyUI({ question, onAnswer, showFeedback, fe
 
     // Board texture colors
     const textureColors = {
-        'Dry': '#22c55e',
+        'Dry': '#f4f8ff',
         'Wet': '#38bdf8',
         'Dynamic': '#ef4444'
     };
 
     // Range advantage colors
     const advantageColors = {
-        'High': '#22c55e',
+        'High': '#f4f8ff',
         'Medium': '#38bdf8',
         'Low': '#ef4444'
     };

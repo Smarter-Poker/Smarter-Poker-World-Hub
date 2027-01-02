@@ -79,7 +79,7 @@
   font: 650 .97rem/1.3 var(--sd-type, Inter, system-ui, sans-serif); cursor: pointer;
 }
 .answers button { padding: 9px 12px; text-align: start; }
-.answers button[data-outcome="correct"] { border-color: #5bd5a3; background: #123b32; }
+.answers button[data-outcome="correct"] { border-color: #56c8ff; background: #1f354b; }
 .answers button[data-outcome="retry"] { border-color: #f1b596; background: #3c2b27; }
 .screen .feedback { padding: 8px 10px; border-left: 2px solid #5dbcef; background: #102736; font-size: .91rem; line-height: 1.4; }
 .turns {

@@ -168,15 +168,15 @@ What patterns do you see? How can I better manage my emotional state?`);
     };
 
     const getIntensityColor = (intensity: number) => {
-        if (intensity <= 2) return '#4CAF50';
-        if (intensity <= 3) return '#FF9800';
+        if (intensity <= 2) return '#38A6EE';
+        if (intensity <= 3) return '#86daff';
         return '#f44336';
     };
 
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '380px',
@@ -190,7 +190,7 @@ What patterns do you see? How can I better manage my emotional state?`);
                 marginBottom: '12px'
             }}>
                 <div>
-                    <h4 style={{ margin: 0, color: '#FFD700', fontSize: '14px', fontWeight: 600 }}>
+                    <h4 style={{ margin: 0, color: '#86daff', fontSize: '14px', fontWeight: 600 }}>
                         😤 Tilt Journal
                     </h4>
                     <div style={{ fontSize: '9px', color: 'rgba(255, 255, 255, 0.5)', marginTop: '2px' }}>
@@ -200,7 +200,7 @@ What patterns do you see? How can I better manage my emotional state?`);
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -215,7 +215,7 @@ What patterns do you see? How can I better manage my emotional state?`);
                 }}>
                     {/* Trigger Selection */}
                     <div style={{ marginBottom: '10px' }}>
-                        <label style={{ fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)', display: 'block', marginBottom: '4px' }}>
+                        <label style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)', display: 'block', marginBottom: '4px' }}>
                             What Triggered The Tilt?
                         </label>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
@@ -225,10 +225,10 @@ What patterns do you see? How can I better manage my emotional state?`);
                                     onClick={() => setNewEntry({ ...newEntry, trigger })}
                                     style={{
                                         padding: '3px 8px',
-                                        background: newEntry.trigger === trigger ? 'rgba(255, 215, 0, 0.3)' : 'rgba(255, 255, 255, 0.05)',
-                                        border: newEntry.trigger === trigger ? '1px solid #FFD700' : '1px solid rgba(255, 255, 255, 0.1)',
+                                        background: newEntry.trigger === trigger ? 'rgba(134, 218, 255, 0.3)' : 'rgba(255, 255, 255, 0.05)',
+                                        border: newEntry.trigger === trigger ? '1px solid #86daff' : '1px solid rgba(255, 255, 255, 0.1)',
                                         borderRadius: '4px',
-                                        color: newEntry.trigger === trigger ? '#FFD700' : 'rgba(255, 255, 255, 0.6)',
+                                        color: newEntry.trigger === trigger ? '#86daff' : 'rgba(255, 255, 255, 0.6)',
                                         fontSize: '8px',
                                         cursor: 'pointer'
                                     }}
@@ -241,7 +241,7 @@ What patterns do you see? How can I better manage my emotional state?`);
 
                     {/* Intensity */}
                     <div style={{ marginBottom: '10px' }}>
-                        <label style={{ fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)', display: 'block', marginBottom: '4px' }}>
+                        <label style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)', display: 'block', marginBottom: '4px' }}>
                             Intensity: {newEntry.intensity}/5
                         </label>
                         <div style={{ display: 'flex', gap: '4px' }}>
@@ -268,7 +268,7 @@ What patterns do you see? How can I better manage my emotional state?`);
 
                     {/* Response */}
                     <div style={{ marginBottom: '10px' }}>
-                        <label style={{ fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)', display: 'block', marginBottom: '4px' }}>
+                        <label style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)', display: 'block', marginBottom: '4px' }}>
                             How Did You Respond?
                         </label>
                         <input
@@ -309,7 +309,7 @@ What patterns do you see? How can I better manage my emotional state?`);
                             style={{
                                 flex: 1,
                                 padding: '8px',
-                                background: '#FFD700',
+                                background: '#86daff',
                                 border: 'none',
                                 borderRadius: '6px',
                                 color: '#000',
@@ -409,7 +409,7 @@ What patterns do you see? How can I better manage my emotional state?`);
                 style={{
                     width: '100%',
                     padding: '10px',
-                    background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                    background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                     border: 'none',
                     borderRadius: '8px',
                     color: '#000',

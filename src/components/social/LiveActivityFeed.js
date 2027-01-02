@@ -15,7 +15,7 @@ const SpectatorView = dynamic(() => import('./SpectatorView'), { ssr: false });
 const T = {
     bg: '#0a0a0a', card: '#18191a', border: '#3E4042',
     text: '#E4E6EB', textSec: '#B0B3B8', textDim: '#65676B',
-    green: '#2ECC71', red: '#E74C3C', gold: '#FFD700',
+    green: '#38BDF8', red: '#E74C3C', gold: '#86daff',
     accent: '#4facfe',
 };
 
@@ -118,14 +118,14 @@ export default function LiveActivityFeed({ currentUser }) {
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{ fontSize: 18 }}>🟢</div>
+                    <div style={{ fontSize: 18, color: T.green }}>●</div>
                     <div>
                         <div style={{ color: T.text, fontSize: 16, fontWeight: 700 }}>LIVE SESSIONS</div>
                         <div style={{ color: T.textSec, fontSize: 11 }}>Friends At The Table Right Now</div>
                     </div>
                 </div>
                 <div style={{
-                    background: 'rgba(46,204,113,0.15)', color: T.green,
+                    background: 'rgba(56,189,248,0.15)', color: T.green,
                     padding: '4px 10px', borderRadius: 12, fontSize: 12, fontWeight: 700,
                 }}>
                     {sessions.length + publicSessions.length} Live

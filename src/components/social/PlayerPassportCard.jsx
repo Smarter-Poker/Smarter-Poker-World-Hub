@@ -159,8 +159,8 @@ export default function PlayerPassportCard({
               borderRadius: 999,
               fontSize: 10,
               fontWeight: 700,
-              background: 'rgba(16, 185, 129, 0.18)',
-              color: '#34D399',
+              background: 'rgba(56, 189, 248, 0.18)',
+              color: '#5CC8FB',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 3,
@@ -248,7 +248,7 @@ export default function PlayerPassportCard({
                 borderRadius: 6,
                 border: '1px solid #334155',
                 background: '#1E293B',
-                color: copied ? '#34D399' : '#E2E8F0',
+                color: copied ? '#5CC8FB' : '#E2E8F0',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -296,7 +296,7 @@ export default function PlayerPassportCard({
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 12 }}>
-            <span style={{ color: '#34D399', fontWeight: 800 }}>
+            <span style={{ color: '#5CC8FB', fontWeight: 800 }}>
               Comps: ${Number(rewards.comp_balance || 0).toFixed(2)}
             </span>
             <span style={{ color: '#22D3EE', fontWeight: 700 }}>
@@ -315,7 +315,7 @@ export default function PlayerPassportCard({
                 style={{
                   width: `${Math.min(100, Number(rewards.freeroll_progress_pct || 0))}%`,
                   height: '100%',
-                  background: '#34D399',
+                  background: '#5CC8FB',
                 }}
               />
             </div>

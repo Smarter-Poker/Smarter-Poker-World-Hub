@@ -338,12 +338,12 @@ export function renderLifecycleEmail({
 <tr><td style="padding:32px 28px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:6px;"><tr>
 <td valign="middle" style="padding-right:10px;"><img src="${safeCrestUrl}" alt="Smarter.Poker" width="32" height="32" style="display:block;width:32px;height:32px;border-radius:8px;border:0;" /></td>
-<td valign="middle"><div style="color:#4fc1b3;font-size:12px;font-weight:800;letter-spacing:2.6px;text-transform:uppercase;">SMARTER.POKER &middot; ${escapeHtml(badge)}</div></td>
+<td valign="middle"><div style="color:#62b6e4;font-size:12px;font-weight:800;letter-spacing:2.6px;text-transform:uppercase;">SMARTER.POKER &middot; ${escapeHtml(badge)}</div></td>
 </tr></table>
 <h1 style="margin:14px 0 18px 0;color:#ffffff;font-size:24px;line-height:1.28;font-weight:800;">${escapeHtml(cleanHeadline)}</h1>
 ${htmlParagraphs}
 <div style="padding:8px 0 22px 0;">
-<a href="${escapeHtml(resolvedCtaUrl)}" style="display:inline-block;background:#4fc1b3;color:#041e1b;text-decoration:none;font-weight:800;font-size:15px;padding:14px 28px;border-radius:8px;">${escapeHtml(ctaLabel)}</a>
+<a href="${escapeHtml(resolvedCtaUrl)}" style="display:inline-block;background:#62b6e4;color:#0e1a28;text-decoration:none;font-weight:800;font-size:15px;padding:14px 28px;border-radius:8px;">${escapeHtml(ctaLabel)}</a>
 </div>
 <div style="margin:0 0 22px 0;padding:14px 16px;background:#101a25;border:1px solid #1b2c3d;border-radius:10px;color:#9fb3c8;font-size:13px;line-height:1.55;">
 <span style="color:#60a5fa;font-weight:700;">Kings Club (Code 25450):</span> ${escapeHtml(secondaryNote)}
@@ -601,7 +601,9 @@ export async function runLifecycleRetention(
         // Non-fatal in lightweight test mocks without notification_preferences.
     }
 
-    // 4. Load SMS carrier refusals and recent texts from sms_delivery_receipts
+    // 4. Load SMS opt-outs, carrier refusals, and recent texts
+    // (Inactive sms:<phone> rows from newsletter_subscribers were already loaded in step 2,
+    // and filterSuppressedLifecyclePhones checks fn_sms_number_is_suppressed.)
     const recentlyTextedPhones = new Set();
     const recentSmsCutoffMs = nowMs - 7 * DAY_MS;
     try {
@@ -902,6 +904,26 @@ export async function runLifecycleRetention(
                     queuedEmails.add(deliverableEmail);
                 }
             }
+        }
+    }
+
+    if (queuedSmsPhones.size > 0 && typeof supabase?.rpc === 'function') {
+        try {
+            const { filterSuppressedPhones } = await import('../dailyDigest/delivery.mjs');
+            const rpcSuppressed = await filterSuppressedPhones([...queuedSmsPhones], { sb: supabase });
+            if (rpcSuppressed.size > 0) {
+                for (const sp of rpcSuppressed) {
+                    suppressedPhones.add(sp);
+                    queuedSmsPhones.delete(sp);
+                }
+                for (const item of queues.welcome_back_21d) {
+                    if (item.phone && rpcSuppressed.has(item.phone)) {
+                        item.phone = null;
+                    }
+                }
+            }
+        } catch (_rpcSupErr) {
+            // Non-fatal in lightweight test mocks.
         }
     }
 

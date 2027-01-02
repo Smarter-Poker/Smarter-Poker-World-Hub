@@ -298,7 +298,9 @@ test('all Home Games geo loaders fail closed and render recovery copy', () => {
   const city = read('pages/hub/home-games/in/[state]/[city].js');
   assert.ok(
     city.indexOf('if (groupResult.error || !groupResult.complete)')
-      < city.indexOf('if (games.length === 0) return { notFound: true }'),
+      < city.indexOf('if (games.length === 0 && town.games.length === 0) return { notFound: true }'),
     'city route must handle enrichment failure before deciding a genuine 404',
   );
+  assert.ok(city.includes('if (games.length === 0 && town.games.length === 0) return { notFound: true }'));
+  for (const route of routes) assert.match(read(route), /public games fetch failed:[\s\S]{0,80}return homeGameDirectoryUnavailable/, 'an unread list of public games is never an empty one');
 });

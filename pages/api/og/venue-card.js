@@ -86,7 +86,7 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 26,
                   fontWeight: 900,
-                  color: '#FFD700',
+                  color: '#86daff',
                   letterSpacing: 2,
                 }}
               >
@@ -264,7 +264,7 @@ export default async function handler(req) {
                   display: 'flex',
                   alignItems: 'center',
                   fontSize: 16,
-                  color: '#4ADE80',
+                  color: '#7DD3FC',
                   fontWeight: 600,
                 }}
               >
@@ -272,7 +272,7 @@ export default async function handler(req) {
                     check mark, so every render asked Google Fonts for one and
                     logged "Failed to load dynamic font" (2026-10-17). */}
                 <svg width="16" height="16" viewBox="0 0 16 16" style={{ marginRight: 8 }}>
-                  <path d="M2 8.5 6 12.5 14 3.5" stroke="#4ADE80" strokeWidth="2.4" fill="none" />
+                  <path d="M2 8.5 6 12.5 14 3.5" stroke="#7DD3FC" strokeWidth="2.4" fill="none" />
                 </svg>
                 Live Schedules & Cash Games
               </div>

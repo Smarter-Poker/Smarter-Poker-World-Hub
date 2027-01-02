@@ -46,13 +46,13 @@ The approved lettering treatment for new work is solid white or silver. Preserve
 
 ## Color
 
-Use white for primary text, silver for secondary text, and ice blue or cyan for emphasis, links and focus. Use signed amounts and semantic green or red for actual gains, losses and errors. Use a text label or symbol alongside color when the distinction matters.
+Use white for primary text, silver for secondary text, and ice blue or cyan for emphasis, links and focus. Use signed amounts and red for losses and errors. No green on any screen, email, share picture or document (owner, 2026-12-31, "we don't use green anywhere either!"): gains and success are chrome white, or cobalt and ice blue where white already carries ordinary text. `__tests__/no-green-anywhere.law.test.mjs` reads every colour we write and holds the short list of exceptions: the $25 chip, the club suit of a four-colour deck, and felts a player picks. Use a text label or symbol alongside color when the distinction matters.
 
 Never use yellow, gold, amber, purple, violet, lavender, pink or magenta text anywhere. Apply the rule to headings, values, links, badges, chart labels, legends, tooltips, input placeholders, disabled controls, print and export previews. Set the color at its source. Leave uploaded photographs and original records intact.
 
 ### Cross-repo palette (2026-11-28)
 
-Club Arena defines the table palette as `--sd-ice` #86daff, `--sd-ice-strong` #74dfff, `--sd-silver` #bdd0e2, `--sd-silver-dim` #9fbacc, `--sd-white` #f4f8ff, `--sd-cobalt-top` #087cfa, `--sd-cobalt-mid` #0044ac, `--sd-cobalt-deep` #002b68, `--sd-green` #4dc660 and `--sd-red` #ff8a93 (its `docs/SMARTERDESIGN-TABLE-PALETTE.md`). World Hub declares the same names with the same values on `:root` in `styles/smarterdesign.css`. One name differs in meaning: Club Arena's `--sd-ink` is body text (#f1f5fc); World Hub's scoped `--sd-ink` is the navy ground, so World Hub code uses `--sd-white-ink` for body text. Change a shared value in both repos in the same piece of work.
+Club Arena defines the table palette as `--sd-ice` #86daff, `--sd-ice-strong` #74dfff, `--sd-silver` #bdd0e2, `--sd-silver-dim` #9fbacc, `--sd-white` #f4f8ff, `--sd-cobalt-top` #087cfa, `--sd-cobalt-mid` #0044ac, `--sd-cobalt-deep` #002b68, `--sd-green` and `--sd-red` #ff8a93 (its `docs/SMARTERDESIGN-TABLE-PALETTE.md`). World Hub declares the same names with the same values on `:root` in `styles/smarterdesign.css`, except `--sd-green`: World Hub draws it light cobalt (#5b9dff) under the no-green ruling, while Club Arena still holds #4dc660. One name differs in meaning: Club Arena's `--sd-ink` is body text (#f1f5fc); World Hub's scoped `--sd-ink` is the navy ground, so World Hub code uses `--sd-white-ink` for body text. Change a shared value in both repos in the same piece of work.
 
 World Hub and Club Arena use the same custom-property names for the #SmarterDesign inks, so a colour is read by name in both repos instead of being copied as a literal. World Hub declares them in `styles/smarterdesign.css`: the new names on `:root`, and `--sd-ice`, `--sd-silver` and `--sd-text` in the `.smarterdesign` scope, where they already were.
 
@@ -64,7 +64,7 @@ World Hub and Club Arena use the same custom-property names for the #SmarterDesi
 | `--sd-silver-dim` | `#9fbacc` | Labels, counts, meta |
 | `--sd-white-ink` | `#f2f7ff` | Titles and values (the same ink as the scoped `--sd-text`) |
 | `--sd-cobalt-1` to `--sd-cobalt-4` | `#1981ec`, `#0c55c0`, `#07377e`, `#125bba` | Stops of the selected/primary cobalt: `linear-gradient(180deg, var(--sd-cobalt-1), var(--sd-cobalt-2) 26%, var(--sd-cobalt-3) 76%, var(--sd-cobalt-4))`, inside `chrome-active-v2.webp` |
-| `--sd-house-green` | `#4dc660` | Real wins, gains and success only |
+| `--sd-house-green` | `#5b9dff` | Real wins, gains and success only. The name is historical; the colour is light cobalt, never green |
 | `--sd-error-red` | `#ff5b6e` | Error ink and real losses only |
 | `--sd-error-rule` | `#f02849` | Error rule or border |
 

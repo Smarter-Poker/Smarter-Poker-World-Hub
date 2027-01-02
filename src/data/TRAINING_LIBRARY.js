@@ -55,7 +55,7 @@ export const GAME_ICONS = {
 // Category definitions with colors
 export const CATEGORIES = {
     MTT: { id: 'mtt', name: 'MTT', color: '#FF6B35', icon: '★', count: 27 },
-    CASH: { id: 'cash', name: 'Cash', color: '#4CAF50', icon: '●', count: 25 },
+    CASH: { id: 'cash', name: 'Cash', color: '#F4F8FF', icon: '●', count: 25 },
     SPINS: { id: 'spins', name: 'Spins', color: '#38BDF8', icon: '⌁', count: 10 },
     PSYCHOLOGY: { id: 'psychology', name: 'Psychology', color: '#86DAFF', icon: '◇', count: 20 },
     ADVANCED: { id: 'advanced', name: 'Advanced', color: '#2196F3', icon: '■', count: 25 },
@@ -247,14 +247,14 @@ export const TRAINING_LANES = [
         id: 'cash',
         title: 'CASH GAME GRIND',
         icon: '●',
-        color: '#4CAF50',
+        color: '#F4F8FF',
         games: () => getGamesByCategory('CASH'),
     },
     {
         id: 'spins',
         title: 'SPINS & SNGS',
         icon: '⌁',
-        color: '#FFD700',
+        color: '#86daff',
         games: () => getGamesByCategory('SPINS'),
     },
     {

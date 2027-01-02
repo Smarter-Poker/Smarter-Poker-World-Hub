@@ -49,7 +49,7 @@
 import React, { useState } from 'react';
 
 const VERDICT_THEMES = {
-  correct:   { fill: '#063d33', border: 'var(--sp-accent-emerald)', text: 'var(--sp-accent-green)', label: 'Correct' },
+  correct:   { fill: '#1b364f', border: 'var(--sp-accent-emerald)', text: 'var(--sp-accent-green)', label: 'Correct' },
   incorrect: { fill: '#4a1010', border: 'var(--sp-accent-red)', text: 'var(--sp-accent-red)', label: 'Incorrect' },
   mixed:     { fill: '#3b2d00', border: 'var(--sp-accent-amber)', text: 'var(--sp-accent-amber)', label: 'Mixed Strategy' },
 };

@@ -70,7 +70,7 @@ const RangeMatrix = React.memo(function RangeMatrix({
   size = 28,
   accent = '#00d4ff',
   raiseColor = '#ef4444',
-  callColor = '#4ade80',
+  callColor = '#5b9dff',
   foldColor = 'rgba(255,255,255,0.04)',
   highlight,
   showLabels = true,
@@ -122,9 +122,9 @@ const RangeMatrix = React.memo(function RangeMatrix({
         }
       } else {
         fill = isPair
-          ? 'rgba(251,191,36,0.08)'
+          ? 'rgba(134,218,255,0.08)'
           : isSuited
-            ? 'rgba(74,222,128,0.05)'
+            ? 'rgba(91,157,255,0.05)'
             : 'rgba(255,255,255,0.025)';
       }
 

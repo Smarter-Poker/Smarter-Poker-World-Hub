@@ -6,17 +6,17 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const TURN_XR_SPOTS = [
-  { hand: 'Turned set', board: 'K♠ 7♦ 3♣ → 7♥', action: 'CHECK-RAISE 2.5x', color: '#22c55e',
+  { hand: 'Turned set', board: 'K♠ 7♦ 3♣ → 7♥', action: 'CHECK-RAISE 2.5x', color: '#38bdf8',
     reason: 'Board paired giving you a full house or set. Villain barrels overpairs and Kx. Raise for max value.' },
-  { hand: 'Nut flush draw + pair', board: 'T♥ 8♣ 5♦ → 6♥', action: 'CHECK-RAISE 2.5x', color: '#22c55e',
+  { hand: 'Nut flush draw + pair', board: 'T♥ 8♣ 5♦ → 6♥', action: 'CHECK-RAISE 2.5x', color: '#38bdf8',
     reason: 'Huge semi-bluff. 15+ outs if called. Massive equity + fold equity = printing money.' },
-  { hand: 'Two pair', board: 'Q♠ J♣ 4♦ → 9♥', action: 'CHECK-RAISE 2.5-3x', color: '#22c55e',
+  { hand: 'Two pair', board: 'Q♠ J♣ 4♦ → 9♥', action: 'CHECK-RAISE 2.5-3x', color: '#38bdf8',
     reason: 'Vulnerable two pair on connected board. Raise to deny straight draws and get value from overpairs.' },
   { hand: 'Top pair (K on Kxx)', board: 'K♦ 8♣ 3♠ → 5♦', action: 'CHECK-CALL', color: '#86daff',
     reason: 'Strong but not strong enough to raise for value. Raising only gets called by better. Just call.' },
   { hand: 'Gutshot only', board: 'A♠ T♦ 6♣ → 2♥', action: 'CHECK-FOLD', color: '#ef4444',
     reason: 'Only 4 outs, brick turn. Not enough equity to check-raise as a bluff. Save chips.' },
-  { hand: 'Backdoor flush arrived', board: 'J♣ 9♣ 4♦ → 7♣', action: 'CHECK-RAISE 2.5x', color: '#22c55e',
+  { hand: 'Backdoor flush arrived', board: 'J♣ 9♣ 4♦ → 7♣', action: 'CHECK-RAISE 2.5x', color: '#38bdf8',
     reason: 'Flush draw arrived on turn. Check-raise with flush + straight draws. Monster semi-bluff.' },
 ];
 

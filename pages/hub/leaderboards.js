@@ -52,12 +52,12 @@ const C = {
     textSec: '#9ca3af',
     border: '#2a2a2a',
     blue: '#3b82f6',
-    green: '#22c55e',
+    green: '#38bdf8',
     red: '#ef4444',
     purple: '#8b5cf6',
     cyan: '#06b6d4',
-    gold: '#d4a853',
-    goldBright: '#FFD700',
+    gold: '#86daff',
+    goldBright: '#86daff',
     silver: '#C0C0C0',
     bronze: '#CD7F32',
 };
@@ -83,7 +83,7 @@ function getMedalColor(rank) {
 }
 
 function getRankDisplay(rank) {
-    if (rank === 1) return { label: '1st', bg: 'linear-gradient(135deg, #FFD700, #FFA500)', shadow: '0 0 20px rgba(255,215,0,0.4)' };
+    if (rank === 1) return { label: '1st', bg: 'linear-gradient(135deg, #86daff, #5fa8d3)', shadow: '0 0 20px rgba(134,218,255,0.4)' };
     if (rank === 2) return { label: '2nd', bg: 'linear-gradient(135deg, #C0C0C0, #A0A0A0)', shadow: '0 0 15px rgba(192,192,192,0.3)' };
     if (rank === 3) return { label: '3rd', bg: 'linear-gradient(135deg, #CD7F32, #B8690E)', shadow: '0 0 15px rgba(205,127,50,0.3)' };
     return { label: `#${rank}`, bg: C.card, shadow: 'none' };

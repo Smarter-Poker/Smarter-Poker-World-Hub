@@ -9,7 +9,7 @@ import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveA
 const T = {
   bg: 'rgba(15,15,20,0.95)', border: 'rgba(255,255,255,0.12)',
   text: '#E4E6EB', dim: '#8E8E93', accent: '#2374E1',
-  green: '#31A24C', red: '#FA383E', gold: '#FFD700',
+  green: '#1D9BF0', red: '#FA383E', gold: '#86daff',
 };
 
 const TYPE_LABELS = {

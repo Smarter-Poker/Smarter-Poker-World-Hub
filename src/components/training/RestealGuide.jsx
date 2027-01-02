@@ -16,7 +16,7 @@ const RESTEAL_SPOTS = [
     hands: 'QQ+, AKs, AQs (mostly value)', color: '#3b82f6',
     reason: 'The Hijack Raises First-In With A Tighter Range, So The Cutoff\'s 3-Bet Range Should Be More Value-Heavy.' },
   { opener: 'Action Folds To The Button, Who Raises To 2 BB', you: 'BB', stack: '50 BB', action: '3-BET TO 10 BB',
-    hands: 'TT+, AJs+, KQs, A5s-A2s, 76s-98s', color: '#22c55e',
+    hands: 'TT+, AJs+, KQs, A5s-A2s, 76s-98s', color: '#38bdf8',
     reason: 'BB vs BTN is the most common 3-bet spot. Mix value and bluffs. You close the action.' },
   { opener: 'Action Folds To Under The Gun, Who Raises To 3 BB', you: 'BTN', stack: '100 BB', action: 'CALL',
     hands: 'Just call with TT-JJ, AQs, KQs', color: '#64748b',

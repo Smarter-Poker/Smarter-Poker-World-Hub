@@ -42,8 +42,8 @@ const T = {
   tabActive: 'rgba(50, 55, 70, 0.9)',
   tabInactive: 'rgba(35, 38, 48, 0.8)',
   tabEmpty: 'rgba(25, 28, 35, 0.6)',
-  gold: '#FFD700',
-  borderActive: '#FFD700',
+  gold: '#86daff',
+  borderActive: '#86daff',
   borderInactive: 'rgba(255,255,255,0.2)',
   borderEmpty: 'rgba(255,255,255,0.15)',
   textBright: '#FFFFFF',
@@ -61,16 +61,16 @@ const TAB_BAR_HEIGHT = 44;
 // ═══════════════════════════════════════════════════════════════════════
 const KEYFRAMES = `
 @keyframes mtv_goldPulse {
-  0%, 100% { border-color: #FFD700; box-shadow: 0 0 6px rgba(255,215,0,0.3); }
-  50% { border-color: #FFA500; box-shadow: 0 0 14px rgba(255,215,0,0.6); }
+  0%, 100% { border-color: #86daff; box-shadow: 0 0 6px rgba(134,218,255,0.3); }
+  50% { border-color: #d7f1ff; box-shadow: 0 0 14px rgba(134,218,255,0.6); }
 }
 @keyframes mtv_dotPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.5; transform: scale(1.4); }
 }
 @keyframes mtv_tileActionPulse {
-  0% { box-shadow: 0 0 8px rgba(255,215,0,0.4), inset 0 0 4px rgba(255,215,0,0.1); }
-  100% { box-shadow: 0 0 18px rgba(255,215,0,0.7), inset 0 0 10px rgba(255,215,0,0.2); }
+  0% { box-shadow: 0 0 8px rgba(134,218,255,0.4), inset 0 0 4px rgba(134,218,255,0.1); }
+  100% { box-shadow: 0 0 18px rgba(134,218,255,0.7), inset 0 0 10px rgba(134,218,255,0.2); }
 }
 @keyframes mtv_confirmIn {
   from { opacity: 0; transform: translateY(-8px) scale(0.95); }
@@ -269,7 +269,7 @@ function TableTabBar({
           id="mt-view-toggle"
           onClick={onToggleView}
           style={{
-            background: viewMode === 'tile' ? 'rgba(255,215,0,0.2)' : 'rgba(255,255,255,0.06)',
+            background: viewMode === 'tile' ? 'rgba(134,218,255,0.2)' : 'rgba(255,255,255,0.06)',
             border: `1px solid ${viewMode === 'tile' ? T.gold : 'rgba(255,255,255,0.15)'}`,
             color: viewMode === 'tile' ? T.gold : T.textDim,
             borderRadius: 6,
@@ -392,7 +392,7 @@ function GlobalControlsHUD({ onSitOutAll }) {
               background: 'transparent',
               border: 'none',
               padding: '12px 16px',
-              color: '#2ECC71',
+              color: '#38BDF8',
               fontSize: 14,
               fontWeight: 600,
               borderRadius: 8,
@@ -579,7 +579,7 @@ function BBJOverlay({ bbjData, onDismiss }) {
           </div>
           <div>
             <div style={{ color: T.textDim, fontSize: 12 }}>Winner Payout</div>
-            <div style={{ color: '#4ade80', fontSize: 22, fontWeight: 700 }}>
+            <div style={{ color: '#7dd3fc', fontSize: 22, fontWeight: 700 }}>
               {Number(bbjData.winnerPayout || 0).toLocaleString()}
             </div>
           </div>
@@ -926,13 +926,13 @@ export default function MultiTableView({ supabase, userId, initialTable, onExit 
                 style={{
                   display: 'flex', alignItems: 'center', gap: 5,
                   padding: '3px 10px', borderRadius: 6, border: 'none',
-                  background: isCurrent ? 'rgba(255,215,0,0.12)' : isAction ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.04)',
+                  background: isCurrent ? 'rgba(134,218,255,0.12)' : isAction ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.04)',
                   cursor: 'pointer', flexShrink: 0, transition: 'all 0.2s',
                   animation: isAction ? 'mtv_tileActionPulse 1.5s ease-in-out infinite alternate' : 'none',
                 }}
               >
                 {isAction && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 6px #ef4444', flexShrink: 0 }} />}
-                <span style={{ color: isCurrent ? '#FFD700' : '#B0B3B8', fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                <span style={{ color: isCurrent ? '#86daff' : '#B0B3B8', fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>
                   {slot?.variant || 'Table'}
                 </span>
                 <span style={{ color: '#666', fontSize: 9, fontVariantNumeric: 'tabular-nums' }}>
@@ -944,7 +944,7 @@ export default function MultiTableView({ supabase, userId, initialTable, onExit 
           {/* Aggregate session total */}
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, paddingLeft: 8 }}>
             <span style={{ color: '#555', fontSize: 9 }}>TABLES:</span>
-            <span style={{ color: '#FFD700', fontSize: 11, fontWeight: 800 }}>{tables.length}</span>
+            <span style={{ color: '#86daff', fontSize: 11, fontWeight: 800 }}>{tables.length}</span>
           </div>
         </div>
       )}

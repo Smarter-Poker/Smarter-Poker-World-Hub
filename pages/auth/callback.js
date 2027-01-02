@@ -74,7 +74,7 @@ import {
 import { detectInAppBrowser } from '../../src/lib/auth/inAppBrowser.mjs';
 import { buildOAuthRecoverySignupHref } from '../../src/lib/auth/oauthRecoveryReturn.mjs';
 import {
-    RESEND_WAIT_S, attachEmailError, attachEmailReturnUrl, heldSignupNext, holdSocialSignup,
+    ATTACH_EMAIL_LOOK_MS, RESEND_WAIT_S, attachEmailError, attachedEmailConfirmed, attachEmailReturnUrl, heldSignupNext, holdSocialSignup,
 } from '../../src/lib/auth/noEmailSignup.mjs';
 import { readPrefillEmail } from '../../src/lib/signupPrefill.mjs';
 
@@ -1098,6 +1098,32 @@ export default function AuthCallback() {
         return () => clearTimeout(timer);
     }, [recoveryWait]);
 
+    // The link usually opens in another browser (a Facebook signup is inside the
+    // Facebook app, the mail app is not), and this page then waited forever: of 43
+    // Facebook players who shared no email, 5 never finished, 3 of them with a link
+    // already sent. The address belongs to the ACCOUNT, so this page asks for it
+    // and goes on by itself, wherever the link was opened.
+    const waitingForEmail = Boolean(needsEmailProvider && recoveryNotice);
+    useEffect(() => {
+        if (!waitingForEmail) return undefined;
+        let stopped = false;
+        let asking = false;
+        const look = async () => {
+            if (stopped || asking || document.visibilityState === 'hidden') return;
+            asking = true;
+            try {
+                // Renewed, not read: this browser's session was made before the address was.
+                const { data } = await supabase.auth.refreshSession();
+                if (stopped || !attachedEmailConfirmed(data?.session?.user)) return;
+                stopped = true;
+                window.location.replace(attachEmailReturnUrl(window.location.origin));
+            } catch { /* offline: asked again */ } finally { asking = false; }
+        };
+        const timer = setInterval(look, ATTACH_EMAIL_LOOK_MS);
+        document.addEventListener('visibilitychange', look);
+        return () => { stopped = true; clearInterval(timer); document.removeEventListener('visibilitychange', look); };
+    }, [waitingForEmail]);
+
     const handleAttachRecoveryEmail = async (e) => {
         e.preventDefault();
         if (recoveryBusy || recoveryWait > 0) return;
@@ -1127,7 +1153,7 @@ export default function AuthCallback() {
             if (updErr) throw updErr;
             setRecoveryWait(RESEND_WAIT_S);
             setRecoveryNotice(
-                `We Sent A Link To ${clean}. Open It To Finish Creating Your Account. Check Your Spam Folder If You Do Not See It.`
+                `We Sent A Link To ${clean}. Open It And This Page Goes On By Itself. Check Your Spam Folder If You Do Not See It.`
             );
         } catch (err) {
             setRecoveryError(attachEmailError(err));
@@ -1294,7 +1320,7 @@ export default function AuthCallback() {
                             <p role="alert" style={{ color: '#ff8a8a', fontSize: 13, margin: 0 }}>{recoveryError}</p>
                         )}
                         {recoveryNotice && (
-                            <p role="status" style={{ color: '#75eda7', fontSize: 13, margin: 0 }}>{recoveryNotice}</p>
+                            <p role="status" style={{ color: '#86daff', fontSize: 13, margin: 0 }}>{recoveryNotice}</p>
                         )}
                         <button
                             type="submit"

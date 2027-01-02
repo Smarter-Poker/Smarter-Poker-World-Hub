@@ -62,7 +62,7 @@ export function AccuracyByPositionChart({ handHistory }) {
                 style={{
                   height: '100%',
                   borderRadius: 3,
-                  background: pct >= 70 ? '#22c55e' : pct >= 50 ? '#86daff' : '#ef4444',
+                  background: pct >= 70 ? '#f4f8ff' : pct >= 50 ? '#86daff' : '#ef4444',
                 }}
               />
             </div>
@@ -71,7 +71,7 @@ export function AccuracyByPositionChart({ handHistory }) {
                 width: 35,
                 fontSize: 12,
                 fontWeight: 'bold',
-                color: pct >= 70 ? '#22c55e' : pct >= 50 ? '#86daff' : '#ef4444',
+                color: pct >= 70 ? '#f4f8ff' : pct >= 50 ? '#86daff' : '#ef4444',
                 textAlign: 'right',
               }}
             >
@@ -101,7 +101,7 @@ export function WeaknessHeatmap({ handHistory }) {
   const posArr = [...positions];
   if (posArr.length === 0) return null;
   const getColor = (pct) =>
-    pct >= 80 ? '#22c55e' : pct >= 60 ? '#56d8ff' : pct >= 40 ? '#1d8fe0' : '#ef4444';
+    pct >= 80 ? '#f4f8ff' : pct >= 60 ? '#56d8ff' : pct >= 40 ? '#1d8fe0' : '#ef4444';
   return (
     <div
       style={{
@@ -195,7 +195,7 @@ export function WeaknessHeatmap({ handHistory }) {
         ))}
       </div>
       <div style={{ fontSize: 12, color: '#64748b', marginTop: 6, textAlign: 'center' }}>
-        Green = 80%+ | Cyan = 60-79% | Blue = 40-59% | Red = Under 40%
+        White = 80%+ | Cyan = 60-79% | Blue = 40-59% | Red = Under 40%
       </div>
     </div>
   );

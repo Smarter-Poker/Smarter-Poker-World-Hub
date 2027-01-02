@@ -1,10 +1,16 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { buildVenueNavigationLinks } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
+import { rememberHeading } from '../../lib/poker-near-me/arrivalAsk.mjs';
+import { acceptGuestOffer } from '../seo/GuestConversionBar';
+import { getActiveGuestOffer, guestOfferForPath, subscribeGuestOffers } from '../../lib/seo/guestOffers.mjs';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
 /**
  * Sticky thumb-friendly mobile action bar for venue detail pages.
+ * Once a guest scrolls, the free-account offer is the last button here, in place of Report
+ * Issue (the page has its own Report A Problem), and never a second bar on top of this one.
  * Keeps Save Venue in the single hero deck action while surfacing Directions,
  * Ride Share, Call Floor For Waitlist, Log Session, and Report Issue at the bottom of mobile viewports.
  */
@@ -13,7 +19,14 @@ export default function VenueMobileActionBar({
   locationConflict = false,
   onReportProblem,
 }) {
+  // The guest offer's turn at the bottom of the screen, as one button of this bar.
+  const guest = useSyncExternalStore(subscribeGuestOffers, getActiveGuestOffer, () => null) === 'mobile-sticky';
   if (!venue) return null;
+  const joinFree = () => {
+    const currentPath = window.location.pathname;
+    trackSeoFunnelEvent('mobile_sticky_cta_click', { path: '/hub/venues/[id]' });
+    acceptGuestOffer({ offer: guestOfferForPath(currentPath), spot: null, currentPath, unlockKey: 'mobile-sticky-vip', source: 'mobile-sticky-cta' });
+  };
   const navLinks = !locationConflict ? buildVenueNavigationLinks(venue) : null;
   const phoneDigits = venue.phone ? String(venue.phone).replace(/[^0-9+]/g, '') : '';
   const hasValidPhone = phoneDigits.replace(/\D/g, '').length >= 7;
@@ -33,7 +46,7 @@ export default function VenueMobileActionBar({
           target="_blank"
           rel="noopener noreferrer"
           className="venue-mobile-sticky-btn venue-mobile-sticky-btn--primary"
-          onClick={() => trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'google_maps' })}
+          onClick={() => { rememberHeading(venue); trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'google_maps' }); }}
         >
           Directions
         </a>
@@ -45,7 +58,7 @@ export default function VenueMobileActionBar({
           rel="noopener noreferrer"
           className="venue-mobile-sticky-btn"
           aria-label="Request Ride To Room"
-          onClick={() => trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: navLinks.uber ? 'uber' : 'lyft' })}
+          onClick={() => { rememberHeading(venue); trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: navLinks.uber ? 'uber' : 'lyft' }); }}
         >
           {navLinks.uber ? 'Uber' : 'Lyft'}
         </a>
@@ -66,7 +79,10 @@ export default function VenueMobileActionBar({
           Log Session
         </Link>
       )}
-      {typeof onReportProblem === 'function' && (
+      {guest && (
+        <button type="button" className="venue-mobile-sticky-btn" data-testid="venue-bar-join" onClick={joinFree}>Save Room Free</button>
+      )}
+      {!guest && typeof onReportProblem === 'function' && (
         <button
           type="button"
           className="venue-mobile-sticky-btn"

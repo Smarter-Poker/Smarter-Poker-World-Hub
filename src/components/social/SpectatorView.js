@@ -14,7 +14,7 @@ import { getAccessToken } from '../../lib/authUtils';
 const T = {
     bg: '#0a0a0a', card: '#18191a', border: '#3E4042',
     text: '#E4E6EB', textSec: '#B0B3B8', textDim: '#65676B',
-    green: '#2ECC71', red: '#E74C3C', gold: '#FFD700',
+    green: '#38BDF8', red: '#E74C3C', gold: '#86daff',
     accent: '#4facfe',
 };
 
@@ -155,7 +155,7 @@ export default function SpectatorView({ session, currentUser, onClose }) {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <div style={{
-                        background: 'rgba(46,204,113,0.15)', color: T.green,
+                        background: 'rgba(56,189,248,0.15)', color: T.green,
                         padding: '4px 10px', borderRadius: 8, fontSize: 10, fontWeight: 700,
                     }}>LIVE - {elapsed}</div>
                     <button onClick={onClose} style={{

@@ -1607,7 +1607,7 @@ export function formatTrainingHandAsPokerStarsHistory({
 // ═══════════════════════════════════════════════════════════════════════════
 
 export const CLUB_ARENA_TABLE_SKINS = Object.freeze([
-  Object.freeze({ id: 'emerald', label: 'Classic Emerald', watermark: 'Smarter.Poker', accent: '#10b981' }),
+  Object.freeze({ id: 'emerald', label: 'Classic Emerald', watermark: 'Smarter.Poker', accent: '#38bdf8' }),
   Object.freeze({ id: 'obsidian', label: 'Obsidian VIP', watermark: 'Smarter.Poker VIP', accent: '#38bdf8' }),
   Object.freeze({ id: 'sapphire', label: 'Royal Sapphire', watermark: 'Smarter.Poker Royal', accent: '#0ea5e9' }),
   Object.freeze({ id: 'crimson', label: 'Crimson High-Roller', watermark: 'Smarter.Poker High-Roller', accent: '#e11d48' }),

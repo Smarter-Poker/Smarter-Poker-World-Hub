@@ -137,7 +137,7 @@
 .livePlate strong { font-size: 25px; font-weight: 500; }
 .livePlate small { margin-top: 2px; color: #a7bcc7; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
 .liveDot { width: 9px; height: 9px; border-radius: 50%; background: #ffb84c; box-shadow: 0 0 15px rgba(255, 184, 76, .72); }
-.livePlate[data-queue-health="clear"] .liveDot { background: #45df9a; box-shadow: 0 0 15px rgba(69, 223, 154, .72); }
+.livePlate[data-queue-health="clear"] .liveDot { background: #67cdff; box-shadow: 0 0 15px rgba(103, 205, 255, .72); }
 
 .console {
   width: min(1420px, calc(100% - 48px));

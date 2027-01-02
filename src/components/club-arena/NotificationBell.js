@@ -25,14 +25,14 @@ import Link from 'next/link';
 
 const FB = {
   bg: '#242526', card: '#18191A', text: '#E4E6EB', dim: '#B0B3B8',
-  border: '#3E4042', primary: '#1877F2', success: '#31A24C', danger: '#FA383E',
-  gold: '#FFD700',
+  border: '#3E4042', primary: '#1877F2', success: '#1D9BF0', danger: '#FA383E',
+  gold: '#86daff',
 };
 
 const ICON_MAP = {
-  chip_distribution: '💰', cashout_approved: '✅', cashout_cancelled: '↩️',
+  chip_distribution: '💰', cashout_approved: '✓', cashout_cancelled: '↩️',
   cashout_requested: '📤', cashout_overdue: '⏰', cashout_prebreach_warning: '⏳', invoice_reminder: '🧾', notice_board_mention: '📢', notice_board_reply: '💬', tournament_start: '🏆', tournament_created: '🎯',
-  join_request: '🙋', member_approved: '✅', member_removed: '🚫',
+  join_request: '🙋', member_approved: '✓', member_removed: '🚫',
   rakeback_claimed: '🎁', settlement_complete: '📊', promo_distributed: '🎁',
   table_opened: '🃏', bbj_won: '🎰', agent_credit: '💳',
   default: '🔔',

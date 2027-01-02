@@ -236,17 +236,19 @@ export function declaredObjects(sql) {
   // midway through its transaction. Preserve statement order so DROP→CREATE
   // still requires the recreated object while CREATE→DROP does not require a
   // migration-only object to remain exposed by PostgREST forever.
+  // A relation in another schema (smarter_private.x) is not one PostgREST lists,
+  // so it cannot be judged here; its schema name was being read as its own name.
   const relationEvents = [];
   for (const statement of statements) {
     const create = statement.match(
-      /^create\s+(?:table\s+|(?:or\s+replace\s+)?(?:materialized\s+)?view\s+)(?:if\s+not\s+exists\s+)?(?:public\.)?([a-z0-9_]+)\b/i
+      /^create\s+(?:table\s+|(?:or\s+replace\s+)?(?:materialized\s+)?view\s+)(?:if\s+not\s+exists\s+)?(?:public\.)?([a-z0-9_]+)\b(?![a-z0-9_"]*\s*\.)/i
     );
     if (create && create[1].toLowerCase() !== 'identifier') {
       relationEvents.push({ name: create[1].toLowerCase(), operation: 'create' });
       continue;
     }
     const drop = statement.match(
-      /^drop\s+(?:table|(?:materialized\s+)?view)\s+(?:if\s+exists\s+)?(?:public\.)?([a-z0-9_]+)\b/i
+      /^drop\s+(?:table|(?:materialized\s+)?view)\s+(?:if\s+exists\s+)?(?:public\.)?([a-z0-9_]+)\b(?![a-z0-9_"]*\s*\.)/i
     );
     if (drop && drop[1].toLowerCase() !== 'identifier') {
       relationEvents.push({ name: drop[1].toLowerCase(), operation: 'drop' });
@@ -269,10 +271,10 @@ export function declaredObjects(sql) {
   );
   const rawCreatedRelations = [
     ...[...clean.matchAll(
-      /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z0-9_]+)"?/gi
+      /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z0-9_]+)"?(?![a-z0-9_"]*\s*\.)/gi
     )].map((match) => match[1].toLowerCase()),
     ...[...clean.matchAll(
-      /create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z0-9_]+)"?/gi
+      /create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z0-9_]+)"?(?![a-z0-9_"]*\s*\.)/gi
     )].map((match) => match[1].toLowerCase()),
   ];
   for (const name of rawCreatedRelations) {

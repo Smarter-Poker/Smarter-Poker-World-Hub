@@ -99,11 +99,11 @@ const CATEGORY_EMOJI: Record<string, string> = {
 
 const EGG_CATEGORY_COLORS: Record<string, string> = {
     performance: '#00D4FF',
-    timing_loyalty: '#00ff88',
+    timing_loyalty: '#bdd0e2',
     strategy_mastery: '#8a2be2',
     social_viral: '#ff6b9d',
-    discovery: '#ffa500',
-    legacy_milestones: '#FFD700',
+    discovery: '#5aa9ff',
+    legacy_milestones: '#f4f8ff',
 };
 
 function fmt(n: number): string {
@@ -198,10 +198,10 @@ const LOGIN_MAX: number = LOGIN_REWARD?.maxDiamonds ?? 25;
 function RarityBadge({ rarity }: { rarity: string }) {
     const colors: Record<string, { bg: string; text: string }> = {
         common: { bg: 'rgba(255,255,255,0.1)', text: 'rgba(255,255,255,0.6)' },
-        uncommon: { bg: 'rgba(0,255,136,0.2)', text: '#00ff88' },
+        uncommon: { bg: 'rgba(91,157,255,0.2)', text: '#5b9dff' },
         rare: { bg: 'rgba(138,43,226,0.2)', text: '#8a2be2' },
         epic: { bg: 'rgba(255,107,157,0.2)', text: '#ff6b9d' },
-        legendary: { bg: 'rgba(255,215,0,0.2)', text: '#FFD700' },
+        legendary: { bg: 'rgba(134,218,255,0.2)', text: '#86daff' },
     };
 
     const style = colors[rarity] || colors.common;
@@ -461,7 +461,7 @@ const styles: Record<string, React.CSSProperties> = {
     },
     progressFill: {
         height: '100%',
-        background: 'linear-gradient(90deg, #00D4FF, #00ff88)',
+        background: 'linear-gradient(90deg, #00D4FF, #bdd0e2)',
         borderRadius: 4,
         transition: 'width 0.3s ease',
     },
@@ -478,7 +478,7 @@ const styles: Record<string, React.CSSProperties> = {
         fontFamily: 'Rajdhani, sans-serif',
         fontSize: 36,
         fontWeight: 700,
-        color: '#FFD700',
+        color: '#86daff',
     },
     streakLabel: {
         fontSize: 12,
@@ -493,7 +493,7 @@ const styles: Record<string, React.CSSProperties> = {
         position: 'absolute' as const,
         top: -8,
         right: -8,
-        background: 'linear-gradient(135deg, #00ff88, #00D4FF)',
+        background: 'linear-gradient(135deg, #bdd0e2, #00D4FF)',
         color: '#0a1628',
         fontSize: 11,
         fontWeight: 700,
@@ -562,13 +562,13 @@ const styles: Record<string, React.CSSProperties> = {
     exemptAmount: {
         fontSize: 14,
         fontWeight: 600,
-        color: '#00ff88',
+        color: '#bdd0e2',
     },
     rulesSummary: {
         marginTop: 16,
         padding: 16,
-        background: 'rgba(255, 215, 0, 0.1)',
-        border: '1px solid rgba(255, 215, 0, 0.3)',
+        background: 'rgba(134, 218, 255, 0.1)',
+        border: '1px solid rgba(134, 218, 255, 0.3)',
         borderRadius: 10,
     },
     rule: {
@@ -649,7 +649,7 @@ const styles: Record<string, React.CSSProperties> = {
     totalEggs: {
         textAlign: 'center' as const,
         padding: 16,
-        background: 'rgba(255, 215, 0, 0.1)',
+        background: 'rgba(134, 218, 255, 0.1)',
         borderRadius: 10,
         fontSize: 14,
         color: 'rgba(255, 255, 255, 0.8)',

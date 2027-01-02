@@ -7,14 +7,14 @@ import { getCardImagePath } from '../../../lib/CardAssets';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../../lib/resolveAvatarDisplay';
 
 const HAND_STRENGTH_COLORS = {
-  'Royal Flush': '#f59e0b',
-  'Straight Flush': '#f59e0b',
-  'Four of a Kind': '#f59e0b',
-  'Full House': '#22c55e',
-  'Flush': '#22c55e',
-  'Straight': '#22c55e',
-  'Three of a Kind': '#22c55e',
-  'Two Pair': '#22c55e',
+  'Royal Flush': '#86daff',
+  'Straight Flush': '#86daff',
+  'Four of a Kind': '#86daff',
+  'Full House': '#38bdf8',
+  'Flush': '#38bdf8',
+  'Straight': '#38bdf8',
+  'Three of a Kind': '#38bdf8',
+  'Two Pair': '#38bdf8',
   'One Pair': '#a3a3a3',
   'High Card': '#6b7280',
 };
@@ -45,7 +45,7 @@ export default function HeroSection({
       <div
         className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden border-[3px] flex-shrink-0 transition-all duration-300 ${
           isMyTurn
-            ? 'border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.5)]'
+            ? 'border-sky-400 shadow-[0_0_20px_rgba(134,218,255,0.5)]'
             : 'border-gray-500'
         }`}
         style={isMyTurn ? { animation: 'hero-pulse 2s ease-in-out infinite' } : {}}
@@ -94,7 +94,7 @@ export default function HeroSection({
       {/* Name, stack, hand strength */}
       <div className="flex flex-col min-w-0">
         <span className="text-white text-xs sm:text-sm font-semibold truncate">{name}</span>
-        <span className="text-amber-300 text-[11px] sm:text-xs font-bold">{formatStack(stack)}</span>
+        <span className="text-sky-300 text-[11px] sm:text-xs font-bold">{formatStack(stack)}</span>
         {handStrength && !isFolded && (
           <span
             className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide mt-0.5"
@@ -107,8 +107,8 @@ export default function HeroSection({
 
       <style>{`
         @keyframes hero-pulse {
-          0%, 100% { box-shadow: 0 0 16px rgba(250,204,21,0.4); }
-          50% { box-shadow: 0 0 24px rgba(250,204,21,0.7); }
+          0%, 100% { box-shadow: 0 0 16px rgba(134,218,255,0.4); }
+          50% { box-shadow: 0 0 24px rgba(134,218,255,0.7); }
         }
         @keyframes card-deal {
           0% { opacity: 0; transform: rotateY(90deg) scale(0.7); }

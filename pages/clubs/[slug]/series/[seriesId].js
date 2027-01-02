@@ -383,8 +383,8 @@ export default function ClubSeriesFestivalHubPage({
 
             <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0">
               {Number(series.total_guaranteed) > 0 && (
-                <div className="px-4 py-2.5 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-right">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#10B981]">Series Guaranteed</div>
+                <div className="px-4 py-2.5 rounded-lg bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-right">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">Series Guaranteed</div>
                   <div className="text-xl font-extrabold text-white">{formatCurrency(series.total_guaranteed)}</div>
                 </div>
               )}
@@ -424,7 +424,7 @@ export default function ClubSeriesFestivalHubPage({
                     data-testid="series-cart-checkout-btn"
                     disabled={cartBusy}
                     onClick={handleCheckoutCart}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] disabled:opacity-50 text-[#04101D] text-xs font-extrabold uppercase tracking-wider"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#38BDF8] hover:bg-[#0284c7] disabled:opacity-50 text-[#04101D] text-xs font-extrabold uppercase tracking-wider"
                   >
                     {cartBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
                     <span>{cartBusy ? 'Queueing Reservations...' : 'Queue Express Registration'}</span>
@@ -448,7 +448,7 @@ export default function ClubSeriesFestivalHubPage({
                     className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#071426] border border-[#1E3A5F] text-xs"
                   >
                     <span className="font-bold text-white">{item.eventName}</span>
-                    <span className={item.status === 'failed' ? 'text-[#FCA5A5] font-semibold' : 'text-[#10B981] font-semibold'}>
+                    <span className={item.status === 'failed' ? 'text-[#FCA5A5] font-semibold' : 'text-[#38BDF8] font-semibold'}>
                       {item.message}
                     </span>
                   </div>
@@ -512,7 +512,7 @@ export default function ClubSeriesFestivalHubPage({
                             </span>
                             <span>Buy-In: {formatCurrency(totalBuyin)}</span>
                             {ev.guaranteed_pool > 0 && (
-                              <span className="text-[#10B981] font-bold">
+                              <span className="text-[#38BDF8] font-bold">
                                 {formatCurrency(ev.guaranteed_pool)} GTD
                               </span>
                             )}
@@ -551,7 +551,7 @@ export default function ClubSeriesFestivalHubPage({
           {/* Consolidated Series POY Leaderboard */}
           <section className="space-y-3" data-testid="series-poy-leaderboard">
             <div className="flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-[#FBBF24]" />
+              <Trophy className="w-5 h-5 text-[#86daff]" />
               <h2 className="text-lg font-extrabold text-white">Series POY Leaderboard</h2>
             </div>
 

@@ -39,7 +39,7 @@ const PLANS = [
   },
   {
     hand: 'K♠ J♠', board: 'T♠ 9♣ 4♠', position: 'BTN vs BB (SRP)',
-    pot: 6, stack: 100, color: '#10b981',
+    pot: 6, stack: 100, color: '#38bdf8',
     streets: [
       { street: 'Flop', plan: 'Bet 50% (3 bb)', potAfter: 12, reasoning: 'Flush draw + gutshot + two overcards. Semi-bluff for value of fold equity. Massive draw with 15 outs to the nuts.' },
       { street: 'Turn (hit: Q♠)', plan: 'Bet 75% (9 bb) - VALUE', potAfter: 30, reasoning: 'Hit the flush! Switch from semi-bluff to value. Bet big to build pot. Target two pairs, sets, and smaller flushes.' },

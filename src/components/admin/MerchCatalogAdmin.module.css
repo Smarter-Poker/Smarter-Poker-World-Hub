@@ -6,7 +6,7 @@
   --chrome: #dce9ef;
   --cyan: #00c8ff;
   --cyan-soft: rgba(0, 200, 255, 0.14);
-  --gold: #d7a928;
+  --gold: #ff8a93;
   color: #edf5f8;
   min-width: 0;
 }
@@ -77,8 +77,8 @@
   letter-spacing: 0.45px;
   text-transform: uppercase;
 }
-.providerReady, .ready, .mapped { color: #74f1b2 !important; background: rgba(57,211,135,0.08); }
-.providerBlocked, .warning, .unmapped { color: #ffd76a !important; background: rgba(215,169,40,0.09); }
+.providerReady, .ready, .mapped { color: #9edffe !important; background: rgba(64,194,254,0.08); }
+.providerBlocked, .warning, .unmapped { color: #ff8a93 !important; background: rgba(255,138,147,0.09); }
 .archived { color: #a8b2bd !important; background: rgba(168,178,189,0.08); }
 
 .primaryButton,
@@ -125,7 +125,7 @@
 .metrics span { font-size: 10px; color: rgba(237,245,248,0.55); letter-spacing: 0.5px; text-transform: uppercase; }
 
 .notice { display: flex; align-items: center; gap: 9px; padding: 12px 14px; margin: 0 0 14px; border: 1px solid; font-size: 12px; font-weight: 800; }
-.noticeSuccess { border-color: rgba(57,211,135,0.4); color: #9cf5c8; background: rgba(57,211,135,0.08); }
+.noticeSuccess { border-color: rgba(64,194,254,0.4); color: #b7e7fe; background: rgba(64,194,254,0.08); }
 .noticeError { border-color: rgba(255,95,109,0.42); color: #ffadb5; background: rgba(255,95,109,0.08); }
 
 .workspace { display: grid; grid-template-columns: minmax(280px, 0.68fr) minmax(0, 1.55fr); gap: 14px; align-items: start; }

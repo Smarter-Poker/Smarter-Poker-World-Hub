@@ -171,7 +171,7 @@ export default function MemoryCampaignView() {
                     </div>
                     <div className="bg-slate-800/50 rounded-lg px-6 py-3 border border-slate-700">
                         <div className="text-sm text-slate-400">Account Progress</div>
-                        <div className="text-2xl font-bold text-yellow-400">Not Recorded</div>
+                        <div className="text-2xl font-bold text-sky-400">Not Recorded</div>
                     </div>
                 </div>
             </div>
@@ -189,7 +189,7 @@ export default function MemoryCampaignView() {
                                 className={`
                                     relative rounded-xl p-6 border-2 transition-all duration-300
                                     ${level.isMastered
-                                        ? 'bg-gradient-to-br from-yellow-900/30 to-slate-800/30 border-yellow-500 shadow-lg shadow-yellow-500/20'
+                                        ? 'bg-gradient-to-br from-sky-900/30 to-slate-800/30 border-sky-500 shadow-lg shadow-sky-500/20'
                                         : level.isUnlocked
                                             ? 'bg-gradient-to-br from-cyan-900/30 to-slate-800/30 border-cyan-500 hover:scale-105 hover:shadow-xl hover:shadow-cyan-500/30 cursor-pointer animate-pulse'
                                             : 'bg-slate-800/20 border-slate-700 opacity-50 cursor-not-allowed'
@@ -200,7 +200,7 @@ export default function MemoryCampaignView() {
                                 <div className={`
                                     absolute -top-3 -left-3 w-12 h-12 rounded-full flex items-center justify-center font-black text-lg border-2
                                     ${level.isMastered
-                                        ? 'bg-yellow-500 border-yellow-400 text-slate-900'
+                                        ? 'bg-sky-500 border-sky-400 text-slate-900'
                                         : level.isUnlocked
                                             ? 'bg-cyan-500 border-cyan-400 text-slate-900'
                                             : 'bg-slate-700 border-slate-600 text-slate-400'
@@ -245,7 +245,7 @@ export default function MemoryCampaignView() {
                                     {level.bestAccuracy > 0 && (
                                         <div className="flex justify-between text-sm">
                                             <span className="text-slate-400">Best Score:</span>
-                                            <span className={`font-bold ${level.isMastered ? 'text-yellow-400' : 'text-slate-300'}`}>
+                                            <span className={`font-bold ${level.isMastered ? 'text-sky-400' : 'text-slate-300'}`}>
                                                 {Math.round(level.bestAccuracy * 100)}%
                                             </span>
                                         </div>
@@ -263,7 +263,7 @@ export default function MemoryCampaignView() {
                                     <button className={`
                                         w-full py-3 rounded-lg font-bold text-sm transition-all
                                         ${level.isMastered
-                                            ? 'bg-yellow-500 hover:bg-yellow-400 text-slate-900'
+                                            ? 'bg-sky-500 hover:bg-sky-400 text-slate-900'
                                             : 'bg-cyan-500 hover:bg-cyan-400 text-slate-900'
                                         }
                                     `}>

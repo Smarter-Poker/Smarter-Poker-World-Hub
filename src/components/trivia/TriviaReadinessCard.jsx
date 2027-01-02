@@ -128,9 +128,9 @@ export default function TriviaReadinessCard({
                             style={{
                                 padding: '4px 10px',
                                 borderRadius: '999px',
-                                background: 'rgba(74, 222, 128, 0.14)',
-                                border: '1px solid #4ade80',
-                                color: '#4ade80',
+                                background: 'rgba(91, 157, 255, 0.14)',
+                                border: '1px solid #5b9dff',
+                                color: '#5b9dff',
                                 fontSize: '12px',
                                 fontWeight: 700,
                             }}
@@ -167,7 +167,7 @@ export default function TriviaReadinessCard({
             >
                 <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#040d18', border: '1px solid #243951' }}>
                     <dt style={{ fontSize: '12px', color: '#bdd0e2', marginBottom: '4px' }}>Daily Streak</dt>
-                    <dd style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: dailyCompleted ? '#4ade80' : '#f2f7ff' }}>
+                    <dd style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: dailyCompleted ? '#5b9dff' : '#f2f7ff' }}>
                         {safeStreak > 0 ? `${safeStreak.toLocaleString('en-US')}-Day Streak` : 'Start Today'}
                     </dd>
                 </div>
@@ -195,7 +195,7 @@ export default function TriviaReadinessCard({
                     <dt style={{ fontSize: '12px', color: '#bdd0e2', marginBottom: '4px' }}>Due Leaks</dt>
                     <dd
                         data-readiness-due-leaks="true"
-                        style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: safeDueLeaks > 0 ? '#86daff' : '#4ade80' }}
+                        style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: safeDueLeaks > 0 ? '#86daff' : '#5b9dff' }}
                     >
                         {safeDueLeaks > 0 ? `${safeDueLeaks.toLocaleString('en-US')} Due Now` : 'All Caught Up'}
                     </dd>
@@ -258,8 +258,8 @@ export default function TriviaReadinessCard({
                             padding: '0 14px',
                             borderRadius: '8px',
                             background: '#040d18',
-                            border: '1px solid #4ade80',
-                            color: '#4ade80',
+                            border: '1px solid #5b9dff',
+                            color: '#5b9dff',
                             fontSize: '13px',
                             fontWeight: 700,
                             textDecoration: 'none',

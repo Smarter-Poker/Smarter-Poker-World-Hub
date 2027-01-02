@@ -83,7 +83,6 @@ test('every offer card and the task sheet can open Problem With This Offer', () 
   assert.match(read('src/components/diamond-store/TournamentStyleOfferCard.jsx'), /Problem With This Offer\?/);
   assert.match(read('src/components/diamond-store/TaskSheet.jsx'), /Problem With This Offer\?/);
   assert.match(read('pages/api/offerwall/offer-problem.js'), /openOfferProblemTicket/);
-  assert.match(read('src/lib/offerwall/offerProblemTicket.mjs'), /Click Time/);
   assert.match(read('src/lib/offerwall/offerProblemTicket.mjs'), /readMissingCreditTickets/);
 });
 

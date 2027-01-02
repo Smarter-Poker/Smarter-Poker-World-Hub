@@ -26,7 +26,7 @@ const RIO_SPOTS = [
     problem: 'You have a straight (J-high), but KT makes a higher straight. Board also pairs for boats.',
     rio: 'If villain raises your bet, they always have KT or a set-turned-boat. You lose the maximum.',
     solution: 'Value bet, but don\'t re-raise. If raised, seriously consider folding. Second nuts = danger.' },
-  { spot: 'Top Pair in Multi-Way Pot', icon: '●', color: '#22c55e',
+  { spot: 'Top Pair in Multi-Way Pot', icon: '●', color: '#f4f8ff',
     hand: 'AQ on A♠J♦7♣ (4 players)',
     problem: 'TPTK is great heads-up but dangerous multi-way. Someone likely has AK, AJ, sets, or two pair.',
     rio: 'Building a big pot 4-way means you\'re often paying off better hands.',
@@ -74,8 +74,8 @@ export default function ReverseImpliedOdds() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Reverse Implied Odds</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.rio}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Solution</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Solution</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.solution}</div>
           </div>
         </div>

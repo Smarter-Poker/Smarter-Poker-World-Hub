@@ -68,7 +68,7 @@ const POSITION_DATA = {
 };
 
 function getMasteryColor(mastery) {
-  if (mastery >= 80) return '#22c55e';
+  if (mastery >= 80) return '#f4f8ff';
   if (mastery >= 65) return '#38bdf8';
   if (mastery >= 50) return '#38bdf8';
   return '#ef4444';
@@ -151,7 +151,7 @@ export default function PositionMasteryTracker() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 16 }}>
           {[
             { label: 'Overall', value: `${overallMastery}%`, color: getMasteryColor(overallMastery) },
-            { label: 'Strongest', value: 'BTN', color: '#22c55e' },
+            { label: 'Strongest', value: 'BTN', color: '#f4f8ff' },
             { label: 'Weakest', value: weakestPos, color: '#ef4444' },
             { label: 'Total EV Loss', value: `${totalEVLoss.toFixed(1)}bb`, color: '#86daff' },
           ].map((s, i) => (
@@ -229,7 +229,7 @@ export default function PositionMasteryTracker() {
           {/* Strengths / Weaknesses */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
-              <div style={{ color: '#22c55e', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Strengths</div>
+              <div style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Strengths</div>
               {data.strengths.map((s, i) => (
                 <div key={i} style={{ color: '#94a3b8', fontSize: 12, marginBottom: 2 }}>✓ {s}</div>
               ))}

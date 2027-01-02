@@ -16,7 +16,22 @@ import {
   STATE_CHARITY_GUIDES,
   getStateCharityGuide,
 } from '../../../lib/growth/stateCharityGuides.mjs';
+import {
+  convertImportedLevelsToClockBlinds,
+  parseTournamentStructureText,
+} from '../../../lib/growth/structureSheetImporter.mjs';
 import { renderQrSvgString } from '../../../lib/growth/qrSvg.mjs';
+
+const SAMPLE_CHARITY_FLYER_TEXT = [
+  '$150 Buy-In - $25,000 Guaranteed',
+  '20,000 Starting Chips',
+  'Level 1: 100/200 (200) 20m',
+  'Level 2: 200/400 (400) 20m',
+  'Level 3: 300/600 (600) 20m',
+  'Break 15 min',
+  'Level 4: 500/1000 (1000) 20m',
+  '1st 50%, 2nd 30%, 3rd 20%',
+].join('\n');
 
 const LANG_OPTIONS = [
   { code: 'en', label: 'English' },
@@ -29,6 +44,34 @@ function formatClock(totalSeconds) {
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function parseInitialTableSponsorsText(rawText) {
+  if (typeof rawText !== 'string' || !rawText.trim()) return [];
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 20);
+  const parsed = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const parts = lines[i]
+      .split('|')
+      .map((p) => p.replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim());
+    const name = (parts[0] || '').slice(0, 100);
+    if (!name) continue;
+    const tier = (parts[1] || '').slice(0, 60) || 'Table Sponsor';
+    const tagline = (parts[2] || '').slice(0, 140) || null;
+    parsed.push({
+      id: `sp_init_${parsed.length + 1}`,
+      name,
+      businessName: name,
+      tier,
+      tagline,
+      tableNumber: parsed.length + 1,
+    });
+  }
+  return parsed;
 }
 
 export default function StartCharityPokerPage() {
@@ -93,11 +136,19 @@ export default function StartCharityPokerPage() {
   const [exportSponsorsErr, setExportSponsorsErr] = useState('');
   const [requestVendorRfp, setRequestVendorRfp] = useState(false);
   const [rfpTablesRequested, setRfpTablesRequested] = useState('');
+  const [initialSponsorsText, setInitialSponsorsText] = useState('');
+  const parsedInitialSponsors = useMemo(
+    () => parseInitialTableSponsorsText(initialSponsorsText),
+    [initialSponsorsText]
+  );
   const [rfpDealersRequested, setRfpDealersRequested] = useState('');
   const [vendorRfpMatchSummary, setVendorRfpMatchSummary] = useState(null);
   const [partnerCode, setPartnerCode] = useState('');
   const [previewBannerLabel, setPreviewBannerLabel] = useState('');
   const [clonedBannerActive, setClonedBannerActive] = useState(false);
+  const [flyerImporterOpen, setFlyerImporterOpen] = useState(false);
+  const [flyerRawText, setFlyerRawText] = useState('');
+  const [importedStructureMeta, setImportedStructureMeta] = useState(null);
   const hydratedCodeRef = useRef('');
   const clonedKeyRef = useRef('');
 
@@ -370,6 +421,51 @@ export default function StartCharityPokerPage() {
       ? hydratedBlindLevels
       : plan.blindLevels;
 
+  const parsedFlyerStructure = useMemo(
+    () => parseTournamentStructureText(flyerRawText),
+    [flyerRawText]
+  );
+
+  const handleApplyFlyerStructure = () => {
+    const clockLevels = convertImportedLevelsToClockBlinds(parsedFlyerStructure);
+    if (clockLevels.length === 0) return;
+    setHydratedBlindLevels(clockLevels);
+    setCurrentLevelIdx(0);
+    setSecondsLeft((clockLevels[0]?.minutes || parsedFlyerStructure.defaultLevelMinutes || 20) * 60);
+    if (parsedFlyerStructure.buyInDollars) {
+      setBuyIn(Math.min(5000, Math.max(20, Math.round(parsedFlyerStructure.buyInDollars))));
+    }
+    setImportedStructureMeta({
+      summaryLabel: parsedFlyerStructure.summaryLabel,
+      buyInDollars: parsedFlyerStructure.buyInDollars,
+      guaranteeDollars: parsedFlyerStructure.guaranteeDollars,
+      startingChips: parsedFlyerStructure.startingChips,
+      payoutPercentages: parsedFlyerStructure.payoutPercentages,
+      parsedLevelCount: parsedFlyerStructure.parsedLevelCount,
+    });
+    if (step1Done && tableCode && captureToken) {
+      fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          captureToken,
+          tableCode,
+          code: tableCode,
+          vertical: 'charities',
+          eventTitle: eventTitle.trim() || organizationName.trim() || 'Charity Poker Fundraiser',
+          currentLevel: 1,
+          current_level: 1,
+          remainingSeconds: (clockLevels[0]?.minutes || 20) * 60,
+          remaining_seconds: (clockLevels[0]?.minutes || 20) * 60,
+          isPaused: !clockRunning,
+          is_paused: !clockRunning,
+          blindStructure: clockLevels,
+          blind_structure: clockLevels,
+        }),
+      }).catch(() => {});
+    }
+  };
+
   // Local-only 1-second projector timer (zero network calls)
   useEffect(() => {
     if (!clockRunning) return undefined;
@@ -426,6 +522,12 @@ export default function StartCharityPokerPage() {
             suggested_buyin_dollars: buyIn,
             tableSponsorDollars: tableSponsorPrice,
             table_sponsor_dollars: tableSponsorPrice,
+            ...(parsedInitialSponsors.length > 0
+              ? {
+                  sponsorBanners: parsedInitialSponsors,
+                  sponsor_banners: parsedInitialSponsors,
+                }
+              : {}),
           }),
         });
       } catch {
@@ -445,6 +547,7 @@ export default function StartCharityPokerPage() {
       activeBlindLevels,
       buyIn,
       tableSponsorPrice,
+      parsedInitialSponsors,
     ]
   );
 
@@ -539,6 +642,14 @@ export default function StartCharityPokerPage() {
       const creatorReferralCode =
         (typeof router.query.creator === 'string' && router.query.creator) ||
         (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
+      const refPlayer =
+        typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+          ? router.query.ref_player.trim()
+          : undefined;
+      const refHandle =
+        typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+          ? router.query.ref_handle.trim()
+          : undefined;
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -559,6 +670,8 @@ export default function StartCharityPokerPage() {
           smsOptIn,
           onlineOptIn: true,
           ref,
+          refPlayer,
+          refHandle,
           dealerReferralCode,
           creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
@@ -582,9 +695,11 @@ export default function StartCharityPokerPage() {
             durationHours,
             cobrandVendorName: cobrandVendorName || null,
             blindLevels: activeBlindLevels,
+            importedStructure: importedStructureMeta || null,
             requestVendorRfp,
             rfpTablesCount: Number(rfpTablesRequested) > 0 ? Number(rfpTablesRequested) : plan.tablesNeeded,
             rfpDealersCount: Number(rfpDealersRequested) > 0 ? Number(rfpDealersRequested) : plan.dealersRecommended,
+            ...(parsedInitialSponsors.length > 0 ? { sponsorBanners: parsedInitialSponsors } : {}),
           },
         }),
       });
@@ -614,7 +729,7 @@ export default function StartCharityPokerPage() {
         }
       }
       setCurrentLevelIdx(0);
-      setSecondsLeft((plan.blindLevels[0]?.minutes || 20) * 60);
+      setSecondsLeft((activeBlindLevels[0]?.minutes || 20) * 60);
       setStep1Done(true);
     } catch {
       setStep1Error(
@@ -684,6 +799,7 @@ export default function StartCharityPokerPage() {
             requestVendorRfp,
             rfpTablesCount: Number(rfpTablesRequested) > 0 ? Number(rfpTablesRequested) : plan.tablesNeeded,
             rfpDealersCount: Number(rfpDealersRequested) > 0 ? Number(rfpDealersRequested) : plan.dealersRecommended,
+            ...(parsedInitialSponsors.length > 0 ? { sponsorBanners: parsedInitialSponsors } : {}),
           },
         }),
       });
@@ -810,7 +926,7 @@ export default function StartCharityPokerPage() {
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.12), transparent 40%), #070b14',
+            'radial-gradient(circle at top left, rgba(56, 189, 248, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.12), transparent 40%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
@@ -835,7 +951,7 @@ export default function StartCharityPokerPage() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   minHeight: '48px',
-                  color: '#34d399',
+                  color: '#5cc8fb',
                   textDecoration: 'none',
                   fontWeight: 800,
                   fontSize: '15px',
@@ -850,7 +966,7 @@ export default function StartCharityPokerPage() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   minHeight: '48px',
-                  color: '#34d399',
+                  color: '#5cc8fb',
                   textDecoration: 'none',
                   fontWeight: 800,
                   fontSize: '15px',
@@ -951,8 +1067,8 @@ export default function StartCharityPokerPage() {
                   marginBottom: '14px',
                   padding: '14px 18px',
                   borderRadius: '14px',
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  border: '1.5px solid #10b981',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1.5px solid #38bdf8',
                   color: '#f8fafc',
                   fontSize: '14.5px',
                   fontWeight: 900,
@@ -1004,9 +1120,9 @@ export default function StartCharityPokerPage() {
                 style={{
                   padding: '5px 12px',
                   borderRadius: '999px',
-                  background: 'rgba(16, 185, 129, 0.14)',
-                  border: '1px solid rgba(16, 185, 129, 0.35)',
-                  color: '#34d399',
+                  background: 'rgba(56, 189, 248, 0.14)',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  color: '#5cc8fb',
                   fontSize: '12px',
                   fontWeight: 800,
                   textTransform: 'uppercase',
@@ -1102,10 +1218,10 @@ export default function StartCharityPokerPage() {
                       borderRadius: '12px',
                       border:
                         prizeMode === 'prize_in_kind'
-                          ? '2px solid #10b981'
+                          ? '2px solid #38bdf8'
                           : '1px solid rgba(255, 255, 255, 0.16)',
-                      background: prizeMode === 'prize_in_kind' ? 'rgba(16, 185, 129, 0.18)' : '#070b14',
-                      color: prizeMode === 'prize_in_kind' ? '#34d399' : '#cbd5e1',
+                      background: prizeMode === 'prize_in_kind' ? 'rgba(56, 189, 248, 0.18)' : '#070b14',
+                      color: prizeMode === 'prize_in_kind' ? '#5cc8fb' : '#cbd5e1',
                       fontWeight: 800,
                       fontSize: '13px',
                       cursor: 'pointer',
@@ -1164,7 +1280,7 @@ export default function StartCharityPokerPage() {
 
                   <Link
                     href={`/guides/charity-poker-by-state/${encodeURIComponent(activeStateGuide.slug)}`}
-                    style={{ fontSize: '13px', fontWeight: 800, color: '#34d399', textDecoration: 'none' }}
+                    style={{ fontSize: '13px', fontWeight: 800, color: '#5cc8fb', textDecoration: 'none' }}
                   >
                     {`Read ${activeStateGuide.name} State Guide & Checklist ->`}
                   </Link>
@@ -1191,13 +1307,13 @@ export default function StartCharityPokerPage() {
           >
             <div
               style={{
-                background: 'rgba(16, 185, 129, 0.12)',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
                 borderRadius: '16px',
                 padding: '18px',
               }}
             >
-              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 {tr('Projected Net Charity Raise', 'Recaudacion Neta Proyectada', 'Arrecadacao Liquida Projetada')}
               </div>
               <div style={{ fontSize: '30px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
@@ -1263,7 +1379,7 @@ export default function StartCharityPokerPage() {
               <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
                 {tr('Tables And Dealers Recommended', 'Mesas Y Crupieres Recomendados', 'Mesas E Dealers Recomendados')}
               </div>
-              <div style={{ fontSize: '28px', fontWeight: 900, color: '#34d399', marginTop: '4px' }}>
+              <div style={{ fontSize: '28px', fontWeight: 900, color: '#5cc8fb', marginTop: '4px' }}>
                 {`${plan.tablesNeeded} / ${plan.dealersRecommended}`}
               </div>
               <div style={{ fontSize: '12.5px', color: '#cbd5e1', marginTop: '4px' }}>
@@ -1277,7 +1393,7 @@ export default function StartCharityPokerPage() {
             <section
               style={{
                 background: '#111827',
-                border: '2px solid rgba(16, 185, 129, 0.45)',
+                border: '2px solid rgba(56, 189, 248, 0.45)',
                 borderRadius: '18px',
                 padding: '20px',
                 marginBottom: '22px',
@@ -1288,7 +1404,7 @@ export default function StartCharityPokerPage() {
               }}
             >
               <div>
-                <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#5cc8fb' }}>
                   {`PROJECTOR CLOCK UNLOCKED · ${tableCode}`}
                 </div>
                 <div style={{ fontSize: '46px', fontWeight: 900, fontVariantNumeric: 'tabular-nums', margin: '4px 0' }}>
@@ -1307,7 +1423,7 @@ export default function StartCharityPokerPage() {
                       padding: '0 18px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: clockRunning ? '#00d4ff' : '#10b981',
+                      background: clockRunning ? '#00d4ff' : '#f4f8ff',
                       color: '#070b14',
                       fontWeight: 900,
                       cursor: 'pointer',
@@ -1383,9 +1499,9 @@ export default function StartCharityPokerPage() {
                       minHeight: '48px',
                       padding: '0 16px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
-                      background: 'rgba(16, 185, 129, 0.14)',
-                      color: '#34d399',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      color: '#5cc8fb',
                       textDecoration: 'none',
                       fontWeight: 800,
                       fontSize: '14px',
@@ -1492,7 +1608,7 @@ export default function StartCharityPokerPage() {
                     <label htmlFor="ch-players" style={{ fontSize: '13.5px', fontWeight: 700, color: '#cbd5e1' }}>
                       Expected Donor Players
                     </label>
-                    <span style={{ fontWeight: 800, color: '#34d399' }}>{plan.expectedPlayers}</span>
+                    <span style={{ fontWeight: 800, color: '#5cc8fb' }}>{plan.expectedPlayers}</span>
                   </div>
                   <input
                     id="ch-players"
@@ -1502,7 +1618,7 @@ export default function StartCharityPokerPage() {
                     step="9"
                     value={expectedPlayers}
                     onChange={(e) => setExpectedPlayers(Number(e.target.value))}
-                    style={{ width: '100%', minHeight: '48px', accentColor: '#10b981', cursor: 'pointer' }}
+                    style={{ width: '100%', minHeight: '48px', accentColor: '#38bdf8', cursor: 'pointer' }}
                   />
                 </div>
 
@@ -1635,6 +1751,199 @@ export default function StartCharityPokerPage() {
                 </div>
               </div>
 
+              {/* INSTANT FLYER / BLIND SHEET IMPORTER (15-SEC AUTO-SETUP) */}
+              <div
+                data-testid="structure-flyer-importer-panel"
+                style={{
+                  marginTop: '18px',
+                  background: '#070b14',
+                  border: '1px solid rgba(56, 189, 248, 0.38)',
+                  borderRadius: '14px',
+                  padding: '14px',
+                  display: 'grid',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
+                      Instant Gala Structure Importer
+                    </div>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>
+                      Paste Flyer Or Blind Sheet (15-Sec Auto-Setup)
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="toggle-flyer-importer-btn"
+                    aria-expanded={flyerImporterOpen}
+                    onClick={() => setFlyerImporterOpen((v) => !v)}
+                    style={{
+                      minHeight: '38px',
+                      padding: '0 12px',
+                      borderRadius: '9px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: flyerImporterOpen ? '#1d4ed8' : '#0c192e',
+                      color: '#f8fafc',
+                      fontWeight: 800,
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {flyerImporterOpen ? 'Hide Importer' : 'Open Flyer Importer'}
+                  </button>
+                </div>
+
+                {importedStructureMeta ? (
+                  <div
+                    role="status"
+                    data-testid="imported-structure-active-badge"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      borderRadius: '9px',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      border: '1px solid #38bdf8',
+                      fontSize: '12.5px',
+                      fontWeight: 800,
+                      color: '#5cc8fb',
+                    }}
+                  >
+                    <span>{`Custom Structure Active: ${importedStructureMeta.summaryLabel}`}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHydratedBlindLevels(null);
+                        setImportedStructureMeta(null);
+                      }}
+                      style={{
+                        minHeight: '30px',
+                        padding: '0 10px',
+                        borderRadius: '6px',
+                        border: '1px solid rgba(148, 184, 224, 0.35)',
+                        background: '#070b14',
+                        color: '#cbd5e1',
+                        fontWeight: 700,
+                        fontSize: '11.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Reset Default
+                    </button>
+                  </div>
+                ) : null}
+
+                {flyerImporterOpen ? (
+                  <div style={{ display: 'grid', gap: '10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+                        Paste Any Charity Gala Flyer, TD Blind Sheet, Or CSV Schedule
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="load-sample-flyer-btn"
+                        onClick={() => setFlyerRawText(SAMPLE_CHARITY_FLYER_TEXT)}
+                        style={{
+                          minHeight: '32px',
+                          padding: '0 10px',
+                          borderRadius: '7px',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: 'rgba(56, 189, 248, 0.14)',
+                          color: '#5cc8fb',
+                          fontWeight: 800,
+                          fontSize: '12px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Load Sample Flyer
+                      </button>
+                    </div>
+
+                    <textarea
+                      rows={5}
+                      data-testid="flyer-importer-textarea"
+                      value={flyerRawText}
+                      onChange={(e) => setFlyerRawText(e.target.value)}
+                      placeholder={'$150 Buy-In\nLevel 1: 100/200 (200) 20m\n200 / 400 - 15 min\nBreak 10 min\n1st 50%, 2nd 30%, 3rd 20%'}
+                      aria-label="Paste Charity Tournament Flyer Or Blind Sheet"
+                      style={{
+                        width: '100%',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(148, 184, 224, 0.3)',
+                        background: '#111827',
+                        color: '#f8fafc',
+                        padding: '10px 12px',
+                        fontSize: '13.5px',
+                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+
+                    {flyerRawText.trim() ? (
+                      <div
+                        data-testid="flyer-importer-preview"
+                        style={{
+                          background: '#111827',
+                          border: '1px solid rgba(56, 189, 248, 0.28)',
+                          borderRadius: '10px',
+                          padding: '10px 12px',
+                          display: 'grid',
+                          gap: '8px',
+                        }}
+                      >
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                          {parsedFlyerStructure.summaryLabel}
+                        </div>
+                        {parsedFlyerStructure.levels.length > 0 ? (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                            {parsedFlyerStructure.levels.slice(0, 8).map((item, idx) => (
+                              <span
+                                key={`ch-imp-${idx}`}
+                                style={{
+                                  padding: '3px 8px',
+                                  borderRadius: '6px',
+                                  background: item.isBreak ? 'rgba(56, 189, 248, 0.16)' : 'rgba(244, 248, 255, 0.14)',
+                                  border: item.isBreak ? '1px solid #38bdf8' : '1px solid rgba(244, 248, 255, 0.4)',
+                                  color: item.isBreak ? '#38bdf8' : '#e2e8f0',
+                                  fontSize: '11.5px',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {item.isBreak
+                                  ? `Break (${item.durationMinutes}m)`
+                                  : `L${item.level}: ${item.smallBlind}/${item.bigBlind}${item.bigBlindAnte ? ` (${item.bigBlindAnte})` : ''} ${item.durationMinutes}m`}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                        <button
+                          type="button"
+                          data-testid="apply-imported-structure-btn"
+                          disabled={parsedFlyerStructure.parsedLevelCount === 0}
+                          onClick={handleApplyFlyerStructure}
+                          style={{
+                            minHeight: '42px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: parsedFlyerStructure.parsedLevelCount > 0 ? '#38bdf8' : '#1e293b',
+                            color: parsedFlyerStructure.parsedLevelCount > 0 ? '#070b14' : '#64748b',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                            cursor: parsedFlyerStructure.parsedLevelCount > 0 ? 'pointer' : 'not-allowed',
+                          }}
+                        >
+                          Apply Structure To Live 4K Clock
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+
               <div style={{ marginTop: '18px' }}>
                 <div style={{ fontSize: '14px', fontWeight: 800, color: '#cbd5e1', marginBottom: '8px' }}>
                   {`${durationHours}-Hour Fundraiser Blind Schedule (Starting Stack ${plan.startingStack.toLocaleString()})`}
@@ -1660,7 +1969,7 @@ export default function StartCharityPokerPage() {
                     <tbody>
                       {activeBlindLevels.map((lvl) => (
                         <tr key={lvl.level} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                          <td style={{ padding: '7px 12px', fontWeight: 800, color: '#34d399' }}>{lvl.level}</td>
+                          <td style={{ padding: '7px 12px', fontWeight: 800, color: '#5cc8fb' }}>{lvl.level}</td>
                           <td style={{ padding: '7px 12px', fontWeight: 700 }}>
                             {`${lvl.smallBlind.toLocaleString()} / ${lvl.bigBlind.toLocaleString()}`}
                           </td>
@@ -1680,7 +1989,7 @@ export default function StartCharityPokerPage() {
             <section
               style={{
                 background: '#111827',
-                border: '1px solid rgba(16, 185, 129, 0.35)',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
                 borderRadius: '18px',
                 padding: '24px 22px',
                 boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
@@ -1704,8 +2013,8 @@ export default function StartCharityPokerPage() {
                       display: 'inline-block',
                       padding: '4px 10px',
                       borderRadius: '8px',
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      color: '#34d399',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      color: '#5cc8fb',
                       fontSize: '12px',
                       fontWeight: 800,
                       marginBottom: '10px',
@@ -1743,6 +2052,14 @@ export default function StartCharityPokerPage() {
                       state: stateCode || selectedStateCode || undefined,
                       maxSeats: plan.expectedPlayers,
                       ref: typeof router.query.ref === 'string' ? router.query.ref : undefined,
+                      refPlayer:
+                        typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+                          ? router.query.ref_player.trim()
+                          : undefined,
+                      refHandle:
+                        typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+                          ? router.query.ref_handle.trim()
+                          : undefined,
                       dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
                       creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                       landingPath: router.asPath || '/start/charity-poker',
@@ -1764,6 +2081,9 @@ export default function StartCharityPokerPage() {
                         requestVendorRfp,
                         rfpTablesCount: Number(rfpTablesRequested) > 0 ? Number(rfpTablesRequested) : plan.tablesNeeded,
                         rfpDealersCount: Number(rfpDealersRequested) > 0 ? Number(rfpDealersRequested) : plan.dealersRecommended,
+                        ...(parsedInitialSponsors.length > 0
+                          ? { sponsorBanners: parsedInitialSponsors }
+                          : {}),
                       },
                     })}
                     onGeoDetected={({ city: gCity, state: gState }) => {
@@ -1825,9 +2145,9 @@ export default function StartCharityPokerPage() {
                             minHeight: '48px',
                             padding: '0 14px',
                             borderRadius: '10px',
-                            border: '1px solid #34d399',
-                            background: 'rgba(16, 185, 129, 0.2)',
-                            color: '#34d399',
+                            border: '1px solid #5cc8fb',
+                            background: 'rgba(56, 189, 248, 0.2)',
+                            color: '#5cc8fb',
                             fontWeight: 800,
                             cursor: 'pointer',
                           }}
@@ -1887,6 +2207,39 @@ export default function StartCharityPokerPage() {
                       />
                     </div>
 
+                    <div>
+                      <label
+                        htmlFor="ch-initial-sponsors"
+                        style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
+                      >
+                        Initial Table Sponsors (For 4K Wall TV Rotation)
+                      </label>
+                      <textarea
+                        id="ch-initial-sponsors"
+                        data-testid="charity-initial-sponsors-input"
+                        rows={3}
+                        value={initialSponsorsText}
+                        onChange={(e) => setInitialSponsorsText(e.target.value)}
+                        placeholder="Example: Lone Star Steakhouse | Title Gala Sponsor | Official Dinner Partner"
+                        aria-label="Initial Table Sponsors For 4K Wall TV Rotation"
+                        style={{
+                          width: '100%',
+                          borderRadius: '12px',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          background: '#070b14',
+                          color: '#ffffff',
+                          padding: '10px 14px',
+                          fontSize: '14px',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                      {parsedInitialSponsors.length > 0 ? (
+                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', marginTop: '4px' }}>
+                          {`${parsedInitialSponsors.length} Sponsor${parsedInitialSponsors.length === 1 ? '' : 's'} Queued For 4K TV Spotlight Rotation`}
+                        </div>
+                      ) : null}
+                    </div>
+
                     <label
                       style={{
                         display: 'flex',
@@ -1907,7 +2260,7 @@ export default function StartCharityPokerPage() {
                         type="checkbox"
                         checked={smsOptIn}
                         onChange={(e) => setSmsOptIn(e.target.checked)}
-                        style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
+                        style={{ width: '20px', height: '20px', accentColor: '#38bdf8', flexShrink: 0 }}
                       />
                       <span>
                         Send Me SMS Donor RSVP And Sponsor Pledge Alerts (Reply STOP To Opt Out)
@@ -1934,7 +2287,7 @@ export default function StartCharityPokerPage() {
                         type="checkbox"
                         checked={requestVendorRfp}
                         onChange={(e) => setRequestVendorRfp(e.target.checked)}
-                        style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0, fontSize: '16px' }}
+                        style={{ width: '20px', height: '20px', accentColor: '#38bdf8', flexShrink: 0, fontSize: '16px' }}
                       />
                       <span>
                         Need Certified Poker Tables &amp; Professional Dealers For This Gala? Match With Local Casino Party Vendors
@@ -2000,7 +2353,7 @@ export default function StartCharityPokerPage() {
                         minHeight: '52px',
                         borderRadius: '14px',
                         border: 'none',
-                        background: 'linear-gradient(135deg, #10b981, #34d399)',
+                        background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '16px',
@@ -2020,8 +2373,8 @@ export default function StartCharityPokerPage() {
                       role="status"
                       data-testid="vendor-rfp-match-summary"
                       style={{
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        border: '1.5px solid #10b981',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        border: '1.5px solid #38bdf8',
                         borderRadius: '14px',
                         padding: '14px 16px',
                         color: '#f8fafc',
@@ -2048,13 +2401,13 @@ export default function StartCharityPokerPage() {
                   {charityEventUrl && (
                     <div
                       style={{
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        border: '2px solid #10b981',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        border: '2px solid #38bdf8',
                         borderRadius: '16px',
                         padding: '18px',
                       }}
                     >
-                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                         LIVE PUBLIC CHARITY RSVP PAGE CREATED!
                       </div>
                       <div style={{ fontSize: '18px', fontWeight: 900, color: '#ffffff', margin: '6px 0 12px' }}>
@@ -2071,7 +2424,7 @@ export default function StartCharityPokerPage() {
                               minHeight: '48px',
                               padding: '0 18px',
                               borderRadius: '12px',
-                              background: '#10b981',
+                              background: '#38bdf8',
                               color: '#070b14',
                               textDecoration: 'none',
                               fontWeight: 900,
@@ -2090,7 +2443,7 @@ export default function StartCharityPokerPage() {
                               minHeight: '48px',
                               padding: '0 18px',
                               borderRadius: '12px',
-                              background: '#10b981',
+                              background: '#38bdf8',
                               color: '#070b14',
                               textDecoration: 'none',
                               fontWeight: 900,
@@ -2340,7 +2693,7 @@ export default function StartCharityPokerPage() {
                           padding: '8px 12px',
                           borderRadius: '12px',
                           background: '#081121',
-                          border: '1px solid rgba(16, 185, 129, 0.4)',
+                          border: '1px solid rgba(56, 189, 248, 0.4)',
                           cursor: 'pointer',
                           fontSize: '13px',
                           color: '#f8fafc',
@@ -2350,7 +2703,7 @@ export default function StartCharityPokerPage() {
                           type="checkbox"
                           checked={requestVendorRfp}
                           onChange={(e) => setRequestVendorRfp(e.target.checked)}
-                          style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0, fontSize: '16px' }}
+                          style={{ width: '20px', height: '20px', accentColor: '#38bdf8', flexShrink: 0, fontSize: '16px' }}
                         />
                         <span>
                           Need Certified Poker Tables &amp; Professional Dealers For This Gala? Match With Local Casino Party Vendors
@@ -2377,7 +2730,7 @@ export default function StartCharityPokerPage() {
                               width: '100%',
                               minHeight: '44px',
                               borderRadius: '10px',
-                              border: '1px solid rgba(16, 185, 129, 0.4)',
+                              border: '1px solid rgba(56, 189, 248, 0.4)',
                               background: '#060d1a',
                               color: '#f8fafc',
                               padding: '0 12px',
@@ -2397,7 +2750,7 @@ export default function StartCharityPokerPage() {
                               width: '100%',
                               minHeight: '44px',
                               borderRadius: '10px',
-                              border: '1px solid rgba(16, 185, 129, 0.4)',
+                              border: '1px solid rgba(56, 189, 248, 0.4)',
                               background: '#060d1a',
                               color: '#f8fafc',
                               padding: '0 12px',
@@ -2444,7 +2797,7 @@ export default function StartCharityPokerPage() {
                       gap: '10px',
                     }}
                   >
-                    <div style={{ fontSize: '14px', fontWeight: 900, color: '#34d399' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 900, color: '#5cc8fb' }}>
                       1-Click Opted-In Donor & Past Player Roster Importer
                     </div>
                     <div style={{ fontSize: '12.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
@@ -2455,7 +2808,7 @@ export default function StartCharityPokerPage() {
                       <div style={{ color: '#fca5a5', fontSize: '13px', fontWeight: 700 }}>{rosterError}</div>
                     )}
                     {rosterResult && (
-                      <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800 }}>
+                      <div style={{ color: '#5cc8fb', fontSize: '13px', fontWeight: 800 }}>
                         {`Imported ${rosterResult.imported} Opted-In Donor Contacts (${rosterResult.rejected} Skipped).`}
                       </div>
                     )}
@@ -2487,7 +2840,7 @@ export default function StartCharityPokerPage() {
                         padding: '8px 10px',
                         borderRadius: '10px',
                         background: '#081121',
-                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
                         fontSize: '12.5px',
                         color: '#cbd5e1',
                         cursor: 'pointer',
@@ -2497,7 +2850,7 @@ export default function StartCharityPokerPage() {
                         type="checkbox"
                         checked={optedInConfirmed}
                         onChange={(e) => setOptedInConfirmed(e.target.checked)}
-                        style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                        style={{ width: '18px', height: '18px', accentColor: '#38bdf8', flexShrink: 0 }}
                       />
                       <span>I Confirm Every Imported Donor Or Sponsor Contact Explicitly Opted In</span>
                     </label>
@@ -2510,9 +2863,9 @@ export default function StartCharityPokerPage() {
                           flex: 1,
                           minHeight: '46px',
                           borderRadius: '10px',
-                          border: '1px solid rgba(16, 185, 129, 0.45)',
-                          background: 'rgba(16, 185, 129, 0.16)',
-                          color: '#34d399',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: 'rgba(56, 189, 248, 0.16)',
+                          color: '#5cc8fb',
                           fontWeight: 900,
                           fontSize: '14px',
                           cursor: rosterImporting ? 'wait' : 'pointer',
@@ -2611,7 +2964,7 @@ export default function StartCharityPokerPage() {
                         </div>
                       ) : null}
                       {exportSponsorsMsg ? (
-                        <div role="status" style={{ fontSize: '12.5px', fontWeight: 800, color: '#10b981' }}>
+                        <div role="status" style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
                           {exportSponsorsMsg}
                         </div>
                       ) : null}
@@ -2655,7 +3008,7 @@ export default function StartCharityPokerPage() {
               }}
             >
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
                   {'501(c)(3) Committee & Corporate Sponsor One-Pager'}
                 </div>
                 <h2 style={{ margin: '4px 0 0', fontSize: '19px', fontWeight: 900 }}>
@@ -2771,7 +3124,7 @@ export default function StartCharityPokerPage() {
                 >
                   <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
                     <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>Projected Net Charity Proceeds</div>
-                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
+                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
                       {`$${Number(plan.netCharityRaise ?? plan.netToCharity ?? 0).toLocaleString()}`}
                     </div>
                     <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>

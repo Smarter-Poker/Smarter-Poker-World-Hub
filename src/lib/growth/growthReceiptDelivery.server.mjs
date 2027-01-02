@@ -63,6 +63,31 @@ async function isContactSuppressed(supabase, email, phoneE164) {
 
   if (cleanPhone) {
     try {
+      if (typeof supabase.rpc === 'function') {
+        const { data: rpcSup, error: rpcErr } = await Promise.resolve(
+          supabase.rpc('fn_sms_number_is_suppressed', { p_phone: cleanPhone })
+        );
+        if (!rpcErr && rpcSup === true) {
+          return true;
+        }
+      }
+    } catch {
+      /* fallback to table checks in lightweight unit mocks */
+    }
+    try {
+      const { data: subOptOut, error: subErr } = await supabase
+        .from('newsletter_subscribers')
+        .select('id')
+        .eq('email', `sms:${cleanPhone}`.toLowerCase())
+        .eq('is_active', false)
+        .limit(1);
+      if (!subErr && Array.isArray(subOptOut) && subOptOut.length > 0) {
+        return true;
+      }
+    } catch {
+      /* fail-soft in lightweight unit mocks */
+    }
+    try {
       const { data: smsSup, error: smsErr } = await supabase
         .from('sms_delivery_receipts')
         .select('sid')
@@ -197,10 +222,10 @@ export async function sendGrowthCaptureReceipt(
         `<p style="margin:0 0 10px;font-size:14px;"><strong>1. Live 4K TV Blind Clock:</strong><br><a href="${escapeHtml(tvClockUrl)}" style="color:#38bdf8;">${escapeHtml(tvClockUrl)}</a></p>`,
         `<p style="margin:0 0 10px;font-size:14px;"><strong>2. Saved Organizer Setup:</strong><br><a href="${escapeHtml(clockUrl)}" style="color:#38bdf8;">${escapeHtml(clockUrl)}</a></p>`,
         `<p style="margin:0 0 10px;font-size:14px;"><strong>3. Printable QR Table-Tent Card:</strong><br><a href="${escapeHtml(tableTentUrl)}" style="color:#38bdf8;">${escapeHtml(tableTentUrl)}</a></p>`,
-        `<p style="margin:0 0 10px;font-size:14px;"><strong>4. Player Mobile Seat Check-In &amp; Pocket Clock:</strong><br><a href="${escapeHtml(tableScanUrl)}" style="color:#34d399;">${escapeHtml(tableScanUrl)}</a></p>`,
+        `<p style="margin:0 0 10px;font-size:14px;"><strong>4. Player Mobile Seat Check-In &amp; Pocket Clock:</strong><br><a href="${escapeHtml(tableScanUrl)}" style="color:#5cc8fb;">${escapeHtml(tableScanUrl)}</a></p>`,
         `<p style="margin:0${charityUrl ? ' 0 10px' : ''};font-size:14px;"><strong>5. Downloadable 1080x1920 Story &amp; Promo QR Flyer:</strong><br><a href="${escapeHtml(eventFlyerUrl)}" style="color:#38bdf8;">${escapeHtml(eventFlyerUrl)}</a></p>`,
         charityUrl
-          ? `<p style="margin:0;font-size:14px;"><strong>6. Public Charity RSVP &amp; Table-Sponsor Page:</strong><br><a href="${escapeHtml(charityUrl)}" style="color:#34d399;">${escapeHtml(charityUrl)}</a></p>`
+          ? `<p style="margin:0;font-size:14px;"><strong>6. Public Charity RSVP &amp; Table-Sponsor Page:</strong><br><a href="${escapeHtml(charityUrl)}" style="color:#5cc8fb;">${escapeHtml(charityUrl)}</a></p>`
           : '',
         '</div>',
         '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
@@ -310,7 +335,7 @@ export async function sendGrowthCaptureReceipt(
             await sendTransactionalEmail({
               to: ownerEmail,
               subject: `[Unclaimed Listing Claimed] ${claimTitle} (${cleanCode}) - Smarter.Poker`,
-              html: `<div style="background:#060d1a;color:#f8fafc;padding:20px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#38bdf8;">Unclaimed Directory Listing Claimed</h2><p style="margin:0 0 12px;color:#cbd5e1;">Organizer <strong>${escapeHtml(displayName || cleanEmail || cleanPhone || 'Director')}</strong> claimed <strong>${escapeHtml(claimTitle)}</strong> (${escapeHtml(cleanCode)}).</p><a href="${escapeHtml(buildPublicUrl(crmPath))}" style="color:#10b981;font-weight:700;">Open In Growth Leads CRM</a><p style="font-size:12px;color:#94a3b8;margin:16px 0 0;">${escapeHtml(POSTAL_ADDRESS)}</p></div>`,
+              html: `<div style="background:#060d1a;color:#f8fafc;padding:20px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#38bdf8;">Unclaimed Directory Listing Claimed</h2><p style="margin:0 0 12px;color:#cbd5e1;">Organizer <strong>${escapeHtml(displayName || cleanEmail || cleanPhone || 'Director')}</strong> claimed <strong>${escapeHtml(claimTitle)}</strong> (${escapeHtml(cleanCode)}).</p><a href="${escapeHtml(buildPublicUrl(crmPath))}" style="color:#38bdf8;font-weight:700;">Open In Growth Leads CRM</a><p style="font-size:12px;color:#94a3b8;margin:16px 0 0;">${escapeHtml(POSTAL_ADDRESS)}</p></div>`,
               text: `Unclaimed Directory Listing Claimed: ${claimTitle} (${cleanCode})\nOrganizer: ${displayName || cleanEmail || cleanPhone || 'Director'}\nCRM: ${buildPublicUrl(crmPath)}\n${POSTAL_ADDRESS}`,
               idempotencyKey: `owner-claim-alert-${cleanCode}-${cleanLeadId}`,
               fetchImpl,

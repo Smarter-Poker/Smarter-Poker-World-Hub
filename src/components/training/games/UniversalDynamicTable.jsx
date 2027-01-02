@@ -754,7 +754,7 @@ function SeatAvatar({ src, label, fontSize, tableCutout = false, bustScale = 1 }
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: 'radial-gradient(circle at 50% 26%, #2a2a2e 0%, #141416 66%, #08080a 100%)',
-                color: 'rgba(255,214,122,0.92)',
+                color: 'rgba(134,218,255,0.92)',
                 fontSize,
                 fontWeight: 900,
                 letterSpacing: 0.5,
@@ -1198,11 +1198,11 @@ function getClubArenaChipStyle(rawAmount) {
 }
 
 // Phase 28: GTO Wizard-style color-coded action buttons with sizing differentiation
-// CHECK = green passive, FOLD = muted blue-grey, CALL = teal
+// CHECK = chrome white passive, FOLD = muted blue-grey, CALL = blue
 // BET/RAISE = red intensity gradient: small bets lighter, big bets deeper, overbet/allin darkest
 const ACTION_COLORS = {
     fold: { bg: 'var(--sp-fg-faint)', border: 'var(--sp-bg-elev2)', text: 'var(--sp-fg)', accent: 'var(--sp-fg-faint)' },
-    check: { bg: 'var(--sp-accent-emerald)', border: 'var(--sp-accent-emerald)', text: '#f0fdf4', accent: 'var(--sp-accent-emerald)' },
+    check: { bg: 'var(--sp-accent-emerald)', border: 'var(--sp-accent-emerald)', text: '#0a1829', accent: 'var(--sp-accent-emerald)' },
     call: { bg: 'var(--sp-accent-blue)', border: 'var(--sp-accent-blue)', text: '#eff6ff', accent: 'var(--sp-accent-blue)' },
     betsmall: { bg: 'var(--sp-accent-red)', border: 'var(--sp-accent-red)', text: 'var(--sp-fg)', accent: 'var(--sp-accent-red)' },
     betlarge: { bg: 'var(--sp-accent-red)', border: 'var(--sp-accent-red)', text: 'var(--sp-fg)', accent: 'var(--sp-accent-red)' },
@@ -1249,7 +1249,7 @@ function LoadingSkeleton() {
                     }} />
                     <div style={{
                         position: 'absolute', inset: 8, borderRadius: '50%',
-                        background: arenaTheme ? arenaTheme.feltLayers : 'radial-gradient(ellipse at 50% 40%, #1a472a 0%, #0d2a18 55%, #081a10 100%)',
+                        background: arenaTheme ? arenaTheme.feltLayers : 'radial-gradient(ellipse at 50% 40%, #1a3f60 0%, #10243a 55%, #0b1624 100%)',
                     }} />
                 </div>
                 <div style={loadingStyles.loadingText}>Dealing...</div>
@@ -1436,8 +1436,8 @@ function TrainingResultPopupModal({
     confidenceCalibration = null,
     stakesBigBlindDollars = 0,
 }) {
-    const accentColor = verdictCorrect ? '#4be89a' : '#ff6674';
-    const accentBorder = verdictCorrect ? 'rgba(75, 232, 154, 0.48)' : 'rgba(255, 102, 116, 0.52)';
+    const accentColor = verdictCorrect ? '#7cd4fe' : '#ff6674';
+    const accentBorder = verdictCorrect ? 'rgba(124, 212, 254, 0.48)' : 'rgba(255, 102, 116, 0.52)';
     const hasMeasuredEV = evLossMeasured === true && typeof evLoss === 'number' && Number.isFinite(evLoss);
     const actionPresentation = rangeModeGrid?.actionPresentation || null;
     const [showResultDetails, setShowResultDetails] = React.useState(false);
@@ -1915,7 +1915,7 @@ function TrainingResultPopupModal({
                         padding: '13px 16px',
                         borderBottom: `1px solid ${accentBorder}`,
                         background: verdictCorrect
-                            ? 'linear-gradient(180deg, rgba(16, 185, 129, 0.22) 0%, rgba(6, 22, 34, 0.94) 100%)'
+                            ? 'linear-gradient(180deg, rgba(56, 189, 248, 0.22) 0%, rgba(6, 22, 34, 0.94) 100%)'
                             : 'linear-gradient(180deg, rgba(239, 68, 68, 0.24) 0%, rgba(16, 12, 24, 0.94) 100%)',
                     }}
                 >
@@ -1950,12 +1950,12 @@ function TrainingResultPopupModal({
                                                 fontSize: 11,
                                                 fontWeight: 800,
                                                 border: severityTier.isPenalized === false
-                                                    ? '1px solid rgba(75, 232, 154, 0.5)'
+                                                    ? '1px solid rgba(244, 248, 255, 0.5)'
                                                     : '1px solid rgba(134, 218, 255, 0.45)',
                                                 background: severityTier.isPenalized === false
-                                                    ? 'rgba(16, 185, 129, 0.18)'
+                                                    ? 'rgba(56, 189, 248, 0.18)'
                                                     : 'rgba(15, 23, 42, 0.72)',
-                                                color: severityTier.isPenalized === false ? '#6ee7b7' : '#86daff',
+                                                color: severityTier.isPenalized === false ? '#f4f8ff' : '#86daff',
                                             }}
                                         >
                                             {severityTier.label}
@@ -2112,7 +2112,7 @@ function TrainingResultPopupModal({
                                     <div style={{ color: '#b4c9db', fontSize: 12, fontWeight: 600 }}>{portugueseFlop ? flopLabelPt(frequencyFeedback?.heading || 'Resposta revisada') : frequencyFeedback?.heading || 'Reviewed Answer'}</div>
                                     <div style={{
                                         marginTop: 4,
-                                        color: '#4be89a',
+                                        color: '#7cd4fe',
                                         fontFamily: RESULT_POPUP_DISPLAY_FONT,
                                         fontSize: 22,
                                         fontWeight: 800,
@@ -2224,12 +2224,12 @@ function TrainingResultPopupModal({
                                                 </span>
                                             )}
                                             {Number(ploTaxonomy.wrapOuts) > 0 && (
-                                                <span style={{ color: '#22C55E' }}>
+                                                <span style={{ color: '#38BDF8' }}>
                                                     {`| ${countLabel(Number(ploTaxonomy.wrapOuts), 'Wrap Out')}`}
                                                 </span>
                                             )}
                                             {ploTaxonomy.hasNutFlushBlocker && (
-                                                <span style={{ color: '#22C55E' }}>
+                                                <span style={{ color: '#38BDF8' }}>
                                                     | Nut Flush Blocker
                                                 </span>
                                             )}
@@ -2278,9 +2278,9 @@ function TrainingResultPopupModal({
                                                 style={{
                                                     padding: '4px 9px',
                                                     borderRadius: 6,
-                                                    border: '1px solid rgba(75, 232, 154, 0.45)',
-                                                    background: showTrustDrawer ? 'rgba(75, 232, 154, 0.22)' : 'rgba(16, 185, 129, 0.12)',
-                                                    color: '#a7f3d0',
+                                                    border: '1px solid rgba(124, 212, 254, 0.45)',
+                                                    background: showTrustDrawer ? 'rgba(124, 212, 254, 0.22)' : 'rgba(56, 189, 248, 0.12)',
+                                                    color: '#bae6fd',
                                                     fontSize: 12,
                                                     fontWeight: 700,
                                                     cursor: 'pointer',
@@ -2337,9 +2337,9 @@ function TrainingResultPopupModal({
                                                     style={{
                                                         padding: '4px 9px',
                                                         borderRadius: 6,
-                                                        border: '1px solid rgba(34, 197, 94, 0.55)',
-                                                        background: 'rgba(34, 197, 94, 0.18)',
-                                                        color: '#6ee7b7',
+                                                        border: '1px solid rgba(56, 189, 248, 0.55)',
+                                                        background: 'rgba(56, 189, 248, 0.18)',
+                                                        color: '#a5dcfb',
                                                         fontSize: 12,
                                                         fontWeight: 700,
                                                         cursor: navigatingLinkedNode ? 'wait' : 'pointer',
@@ -2395,8 +2395,8 @@ function TrainingResultPopupModal({
                                             style={{
                                                 padding: '6px 10px',
                                                 borderRadius: 6,
-                                                background: strictRngGrade.bandHit ? 'rgba(34, 197, 94, 0.16)' : 'rgba(248, 113, 113, 0.16)',
-                                                border: `1px solid ${strictRngGrade.bandHit ? 'rgba(34, 197, 94, 0.5)' : 'rgba(248, 113, 113, 0.5)'}`,
+                                                background: strictRngGrade.bandHit ? 'rgba(56, 189, 248, 0.16)' : 'rgba(248, 113, 113, 0.16)',
+                                                border: `1px solid ${strictRngGrade.bandHit ? 'rgba(56, 189, 248, 0.5)' : 'rgba(248, 113, 113, 0.5)'}`,
                                                 color: '#f8fafc',
                                                 fontSize: 12,
                                             }}
@@ -2505,7 +2505,7 @@ function TrainingResultPopupModal({
                                     fam === 'all_in' ? '#dc2626'
                                     : fam === 'raise' ? '#ea580c'
                                     : fam === 'bet' ? '#ef4444'
-                                    : fam === 'call' ? '#22c55e'
+                                    : fam === 'call' ? '#f4f8ff'
                                     : fam === 'check' ? '#38bdf8'
                                     : '#475569'
                                 );
@@ -2552,9 +2552,9 @@ function TrainingResultPopupModal({
                                                 </div>
                                                 {ra.heroNutSharePct !== null && (
                                                     <div>
-                                                        <div style={{ color: '#94a3b8', marginBottom: 2 }}>Nut Share (&gt;=80% Eq): <strong style={{ color: '#6ee7b7' }}>{ra.heroNutSharePct}%</strong>{ra.villainNutSharePct !== null ? ` Vs ${ra.villainNutSharePct}%` : ''}</div>
+                                                        <div style={{ color: '#94a3b8', marginBottom: 2 }}>Nut Share (&gt;=80% Eq): <strong style={{ color: '#a5dcfb' }}>{ra.heroNutSharePct}%</strong>{ra.villainNutSharePct !== null ? ` Vs ${ra.villainNutSharePct}%` : ''}</div>
                                                         <div style={{ height: 5, borderRadius: 99, background: 'rgba(148,163,184,0.22)', overflow: 'hidden' }}>
-                                                            <div style={{ width: `${Math.max(4, Math.min(100, ra.heroNutSharePct * 2.5))}%`, height: '100%', background: '#4be89a' }} />
+                                                            <div style={{ width: `${Math.max(4, Math.min(100, ra.heroNutSharePct * 2.5))}%`, height: '100%', background: '#7cd4fe' }} />
                                                         </div>
                                                     </div>
                                                 )}
@@ -2687,7 +2687,7 @@ function TrainingResultPopupModal({
                                                             : isPair
                                                                 ? 'rgba(86, 216, 255, 0.2)'
                                                                 : isSuited
-                                                                    ? 'rgba(34, 197, 94, 0.14)'
+                                                                    ? 'rgba(56, 189, 248, 0.14)'
                                                                     : 'rgba(255, 255, 255, 0.05)',
                                                         border: isHeroCell ? '1.5px solid #8de6ff' : '1px solid rgba(255,255,255,0.06)',
                                                     }}
@@ -5713,7 +5713,7 @@ function UniversalDynamicTable({
         if (accuracy >= 85) return { label: 'EXPERT', color: 'var(--sp-accent-red)', bg: 'rgba(239,68,68,0.15)' };
         if (accuracy >= 70) return { label: 'HARD', color: '#86daff', bg: 'rgba(249,115,22,0.15)' };
         if (accuracy >= 50) return { label: 'MEDIUM', color: '#86daff', bg: 'rgba(86, 216, 255,0.15)' };
-        return { label: 'EASY', color: 'var(--sp-accent-green)', bg: 'rgba(34,197,94,0.15)' };
+        return { label: 'EASY', color: 'var(--sp-accent-green)', bg: 'rgba(56,189,248,0.15)' };
     }, [questionNumber, sessionMistakes]);
 
     // Phase 3: Store question for retry + trigger EV popup on feedback
@@ -6642,10 +6642,10 @@ function UniversalDynamicTable({
                 // Best action — bright green glow
                 return {
                     ...baseStyle,
-                    background: '#1a3a2a',
+                    background: '#1f344a',
                     borderColor: 'var(--sp-accent-green)',
                     color: 'var(--sp-accent-green)',
-                    boxShadow: '0 0 8px rgba(34, 197, 94, 0.25)',
+                    boxShadow: '0 0 8px rgba(56, 189, 248, 0.25)',
                     // TRAIN-WIRE-UDT-ACTIONBTN-1 fix: explicit opacity 1 cancels ActionButton's disabled-state 0.55 fade
                     opacity: 1,
                 };
@@ -6948,13 +6948,13 @@ function UniversalDynamicTable({
                    Slow, so it reads as "this seat is live" and not as an alarm. */
                 @keyframes sp-seat-rim {
                     0%, 100% {
-                        box-shadow: 0 0 0 2px rgba(255,199,84,0.85),
-                                    0 0 14px 2px rgba(255,178,44,0.45),
+                        box-shadow: 0 0 0 2px rgba(134,218,255,0.85),
+                                    0 0 14px 2px rgba(134,218,255,0.45),
                                     inset 0 2px 6px rgba(0,0,0,0.55);
                     }
                     50% {
-                        box-shadow: 0 0 0 2.5px rgba(255,214,120,1),
-                                    0 0 26px 7px rgba(255,178,44,0.60),
+                        box-shadow: 0 0 0 2.5px rgba(134,218,255,1),
+                                    0 0 26px 7px rgba(134,218,255,0.60),
                                     inset 0 2px 6px rgba(0,0,0,0.55);
                     }
                 }
@@ -7162,7 +7162,7 @@ function UniversalDynamicTable({
                 }
                 .sp-club-gto-actions [data-action='raise']:not(:disabled),
                 .sp-club-gto-actions [data-action='bet']:not(:disabled) {
-                    background: linear-gradient(180deg,#14df75 0%,#00ad4e 56%,#006d30 100%) padding-box, linear-gradient(180deg,#cde7f8 0%,#7ba0bc 38%,#47647a 74%,#8db2cc 100%) border-box !important;
+                    background: linear-gradient(180deg,#8fa6be 0%,#5f7690 40%,#2f4257 100%) padding-box, linear-gradient(180deg,#cde7f8 0%,#7ba0bc 38%,#47647a 74%,#8db2cc 100%) border-box !important;
                     background-origin: border-box !important;
                 }
                 .sp-club-gto-actions [data-action='allin']:not(:disabled) {
@@ -7174,7 +7174,7 @@ function UniversalDynamicTable({
                     background-origin: border-box !important;
                 }
                 .sp-training-feedback {
-                    scrollbar-color: rgba(83, 242, 160, .6) rgba(0, 0, 0, .28);
+                    scrollbar-color: rgba(148, 220, 254, .6) rgba(0, 0, 0, .28);
                     scrollbar-width: thin;
                 }
                 /* Phase 8: Post-answer result is now a centered #SMARTERDESIGN popup modal,
@@ -7498,9 +7498,9 @@ function UniversalDynamicTable({
                                                 fontSize: 12,
                                                 fontWeight: 800,
                                                 cursor: 'pointer',
-                                                border: isBsActive ? '1px solid rgba(16, 185, 129, 0.75)' : '1px solid rgba(255,255,255,0.12)',
-                                                background: isBsActive ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.04)',
-                                                color: isBsActive ? '#6ee7b7' : '#94a3b8',
+                                                border: isBsActive ? '1px solid rgba(56, 189, 248, 0.75)' : '1px solid rgba(255,255,255,0.12)',
+                                                background: isBsActive ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.04)',
+                                                color: isBsActive ? '#a5dcfb' : '#94a3b8',
                                             }}
                                         >
                                             {bs.label}
@@ -7520,9 +7520,9 @@ function UniversalDynamicTable({
                                         borderRadius: 5,
                                         fontSize: 12,
                                         fontWeight: 800,
-                                        border: '1px solid rgba(16, 185, 129, 0.5)',
-                                        background: 'rgba(16, 185, 129, 0.14)',
-                                        color: '#6ee7b7',
+                                        border: '1px solid rgba(56, 189, 248, 0.5)',
+                                        background: 'rgba(56, 189, 248, 0.14)',
+                                        color: '#a5dcfb',
                                     }}
                                 >
                                     {`Fixed Limit · ${legalBounds.fixedIncrementBb || 1} BB Bet · Cap 4 Raises`}
@@ -7627,9 +7627,9 @@ function UniversalDynamicTable({
                                     fontSize: 12,
                                     fontWeight: 700,
                                     cursor: 'pointer',
-                                    border: '1px solid rgba(75, 232, 154, 0.42)',
-                                    background: displayInUsd ? 'rgba(16, 185, 129, 0.24)' : 'rgba(255,255,255,0.04)',
-                                    color: displayInUsd ? '#6ee7b7' : '#94a3b8',
+                                    border: '1px solid rgba(124, 212, 254, 0.42)',
+                                    background: displayInUsd ? 'rgba(56, 189, 248, 0.24)' : 'rgba(255,255,255,0.04)',
+                                    color: displayInUsd ? '#a5dcfb' : '#94a3b8',
                                 }}
                             >
                                 {displayInUsd ? liveStakesPreset : 'Live $'}
@@ -7647,8 +7647,8 @@ function UniversalDynamicTable({
                                     fontSize: 12,
                                     fontWeight: 700,
                                     cursor: 'pointer',
-                                    border: '1px solid rgba(34, 197, 94, 0.42)',
-                                    background: speedGrindMode ? 'rgba(34, 197, 94, 0.24)' : 'rgba(255,255,255,0.04)',
+                                    border: '1px solid rgba(56, 189, 248, 0.42)',
+                                    background: speedGrindMode ? 'rgba(56, 189, 248, 0.24)' : 'rgba(255,255,255,0.04)',
                                     color: speedGrindMode ? '#f8fafc' : '#94a3b8',
                                 }}
                             >
@@ -7806,9 +7806,9 @@ function UniversalDynamicTable({
                                         fontSize: 11,
                                         fontWeight: 700,
                                         cursor: 'pointer',
-                                        border: reducedMotion ? '1px solid rgba(75, 232, 154, 0.6)' : '1px solid rgba(255,255,255,0.16)',
-                                        background: reducedMotion ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.05)',
-                                        color: reducedMotion ? '#6ee7b7' : '#cbd5e1',
+                                        border: reducedMotion ? '1px solid rgba(124, 212, 254, 0.6)' : '1px solid rgba(255,255,255,0.16)',
+                                        background: reducedMotion ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.05)',
+                                        color: reducedMotion ? '#f4f8ff' : '#cbd5e1',
                                     }}
                                 >
                                     {reducedMotion ? 'Motion: Reduced' : 'Motion: Standard'}
@@ -7842,9 +7842,9 @@ function UniversalDynamicTable({
                                         fontSize: 11,
                                         fontWeight: 700,
                                         cursor: 'pointer',
-                                        border: untimedMode ? '1px solid rgba(75, 232, 154, 0.6)' : '1px solid rgba(255,255,255,0.16)',
-                                        background: untimedMode ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.05)',
-                                        color: untimedMode ? '#6ee7b7' : '#cbd5e1',
+                                        border: untimedMode ? '1px solid rgba(124, 212, 254, 0.6)' : '1px solid rgba(255,255,255,0.16)',
+                                        background: untimedMode ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.05)',
+                                        color: untimedMode ? '#f4f8ff' : '#cbd5e1',
                                     }}
                                 >
                                     {untimedMode ? 'Clock: Untimed' : 'Clock: Timed'}
@@ -7877,9 +7877,9 @@ function UniversalDynamicTable({
                                         fontSize: 11,
                                         fontWeight: 700,
                                         cursor: 'pointer',
-                                        border: colorblindMatrix ? '1px solid rgba(75, 232, 154, 0.6)' : '1px solid rgba(255,255,255,0.16)',
-                                        background: colorblindMatrix ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.05)',
-                                        color: colorblindMatrix ? '#6ee7b7' : '#cbd5e1',
+                                        border: colorblindMatrix ? '1px solid rgba(124, 212, 254, 0.6)' : '1px solid rgba(255,255,255,0.16)',
+                                        background: colorblindMatrix ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.05)',
+                                        color: colorblindMatrix ? '#f4f8ff' : '#cbd5e1',
                                     }}
                                 >
                                     {colorblindMatrix ? 'Colorblind: On' : 'Colorblind: Off'}
@@ -7983,7 +7983,7 @@ function UniversalDynamicTable({
                                                     height: 6,
                                                     borderRadius: 2,
                                                     display: 'inline-block',
-                                                    background: d?.isCorrect ? '#4be89a' : '#f87171',
+                                                    background: d?.isCorrect ? '#7cd4fe' : '#f87171',
                                                 }}
                                             />
                                         ))}
@@ -8046,9 +8046,9 @@ function UniversalDynamicTable({
                                             borderRadius: 6,
                                             fontSize: 12,
                                             fontWeight: 800,
-                                            border: '1px solid rgba(52, 211, 153, 0.55)',
-                                            background: 'rgba(16, 185, 129, 0.18)',
-                                            color: '#6ee7b7',
+                                            border: '1px solid rgba(92, 200, 251, 0.55)',
+                                            background: 'rgba(56, 189, 248, 0.18)',
+                                            color: '#a5dcfb',
                                         }}
                                     >
                                         {`High Pot Half: ${hiHalfBb} BB · Low 8-Or-Better Pot Half: ${loHalfBb} BB · ${plo8LowEval?.hasNutLow ? 'Nut Low' : plo8LowEval?.hasLow ? 'Low Draw Qualified' : `Low Draw (${Number(plo8LowEval?.lowOuts || 0)} Outs)`} · ${plo8LowEval?.scoopable ? 'Scoop Status: Scoopable' : 'Scoop Status: Split Pot'} (2 Hole + 3 Board Required)`}
@@ -8150,9 +8150,9 @@ function UniversalDynamicTable({
                                         fontSize: 12,
                                         fontWeight: 800,
                                         cursor: 'pointer',
-                                        border: continuousSessionMode ? '1px solid rgba(52, 211, 153, 0.65)' : '1px solid rgba(255,255,255,0.14)',
-                                        background: continuousSessionMode ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255,255,255,0.04)',
-                                        color: continuousSessionMode ? '#6ee7b7' : '#94a3b8',
+                                        border: continuousSessionMode ? '1px solid rgba(92, 200, 251, 0.65)' : '1px solid rgba(255,255,255,0.14)',
+                                        background: continuousSessionMode ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255,255,255,0.04)',
+                                        color: continuousSessionMode ? '#a5dcfb' : '#94a3b8',
                                     }}
                                 >
                                     {continuousSessionMode ? `Live Sitting · BTN: ${dealerButtonSeat}` : `Single Hand · BTN: ${dealerButtonSeat}`}
@@ -8230,9 +8230,9 @@ function UniversalDynamicTable({
                                         fontSize: 12,
                                         fontWeight: 800,
                                         cursor: 'pointer',
-                                        border: '1px solid rgba(52, 211, 153, 0.5)',
-                                        background: 'rgba(16, 185, 129, 0.14)',
-                                        color: '#6ee7b7',
+                                        border: '1px solid rgba(92, 200, 251, 0.5)',
+                                        background: 'rgba(56, 189, 248, 0.14)',
+                                        color: '#a5dcfb',
                                     }}
                                 >
                                     {`Felt: ${feltTheme === 'obsidian' ? 'Obsidian' : feltTheme === 'sapphire' ? 'Sapphire' : feltTheme === 'crimson' ? 'Crimson' : 'Emerald'}`}
@@ -8261,7 +8261,7 @@ function UniversalDynamicTable({
                                 <span
                                     data-short-allin-reopen-badge="true"
                                     data-action-reopened={String(Boolean(clubArenaParityState?.reopensAction ?? true))}
-                                    style={{ color: (clubArenaParityState?.reopensAction ?? true) ? '#6ee7b7' : '#fca5a5' }}
+                                    style={{ color: (clubArenaParityState?.reopensAction ?? true) ? '#a5dcfb' : '#fca5a5' }}
                                 >
                                     {`· Action Reopen: ${(clubArenaParityState?.reopensAction ?? true) ? 'Open' : 'Locked (Call Or Fold Only)'}`}
                                 </span>
@@ -8304,8 +8304,8 @@ function UniversalDynamicTable({
                                 padding: '2px 9px',
                                 borderRadius: 5,
                                 background: 'rgba(15, 23, 42, 0.9)',
-                                border: '1px solid rgba(16, 185, 129, 0.42)',
-                                color: '#6ee7b7',
+                                border: '1px solid rgba(56, 189, 248, 0.42)',
+                                color: '#a5dcfb',
                                 fontSize: 12,
                                 fontWeight: 800,
                             }}
@@ -8432,7 +8432,7 @@ function UniversalDynamicTable({
                                     </button>
                                 );
                             })}
-                            <span style={{ color: '#53f2a0', fontWeight: 800, fontSize: 12 }}>
+                            <span style={{ color: '#f4f8ff', fontWeight: 800, fontSize: 12 }}>
                                 {`Act: ${nodeLockedEval.recommendedAction} (GTO: ${gtoBaselineEval.recommendedAction} · ΔEV ${evDeltaBb >= 0 ? '+' : ''}${evDeltaBb} BB)`}
                             </span>
                         </div>
@@ -8462,7 +8462,7 @@ function UniversalDynamicTable({
                             >
                                 <span>{`Double-Board Bomb Pot (+24 BB Ante) · Top Board A: [${doubleBoardEval.boardA.join(' ')}] (${doubleBoardEval.catA} · Score ${doubleBoardEval.scoreA})`}</span>
                                 <span>{`Bottom Board B: [${doubleBoardEval.boardB.join(' ')}] (${doubleBoardEval.catB} · Score ${doubleBoardEval.scoreB})`}</span>
-                                <span style={{ color: '#6ee7b7' }}>{`Status: ${doubleBoardEval.scoopStatus}`}</span>
+                                <span style={{ color: '#a5dcfb' }}>{`Status: ${doubleBoardEval.scoopStatus}`}</span>
                             </div>
                         )}
 
@@ -8506,7 +8506,7 @@ function UniversalDynamicTable({
                                     <span>{`Hero: [${(hItem.heroCards || []).join(' ')}]`}</span>
                                     <span>{`Board: [${(hItem.boardCards || []).join(' ') || 'Preflop'}]`}</span>
                                     <span style={{ color: '#86daff' }}>{`Pot: ${hItem.potBb} BB`}</span>
-                                    <span style={{ color: '#53f2a0' }}>{`Optimal: ${hItem.recommendedAction}`}</span>
+                                    <span style={{ color: '#f4f8ff' }}>{`Optimal: ${hItem.recommendedAction}`}</span>
                                 </div>
                             ))}
                         </div>
@@ -8526,9 +8526,9 @@ function UniversalDynamicTable({
                                     gap: 6,
                                     padding: '3px 9px',
                                     borderRadius: 6,
-                                    background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.22) 0%, rgba(14, 165, 233, 0.22) 100%)',
-                                    border: '1px solid rgba(52, 211, 153, 0.65)',
-                                    color: '#ecfdf5',
+                                    background: 'linear-gradient(90deg, rgba(56, 189, 248, 0.22) 0%, rgba(14, 165, 233, 0.22) 100%)',
+                                    border: '1px solid rgba(92, 200, 251, 0.65)',
+                                    color: '#f0f9ff',
                                     fontSize: 12,
                                     fontWeight: 800,
                                 }}
@@ -8553,9 +8553,9 @@ function UniversalDynamicTable({
                                             fontSize: 12,
                                             fontWeight: 800,
                                             cursor: 'pointer',
-                                            border: '1px solid rgba(52, 211, 153, 0.7)',
-                                            background: 'rgba(6, 78, 59, 0.85)',
-                                            color: '#a7f3d0',
+                                            border: '1px solid rgba(92, 200, 251, 0.7)',
+                                            background: 'rgba(12, 74, 110, 0.85)',
+                                            color: '#bae6fd',
                                         }}
                                     >
                                         {act.label}
@@ -8622,9 +8622,9 @@ function UniversalDynamicTable({
                                     fontSize: 12,
                                     fontWeight: 800,
                                     cursor: 'pointer',
-                                    border: coachingTimingMode === 'end_of_hand' ? '1px solid rgba(52, 211, 153, 0.7)' : '1px solid rgba(255,255,255,0.16)',
-                                    background: coachingTimingMode === 'end_of_hand' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255,255,255,0.05)',
-                                    color: coachingTimingMode === 'end_of_hand' ? '#6ee7b7' : '#cbd5e1',
+                                    border: coachingTimingMode === 'end_of_hand' ? '1px solid rgba(92, 200, 251, 0.7)' : '1px solid rgba(255,255,255,0.16)',
+                                    background: coachingTimingMode === 'end_of_hand' ? 'rgba(56, 189, 248, 0.22)' : 'rgba(255,255,255,0.05)',
+                                    color: coachingTimingMode === 'end_of_hand' ? '#f4f8ff' : '#cbd5e1',
                                 }}
                             >
                                 {coachingTimingMode === 'end_of_hand' ? 'Mode: Play Full Hand (Coach At Showdown)' : 'Mode: Coach Per Street'}
@@ -8640,9 +8640,9 @@ function UniversalDynamicTable({
                                     borderRadius: 5,
                                     fontSize: 12,
                                     fontWeight: 800,
-                                    border: '1px solid rgba(16, 185, 129, 0.5)',
-                                    background: 'rgba(6, 78, 59, 0.65)',
-                                    color: '#6ee7b7',
+                                    border: '1px solid rgba(56, 189, 248, 0.5)',
+                                    background: 'rgba(12, 74, 110, 0.65)',
+                                    color: '#a5dcfb',
                                 }}
                             >
                                 {`All-In Equity: Hero ${allInEquityOffer.heroEquityPct}% · Villain ${allInEquityOffer.villainEquityPct}%`}
@@ -8837,9 +8837,9 @@ function UniversalDynamicTable({
                                     fontSize: 12,
                                     fontWeight: 800,
                                     cursor: 'pointer',
-                                    border: '1px solid rgba(52, 211, 153, 0.55)',
-                                    background: 'rgba(16, 185, 129, 0.16)',
-                                    color: '#6ee7b7',
+                                    border: '1px solid rgba(92, 200, 251, 0.55)',
+                                    background: 'rgba(56, 189, 248, 0.16)',
+                                    color: '#a5dcfb',
                                 }}
                             >
                                 {`HUD: ${realismHudMode === 'live_pure' ? 'Live Pure 1:1' : realismHudMode === 'coach_hint' ? 'Tactical Hint' : 'Assisted Math'}`}
@@ -8922,9 +8922,9 @@ function UniversalDynamicTable({
                                     fontSize: 12,
                                     fontWeight: 800,
                                     cursor: 'pointer',
-                                    border: autoTopUpEnabled ? '1px solid rgba(52, 211, 153, 0.6)' : '1px solid rgba(255,255,255,0.14)',
-                                    background: autoTopUpEnabled ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255,255,255,0.04)',
-                                    color: autoTopUpEnabled ? '#6ee7b7' : '#94a3b8',
+                                    border: autoTopUpEnabled ? '1px solid rgba(92, 200, 251, 0.6)' : '1px solid rgba(255,255,255,0.14)',
+                                    background: autoTopUpEnabled ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255,255,255,0.04)',
+                                    color: autoTopUpEnabled ? '#a5dcfb' : '#94a3b8',
                                 }}
                             >
                                 {autoTopUpEnabled
@@ -9120,7 +9120,7 @@ function UniversalDynamicTable({
                                                 fontWeight: 800,
                                                 cursor: 'pointer',
                                                 border: rangePainterRevealed && isRef
-                                                    ? '1.5px solid #34d399'
+                                                    ? '1.5px solid #5b9dff'
                                                     : isPainted
                                                         ? '1px solid #56d8ff'
                                                         : '1px solid rgba(255,255,255,0.14)',
@@ -9204,9 +9204,9 @@ function UniversalDynamicTable({
                                         fontSize: 12,
                                         fontWeight: 800,
                                         cursor: 'pointer',
-                                        border: '1px solid #34d399',
-                                        background: 'rgba(16, 185, 129, 0.2)',
-                                        color: '#6ee7b7',
+                                        border: '1px solid #5cc8fb',
+                                        background: 'rgba(56, 189, 248, 0.2)',
+                                        color: '#a5dcfb',
                                     }}
                                 >
                                     {coopVerdictRevealed ? 'Hide Coach Verdict' : 'Reveal Coach Verdict'}
@@ -9264,7 +9264,7 @@ function UniversalDynamicTable({
                                 data-line-consistency-score={String(lineConsistencyEval.consistencyScore)}
                                 style={{ padding: '4px 8px', borderRadius: 4, background: 'rgba(4, 13, 24, 0.85)', border: '1px solid rgba(104, 130, 153, 0.45)' }}
                             >
-                                <div style={{ fontWeight: 800, color: '#6ee7b7' }}>
+                                <div style={{ fontWeight: 800, color: '#f4f8ff' }}>
                                     {`Multi-Street Line Consistency: ${lineConsistencyEval.consistencyScore}/100`}
                                 </div>
                                 <div style={{ color: '#b7cede', marginTop: 2 }}>{lineConsistencyEval.lineVerdict}</div>
@@ -9319,7 +9319,7 @@ function UniversalDynamicTable({
                                 data-tilt-triggered={String(tiltPacingEval.tiltTriggered)}
                                 style={{ padding: '4px 8px', borderRadius: 4, background: 'rgba(4, 13, 24, 0.85)', border: '1px solid rgba(104, 130, 153, 0.45)' }}
                             >
-                                <div style={{ fontWeight: 800, color: tiltPacingEval.tiltTriggered ? '#fca5a5' : '#6ee7b7' }}>
+                                <div style={{ fontWeight: 800, color: tiltPacingEval.tiltTriggered ? '#fca5a5' : '#f4f8ff' }}>
                                     {`Mental Game & Pacing Guard (${tiltPacingEval.recommendedCadenceSeconds}s Cadence)`}
                                 </div>
                                 <div style={{ color: '#b7cede', marginTop: 2 }}>{tiltPacingEval.pacingStatus}</div>
@@ -10193,7 +10193,7 @@ function UniversalDynamicTable({
                                     height: ui(70),
                                     borderRadius: ui(6),
                                     flexShrink: 0,
-                                    background: 'linear-gradient(180deg, rgba(9,45,34,0.9) 0%, rgba(5,26,20,0.95) 100%)',
+                                    background: 'linear-gradient(180deg, rgba(20,39,60,0.9) 0%, rgba(12,22,35,0.95) 100%)',
                                     border: '1px dashed rgba(251, 146, 60, 0.55)',
                                     boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.5)',
                                 }}
@@ -10228,7 +10228,7 @@ function UniversalDynamicTable({
                             {[0, 1, 2].map(i => (
                                 <div key={i} style={{
                                     width: ui(50), height: ui(70), borderRadius: ui(6),
-                                    background: 'linear-gradient(180deg, rgba(9,45,34,0.85) 0%, rgba(5,26,20,0.9) 100%)',
+                                    background: 'linear-gradient(180deg, rgba(20,39,60,0.85) 0%, rgba(12,22,35,0.9) 100%)',
                                     border: '1px solid rgba(0,212,255,0.10)',
                                     boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.5)',
                                 }} />
@@ -10680,8 +10680,8 @@ function UniversalDynamicTable({
                                 <span key={r.id} style={{
                                     fontSize: 12, fontWeight: 700,
                                     color: isTarget ? 'var(--sp-accent-green)' : 'var(--sp-fg-muted)',
-                                    background: isTarget ? 'rgba(34,197,94,0.15)' : 'rgba(255,255,255,0.05)',
-                                    border: `1px solid ${isTarget ? 'rgba(34,197,94,0.4)' : 'rgba(255,255,255,0.1)'}`,
+                                    background: isTarget ? 'rgba(56,189,248,0.15)' : 'rgba(255,255,255,0.05)',
+                                    border: `1px solid ${isTarget ? 'rgba(56,189,248,0.4)' : 'rgba(255,255,255,0.1)'}`,
                                     padding: '2px 6px', borderRadius: 6,
                                 }}>
                                     {r.text.toUpperCase()} ({r.start}-{r.end})
@@ -10733,9 +10733,9 @@ function UniversalDynamicTable({
                                     style={{
                                         padding: '4px 10px',
                                         borderRadius: 6,
-                                        border: '1px solid rgba(75, 232, 154, 0.55)',
-                                        background: 'rgba(16, 185, 129, 0.2)',
-                                        color: '#6ee7b7',
+                                        border: '1px solid rgba(124, 212, 254, 0.55)',
+                                        background: 'rgba(56, 189, 248, 0.2)',
+                                        color: '#a5dcfb',
                                         fontSize: 11,
                                         fontWeight: 700,
                                         cursor: 'pointer',
@@ -10806,7 +10806,7 @@ function UniversalDynamicTable({
                                 style={{ width: 62, padding: '2px 6px', borderRadius: 5, border: '1px solid rgba(134,218,255,0.35)', background: '#071525', color: '#f8fafc', fontSize: 12 }}
                             />
                         </label>
-                        <span style={{ color: '#6ee7b7', fontWeight: 700 }}>
+                        <span style={{ color: '#f4f8ff', fontWeight: 700 }}>
                             {scratchpadResult.ok ? scratchpadResult.formulaSummary : scratchpadResult.error}
                         </span>
                     </div>
@@ -11262,9 +11262,9 @@ function UniversalDynamicTable({
                                         width: '100%',
                                         padding: '9px 14px',
                                         borderRadius: 8,
-                                        border: '1px solid rgba(52, 211, 153, 0.52)',
-                                        background: 'rgba(16, 185, 129, 0.15)',
-                                        color: '#6ee7b7',
+                                        border: '1px solid rgba(92, 200, 251, 0.52)',
+                                        background: 'rgba(56, 189, 248, 0.15)',
+                                        color: '#a5dcfb',
                                         fontSize: 12,
                                         fontWeight: 800,
                                         cursor: 'pointer',
@@ -11687,8 +11687,8 @@ const styles = {
         alignItems: 'center',
         padding: '3px 10px',
         borderRadius: 6,
-        border: '1.5px solid #22c55e',
-        background: 'rgba(34, 197, 94, 0.08)',
+        border: '1.5px solid #38bdf8',
+        background: 'rgba(56, 189, 248, 0.08)',
     },
 
     scoreValue: {

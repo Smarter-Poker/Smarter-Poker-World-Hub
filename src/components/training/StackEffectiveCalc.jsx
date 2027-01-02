@@ -29,7 +29,7 @@ export default function StackEffectiveCalc() {
     if (spr <= 5) return { label: 'Short', color: '#86daff', advice: 'Top pair is gold. Set-mine less. Play more straightforwardly.' };
     if (spr <= 10) return { label: 'Medium', color: '#3b82f6', advice: 'Standard play. Can set-mine, float, and play draws.' };
     if (spr <= 20) return { label: 'Deep', color: '#86daff', advice: 'Implied odds matter. Position is king. Play speculative hands.' };
-    return { label: 'Very Deep', color: '#22c55e', advice: 'Huge implied odds. Suited connectors and small pairs go up in value.' };
+    return { label: 'Very Deep', color: '#38bdf8', advice: 'Huge implied odds. Suited connectors and small pairs go up in value.' };
   }, [heroEffective]);
 
   const togglePlayer = (idx) => {
@@ -95,7 +95,7 @@ export default function StackEffectiveCalc() {
           { depth: '< 25 BB', hands: 'Push/fold: pairs, Ax, Kx', color: '#ef4444' },
           { depth: '25-50 BB', hands: 'Top pair plays well, less set-mining', color: '#86daff' },
           { depth: '50-100 BB', hands: 'Standard GTO ranges apply', color: '#3b82f6' },
-          { depth: '100+ BB', hands: 'Widen with suited connectors, small pairs', color: '#22c55e' },
+          { depth: '100+ BB', hands: 'Widen with suited connectors, small pairs', color: '#38bdf8' },
         ].map((s, i) => (
           <div key={i} style={{ background: `${s.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${s.color}` }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: s.color }}>{s.depth}</div>

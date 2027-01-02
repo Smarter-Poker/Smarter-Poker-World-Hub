@@ -157,7 +157,7 @@ export default function PokerSeries2027IndexPage() {
                 gap: 8,
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#7DD3FC' }}>
                 {item.seasonWindow}
               </div>
               <h2 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: '#F8FAFC' }}>

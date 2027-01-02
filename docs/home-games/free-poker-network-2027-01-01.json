@@ -1,0 +1,1761 @@
+{
+ "read_on": "2027-01-01",
+ "from": "https://freepokernetwork.com/venues, one page for each bar, Winter 2027 season",
+ "updates": [
+  {
+   "id": "e0a85877-09a6-4a90-8adc-77f0fbec788e",
+   "bar": "Corral's",
+   "slug": "corral-s",
+   "move": true,
+   "city": "Sandwich",
+   "state": "IL",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "6bb06af9-96b2-4fb7-97ba-9b63d4fb8a47",
+   "bar": "Corral's",
+   "slug": "corral-s",
+   "move": true,
+   "city": "Sandwich",
+   "state": "IL",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "0c9ba132-e083-4897-ae93-4998ab1a6955",
+   "bar": "Bigsy's Sports Grill",
+   "slug": "bigsy-s-sports-grill",
+   "move": true,
+   "city": "Indianapolis",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis"
+  },
+  {
+   "id": "03d13233-2fdd-4a59-b7db-c26af62cd6e7",
+   "bar": "Bigsy's Sports Grill",
+   "slug": "bigsy-s-sports-grill",
+   "move": true,
+   "city": "Indianapolis",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis"
+  },
+  {
+   "id": "1ba346bd-db88-417a-b1dc-1ed8ac6a9f13",
+   "bar": "Bigsy's Sports Grill",
+   "slug": "bigsy-s-sports-grill",
+   "move": true,
+   "city": "Indianapolis",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis"
+  },
+  {
+   "id": "6b4b4346-a04e-4561-bee0-6447033b6b38",
+   "bar": "Track Bar and Grill",
+   "slug": "track-bar-and-grill",
+   "city": "Benson",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "phone": "+13203148209"
+  },
+  {
+   "id": "92632ded-4f28-4c98-8737-ad7446b59f02",
+   "bar": "Maple River Saloon & Eatery",
+   "slug": "north-9-bar-and-grille",
+   "city": "Enderlin",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "phone": "+17018454626"
+  },
+  {
+   "id": "fb68db39-5e4b-40ff-92aa-7881d5c2fbc4",
+   "bar": "Norfolk Eagles Club",
+   "slug": "fraternal-order-of-eagles",
+   "move": true,
+   "city": "Norfolk",
+   "state": "NE",
+   "tz": "America/Chicago",
+   "address": "210 Northwestern Ave, Norfolk, NE 68701"
+  },
+  {
+   "id": "2c10da5f-d415-43fb-814f-a2354972ad10",
+   "bar": "Norfolk Eagles Club",
+   "slug": "fraternal-order-of-eagles",
+   "move": true,
+   "city": "Norfolk",
+   "state": "NE",
+   "tz": "America/Chicago",
+   "address": "210 Northwestern Ave, Norfolk, NE 68701"
+  },
+  {
+   "id": "e5ffed75-a74e-415e-99e9-f62a16f1cc6e",
+   "bar": "Cliff's Bar and Grill",
+   "slug": "cliff-s-bar-and-grill",
+   "move": true,
+   "city": "Edinburgh",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis"
+  },
+  {
+   "id": "e18e006b-8529-47bf-aa03-7e51efc8a750",
+   "bar": "Cliff's Bar and Grill",
+   "slug": "cliff-s-bar-and-grill",
+   "move": true,
+   "city": "Edinburgh",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis"
+  },
+  {
+   "id": "5d86ea82-72e6-4748-bcea-96f6071c136d",
+   "bar": "Cascaddan Lounge",
+   "slug": "cascaddan-lounge",
+   "city": "Metamora",
+   "state": "MI",
+   "tz": "America/Detroit",
+   "phone": "+18106782116"
+  },
+  {
+   "id": "1d7c08a4-09fe-4fe7-bee1-8952484f4eb0",
+   "bar": "Cedar Inn",
+   "slug": "cedar-inn",
+   "move": true,
+   "city": "Minneapolis",
+   "state": "MN",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "14bbc92e-6e38-4d8f-b498-a4a373078683",
+   "bar": "Cedar Inn",
+   "slug": "cedar-inn",
+   "move": true,
+   "city": "Minneapolis",
+   "state": "MN",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "667e5680-4bd5-419a-8b85-82252cd6c716",
+   "bar": "Cedar Inn",
+   "slug": "cedar-inn",
+   "move": true,
+   "city": "Minneapolis",
+   "state": "MN",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "1446eafa-eb78-45b9-b2e7-0889d34b6ccf",
+   "bar": "Fargo Amvets",
+   "slug": "fargo-amvets",
+   "move": true,
+   "city": "Fargo",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "address": "1001 1st Ave N, Fargo, ND 58103"
+  },
+  {
+   "id": "13d3e651-3388-4a37-ac25-0f7e6254f5a3",
+   "bar": "Drink Away Lounge",
+   "slug": "mvp-lounge",
+   "move": true,
+   "city": "Omaha",
+   "state": "NE",
+   "tz": "America/Chicago",
+   "address": "5434 S 99th St, Omaha, NE 68127"
+  },
+  {
+   "id": "5eeafc2b-0de7-40bf-9af6-ad59d763ca26",
+   "bar": "Drink Away Lounge",
+   "slug": "mvp-lounge",
+   "move": true,
+   "city": "Omaha",
+   "state": "NE",
+   "tz": "America/Chicago",
+   "address": "5434 S 99th St, Omaha, NE 68127"
+  },
+  {
+   "id": "e530a8be-1aaa-4a20-b1b4-174d0d276ba7",
+   "bar": "JACKPOTS",
+   "slug": "jackpots",
+   "move": true,
+   "city": "Carpentersville",
+   "state": "IL",
+   "tz": "America/Chicago",
+   "address": "150 S Kennedy Dr #11, Carpentersville, IL 60110"
+  },
+  {
+   "id": "3162e3a8-6cb3-4949-9199-2374dd447831",
+   "bar": "Derailed",
+   "slug": "derailed",
+   "move": true,
+   "city": "Sandwich",
+   "state": "IL",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "399cdcd2-81bd-4247-bc52-0d045e515d11",
+   "bar": "Derailed",
+   "slug": "derailed",
+   "move": true,
+   "city": "Sandwich",
+   "state": "IL",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "e18696dc-9ca9-4395-9b5a-d2a7afcbe7a1",
+   "bar": "Axe-N-Smash",
+   "slug": "axe-n-smash",
+   "move": true,
+   "city": "Greenfield",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis"
+  },
+  {
+   "id": "4df6a161-94a8-4887-ba68-2f156e106bcb",
+   "bar": "Kip's Pub",
+   "slug": "kip-s-pub",
+   "move": true,
+   "city": "Indianapolis",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis",
+   "phone": "+13175782146"
+  },
+  {
+   "id": "03af99c7-2159-4e26-90a2-8496a62a7f60",
+   "bar": "Kip's Pub",
+   "slug": "kip-s-pub",
+   "move": true,
+   "city": "Indianapolis",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis",
+   "phone": "+13175782146"
+  },
+  {
+   "id": "b2111854-696e-4acc-b441-10204d99c0d3",
+   "bar": "Mucky Duck Pub",
+   "slug": "mucky-duck-pub",
+   "move": true,
+   "city": "Indianapolis",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis",
+   "address": "4425 Southport Crossing Dr, Indianapolis, IN 46237"
+  },
+  {
+   "id": "cf71f2a0-357c-4fc1-b069-50c218c75ae0",
+   "bar": "Mucky Duck Pub",
+   "slug": "mucky-duck-pub",
+   "move": true,
+   "city": "Indianapolis",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis",
+   "address": "4425 Southport Crossing Dr, Indianapolis, IN 46237"
+  },
+  {
+   "id": "9c230cd5-8efe-4b0d-b2fe-c5b3de5c50b2",
+   "bar": "Buddies Bar & Grill",
+   "slug": "buddies-bar-grill",
+   "move": true,
+   "city": "Hancock",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "address": "890 7th St, Hancock, MN 56244"
+  },
+  {
+   "id": "8c49731e-561d-41b6-b313-902232810722",
+   "bar": "Danny's Dugout",
+   "slug": "danny-s-dugout",
+   "move": true,
+   "city": "Sauk Rapids",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "address": "736 S Benton Dr, Sauk Rapids, MN 56379"
+  },
+  {
+   "id": "4d067446-3a69-4b1e-878f-5789f6a69dae",
+   "bar": "Danny's Dugout",
+   "slug": "danny-s-dugout",
+   "move": true,
+   "city": "Sauk Rapids",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "address": "736 S Benton Dr, Sauk Rapids, MN 56379"
+  },
+  {
+   "id": "86d3284a-8bfc-4987-8ae7-ed57f525351e",
+   "bar": "Last Chance Ranch Steakhouse",
+   "slug": "last-chance-ranch-steakhouse",
+   "move": true,
+   "city": "Halliday",
+   "state": "ND",
+   "tz": "America/Denver",
+   "address": "25 Main St, Halliday, ND 58636"
+  },
+  {
+   "id": "47a0b70e-acfd-44fe-8672-1d6174af3ae4",
+   "bar": "Across The Trax",
+   "slug": "across-the-trax",
+   "move": true,
+   "city": "Adams",
+   "state": "NE",
+   "tz": "America/Chicago",
+   "address": "633 Main St, Adams, NE 68301"
+  },
+  {
+   "id": "8dea61b0-a57a-4780-bf35-cc556365a128",
+   "bar": "10th Street Pub",
+   "slug": "10th-street-pub",
+   "move": true,
+   "city": "Indianapolis",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis"
+  },
+  {
+   "id": "34d20b0b-9463-4e7b-b601-d41d5d219b1b",
+   "bar": "That Place Bar & Grill",
+   "slug": "that-place-bar-grill",
+   "move": true,
+   "city": "Indianapolis",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis"
+  },
+  {
+   "id": "f54d192e-5449-4304-af64-9e620acad32c",
+   "bar": "Brick Yard Bar & Grill",
+   "slug": "brick-yard-bar-grill",
+   "move": true,
+   "city": "Clear Lake",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "address": "8475 Main Ave, Clear Lake, MN 55319"
+  },
+  {
+   "id": "254767bf-d404-47cd-b10a-48080d1d4efd",
+   "bar": "Muddy Cow Bar",
+   "slug": "muddy-cow-bar",
+   "city": "Litchfield",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "phone": "+13203735505"
+  },
+  {
+   "id": "8aaabd03-7ce2-4bd1-8037-4a84670d778f",
+   "bar": "Pub 21",
+   "slug": "pub-21",
+   "city": "Bismarck",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "address": "1014 S 12th St, Bismarck, ND 58504"
+  },
+  {
+   "id": "9ed15902-ea7f-40bc-9c5a-68da2ec1d14c",
+   "bar": "Champs Paragon Bowl",
+   "slug": "champs-paragon-bowl",
+   "move": true,
+   "city": "Dickinson",
+   "state": "ND",
+   "tz": "America/Denver",
+   "address": "1125 West Villard St, Dickinson, ND 58601"
+  },
+  {
+   "id": "b26d791e-5e30-4433-8cf8-a7db5add3334",
+   "bar": "Champs Paragon Bowl",
+   "slug": "champs-paragon-bowl",
+   "move": true,
+   "city": "Dickinson",
+   "state": "ND",
+   "tz": "America/Denver",
+   "address": "1125 West Villard St, Dickinson, ND 58601"
+  },
+  {
+   "id": "2ac57de9-030a-4a47-844b-785c9471235b",
+   "bar": "City Limits Bar & Bottle Shop",
+   "slug": "city-limits-bar-bottle-shop",
+   "move": true,
+   "city": "Kenmare",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "phone": "+17013859350",
+   "address": "49900 422nd Ave NW, Kenmare, ND 58746"
+  },
+  {
+   "id": "4faa5d90-b565-46a2-8551-8b9a893648e9",
+   "bar": "Big Red Keno Norfolk",
+   "slug": "big-red-keno-norfolk",
+   "move": true,
+   "city": "Norfolk",
+   "state": "NE",
+   "tz": "America/Chicago",
+   "address": "2101 W Pasewalk Ave, Norfolk, NE 68701"
+  },
+  {
+   "id": "41c9681d-a8fd-4f73-96da-7ad960760c77",
+   "bar": "Oasis",
+   "slug": "oasis-night-club",
+   "move": true,
+   "city": "Scottsbluff",
+   "state": "NE",
+   "tz": "America/Denver",
+   "phone": "+13086410321",
+   "address": "1722 Broadway, Scottsbluff, NE 69361"
+  },
+  {
+   "id": "11d1f5d2-3361-4ddc-b969-ada661e8202c",
+   "bar": "Wild Badger Sports Saloon",
+   "slug": "wild-badger-sports-saloon",
+   "move": true,
+   "city": "New Richmond",
+   "state": "WI",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "b845fbd2-0152-4d1a-9168-a2917f9948da",
+   "bar": "Jamo's Live",
+   "slug": "jamo-s-live",
+   "move": true,
+   "city": "Mokena",
+   "state": "IL",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "8e523063-cf1f-4d32-b2b3-15f7247f5a36",
+   "bar": "Little Ro's Pub & Eatery",
+   "slug": "little-ro-s-pub-eatery",
+   "move": true,
+   "city": "Greenfield",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis",
+   "phone": "+13173189427"
+  },
+  {
+   "id": "a3987097-ae9f-4bff-ab79-d3b02e4f2960",
+   "bar": "All Access Sports Bar & Grill",
+   "slug": "all-access-sports-bar-grill",
+   "move": true,
+   "city": "Indianapolis",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis"
+  },
+  {
+   "id": "e01b888d-4bc3-4f2d-98e8-d00379262826",
+   "bar": "Brainerd Fraternal Order of Eagles",
+   "slug": "fraternal-order-of-eagles-2",
+   "move": true,
+   "city": "Brainerd",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "address": "124 Front St, Brainerd, MN 56401"
+  },
+  {
+   "id": "fbc4713d-7f54-4da2-8272-6cd284f870c6",
+   "bar": "The Dougout Bar & Grill",
+   "slug": "the-dougout-bar-grill",
+   "city": "Dent",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "phone": "+12187588000"
+  },
+  {
+   "id": "571b536c-8111-44f8-b73e-15b61fc14dc0",
+   "bar": "American Legion Post 15",
+   "slug": "american-legion-post-15-detroit-lakes",
+   "move": true,
+   "city": "Detroit Lakes",
+   "state": "MN",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "8e4052aa-ac42-4b48-86ef-681a234752ba",
+   "bar": "Dawn's Corner Bar & Grill",
+   "slug": "dawn-s-corner-bar-grill",
+   "move": true,
+   "city": "Dundas",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "address": "200 Railway St S, Dundas, MN 55019"
+  },
+  {
+   "id": "499be98b-11c4-4140-8c81-4b56029f3de1",
+   "bar": "Alibis Lounge",
+   "slug": "alibis-lounge",
+   "move": true,
+   "city": "Beulah",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "address": "1200 ND-49, Beulah, ND 58523"
+  },
+  {
+   "id": "b74a7fba-e103-43b8-a2db-dd31b7b27104",
+   "bar": "Old 10 Saloon",
+   "slug": "old-ten-saloon",
+   "city": "Buffalo",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "phone": "+17016335317"
+  },
+  {
+   "id": "3c041405-5c52-41c8-b600-1a31d4f47962",
+   "bar": "Lotta's",
+   "slug": "ye-olde-tavern-aka-lotta-s",
+   "city": "Devils Lake",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "phone": "+17016623318"
+  },
+  {
+   "id": "4e17c4b9-715b-4640-b6e6-66e97578c9a2",
+   "bar": "The Leader",
+   "slug": "the-leader",
+   "city": "Stanley",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "phone": "+17016282337"
+  },
+  {
+   "id": "e1640684-fa9e-41ad-b664-65c52e492c66",
+   "bar": "Bordertown Bar & Grill",
+   "slug": "bordertown-bar-grill",
+   "move": true,
+   "city": "West Fargo",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "address": "807 Main Ave E, West Fargo, ND 58078"
+  },
+  {
+   "id": "bc143202-dd27-417b-a59a-6f03f6b6a4cd",
+   "bar": "Ol' Ironsides Barbecue and Banquet Hall",
+   "slug": "ol-ironsides-barbecue-and-banquet-hall",
+   "move": true,
+   "city": "Cairo",
+   "state": "NE",
+   "tz": "America/Chicago",
+   "address": "608 NE-2, Cairo, NE 68824"
+  },
+  {
+   "id": "cca14010-8468-41c2-bf66-f9bcd3417445",
+   "bar": "Grata Bar & Lounge",
+   "slug": "grata-bar-lounge",
+   "move": true,
+   "city": "Lincoln",
+   "state": "NE",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "1aee295d-33a6-4e12-b79c-710ccc632c92",
+   "bar": "Grata Bar & Lounge",
+   "slug": "grata-bar-lounge",
+   "move": true,
+   "city": "Lincoln",
+   "state": "NE",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "8fc73863-4e3a-4670-9109-48bbcf1d384e",
+   "bar": "Pierogi & Pints",
+   "slug": "pierogi-pints",
+   "city": "Oswego",
+   "state": "NY",
+   "tz": "America/New_York",
+   "phone": "+13152072473"
+  },
+  {
+   "id": "0fe98d90-6ac7-4a1d-81bd-021b561af1f0",
+   "bar": "The Village Bowl - Fireside Lounge",
+   "slug": "the-village-bowl-fireside-lounge",
+   "city": "Aberdeen",
+   "state": "SD",
+   "tz": "America/Chicago",
+   "phone": "+16052294800"
+  },
+  {
+   "id": "729049e1-f059-4f94-af57-be84979a7731",
+   "bar": "D.C. Cobb's Huntley",
+   "slug": "d-c-cobb-s-huntley",
+   "move": true,
+   "city": "Huntley",
+   "state": "IL",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "bfde0883-cc03-434c-b57d-2f81e01901b7",
+   "bar": "Last Resort",
+   "slug": "last-resort",
+   "move": true,
+   "city": "Sheridan",
+   "state": "IL",
+   "tz": "America/Chicago",
+   "address": "4163 E 2603rd Rd, Sheridan, IL 60551"
+  },
+  {
+   "id": "0e1b1702-bf43-4a71-a7e8-20b6eafcbe36",
+   "bar": "All Inn South Elgin",
+   "slug": "julie-s-neighborhood-lounge",
+   "move": true,
+   "city": "South Elgin",
+   "state": "IL",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "06723f69-d03c-467d-8aac-4526315e33c1",
+   "bar": "Capone's Downtown Speakeasy",
+   "slug": "capone-s-downtown-speakeasy",
+   "move": true,
+   "city": "Shelbyville",
+   "state": "IN",
+   "tz": "America/Indiana/Indianapolis"
+  },
+  {
+   "id": "b5defc80-7ee0-4a3e-b773-d2abdc8dc311",
+   "bar": "Ace's Bar & Grill",
+   "slug": "ace-s-bar-grill-2",
+   "move": true,
+   "city": "Louisville",
+   "state": "KY",
+   "tz": "America/Kentucky/Louisville"
+  },
+  {
+   "id": "4401498d-5183-4993-b7de-dd2a6d133834",
+   "bar": "Depot on 59",
+   "slug": "depot-on-59",
+   "move": true,
+   "city": "Erhard",
+   "state": "MN",
+   "tz": "America/Chicago"
+  },
+  {
+   "id": "34a63e9c-a4c2-4c49-88d0-55b7ac0023bb",
+   "bar": "Bismarck Amvets",
+   "slug": "bismarck-amvets",
+   "move": true,
+   "city": "Bismarck",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "address": "2402 Railroad Ave, Bismarck, ND 58501"
+  },
+  {
+   "id": "2352116c-200e-408d-84a4-b531ca6e4a0e",
+   "bar": "Cando Bar",
+   "slug": "cando-bar",
+   "move": true,
+   "city": "Cando",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "address": "518 Main St, Cando, ND 58324"
+  },
+  {
+   "id": "c9ae850e-2e8a-45ef-b9f4-bd26810fabd5",
+   "bar": "Casselton Vets Club",
+   "slug": "casselton-vets-club",
+   "move": true,
+   "city": "Casselton",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "address": "814 Front St, Casselton, ND 58012"
+  },
+  {
+   "id": "edbc7038-6d63-4041-ac24-917b76f5a577",
+   "bar": "Buckskin",
+   "slug": "buckskin",
+   "move": true,
+   "city": "Killdeer",
+   "state": "ND",
+   "tz": "America/Denver",
+   "phone": "+17017645321"
+  },
+  {
+   "id": "6f6de7a0-f724-4e0e-bb65-1bbe21d30488",
+   "bar": "Sagebrush Bar & Grill",
+   "slug": "sagebrush-bar-grill",
+   "move": true,
+   "city": "Dalton",
+   "state": "NE",
+   "tz": "America/Denver"
+  },
+  {
+   "id": "451d8c1f-e81c-4f2c-97ac-815633da8022",
+   "bar": "Guitars and Cadillacs",
+   "slug": "guitars-and-cadillacs",
+   "move": true,
+   "city": "Ralston",
+   "state": "NE",
+   "tz": "America/Chicago",
+   "phone": "+14027398202",
+   "address": "7401 Main St, Ralston, NE 68127"
+  },
+  {
+   "id": "4490ec47-9ed3-4ece-9dc0-83b5163154f9",
+   "bar": "Pinky's Lounge",
+   "slug": "pinky-s-lounge",
+   "move": true,
+   "city": "Wausa",
+   "state": "NE",
+   "tz": "America/Chicago",
+   "phone": "+14025862630"
+  },
+  {
+   "id": "83a29fac-61e6-4928-a4ea-6446b2570748",
+   "bar": "Joe's Bar",
+   "slug": "joe-s-bar",
+   "move": true,
+   "city": "Las Vegas",
+   "state": "NV",
+   "tz": "America/Los_Angeles",
+   "address": "2851 N Rancho Dr, Las Vegas, NV 89130"
+  },
+  {
+   "id": "21d83fb3-2396-412f-8ba7-ef0fb6495885",
+   "bar": "Prohibition Pub",
+   "slug": "prohibition-pub",
+   "city": "Dell Rapids",
+   "state": "SD",
+   "tz": "America/Chicago",
+   "phone": "+16054283045"
+  },
+  {
+   "id": "8800b0de-e342-4215-b751-5be89f945d4f",
+   "bar": "BJ'S Bar",
+   "slug": "bj-s-bar",
+   "city": "Burton",
+   "state": "MI",
+   "tz": "America/Detroit",
+   "phone": "+18107424770"
+  },
+  {
+   "id": "7fab7401-9e16-4f3e-b2a1-f1d827702883",
+   "bar": "Nucky's Speakeasy",
+   "slug": "nucky-s-speakeasy",
+   "city": "Anoka",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "phone": "+17633310870"
+  },
+  {
+   "id": "59c00232-5dd8-49f1-9ae0-68095bf3a81a",
+   "bar": "Bradford Pub & Grub",
+   "slug": "bradford-pub-grub",
+   "move": true,
+   "city": "Cambridge",
+   "state": "MN",
+   "tz": "America/Chicago",
+   "address": "30539 State Hwy 47, Cambridge, MN 55008"
+  },
+  {
+   "id": "58aad084-480a-41f7-a643-d68508fd2c73",
+   "bar": "Pit Stop",
+   "slug": "pit-stop",
+   "city": "Clifford",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "phone": "+17014882206"
+  },
+  {
+   "id": "db00cac7-f168-46d4-986b-3330d550b3aa",
+   "bar": "Dueces",
+   "slug": "deuces",
+   "move": true,
+   "city": "Forman",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "phone": "+17017246422"
+  },
+  {
+   "id": "524a5bda-8c69-48be-a381-17830535afe7",
+   "bar": "Jackson's Bar",
+   "slug": "jackson-s-bar",
+   "move": true,
+   "city": "Walhalla",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "phone": "+17015493183",
+   "address": "1011 Central Ave, Walhalla, ND 58282"
+  },
+  {
+   "id": "6a613ca7-e7eb-4072-822e-c31c6602a088",
+   "bar": "The Local 701",
+   "slug": "bar-nine",
+   "city": "West Fargo",
+   "state": "ND",
+   "tz": "America/Chicago",
+   "phone": "+17013560099"
+  },
+  {
+   "id": "2da4b0b5-94a0-4ece-ac60-66d23897f988",
+   "bar": "Frankies Bar N Grill",
+   "slug": "frankies-bar-n-grill",
+   "move": true,
+   "city": "Bridgeport",
+   "state": "NE",
+   "tz": "America/Denver",
+   "address": "909 Main St, Bridgeport, NE 69336"
+  },
+  {
+   "id": "6657d778-8fa8-49b6-9913-00def8e94780",
+   "bar": "Wildcat Bar and Grill",
+   "slug": "wildcat-bar-and-grill",
+   "city": "Winside",
+   "state": "NE",
+   "tz": "America/Chicago",
+   "phone": "+14023696820"
+  },
+  {
+   "id": "38bc54fa-96c9-4bad-b06f-c1e62da60837",
+   "bar": "Roosters Roadhouse",
+   "slug": "roosters-roadhouse",
+   "move": true,
+   "city": "New Richmond",
+   "state": "WI",
+   "tz": "America/Chicago",
+   "address": "1767 Co Rd T, New Richmond, WI 54017"
+  }
+ ],
+ "adds": [
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/billy-frogs",
+    "format": "html",
+    "city": "Sioux Falls",
+    "state": "SD",
+    "country": "US",
+    "timezone": "America/Chicago",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+16052756108",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/billy-frogs",
+    "proof_url": "https://freepokernetwork.com/venues/billy-frogs",
+    "checked_on": "2027-01-01",
+    "address": "5002 S Marion Rd, Sioux Falls, SD 57106"
+   },
+   "listing": {
+    "name": "Free Poker Network At Billy Frogs, Monday 7:00 PM",
+    "city": "Sioux Falls",
+    "state": "SD",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "2ef626fa0a5d93ee88e36ac0290a60290001dac9b0803c88ecfd6a149afc0b4c"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/the-pit-bbq-lounge",
+    "format": "html",
+    "city": "Papillion",
+    "state": "NE",
+    "country": "US",
+    "timezone": "America/Chicago",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+14029642330",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/the-pit-bbq-lounge",
+    "proof_url": "https://freepokernetwork.com/venues/the-pit-bbq-lounge",
+    "checked_on": "2027-01-01",
+    "address": "1449 Papillion Dr #105, Papillion, NE 68133"
+   },
+   "listing": {
+    "name": "Free Poker Network At The Pit BBQ Lounge, Thursday 7:00 PM",
+    "city": "Papillion",
+    "state": "NE",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "48c91c978d952692092e140d7d7f6ab9d2ba805fa83278252d344d40bdddd3f9"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/putter-s-bar-and-grill-pecos",
+    "format": "html",
+    "city": "Las Vegas",
+    "state": "NV",
+    "country": "US",
+    "timezone": "America/Los_Angeles",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+17026857576",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/putter-s-bar-and-grill-pecos",
+    "proof_url": "https://freepokernetwork.com/venues/putter-s-bar-and-grill-pecos",
+    "checked_on": "2027-01-01",
+    "address": "6295 S Pecos Rd, Las Vegas, NV 89120"
+   },
+   "listing": {
+    "name": "Free Poker Network At Putter's Bar and Grill - Pecos, Friday 6:00 PM",
+    "city": "Las Vegas",
+    "state": "NV",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "0c344f6e9f64c31fa5ab2c61d2ec6de749b3c9d20437ea55b9e73cb877fa7c34"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "format": "html",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "timezone": "America/Denver",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+13033691704",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "proof_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "checked_on": "2027-01-01",
+    "address": "2340 S Chambers Rd, Aurora, CO 80014"
+   },
+   "listing": {
+    "name": "Free Poker Network At JJs Place, Monday 7:00 PM",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "39a477a287390e588193022a58355fd589aa69b453ebe6a6b622d818df7f6e14"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "format": "html",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "timezone": "America/Denver",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+13033691704",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "proof_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "checked_on": "2027-01-01",
+    "address": "2340 S Chambers Rd, Aurora, CO 80014"
+   },
+   "listing": {
+    "name": "Free Poker Network At JJs Place, Tuesday 7:00 PM",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "ae05c18791b4a6fa5d9c31915148eb63c1ac4f2b8b61965305c1f0c872e4c28e"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "format": "html",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "timezone": "America/Denver",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+13033691704",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "proof_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "checked_on": "2027-01-01",
+    "address": "2340 S Chambers Rd, Aurora, CO 80014"
+   },
+   "listing": {
+    "name": "Free Poker Network At JJs Place, Thursday 12:00 PM",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "a1f13458b8428dba8d193b440bbc809311ab386b2c4be023586db7e557e8a4af"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "format": "html",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "timezone": "America/Denver",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+13033691704",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "proof_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "checked_on": "2027-01-01",
+    "address": "2340 S Chambers Rd, Aurora, CO 80014"
+   },
+   "listing": {
+    "name": "Free Poker Network At JJs Place, Thursday 7:00 PM",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "87b20e0f32525db80f96ff1673fee2253dc4611ff115884b32f871468f9c2ddb"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "format": "html",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "timezone": "America/Denver",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+13033691704",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "proof_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "checked_on": "2027-01-01",
+    "address": "2340 S Chambers Rd, Aurora, CO 80014"
+   },
+   "listing": {
+    "name": "Free Poker Network At JJs Place, Friday 1:00 PM",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "948d1b390154c849b22bdf2ec15531b548380135b4cbb367f473ee59818b1482"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "format": "html",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "timezone": "America/Denver",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+13033691704",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "proof_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "checked_on": "2027-01-01",
+    "address": "2340 S Chambers Rd, Aurora, CO 80014"
+   },
+   "listing": {
+    "name": "Free Poker Network At JJs Place, Friday 4:00 PM",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "9ce6b2dbfd5d03ee8cf716c95391c5b6739ddecabcad87d9f1c5a4cd6dcfa549"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "format": "html",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "timezone": "America/Denver",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+13033691704",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "proof_url": "https://freepokernetwork.com/venues/backstreet-tavern-and-grill",
+    "checked_on": "2027-01-01",
+    "address": "2340 S Chambers Rd, Aurora, CO 80014"
+   },
+   "listing": {
+    "name": "Free Poker Network At JJs Place, Saturday 1:00 PM",
+    "city": "Aurora",
+    "state": "CO",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "053e92b34358fc18b1f852728854333b8a4e92841a352e6ba20198dfcd3a520d"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/pallet-bar-and-grill",
+    "format": "html",
+    "city": "Fort Walton Beach",
+    "state": "FL",
+    "country": "US",
+    "timezone": "America/Chicago",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+18508631399",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/pallet-bar-and-grill",
+    "proof_url": "https://freepokernetwork.com/venues/pallet-bar-and-grill",
+    "checked_on": "2027-01-01",
+    "address": "449 Eglin Pkwy NE, Fort Walton Beach, FL 32547"
+   },
+   "listing": {
+    "name": "Free Poker Network At Pallet Bar And Grill, Thursday 6:30 PM",
+    "city": "Fort Walton Beach",
+    "state": "FL",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "596ba47a97248ff2331baff09f2bc5bf08735855a4342abfa5cdef60b9360ec2"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/pallet-bar-and-grill",
+    "format": "html",
+    "city": "Fort Walton Beach",
+    "state": "FL",
+    "country": "US",
+    "timezone": "America/Chicago",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+18508631399",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/pallet-bar-and-grill",
+    "proof_url": "https://freepokernetwork.com/venues/pallet-bar-and-grill",
+    "checked_on": "2027-01-01",
+    "address": "449 Eglin Pkwy NE, Fort Walton Beach, FL 32547"
+   },
+   "listing": {
+    "name": "Free Poker Network At Pallet Bar And Grill, Thursday 9:00 PM",
+    "city": "Fort Walton Beach",
+    "state": "FL",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "d38822a77ac6cc7bf65febcd477680ade8ad84df38e5e383465528352a44412f"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/sheyenne-saloon",
+    "format": "html",
+    "city": "Kathryn",
+    "state": "ND",
+    "country": "US",
+    "timezone": "America/Chicago",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+17017968441",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/sheyenne-saloon",
+    "proof_url": "https://freepokernetwork.com/venues/sheyenne-saloon",
+    "checked_on": "2027-01-01",
+    "address": "303 1st Ave, Kathryn, ND 58049"
+   },
+   "listing": {
+    "name": "Free Poker Network At Sheyenne Saloon, Saturday 2:00 PM",
+    "city": "Kathryn",
+    "state": "ND",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "31fe6ce5f5335910ec0d129a15a80ec218a1c04e78712bfe7fb93c03c469fbd6"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/bell-s-resort-bar-grill",
+    "format": "html",
+    "city": "Dent",
+    "state": "MN",
+    "country": "US",
+    "timezone": "America/Chicago",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+17012939400",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/bell-s-resort-bar-grill",
+    "proof_url": "https://freepokernetwork.com/contact",
+    "checked_on": "2027-01-01",
+    "address": "39578 Co Hwy 41, Dent, MN 56528"
+   },
+   "listing": {
+    "name": "Free Poker Network At Bell's Resort Bar & Grill, Wednesday 7:00 PM",
+    "city": "Dent",
+    "state": "MN",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "58db04c944aa8363844733e673f79623edfb642ed57489491b4bf66519cdbed5"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/midtown-bar-grill",
+    "format": "html",
+    "city": "St Cloud",
+    "state": "MN",
+    "country": "US",
+    "timezone": "America/Chicago",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+17012939400",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/midtown-bar-grill",
+    "proof_url": "https://freepokernetwork.com/contact",
+    "checked_on": "2027-01-01",
+    "address": "3333 W Division St, St Cloud, MN 56301"
+   },
+   "listing": {
+    "name": "Free Poker Network At Midtown Bar & Grill, Wednesday 7:00 PM",
+    "city": "St Cloud",
+    "state": "MN",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "edb21dc0bfebd298be724b9624f14c2ec12cc8bbc7e62a971a12b0aa590f6d4c"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/corrigan-s-pub",
+    "format": "html",
+    "city": "Shorewood",
+    "state": "IL",
+    "country": "US",
+    "timezone": "America/Chicago",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+17792053576",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/corrigan-s-pub",
+    "proof_url": "https://freepokernetwork.com/venues/corrigan-s-pub",
+    "checked_on": "2027-01-01",
+    "address": "700 W Jefferson St, Shorewood, IL 60404"
+   },
+   "listing": {
+    "name": "Free Poker Network At Corrigan's Pub, Sunday 5:00 PM",
+    "city": "Shorewood",
+    "state": "IL",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "54d381b8fb4b69c114de6c551e59be4b81a2f283b3ba9ad64b6cc270a20579f9"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/american-legion-yourkville",
+    "format": "html",
+    "city": "Yorkville",
+    "state": "IL",
+    "country": "US",
+    "timezone": "America/Chicago",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+16305537117",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/american-legion-yourkville",
+    "proof_url": "https://freepokernetwork.com/venues/american-legion-yourkville",
+    "checked_on": "2027-01-01",
+    "address": "9054 E Veterans Pkwy, Yorkville, IL 60560"
+   },
+   "listing": {
+    "name": "Free Poker Network At American Legion - Yorkville, Wednesday 5:30 PM",
+    "city": "Yorkville",
+    "state": "IL",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "0411e1d416084fd2b903e4962b71c8ef83f9580d8556ec71fff01b209ac04155"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/first-string-bar-grill",
+    "format": "html",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "timezone": "America/Kentucky/Louisville",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+15023660049",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/first-string-bar-grill",
+    "proof_url": "https://freepokernetwork.com/venues/first-string-bar-grill",
+    "checked_on": "2027-01-01",
+    "address": "5923 New Cut Rd, Louisville, KY 40214"
+   },
+   "listing": {
+    "name": "Free Poker Network At First String Bar & Grill, Sunday 7:00 PM",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "b5b090fa286f2a6229fec97384241b7140e502d711b40c4eeb533ebd5252a0b6"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/first-string-bar-grill",
+    "format": "html",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "timezone": "America/Kentucky/Louisville",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+15023660049",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/first-string-bar-grill",
+    "proof_url": "https://freepokernetwork.com/venues/first-string-bar-grill",
+    "checked_on": "2027-01-01",
+    "address": "5923 New Cut Rd, Louisville, KY 40214"
+   },
+   "listing": {
+    "name": "Free Poker Network At First String Bar & Grill, Tuesday 1:00 PM",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "a28fe7ddfc326c175764675e0e01d3555f9b6e72c3e9842e0087699b9c2afc8b"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/first-string-bar-grill",
+    "format": "html",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "timezone": "America/Kentucky/Louisville",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+15023660049",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/first-string-bar-grill",
+    "proof_url": "https://freepokernetwork.com/venues/first-string-bar-grill",
+    "checked_on": "2027-01-01",
+    "address": "5923 New Cut Rd, Louisville, KY 40214"
+   },
+   "listing": {
+    "name": "Free Poker Network At First String Bar & Grill, Friday 1:00 PM",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "b01a3ac4a816d07114698b634928b9ddfd770da6671bde74aef89d0c07a0b37f"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "format": "html",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "timezone": "America/Kentucky/Louisville",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+15024549914",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "proof_url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "checked_on": "2027-01-01",
+    "address": "2922 Hikes Ln, Louisville, KY 40218"
+   },
+   "listing": {
+    "name": "Free Poker Network At Golden Nugget, Sunday 7:30 PM",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "2a8a04fb181ad272e80781efbbab99d1ccc284e42b10d01fcf29ba23395d07ed"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "format": "html",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "timezone": "America/Kentucky/Louisville",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+15024549914",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "proof_url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "checked_on": "2027-01-01",
+    "address": "2922 Hikes Ln, Louisville, KY 40218"
+   },
+   "listing": {
+    "name": "Free Poker Network At Golden Nugget, Wednesday 1:00 PM",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "381a3f2fd6e8f6864cac87de1cd7a4f70bedc6a1b08bcbd05a47ef4c4dc0aac0"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "format": "html",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "timezone": "America/Kentucky/Louisville",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+15024549914",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "proof_url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "checked_on": "2027-01-01",
+    "address": "2922 Hikes Ln, Louisville, KY 40218"
+   },
+   "listing": {
+    "name": "Free Poker Network At Golden Nugget, Thursday 1:00 PM",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "60ac6e0ea361e9b55b678ce9b8878ec7297f0f350fe57d71eb1dd4deb3fd80e7"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "format": "html",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "timezone": "America/Kentucky/Louisville",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+15024549914",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "proof_url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "checked_on": "2027-01-01",
+    "address": "2922 Hikes Ln, Louisville, KY 40218"
+   },
+   "listing": {
+    "name": "Free Poker Network At Golden Nugget, Friday 9:00 PM",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "e9ba079cc822318c7e18163517f2c8d24a99b3839b1179729e76e81e02f4882e"
+   }
+  },
+  {
+   "source": {
+    "url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "format": "html",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "timezone": "America/Kentucky/Louisville",
+    "read_by": "person",
+    "created_by": "00000000-0000-0000-0000-000000000000",
+    "accepted": 1,
+    "rejected": 0,
+    "last_run": "2027-01-01T21:00:00.000Z",
+    "permission": "Public Page Read By A Person 2027-01-01. Facts Only: Who, Where, Day And Time. No Written Permission On File."
+   },
+   "contact": {
+    "organizer": "Free Poker Network",
+    "kind": "bar_league",
+    "phone": "+15024549914",
+    "email": null,
+    "contact_url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "proof_url": "https://freepokernetwork.com/venues/the-golden-nugget-tavern",
+    "checked_on": "2027-01-01",
+    "address": "2922 Hikes Ln, Louisville, KY 40218"
+   },
+   "listing": {
+    "name": "Free Poker Network At Golden Nugget, Saturday 9:00 PM",
+    "city": "Louisville",
+    "state": "KY",
+    "country": "US",
+    "game_type": null,
+    "stakes": "Free",
+    "frequency": "weekly",
+    "starts_at": null,
+    "expires_at": "2027-01-31T21:00:00.000Z",
+    "fingerprint": "0629e79ebc22647f40af5f4f184d72f60fca81e3def5213f897327edb4e704e5"
+   }
+  }
+ ],
+ "suppress": [
+  "4fe8aee7-5efe-4bce-9822-cf1cfad44477"
+ ]
+}

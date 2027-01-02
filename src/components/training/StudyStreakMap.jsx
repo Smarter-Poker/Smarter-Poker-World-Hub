@@ -79,10 +79,10 @@ export default function StudyStreakMap({ sessionHistory = [] }) {
     // Color buckets based on session count
     const getColor = (count) => {
         if (count === 0) return 'rgba(255, 255, 255, 0.05)'; // empty
-        if (count === 1) return '#0e4429'; // level 1
-        if (count <= 3) return '#006d32'; // level 2
-        if (count <= 6) return '#26a641'; // level 3
-        return '#39d353'; // level 4 (max)
+        if (count === 1) return '#1e3b57'; // level 1
+        if (count <= 3) return '#005f96'; // level 2
+        if (count <= 6) return '#0695d5'; // level 3
+        return '#30c0ff'; // level 4 (max)
     };
 
     // Reshape into 7 rows (Sun-Sat)
@@ -109,7 +109,7 @@ export default function StudyStreakMap({ sessionHistory = [] }) {
                         <div style={styles.statLabel}>Day Streak</div>
                     </div>
                     <div style={styles.statBox}>
-                        <div style={{ ...styles.statVal, color: '#39d353' }}>{bestStreak}</div>
+                        <div style={{ ...styles.statVal, color: '#30c0ff' }}>{bestStreak}</div>
                         <div style={styles.statLabel}>Best Streak</div>
                     </div>
                 </div>

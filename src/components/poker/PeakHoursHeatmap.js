@@ -28,7 +28,7 @@ function intensityColor(intensity) {
 // finished with no history (or failed), false once it has history, so the
 // venue page can list it in its "Not Yet Available" group. A gated reader is
 // never reported: the read did not run, so availability is not known.
-export default function PeakHoursHeatmap({ venueId, onAvailabilityChange }) {
+export default function PeakHoursHeatmap({ venueId, onAvailabilityChange, behindLock = false }) {
     const { allowed, loading: checkingAccess, showUpgradeModal, upgradePopup } = useVIPGate('poker-near-me');
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -75,8 +75,8 @@ export default function PeakHoursHeatmap({ venueId, onAvailabilityChange }) {
                     </div>
                 </div>
                 
-                {/* Lock Overlay */}
-                <div style={{
+                {/* Lock Overlay. The room page draws its own; two stacked left a button under a button. */}
+                {!behindLock && <div style={{
                     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
                     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                     background: 'rgba(0,0,0,0.4)', borderRadius: 10, zIndex: 10, padding: 16, textAlign: 'center'
@@ -94,7 +94,7 @@ export default function PeakHoursHeatmap({ venueId, onAvailabilityChange }) {
                         Unlock Feature
                     </button>
                     {upgradePopup && <FeatureGatePopup {...upgradePopup} />}
-                </div>
+                </div>}
             </div>
         );
     }

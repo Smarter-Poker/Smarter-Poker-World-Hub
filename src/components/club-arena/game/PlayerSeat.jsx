@@ -8,10 +8,10 @@ import { resolveAvatarDisplay } from '../../../lib/resolveAvatarDisplay';
 
 const ACTION_COLORS = {
   fold: 'bg-gray-500',
-  check: 'bg-green-500',
+  check: 'bg-sky-500',
   bet: 'bg-orange-500',
   raise: 'bg-orange-500',
-  call: 'bg-green-500',
+  call: 'bg-sky-500',
   allin: 'bg-red-500',
 };
 
@@ -113,7 +113,7 @@ export default function PlayerSeat({
             <circle
               cx="38" cy="38" r={ringRadius}
               fill="none"
-              stroke={timerUrgent ? '#ef4444' : '#f59e0b'}
+              stroke={timerUrgent ? '#ef4444' : '#86daff'}
               strokeWidth="3"
               strokeLinecap="round"
               strokeDasharray={ringCircumference}
@@ -124,7 +124,7 @@ export default function PlayerSeat({
                 transition: 'stroke-dashoffset 0.3s linear',
                 filter: timerUrgent
                   ? 'drop-shadow(0 0 6px rgba(239,68,68,0.8))'
-                  : 'drop-shadow(0 0 4px rgba(245,158,11,0.6))',
+                  : 'drop-shadow(0 0 4px rgba(134,218,255,0.6))',
               }}
             />
           </svg>
@@ -134,7 +134,7 @@ export default function PlayerSeat({
         <div
           className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border-[3px] transition-all duration-300 ${
             isActive
-              ? 'border-yellow-400 shadow-[0_0_16px_rgba(250,204,21,0.5)]'
+              ? 'border-sky-400 shadow-[0_0_16px_rgba(134,218,255,0.5)]'
               : isAllIn
                 ? 'border-red-500 shadow-[0_0_12px_rgba(239,68,68,0.5)]'
                 : 'border-gray-600'
@@ -145,7 +145,7 @@ export default function PlayerSeat({
 
         {/* Position badges */}
         {isDealer && (
-          <span className="absolute -top-0.5 -right-0.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-yellow-400 text-black text-[10px] sm:text-xs font-bold flex items-center justify-center shadow-md">
+          <span className="absolute -top-0.5 -right-0.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-sky-400 text-black text-[10px] sm:text-xs font-bold flex items-center justify-center shadow-md">
             D
           </span>
         )}
@@ -155,7 +155,7 @@ export default function PlayerSeat({
           </span>
         )}
         {isBB && (
-          <span className="absolute -top-0.5 -left-0.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-emerald-500 text-white text-[10px] sm:text-xs font-bold flex items-center justify-center shadow-md">
+          <span className="absolute -top-0.5 -left-0.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-sky-700 text-white text-[10px] sm:text-xs font-bold flex items-center justify-center shadow-md">
             BB
           </span>
         )}
@@ -171,12 +171,12 @@ export default function PlayerSeat({
       {/* Name + Stack */}
       <div className={`mt-1 text-center min-w-[70px] max-w-[90px] ${dimmed ? 'opacity-50' : ''}`}>
         <p className="text-white text-[11px] sm:text-xs font-semibold truncate">{name}</p>
-        <p className="text-amber-300 text-[10px] sm:text-[11px] font-bold">{formatStack(stack)}</p>
+        <p className="text-sky-300 text-[10px] sm:text-[11px] font-bold">{formatStack(stack)}</p>
       </div>
 
       {/* Current bet display */}
       {currentBet > 0 && !isFolded && (
-        <div className="mt-0.5 text-amber-400 text-[10px] sm:text-[11px] font-bold">
+        <div className="mt-0.5 text-sky-400 text-[10px] sm:text-[11px] font-bold">
           {formatBet(currentBet)}
         </div>
       )}

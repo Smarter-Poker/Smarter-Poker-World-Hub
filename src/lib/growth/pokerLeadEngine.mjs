@@ -15,6 +15,7 @@
  */
 
 import { validateSignupEmail } from '../acquisition/emailValidation.mjs';
+import disposableEmailDomains from '../disposableEmailDomains.js';
 
 function randomHexBytes(byteLen) {
   const arr = new Uint8Array(byteLen);
@@ -246,24 +247,7 @@ export function normalizeCircuitCode(raw) {
   return clean;
 }
 
-export const DISPOSABLE_CAPTURE_DOMAINS = Object.freeze([
-  'mailinator.com',
-  'guerrillamail.com',
-  'guerrillamailblock.com',
-  '10minutemail.com',
-  'tempmail.com',
-  'temp-mail.org',
-  'yopmail.com',
-  'sharklasers.com',
-  'trashmail.com',
-  'maildrop.cc',
-  'getnada.com',
-  'mail.tm',
-  'throwawaymail.com',
-  'fakeinbox.com',
-]);
-
-const DISPOSABLE_DOMAIN_SET = new Set(DISPOSABLE_CAPTURE_DOMAINS);
+const { isDisposableDomain } = disposableEmailDomains;
 
 export const GROWTH_UI_COPY = Object.freeze({
   en: {
@@ -721,7 +705,7 @@ export function evaluateCaptureBotSignals({ honeypot = '', elapsedMs = null, ema
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (cleanEmail.includes('@')) {
     const domain = cleanEmail.split('@').pop() || '';
-    if (DISPOSABLE_DOMAIN_SET.has(domain)) {
+    if (isDisposableDomain(domain)) {
       return {
         ok: false,
         reason: 'disposable_email',
@@ -902,6 +886,31 @@ export const NON_POKER_HARVEST_NOISE_RE =
 
 export function isAgilePlanningPokerNoise(rawText = '') {
   return AGILE_PLANNING_POKER_NOISE_RE.test(String(rawText || ''));
+}
+
+const RUNS_A_GAME_RE =
+  /\b(?:i|we)(?:['\u2019](?:m|re|ve)|\s+(?:am|are|have|just|also|currently|usually))*\s+(?:host|hosted|hosting|run|ran|running|organi[sz]e|organi[sz]ing|start(?:ed|ing)?)\b|\b(?:hosting|running|organi[sz]ing)\s+(?:a|an|our|my|the|\d+)\b|\b(?:our|my)\s+(?:[\w$/'-]+\s+){0,5}(?:home\s*games?|poker\s+(?:nights?|games?|clubs?|leagues?|tournaments?)|leagues?|game\s+nights?)\b/i;
+
+/**
+ * True when the writer runs a game. A player asking who wins a hand, or a reviewer
+ * angry at an app, is not a home game host however often they say poker.
+ */
+export function runsAGame(rawText = '') {
+  return RUNS_A_GAME_RE.test(String(rawText || ''));
+}
+
+/** A Meetup topic page ("Free Poker groups - Meetup") is a search result, not a group. */
+export function isMeetupTopicPage(title = '') {
+  const name = /^(.*?)\s+-\s+Meetup$/i.exec(String(title || '').trim())?.[1];
+  return name != null && (/\bgroups?$/i.test(name) && !/\b(?:the|club|league)\b/i.test(name)
+    && /^(?:(?:free|local|online|no|limit|texas|hold|['\u2019]?em|holdem|poker|tournaments?|games?|training|players?|night|cash|ladies|women'?s?|cards?)\s+)*groups?$/i.test(name)
+    || /^poker grupları$/i.test(name)
+    || /^(?:free\s+|texas\s+hold\s*['\u2019]?em\s+)?poker(?:\s+(?:tournaments?|games?|players?|nights?|training))?$/i.test(name));
+}
+
+/** A poker magazine or a national news desk writes about games. It does not run one. */
+export function isPokerNewsDesk(publisher = '') {
+  return /^(?:poker ?news|poker\.org|card ?player|pokerstrategy|upswing poker|abc news\b.*|cnn|bbc.*|reuters|associated press|ap news)(?:\.com)?$/i.test(String(publisher || '').trim());
 }
 
 export function isNonPokerHarvestNoise(rawText = '') {
@@ -1102,6 +1111,50 @@ const MONTH_PATTERNS = [
   { month: 12, re: /\b(december|dec|diciembre|dezembro)\b/i },
 ];
 
+function getChicagoCalendarYmd(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) {
+    const now = new Date();
+    return {
+      year: now.getUTCFullYear(),
+      month: now.getUTCMonth() + 1,
+      day: now.getUTCDate(),
+      isoDate: now.toISOString().slice(0, 10),
+    };
+  }
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Chicago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(d);
+    const map = {};
+    for (const p of parts) {
+      if (p.type !== 'literal') map[p.type] = p.value;
+    }
+    const year = Number(map.year);
+    const month = Number(map.month);
+    const day = Number(map.day);
+    if (Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)) {
+      return {
+        year,
+        month,
+        day,
+        isoDate: `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      };
+    }
+  } catch {
+    /* fall through to UTC */
+  }
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+    isoDate: d.toISOString().slice(0, 10),
+  };
+}
+
 export function detectEventMonthAndAnniversary(rawText, explicitMonth = null, referenceDate = new Date()) {
   let month = Number.isInteger(explicitMonth) && explicitMonth >= 1 && explicitMonth <= 12 ? explicitMonth : null;
   if (!month) {
@@ -1127,8 +1180,9 @@ export function detectEventMonthAndAnniversary(rawText, explicitMonth = null, re
   }
   if (!month) return { eventMonth: null, nextAnniversaryRemindAt: null };
 
-  const ref = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth(), referenceDate.getUTCDate()));
-  let year = ref.getUTCFullYear();
+  const ct = getChicagoCalendarYmd(referenceDate);
+  const ref = new Date(Date.UTC(ct.year, ct.month - 1, ct.day));
+  let year = ct.year;
   let eventStart = new Date(Date.UTC(year, month - 1, 15));
   while (eventStart < ref) {
     year += 1;
@@ -1720,10 +1774,24 @@ export function buildGrowthToolJsonLd({
   };
 }
 
-export function buildCharityEventJsonLd(event = {}) {
+export function buildCharityEventJsonLd(event = {}, referenceDate = new Date()) {
   const slug = event.slug || 'charity-poker-night';
   const url = `https://smarter.poker/charity/${slug}`;
-  const startDate = event.event_date || `${new Date().getUTCFullYear() + 1}-03-15`;
+  let startDate = event.event_date ? String(event.event_date).trim() : '';
+  if (!startDate) {
+    const ct = getChicagoCalendarYmd(referenceDate);
+    const rawEventMonth = Number(event.event_month ?? event.eventMonth);
+    const fallbackMonth =
+      Number.isInteger(rawEventMonth) && rawEventMonth >= 1 && rawEventMonth <= 12
+        ? rawEventMonth
+        : 3;
+    const mm = String(fallbackMonth).padStart(2, '0');
+    const candidateThisYear = `${String(ct.year).padStart(4, '0')}-${mm}-15`;
+    startDate =
+      candidateThisYear < ct.isoDate
+        ? `${String(ct.year + 1).padStart(4, '0')}-${mm}-15`
+        : candidateThisYear;
+  }
   const locationName = [event.city, event.state].filter(Boolean).join(', ') || 'United States';
   return {
     '@context': 'https://schema.org',
@@ -2618,7 +2686,7 @@ export function classifyEmailDomainTier(email = '') {
       b2bDomainTier = 'nonprofit_org';
     } else if (FREEMAIL_DOMAINS.has(emailDomain) || FREEMAIL_ROOT_LABELS.has(rootLabel)) {
       b2bDomainTier = 'freemail';
-    } else if (!DISPOSABLE_DOMAIN_SET.has(emailDomain)) {
+    } else if (!isDisposableDomain(emailDomain)) {
       b2bDomainTier = 'corporate_custom';
     }
   }
@@ -3051,6 +3119,7 @@ export function projectCapturedLeadRow(row) {
     merged_into_lead_id: tc.mergedIntoLeadId ?? null,
     merged_lead_ids: Array.isArray(tc.mergedLeadIds) ? tc.mergedLeadIds : [],
     merged_table_codes: Array.isArray(tc.mergedTableCodes) ? tc.mergedTableCodes : [],
+    is_autonomous_scraped: isAutonomousScraperCapturedRow(row),
     inbound_sms_replies: Array.isArray(tc.inboundSmsReplies) ? tc.inboundSmsReplies : [],
     inbound_email_replies: Array.isArray(tc.inboundEmailReplies) ? tc.inboundEmailReplies : [],
     outbound_followups: Array.isArray(tc.outboundFollowups) ? tc.outboundFollowups : [],
@@ -5427,6 +5496,7 @@ export async function harvestPublicNewsOrganizerLeads({
           if (
             !rawText ||
             isNonPokerHarvestNoise(rawText) ||
+            isMeetupTopicPage(item.title) ||
             !HARVEST_GENUINE_POKER_SIGNAL_RE.test(rawText)
           ) {
             continue;
@@ -5445,6 +5515,8 @@ export async function harvestPublicNewsOrganizerLeads({
           seenKeys.add(dedupKey);
 
           const vertical = inferOrganizerHarvestVertical(rawText, spec.defaultVertical);
+          // A magazine's piece on a named charity event is still that charity's lead.
+          if (/^(?:home_games|bar_leagues)$/.test(vertical) && isPokerNewsDesk(publisherName)) continue;
           const resolvedSourceKind = toDbSocialSourceKind(
             spec?.sourceKind || spec?.source_kind || 'news_event'
           );
@@ -6139,16 +6211,13 @@ export function hasCommercialProspectPageSignals(html = '', vertical = '') {
     return COMMERCIAL_CHARITY_SIGNAL_RE.test(sanitized);
   }
 
+  // A home game or a bar league is only ever found by the word poker. A clothing
+  // wholesaler, a news site and a tourism office were saved as home game hosts on
+  // 2026-12-31 because their pages said club, event or cards.
+  if (cleanVertical === 'home_games' || cleanVertical === 'bar_leagues') return false;
+
   if (cleanVertical === 'casino_vendors') {
     return COMMERCIAL_VENDOR_EQUIPMENT_SIGNAL_RE.test(sanitized);
-  }
-
-  if (cleanVertical === 'bar_leagues') {
-    return (
-      COMMERCIAL_BAR_LEAGUE_SIGNAL_RE.test(sanitized) ||
-      (/\b(?:bar|pub|tavern|brewery)\b/i.test(sanitized) &&
-        /\b(?:tournament|league|standings|leaderboard|texas|cards)\b/i.test(sanitized))
-    );
   }
 
   if (cleanVertical === 'college_corporate') {
@@ -6192,7 +6261,8 @@ export function scorePreEventBuyingWindowPriority(startDateStr, referenceDate = 
 
   const ref = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
   if (Number.isNaN(ref.getTime())) return 0;
-  const refUtcMidnight = Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate());
+  const refCt = getChicagoCalendarYmd(ref);
+  const refUtcMidnight = Date.UTC(refCt.year, refCt.month - 1, refCt.day);
 
   let startUtcMidnight = NaN;
   const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
@@ -6205,11 +6275,8 @@ export function scorePreEventBuyingWindowPriority(startDateStr, referenceDate = 
   } else {
     const parsed = new Date(raw);
     if (!Number.isNaN(parsed.getTime())) {
-      startUtcMidnight = Date.UTC(
-        parsed.getUTCFullYear(),
-        parsed.getUTCMonth(),
-        parsed.getUTCDate()
-      );
+      const startCt = getChicagoCalendarYmd(parsed);
+      startUtcMidnight = Date.UTC(startCt.year, startCt.month - 1, startCt.day);
     }
   }
 
@@ -6220,4 +6287,97 @@ export function scorePreEventBuyingWindowPriority(startDateStr, referenceDate = 
   if (daysAhead >= 1 && daysAhead <= 13) return 2;
   if (daysAhead >= 61 && daysAhead <= 150) return 1;
   return 0;
+}
+
+/**
+ * Returns `true` when a `growth_captured_leads` row originated from the background
+ * autonomous web scraper rather than a human inbound funnel / SMS keyword / QR scan.
+ */
+export function isAutonomousScraperCapturedRow(row) {
+  if (!row || typeof row !== 'object') return false;
+  if (String(row?.utm_source || '').trim().toLowerCase() === 'autonomous_scraper') {
+    return true;
+  }
+  const tc =
+    row?.tool_config && typeof row.tool_config === 'object' && !Array.isArray(row.tool_config)
+      ? row.tool_config
+      : null;
+  if (!tc) return false;
+  return (
+    String(tc.utmSource || '').trim().toLowerCase() === 'autonomous_scraper' ||
+    String(tc.source || '').trim().toLowerCase() === 'autonomous_scraper'
+  );
+}
+
+export const OFFLINE_SMS_KEYWORD_VERTICALS = Object.freeze({
+  CLOCK: 'home_games',
+  HOME: 'home_games',
+  CHARITY: 'charities',
+  BAR: 'bar_leagues',
+  DEMO: 'poker_clubs',
+});
+
+const SMS_KEYWORD_NON_PARTNER_SECOND_WORDS = new Set([
+  'STOP',
+  'STOPALL',
+  'UNSUBSCRIBE',
+  'CANCEL',
+  'END',
+  'QUIT',
+  'OPTOUT',
+  'HELP',
+  'INFO',
+  'IS',
+  'WAS',
+  'NOT',
+  'BROKEN',
+  'PLEASE',
+  'THANKS',
+]);
+
+/**
+ * Parses standalone Offline-to-Online inbound SMS keywords (`CLOCK`, `HOME`,
+ * `CHARITY`, `BAR`, `DEMO`), case-insensitively, optionally followed by a
+ * 2-20 character alphanumeric partner/ambassador code (e.g. `CLOCK MIKE21` or `DEMO`).
+ * Leaves table codes (`HG-234567`), `STOP`, and multi-word conversational sentences untouched.
+ */
+export function parseOfflineToOnlineSmsKeyword(rawBody) {
+  const clean = String(rawBody ?? '').trim();
+  if (!clean) return null;
+  if (/\b[A-Z]{2,4}-[A-Z0-9]{4,16}\b/i.test(clean)) return null;
+
+  const stripped = clean.replace(/[.!?]+$/g, '').trim();
+  const match = /^(CLOCK|HOME|CHARITY|BAR|DEMO)(?:\s+([A-Za-z0-9]{2,20}))?$/i.exec(stripped);
+  if (!match) return null;
+
+  const keyword = match[1].toUpperCase();
+  const rawSecond = match[2] ? match[2].toUpperCase() : null;
+  if (rawSecond && SMS_KEYWORD_NON_PARTNER_SECOND_WORDS.has(rawSecond)) {
+    return null;
+  }
+  const vertical = OFFLINE_SMS_KEYWORD_VERTICALS[keyword] || 'home_games';
+  const provisionsClock = keyword !== 'DEMO';
+
+  return {
+    keyword,
+    partnerCode: rawSecond || null,
+    vertical,
+    utmSource: 'sms_keyword',
+    utmCampaign: keyword.toLowerCase(),
+    provisionsClock,
+  };
+}
+
+const SIX_CHAR_CLOCK_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/**
+ * Generates an unambiguous 6-character uppercase alphanumeric live clock code.
+ */
+export function generateSixCharLiveClockCode() {
+  const { bytes } = randomHexBytes(6);
+  let out = '';
+  for (let i = 0; i < 6; i += 1) {
+    out += SIX_CHAR_CLOCK_ALPHABET[bytes[i] % SIX_CHAR_CLOCK_ALPHABET.length];
+  }
+  return out;
 }

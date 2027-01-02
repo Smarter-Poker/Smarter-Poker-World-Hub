@@ -269,11 +269,11 @@ function HandHistorySidebar({ supabase, tableId, clubId, currentHandId, onSelect
               </span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-              <span style={{ color: '#FFD700', fontSize: 12, fontWeight: 700 }}>
+              <span style={{ color: '#86daff', fontSize: 12, fontWeight: 700 }}>
                 {(h.pot_total || 0).toLocaleString()}
               </span>
               {h.hand_data?.showdown && (
-                <span style={{ color: '#4CAF50', fontSize: 9, fontWeight: 600 }}>SHOWDOWN</span>
+                <span style={{ color: '#38A6EE', fontSize: 9, fontWeight: 600 }}>SHOWDOWN</span>
               )}
             </div>
           </button>
@@ -716,7 +716,7 @@ export default function HandReplayerModal({ handId: initialHandId, supabase, cur
               {/* #6: Equity toggle */}
               <button
                 onClick={() => setShowEquity(e => !e)}
-                style={{ background: showEquity ? '#4CAF50' : '#333', color: '#fff', border: 'none', borderRadius: 6, padding: '5px 10px', fontSize: 11, cursor: 'pointer', fontWeight: 600 }}
+                style={{ background: showEquity ? '#0369A1' : '#333', color: '#fff', border: 'none', borderRadius: 6, padding: '5px 10px', fontSize: 11, cursor: 'pointer', fontWeight: 600 }}
                 title="Toggle Equity Overlays"
               >
                 EQ
@@ -763,7 +763,7 @@ export default function HandReplayerModal({ handId: initialHandId, supabase, cur
               <div style={{
                 width: isMobile ? '90vw' : 620,
                 height: isMobile ? 240 : 300,
-                background: 'radial-gradient(ellipse at center, #235332 0%, #0d2812 100%)',
+                background: 'radial-gradient(ellipse at center, #204b6e 0%, #0d223a 100%)',
                 borderRadius: isMobile ? 120 : 200,
                 border: '6px solid #111',
                 boxShadow: 'inset 0 0 40px rgba(0,0,0,0.8)',
@@ -781,8 +781,8 @@ export default function HandReplayerModal({ handId: initialHandId, supabase, cur
                     style={{
                       position: 'absolute', top: isMobile ? '20%' : '25%',
                       background: 'rgba(0,0,0,0.7)', padding: '4px 14px', borderRadius: 12,
-                      border: '1px solid #555', color: '#FFD700', fontWeight: 'bold', fontSize: isMobile ? 12 : 14,
-                      boxShadow: stateAtStep.potTotal > 0 ? '0 0 12px rgba(255,215,0,0.3)' : 'none',
+                      border: '1px solid #555', color: '#86daff', fontWeight: 'bold', fontSize: isMobile ? 12 : 14,
+                      boxShadow: stateAtStep.potTotal > 0 ? '0 0 12px rgba(134,218,255,0.3)' : 'none',
                     }}
                   >
                     {/* #4: Chip icon animation */}
@@ -854,11 +854,11 @@ export default function HandReplayerModal({ handId: initialHandId, supabase, cur
                           animate={{ scale: 1 }}
                           style={{
                             marginBottom: 4,
-                            background: isWinner ? 'linear-gradient(135deg, #FFD700, #FFA500)' : '#fff',
+                            background: isWinner ? 'linear-gradient(135deg, #86daff, #5fa8d3)' : '#fff',
                             color: isWinner ? '#000' : '#000',
                             padding: '2px 8px', borderRadius: 4,
                             fontSize: isMobile ? 9 : 10, fontWeight: 'bold', textTransform: 'uppercase',
-                            boxShadow: isWinner ? '0 0 12px rgba(255,215,0,0.6)' : '0 2px 4px rgba(0,0,0,0.5)',
+                            boxShadow: isWinner ? '0 0 12px rgba(134,218,255,0.6)' : '0 2px 4px rgba(0,0,0,0.5)',
                           }}
                         >
                           {isWinner && '★ '}{p.lastAction}
@@ -884,15 +884,15 @@ export default function HandReplayerModal({ handId: initialHandId, supabase, cur
 
                       {/* Avatar Plate */}
                       <div style={{
-                        background: isWinner ? 'linear-gradient(135deg, #1a3a1a, #0a250a)' : '#222',
+                        background: isWinner ? 'linear-gradient(135deg, #17334f, #061f39)' : '#222',
                         padding: isMobile ? '3px 8px' : '4px 10px', borderRadius: 8,
-                        border: isWinner ? '2px solid #FFD700' : '1px solid #444',
+                        border: isWinner ? '2px solid #86daff' : '1px solid #444',
                         display: 'flex', flexDirection: 'column', alignItems: 'center',
                         minWidth: isMobile ? 60 : 90, zIndex: 11,
-                        boxShadow: isWinner ? '0 0 16px rgba(255,215,0,0.4)' : 'none',
+                        boxShadow: isWinner ? '0 0 16px rgba(134,218,255,0.4)' : 'none',
                       }}>
                         <span style={{ color: '#fff', fontWeight: 600, fontSize: isMobile ? 9 : 11 }}>{p.displayName}</span>
-                        <span style={{ color: '#4CAF50', fontSize: isMobile ? 9 : 10, fontFamily: 'monospace' }}>{p.stack.toLocaleString()}</span>
+                        <span style={{ color: '#38A6EE', fontSize: isMobile ? 9 : 10, fontFamily: 'monospace' }}>{p.stack.toLocaleString()}</span>
                         {/* #6: Equity Badge */}
                         {equity && equity[p.id] !== undefined && !isFolded && (
                           <span style={{
@@ -916,7 +916,7 @@ export default function HandReplayerModal({ handId: initialHandId, supabase, cur
                       transition={{ duration: 1.5 }}
                       style={{
                         position: 'absolute', width: 100, height: 100, borderRadius: '50%',
-                        background: 'radial-gradient(circle, rgba(255,215,0,0.6) 0%, transparent 70%)',
+                        background: 'radial-gradient(circle, rgba(134,218,255,0.6) 0%, transparent 70%)',
                         pointerEvents: 'none',
                       }}
                     />

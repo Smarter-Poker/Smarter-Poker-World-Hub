@@ -281,7 +281,7 @@ const InspectModal = ({ avatar, isCustom, onClose, onEquip, vipKnown }) => {
             onClick={chooseWhere}
             style={{
               padding: '15px 50px',
-              background: avatar.isLocked ? 'linear-gradient(145deg, #3a3a3a, #1a1a1a)' : isSelected ? 'linear-gradient(145deg, #00ff00, #008800)' : 'linear-gradient(145deg, #00f5ff, #0088ff)',
+              background: avatar.isLocked ? 'linear-gradient(145deg, #3a3a3a, #1a1a1a)' : isSelected ? 'linear-gradient(145deg, #f4f8ff, #76787b)' : 'linear-gradient(145deg, #00f5ff, #0088ff)',
               border: avatar.isLocked ? '2px solid #555' : 'none',
               borderRadius: '30px',
               color: avatar.isLocked ? '#888' : '#000',
@@ -290,7 +290,7 @@ const InspectModal = ({ avatar, isCustom, onClose, onEquip, vipKnown }) => {
               fontWeight: 900,
               cursor: avatar.isLocked ? 'not-allowed' : 'pointer',
               textTransform: 'uppercase',
-              boxShadow: avatar.isLocked ? 'none' : isSelected ? '0 10px 20px rgba(0, 255, 0, 0.4)' : '0 10px 20px rgba(0, 245, 255, 0.4)',
+              boxShadow: avatar.isLocked ? 'none' : isSelected ? '0 10px 20px rgba(244, 248, 255, 0.4)' : '0 10px 20px rgba(0, 245, 255, 0.4)',
               transition: 'all 0.3s'
             }}
           >
@@ -756,7 +756,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
            keyframes — nothing to reduce for prefers-reduced-motion. */
         .aura-mist { box-shadow: inset 0 0 24px rgba(190, 205, 220, 0.4); }
         .aura-dusk { box-shadow: inset 0 0 24px rgba(120, 110, 170, 0.45); }
-        .aura-moss { box-shadow: inset 0 0 24px rgba(110, 160, 120, 0.45); }
+        .aura-moss { box-shadow: inset 0 0 24px rgba(97, 153, 189, 0.45); }
 
         @keyframes auraFire {
             0%, 100% { box-shadow: inset 0 -50px 50px -20px rgba(255, 68, 0, 0.6); }
@@ -1007,15 +1007,15 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                         }}>
                           <div style={{
                             padding: '8px 20px',
-                            background: 'rgba(0, 255, 0, 0.2)',
-                            border: '2px solid #00ff00',
+                            background: 'rgba(119, 221, 255, 0.2)',
+                            border: '2px solid #77ddff',
                             borderRadius: '20px',
-                            color: '#00ff00',
+                            color: '#77ddff',
                             fontFamily: "'Rajdhani', sans-serif",
                             fontWeight: 'bold',
                             fontSize: '14px',
                             textTransform: 'uppercase',
-                            boxShadow: '0 0 15px rgba(0,255,0,0.4)',
+                            boxShadow: '0 0 15px rgba(119,221,255,0.4)',
                             transform: 'translateY(-10px)'
                           }}>
                             EQUIPPED
@@ -1036,8 +1036,8 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                         }}>
                           <div style={{
                             padding: '10px 15px',
-                            background: 'rgba(255, 215, 0, 0.1)',
-                            border: '1px solid #FFD700',
+                            background: 'rgba(134, 218, 255, 0.1)',
+                            border: '1px solid #86daff',
                             borderRadius: '12px',
                             backdropFilter: 'blur(4px)',
                             display: 'flex',
@@ -1045,14 +1045,14 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                             alignItems: 'center',
                             gap: '5px'
                           }}>
-                            <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#FFD700', fontFamily: "'Rajdhani', sans-serif", letterSpacing: '1px' }}>LOCKED</span>
+                            <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#86daff', fontFamily: "'Rajdhani', sans-serif", letterSpacing: '1px' }}>LOCKED</span>
                             <span style={{
-                              color: '#FFD700',
+                              color: '#86daff',
                               fontFamily: "'Rajdhani', sans-serif",
                               fontWeight: 'bold',
                               fontSize: '12px',
                               textTransform: 'uppercase',
-                              textShadow: '0 0 5px rgba(255, 215, 0, 0.5)'
+                              textShadow: '0 0 5px rgba(134, 218, 255, 0.5)'
                             }}>VIP ONLY</span>
                           </div>
                         </div>

@@ -29,8 +29,8 @@ export const SP_COLORS = {
   shadow: '0 1px 2px rgba(0, 0, 0, 0.1)',
   // Poker accents (subtle)
   pokerOrange: '#FF6B35',
-  pokerGreen: '#22C55E',
-  pokerGold: '#FFD700',
+  pokerGreen: '#38BDF8',
+  pokerGold: '#86daff',
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -57,7 +57,7 @@ export const SPAvatar = ({ src, name, size = 40, online = false }) => (
           right: 0,
           width: 12,
           height: 12,
-          background: '#31A24C',
+          background: '#1D9BF0',
           border: '2px solid white',
           borderRadius: '50%',
         }}
@@ -152,7 +152,7 @@ export const CreatePostBox = ({ user, onPost }) => (
             }
 
             .sp-create-btn.live .icon { color: #F02849; }
-            .sp-create-btn.photo .icon { color: #45BD62; }
+            .sp-create-btn.photo .icon { color: #38BDF8; }
             .sp-create-btn.hand .icon { color: ${SP_COLORS.pokerOrange}; }
 
             .sp-create-btn .icon {
@@ -273,9 +273,9 @@ export const FeedVideoPlayer = ({ src }) => {
 const REACTIONS = [
   { type: 'like', emoji: '👍', label: 'Like', color: '#1877F2' },
   { type: 'love', emoji: '❤️', label: 'Love', color: '#E0245E' },
-  { type: 'haha', emoji: '😂', label: 'Haha', color: '#F7B928' },
-  { type: 'wow', emoji: '😮', label: 'Wow', color: '#F7B928' },
-  { type: 'sad', emoji: '😢', label: 'Sad', color: '#F7B928' },
+  { type: 'haha', emoji: '😂', label: 'Haha', color: '#0891b2' },
+  { type: 'wow', emoji: '😮', label: 'Wow', color: '#0891b2' },
+  { type: 'sad', emoji: '😢', label: 'Sad', color: '#0891b2' },
   { type: 'fire', emoji: '🔥', label: 'Fire', color: '#FF6B35' },
 ];
 
@@ -965,8 +965,8 @@ export const SPPostCard = ({
                 }
 
                 .badge-gto {
-                    background: linear-gradient(135deg, ${SP_COLORS.pokerGold}, #FEF08A);
-                    color: #92400E;
+                    background: linear-gradient(135deg, ${SP_COLORS.pokerGold}, #86daff);
+                    color: #0b3f8f;
                 }
 
                 .sp-post-time {

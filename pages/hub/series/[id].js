@@ -83,8 +83,8 @@ const TOUR_COLORS = {
   'WPT': { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626' },
   'WSOPC': { bg: 'linear-gradient(135deg, #1d4ed8, #1e3a8a)', text: '#fff', border: '#60a5fa' },
   'MSPT': { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6' },
-  'RGPS': { bg: 'linear-gradient(135deg, #059669, #047857)', text: '#fff', border: '#10b981' },
-  'PGT': { bg: 'linear-gradient(135deg, #0f766e, #115e59)', text: '#fff', border: '#2dd4bf' },
+  'RGPS': { bg: 'linear-gradient(135deg, #055a96, #044878)', text: '#fff', border: '#7dd3fc' },
+  'PGT': { bg: 'linear-gradient(135deg, #1e293b, #1a2434)', text: '#fff', border: '#7dd3fc' },
   'EPT': { bg: 'linear-gradient(135deg, #0ea5e9, #0369a1)', text: '#fff', border: '#38bdf8' },
   'LAPC': { bg: 'linear-gradient(135deg, #e11d48, #12709f)', text: '#fff', border: '#fb7185' },
   'SHRPO': { bg: 'linear-gradient(135deg, #0369a1, #075985)', text: '#fff', border: '#38bdf8' },
@@ -96,14 +96,14 @@ const SERIES_TYPE_COLORS = {
   major: { bg: '#00D4FF', text: '#000' },
   circuit: { bg: '#60a5fa', text: '#000' },
   regional: { bg: '#38bdf8', text: '#000' },
-  'mid-major': { bg: '#4ade80', text: '#000' },
+  'mid-major': { bg: '#7dd3fc', text: '#000' },
   weekly: { bg: '#94a3b8', text: '#000' },
 };
 
 const ACTIVITY_TYPE_COLORS = {
   update: { bg: 'rgba(96, 165, 250, 0.15)', text: '#60a5fa', border: 'rgba(96, 165, 250, 0.3)' },
   announcement: { bg: 'rgba(0, 212, 255, 0.15)', text: '#00D4FF', border: 'rgba(0, 212, 255, 0.3)' },
-  promotion: { bg: 'rgba(74, 222, 128, 0.15)', text: '#4ade80', border: 'rgba(74, 222, 128, 0.3)' },
+  promotion: { bg: 'rgba(56, 189, 248, 0.15)', text: '#7dd3fc', border: 'rgba(56, 189, 248, 0.3)' },
   result: { bg: 'rgba(56, 189, 248, 0.15)', text: '#38bdf8', border: 'rgba(56, 189, 248, 0.3)' },
 };
 
@@ -268,7 +268,7 @@ function deriveDetailCategory(series) {
 
 function deriveDetailCategoryColor(series) {
   const cat = deriveDetailCategory(series);
-  const cats = { 'Card Room': '#38bdf8', 'Charity': '#2dd4bf', 'Poker Club': '#06b6d4', 'Casino': '#60a5fa', 'Major': '#00D4FF', 'Circuit': '#3b82f6', 'Mid-Major': '#4ade80' };
+  const cats = { 'Card Room': '#38bdf8', 'Charity': '#7dd3fc', 'Poker Club': '#06b6d4', 'Casino': '#60a5fa', 'Major': '#00D4FF', 'Circuit': '#3b82f6', 'Mid-Major': '#7dd3fc' };
   return cats[cat] || '#6b7280';
 }
 function timeAgo(dateStr) {
@@ -860,7 +860,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     }
     if (error || (typeof isBrowserOffline === 'function' && isBrowserOffline())) {
       const cached = typeof readPnmOfflineCache === 'function'
-        ? readPnmOfflineCache(`series:${safeId}`, { allowExpiredWhenOffline: true })
+        ? readPnmOfflineCache(`series:${safeId}`, { allowExpiredWhenOffline: true, allowExpired: Boolean(error) })
         : null;
       if (cached?.data) setOfflineSeriesFallback(cached);
     }
@@ -2478,8 +2478,8 @@ const styles = `
 
 
   body.world-poker-near-me .series-header .action-btn.follow-btn.following {
-    color: #c8ffd2 !important;
-    text-shadow: 0 0 8px rgba(53,217,90,0.7), 0 2px 4px rgba(0,0,0,0.7);
+    color: #bae6fd !important;
+    text-shadow: 0 0 8px rgba(56,189,248,0.7), 0 2px 4px rgba(0,0,0,0.7);
   }
 
 
@@ -2976,7 +2976,7 @@ const styles = `
 
   .lb-earnings {
     font-weight: 700;
-    color: #4ade80;
+    color: #7dd3fc;
     white-space: nowrap;
   }
 
@@ -3046,7 +3046,7 @@ const styles = `
   .ind-result-prize {
     font-size: 14px;
     font-weight: 700;
-    color: #4ade80;
+    color: #7dd3fc;
   }
 
   .ind-result-value {

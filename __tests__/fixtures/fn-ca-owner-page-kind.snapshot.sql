@@ -2,6 +2,8 @@
 -- from production Postgres (`kuklfnapbkmacvwxktbh`).
 -- Used by `__tests__/operational-alert-resolution-and-copy.law.test.mjs` to enforce
 -- fail-closed parity between every SQL `p_source` and `operationalResolution.mjs`.
+-- The two closed-door sources (openclaw, meta-oauth-canary) are from Club Arena migration
+-- 20270101213000, which installs after this file.
 CREATE OR REPLACE FUNCTION public.fn_ca_owner_page_kind(p_source text, p_alertname text, p_severity text)
  RETURNS text
  LANGUAGE sql
@@ -28,5 +30,12 @@ AS $function$
     WHEN p_source = 'alertmanager' AND p_alertname = 'TlsCertificateExpiresWithin7Days' AND p_severity = 'critical' THEN 'certificate_expiry'
     WHEN p_source = 'hetzner-network-watch' AND p_alertname = 'HetznerPublicIpBlocked' AND p_severity = 'critical' THEN 'hetzner_blocked'
     WHEN p_source = 'hetzner-network-watch' AND p_alertname = 'EngineUnreachableFromOutside' AND p_severity = 'critical' THEN 'engine_unreachable'
+    WHEN p_source = 'ca-stall-watch' AND p_alertname = 'TournamentDayHeld' AND p_severity = 'critical' THEN 'stage_held'
+    WHEN p_source = 'alertmanager' AND p_alertname IN ('TournamentRestartLoop', 'TournamentDatabaseLaneStarved', 'TournamentBustsNotRecorded') AND p_severity = 'critical' THEN 'tournament_frozen'
+    WHEN p_source = 'financial-alerts-backfill' AND p_alertname = 'fn_ca_bust_backlog_page' AND p_severity = 'critical' THEN 'tournament_frozen'
+    WHEN p_source = 'alertmanager' AND p_alertname = 'PokerSettlementBlocked' AND p_severity = 'critical' THEN 'settlement_blocked'
+    WHEN p_source = 'openclaw' AND p_alertname IN ('OpenClawOperationalAlert:/api/cron/table-socket-probe',
+           'OpenClawOperationalAlert:/api/internal/login-bridge-probe') AND p_severity = 'critical' THEN 'locked_out'
+    WHEN p_source = 'meta-oauth-canary' AND p_alertname = 'MetaOAuthCanaryFailed:sign-in' AND p_severity = 'critical' THEN 'locked_out'
   END;
 $function$;

@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const COMPARISONS = [
-  { topic: 'Chip Value', icon: '●', color: '#22c55e',
+  { topic: 'Chip Value', icon: '●', color: '#38bdf8',
     cash: 'Every chip has a fixed dollar value. 100bb = $100 at NL100. You can cash out any time.',
     mtt: 'Chip value is non-linear. Your 50,000 chips in a tournament aren\'t worth 50,000x the buy-in. ICM determines real value.',
     impact: 'In cash, every +EV decision is correct. In MTTs, +ChipEV decisions can be -$EV due to ICM pressure.' },
@@ -54,8 +54,8 @@ export default function CashVsTournament() {
         style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: c.color, marginBottom: 12 }}>{c.icon} {c.topic}</div>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>CASH GAMES</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>CASH GAMES</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{c.cash}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

@@ -109,15 +109,15 @@ export default function HexButton({
                 }
 
                 .hex-button--success {
-                    border-color: #00FF87;
-                    text-shadow: 0 0 10px rgba(0, 255, 135, 0.5);
+                    border-color: #A3E0FE;
+                    text-shadow: 0 0 10px rgba(163, 224, 254, 0.5);
                 }
 
                 .hex-button--success:hover:not(.hex-button--disabled) {
-                    border-color: #00FF87;
+                    border-color: #A3E0FE;
                     box-shadow: 
-                        0 0 10px #00FF87,
-                        0 0 20px rgba(0, 255, 135, 0.4),
+                        0 0 10px #A3E0FE,
+                        0 0 20px rgba(163, 224, 254, 0.4),
                         0 4px 15px rgba(0,0,0,0.4);
                 }
 

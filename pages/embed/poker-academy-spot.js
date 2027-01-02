@@ -144,7 +144,7 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
                   gap: 8,
                 }}
               >
-                <div style={{ fontSize: 'var(--academy-detail)', fontWeight: 800, color: '#4ADE80' }}>
+                <div style={{ fontSize: 'var(--academy-detail)', fontWeight: 800, color: '#7DD3FC' }}>
                   {`Spot ${pIdx + 1} · ${prob.phaseLabel}`}
                 </div>
                 <strong style={{ fontSize: 'var(--academy-copy)', lineHeight: 1.45, color: '#F8FAFC' }}>
@@ -157,8 +157,8 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
                     let border = '1px solid rgba(148, 163, 184, 0.25)';
                     let bg = '#06101F';
                     if (hasAnswered && isWinner) {
-                      border = '1px solid #4ADE80';
-                      bg = 'rgba(16, 185, 129, 0.16)';
+                      border = '1px solid #7DD3FC';
+                      bg = 'rgba(56, 189, 248, 0.16)';
                     } else if (hasAnswered && isPicked && !isWinner) {
                       border = '1px solid #F87171';
                       bg = 'rgba(239, 68, 68, 0.14)';
@@ -251,7 +251,7 @@ export default function EmbedPokerAcademySpotWidget({ problems = [] }) {
               href="https://smarter.poker/hub/training/academy/felt-lab"
               target="_blank"
               rel="noopener"
-              style={{ color: '#86EFAC', fontWeight: 800, textDecoration: 'none' }}
+              style={{ color: '#BAE6FD', fontWeight: 800, textDecoration: 'none' }}
             >
               Play Free 6-Max Felt Lab Table
             </a>

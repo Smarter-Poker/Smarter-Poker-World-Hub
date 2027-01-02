@@ -213,9 +213,9 @@ export default function AcademyLabArcadeCard({ labSummary = null, highestUnlocke
               style={{
                 padding: '5px 10px',
                 borderRadius: 6,
-                background: 'rgba(74, 222, 128, 0.14)',
-                border: '1px solid rgba(74, 222, 128, 0.36)',
-                color: '#86EFAC',
+                background: 'rgba(244, 248, 255, 0.14)',
+                border: '1px solid rgba(244, 248, 255, 0.36)',
+                color: '#BAE6FD',
                 fontSize: 12,
                 fontWeight: 800,
               }}
@@ -250,7 +250,7 @@ export default function AcademyLabArcadeCard({ labSummary = null, highestUnlocke
                 borderRadius: 8,
                 background: '#06101F',
                 border: hasPlayed
-                  ? '1px solid rgba(74, 222, 128, 0.34)'
+                  ? '1px solid rgba(244, 248, 255, 0.34)'
                   : isLocked
                     ? '1px solid rgba(148, 163, 184, 0.16)'
                     : '1px solid rgba(148, 163, 184, 0.2)',
@@ -284,8 +284,8 @@ export default function AcademyLabArcadeCard({ labSummary = null, highestUnlocke
                       style={{
                         padding: '2px 7px',
                         borderRadius: 4,
-                        background: 'rgba(74, 222, 128, 0.16)',
-                        color: '#86EFAC',
+                        background: 'rgba(244, 248, 255, 0.16)',
+                        color: '#BAE6FD',
                         fontSize: 12,
                         fontWeight: 800,
                         display: 'inline-flex',
@@ -369,7 +369,7 @@ export default function AcademyLabArcadeCard({ labSummary = null, highestUnlocke
                     }}
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700 }}>
-                      <Target size={12} color="#4ADE80" aria-hidden="true" />
+                      <Target size={12} color="#F4F8FF" aria-hidden="true" />
                       <span>{bestAcc}% Acc</span>
                     </span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700 }}>
@@ -474,9 +474,9 @@ export default function AcademyLabArcadeCard({ labSummary = null, highestUnlocke
                 padding: 16,
                 borderRadius: 8,
                 background:
-                  'linear-gradient(135deg, rgba(0, 212, 255, 0.12) 0%, rgba(6, 16, 31, 0.96) 55%, rgba(74, 222, 128, 0.1) 100%)',
+                  'linear-gradient(135deg, rgba(0, 212, 255, 0.12) 0%, rgba(6, 16, 31, 0.96) 55%, rgba(244, 248, 255, 0.1) 100%)',
                 border: bonusPlayed
-                  ? '1px solid rgba(74, 222, 128, 0.45)'
+                  ? '1px solid rgba(244, 248, 255, 0.45)'
                   : '1px solid rgba(0, 212, 255, 0.42)',
                 display: 'flex',
                 flexWrap: 'wrap',
@@ -512,8 +512,8 @@ export default function AcademyLabArcadeCard({ labSummary = null, highestUnlocke
                       style={{
                         padding: '2px 7px',
                         borderRadius: 4,
-                        background: 'rgba(74, 222, 128, 0.16)',
-                        color: '#86EFAC',
+                        background: 'rgba(244, 248, 255, 0.16)',
+                        color: '#BAE6FD',
                         fontSize: 12,
                         fontWeight: 800,
                       }}

@@ -349,43 +349,22 @@ const withPWA = require('@ducanh2912/next-pwa').default({
     // notifications, and one 404 among them takes web push down origin-wide.
     additionalManifestEntries: publicShellManifestEntries(__dirname),
 
+    // NOTHING NEXT BUILDS IS PRECACHED (2027-01-01; it was, for nothing).
+    // Every page asks for its code as `<file>?dpl=<deployment>`, and a precached entry has no
+    // `dpl`, so workbox never matched one: measured live 2027-01-01, 0 of 162 code files on a
+    // room page came from the precache. It had still grown from 586 to 1,261 files (9.5 MB),
+    // downloaded on every first visit and again after every release, and the worker could not
+    // finish installing until the last one: 55 seconds before notifications or an offline page
+    // could work. The browser's own cache already keeps these files, whose names change with
+    // their contents. This also covers what was listed here one kind at a time: page chunks,
+    // which must come from the network (/chunks/pages/, PR #503), fonts, and
+    // dynamic-css-manifest.json, which answers 404 and once stopped the worker installing.
+    // The files of public/ that belong to the shell arrive through additionalManifestEntries.
     manifestTransforms: [
-      async (manifest) => {
-        const keep = (entry) => {
-          const url = String(entry.url || '').split('?')[0];
-
-          // Next emits this as a BUILD artifact and never serves it. One 404
-          // is all it takes: workbox precaches atomically, so this single
-          // entry is what killed install() and with it every web push on the
-          // origin until 2026-08-29.
-          if (/(^|\/)dynamic-css-manifest\.json$/.test(url)) return false;
-
-          // NetworkOnly by policy — see (2) above.
-          if (/\/chunks\/pages\//.test(url)) return false;
-
-          // Fonts are already CacheFirst at runtime (the static-assets rule
-          // below covers woff2), so they land in the cache the first time a
-          // glyph is actually wanted. Precaching them only moves that cost onto
-          // install(), where every visitor pays it up front on whatever page
-          // they landed on.
-          //
-          // next-pwa MEANS to exclude these already: its default exclude
-          // carries /\/_next\/static\/.*(?<!\.p)\.woff2/. That regex never
-          // matches, because workbox filters on the webpack ASSET NAME
-          // ("static/media/xxx-s.woff2") while the /_next/ prefix is only added
-          // afterwards by next-pwa's own transform. Measured on the live worker
-          // 2026-09-30: 54 woff2 files, 0.82MB, on the install path.
-          //
-          // Filtered here rather than via `exclude` for the reason given above:
-          // supplying `exclude` REPLACES the library default array and would
-          // silently lose its .map and manifest*.js exclusions.
-          if (/\.woff2?$/.test(url)) return false;
-
-          return true;
-        };
-
-        return { manifest: manifest.filter(keep), warnings: [] };
-      },
+      async (manifest) => ({
+        manifest: manifest.filter((entry) => !/(^|\/)(?:_next|static)\/|(^|\/)dynamic-css-manifest\.json$/.test(String(entry.url || ''))),
+        warnings: [],
+      }),
     ],
     runtimeCaching: [
       {
@@ -449,6 +428,20 @@ const withPWA = require('@ducanh2912/next-pwa').default({
           cacheName: 'framework-js',
           plugins: [{ handlerDidError: academyReaderOfflineFallback }],
           expiration: { maxEntries: 128, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
+        },
+      },
+      // Poker Near Me opens with no signal (2027-01-01): a casino floor is where a phone has
+      // none. The network always answers when it can be reached, with no timeout, so a stored
+      // page is only ever seen offline, where there is no newer build to clash with. These
+      // pages hold nothing about the signed-in player.
+      {
+        urlPattern: ({ url, request, sameOrigin }) => sameOrigin && request.destination === 'document' &&
+          /^\/hub\/(?:poker-near-me|venues|daily-tournaments|events-calendar)(?:\/|$)/.test(url.pathname),
+        handler: 'NetworkFirst',
+        options: {
+          cacheName: 'pnm-offline-pages-v1',
+          matchOptions: { ignoreSearch: true, ignoreVary: true },
+          expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 7 },
         },
       },
       // Dan-fix/mobile-white-screen: HTML → NetworkOnly. Cached HTML can
@@ -909,6 +902,15 @@ const nextConfig = {
     }
 
     if (!dev && !isServer) {
+      // The browser compiler reads no cache pack either (2027-01-01). Vercel
+      // killed this worker at 8 GB again on a colour change, from a restored
+      // cache (dpl_E1fqGmfg7jfj6Waf4mhhTxYX5zv2). What the restored pack costs
+      // depends on which deployment wrote it, so no check on a pull request
+      // sees it. Measured on main 1775148b warm from ed7b3e94: compile peak
+      // 5,281 -> 4,525 MB, and the build was no slower (373 -> 335 s). Runs
+      // 53105433365 and 53105454597. A cap of 16 modules at once changed
+      // nothing (5,339 MB, run 53105452898).
+      config.cache = false;
       const AcademyReaderManifest = require('./src/lib/build/academyReaderManifest');
       config.plugins.push(new AcademyReaderManifest(buildId));
     }
@@ -1058,6 +1060,7 @@ const nextConfig = {
       { pathname: '/**', search: '' },
       { pathname: '/cards/**', search: '?v=approved-v5-20261201' },
       { pathname: '/cards/**', search: '?v=graduate-black-chips-v1' },
+      { pathname: '/cards/**', search: '?v=no-green-v1' },
       { pathname: '/cards/**', search: '?v=splash1' },
       { pathname: '/cards/**', search: '?v=4a95a6dd5064' },
     ],

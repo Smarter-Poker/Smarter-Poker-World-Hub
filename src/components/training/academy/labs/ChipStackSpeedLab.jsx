@@ -774,7 +774,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
           <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.05)', color: '#CBD5E1', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <Clock size={13} color="#00D4FF" aria-hidden="true" /> {elapsedSec}s
           </span>
-          <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(74, 222, 128, 0.12)', color: '#86EFAC' }}>
+          <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(125, 211, 252, 0.12)', color: '#BAE6FD' }}>
             {activeCorrect}/{activeAnswered} ({accuracyPct}%)
           </span>
           <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, padding: '6px 10px', borderRadius: 6, background: 'rgba(56, 189, 248, 0.12)', color: '#BAE6FD', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -968,9 +968,9 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
           style={{
             padding: 12,
             borderRadius: 6,
-            background: 'rgba(74, 222, 128, 0.12)',
-            border: '1px solid rgba(74, 222, 128, 0.35)',
-            color: '#86EFAC',
+            background: 'rgba(125, 211, 252, 0.12)',
+            border: '1px solid rgba(125, 211, 252, 0.35)',
+            color: '#BAE6FD',
             fontSize: 'var(--academy-copy, 1.125rem)',
             fontWeight: 700,
             display: 'flex',
@@ -1058,8 +1058,8 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
             let border = '1px solid rgba(148,163,184,0.24)';
             let bg = 'rgba(255,255,255,0.03)';
             if (isRevealed && right) {
-              border = '1px solid #4ADE80';
-              bg = 'rgba(74, 222, 128, 0.16)';
+              border = '1px solid #7DD3FC';
+              bg = 'rgba(125, 211, 252, 0.16)';
             } else if (isRevealed && chosen && !right) {
               border = '1px solid #F87171';
               bg = 'rgba(248, 113, 113, 0.16)';
@@ -1091,7 +1091,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
                   <span style={{ color: '#94A3B8', marginRight: 8 }}>{idx + 1}.</span>
                   {opt.label}
                 </span>
-                {isRevealed && right && <CheckCircle2 size={16} color="#4ADE80" aria-hidden="true" />}
+                {isRevealed && right && <CheckCircle2 size={16} color="#7DD3FC" aria-hidden="true" />}
                 {isRevealed && chosen && !right && <XCircle size={16} color="#F87171" aria-hidden="true" />}
               </button>
             );
@@ -1104,8 +1104,8 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
             style={{
               padding: 14,
               borderRadius: 6,
-              background: isCorrect ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)',
-              border: isCorrect ? '1px solid rgba(74, 222, 128, 0.35)' : '1px solid rgba(248, 113, 113, 0.35)',
+              background: isCorrect ? 'rgba(125, 211, 252, 0.1)' : 'rgba(248, 113, 113, 0.1)',
+              border: isCorrect ? '1px solid rgba(125, 211, 252, 0.35)' : '1px solid rgba(248, 113, 113, 0.35)',
               display: 'flex',
               flexWrap: 'wrap',
               justifyContent: 'space-between',
@@ -1114,7 +1114,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
             }}
           >
             <div style={{ flex: '1 1 320px', fontSize: 'var(--academy-copy, 1.125rem)', color: '#E2E8F0', lineHeight: 1.55 }}>
-              <strong style={{ color: isCorrect ? '#86EFAC' : '#FCA5A5', display: 'block', marginBottom: 4 }}>
+              <strong style={{ color: isCorrect ? '#BAE6FD' : '#FCA5A5', display: 'block', marginBottom: 4 }}>
                 {isCorrect ? 'Exact Count!' : 'Review The Math:'}
               </strong>
               {drill.explanation}

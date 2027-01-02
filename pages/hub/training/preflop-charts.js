@@ -564,8 +564,8 @@ export default function PreflopCharts() {
                 style={{
                   borderRadius: 6,
                   fontSize: 12,
-                  borderColor: saveRangeState === 'saved' ? '#22C55E' : 'rgba(0, 212, 255, 0.4)',
-                  color: saveRangeState === 'saved' ? '#22C55E' : '#00D4FF',
+                  borderColor: saveRangeState === 'saved' ? '#F4F8FF' : 'rgba(0, 212, 255, 0.4)',
+                  color: saveRangeState === 'saved' ? '#F4F8FF' : '#00D4FF',
                 }}
               >
                 {saveRangeState === 'saving'
@@ -597,7 +597,7 @@ export default function PreflopCharts() {
                   fontSize: 12,
                   color:
                     saveRangeState === 'saved'
-                      ? '#22C55E'
+                      ? '#F4F8FF'
                       : saveRangeState === 'error'
                         ? '#EF4444'
                         : '#38BDF8',
@@ -685,12 +685,12 @@ export default function PreflopCharts() {
                           style={{
                             padding: 10,
                             borderRadius: 6,
-                            border: '1px solid rgba(34, 197, 94, 0.3)',
-                            background: 'rgba(34, 197, 94, 0.08)',
+                            border: '1px solid rgba(244, 248, 255, 0.3)',
+                            background: 'rgba(244, 248, 255, 0.08)',
                           }}
                         >
                           <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 600 }}>Hands Added</div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#22C55E', marginTop: 2 }}>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#F4F8FF', marginTop: 2 }}>
                             +{countLabel(rangeDiffSummary.handsAdded.length, 'Hand')}
                           </div>
                           <div style={{ fontSize: 12, color: '#E4E6EB', marginTop: 4 }}>
@@ -734,7 +734,7 @@ export default function PreflopCharts() {
                               fontWeight: 800,
                               color:
                                 rangeDiffSummary.netRangeDeltaPct > 0
-                                  ? '#22C55E'
+                                  ? '#F4F8FF'
                                   : rangeDiffSummary.netRangeDeltaPct < 0
                                     ? '#EF4444'
                                     : '#00D4FF',

@@ -8,6 +8,7 @@
  * ═══════════════════════════════════════════════════════════════════
  */
 
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import { sendKeptWrite, keptWriteFailure } from '../../lib/refusedRequest.mjs';
@@ -26,8 +27,8 @@ const T = {
     starEmpty: 'rgba(255,255,255,0.12)',
     accent: '#00D4FF',
     accentDim: 'rgba(0,212,255,0.12)',
-    green: '#22c55e',
-    greenDim: 'rgba(34,197,94,0.12)',
+    green: '#7dd3fc',
+    greenDim: 'rgba(56,189,248,0.12)',
     red: '#ef4444',
     border: 'rgba(255,255,255,0.08)',
     gradient: 'linear-gradient(135deg, #00D4FF, #00f2fe)',
@@ -150,7 +151,7 @@ function VerifiedBadge({ size = 14 }) {
             display: 'inline-flex', alignItems: 'center', gap: 3,
             padding: '2px 7px', borderRadius: 4, fontSize: 10, fontWeight: 700,
             background: T.greenDim, color: T.green,
-            border: '1px solid rgba(34,197,94,0.25)',
+            border: '1px solid rgba(56,189,248,0.25)',
             letterSpacing: '0.3px',
         }}>
             <svg width={size - 2} height={size - 2} viewBox="0 0 24 24" fill="none" stroke={T.green} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -345,8 +346,10 @@ export default function VenueReviews({ venueId, venueName, defaultOpen = false, 
                 setFormText('');
                 setFormCategories({});
                 setShowForm(false);
-                setSuccessMsg('Review submitted successfully!');
-                setTimeout(() => setSuccessMsg(''), 4000);
+                const saved = await res.clone().json().catch(() => ({}));
+                trackPnmAttribution('review_sent', { surface: 'venue-page', venueId });
+                setSuccessMsg(saved.held ? 'Thanks. Your Review Shows Once It Has Been Checked.' : 'Thanks. Your Review Is Live.');
+                setTimeout(() => setSuccessMsg(''), 8000);
                 fetchReviews();
             } else {
                 const data = await res.clone().json().catch(() => ({}));
@@ -705,7 +708,7 @@ export default function VenueReviews({ venueId, venueName, defaultOpen = false, 
                 /* Success Toast */
                 .vr-success-toast {
                     display: flex; align-items: center; gap: 8px; padding: 10px 14px;
-                    background: ${T.greenDim}; border: 1px solid rgba(34,197,94,0.3);
+                    background: ${T.greenDim}; border: 1px solid rgba(56,189,248,0.3);
                     border-radius: 8px; color: ${T.green}; font-size: 13px; font-weight: 600;
                     margin-bottom: 16px; animation: slideIn 0.3s ease;
                 }
@@ -882,7 +885,7 @@ export default function VenueReviews({ venueId, venueName, defaultOpen = false, 
                     background: rgba(255,255,255,0.03); color: ${T.textMuted};
                 }
                 .vr-vote-btn:hover:not(:disabled) { background: rgba(255,255,255,0.06); color: ${T.textSec}; }
-                .vr-vote-btn.voted { background: rgba(34,197,94,0.1); color: ${T.green}; border-color: rgba(34,197,94,0.2); cursor: default; }
+                .vr-vote-btn.voted { background: rgba(56,189,248,0.1); color: ${T.green}; border-color: rgba(56,189,248,0.2); cursor: default; }
                 .vr-vote-btn:disabled { opacity: 0.5; cursor: default; }
                 .vr-delete-btn {
                     padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600;

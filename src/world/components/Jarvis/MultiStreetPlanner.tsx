@@ -17,7 +17,7 @@ interface MultiStreetPlannerProps {
 }
 
 const ACTION_COLORS = {
-    bet: '#FF9800',
+    bet: '#86daff',
     check: '#9E9E9E',
     call: '#2196F3',
     raise: '#f44336',
@@ -90,7 +90,7 @@ For each street (flop, turn, river), what should my default plan be? Include:
                 marginBottom: '6px'
             }}>
                 <span>{emoji}</span>
-                <span style={{ fontSize: '11px', color: '#FFD700', fontWeight: 600 }}>
+                <span style={{ fontSize: '11px', color: '#86daff', fontWeight: 600 }}>
                     {label}
                 </span>
             </div>
@@ -124,9 +124,9 @@ For each street (flop, turn, river), what should my default plan be? Include:
                             width: '50px',
                             padding: '3px 6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '10px'
                         }}
                     />
@@ -153,7 +153,7 @@ For each street (flop, turn, river), what should my default plan be? Include:
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '360px',
@@ -168,7 +168,7 @@ For each street (flop, turn, river), what should my default plan be? Include:
             }}>
                 <h4 style={{
                     margin: 0,
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '14px',
                     fontWeight: 600
                 }}>
@@ -177,7 +177,7 @@ For each street (flop, turn, river), what should my default plan be? Include:
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -190,7 +190,7 @@ For each street (flop, turn, river), what should my default plan be? Include:
                 marginBottom: '12px'
             }}>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Your Hand</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Your Hand</label>
                     <input
                         value={hero.hand}
                         onChange={e => setHero(h => ({ ...h, hand: e.target.value }))}
@@ -199,7 +199,7 @@ For each street (flop, turn, river), what should my default plan be? Include:
                             width: '100%',
                             padding: '6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
                             color: '#fff',
                             fontSize: '12px',
@@ -208,7 +208,7 @@ For each street (flop, turn, river), what should my default plan be? Include:
                     />
                 </div>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Flop</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Flop</label>
                     <input
                         value={flop}
                         onChange={e => setFlop(e.target.value)}
@@ -217,7 +217,7 @@ For each street (flop, turn, river), what should my default plan be? Include:
                             width: '100%',
                             padding: '6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
                             color: '#fff',
                             fontSize: '12px',
@@ -226,7 +226,7 @@ For each street (flop, turn, river), what should my default plan be? Include:
                     />
                 </div>
                 <div>
-                    <label style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>Position</label>
+                    <label style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>Position</label>
                     <select
                         value={hero.position}
                         onChange={e => setHero(h => ({ ...h, position: e.target.value }))}
@@ -234,9 +234,9 @@ For each street (flop, turn, river), what should my default plan be? Include:
                             width: '100%',
                             padding: '6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '11px'
                         }}
                     >
@@ -258,10 +258,10 @@ For each street (flop, turn, river), what should my default plan be? Include:
             }}>
                 <div style={{
                     padding: '8px',
-                    background: 'rgba(100, 255, 100, 0.1)',
+                    background: 'rgba(171, 227, 254, 0.1)',
                     borderRadius: '8px'
                 }}>
-                    <div style={{ fontSize: '10px', color: '#4CAF50', marginBottom: '4px' }}>
+                    <div style={{ fontSize: '10px', color: '#38A6EE', marginBottom: '4px' }}>
                         ✓ Turn (Good Card)
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px' }}>
@@ -326,8 +326,8 @@ For each street (flop, turn, river), what should my default plan be? Include:
                     width: '100%',
                     padding: '10px',
                     background: hero.hand && flop
-                        ? 'linear-gradient(135deg, #FFD700, #FFA500)'
-                        : 'rgba(255, 215, 0, 0.2)',
+                        ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
+                        : 'rgba(134, 218, 255, 0.2)',
                     border: 'none',
                     borderRadius: '8px',
                     color: hero.hand && flop ? '#000' : 'rgba(255, 255, 255, 0.4)',

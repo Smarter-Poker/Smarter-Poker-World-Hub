@@ -1,4 +1,5 @@
 import * as arena from '../src/lib/rewards/arenaRewards.mjs';
+import * as firstStops from '../src/lib/firstStops.mjs';
 import * as decemberSignupChips from '../src/lib/decemberSignupChips.mjs';
 import * as phoneVerification from '../src/lib/phoneVerification.mjs';
 import test from 'node:test';
@@ -52,6 +53,8 @@ test('mounted verification page restores the code field after reload without sen
             // 2026-12-14: these mounts name the phone-only pick (?choice=phone), so
             // the page opens on the console rather than the pick-one welcome.
             if(name.endsWith('/VerifyWelcomeChoice'))return {default:props=>React.createElement('div',{id:'choice',...props})};
+            if(name.endsWith('/firstStops.mjs'))return firstStops;
+            if(name.endsWith('/ChipsLanded'))return {default:()=>null,useFirstGame:()=>null};
             if(name.endsWith('/FirstSignInOpening'))return {useFirstSignInOpening:()=>({openingSettled:true,OpeningComponent:null})};
             if(name.endsWith('/useVipIntroOffer'))return {useVipIntroPrompt:()=>({state:'regular',copy:null,accountId:null,phoneOffer:null})};
             if(name.endsWith('/SEOHead'))return {default:()=>null};
@@ -159,6 +162,8 @@ test('successful verification shows one confirmation for exactly two seconds the
             // 2026-12-14: these mounts name the phone-only pick (?choice=phone), so
             // the page opens on the console rather than the pick-one welcome.
             if(name.endsWith('/VerifyWelcomeChoice'))return {default:props=>React.createElement('div',{id:'choice',...props})};
+            if(name.endsWith('/firstStops.mjs'))return firstStops;
+            if(name.endsWith('/ChipsLanded'))return {default:()=>null,useFirstGame:()=>null};
             if(name.endsWith('/FirstSignInOpening'))return {useFirstSignInOpening:()=>({openingSettled:true,OpeningComponent:null})};
             if(name.endsWith('/useVipIntroOffer'))return {useVipIntroPrompt:()=>({state:'regular',copy:null,accountId:null,phoneOffer:null})};
                 if(name.endsWith('/SEOHead'))return {default:()=>null};

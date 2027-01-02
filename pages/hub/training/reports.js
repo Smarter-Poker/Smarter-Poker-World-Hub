@@ -22,8 +22,8 @@ const PERIOD_OPTIONS = [
 const POSITION_ORDER = ['UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB', 'unknown'];
 const CLASSIFICATIONS = [
   ['best', 'Best', '#45e6ff'],
-  ['correct', 'Correct', '#3ce78b'],
-  ['inaccuracy', 'Inaccuracy', '#ffca5c'],
+  ['correct', 'Correct', '#f4f8ff'],
+  ['inaccuracy', 'Inaccuracy', '#bdd0e2'],
   ['wrong', 'Wrong', '#ff8d45'],
   ['blunder', 'Blunder', '#ff4d5e'],
 ];

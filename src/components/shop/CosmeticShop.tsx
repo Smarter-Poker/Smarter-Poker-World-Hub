@@ -174,7 +174,7 @@ export const SHOP_INVENTORY: CosmeticItem[] = [
         price: 1500,
         rarity: 'rare',
         previewImage: '/cosmetics/avatars/animals.png',
-        previewColor: '#84cc16'
+        previewColor: '#f4f8ff'
     },
     {
         id: 'avatar_mythical',
@@ -226,7 +226,7 @@ const RARITY_COLORS = {
     common: { bg: '#6b7280', glow: 'rgba(107, 114, 128, 0.3)' },
     rare: { bg: '#3b82f6', glow: 'rgba(59, 130, 246, 0.4)' },
     epic: { bg: '#a855f7', glow: 'rgba(168, 85, 247, 0.4)' },
-    legendary: { bg: '#FFD700', glow: 'rgba(255, 215, 0, 0.5)' }
+    legendary: { bg: '#86daff', glow: 'rgba(134, 218, 255, 0.5)' }
 };
 
 const CATEGORY_LABELS: Record<CosmeticCategory, { label: string; emoji: string }> = {
@@ -316,8 +316,8 @@ export function CosmeticShop({
                         maxHeight: '90vh',
                         background: 'linear-gradient(135deg, #0a0a1a, #1a1a3a)',
                         borderRadius: '24px',
-                        border: '2px solid rgba(245, 158, 11, 0.5)',
-                        boxShadow: '0 0 60px rgba(245, 158, 11, 0.3)',
+                        border: '2px solid rgba(134, 218, 255, 0.5)',
+                        boxShadow: '0 0 60px rgba(134, 218, 255, 0.3)',
                         overflow: 'hidden',
                         display: 'flex',
                         flexDirection: 'column'
@@ -326,7 +326,7 @@ export function CosmeticShop({
                     {/* Header */}
                     <div style={{
                         padding: '20px 28px',
-                        background: 'linear-gradient(135deg, rgba(245,158,11,0.2), transparent)',
+                        background: 'linear-gradient(135deg, rgba(134,218,255,0.2), transparent)',
                         borderBottom: '1px solid rgba(255,255,255,0.1)',
                         display: 'flex',
                         justifyContent: 'space-between',
@@ -395,13 +395,13 @@ export function CosmeticShop({
                                 style={{
                                     padding: '10px 20px',
                                     background: activeCategory === key
-                                        ? 'rgba(245,158,11,0.2)'
+                                        ? 'rgba(134,218,255,0.2)'
                                         : 'rgba(255,255,255,0.05)',
                                     border: activeCategory === key
-                                        ? '2px solid #f59e0b'
+                                        ? '2px solid #86daff'
                                         : '2px solid transparent',
                                     borderRadius: '10px',
-                                    color: activeCategory === key ? '#f59e0b' : '#888',
+                                    color: activeCategory === key ? '#86daff' : '#888',
                                     fontWeight: 600,
                                     fontSize: '13px',
                                     cursor: 'pointer',
@@ -480,8 +480,8 @@ function ShopItemCard({
             style={{
                 background: 'rgba(20, 20, 40, 0.8)',
                 borderRadius: '16px',
-                border: `2px solid ${isEquipped ? '#22c55e' : rarityStyle.bg}`,
-                boxShadow: `0 0 20px ${isEquipped ? 'rgba(34,197,94,0.4)' : rarityStyle.glow}`,
+                border: `2px solid ${isEquipped ? '#38bdf8' : rarityStyle.bg}`,
+                boxShadow: `0 0 20px ${isEquipped ? 'rgba(56,189,248,0.4)' : rarityStyle.glow}`,
                 overflow: 'hidden',
                 cursor: 'pointer'
             }}
@@ -519,7 +519,7 @@ function ShopItemCard({
                         top: '10px',
                         right: '10px',
                         padding: '3px 10px',
-                        background: '#22c55e',
+                        background: '#0369a1',
                         borderRadius: '10px',
                         fontSize: '10px',
                         fontWeight: 700,
@@ -574,7 +574,7 @@ function ShopItemCard({
                         style={{
                             width: '100%',
                             padding: '10px',
-                            background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+                            background: 'linear-gradient(135deg, #0369a1, #075985)',
                             border: 'none',
                             borderRadius: '8px',
                             color: '#fff',
@@ -593,13 +593,13 @@ function ShopItemCard({
                             width: '100%',
                             padding: '10px',
                             background: isEquipped
-                                ? 'rgba(34,197,94,0.2)'
+                                ? 'rgba(56,189,248,0.2)'
                                 : 'rgba(255,255,255,0.1)',
                             border: isEquipped
-                                ? '1px solid #22c55e'
+                                ? '1px solid #38bdf8'
                                 : '1px solid rgba(255,255,255,0.2)',
                             borderRadius: '8px',
-                            color: isEquipped ? '#22c55e' : '#fff',
+                            color: isEquipped ? '#38bdf8' : '#fff',
                             fontWeight: 600,
                             fontSize: '12px',
                             cursor: isEquipped ? 'default' : 'pointer'
@@ -615,7 +615,7 @@ function ShopItemCard({
                             width: '100%',
                             padding: '10px',
                             background: canAfford
-                                ? 'linear-gradient(135deg, #f59e0b, #d97706)'
+                                ? 'linear-gradient(135deg, #0866ff, #0b57d0)'
                                 : 'rgba(100,100,100,0.3)',
                             border: 'none',
                             borderRadius: '8px',

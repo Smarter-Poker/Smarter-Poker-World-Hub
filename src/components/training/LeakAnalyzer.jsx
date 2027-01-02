@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const LEAK_STATS = [
-  { stat: 'VPIP (Voluntarily Put $ In Pot)', optimal: '22-28%', color: '#22c55e', icon: '■',
+  { stat: 'VPIP (Voluntarily Put $ In Pot)', optimal: '22-28%', color: '#38bdf8', icon: '■',
     tooHigh: '>30% - You\'re playing too many hands. Tighten preflop ranges, especially from EP.',
     tooLow: '<18% - You\'re too tight. Missing value from late position steals and blind defense.',
     fix: 'Track VPIP by position. UTG should be ~13%, BTN should be ~40%. Overall ~24%.' },
@@ -67,8 +67,8 @@ export default function LeakAnalyzer() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>Too Low</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{stat.tooLow}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>How To Fix</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>How To Fix</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{stat.fix}</div>
           </div>
         </div>

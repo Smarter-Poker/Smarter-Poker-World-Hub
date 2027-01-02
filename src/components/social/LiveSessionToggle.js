@@ -16,9 +16,9 @@ const T = {
   text: '#E4E6EB',
   textSec: '#B0B3B8',
   textDim: '#65676B',
-  green: '#2ECC71',
+  green: '#38BDF8',
   red: '#E74C3C',
-  gold: '#FFD700',
+  gold: '#86daff',
   accent: '#4facfe',
   blue: '#3b82f6',
 };
@@ -178,7 +178,7 @@ export default function LiveSessionToggle({ currentUser }) {
         onClick={() => setShowPanel(!showPanel)}
         style={{
           background: session
-            ? `linear-gradient(135deg, ${T.green}, #27ae60)`
+            ? 'linear-gradient(135deg, #0369a1, #075985)'
             : 'linear-gradient(135deg, #3b82f6, #1e40af)',
           borderRadius: 12,
           padding: '12px 16px',
@@ -194,7 +194,7 @@ export default function LiveSessionToggle({ currentUser }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ fontSize: 20 }}>
             {session ? (
-              '🟢'
+              '●'
             ) : (
               <svg
                 width="20"
@@ -297,7 +297,7 @@ export default function LiveSessionToggle({ currentUser }) {
                 <button
                   onClick={startSession}
                   disabled={loading || !venueName.trim()}
-                  style={btnStyle('linear-gradient(135deg, #2ECC71, #27ae60)', '#fff')}
+                  style={btnStyle('linear-gradient(135deg, #0369a1, #075985)', '#fff')}
                 >
                   {loading ? 'Starting...' : 'Go Live'}
                 </button>
@@ -332,7 +332,7 @@ export default function LiveSessionToggle({ currentUser }) {
                     fontSize: 11,
                     fontWeight: 700,
                     background:
-                      session.status === 'break' ? 'rgba(255,215,0,0.15)' : 'rgba(46,204,113,0.15)',
+                      session.status === 'break' ? 'rgba(134,218,255,0.15)' : 'rgba(56,189,248,0.15)',
                     color: session.status === 'break' ? T.gold : T.green,
                   }}
                 >
@@ -388,7 +388,7 @@ export default function LiveSessionToggle({ currentUser }) {
                   onClick={toggleBreak}
                   disabled={loading}
                   style={btnStyle(
-                    session.status === 'break' ? 'rgba(46,204,113,0.15)' : 'rgba(255,215,0,0.15)',
+                    session.status === 'break' ? 'rgba(56,189,248,0.15)' : 'rgba(134,218,255,0.15)',
                     session.status === 'break' ? T.green : T.gold
                   )}
                 >

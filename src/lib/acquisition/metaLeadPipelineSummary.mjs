@@ -255,6 +255,7 @@ export function summarizeSmsOtpDelivery(otpLogs = [], receipts = [], { windowDay
   let rateLimited = 0;
   let providerErrors = 0;
   const errorCounts = new Map();
+  const otpSids = new Set();
 
   for (const row of logs) {
     if (!row || typeof row !== 'object') continue;
@@ -266,12 +267,20 @@ export function summarizeSmsOtpDelivery(otpLogs = [], receipts = [], { windowDay
       const code = String(row.provider_error_code).trim().slice(0, 32);
       if (code) errorCounts.set(code, (errorCounts.get(code) || 0) + 1);
     }
+    const twilioSid = typeof row.twilio_sid === 'string' ? row.twilio_sid.trim() : '';
+    if (twilioSid) otpSids.add(twilioSid);
   }
 
+  const filterByOtpSid = otpSids.size > 0;
   let delivered = 0;
   let failed = 0;
+  let matchedReceiptsTotal = 0;
   for (const r of recs) {
     if (!r || typeof r !== 'object') continue;
+    const sid = typeof r.sid === 'string' ? r.sid.trim() : '';
+    if (sid.startsWith('inbound-stop-')) continue;
+    if (filterByOtpSid && sid && !otpSids.has(sid)) continue;
+    matchedReceiptsTotal += 1;
     const st = String(r.status || '').trim().toLowerCase();
     if (st === 'delivered') delivered += 1;
     else if (st === 'failed' || st === 'undelivered') failed += 1;
@@ -293,7 +302,7 @@ export function summarizeSmsOtpDelivery(otpLogs = [], receipts = [], { windowDay
     sent,
     rateLimited,
     providerErrors,
-    receiptsTotal: recs.length,
+    receiptsTotal: matchedReceiptsTotal,
     delivered,
     failed,
     deliveryPct: pct(delivered, resolvedReceipts),

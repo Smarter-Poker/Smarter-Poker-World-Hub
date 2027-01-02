@@ -225,8 +225,8 @@ export default function LevelCompleteModal({
                 }
 
                 .title.success { 
-                    color: #4ade80; 
-                    text-shadow: 0 0 20px rgba(74, 222, 128, 0.5);
+                    color: #7dd3fc; 
+                    text-shadow: 0 0 20px rgba(125, 211, 252, 0.5);
                 }
                 .title.warning { 
                     color: #86daff; 

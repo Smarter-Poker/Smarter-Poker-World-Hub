@@ -330,7 +330,7 @@ export default function EventsTab({
     <div className="space-y-4">
       {isGroupStaff && <section aria-label="Cash Game Overview" className="grid grid-cols-3 gap-2">
         {summary.map(([image,label,value]) => <div className={layout.summaryTile} key={label}>
-          <img alt="" src={'/images/smarterdesign/icons/'+image+'.webp'}/>
+          <img alt="" src={'/images/smarterdesign/icons-v3/'+image+'.webp'}/>
           <strong>{value}</strong><span>{label}</span>
         </div>)}
       </section>}

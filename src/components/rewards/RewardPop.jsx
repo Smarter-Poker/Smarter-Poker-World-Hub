@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import styles from "./RewardPop.module.css";
 
 /**
@@ -57,8 +58,28 @@ export default function RewardPop({
   children,
 }) {
   const Tag = place === "dock" ? "aside" : "section";
+  // It slides over the page by itself, so a tap already on its way to the page below
+  // must not press it. A tap meant for it comes later than this.
+  const [armed, setArmed] = useState(place !== "dock");
+  useEffect(() => {
+    if (armed) return undefined;
+    const timer = window.setTimeout(() => setArmed(true), 700);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
   return (
-    <Tag className={styles.pop} data-place={place} aria-label={label}>
+    <Tag
+      className={styles.pop}
+      data-place={place}
+      aria-label={label}
+      onClickCapture={
+        armed
+          ? undefined
+          : (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+      }
+    >
       <RewardStage src={src} gems={gems} />
       <div className={styles.body}>{children}</div>
       {onDismiss && <RewardClose label={dismissLabel} onClick={onDismiss} />}

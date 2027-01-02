@@ -92,7 +92,7 @@ export default function CommanderRoiCalculator() {
           fontWeight: 800,
           letterSpacing: '0.08em',
           textTransform: 'uppercase',
-          color: '#34d399',
+          color: '#5cc8fb',
           marginBottom: 6,
         }}
       >
@@ -189,11 +189,11 @@ export default function CommanderRoiCalculator() {
             {money(commanderFirstYear)}
           </div>
         </div>
-        <div style={{ background: '#06101f', border: '1px solid rgba(52, 211, 153, 0.45)', borderRadius: 0, padding: 14 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#34d399', textTransform: 'uppercase' }}>
+        <div style={{ background: '#06101f', border: '1px solid rgba(92, 200, 251, 0.45)', borderRadius: 0, padding: 14 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#5cc8fb', textTransform: 'uppercase' }}>
             Difference
           </div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: '#34d399', marginTop: 4 }}>
+          <div style={{ fontSize: 22, fontWeight: 900, color: '#5cc8fb', marginTop: 4 }}>
             {currentFirstYear === 0 ? 'Enter Your Cost' : `${money(Math.abs(difference))} ${difference >= 0 ? 'Less' : 'More'} With Club Commander`}
           </div>
         </div>
@@ -245,8 +245,8 @@ export default function CommanderRoiCalculator() {
             minHeight: 44,
             padding: '10px 18px',
             background: '#06101f',
-            color: proposalCopied ? '#34d399' : '#f8fafc',
-            border: '1px solid rgba(52, 211, 153, 0.5)',
+            color: proposalCopied ? '#5cc8fb' : '#f8fafc',
+            border: '1px solid rgba(92, 200, 251, 0.5)',
             fontWeight: 800,
             fontSize: 14,
             borderRadius: 0,

@@ -623,13 +623,13 @@ export function Segmented({ options, value, onChange, label, tone = 'accent', co
     const activeBg = {
         accent: 'linear-gradient(180deg, #1981EC, #0C55C0 26%, #07377E 76%, #125BBA)',
         purple: 'linear-gradient(180deg, #1981EC, #0C55C0 26%, #07377E 76%, #125BBA)',
-        success: 'linear-gradient(180deg, #16865A 0%, #0B4D33 60%, #073121 100%)',
+        success: 'linear-gradient(180deg, #1D79AF 0%, #194367 60%, #132a43 100%)',
         warn: 'linear-gradient(180deg, #1269C9 0%, #0A469B 55%, #062C63 100%)',
     }[tone] || 'linear-gradient(180deg, #1981EC, #0C55C0 26%, #07377E 76%, #125BBA)';
     const activeBorder = {
         accent: '#56D8FF',
         purple: '#63E7FF',
-        success: '#4DE0A5',
+        success: '#5B9DFF',
         warn: '#86DAFF',
     }[tone] || '#56D8FF';
 

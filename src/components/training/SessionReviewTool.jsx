@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const REVIEW_STEPS = [
-  { step: '1. Biggest Pots Review', icon: '', color: '#22c55e',
+  { step: '1. Biggest Pots Review', icon: '', color: '#38bdf8',
     what: 'Pull up your 5-10 biggest pots (won and lost). These have the highest EV impact.',
     questions: 'Did I play correctly? Was this a cooler or did I make a mistake? Would I play it the same again?',
     tool: 'Use your tracker\'s hand replayer. Sort by pot size. Focus on decision quality, not results.',
@@ -39,7 +39,7 @@ export default function SessionReviewTool() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Session Review Tool
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Structured Post-Session Review For Maximum Improvement.</p>

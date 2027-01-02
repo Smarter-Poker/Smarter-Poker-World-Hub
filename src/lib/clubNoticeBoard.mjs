@@ -2,7 +2,7 @@ export const NOTICE_PAGE_SIZE = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const ROLE_META = {
-    owner: { label: 'Owner', plural: 'Owners', rank: 1, color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.16)' },
+    owner: { label: 'Owner', plural: 'Owners', rank: 1, color: '#0284c7', bg: 'rgba(2, 132, 199, 0.16)' },
     co_owner: { label: 'Co-Owner', plural: 'Co-Owners', rank: 2, color: '#fb923c', bg: 'rgba(251, 146, 60, 0.16)' },
     admin: { label: 'Admin', plural: 'Admins', rank: 3, color: '#a855f7', bg: 'rgba(168, 85, 247, 0.16)' },
     super_agent: { label: 'Super Agent', plural: 'Super Agents', rank: 4, color: '#06b6d4', bg: 'rgba(6, 182, 212, 0.16)' },
@@ -32,10 +32,10 @@ export const DEFAULT_ALERT_SETTINGS = {
 export const ALLOWED_ATTACHMENT_MIME = /^(image\/(jpeg|jpg|png|webp|gif)|application\/pdf|text\/csv|text\/plain)$/i;
 
 export const DELIVERY_STATE_META = {
-    displayed: { label: 'Displayed On Device', color: '#22c55e', bg: 'rgba(34, 197, 94, 0.14)' },
+    displayed: { label: 'Displayed On Device', color: '#f4f8ff', bg: 'rgba(244, 248, 255, 0.14)' },
     received: { label: 'Delivered To Device', color: '#06b6d4', bg: 'rgba(6, 182, 212, 0.14)' },
     provider_sent: { label: 'Sent To Push Provider', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.14)' },
-    pending: { label: 'Queued For Push', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)' },
+    pending: { label: 'Queued For Push', color: '#0284c7', bg: 'rgba(2, 132, 199, 0.14)' },
     in_app_only: { label: 'In-App Only', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.14)' },
 };
 

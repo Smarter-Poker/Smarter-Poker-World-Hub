@@ -46,7 +46,7 @@ export default function TrainingSettingsMenu({ onClose }) {
             />
             <span style={{
                 ...styles.switchTrack,
-                backgroundColor: enabled ? '#31A24C' : '#3E4042',
+                backgroundColor: enabled ? '#1D9BF0' : '#3E4042',
             }}>
                 <span style={{
                     ...styles.switchKnob,

@@ -1,0 +1,45 @@
+# Poker Near Me: why each thing broke, and what stops it breaking again (2027-01-01)
+
+Each line: what a player saw, why, and the test that fails if it comes back.
+
+| What was wrong | Why it happened | Guard |
+| --- | --- | --- |
+| Live games showed no table counts | Two readers each decided what counts as an estimate, and the shared one dropped everything that came from a listing | `__tests__/pnm-live-games-show-about-how-many-tables.law.test.mjs` |
+| A room page said "Approx. 0 Tables" above "About 3 Tables" | A missing number was turned into zero, and the header read a field the shared reader does not return | `__tests__/pnm-best-nearby-tonight.law.test.mjs` |
+| Prize guarantees in a tournament's name were not saved | Each collector had its own reader for the name | `__tests__/a-guarantee-in-the-name-is-saved-postgres.test.mjs` |
+| Check-ins told strangers who was in a room | The public answer was the whole row, so every new column became public | `__tests__/pnm-watch-learn-and-private-checkins.law.test.mjs` |
+| Two bars sat on top of each other on a room page | The offer and the action bar each fixed themselves to the bottom without knowing of the other | `e2e/pnm-smarterdesign-render.spec.ts` |
+| The map's full screen control was hard to find, and controls were covered | Nothing measured whether a control could be touched | `e2e/pnm-smarterdesign-render.spec.ts` |
+| An icon or tab could change and every check stay green | Rules were measured, looks were not | `e2e/pnm-pictures.spec.ts` |
+| A blank feed went unnoticed | The scraper was watched, the answer players get was not | `__tests__/pnm-watch-learn-and-private-checkins.law.test.mjs` |
+| The best tournament was hidden in the daily message | It led with the earliest start | `__tests__/pnm-tournament-digests-postgres.test.mjs` |
+| A room page downloaded the messenger, wallet and map at once | They were marked lazy but mounted straight away, and mounting is what downloads | `__tests__/pnm-room-page-downloads-what-it-shows.law.test.mjs` |
+| Every first visit downloaded 1,261 files (9.5 MB) that were never used, and offline pages and notifications waited for all of them | Code is asked for as `file?dpl=...` and was stored without it, so nothing matched; the only check was a 15 MB ceiling | `__tests__/public-shell-precache.test.mjs`, `scripts/ci/check-sw-precache.mjs` |
+| Words broke or were cut off with enlarged text | No test ever used a narrow screen | `e2e/pnm-smarterdesign-render.spec.ts` |
+| Pushes failed in CI on rules nobody had run | The rules were only in CI | `scripts/check-poker-near-me.mjs` |
+| Two agents built the same thing twice (usual nights, this day) | The search was for the new name, not for what the page already shows | `__tests__/pnm-usual-weekly-tournaments.law.test.mjs` |
+| River Cities Royale showed no tournaments | Its calendar is drawn one day to a cell, a shape no reader knew | `scripts/test_pnm_club_calendars.py` |
+| Every outside link (a room's website, Uber, the map credit) opened an error page | The viewer's source was limited to news sites on 2026-12-12 and the code that sends it links was not told; no test ever followed a link | `__tests__/an-outside-link-never-opens-a-refusal.law.test.mjs`, `e2e/pnm-smarterdesign-render.spec.ts` |
+| The first page a player opened did not reload with no signal | It was loaded before the worker that keeps pages existed | `__tests__/pnm-opens-with-no-signal.law.test.mjs` |
+| A room whose poker was paused still showed about 3 tables | The estimate read opening hours saved at the last release | `__tests__/pnm-estimates-learn-from-players.law.test.mjs` |
+| The events filter opened as boxes inside boxes, and a button touched the screen edge | The page reused the desktop panel inside a phone drawer that already had its own frame | `e2e/pnm-smarterdesign-render.spec.ts` |
+| An area's only tournament was listed twice, and Saturday sat alone on a third row | The "next up" banner never asked whether there was anything to choose from; the week shared a three-to-a-row rule made for game filters | `e2e/pnm-smarterdesign-render.spec.ts` |
+| A white pencil icon covered the Refresh button on live games | It floated over the page, where nothing reserves room for it | `e2e/pnm-smarterdesign-render.spec.ts` |
+| Long opening hours ran off the edge of a room's card | The line was written for "Daily 10am-4am" and never allowed to wrap | `e2e/pnm-smarterdesign-render.spec.ts` |
+| A room with about 1 table was also called "Empty" | The busy meter measured tables against the size of the room, so one table in a big room rounded to nothing | `__tests__/pnm-a-room-with-a-table-is-not-empty.law.test.mjs` |
+| A tournament starting tomorrow was listed under "Playing Tonight" | The heading was chosen from the first listing and covered every listing under it | `e2e/pnm-smarterdesign-render.spec.ts` |
+| A room's map and the player's other recent rooms came before its games | Sections were added at the top as they were built, and nothing said what a player opens a room for | `e2e/pnm-smarterdesign-render.spec.ts` |
+| A cash game schedule from nine months ago was shown as the room's schedule | It printed its date but nothing ever judged it | `__tests__/pnm-an-old-schedule-is-not-shown.law.test.mjs` |
+| A room's card on the map closed by itself | New table counts redraw every pin, and the redraw threw away the card a player was reading | `e2e/pnm-smarterdesign-render.spec.ts` |
+| The map never said where the player is | The marker was a blue spade like a room's, drawn under every room, and named only after a tap ("Search Center") | `e2e/pnm-smarterdesign-render.spec.ts` |
+| "Alert Me For Live Stakes" and saved game alerts never sent anything | The tap was saved and no code ever read it, and the button kept its own on/off that nothing else knew | `__tests__/pnm-a-game-is-on-alert-is-confirmed.law.test.mjs` |
+| Nobody had ever reported tables | The button waited for a player who already wanted it; nobody was asked at the moment they were standing in the room | `__tests__/pnm-asks-at-the-right-moment.law.test.mjs`, `e2e/pnm-smarterdesign-render.spec.ts` |
+| A room that opens at 7 PM could show tables at noon | Hours without a closing time were read as no hours at all | `__tests__/pnm-a-game-is-on-alert-is-confirmed.law.test.mjs` |
+| 117 rooms had not been checked in two months, stakes of "$1/$2" were filled in where nobody knew, and a casino's problem gambling line was listed as its poker phone | Facts were imported once and nothing said when they were due again | `__tests__/pnm-asks-at-the-right-moment.law.test.mjs` (daily alert, staff list, one-tap confirmation by the room) |
+| A failing check of room facts could have been counted as a blank Poker Near Me | Two checks shared one error handler in the pager | `__tests__/trivia-vercel-failover-and-backup-page.law.test.mjs` |
+| The map key named colors the map no longer used | It was written by hand beside a map that changed | `__tests__/pnm-asks-at-the-right-moment.law.test.mjs` |
+| Each step on a phone worked and the trip between them was never tried | Every test opened one page and looked at one thing | `e2e/pnm-smarterdesign-render.spec.ts` (the phone walk-through) |
+| Details closed the full screen map and no room opened | The sheet that shows the room was a separate download; when it could not be fetched, or a release had replaced it, the map had already closed and the page reloaded | `e2e/pnm-smarterdesign-render.spec.ts` (Details with downloads refused) |
+| Every release was blocked from January 1 | A Bankroll test put three sessions in the last four days and expected them all in this year | `e2e/029-bankroll-toke-smarterdesign.spec.ts` |
+| What an estimate is based on was sent and never shown | The step between the feed and the page passes only fields it names | `__tests__/pnm-asks-at-the-right-moment.law.test.mjs` (every field the page reads must arrive) |
+| "Show Where I Am" was one letter wide and the map key could not be tapped | Three controls shared a row that could not wrap; the test measured only height | `e2e/pnm-smarterdesign-render.spec.ts` (every full screen control, three phone widths) |

@@ -40,7 +40,7 @@ const POKER_EMOJIS = [
       <svg viewBox="0 0 48 48" width="100%" height="100%">
         <rect x="10" y="6" width="28" height="36" rx="4" fill="#1a237e" stroke="#FFD700" strokeWidth="2"/>
         <rect x="14" y="10" width="20" height="28" rx="2" fill="#283593"/>
-        <text x="24" y="30" textAnchor="middle" fill="#FFD700" fontSize="18" fontWeight="bold" fontFamily="serif">A</text>
+        <text x="24" y="30" textAnchor="middle" fill="#f4f8ff" fontSize="18" fontWeight="bold" fontFamily="serif">A</text>
         <text x="16" y="18" fill="#ff1744" fontSize="10" fontFamily="serif">♠</text>
         <path d="M36,6 L42,12" stroke="#4FC3F7" strokeWidth="2" opacity="0.6"/>
         <path d="M36,42 L42,36" stroke="#4FC3F7" strokeWidth="2" opacity="0.6"/>
@@ -100,7 +100,7 @@ const POKER_EMOJIS = [
         <circle cx="17" cy="19" r="1.5" fill="#ff1744"/>
         <circle cx="31" cy="19" r="1.5" fill="#ff1744"/>
         <path d="M18,30 L20,28 L22,30 L24,28 L26,30 L28,28 L30,30" fill="none" stroke="#90A4AE" strokeWidth="2"/>
-        <text x="24" y="46" textAnchor="middle" fill="#FFD700" fontSize="8" fontWeight="bold">GG</text>
+        <text x="24" y="46" textAnchor="middle" fill="#f4f8ff" fontSize="8" fontWeight="bold">GG</text>
       </svg>
     ),
   },
@@ -129,7 +129,7 @@ const POKER_EMOJIS = [
         <rect x="6" y="34" width="36" height="6" rx="2" fill="#FFA000" stroke="#E65100" strokeWidth="1"/>
         <circle cx="12" cy="16" r="3" fill="#F44336"/>
         <circle cx="24" cy="10" r="3" fill="#4FC3F7"/>
-        <circle cx="36" cy="16" r="3" fill="#4CAF50"/>
+        <circle cx="36" cy="16" r="3" fill="#38A6EE"/>
         <circle cx="18" cy="37" r="2" fill="#FFD600"/>
         <circle cx="30" cy="37" r="2" fill="#FFD600"/>
       </svg>
@@ -158,11 +158,11 @@ const POKER_EMOJIS = [
     label: 'Fish!',
     svg: (
       <svg viewBox="0 0 48 48" width="100%" height="100%">
-        <ellipse cx="22" cy="24" rx="14" ry="10" fill="#4CAF50" stroke="#2E7D32" strokeWidth="2"/>
-        <polygon points="36,24 44,16 44,32" fill="#4CAF50" stroke="#2E7D32" strokeWidth="1.5"/>
+        <ellipse cx="22" cy="24" rx="14" ry="10" fill="#38A6EE" stroke="#0070AB" strokeWidth="2"/>
+        <polygon points="36,24 44,16 44,32" fill="#38A6EE" stroke="#0070AB" strokeWidth="1.5"/>
         <circle cx="14" cy="22" r="3" fill="#fff"/>
         <circle cx="14" cy="22" r="1.5" fill="#0D0D0D"/>
-        <path d="M18,28 Q22,32 26,28" fill="none" stroke="#1B5E20" strokeWidth="1.5"/>
+        <path d="M18,28 Q22,32 26,28" fill="none" stroke="#015285" strokeWidth="1.5"/>
         <path d="M8,14 Q6,10 10,12" fill="none" stroke="#81D4FA" strokeWidth="1.5"/>
         <path d="M12,12 Q10,8 14,10" fill="none" stroke="#81D4FA" strokeWidth="1.5"/>
         <circle cx="6" cy="12" r="1" fill="#81D4FA" opacity="0.6"/>
@@ -235,7 +235,7 @@ export function FloatingReaction({ emoji, seatPosition, onComplete }) {
         top: seatPosition?.y || '50%',
         width: 48, height: 48,
         pointerEvents: 'none', zIndex: 200,
-        filter: 'drop-shadow(0 0 8px rgba(255,215,0,0.5))',
+        filter: 'drop-shadow(0 0 8px rgba(134,218,255,0.5))',
       }}
     >
       {emoji.svg}
@@ -313,10 +313,10 @@ export function AnalyticsSidebar({ hands, onClose }) {
       <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
         {/* P&L Summary */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <StatBox label="Net P&L" value={stats.totalPnl} color={stats.totalPnl >= 0 ? '#4CAF50' : '#ff4d4f'} prefix={stats.totalPnl >= 0 ? '+' : ''} />
+          <StatBox label="Net P&L" value={stats.totalPnl} color={stats.totalPnl >= 0 ? '#38A6EE' : '#ff4d4f'} prefix={stats.totalPnl >= 0 ? '+' : ''} />
           <StatBox label="Win Rate" value={`${stats.winRate}%`} color="#4FC3F7" />
           <StatBox label="Hands" value={stats.totalHands} color="#B0B3B8" />
-          <StatBox label="SD%" value={`${stats.showdownPct}%`} color="#FFD700" />
+          <StatBox label="SD%" value={`${stats.showdownPct}%`} color="#86daff" />
         </div>
 
         {/* Mini P&L Chart */}
@@ -327,7 +327,7 @@ export function AnalyticsSidebar({ hands, onClose }) {
             {stats.pnlHistory.length > 1 && (
               <polyline
                 fill="none"
-                stroke={stats.totalPnl >= 0 ? '#4CAF50' : '#ff4d4f'}
+                stroke={stats.totalPnl >= 0 ? '#38A6EE' : '#ff4d4f'}
                 strokeWidth="1.5"
                 points={stats.pnlHistory.map((p, i) =>
                   `${i},${chartH / 2 - (p.pnl / maxPnl) * (chartH / 2 - 4)}`
@@ -339,7 +339,7 @@ export function AnalyticsSidebar({ hands, onClose }) {
 
         {/* Biggest Win/Loss */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <StatBox label="Best Hand" value={`+${stats.biggestWin.toLocaleString()}`} color="#4CAF50" small />
+          <StatBox label="Best Hand" value={`+${stats.biggestWin.toLocaleString()}`} color="#38A6EE" small />
           <StatBox label="Worst Hand" value={stats.biggestLoss.toLocaleString()} color="#ff4d4f" small />
         </div>
       </div>
@@ -364,10 +364,10 @@ function StatBox({ label, value, color, prefix = '', small }) {
 // ═══════════════════════════════════════════════════════════
 
 const NOTE_COLORS = [
-  { id: 'fish', label: 'Fish', color: '#4CAF50', icon: '●' },
+  { id: 'fish', label: 'Fish', color: '#F4F8FF', icon: '●' },
   { id: 'shark', label: 'Shark', color: '#f44336', icon: '●' },
-  { id: 'tight', label: 'Tight', color: '#FFD600', icon: '●' },
-  { id: 'lag', label: 'LAG', color: '#FF9800', icon: '●' },
+  { id: 'tight', label: 'Tight', color: '#86daff', icon: '●' },
+  { id: 'lag', label: 'LAG', color: '#bdd0e2', icon: '●' },
   { id: 'whale', label: 'Whale', color: '#2196F3', icon: '●' },
 ];
 
@@ -562,7 +562,7 @@ export function SessionSummaryModal({ stats, onClose, onShare }) {
                 <line x1="0" y1={chartH / 2} x2={chartW} y2={chartH / 2} stroke="#333" strokeWidth="0.5" />
                 <polyline
                   fill="none"
-                  stroke={(stats.netPnl || 0) >= 0 ? '#4CAF50' : '#ff4d4f'}
+                  stroke={(stats.netPnl || 0) >= 0 ? '#38A6EE' : '#ff4d4f'}
                   strokeWidth="2"
                   points={h.map((p, i) =>
                     `${(i / (h.length - 1)) * chartW},${chartH / 2 - (p.pnl / maxAbs) * (chartH / 2 - 4)}`
@@ -578,7 +578,7 @@ export function SessionSummaryModal({ stats, onClose, onShare }) {
 }
 
 function SummaryCard({ label, value, isPositive, format }) {
-  const color = format === 'currency' ? (isPositive ? '#4CAF50' : '#ff4d4f') : '#4FC3F7';
+  const color = format === 'currency' ? (isPositive ? '#38A6EE' : '#ff4d4f') : '#4FC3F7';
   const display = format === 'currency'
     ? `${value >= 0 ? '+' : ''}${value.toLocaleString()}`
     : value.toLocaleString();
@@ -654,7 +654,7 @@ export function ReconnectionOverlay({ disconnectedAt, onForceReconnect }) {
         Disconnected {elapsed}s Ago
       </div>
       {autoSitOut && (
-        <div style={{ color: '#FFD600', fontSize: 11, fontWeight: 600 }}>
+        <div style={{ color: '#86daff', fontSize: 11, fontWeight: 600 }}>
           You Have Been Automatically Sat Out.
         </div>
       )}
@@ -717,7 +717,7 @@ export function ReportHandButton({ supabase, handId }) {
 
 export function ConnectionQualityHUD({ connected, latency }) {
   const quality = !connected ? 'offline' : (latency || 0) < 100 ? 'good' : (latency || 0) < 300 ? 'fair' : 'poor';
-  const color = { good: '#4CAF50', fair: '#FFD600', poor: '#ff4d4f', offline: '#666' }[quality];
+  const color = { good: '#38A6EE', fair: '#86daff', poor: '#ff4d4f', offline: '#666' }[quality];
 
   return (
     <div style={{

@@ -10,7 +10,7 @@ const SEATS = [
     pos: 'Direct Left of Whale',
     icon: '◆',
     rating: 5,
-    color: '#10b981',
+    color: '#38bdf8',
     reason: 'You act AFTER the weak player. Isolate them in position with raises.',
     tips: ['Widen your ISO range vs their limps', 'Value bet thinner - they call too wide', 'Avoid bluffing - they don\'t fold'],
   },
@@ -62,7 +62,7 @@ function SeatSelectionGuide() {
   try {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#10b981' }}>Seat Selection Guide</h3>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#38bdf8' }}>Seat Selection Guide</h3>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 16 }}>
           {SEATS.map((s, i) => (
@@ -97,9 +97,9 @@ function SeatSelectionGuide() {
         </div>
 
         <button onClick={() => setShowPrinciples(!showPrinciples)} style={{
-          width: '100%', padding: 10, borderRadius: 8, border: '1px solid rgba(16,185,129,0.2)',
-          background: 'rgba(16,185,129,0.06)', cursor: 'pointer', fontSize: 12, fontWeight: 600,
-          color: '#10b981', marginBottom: showPrinciples ? 8 : 0,
+          width: '100%', padding: 10, borderRadius: 8, border: '1px solid rgba(56,189,248,0.2)',
+          background: 'rgba(56,189,248,0.06)', cursor: 'pointer', fontSize: 12, fontWeight: 600,
+          color: '#38bdf8', marginBottom: showPrinciples ? 8 : 0,
         }}>
           {showPrinciples ? 'Hide' : 'Show'} Core Principles
         </button>
@@ -108,7 +108,7 @@ function SeatSelectionGuide() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {PRINCIPLES.map((p, i) => (
               <div key={i} style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 2 }}>{p.title}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 2 }}>{p.title}</div>
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>{p.desc}</div>
               </div>
             ))}

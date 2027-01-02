@@ -128,6 +128,13 @@ export function resolveNotificationRoute(n) {
                 return `${normalizedExplicit}&message=${seg(msgId)}`;
             }
         }
+        // A Club Arena club lives at /clubs/<id>. The weekly rakeback notice and the promo heater
+        // alert were stored with /club/<id>, which is a card room's page here and answers a club's
+        // id with "Venue Not Found". data.club_id tells the two apart.
+        const club = /^(\/hub\/club-arena)?\/club\/([^/?#]+)/.exec(normalizedExplicit);
+        if (club && (club[1] || club[2] === pick(d, 'club_id', 'clubId'))) {
+            return normalizedExplicit.replace(/^(?:\/hub\/club-arena)?\/club\//, `${CA}/clubs/`);
+        }
         return explicit;
     }
 
@@ -216,7 +223,7 @@ export function resolveNotificationRoute(n) {
 
     // Unpaid invoice reminders (fn_send_invoice_reminders) always store an
     // action_url; this is only the fallback for a row that lost it.
-    if (t === 'invoice_reminder') {
+    if (t === 'invoice_reminder' || t === 'invoice_payment_reported' || t === 'invoice_payment_corrected' || t === 'invoice_payment_not_received') {
         const clubId = pick(d, 'club_id', 'clubId');
         if (clubId) return `/hub/messenger?clubId=${seg(clubId)}&folder=invoices`;
         const conversationId = pick(d, 'conversation_id', 'conversationId');

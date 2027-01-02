@@ -171,15 +171,15 @@ export default function MyTournaments() {
                         <p className="text-[9px] text-[#B0B3B8] uppercase">Played</p>
                     </div>
                     <div className="bg-[#242526] border border-[#3A3B3C] rounded-xl p-3 text-center">
-                        <p className="text-lg font-bold text-[#F59E0B]">{stats.wins}</p>
+                        <p className="text-lg font-bold text-[#86daff]">{stats.wins}</p>
                         <p className="text-[9px] text-[#B0B3B8] uppercase">Wins</p>
                     </div>
                     <div className="bg-[#242526] border border-[#3A3B3C] rounded-xl p-3 text-center">
-                        <p className="text-lg font-bold text-[#31A24C]">${stats.totalPrize.toLocaleString()}</p>
+                        <p className="text-lg font-bold text-[#1D9BF0]">${stats.totalPrize.toLocaleString()}</p>
                         <p className="text-[9px] text-[#B0B3B8] uppercase">Won</p>
                     </div>
                     <div className="bg-[#242526] border border-[#3A3B3C] rounded-xl p-3 text-center">
-                        <p className={`text-lg font-bold ${Number(roi) >= 0 ? 'text-[#31A24C]' : 'text-[#EF4444]'}`}>{roi}%</p>
+                        <p className={`text-lg font-bold ${Number(roi) >= 0 ? 'text-[#1D9BF0]' : 'text-[#EF4444]'}`}>{roi}%</p>
                         <p className="text-[9px] text-[#B0B3B8] uppercase">ROI</p>
                     </div>
                 </div>
@@ -203,7 +203,7 @@ export default function MyTournaments() {
                                 <div className="flex items-start justify-between">
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 mb-1">
-                                            {isWin && <Trophy className="w-4 h-4 text-[#F59E0B] flex-shrink-0" />}
+                                            {isWin && <Trophy className="w-4 h-4 text-[#86daff] flex-shrink-0" />}
                                             <h3 className="text-sm font-bold text-white truncate">{t.tournament_name || 'Tournament'}</h3>
                                         </div>
                                         <div className="flex items-center gap-3 text-[10px] text-[#B0B3B8]">
@@ -229,17 +229,17 @@ export default function MyTournaments() {
                                     <div className="flex items-center gap-2 flex-shrink-0 ml-3">
                                         <div className="text-right">
                                             {isLive && (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#31A24C]/15 text-[10px] font-bold text-[#31A24C]">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-[#31A24C] animate-pulse" />LIVE
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1D9BF0]/15 text-[10px] font-bold text-[#1D9BF0]">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D9BF0] animate-pulse" />LIVE
                                                 </span>
                                             )}
                                             {t.finish_position && (
-                                                <p className={`text-sm font-bold ${isWin ? 'text-[#F59E0B]' : isITM ? 'text-[#31A24C]' : 'text-[#B0B3B8]'}`}>
+                                                <p className={`text-sm font-bold ${isWin ? 'text-[#86daff]' : isITM ? 'text-[#1D9BF0]' : 'text-[#B0B3B8]'}`}>
                                                     {ordinal(t.finish_position)}
                                                 </p>
                                             )}
                                             {isITM && (
-                                                <p className="text-xs font-semibold text-[#31A24C]">${t.prize_amount.toLocaleString()}</p>
+                                                <p className="text-xs font-semibold text-[#1D9BF0]">${t.prize_amount.toLocaleString()}</p>
                                             )}
                                             {!t.finish_position && !isLive && t.status === 'registered' && (
                                                 <span className="text-[10px] text-[#1877F2] font-semibold">Registered</span>

@@ -10,9 +10,11 @@
  */
 
 import { createHash } from 'node:crypto';
+import { inferKingsClubAdOfferFromCampaign } from '../acquisition/kingsClubAdOffers.mjs';
 
 const KINGS_CLUB_UUID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 const SYNTHETIC_USER_RE = /^(deleted-|postdeploy|probe|smoke|crest[_-]?cert|certpost|certmiss|reels_qa|trivia_canary|codex-|synthetic|e2e)/i;
+const NUMERIC_AD_ID_RE = /^\d{6,}$/;
 
 function sha256Meta(normalized) {
   if (!normalized) return '';
@@ -272,13 +274,124 @@ export async function detectUnmappedMetaAdIds(supabase, { windowDays = 14, nowMs
   }
 }
 
+function isNumericOnlyLabel(label, adId) {
+  const clean = String(label || '').trim();
+  if (!clean) return true;
+  if (clean === String(adId || '').trim()) return true;
+  return NUMERIC_AD_ID_RE.test(clean);
+}
+
+/**
+ * Hydrate existing `source = 'auto_inferred'` rows in `club_invite_ad_offer_map`
+ * whose `label` is still missing or numeric-only (e.g. a raw Meta ad ID) by
+ * looking up the human-readable creative name from the Meta Graph API.
+ *
+ * Strictly guarded:
+ *   - NEVER touches rows where `source !== 'auto_inferred'` (e.g. `'operator'`).
+ *   - Bounded to `limit` lookups with a short timeout per call.
+ *   - Best-effort and never throws.
+ */
+export async function hydrateNumericAutoInferredMetaAds(
+  supabase,
+  {
+    rows = null,
+    fetchImpl = typeof fetch === 'function' ? fetch : null,
+    accessToken = process.env.META_ACCESS_TOKEN || process.env.META_MARKETING_API_TOKEN || process.env.META_SYSTEM_USER_TOKEN || '',
+    limit = 10,
+    timeoutMs = 2500,
+  } = {},
+) {
+  const token = String(accessToken || '').trim();
+  if (!supabase || typeof supabase.from !== 'function' || !token || typeof fetchImpl !== 'function') {
+    return { hydrated: [], checked: 0 };
+  }
+  try {
+    let candidates = Array.isArray(rows) ? rows : null;
+    if (!candidates) {
+      const { data, error } = await supabase
+        .from('club_invite_ad_offer_map')
+        .select('ad_or_campaign_id, offer_type, label, source, created_at')
+        .eq('source', 'auto_inferred')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error || !Array.isArray(data)) return { hydrated: [], checked: 0 };
+      candidates = data.map((row) => ({
+        adId: String(row?.ad_or_campaign_id || '').trim(),
+        offerType: String(row?.offer_type || 'chips25').trim(),
+        label: String(row?.label || '').trim() || null,
+        source: String(row?.source || 'auto_inferred').trim(),
+        createdAt: row?.created_at || null,
+      }));
+    }
+
+    const targets = candidates
+      .filter((r) => r && r.source === 'auto_inferred' && NUMERIC_AD_ID_RE.test(String(r.adId || '')) && isNumericOnlyLabel(r.label, r.adId))
+      .slice(0, Math.max(1, Math.min(25, Number(limit) || 10)));
+
+    if (targets.length === 0) return { hydrated: [], checked: 0 };
+
+    const hydrated = [];
+    for (const row of targets) {
+      try {
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        let resp;
+        try {
+          resp = await fetchImpl(
+            `https://graph.facebook.com/v21.0/${encodeURIComponent(row.adId)}?fields=name&access_token=${encodeURIComponent(token)}`,
+            controller ? { signal: controller.signal } : undefined,
+          );
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+        if (!resp || !resp.ok) continue;
+        const body = await resp.json().catch(() => null);
+        const resolvedName = String(body?.name || '').trim();
+        if (!resolvedName || NUMERIC_AD_ID_RE.test(resolvedName)) continue;
+
+        const inferredOffer = inferKingsClubAdOfferFromCampaign({
+          utmCampaign: resolvedName,
+          adName: resolvedName,
+        }) || row.offerType || 'chips25';
+
+        const { error: updErr } = await supabase
+          .from('club_invite_ad_offer_map')
+          .update({
+            label: resolvedName.slice(0, 160),
+            offer_type: inferredOffer,
+          })
+          .eq('ad_or_campaign_id', row.adId)
+          .eq('source', 'auto_inferred');
+
+        if (!updErr) {
+          hydrated.push({
+            adId: row.adId,
+            label: resolvedName.slice(0, 160),
+            offerType: inferredOffer,
+          });
+        }
+      } catch {
+        // Non-blocking: leave row untouched on network/timeout error
+      }
+    }
+
+    return { hydrated, checked: targets.length };
+  } catch {
+    return { hydrated: [], checked: 0 };
+  }
+}
+
 /**
  * Load `club_invite_ad_offer_map` rows created with `source = 'auto_inferred'`
  * in the last `windowDays` (default 7) so operators can quietly confirm or
  * override them to `source = 'operator'` in the Daily Digest review queue.
- * Read-only, never throws.
+ * Read-only except optional bounded hydration of numeric-only auto_inferred
+ * labels when a Meta Graph API token is configured. Never throws.
  */
-export async function loadAutoInferredMetaAdMappings(supabase, { windowDays = 7, nowMs = Date.now() } = {}) {
+export async function loadAutoInferredMetaAdMappings(
+  supabase,
+  { windowDays = 7, nowMs = Date.now(), hydrate = false, fetchImpl, accessToken } = {},
+) {
   if (!supabase || typeof supabase.from !== 'function') return [];
   const cutoffIso = new Date(nowMs - Math.max(1, windowDays) * 24 * 60 * 60 * 1000).toISOString();
   try {
@@ -290,7 +403,7 @@ export async function loadAutoInferredMetaAdMappings(supabase, { windowDays = 7,
       .order('created_at', { ascending: false })
       .limit(50);
     if (error || !Array.isArray(data)) return [];
-    return data
+    const items = data
       .map((row) => ({
         adId: String(row?.ad_or_campaign_id || '').trim(),
         offerType: String(row?.offer_type || 'chips25').trim(),
@@ -299,6 +412,26 @@ export async function loadAutoInferredMetaAdMappings(supabase, { windowDays = 7,
         createdAt: row?.created_at || null,
       }))
       .filter((item) => item.adId.length > 0);
+
+    if (hydrate && items.some((item) => isNumericOnlyLabel(item.label, item.adId))) {
+      const res = await hydrateNumericAutoInferredMetaAds(supabase, {
+        rows: items,
+        ...(fetchImpl ? { fetchImpl } : {}),
+        ...(accessToken !== undefined ? { accessToken } : {}),
+      });
+      if (Array.isArray(res?.hydrated) && res.hydrated.length > 0) {
+        const byId = new Map(res.hydrated.map((h) => [h.adId, h]));
+        for (const item of items) {
+          const updated = byId.get(item.adId);
+          if (updated) {
+            item.label = updated.label;
+            item.offerType = updated.offerType;
+          }
+        }
+      }
+    }
+
+    return items;
   } catch {
     return [];
   }

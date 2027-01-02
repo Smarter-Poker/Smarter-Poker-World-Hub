@@ -276,7 +276,7 @@ export default function FreerollQualificationCard({ className = '' }) {
                 </div>
 
                 {fr.qualified ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#10B981]/20 border border-[#10B981]/60 text-[#10B981] text-xs font-extrabold shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#38BDF8]/20 border border-[#38BDF8]/60 text-[#38BDF8] text-xs font-extrabold shrink-0">
                     <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Qualified</span>
                   </span>
@@ -306,7 +306,7 @@ export default function FreerollQualificationCard({ className = '' }) {
                     style={{
                       width: `${fr.progress_pct}%`,
                       background: fr.qualified
-                        ? 'linear-gradient(90deg, #1054AE, #10B981)'
+                        ? 'linear-gradient(90deg, #1054AE, #F4F8FF)'
                         : 'linear-gradient(90deg, #1054AE, #5AA9FF)',
                     }}
                   />

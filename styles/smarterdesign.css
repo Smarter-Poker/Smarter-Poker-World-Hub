@@ -56,11 +56,11 @@
   --sd-cobalt-2: #0c55c0;
   --sd-cobalt-3: #07377e;
   --sd-cobalt-4: #125bba;
-  --sd-house-green: #4dc660;
+  --sd-house-green: #5b9dff; /* success ink; the name is historical, no green is drawn */
   --sd-error-red: #ff5b6e;
   --sd-error-rule: #f02849;
   /* Club Arena's table palette names (docs/SMARTERDESIGN-TABLE-PALETTE.md in
-     that repo), same values, so both halves of the platform read one vocabulary.
+     that repo), same values except --sd-green, which is light cobalt here, so both halves of the platform read one vocabulary.
      --sd-ice, --sd-silver and --sd-ice-strong/--sd-silver-dim already match.
      --sd-ink is the one clash: Club Arena uses it for body ink (#f1f5fc), World
      Hub's scoped --sd-ink below is the navy ground; use --sd-white-ink here. */
@@ -68,7 +68,7 @@
   --sd-cobalt-top: #087cfa;
   --sd-cobalt-mid: #0044ac;
   --sd-cobalt-deep: #002b68;
-  --sd-green: #4dc660;
+  --sd-green: #5b9dff;
   --sd-red: #ff8a93;
 }
 .smarterdesign, .bankroll-modal {

@@ -139,8 +139,8 @@ export default function ClubCommanderHardwareGuidePage() {
             ))}
           </div>
 
-          <div style={{ background: '#06101f', border: '1px solid rgba(52, 211, 153, 0.45)', padding: 18 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', marginBottom: 4 }}>{active.status}</div>
+          <div style={{ background: '#06101f', border: '1px solid rgba(92, 200, 251, 0.45)', padding: 18 }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', marginBottom: 4 }}>{active.status}</div>
             <div style={{ fontSize: 20, fontWeight: 900, color: '#f8fafc', marginBottom: 6 }}>{active.name}</div>
             <div style={{ fontSize: 14, color: '#38bdf8', fontWeight: 700, marginBottom: 6 }}>Recommended Floor Role: {active.role}</div>
             <p style={{ fontSize: 14, color: '#cbd5e1', margin: 0, lineHeight: 1.6 }}>{active.note}</p>

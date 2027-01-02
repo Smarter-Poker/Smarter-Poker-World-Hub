@@ -449,7 +449,7 @@ export function buildSpoilerFreeShareGrid({
     const safeStreak = Math.max(0, Math.floor(Number(streak) || 0));
     const symbols = Array.from(raw)
         .filter((ch) => ch === 'C' || ch === 'W' || ch === 'S')
-        .map((ch) => (ch === 'C' ? '🟩' : ch === 'W' ? '🟥' : '⬜'));
+        .map((ch) => (ch === 'C' ? '🟦' : ch === 'W' ? '🟥' : '⬜'));
     const rows = [];
     for (let idx = 0; idx < symbols.length; idx += 5) {
         rows.push(symbols.slice(idx, idx + 5).join(''));

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import dns from 'node:dns';
 import { readFileSync } from 'node:fs';
 import { refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
+import { readLeagueFeed } from '../src/lib/home-games/collectorSource.mjs';
 import { collectionRules } from '../src/lib/home-games/robotsRules.mjs';
 import { discoveryDown, refreshDueSources } from '../src/lib/home-games/collectorSchedule.mjs';
 import https from 'node:https';
@@ -133,7 +134,7 @@ test('daily Poker Near Me job reserves enabled rows once, advances past errors a
   // 2026-12-30: this pinned 503 for any failed source, so one small website
   // being down marked the whole daily venue refresh failed. A failed source is
   // shown to staff on the discovery board; the job fails when nothing worked.
-  assert.match(route, /const down = discoveryDown\(discovery\)[^;]*;\s*return res.status\(down \? 503 : 200\)/);
+  assert.match(route, /const down = discoveryDown\(discovery\)[^;]*Boolean\(broken\);\s*return res.status\(down \? 503 : 200\)/);
   assert.match(route, /catch \{\s*return res.status\(503\).json\(\{ ok: false, ...result, error: 'Discovery registry unavailable'/);
   assert.equal(discoveryDown({ refreshed: 1, failed: 11, skipped: 0 }), false);
   assert.equal(discoveryDown({ refreshed: 0, failed: 2, skipped: 1 }), true);
@@ -168,6 +169,7 @@ test('daily Poker Near Me job reserves enabled rows once, advances past errors a
         update(values) { patch = values; return this; },
         eq(k,v) { filters[k] = v; return this; },
         is(k,v) { return this.eq(k,v); },
+        not(column, op, value) { assert.deepEqual([column, op, value], ['url', 'like', 'https://smarter.poker/host-sent/%']); return this; },
         or(value) { assert.match(value, /^last_run.is.null,last_run.lt./); return this; },
         order(k, opts) { if (k === 'last_run') assert.equal(opts.nullsFirst, true); return this; },
         limit(size) { assert.equal(size, 12); assert.equal(filters.enabled, true); return { data: initial }; },
@@ -314,7 +316,7 @@ function website(t, robots) {
     const rules = url.endsWith('/robots.txt');
     if (rules && state.robots.down) return { once(event, done) { queueMicrotask(done); return this; } };
     const res = Object.assign(Readable.from(rules && !state.robots.body ? [] : [Buffer.from(rules ? state.robots.body : JSON.stringify(base))]),
-      { statusCode: rules ? state.robots.status || 200 : 200, complete: true, headers: { 'content-type': rules ? 'text/plain' : 'application/json' } });
+      { statusCode: rules ? state.robots.status || 200 : 200, complete: true, headers: { 'content-type': rules ? state.robots.type || 'text/plain' : 'application/json' } });
     next(res);
     return res;
   });
@@ -326,7 +328,7 @@ function sourceTable(rows) {
     rpc: async (name, args) => { ingested.push(args.p_source); return { data: args.p_games.length }; },
     from(table) {
       const tests = []; let patch, single, max = Infinity;
-      const query = { select: () => query, order: () => query, or: () => query, in: () => query, is: (k, v) => query.eq(k, v),
+      const query = { select: () => query, order: () => query, not: () => query, or: () => query, in: () => query, is: (k, v) => query.eq(k, v),
         eq: (k, v) => { tests.push(row => (row[k] ?? null) === v); return query; }, limit: n => { max = n; return query; },
         update: values => { patch = values; return query; }, maybeSingle: () => { single = true; return query; },
         then: (done, failed) => Promise.resolve().then(() => {
@@ -340,7 +342,7 @@ function sourceTable(rows) {
 
 test('a website that now disallows the address pauses its source, with the reason, and is not a failed job', async t => {
   const { requests, state } = website(t, { body: 'User-agent: *\nDisallow: /admin' });
-  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null };
+  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null, read_by: 'collector' };
   const db = sourceTable([row]);
   assert.deepEqual(await refreshDueSources(db), { refreshed: 1, failed: 0, skipped: 0, paused: 0 });
   assert.deepEqual(requests.splice(0), ['/robots.txt', '/events']);
@@ -357,7 +359,7 @@ test('a website that now disallows the address pauses its source, with the reaso
 
 test('robots rules that cannot be read skip one run only, and a missing or empty file allows', async t => {
   const { requests, state } = website(t, { down: true });
-  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null };
+  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null, read_by: 'collector' };
   const db = sourceTable([row]);
   for (const robots of [{ down: true }, { status: 503, body: 'x' }, { status: 403, body: 'x' }]) {
     state.robots = robots;
@@ -370,6 +372,18 @@ test('robots rules that cannot be read skip one run only, and a missing or empty
     state.robots = robots;
     assert.equal((await collectHomeGames(source)).games.length, 1);
   }
+});
+
+test('a league that answers its rules address with its home page has no rules, unless the page stops visitors', async t => {
+  const { state } = website(t, { body: '<html><title>World Tavern Poker</title></html>', type: 'text/html' });
+  assert.deepEqual(JSON.parse(await readLeagueFeed(source.url, 'json')), base);
+  await assert.rejects(collectHomeGames(source), /Rules Unavailable/, 'any other website with such an answer is left alone');
+  for (const body of ['<title>Just a moment</title> Verifying you are human', '<p>Checking your browser', '<h1>Access Denied</h1>']) {
+    state.robots = { body, type: 'text/html' };
+    await assert.rejects(readLeagueFeed(source.url, 'json'), /Rules Unavailable/, body);
+  }
+  state.robots = { body: 'User-agent: *\nDisallow: /events' };
+  await assert.rejects(readLeagueFeed(source.url, 'json'), /Disallows Collection/, 'a league that says no is not read');
 });
 
 test('one run asks each website for its rules once and spaces out its pages as asked', async t => {

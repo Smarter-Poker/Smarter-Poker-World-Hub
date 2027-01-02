@@ -23,7 +23,7 @@ import { busEmit } from '../../src/engine/EventBus';
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
-    border: '#DADDE1', blue: '#1877F2', gold: '#FFB800',
+    border: '#DADDE1', blue: '#1877F2', gold: '#0866ff',
 };
 
 const timeAgo = (date) => {

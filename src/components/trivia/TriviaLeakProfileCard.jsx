@@ -53,9 +53,9 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
                         style={{
                             padding: '4px 10px',
                             borderRadius: '999px',
-                            border: '1px solid #4ade80',
-                            background: 'rgba(74, 222, 128, 0.14)',
-                            color: '#4ade80',
+                            border: '1px solid #5b9dff',
+                            background: 'rgba(91, 157, 255, 0.14)',
+                            color: '#5b9dff',
                             fontSize: '12px',
                             fontWeight: 700,
                         }}
@@ -86,7 +86,7 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
                             style={{
                                 width: `${profile.readinessScore}%`,
                                 height: '100%',
-                                background: profile.readinessScore >= 75 ? '#4ade80' : '#1981ec',
+                                background: profile.readinessScore >= 75 ? '#5b9dff' : '#1981ec',
                                 borderRadius: '999px',
                             }}
                         />
@@ -100,8 +100,8 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
             {profile.hasData ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '10px' }}>
                     {profile.strongest ? (
-                        <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#040d18', border: '1px solid rgba(74, 222, 128, 0.45)' }}>
-                            <div style={{ fontSize: '12px', color: '#4ade80', fontWeight: 700 }}>Strongest Edge</div>
+                        <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#040d18', border: '1px solid rgba(91, 157, 255, 0.45)' }}>
+                            <div style={{ fontSize: '12px', color: '#5b9dff', fontWeight: 700 }}>Strongest Edge</div>
                             <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f2f7ff', marginTop: '2px' }}>
                                 {profile.strongest.label}
                             </div>

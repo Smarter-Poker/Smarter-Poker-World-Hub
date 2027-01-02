@@ -190,6 +190,7 @@ import { isVisibleNotification } from '../../../src/lib/notificationVisibility.m
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
+import ClubPicture from '../../../src/components/ui/ClubPicture';
 
 // AEO phase 3 (2026-09-17).
 const SOCIAL_SCHEMA = hubProductSchema({
@@ -1168,7 +1169,7 @@ const PostCard = React.memo(
                       right: 0,
                       width: 12,
                       height: 12,
-                      background: '#31a24c',
+                      background: '#1d9bf0',
                       border: '2px solid white',
                       borderRadius: '50%',
                     }}
@@ -1200,7 +1201,7 @@ const PostCard = React.memo(
                 <span
                   style={{
                     fontSize: 10,
-                    background: '#FFD700',
+                    background: '#86daff',
                     color: '#000',
                     padding: '2px 6px',
                     borderRadius: 4,
@@ -1325,12 +1326,12 @@ const PostCard = React.memo(
                   width: 8,
                   height: 8,
                   borderRadius: '50%',
-                  background: '#22C55E',
-                  boxShadow: '0 0 6px rgba(34, 197, 94, 0.8)',
+                  background: '#38BDF8',
+                  boxShadow: '0 0 6px rgba(56, 189, 248, 0.8)',
                   display: 'inline-block',
                 }}
               />
-              <span style={{ color: '#34D399' }}>
+              <span style={{ color: '#5CC8FB' }}>
                 {clubLiveSummary.tables_running || 0} Table{(clubLiveSummary.tables_running || 0) === 1 ? '' : 's'} Running
               </span>
               <span style={{ color: '#CBD5E1' }}>· {clubLiveSummary.total_seated || 0} Seated</span>
@@ -1662,7 +1663,7 @@ const PostCard = React.memo(
                               width: 100,
                               height: 100,
                               background:
-                                'radial-gradient(circle, rgba(0,255,136,0.2) 0%, rgba(0,0,0,0) 70%)',
+                                'radial-gradient(circle, rgba(116,223,255,0.2) 0%, rgba(0,0,0,0) 70%)',
                               borderRadius: '50%',
                             }}
                           />
@@ -1681,8 +1682,8 @@ const PostCard = React.memo(
                               width: 10,
                               height: 10,
                               borderRadius: '50%',
-                              background: isEnded ? '#65676B' : '#00E676',
-                              boxShadow: isEnded ? 'none' : '0 0 10px #00E676',
+                              background: isEnded ? '#65676B' : '#5CC8FB',
+                              boxShadow: isEnded ? 'none' : '0 0 10px #5CC8FB',
                               animation: isEnded ? 'none' : 'sp-pulse-green 2s infinite',
                             }}
                           />
@@ -1691,7 +1692,7 @@ const PostCard = React.memo(
                               fontSize: 12,
                               fontWeight: 700,
                               letterSpacing: 1,
-                              color: isEnded ? '#B0B3B8' : '#00E676',
+                              color: isEnded ? '#B0B3B8' : '#5CC8FB',
                             }}
                           >
                             {isEnded ? 'SESSION ENDED' : 'AT THE TABLE NOW'}
@@ -1730,7 +1731,7 @@ const PostCard = React.memo(
                                 borderRadius: 20,
                                 fontSize: 14,
                                 fontWeight: 600,
-                                color: post.metadata.current_profit > 0 ? '#00E676' : '#FF5252',
+                                color: post.metadata.current_profit > 0 ? '#5CC8FB' : '#FF5252',
                               }}
                             >
                               <span>
@@ -1757,7 +1758,7 @@ const PostCard = React.memo(
                             "{post.metadata.notes}"
                           </div>
                         )}
-                        <style>{`@keyframes sp-pulse-green { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(0, 230, 118, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 230, 118, 0); } }`}</style>
+                        <style>{`@keyframes sp-pulse-green { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(92, 200, 251, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(92, 200, 251, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(92, 200, 251, 0); } }`}</style>
                       </div>
                     );
                   })()
@@ -2377,7 +2378,7 @@ const PostCard = React.memo(
               border: 'none',
               background: 'transparent',
               cursor: 'pointer',
-              color: bookmarked ? '#FFB800' : C.textSec,
+              color: bookmarked ? '#0866ff' : C.textSec,
               fontWeight: 500,
               fontSize: 13,
             }}
@@ -7143,13 +7144,13 @@ function SocialMediaPage() {
                 padding: 16,
                 borderRadius: 12,
                 background: 'linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 100%)',
-                border: '1px solid rgba(255, 215, 0, 0.3)',
+                border: '1px solid rgba(134, 218, 255, 0.3)',
                 cursor: 'pointer',
                 transition: 'transform 0.2s, box-shadow 0.2s',
               }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 4px 12px rgba(255, 215, 0, 0.3)';
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(134, 218, 255, 0.3)';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.transform = 'translateY(0)';
@@ -7159,7 +7160,7 @@ function SocialMediaPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                 <span style={{ fontSize: 24 }}>Trophy</span>
                 <div>
-                  <div style={{ color: '#FFD700', fontWeight: 700, fontSize: 14 }}>
+                  <div style={{ color: '#86daff', fontWeight: 700, fontSize: 14 }}>
                     POKER RESUME
                   </div>
                   <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 10 }}>
@@ -7169,13 +7170,13 @@ function SocialMediaPage() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ color: '#FFD700', fontSize: 18, fontWeight: 700 }}>
+                  <div style={{ color: '#86daff', fontSize: 18, fontWeight: 700 }}>
                     {user.hendon.cashes || '-'}
                   </div>
                   <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 9 }}>CASHES</div>
                 </div>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ color: '#00ff88', fontSize: 18, fontWeight: 700 }}>
+                  <div style={{ color: '#74dfff', fontSize: 18, fontWeight: 700 }}>
                     ${user.hendon.earnings?.toLocaleString() || '-'}
                   </div>
                   <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 9 }}>EARNINGS</div>
@@ -7211,7 +7212,7 @@ function SocialMediaPage() {
                       height: 56,
                       margin: '0 auto',
                       borderRadius: 12,
-                      background: page.avatar_url ? `url(${page.avatar_url}) center/cover` : 'linear-gradient(135deg, #1f2937 0%, #111827 100%)',
+                      background: 'linear-gradient(135deg, #1f2937 0%, #111827 100%)',
                       border: '1px solid ' + C.border,
                       boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
                       display: 'flex',
@@ -7221,7 +7222,7 @@ function SocialMediaPage() {
                       fontWeight: 700,
                     }}
                   >
-                    {!page.avatar_url && (page.name || 'C').charAt(0).toUpperCase()}
+                    <ClubPicture src={page.avatar_url} name={page.name} />
                   </div>
                   <div style={{ fontSize: 11, marginTop: 6, color: C.textSec, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {page.name}
@@ -7607,8 +7608,8 @@ function SocialMediaPage() {
                 fill="none"
                 style={{ marginBottom: 8 }}
               >
-                <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" fill="#f5a623" />
-                <path d="M13.73 21a2 2 0 01-3.46 0" stroke="#f5a623" strokeWidth="2" />
+                <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" fill="#86daff" />
+                <path d="M13.73 21a2 2 0 01-3.46 0" stroke="#86daff" strokeWidth="2" />
               </svg>
               <span style={{ fontSize: 15, fontWeight: 500, color: '#1c1e21' }}>Notifications</span>
             </div>
@@ -8288,7 +8289,7 @@ function SocialMediaPage() {
                         n.type === 'like'
                           ? '#1877F2'
                           : n.type === 'comment'
-                            ? '#44BD32'
+                            ? '#05ACEF'
                             : n.type === 'live'
                               ? '#FA383E'
                               : n.type === 'friend_request'
@@ -8500,8 +8501,8 @@ function SocialMediaPage() {
                                     borderRadius: 999,
                                     fontSize: 11,
                                     fontWeight: 700,
-                                    color: '#166534',
-                                    background: 'rgba(34, 197, 94, 0.14)',
+                                    color: '#075985',
+                                    background: 'rgba(56, 189, 248, 0.14)',
                                   }}
                                 >
                                   {`✓ ${n.data?.resolution_label || n.metadata?.resolution_label}`}
@@ -8701,15 +8702,7 @@ function SocialMediaPage() {
                             overflow: 'hidden',
                           }}
                         >
-                          {(myClubPage.metadata || {}).logo_url ? (
-                            <img
-                              src={myClubPage.metadata.logo_url}
-                              alt={myClubPage.name}
-                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                            />
-                          ) : (
-                            (myClubPage.name || 'C')[0].toUpperCase()
-                          )}
+                          <ClubPicture src={(myClubPage.metadata || {}).logo_url} name={myClubPage.name} />
                         </div>
                         <div>
                           <div style={{ fontSize: 16, fontWeight: 700, color: '#050505' }}>

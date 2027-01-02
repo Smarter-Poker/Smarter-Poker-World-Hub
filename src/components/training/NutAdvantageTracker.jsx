@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 const SCENARIOS = [
   {
     board: 'A♠ K♦ 7♣', street: 'Flop', context: 'BTN vs BB SRP',
-    nutAdvantage: 'PFR', score: 85, color: '#10b981',
+    nutAdvantage: 'PFR', score: 85, color: '#38bdf8',
     pfrNuts: ['AA', 'KK', 'AK', 'AQ', '77'],
     defNuts: ['77', 'A7s', 'K7s'],
     explanation: 'PFR has massive nut advantage. All the AA, KK, AK combos. BB rarely has AK (would 3-bet) and never has AA/KK. PFR can bet aggressively.',
@@ -41,7 +41,7 @@ const SCENARIOS = [
   },
   {
     board: 'K♠ 9♣ 4♦ | K♥', street: 'Turn', context: 'BTN vs BB SRP',
-    nutAdvantage: 'PFR', score: 90, color: '#10b981',
+    nutAdvantage: 'PFR', score: 90, color: '#38bdf8',
     pfrNuts: ['KK', 'K9', 'K4', 'AK', 'KQ', 'KJ', 'KT'],
     defNuts: ['K9', 'K4s', '99', '44'],
     explanation: 'Turn K gives PFR a massive nut advantage. PFR has all AK, KQ, KJ, KT that BB would often 3-bet. PFR can overbet this turn.',
@@ -84,20 +84,20 @@ function NutAdvantageTracker() {
         {/* Nut advantage meter */}
         <div style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-            <span style={{ fontSize: 12, color: '#10b981', fontWeight: 600 }}>PFR</span>
+            <span style={{ fontSize: 12, color: '#38bdf8', fontWeight: 600 }}>PFR</span>
             <span style={{ fontSize: 13, fontWeight: 800, color: s.color }}>{s.nutAdvantage}</span>
             <span style={{ fontSize: 12, color: '#ef4444', fontWeight: 600 }}>Defender</span>
           </div>
           <div style={{ display: 'flex', height: 20, borderRadius: 10, overflow: 'hidden' }}>
-            <div style={{ width: `${s.score}%`, background: '#10b981', transition: 'width 0.5s' }} />
+            <div style={{ width: `${s.score}%`, background: '#38bdf8', transition: 'width 0.5s' }} />
             <div style={{ width: `${100 - s.score}%`, background: '#ef4444', transition: 'width 0.5s' }} />
           </div>
         </div>
 
         {/* Nut combos */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
-          <div style={{ padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, borderLeft: '3px solid #10b981' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 4 }}>PFR Nuts</div>
+          <div style={{ padding: 10, background: 'rgba(56,189,248,0.06)', borderRadius: 8, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>PFR Nuts</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>{s.pfrNuts.join(', ')}</div>
           </div>
           <div style={{ padding: 10, background: 'rgba(239,68,68,0.06)', borderRadius: 8, borderLeft: '3px solid #ef4444' }}>

@@ -54,7 +54,7 @@ export default function BusinessHubJourney({ language = 'en', onEvent = () => {}
           {Object.entries(VENUE_TOOLS).map(([value, labels]) => <option key={value} value={value}>{labels[language]}</option>)}
         </select></label>
         <button type="submit" className={BUTTON}>{copy.prepare}</button>
-        {invalid && <p role="alert" className="text-sm text-amber-200">{copy.invalid}</p>}
+        {invalid && <p role="alert" className="text-sm text-red-300">{copy.invalid}</p>}
       </form>
       {inquiry && <div className="mt-5 space-y-3" role="status">
         <label className="block text-sm" htmlFor="venue-draft">{copy.draft}<textarea id="venue-draft" className={FIELD} rows={6} readOnly value={inquiry.body} /></label>

@@ -51,8 +51,8 @@ export default function ReviewHandModal({ initialData, onSave, onCancel }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h2 style={{ color: '#fff', margin: 0, fontSize: 18, fontWeight: 800 }}>Review AI Data</h2>
           <div style={{
-            background: `rgba(${initialData?.confidence_score > 80 ? '74, 222, 128' : '239, 68, 68'}, 0.1)`,
-            color: initialData?.confidence_score > 80 ? '#4ade80' : '#ef4444',
+            background: `rgba(${initialData?.confidence_score > 80 ? '125, 211, 252' : '239, 68, 68'}, 0.1)`,
+            color: initialData?.confidence_score > 80 ? '#7dd3fc' : '#ef4444',
             padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700
           }}>
             Confidence: {initialData?.confidence_score || 'N/A'}%
@@ -102,7 +102,7 @@ export default function ReviewHandModal({ initialData, onSave, onCancel }) {
             <button onClick={onCancel} style={{ flex: 1, padding: 12, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid #3E4042', borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}>
               Discard
             </button>
-            <button onClick={handleSave} style={{ flex: 1, padding: 12, background: 'linear-gradient(135deg, #4ade80, #22c55e)', color: '#000', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 800 }}>
+            <button onClick={handleSave} style={{ flex: 1, padding: 12, background: 'linear-gradient(135deg, #7dd3fc, #38bdf8)', color: '#000', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 800 }}>
               Confirm & Save
             </button>
           </div>

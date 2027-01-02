@@ -40,7 +40,7 @@ export const BADGE_PRESETS = {
   gto: {
     label: 'GTO Math Verified',
     value: 'Smarter.Poker Solver',
-    accent: '#f59e0b',
+    accent: '#86daff',
   },
   club: {
     label: 'Private Club Platform',
@@ -55,22 +55,22 @@ export const BADGE_PRESETS = {
   rules: {
     label: 'Floor Rule Reference',
     value: 'Smarter.Poker TDA & RROP',
-    accent: '#f2b84b',
+    accent: '#86daff',
   },
   'award-top50': {
     label: 'US Live Poker Room Index',
     value: 'Smarter.Poker Directory',
-    accent: '#f59e0b',
+    accent: '#86daff',
   },
   'award-texas': {
     label: 'Texas Card Room Benchmark',
     value: 'Smarter.Poker Directory',
-    accent: '#10b981',
+    accent: '#f4f8ff',
   },
   'award-vegas': {
     label: 'Las Vegas Room Benchmark',
     value: 'Smarter.Poker Directory',
-    accent: '#f59e0b',
+    accent: '#86daff',
   },
   'award-florida': {
     label: 'Florida Room Benchmark',
@@ -85,7 +85,7 @@ export const BADGE_PRESETS = {
   'award-cpa': {
     label: 'Form W-2G Tax Ledger',
     value: 'Smarter.Poker Bankroll Tool',
-    accent: '#10b981',
+    accent: '#f4f8ff',
   },
   'award-dealer': {
     label: 'Dealer Toke & Shift Tool',
@@ -102,10 +102,10 @@ export const BADGE_PRESETS = {
 const PRESETS = BADGE_PRESETS;
 
 const THEME_ACCENTS = {
-  emerald: '#10b981',
+  emerald: '#f4f8ff',
   blue: '#3b82f6',
   sky: '#38bdf8',
-  gold: '#f59e0b',
+  gold: '#86daff',
   purple: '#a855f7',
 };
 
@@ -498,9 +498,9 @@ export function renderOgCardSvg({
       <stop offset="100%" stop-color="#0a0f18"/>
     </linearGradient>
     <linearGradient id="cyanBar" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="0%" stop-color="#86daff"/>
       <stop offset="50%" stop-color="#00d4ff"/>
-      <stop offset="100%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#f4f8ff"/>
     </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="#0a0f18"/>
@@ -508,9 +508,9 @@ export function renderOgCardSvg({
   <rect x="0" y="0" width="1200" height="12" fill="url(#cyanBar)"/>
   <rect x="64" y="64" width="1072" height="502" rx="24" ry="24" fill="#0d1524" stroke="#00d4ff" stroke-opacity="0.35" stroke-width="2"/>
   <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" text-rendering="geometricPrecision">
-    <rect x="108" y="114" width="${badgeBoxWidth}" height="40" rx="20" ry="20" fill="#f59e0b" fill-opacity="0.14" stroke="#f59e0b" stroke-opacity="0.65"/>
-    <circle cx="132" cy="134" r="6" fill="#f59e0b"/>
-    <text x="150" y="140" fill="#fbbf24" font-size="16" font-weight="800" letter-spacing="1.5">${safeBadge}</text>
+    <rect x="108" y="114" width="${badgeBoxWidth}" height="40" rx="20" ry="20" fill="#86daff" fill-opacity="0.14" stroke="#86daff" stroke-opacity="0.65"/>
+    <circle cx="132" cy="134" r="6" fill="#86daff"/>
+    <text x="150" y="140" fill="#86daff" font-size="16" font-weight="800" letter-spacing="1.5">${safeBadge}</text>
     <text x="108" y="255" fill="#f8fafc" font-size="44" font-weight="800">${safeTitle}</text>
     <text x="108" y="325" fill="#94a3b8" font-size="25" font-weight="600">${safeSubtitle}</text>
     <rect x="108" y="388" width="640" height="64" rx="14" ry="14" fill="#071e2e" stroke="#00d4ff" stroke-width="2"/>

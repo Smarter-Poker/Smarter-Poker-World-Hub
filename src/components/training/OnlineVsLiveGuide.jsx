@@ -10,7 +10,7 @@ const DIFFERENCES = [
     online: 'Play 500-1000+ hands/hour multi-tabling. Decisions must be fast. Reads come from HUD stats and patterns.',
     live: 'Play 25-30 hands/hour at one table. Lots of downtime. Reads come from physical tells and verbal cues.',
     adjust: 'Online: Use HUD stats, note-taking software, and preflop charts. Live: Pay attention to every hand, take mental notes.' },
-  { topic: 'Player Skill Level', icon: '▲', color: '#22c55e',
+  { topic: 'Player Skill Level', icon: '▲', color: '#f4f8ff',
     online: 'Tougher player pool at equivalent stakes. NL50 online plays like NL200+ live. Regs study hard.',
     live: 'Softer player pool. Recreational players dominate live low-stakes. More calling stations and weaker play.',
     adjust: 'Online: Play tighter, more balanced. Live: Widen value ranges, reduce bluffs, exploit weak players aggressively.' },
@@ -34,7 +34,7 @@ export default function OnlineVsLiveGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Online Vs Live Poker
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Key Differences And Adjustments Between Formats.</p>
@@ -62,8 +62,8 @@ export default function OnlineVsLiveGuide() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>LIVE</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{d.live}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>ADJUSTMENT</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>ADJUSTMENT</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{d.adjust}</div>
           </div>
         </div>

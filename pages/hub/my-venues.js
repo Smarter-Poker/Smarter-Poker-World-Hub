@@ -22,16 +22,16 @@ const C = {
     bg: '#18191a', surface: '#242526', elevated: '#3a3b3c',
     text: '#e4e6eb', textSec: '#b0b3b8', textMuted: '#65676b',
     blue: '#2374e1', blueDim: 'rgba(35, 116, 225, 0.12)',
-    green: '#31a24c', red: '#f02849', cyan: '#00bfff',
+    green: '#1d9bf0', red: '#f02849', cyan: '#00bfff',
     border: '#3E4042', borderLight: '#333536',
-    greenDim: 'rgba(49, 162, 76, 0.12)',
+    greenDim: 'rgba(29, 155, 240, 0.12)',
     cyanDim: 'rgba(0, 191, 255, 0.12)',
-    yellowDim: 'rgba(234, 179, 8, 0.12)',
-    yellow: '#eab308',
+    yellowDim: 'rgba(134, 218, 255, 0.12)',
+    yellow: '#86daff',
 };
 
 const ROLE_COLORS = {
-    owner: '#eab308', manager: '#f97316', floor: '#22c55e',
+    owner: '#86daff', manager: '#f97316', floor: '#f4f8ff',
     dualrate: '#06b6d4', cashier: '#a855f7', brush: '#ec4899',
     dealer: '#6b7280', security: '#ef4444',
 };
@@ -485,7 +485,7 @@ function ClaimCodeInput({ token, onLinked }) {
                 </button>
             </div>
             {error && <div style={{ color: C.red, fontSize: 12, marginTop: 8 }}>{error}</div>}
-            {success && <div style={{ color: C.green, fontSize: 12, marginTop: 8 }}>✅ {success}</div>}
+            {success && <div style={{ color: C.green, fontSize: 12, marginTop: 8 }}>✓ {success}</div>}
         </div>
     );
 }

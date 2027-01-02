@@ -22,7 +22,7 @@ import vm from 'node:vm';
 import { serviceRoleKeyDoubleFor } from './helpers/service-role-key-double.mjs';
 import * as turnedOff from '../src/lib/notifications/turnedOff.mjs';
 import { FEED_VISIBLE_TYPE_OR_FILTER, isVisibleNotification, notificationCache, readNotificationCache } from '../src/lib/notificationVisibility.mjs';
-import { notificationTypePrefKeyMap, notificationTypesForKeys } from '../src/lib/push/push-prefs.js';
+import { PUSH_TYPES, notificationTypePrefKeyMap, notificationTypesForKeys } from '../src/lib/push/push-prefs.js';
 import { isNotificationTypeTurnedOff, listTurnedOffNotificationTargets, resolveNotificationMuteTarget } from '../src/lib/notificationTypeMute.mjs';
 import { prefIsOff, pushTypeAllowed, notificationRowPrefKey, SNOOZE_UNTIL_RE } from '../src/lib/push/push-prefs.js';
 import { gateDecision } from '../src/lib/push/push-gate.js';
@@ -36,7 +36,7 @@ const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // ---------------------------------------------------------------------------
 
 // Pinned against a checked-in snapshot of public.fn_notification_type_pref_key
-// (Club Arena migration 20261218015640). Not a live query: CI has no database
+// (Club Arena migration 20261231222015). Not a live query: CI has no database
 // identity for this suite. When Club Arena changes the function, refresh the
 // snapshot from its migration in the same PR that changes this map.
 const SNAPSHOT = JSON.parse(read('__tests__/fixtures/fn-notification-type-pref-key.snapshot.json')).map;
@@ -58,12 +58,6 @@ const KNOWN_WORLD_HUB_ONLY = {
     // 2026-12-25: the sender itself never writes to a player who switched it off.
     micro_task_reminder: 'micro_task_reminder',
     micro_task_big_offer: 'micro_task_big_offer',
-    // 2026-12-31: push only. The favorite reminders are queued straight into
-    // push_outbox and write no notifications row, so the database trigger never
-    // sees these types; the push gate reads this repository's map.
-    tournament_favorite: 'tournament_favorite',
-    tournament_favorite_3m: 'tournament_favorite',
-    tournament_favorite_registered_3m: 'tournament_starting',
     // 2026-12-29: inbound SMS lead replies route to system alerts on World Hub.
     lead_sms_reply: 'system',
 };
@@ -80,6 +74,20 @@ test('World Hub types the database does not know are exactly the named gap', () 
     const extra = Object.fromEntries(Object.entries(wh).filter(([type]) => !(type in SNAPSHOT)));
     assert.deepEqual(extra, KNOWN_WORLD_HUB_ONLY,
         'A new World Hub notification type must also be added to Club Arena (notificationTypeMute.ts and fn_notification_type_pref_key), or named here.');
+});
+
+test('Member Attention Alerts have their own switch, apart from club news', () => {
+    // Club Arena 20270101040852 gave the type its key first; until 2027-01-01
+    // this map did not know it, so the switch showed in Club Arena only and a
+    // push of this type passed the gate unnamed.
+    const row = PUSH_TYPES.find((t) => t.key === 'member_attention');
+    assert.equal(row?.label, 'Member Attention Alerts');
+    assert.equal(row?.group, 'Poker and Clubs');
+    assert.equal(SNAPSHOT.member_attention, 'member_attention');
+    assert.equal(notificationTypePrefKeyMap().member_attention, 'member_attention');
+    const gate = (prefs) => gateDecision({ prefs, legacy: null }, 'member_attention', { now: new Date('2027-01-01T18:00:00Z') });
+    assert.equal(gate({ push_type_prefs: { member_attention: false } }).allowed, false);
+    assert.equal(gate({ push_type_prefs: { club_announcement: false } }).allowed, true);
 });
 
 test('diagnostic events have no switch on either side', () => {

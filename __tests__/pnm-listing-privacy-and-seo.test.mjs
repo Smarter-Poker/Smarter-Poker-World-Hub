@@ -392,7 +392,9 @@ test('a Home Games state page with no games is noindex', () => {
   assert.equal(isHomeGameStatePageIndexable({ games: [] }), false);
   assert.equal(isHomeGameStatePageIndexable({ games: [{ slug: 'x' }], directoryUnavailable: true }), false);
   assert.equal(isHomeGameStatePageIndexable({ games: [{ slug: 'x' }] }), true);
-  assert.match(read('pages/hub/home-games/in/[state]/index.js'), /noindex=\{!isHomeGameStatePageIndexable\(\{ games, directoryUnavailable \}\)\}/);
+  assert.equal(isHomeGameStatePageIndexable({ games: [], publicCount: 3 }), true, 'a league night is a game');
+  assert.equal(isHomeGameStatePageIndexable({ games: [], publicCount: 3, directoryUnavailable: true }), false);
+  assert.match(read('pages/hub/home-games/in/[state]/index.js'), /noindex=\{!isHomeGameStatePageIndexable\(\{ games, publicCount, directoryUnavailable \}\)\}/);
 });
 
 test('a venue title never says "Poker Poker Room"', () => {

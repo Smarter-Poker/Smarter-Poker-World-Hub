@@ -14,7 +14,7 @@
  *      (`seo_mini_gto_drill_answered`), and 2+ answer save CTA wired to
  *      `openQuickSignup`.
  *   2. `pages/hub/venues/[id].js` mounts `data-testid="venue-stake-alert-btn"`
- *      (`Alert Me For Live Stakes`) right beside the Follow button, persisting
+ *      (`Tell Me When A Game Is On`) right beside the Follow button, persisting
  *      pending `stake-alert` spot in `sp_saved_spots_v1` (cloud-sync compatible),
  *      tracking `seo_venue_follow_signup_click` (`{ action: 'stake-alert', venueId }`),
  *      dispatching `sp:peak-utility-pwa` (`{ unlockKey: 'venue-follow' }`), and
@@ -349,7 +349,7 @@ test('OTC TIER 8 LAW 2: /hub/venues/[id] mounts venue-stake-alert-btn beside Fol
     followBtnIdx > 0 && stakeAlertBtnIdx > followBtnIdx && shareBtnIdx > stakeAlertBtnIdx,
     'venue-stake-alert-btn must sit right beside the Follow button before Share',
   );
-  assert.match(venueSrc, /Alert Me For Live Stakes/);
+  assert.match(venueSrc, /Tell Me When A Game Is On/);
 
   // Extract handleStakeAlert cleanly without disturbing handleFollow slice
   const fnStart = venueSrc.indexOf('var handleStakeAlert = function () {');
@@ -361,7 +361,6 @@ test('OTC TIER 8 LAW 2: /hub/venues/[id] mounts venue-stake-alert-btn beside Fol
   const dispatchedEvents = [];
   const trackedEvents = [];
   const signupCalls = [];
-  let stakeAlertEnabledState = false;
   let followCalled = 0;
 
   function CustomEventMock(type, init = {}) {
@@ -379,9 +378,6 @@ test('OTC TIER 8 LAW 2: /hub/venues/[id] mounts venue-stake-alert-btn beside Fol
       venue: { name: 'The Lodge Card Club' },
       isFollowed: false,
       handleFollow: () => { followCalled += 1; },
-      setStakeAlertEnabled: (fn) => {
-        stakeAlertEnabledState = typeof fn === 'function' ? fn(stakeAlertEnabledState) : fn;
-      },
       localStorage: localStore,
       window: mockWindow,
       CustomEvent: CustomEventMock,
@@ -425,14 +421,13 @@ test('OTC TIER 8 LAW 2: /hub/venues/[id] mounts venue-stake-alert-btn beside Fol
 
   assert.equal(signupCalls.length, 1);
   assert.equal(signupCalls[0].unlockKey, 'venue-follow');
-  assert.equal(signupCalls[0].title, 'Get Live Stake & Waitlist Alerts For The Lodge Card Club');
+  assert.equal(signupCalls[0].title, 'Know When A Game Is On At The Lodge Card Club');
   assert.equal(signupCalls[0].redirectPath, '/hub/venues/1828');
   assert.equal(followCalled, 0);
 
-  // Authenticated tap -> toggles local alert state & follows without opening quick signup
+  // Authenticated tap -> follows the room, which is what sends the alert, without opening quick signup
   localStore.setItem('smarter-poker-auth', JSON.stringify({ access_token: 'tok_live_stake_alert_123456' }));
   runStakeAlert();
-  assert.equal(stakeAlertEnabledState, true);
   assert.equal(followCalled, 1);
   assert.equal(signupCalls.length, 1, 'Authenticated tap must not reopen quick signup');
 

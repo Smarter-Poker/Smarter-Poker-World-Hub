@@ -24,8 +24,10 @@ import {
 } from '../../../lib/admin/adminClientFetch';
 import { ALLOWED_VERTICALS, VERTICAL_CONFIG } from '../../../lib/growth/pokerLeadEngine.mjs';
 import AdminDemoRequestsPanel from './AdminDemoRequestsPanel';
+import AdminEmailApprovalsPanel from './AdminEmailApprovalsPanel';
 
 const VALID_VIEW_TABS = new Set([
+  'emails',
   'outreach',
   'auto_outreach',
   'approval_queue',
@@ -101,6 +103,7 @@ const LANGUAGE_OPTIONS = [
 ];
 
 const VIEW_TABS = [
+  { key: 'emails', label: 'Email Approvals' },
   { key: 'demos', label: 'Demo Requests' },
   { key: 'outreach', label: 'Social Outreach Cards' },
   { key: 'auto_outreach', label: 'Autonomous Outreach Pipeline' },
@@ -500,9 +503,9 @@ function getWhalePillConfig(scoreRaw) {
   if (score >= 65) {
     return {
       label: `Whale ${score}/100 - Emerald Organizer`,
-      bg: 'rgba(16, 185, 129, 0.18)',
-      border: '#10b981',
-      color: '#34d399',
+      bg: 'rgba(244, 248, 255, 0.18)',
+      border: '#f4f8ff',
+      color: '#f5f9ff',
     };
   }
   return {
@@ -641,7 +644,7 @@ export function formatDeliverabilityCircuitPill(rawCircuit) {
   if (s === 'tripped' || s === 'cooldown' || s === 'paused' || s === '24h_cooldown') {
     return { label: '24h Cooldown', tone: 'cooldown', border: '#ef4444', color: '#fca5a5' };
   }
-  return { label: 'Healthy', tone: 'healthy', border: 'rgba(16, 185, 129, 0.5)', color: '#34d399' };
+  return { label: 'Healthy', tone: 'healthy', border: 'rgba(244, 248, 255, 0.5)', color: '#f5f9ff' };
 }
 
 function formatRelativeCronRunTime(rawIso) {
@@ -791,6 +794,462 @@ function normalizeCronHealthPills(rawCronHealth, isLoading) {
 }
 
 export { normalizeCronHealthPills };
+
+const FREEMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'yahoo.com',
+  'outlook.com',
+  'hotmail.com',
+  'icloud.com',
+  'aol.com',
+  'proton.me',
+  'protonmail.com',
+  'live.com',
+  'msn.com',
+  'me.com',
+]);
+
+export function normalizeDomEvidenceCard(row) {
+  const safeRow = row && typeof row === 'object' ? row : {};
+  const meta =
+    safeRow.metadata && typeof safeRow.metadata === 'object' ? safeRow.metadata : {};
+  const ev =
+    meta.domEvidence && typeof meta.domEvidence === 'object'
+      ? meta.domEvidence
+      : safeRow.domEvidence && typeof safeRow.domEvidence === 'object'
+        ? safeRow.domEvidence
+        : meta.dom_evidence && typeof meta.dom_evidence === 'object'
+          ? meta.dom_evidence
+          : null;
+
+  const rawTierStr = String(
+    ev?.tier ??
+      ev?.confidenceTier ??
+      ev?.evidenceTier ??
+      meta.confidenceTier ??
+      meta.evidenceTier ??
+      safeRow.confidence_tier ??
+      ''
+  )
+    .trim()
+    .toUpperCase();
+
+  let tierLabel = '';
+  let tone = 'cobalt';
+  let badgeStyle = {
+    background: 'rgba(29, 78, 216, 0.24)',
+    border: '1px solid #3b82f6',
+    color: '#93c5fd',
+  };
+
+  if (
+    rawTierStr === 'A+' ||
+    rawTierStr === 'TIER A+' ||
+    rawTierStr === 'TIER_A_PLUS' ||
+    rawTierStr === 'A_PLUS' ||
+    rawTierStr === 'EXACT_DOMAIN' ||
+    ( !rawTierStr && ev?.exactDomainMatch === true )
+  ) {
+    tierLabel = 'Tier A+';
+    tone = 'emerald';
+    badgeStyle = {
+      background: 'rgba(244, 248, 255, 0.18)',
+      border: '1px solid #f4f8ff',
+      color: '#5cc8fb',
+    };
+  } else if (
+    rawTierStr === 'C' ||
+    rawTierStr === 'TIER C' ||
+    rawTierStr === 'TIER_C'
+  ) {
+    tierLabel = 'Tier C';
+    tone = 'amber';
+    badgeStyle = {
+      background: 'rgba(134, 218, 255, 0.18)',
+      border: '1px solid #86daff',
+      color: '#86daff',
+    };
+  } else if (
+    rawTierStr === 'B' ||
+    rawTierStr === 'TIER B' ||
+    rawTierStr === 'TIER_B' ||
+    Boolean(ev)
+  ) {
+    tierLabel = 'Tier B';
+    tone = 'cobalt';
+    badgeStyle = {
+      background: 'rgba(29, 78, 216, 0.24)',
+      border: '1px solid #3b82f6',
+      color: '#93c5fd',
+    };
+  }
+
+  const sourceUrl = safeExternalUrl(
+    ev?.sourceUrl ||
+      ev?.source_url ||
+      meta.evidenceSourceUrl ||
+      safeRow.source_url ||
+      safeRow.website_url ||
+      ''
+  );
+  const rawSnippet = String(
+    ev?.snippet ?? ev?.quote ?? ev?.contextSnippet ?? meta.evidenceSnippet ?? ''
+  )
+    .replace(/\s+/g, ' ')
+    .trim();
+  const snippet = rawSnippet.slice(0, 160);
+
+  const rawCrunch =
+    meta.peakCrunchSignal ?? safeRow.peakCrunchSignal ?? ev?.peakCrunchSignal ?? null;
+  let peakCrunchLabel = '';
+  if (typeof rawCrunch === 'string' && rawCrunch.trim()) {
+    peakCrunchLabel = rawCrunch.trim().slice(0, 96);
+  } else if (rawCrunch && typeof rawCrunch === 'object') {
+    peakCrunchLabel = String(
+      rawCrunch.label ||
+        rawCrunch.summary ||
+        (rawCrunch.peakDay
+          ? `Peak Crunch: ${rawCrunch.peakDay}${
+              rawCrunch.peakTables ? ` (${rawCrunch.peakTables} Tables)` : ''
+            }`
+          : '')
+    )
+      .trim()
+      .slice(0, 96);
+  }
+
+  const rawHygiene =
+    meta.directoryHygiene ?? safeRow.directoryHygiene ?? ev?.directoryHygiene ?? null;
+  let directoryHygieneLabel = '';
+  if (typeof rawHygiene === 'string' && rawHygiene.trim()) {
+    directoryHygieneLabel = rawHygiene.trim().slice(0, 96);
+  } else if (rawHygiene && typeof rawHygiene === 'object') {
+    directoryHygieneLabel = String(
+      rawHygiene.label ||
+        rawHygiene.summary ||
+        rawHygiene.status ||
+        (Array.isArray(rawHygiene.missingFields) && rawHygiene.missingFields.length > 0
+          ? `Directory Hygiene: ${rawHygiene.missingFields.slice(0, 3).join(', ')}`
+          : '')
+    )
+      .trim()
+      .slice(0, 96);
+  }
+
+  const statusLower = String(safeRow.outreach_status || '').trim().toLowerCase();
+  const isApproved = Boolean(
+    safeRow.approved_at ||
+      safeRow.approvedAt ||
+      safeRow.is_approved === true ||
+      safeRow.approval_status === 'approved' ||
+      meta.approved === true ||
+      meta.approvedAt ||
+      meta.approved_at ||
+      ['touch1_sent', 'touch2_sent', 'sent', 'clicked', 'converted', 'replied'].includes(
+        statusLower
+      )
+  );
+
+  const hasEvidence = Boolean(
+    tierLabel || snippet || peakCrunchLabel || directoryHygieneLabel || ev
+  );
+
+  return {
+    hasEvidence,
+    tierLabel: tierLabel || (hasEvidence ? 'Tier B' : ''),
+    tone,
+    badgeStyle,
+    sourceUrl,
+    snippet,
+    peakCrunchLabel,
+    directoryHygieneLabel,
+    isApproved,
+    isTierAPlus: tierLabel === 'Tier A+',
+  };
+}
+
+export function normalizeTopSeparatedKpis(
+  rawPayload = {},
+  fallbackInboundCount = 0,
+  fallbackScrapedCount = 0
+) {
+  const p = rawPayload && typeof rawPayload === 'object' ? rawPayload : {};
+  const an = p.analytics && typeof p.analytics === 'object' ? p.analytics : {};
+  const pipe =
+    p.autoOutreachPipeline && typeof p.autoOutreachPipeline === 'object'
+      ? p.autoOutreachPipeline
+      : {};
+  const mrr =
+    (p.mrrAttribution && typeof p.mrrAttribution === 'object' && p.mrrAttribution) ||
+    (an.mrrAttribution && typeof an.mrrAttribution === 'object' && an.mrrAttribution) ||
+    (pipe.mrrAttribution && typeof pipe.mrrAttribution === 'object' && pipe.mrrAttribution) ||
+    {};
+
+  const inboundHumanCount = Math.max(
+    0,
+    Math.round(
+      Number(
+        p.inboundHumanCount ??
+          an.inboundHumanCount ??
+          an.totalFunnelCaptures ??
+          fallbackInboundCount
+      ) || 0
+    )
+  );
+  const scrapedContactCount = Math.max(
+    0,
+    Math.round(
+      Number(
+        p.scrapedContactCount ??
+          an.scrapedContactCount ??
+          pipe.stats?.scrapedContactCount ??
+          fallbackScrapedCount
+      ) || 0
+    )
+  );
+  const attributedMrrCents = Math.max(
+    0,
+    Math.round(
+      Number(mrr.attributedMrrCents ?? mrr.attributed_mrr_cents ?? 0) || 0
+    )
+  );
+  const activeTrialsCount = Math.max(
+    0,
+    Math.round(
+      Number(
+        mrr.activeTrialsCount ??
+          mrr.attributedActiveTrials ??
+          mrr.trialCount ??
+          pipe.cohortFunnel?.trialProvisionedCount ??
+          0
+      ) || 0
+    )
+  );
+  const paidRoomsCount = Math.max(
+    0,
+    Math.round(
+      Number(
+        mrr.paidRoomsCount ?? mrr.paidSubscriptionsCount ?? mrr.activePaidCount ?? 0
+      ) || 0
+    )
+  );
+  const mrrDollars = attributedMrrCents / 100;
+  const attributedMrrFormatted = `$${mrrDollars.toLocaleString('en-US', {
+    minimumFractionDigits: attributedMrrCents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}/Mo`;
+
+  return {
+    inboundHumanCount,
+    scrapedContactCount,
+    attributedMrrCents,
+    attributedMrrFormatted,
+    activeTrialsCount,
+    paidRoomsCount,
+  };
+}
+
+export function normalizeOperatorRollups(rawRollups, outreachItems = []) {
+  const buildKit = (operatorName, locations, totalTables) => {
+    const locSummary = locations
+      .map((l) => {
+        const name = l.name || l.organizationName || 'Room';
+        const city = [l.city, l.state].filter(Boolean).join(', ');
+        return city ? `${name} (${city})` : name;
+      })
+      .join('; ');
+    return [
+      `Multi-Hall Operator Switch Kit For ${operatorName} (1 Operator -> ${locations.length} Locations)`,
+      `Locations Covered: ${locSummary}${totalTables > 0 ? ` - ${totalTables} Total Tables` : ''}.`,
+      'Standardize Every Hall On Club Commander With Synced 4K Smart TV Blind Clocks, 2-Way SMS Waitlist Paging, And Central Operator Oversight ($1 First-Month Parallel Floor Trial, Then Published Flat Tiers: Charity $199/Mo Or Club $299/Mo Per Hall).',
+      'Live 24/7 Multi-Floor Demo: https://smarter.poker/club-commander/demo',
+    ].join('\n');
+  };
+
+  if (Array.isArray(rawRollups) && rawRollups.length > 0) {
+    return rawRollups
+      .map((item, idx) => {
+        if (!item || typeof item !== 'object') return null;
+        const locations = Array.isArray(item.locations)
+          ? item.locations
+          : Array.isArray(item.venues)
+            ? item.venues
+            : [];
+        const locationCount = Math.max(
+          locations.length,
+          Math.round(Number(item.locationCount ?? item.venueCount ?? locations.length) || 0)
+        );
+        if (locationCount < 1) return null;
+        const operatorName = String(
+          item.operatorName || item.operator || item.brandName || item.domain || `Operator Group #${idx + 1}`
+        ).trim();
+        const totalTables = Math.max(
+          0,
+          Math.round(
+            Number(
+              item.totalTables ??
+                locations.reduce((acc, l) => acc + (Number(l?.pokerTables ?? l?.tables) || 0), 0)
+            ) || 0
+          )
+        );
+        const switchKitCopy =
+          String(item.switchKitCopy || item.multiHallPitch || '').trim() ||
+          buildKit(operatorName, locations, totalTables);
+        return {
+          key: String(item.operatorKey || item.domain || `op-rollup-${idx}`),
+          operatorName,
+          domain: String(item.domain || '').trim(),
+          locationCount,
+          totalTables,
+          locations,
+          switchKitCopy,
+        };
+      })
+      .filter(Boolean);
+  }
+
+  const byDomain = new Map();
+  for (const row of Array.isArray(outreachItems) ? outreachItems : []) {
+    const email = String(row?.prospect_email || '').trim().toLowerCase();
+    const atIdx = email.indexOf('@');
+    const domain = atIdx > 0 ? email.slice(atIdx + 1) : '';
+    if (!domain || FREEMAIL_DOMAINS.has(domain)) continue;
+    if (!byDomain.has(domain)) byDomain.set(domain, []);
+    byDomain.get(domain).push(row);
+  }
+
+  const derived = [];
+  for (const [domain, rows] of byDomain.entries()) {
+    if (rows.length < 2) continue;
+    const locations = rows.map((r) => ({
+      id: r.id,
+      name: r.organization_name || r.prospect_name || domain,
+      city: r.city || r.metadata?.city || '',
+      state: r.state || r.metadata?.state || '',
+      pokerTables: Number(r.table_count ?? r.poker_tables ?? r.metadata?.pokerTables ?? 0) || 0,
+    }));
+    const totalTables = locations.reduce((acc, l) => acc + l.pokerTables, 0);
+    const baseOrg = String(locations[0]?.name || domain).split(/\s+-\s+|\s+\(/)[0].trim();
+    derived.push({
+      key: `domain-${domain}`,
+      operatorName: baseOrg || domain,
+      domain,
+      locationCount: locations.length,
+      totalTables,
+      locations,
+      switchKitCopy: buildKit(baseOrg || domain, locations, totalTables),
+    });
+  }
+  return derived;
+}
+
+export function normalizeNonEmailVenuePlaybooks(rawPlaybooks, multiChannelItems = []) {
+  const toPlaybookEntry = (raw, idx, forcedChannel = '') => {
+    if (!raw || typeof raw !== 'object') return null;
+    const venueName = String(
+      raw.venueName || raw.organization_name || raw.name || `Poker Venue #${idx + 1}`
+    ).trim();
+    const city = String(raw.city || '').trim();
+    const state = String(raw.state || '').trim().toUpperCase();
+    const loc = [city, state].filter(Boolean).join(', ');
+    const tables = Number(raw.pokerTables ?? raw.poker_tables ?? raw.tables ?? 0) || 0;
+    const phone = String(raw.phone || '').trim();
+    const telDigits = phone.replace(/[^+\d]/g, '');
+    const facebookUrl = safeExternalUrl(raw.facebookUrl || raw.facebook_url || '');
+    const contactFormUrl = safeExternalUrl(
+      raw.contactFormUrl || raw.contact_form_url || raw.website || ''
+    );
+
+    const rawChan = String(
+      forcedChannel || raw.channel || raw.playbookType || raw.channelType || ''
+    )
+      .trim()
+      .toLowerCase();
+
+    let channelLabel = 'Phone-Only';
+    if (rawChan.includes('facebook') || rawChan === 'fb' || (!phone && facebookUrl && !contactFormUrl)) {
+      channelLabel = 'Facebook-Only';
+    } else if (
+      rawChan.includes('form') ||
+      rawChan.includes('contact') ||
+      (!phone && !facebookUrl && contactFormUrl)
+    ) {
+      channelLabel = 'Contact-Form';
+    }
+
+    const previewSlug = String(raw.slug || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-');
+    const previewUrl = previewSlug
+      ? `https://smarter.poker/preview/${encodeURIComponent(previewSlug)}`
+      : `https://smarter.poker/club-commander/demo?org=${encodeURIComponent(venueName)}`;
+
+    const defaultScript =
+      channelLabel === 'Phone-Only'
+        ? `Brush Desk Call Script (${venueName}): "Hi Floor Manager, calling from Smarter.Poker. Local players in ${
+            loc || 'your market'
+          } are searching your live waitlist and tournament schedule. We built a zero-login floor preview for ${venueName} at ${previewUrl} ($1 first-month parallel floor trial, then $299/Mo flat). Who handles your waitlist TVs?"`
+        : channelLabel === 'Facebook-Only'
+          ? `Facebook Page DM (${venueName}): "Hi ${venueName} Team - local players in ${
+              loc || 'your area'
+            } asked for live mobile waitlists and 4K blind clocks for your room on Smarter.Poker. Preview your pre-built live floor mirror here with zero login: ${previewUrl}"`
+          : `Website Contact-Form Message (${venueName}): "Hi ${venueName} Management - we configured a live 24/7 floor preview and per-table fee savings model for ${venueName}${
+              tables > 0 ? ` (${tables} tables)` : ''
+            }. Inspect live 2-way SMS waitlists and 4K TV tournament clocks here: ${previewUrl}"`;
+
+    return {
+      id: String(raw.id || `${channelLabel.toLowerCase()}-${idx}`),
+      venueName,
+      location: loc || 'United States',
+      pokerTables: tables,
+      channelLabel,
+      phone,
+      telHref: telDigits ? `tel:${telDigits}` : '',
+      facebookUrl,
+      contactFormUrl,
+      previewUrl,
+      script: String(raw.script || raw.pitchScript || raw.pitch || defaultScript).trim(),
+    };
+  };
+
+  if (Array.isArray(rawPlaybooks) && rawPlaybooks.length > 0) {
+    return rawPlaybooks.map((item, idx) => toPlaybookEntry(item, idx)).filter(Boolean);
+  }
+
+  if (rawPlaybooks && typeof rawPlaybooks === 'object') {
+    const out = [];
+    const buckets = [
+      [rawPlaybooks.phoneOnly || rawPlaybooks.phone_only, 'Phone-Only'],
+      [rawPlaybooks.facebookOnly || rawPlaybooks.facebook_only, 'Facebook-Only'],
+      [rawPlaybooks.contactForm || rawPlaybooks.contact_form, 'Contact-Form'],
+    ];
+    for (const [list, label] of buckets) {
+      if (Array.isArray(list)) {
+        list.forEach((item, idx) => {
+          const entry = toPlaybookEntry(item, idx, label);
+          if (entry) out.push(entry);
+        });
+      }
+    }
+    if (out.length > 0) return out;
+  }
+
+  return (Array.isArray(multiChannelItems) ? multiChannelItems : [])
+    .slice(0, 24)
+    .map((room, idx) => {
+      const hasContactForm = Boolean(safeExternalUrl(room?.contactFormUrl));
+      const hasFb = Boolean(safeExternalUrl(room?.facebookUrl));
+      const hasPhone = Boolean(String(room?.phone || '').trim());
+      const chan = hasContactForm
+        ? 'Contact-Form'
+        : hasFb && !hasPhone
+          ? 'Facebook-Only'
+          : 'Phone-Only';
+      return toPlaybookEntry(room, idx, chan);
+    })
+    .filter(Boolean);
+}
 
 function appendManualOutreachUtms(rawDraft, lead) {
   const baseText = String(rawDraft || '').trim();
@@ -1136,6 +1595,14 @@ export default function AdminGrowthLeadsConsole() {
   const [unifiedB2BPipeline, setUnifiedB2BPipeline] = useState(null);
   const [autonomousPipeline, setAutonomousPipeline] = useState(null);
   const [autoOutreachPipeline, setAutoOutreachPipeline] = useState(null);
+  const [inboundHumanCountRaw, setInboundHumanCountRaw] = useState(null);
+  const [scrapedContactCountRaw, setScrapedContactCountRaw] = useState(null);
+  const [mrrAttributionRaw, setMrrAttributionRaw] = useState(null);
+  const [operatorRollupsRaw, setOperatorRollupsRaw] = useState([]);
+  const [nonEmailVenuePlaybooksRaw, setNonEmailVenuePlaybooksRaw] = useState(null);
+  const [showOperatorRollupsDrawer, setShowOperatorRollupsDrawer] = useState(true);
+  const [showNonEmailPlaybooksDrawer, setShowNonEmailPlaybooksDrawer] = useState(true);
+  const [playbookChannelFilter, setPlaybookChannelFilter] = useState('all');
   const [autoOutreachStatusFilter, setAutoOutreachStatusFilter] = useState('all');
   const [autoOutreachBusyIds, setAutoOutreachBusyIds] = useState({});
   const [autoPipelineRunBusy, setAutoPipelineRunBusy] = useState('');
@@ -1360,6 +1827,33 @@ export default function AdminGrowthLeadsConsole() {
       setCohortAttribution(json.cohortAttribution ?? json.cohort_attribution ?? null);
       setAutonomousPipeline(json.autonomousPipeline ?? null);
       setAutoOutreachPipeline(json.autoOutreachPipeline ?? json.autoOutreach ?? null);
+      setInboundHumanCountRaw(
+        json.inboundHumanCount ?? json.analytics?.inboundHumanCount ?? null
+      );
+      setScrapedContactCountRaw(
+        json.scrapedContactCount ??
+          json.analytics?.scrapedContactCount ??
+          json.autoOutreachPipeline?.stats?.scrapedContactCount ??
+          null
+      );
+      setMrrAttributionRaw(
+        json.mrrAttribution ??
+          json.analytics?.mrrAttribution ??
+          json.autoOutreachPipeline?.mrrAttribution ??
+          null
+      );
+      setOperatorRollupsRaw(
+        Array.isArray(json.operatorRollups)
+          ? json.operatorRollups
+          : Array.isArray(json.autoOutreachPipeline?.operatorRollups)
+            ? json.autoOutreachPipeline.operatorRollups
+            : []
+      );
+      setNonEmailVenuePlaybooksRaw(
+        json.nonEmailVenuePlaybooks ??
+          json.autoOutreachPipeline?.nonEmailVenuePlaybooks ??
+          null
+      );
       setRoiLeaderboard(Array.isArray(json.roiLeaderboard) ? json.roiLeaderboard : []);
       setReelKeywordVelocity(Array.isArray(json.reelKeywordVelocity) ? json.reelKeywordVelocity : []);
       setSocialBioLinks(Array.isArray(json.socialBioLinks) ? json.socialBioLinks : []);
@@ -2605,7 +3099,7 @@ export default function AdminGrowthLeadsConsole() {
         id: 'captures',
         label: '24h Funnel Captures',
         value: Number(ph.captures24h ?? ph.captures_24h ?? recentCapturesFallback) || 0,
-        color: '#10b981',
+        color: '#74dfff',
       },
       {
         id: 'receipts',
@@ -2958,8 +3452,8 @@ export default function AdminGrowthLeadsConsole() {
       { key: 'discovered', label: 'Discovered', value: String(ct.discovered), accent: '#f8fafc' },
       { key: 'messaged', label: 'Messaged', value: String(ct.messaged), accent: '#38bdf8' },
       { key: 'clicked', label: 'Clicked', value: String(ct.clicked), accent: '#38bdf8' },
-      { key: 'step1', label: 'Step-1 Captured', value: String(ct.step1Captured), accent: '#34d399' },
-      { key: 'step2', label: 'Step-2 Enriched', value: String(ct.step2Enriched), accent: '#34d399' },
+      { key: 'step1', label: 'Step-1 Captured', value: String(ct.step1Captured), accent: '#bdd0e2' },
+      { key: 'step2', label: 'Step-2 Enriched', value: String(ct.step2Enriched), accent: '#bdd0e2' },
       {
         key: 'kfactor',
         label: 'Table Scans / Viral K-Factor',
@@ -2970,7 +3464,7 @@ export default function AdminGrowthLeadsConsole() {
         key: 'registered',
         label: 'Registered Accounts',
         value: String(ct.registeredAccounts),
-        accent: '#10b981',
+        accent: '#8fa6be',
       },
     ];
   }, [cohortTelemetry]);
@@ -3126,7 +3620,7 @@ export default function AdminGrowthLeadsConsole() {
           raw.onboardingLeads ?? raw.onboarding_leads ?? raw.onboarding,
           orphanedVenues.length
         ),
-        accent: '#10b981',
+        accent: '#bdd0e2',
       },
       {
         key: 'dealers',
@@ -3146,7 +3640,7 @@ export default function AdminGrowthLeadsConsole() {
           raw.equipmentRentals ?? raw.equipment_rentals ?? raw.casinoVendors,
           vendorFallback
         ),
-        accent: '#10b981',
+        accent: '#bdd0e2',
       },
       {
         key: 'home_groups',
@@ -3174,7 +3668,7 @@ export default function AdminGrowthLeadsConsole() {
             raw.charity_vendor_rfps,
           rfpFallbackRows.length
         ),
-        accent: '#10b981',
+        accent: '#bdd0e2',
       },
     ];
 
@@ -3425,6 +3919,49 @@ export default function AdminGrowthLeadsConsole() {
     };
   }, [autoOutreachPipeline, autonomousPipeline]);
 
+  const separatedTopKpis = useMemo(
+    () =>
+      normalizeTopSeparatedKpis(
+        {
+          inboundHumanCount: inboundHumanCountRaw,
+          scrapedContactCount: scrapedContactCountRaw,
+          mrrAttribution: mrrAttributionRaw,
+          analytics,
+          autoOutreachPipeline,
+        },
+        capturedLeads.length || analytics.totalFunnelCaptures,
+        resolvedAutoOutreach.items.length
+      ),
+    [
+      inboundHumanCountRaw,
+      scrapedContactCountRaw,
+      mrrAttributionRaw,
+      analytics,
+      autoOutreachPipeline,
+      capturedLeads.length,
+      resolvedAutoOutreach.items.length,
+    ]
+  );
+
+  const normalizedOperatorRollups = useMemo(
+    () => normalizeOperatorRollups(operatorRollupsRaw, resolvedAutoOutreach.items),
+    [operatorRollupsRaw, resolvedAutoOutreach.items]
+  );
+
+  const normalizedNonEmailPlaybooks = useMemo(
+    () =>
+      normalizeNonEmailVenuePlaybooks(
+        nonEmailVenuePlaybooksRaw,
+        resolvedAutoOutreach.multiChannelRooms.items
+      ),
+    [nonEmailVenuePlaybooksRaw, resolvedAutoOutreach.multiChannelRooms.items]
+  );
+
+  const filteredNonEmailPlaybooks = useMemo(() => {
+    if (playbookChannelFilter === 'all') return normalizedNonEmailPlaybooks;
+    return normalizedNonEmailPlaybooks.filter((p) => p.channelLabel === playbookChannelFilter);
+  }, [normalizedNonEmailPlaybooks, playbookChannelFilter]);
+
   const autoOutreachByLeadLookup = useMemo(() => {
     const byCapId = new Map();
     const byEmail = new Map();
@@ -3612,7 +4149,7 @@ export default function AdminGrowthLeadsConsole() {
             <h1 style={S.h1}>Multi-Vertical Social Intent &amp; Inbound Growth CRM</h1>
             <p style={S.subline}>
               Auth Mode:{' '}
-              <strong style={{ color: savedSecret || hasBearer ? '#34d399' : '#38bdf8' }}>
+              <strong style={{ color: savedSecret || hasBearer ? '#bdd0e2' : '#38bdf8' }}>
                 {savedSecret
                   ? 'Operator Secret Active (Session Only)'
                   : hasBearer
@@ -3758,7 +4295,7 @@ export default function AdminGrowthLeadsConsole() {
                 <span
                   style={{
                     ...S.webhookDot,
-                    backgroundColor: ch.ready ? '#10b981' : '#38bdf8',
+                    backgroundColor: ch.ready ? '#f4f8ff' : '#38bdf8',
                   }}
                 />
                 <span style={{ color: '#f8fafc', fontWeight: 700, fontSize: 12.5 }}>{ch.name}</span>
@@ -3820,7 +4357,7 @@ export default function AdminGrowthLeadsConsole() {
                   type="checkbox"
                   checked={cronDryRunPreview}
                   onChange={(e) => setCronDryRunPreview(e.target.checked)}
-                  style={{ width: 16, height: 16, accentColor: '#10b981', fontSize: 16 }}
+                  style={{ width: 16, height: 16, accentColor: '#f4f8ff', fontSize: 16 }}
                 />
                 <span>Dry-Run Preview</span>
               </label>
@@ -3885,7 +4422,7 @@ export default function AdminGrowthLeadsConsole() {
                 <span
                   style={{
                     ...S.webhookDot,
-                    backgroundColor: job.failed ? '#ef4444' : job.ready ? '#10b981' : '#38bdf8',
+                    backgroundColor: job.failed ? '#ef4444' : job.ready ? '#f4f8ff' : '#38bdf8',
                   }}
                 />
                 <span style={{ fontSize: 12, fontWeight: 800, color: '#f8fafc' }}>{job.label}</span>
@@ -3989,10 +4526,10 @@ export default function AdminGrowthLeadsConsole() {
               style={{
                 marginTop: 12,
                 background: '#06101e',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
+                border: '1px solid rgba(244, 248, 255, 0.45)',
                 padding: '9px 12px',
                 fontSize: 12.5,
-                color: '#d1fae5',
+                color: '#e0f2fe',
                 fontWeight: 700,
               }}
             >
@@ -4232,7 +4769,7 @@ export default function AdminGrowthLeadsConsole() {
                   </div>
                 ) : (
                   <div style={S.importSummaryBox}>
-                    <div style={{ fontWeight: 800, color: '#10b981', marginBottom: 6 }}>
+                    <div style={{ fontWeight: 800, color: '#f4f8ff', marginBottom: 6 }}>
                       {`Matched Keyword: ${dryRunResult.matchedKeyword} -> Vertical: ${formatVerticalLabel(dryRunResult.matchedVertical)}`}
                     </div>
                     <div style={{ fontSize: 12.5, color: '#f8fafc', marginBottom: 4 }}>
@@ -4384,7 +4921,7 @@ export default function AdminGrowthLeadsConsole() {
                     <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>
                       {row.step2Unlocks}
                     </td>
-                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#f4f8ff' }}>
                       {row.accountConversions}
                     </td>
                     <td style={S.td}>{`${row.convRatePct}%`}</td>
@@ -4446,7 +4983,7 @@ export default function AdminGrowthLeadsConsole() {
                     </td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.captures}</td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>{row.step2Unlocked}</td>
-                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>{row.registeredAccounts}</td>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#f4f8ff' }}>{row.registeredAccounts}</td>
                     <td style={S.td}>{`${row.conversionRatePct}%`}</td>
                   </tr>
                 ))}
@@ -4454,12 +4991,12 @@ export default function AdminGrowthLeadsConsole() {
                 {resolvedAttributionMatrix.utmCampaigns.map((row) => (
                   <tr key={`mat-utm-${row.key}`}>
                     <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>
-                      <span style={{ color: '#10b981', marginRight: 8 }}>[UTM]</span>
+                      <span style={{ color: '#f4f8ff', marginRight: 8 }}>[UTM]</span>
                       {row.label}
                     </td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.captures}</td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>{row.step2Unlocked}</td>
-                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>{row.registeredAccounts}</td>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#f4f8ff' }}>{row.registeredAccounts}</td>
                     <td style={S.td}>{`${row.conversionRatePct}%`}</td>
                   </tr>
                 ))}
@@ -4472,7 +5009,7 @@ export default function AdminGrowthLeadsConsole() {
                     </td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.captures}</td>
                     <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>{row.step2Unlocked}</td>
-                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>{row.registeredAccounts}</td>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#f4f8ff' }}>{row.registeredAccounts}</td>
                     <td style={S.td}>{`${row.conversionRatePct}%`}</td>
                   </tr>
                 ))}
@@ -4516,19 +5053,19 @@ export default function AdminGrowthLeadsConsole() {
             </div>
             <div style={S.cohortCell}>
               <div style={S.cohortLabel}>Touch 1 Auto-Emailed</div>
-              <div style={{ ...S.cohortValue, color: '#10b981' }}>
+              <div style={{ ...S.cohortValue, color: '#f4f8ff' }}>
                 {String(autonomousPipeline?.touch1SentCount ?? 0)}
               </div>
             </div>
             <div style={S.cohortCell}>
               <div style={S.cohortLabel}>Clicked Live Sample</div>
-              <div style={{ ...S.cohortValue, color: '#10b981' }}>
+              <div style={{ ...S.cohortValue, color: '#f4f8ff' }}>
                 {String(autonomousPipeline?.clickedCount ?? 0)}
               </div>
             </div>
             <div style={S.cohortCell}>
               <div style={S.cohortLabel}>Replied Directly</div>
-              <div style={{ ...S.cohortValue, color: '#10b981' }}>
+              <div style={{ ...S.cohortValue, color: '#f4f8ff' }}>
                 {String(autonomousPipeline?.repliedCount ?? 0)}
               </div>
             </div>
@@ -4554,7 +5091,7 @@ export default function AdminGrowthLeadsConsole() {
                       <td style={S.td}>{row.vertical}</td>
                       <td style={{ ...S.td, color: '#38bdf8' }}>{row.prospect_email}</td>
                       <td style={S.td}>{[row.city, row.state].filter(Boolean).join(', ') || 'US'}</td>
-                      <td style={{ ...S.td, fontWeight: 800, color: '#10b981' }}>
+                      <td style={{ ...S.td, fontWeight: 800, color: '#f4f8ff' }}>
                         {String(row.outreach_status || 'queued').toUpperCase()}
                       </td>
                     </tr>
@@ -4589,7 +5126,7 @@ export default function AdminGrowthLeadsConsole() {
           </div>
           {resolvedUnifiedPipeline.activeRfps.length > 0 ? (
             <div style={{ marginTop: 12, display: 'grid', gap: 6 }}>
-              <div style={{ fontSize: 11.5, fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: '#f4f8ff', textTransform: 'uppercase' }}>
                 Active Charity Gala Table &amp; Dealer RFPs
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 8 }}>
@@ -4598,7 +5135,7 @@ export default function AdminGrowthLeadsConsole() {
                     key={rfp.id}
                     style={{
                       background: '#06101e',
-                      border: '1px solid rgba(16, 185, 129, 0.38)',
+                      border: '1px solid rgba(244, 248, 255, 0.38)',
                       padding: '8px 12px',
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -4725,10 +5262,10 @@ export default function AdminGrowthLeadsConsole() {
                     <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.label}</td>
                     <td style={S.td}>{row.harvested}</td>
                     <td style={{ ...S.td, color: '#38bdf8' }}>{row.outreached}</td>
-                    <td style={{ ...S.td, color: '#34d399', fontWeight: 700 }}>{row.step1}</td>
-                    <td style={{ ...S.td, color: '#34d399' }}>{row.step2}</td>
+                    <td style={{ ...S.td, color: '#5cc8fb', fontWeight: 700 }}>{row.step1}</td>
+                    <td style={{ ...S.td, color: '#5cc8fb' }}>{row.step2}</td>
                     <td style={{ ...S.td, color: '#38bdf8', fontWeight: 700 }}>{row.qrScans}</td>
-                    <td style={{ ...S.td, color: '#10b981', fontWeight: 800 }}>{row.convertedPlayers}</td>
+                    <td style={{ ...S.td, color: '#f4f8ff', fontWeight: 800 }}>{row.convertedPlayers}</td>
                   </tr>
                 ))}
               </tbody>
@@ -4842,7 +5379,7 @@ export default function AdminGrowthLeadsConsole() {
                   </div>
                 ) : (
                   <div style={S.importSummaryBox}>
-                    <div style={{ fontWeight: 700, color: '#34d399', marginBottom: 6 }}>
+                    <div style={{ fontWeight: 700, color: '#5cc8fb', marginBottom: 6 }}>
                       {`Ingested: ${importResult.ingestedCount} Verified Lead(s) · Rejected: ${importResult.rejectedCount}`}
                     </div>
                     {importResult.rejected.length > 0 ? (
@@ -4866,22 +5403,34 @@ export default function AdminGrowthLeadsConsole() {
           </section>
         ) : null}
 
-        {/* Top Analytics Scorecard Bar */}
+        {/* Top Analytics Scorecard Bar - Separated Inbound Funnel vs Scraped Contacts vs Attributed MRR */}
         <section aria-label="Growth Analytics Scorecard" style={S.scorecardGrid}>
-          <div style={S.scoreCard}>
-            <div style={S.scoreLabel}>Total Social Leads</div>
-            <div style={S.scoreValue}>{analytics.totalSocialLeads}</div>
-            <div style={S.scoreHint}>Verbatim-Verified Intent Posts</div>
+          <div data-testid="kpi-inbound-funnel-leads" style={S.scoreCard}>
+            <div style={S.scoreLabel}>Inbound Funnel Leads</div>
+            <div style={{ ...S.scoreValue, color: '#5cc8fb' }}>
+              {separatedTopKpis.inboundHumanCount}
+            </div>
+            <div style={S.scoreHint}>
+              {`Human Start & Tool Captures · ${analytics.qrViralCaptures} QR Scans`}
+            </div>
           </div>
-          <div style={S.scoreCard}>
-            <div style={S.scoreLabel}>Total Funnel Captures</div>
-            <div style={{ ...S.scoreValue, color: '#34d399' }}>{analytics.totalFunnelCaptures}</div>
-            <div style={S.scoreHint}>Interactive Tool &amp; Start Captures</div>
+          <div data-testid="kpi-scraped-venue-contacts" style={S.scoreCard}>
+            <div style={S.scoreLabel}>Scraped Venue Contacts</div>
+            <div style={{ ...S.scoreValue, color: '#38bdf8' }}>
+              {separatedTopKpis.scrapedContactCount}
+            </div>
+            <div style={S.scoreHint}>
+              {`DOM-Verified Venue Inboxes · ${analytics.totalSocialLeads} Social Posts`}
+            </div>
           </div>
-          <div style={S.scoreCard}>
-            <div style={S.scoreLabel}>QR Viral Captures</div>
-            <div style={{ ...S.scoreValue, color: '#38bdf8' }}>{analytics.qrViralCaptures}</div>
-            <div style={S.scoreHint}>B2B2C Table-Tent Scan Multiplier</div>
+          <div data-testid="kpi-attributed-mrr" style={S.scoreCard}>
+            <div style={S.scoreLabel}>Attributed Active Trials &amp; Paid MRR</div>
+            <div style={{ ...S.scoreValue, color: '#f4f8ff' }}>
+              {separatedTopKpis.attributedMrrFormatted}
+            </div>
+            <div style={S.scoreHint}>
+              {`${separatedTopKpis.activeTrialsCount} Active Trials · ${separatedTopKpis.paidRoomsCount} Paid Subscriptions`}
+            </div>
           </div>
           <div style={S.scoreCard}>
             <div style={S.scoreLabel}>Claim Alerts Ready</div>
@@ -5102,7 +5651,7 @@ export default function AdminGrowthLeadsConsole() {
 
               <div style={S.scoreCard}>
                 <div style={S.scoreLabel}>Auto-Contacted Prospects</div>
-                <div style={{ ...S.scoreValue, color: '#34d399' }}>
+                <div style={{ ...S.scoreValue, color: '#5cc8fb' }}>
                   {resolvedAutoOutreach.stats.touch1SentCount}
                 </div>
                 <div style={S.scoreHint}>
@@ -5112,7 +5661,7 @@ export default function AdminGrowthLeadsConsole() {
 
               <div style={S.scoreCard}>
                 <div style={S.scoreLabel}>Verified Human Clicks</div>
-                <div style={{ ...S.scoreValue, color: '#10b981' }}>
+                <div style={{ ...S.scoreValue, color: '#f4f8ff' }}>
                   {resolvedAutoOutreach.stats.totalHumanClicks}
                 </div>
                 <div style={S.scoreHint}>
@@ -5132,7 +5681,7 @@ export default function AdminGrowthLeadsConsole() {
 
               <div style={S.scoreCard}>
                 <div style={S.scoreLabel}>Replies &amp; Fallback Rotations</div>
-                <div style={{ ...S.scoreValue, color: '#34d399' }}>
+                <div style={{ ...S.scoreValue, color: '#5cc8fb' }}>
                   {resolvedAutoOutreach.stats.repliedCount}
                 </div>
                 <div style={S.scoreHint}>
@@ -5210,13 +5759,13 @@ export default function AdminGrowthLeadsConsole() {
                   ['Scraped & Queued', resolvedAutoOutreach.cohortFunnel.totalScrapedQueued, '#f8fafc'],
                   ['MX Verified', resolvedAutoOutreach.cohortFunnel.mxVerifiedCount, '#38bdf8'],
                   ['Outreach Sent', resolvedAutoOutreach.cohortFunnel.sentCount, '#38bdf8'],
-                  ['Human Clicked', resolvedAutoOutreach.cohortFunnel.humanClickedCount, '#10b981'],
+                  ['Human Clicked', resolvedAutoOutreach.cohortFunnel.humanClickedCount, '#8fa6be'],
                   ['Demo Launched', resolvedAutoOutreach.cohortFunnel.demoLaunchedCount, '#0ea5e9'],
                   ['Custom Mirror', resolvedAutoOutreach.cohortFunnel.customMirrorCount, '#38bdf8'],
-                  ['Trial Provisioned', resolvedAutoOutreach.cohortFunnel.trialProvisionedCount, '#34d399'],
-                  ['Direct Replied', resolvedAutoOutreach.cohortFunnel.repliedCount, '#34d399'],
+                  ['Trial Provisioned', resolvedAutoOutreach.cohortFunnel.trialProvisionedCount, '#74dfff'],
+                  ['Direct Replied', resolvedAutoOutreach.cohortFunnel.repliedCount, '#74dfff'],
                   ['Touch 3 Sent', resolvedAutoOutreach.cohortFunnel.touch3SentCount, '#cbd5e1'],
-                  ['Concierge Auto-Replied', resolvedAutoOutreach.cohortFunnel.conciergeAutoRepliedCount, '#10b981'],
+                  ['Concierge Auto-Replied', resolvedAutoOutreach.cohortFunnel.conciergeAutoRepliedCount, '#8fa6be'],
                 ].map(([stageLabel, stageValue, stageColor]) => (
                   <div
                     key={stageLabel}
@@ -5307,6 +5856,28 @@ export default function AdminGrowthLeadsConsole() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button type="button" onClick={() => setActiveView('emails')} data-testid="open-email-approvals-btn" style={S.btnEmerald}>
+                    Read And Approve Emails
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowOperatorRollupsDrawer((v) => !v)}
+                    data-testid="toggle-operator-rollups-btn"
+                    style={S.btnSecondary}
+                  >
+                    {`Multi-Venue Operator Rollups (${normalizedOperatorRollups.length})`}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowNonEmailPlaybooksDrawer((v) => !v)}
+                    data-testid="toggle-non-email-playbooks-btn"
+                    style={S.btnSecondary}
+                  >
+                    {`Non-Email Venue Playbooks (${normalizedNonEmailPlaybooks.length})`}
+                  </button>
+
                   <button
                     type="button"
                     disabled={Boolean(autoPipelineRunBusy)}
@@ -5338,11 +5909,11 @@ export default function AdminGrowthLeadsConsole() {
                   role="status"
                   style={{
                     background: '#06101e',
-                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    border: '1px solid rgba(244, 248, 255, 0.45)',
                     padding: '9px 12px',
                     fontSize: 12.5,
                     fontWeight: 700,
-                    color: '#d1fae5',
+                    color: '#e0f2fe',
                   }}
                 >
                   {autoPipelineRunResult.summary}
@@ -5366,9 +5937,9 @@ export default function AdminGrowthLeadsConsole() {
                   style={
                     autoOutreachStatusFilter === 'high_intent_clicked'
                       ? {
-                          background: '#10b981',
+                          background: '#f4f8ff',
                           color: '#060d1a',
-                          border: '1.5px solid #34d399',
+                          border: '1.5px solid #5cc8fb',
                           borderRadius: 0,
                           padding: '6px 14px',
                           fontSize: 13,
@@ -5376,9 +5947,9 @@ export default function AdminGrowthLeadsConsole() {
                           cursor: 'pointer',
                         }
                       : {
-                          background: 'rgba(16, 185, 129, 0.16)',
-                          color: '#34d399',
-                          border: '1px solid #10b981',
+                          background: 'rgba(244, 248, 255, 0.16)',
+                          color: '#5cc8fb',
+                          border: '1px solid #f4f8ff',
                           borderRadius: 0,
                           padding: '6px 14px',
                           fontSize: 13,
@@ -5440,6 +6011,214 @@ export default function AdminGrowthLeadsConsole() {
               </div>
             </div>
 
+            {/* MULTI-VENUE OPERATOR ROLLUPS DRAWER (1 OPERATOR -> N LOCATIONS) */}
+            {showOperatorRollupsDrawer ? (
+              <section
+                aria-label="Multi-Venue Operator Rollups"
+                data-testid="multi-venue-operator-rollups"
+                style={{ ...S.panel, display: 'grid', gap: 12 }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div>
+                    <h2 style={{ ...S.h2, margin: 0 }}>
+                      Multi-Venue Operator Rollups (1 Operator -&gt; N Locations)
+                    </h2>
+                    <div style={{ fontSize: 12.5, color: '#94a3b8', marginTop: 3 }}>
+                      Consolidated Multi-Hall Switch Kits For Regional Card Club Chains &amp; Multi-Location Charity Operators
+                    </div>
+                  </div>
+                  <span style={S.channelReadyPill}>
+                    {`${normalizedOperatorRollups.length} Multi-Venue Groups`}
+                  </span>
+                </div>
+
+                {normalizedOperatorRollups.length === 0 ? (
+                  <div style={S.emptyBox}>
+                    No Multi-Venue Operator Rollups Detected In Current Outreach Filter.
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 12 }}>
+                    {normalizedOperatorRollups.map((rollup, idx) => {
+                      const copyKey = `op-switch-kit-${rollup.key}`;
+                      return (
+                        <article
+                          key={rollup.key}
+                          data-testid={`operator-rollup-card-${idx}`}
+                          style={{
+                            background: '#06101e',
+                            border: '1px solid rgba(244, 248, 255, 0.42)',
+                            padding: 14,
+                            display: 'grid',
+                            gap: 10,
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <strong style={{ fontSize: 14.5, color: '#f8fafc' }}>
+                              {rollup.operatorName}
+                            </strong>
+                            <span style={S.channelReadyPill}>
+                              {`1 Operator -> ${rollup.locationCount} Locations`}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
+                            {rollup.locations
+                              .slice(0, 5)
+                              .map((loc) => {
+                                const nm = loc.name || loc.organizationName || 'Location';
+                                const cs = [loc.city, loc.state].filter(Boolean).join(', ');
+                                return cs ? `${nm} (${cs})` : nm;
+                              })
+                              .join(' · ')}
+                            {rollup.totalTables > 0 ? ` · ${rollup.totalTables} Total Tables` : ''}
+                          </div>
+                          <button
+                            type="button"
+                            data-testid={`copy-multi-hall-kit-btn-${idx}`}
+                            onClick={() =>
+                              void handleCopy(
+                                copyKey,
+                                rollup.switchKitCopy,
+                                `${rollup.operatorName} Multi-Hall Switch Kit`
+                              )
+                            }
+                            style={S.btnEmerald}
+                          >
+                            {copiedKey === copyKey
+                              ? 'Copied Multi-Hall Switch Kit'
+                              : 'Copy Multi-Hall Switch Kit'}
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            ) : null}
+
+            {/* NON-EMAIL VENUE OUTREACH PLAYBOOKS DRAWER (PHONE-ONLY / FACEBOOK-ONLY / CONTACT-FORM) */}
+            {showNonEmailPlaybooksDrawer ? (
+              <section
+                aria-label="Non-Email Venue Outreach Playbooks"
+                data-testid="non-email-venue-playbooks"
+                style={{ ...S.panel, display: 'grid', gap: 12 }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div>
+                    <h2 style={{ ...S.h2, margin: 0 }}>
+                      Non-Email Venue Outreach Playbooks
+                    </h2>
+                    <div style={{ fontSize: 12.5, color: '#94a3b8', marginTop: 3 }}>
+                      10-Second Click-To-Dial, Facebook Messenger, And Website Contact-Form Scripts For Unclaimed Rooms Without Public Email
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {['all', 'Phone-Only', 'Facebook-Only', 'Contact-Form'].map((ch) => (
+                      <button
+                        key={ch}
+                        type="button"
+                        data-testid={`playbook-filter-${ch.toLowerCase()}`}
+                        onClick={() => setPlaybookChannelFilter(ch)}
+                        style={playbookChannelFilter === ch ? S.pillActive : S.pill}
+                      >
+                        {ch === 'all' ? 'All Channels' : ch}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {filteredNonEmailPlaybooks.length === 0 ? (
+                  <div style={S.emptyBox}>
+                    No Non-Email Venue Outreach Playbooks Match Current Channel Filter.
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 12 }}>
+                    {filteredNonEmailPlaybooks.slice(0, 12).map((pb) => {
+                      const pbCopyKey = `non-email-pb-${pb.id}`;
+                      return (
+                        <article
+                          key={pb.id}
+                          data-testid={`non-email-playbook-card-${pb.id}`}
+                          style={{
+                            background: '#06101e',
+                            border: '1px solid rgba(56, 189, 248, 0.36)',
+                            padding: 14,
+                            display: 'grid',
+                            gap: 8,
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <strong style={{ fontSize: 14, color: '#f8fafc' }}>
+                              {pb.venueName}
+                            </strong>
+                            <span style={S.platformBadge}>{pb.channelLabel}</span>
+                          </div>
+                          <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                            {pb.location}
+                            {pb.pokerTables > 0 ? ` · ${pb.pokerTables} Tables` : ''}
+                          </div>
+                          <div
+                            style={{
+                              background: '#040b16',
+                              border: '1px solid rgba(148, 184, 224, 0.2)',
+                              padding: '8px 10px',
+                              fontSize: 12,
+                              color: '#cbd5e1',
+                              lineHeight: 1.45,
+                            }}
+                          >
+                            {pb.script}
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopy(
+                                  pbCopyKey,
+                                  pb.script,
+                                  `${pb.venueName} ${pb.channelLabel} Script`
+                                )
+                              }
+                              style={{ ...S.btnEmerald, padding: '6px 12px', fontSize: 12 }}
+                            >
+                              {copiedKey === pbCopyKey ? 'Copied Script' : 'Copy Playbook Script'}
+                            </button>
+                            {pb.telHref ? (
+                              <a
+                                href={pb.telHref}
+                                style={{ ...S.btnActionPrimary, padding: '6px 12px', fontSize: 12, textDecoration: 'none' }}
+                              >
+                                {`Dial ${pb.phone}`}
+                              </a>
+                            ) : null}
+                            {pb.facebookUrl ? (
+                              <a
+                                href={pb.facebookUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ ...S.btnSecondary, padding: '6px 12px', fontSize: 12, textDecoration: 'none' }}
+                              >
+                                Open Facebook Page
+                              </a>
+                            ) : null}
+                            {pb.contactFormUrl ? (
+                              <a
+                                href={pb.contactFormUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ ...S.btnSecondary, padding: '6px 12px', fontSize: 12, textDecoration: 'none' }}
+                              >
+                                Open Contact Form
+                              </a>
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            ) : null}
+
             {/* Prospect Queue Cards */}
             {loading && filteredAutoOutreachItems.length === 0 ? (
               <div style={S.emptyBox}>Loading Autonomous Outreach Prospects...</div>
@@ -5492,6 +6271,7 @@ export default function AdminGrowthLeadsConsole() {
                     null;
                   const showContactPacketButton = hasAutoOutreachContactPacketChannel(row);
                   const rowContactPacketKey = `ao-contact-pkt-${row.id}`;
+                  const domEvidenceInfo = normalizeDomEvidenceCard(row);
 
                   return (
                     <article
@@ -5516,9 +6296,9 @@ export default function AdminGrowthLeadsConsole() {
                               data-testid="auto-outreach-modeled-roi-badge"
                               style={{
                                 display: 'inline-block',
-                                background: 'rgba(16, 185, 129, 0.18)',
-                                color: '#34d399',
-                                border: '1px solid #10b981',
+                                background: 'rgba(244, 248, 255, 0.18)',
+                                color: '#5cc8fb',
+                                border: '1px solid #f4f8ff',
                                 borderRadius: 0,
                                 padding: '3px 10px',
                                 fontSize: 12,
@@ -5586,9 +6366,9 @@ export default function AdminGrowthLeadsConsole() {
                             <span
                               style={{
                                 display: 'inline-block',
-                                background: 'rgba(16, 185, 129, 0.2)',
-                                color: '#34d399',
-                                border: '1px solid #10b981',
+                                background: 'rgba(244, 248, 255, 0.2)',
+                                color: '#5cc8fb',
+                                border: '1px solid #f4f8ff',
                                 borderRadius: 0,
                                 padding: '3px 10px',
                                 fontSize: 12,
@@ -5664,7 +6444,7 @@ export default function AdminGrowthLeadsConsole() {
                         <div>
                           <div style={S.quoteLabel}>Human Clicks Vs. Scanner Pre-Fetches</div>
                           <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>
-                            <span style={{ color: '#10b981' }}>
+                            <span style={{ color: '#f4f8ff' }}>
                               {`${humanClicks} Human Click${humanClicks === 1 ? '' : 's'}`}
                             </span>
                             {' · '}
@@ -5697,6 +6477,121 @@ export default function AdminGrowthLeadsConsole() {
                         </div>
                       </div>
 
+                      {/* INLINE DOM EVIDENCE CARD & 10-SECOND APPROVAL */}
+                      <div
+                        data-testid={`dom-evidence-card-${row.id}`}
+                        style={{
+                          background: '#050d1a',
+                          border: '1px solid rgba(56, 189, 248, 0.34)',
+                          padding: '10px 12px',
+                          marginBottom: 12,
+                          display: 'grid',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                            {domEvidenceInfo.tierLabel ? (
+                              <span
+                                data-testid={`dom-evidence-tier-${row.id}`}
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '3px 10px',
+                                  fontSize: 12,
+                                  fontWeight: 900,
+                                  ...domEvidenceInfo.badgeStyle,
+                                }}
+                              >
+                                {domEvidenceInfo.tierLabel}
+                              </span>
+                            ) : null}
+
+                            {domEvidenceInfo.peakCrunchLabel ? (
+                              <span
+                                data-testid={`peak-crunch-badge-${row.id}`}
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '3px 10px',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  background: 'rgba(56, 189, 248, 0.16)',
+                                  border: '1px solid #38bdf8',
+                                  color: '#7dd3fc',
+                                }}
+                              >
+                                {domEvidenceInfo.peakCrunchLabel}
+                              </span>
+                            ) : null}
+
+                            {domEvidenceInfo.directoryHygieneLabel ? (
+                              <span
+                                data-testid={`directory-hygiene-badge-${row.id}`}
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '3px 10px',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  background: 'rgba(134, 218, 255, 0.16)',
+                                  border: '1px solid #86daff',
+                                  color: '#86daff',
+                                }}
+                              >
+                                {domEvidenceInfo.directoryHygieneLabel}
+                              </span>
+                            ) : null}
+
+                            {domEvidenceInfo.sourceUrl ? (
+                              <a
+                                href={domEvidenceInfo.sourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                data-testid={`dom-evidence-source-url-${row.id}`}
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  color: '#38bdf8',
+                                  textDecoration: 'underline',
+                                }}
+                              >
+                                Verified DOM Source URL
+                              </a>
+                            ) : null}
+                          </div>
+
+                          <div>
+                            {!domEvidenceInfo.isApproved ? (
+                              <button type="button" onClick={() => setActiveView('emails')} style={{ ...S.btnEmerald, padding: '6px 14px', fontSize: 12.5 }}>
+                                Read The Email
+                              </button>
+                            ) : (
+                              <span
+                                data-testid={`approved-outreach-lead-pill-${row.id}`}
+                                style={S.channelReadyPill}
+                              >
+                                Approved For Dispatch
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {domEvidenceInfo.snippet ? (
+                          <blockquote
+                            data-testid={`dom-evidence-snippet-${row.id}`}
+                            style={{
+                              margin: 0,
+                              padding: '6px 10px',
+                              borderLeft: '3px solid #38bdf8',
+                              background: '#081526',
+                              fontSize: 12,
+                              color: '#e2e8f0',
+                              fontStyle: 'italic',
+                            }}
+                          >
+                            {`"${domEvidenceInfo.snippet}"`}
+                          </blockquote>
+                        ) : null}
+                      </div>
+
                       {row.referred_email ? (
                         <div
                           data-testid={`auto-outreach-referred-row-${row.id}`}
@@ -5706,14 +6601,14 @@ export default function AdminGrowthLeadsConsole() {
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             gap: 10,
-                            background: 'rgba(16, 185, 129, 0.1)',
-                            border: '1px solid rgba(16, 185, 129, 0.45)',
+                            background: 'rgba(244, 248, 255, 0.1)',
+                            border: '1px solid rgba(244, 248, 255, 0.45)',
                             padding: '9px 12px',
                             marginBottom: 10,
                           }}
                         >
                           <div style={{ fontSize: 12.5, color: '#e2e8f0' }}>
-                            <strong style={{ color: '#34d399' }}>Referred Decision-Maker:</strong>{' '}
+                            <strong style={{ color: '#5cc8fb' }}>Referred Decision-Maker:</strong>{' '}
                             <span>{row.referred_email}</span>
                           </div>
                           <button
@@ -6182,9 +7077,9 @@ export default function AdminGrowthLeadsConsole() {
                             <span
                               data-testid="urgency-badge-weekend"
                               style={{
-                                background: 'rgba(16, 185, 129, 0.2)',
-                                border: '1px solid #10b981',
-                                color: '#10b981',
+                                background: 'rgba(244, 248, 255, 0.2)',
+                                border: '1px solid #f4f8ff',
+                                color: '#f4f8ff',
                                 padding: '3px 9px',
                                 fontSize: 11,
                                 fontWeight: 900,
@@ -6209,9 +7104,9 @@ export default function AdminGrowthLeadsConsole() {
                             <span
                               data-testid="verified-nonprofit-ein-badge"
                               style={{
-                                background: 'rgba(16, 185, 129, 0.2)',
-                                border: '1px solid #10b981',
-                                color: '#34d399',
+                                background: 'rgba(244, 248, 255, 0.2)',
+                                border: '1px solid #f4f8ff',
+                                color: '#5cc8fb',
                                 padding: '3px 9px',
                                 fontSize: 11,
                                 fontWeight: 800,
@@ -6227,9 +7122,9 @@ export default function AdminGrowthLeadsConsole() {
                             <span
                               data-testid="verified-nonprofit-revenue-badge"
                               style={{
-                                background: 'rgba(16, 185, 129, 0.2)',
-                                border: '1px solid #10b981',
-                                color: '#34d399',
+                                background: 'rgba(244, 248, 255, 0.2)',
+                                border: '1px solid #f4f8ff',
+                                color: '#5cc8fb',
                                 padding: '3px 9px',
                                 fontSize: 11,
                                 fontWeight: 800,
@@ -6653,6 +7548,8 @@ export default function AdminGrowthLeadsConsole() {
           </section>
         ) : null}
 
+        {activeView === 'emails' ? <AdminEmailApprovalsPanel request={requestGrowthAdminApi} /> : null}
+
         {activeView === 'demos' ? (
           <AdminDemoRequestsPanel
             report={demoReport}
@@ -6978,7 +7875,7 @@ export default function AdminGrowthLeadsConsole() {
                                   ) : null}
                                 </div>
                                 {rowReferredEmail ? (
-                                  <div style={{ fontSize: 11, color: '#34d399', fontWeight: 700 }}>
+                                  <div style={{ fontSize: 11, color: '#5cc8fb', fontWeight: 700 }}>
                                     {`Referred Manager: ${rowReferredEmail}`}
                                   </div>
                                 ) : null}
@@ -7043,11 +7940,11 @@ export default function AdminGrowthLeadsConsole() {
                                             style={{
                                               background:
                                                 entry.direction === 'inbound'
-                                                  ? 'rgba(16, 185, 129, 0.12)'
+                                                  ? 'rgba(244, 248, 255, 0.12)'
                                                   : '#0b192c',
                                               border:
                                                 entry.direction === 'inbound'
-                                                  ? '1px solid rgba(16, 185, 129, 0.4)'
+                                                  ? '1px solid rgba(244, 248, 255, 0.4)'
                                                   : '1px solid #1e3a5f',
                                               padding: '8px 10px',
                                               display: 'grid',
@@ -7067,7 +7964,7 @@ export default function AdminGrowthLeadsConsole() {
                                               <span
                                                 style={{
                                                   color:
-                                                    entry.direction === 'inbound' ? '#34d399' : '#38bdf8',
+                                                    entry.direction === 'inbound' ? '#bdd0e2' : '#38bdf8',
                                                 }}
                                               >
                                                 {entry.direction === 'inbound'
@@ -7384,7 +8281,7 @@ export default function AdminGrowthLeadsConsole() {
                             {[room.city, room.state].filter(Boolean).join(', ') || '-'}
                           </td>
                           <td style={S.td}>{tablesLabel}</td>
-                          <td style={{ ...S.td, fontWeight: 700, color: '#34d399' }}>
+                          <td style={{ ...S.td, fontWeight: 700, color: '#5cc8fb' }}>
                             {demandSignals}
                           </td>
                           <td style={S.td}>
@@ -7452,7 +8349,7 @@ export default function AdminGrowthLeadsConsole() {
                         <td style={S.td}>{row.step1}</td>
                         <td style={{ ...S.td, color: '#38bdf8' }}>{row.step2}</td>
                         <td style={{ ...S.td, fontWeight: 700, color: '#38bdf8' }}>{row.kFactor}</td>
-                        <td style={{ ...S.td, fontWeight: 800, color: '#10b981' }}>{row.authUsers}</td>
+                        <td style={{ ...S.td, fontWeight: 800, color: '#f4f8ff' }}>{row.authUsers}</td>
                       </tr>
                     ))
                   )}
@@ -7490,7 +8387,7 @@ export default function AdminGrowthLeadsConsole() {
                         <td style={S.td}>{r.found}</td>
                         <td style={S.td}>{r.messaged}</td>
                         <td style={{ ...S.td, color: '#38bdf8' }}>{r.captured}</td>
-                        <td style={{ ...S.td, color: '#34d399', fontWeight: 700 }}>{r.converted}</td>
+                        <td style={{ ...S.td, color: '#5cc8fb', fontWeight: 700 }}>{r.converted}</td>
                         <td style={S.td}>{`${r.capturePct}%`}</td>
                         <td style={{ ...S.td, fontWeight: 700, color: '#00d4ff' }}>{`${r.winPct}%`}</td>
                       </tr>
@@ -7529,12 +8426,12 @@ export default function AdminGrowthLeadsConsole() {
                         <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>{r.label}</td>
                         <td style={S.td}>{r.socialFound}</td>
                         <td style={S.td}>{r.socialMessaged}</td>
-                        <td style={{ ...S.td, color: '#34d399' }}>{r.socialCaptured}</td>
+                        <td style={{ ...S.td, color: '#5cc8fb' }}>{r.socialCaptured}</td>
                         <td style={S.td}>{`${r.capturePct}%`}</td>
                         <td style={{ ...S.td, color: '#38bdf8' }}>{r.funnelCaptures}</td>
-                        <td style={{ ...S.td, color: '#34d399' }}>{r.step2Enriched}</td>
+                        <td style={{ ...S.td, color: '#5cc8fb' }}>{r.step2Enriched}</td>
                         <td style={{ ...S.td, color: '#00d4ff', fontWeight: 700 }}>{r.qrTableScans}</td>
-                        <td style={{ ...S.td, color: '#10b981', fontWeight: 700 }}>{r.convertedUsersCount}</td>
+                        <td style={{ ...S.td, color: '#f4f8ff', fontWeight: 700 }}>{r.convertedUsersCount}</td>
                       </tr>
                     ))
                   )}
@@ -7656,9 +8553,9 @@ const S = {
     display: 'inline-block',
   },
   channelReadyPill: {
-    background: 'rgba(16, 185, 129, 0.18)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.45)',
+    background: 'rgba(244, 248, 255, 0.18)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(244, 248, 255, 0.45)',
     borderRadius: 0,
     padding: '2px 8px',
     fontSize: 11,
@@ -7793,8 +8690,8 @@ const S = {
   },
   anniversaryBtn: {
     background: '#0f233d',
-    color: '#34d399',
-    border: '1px solid rgba(52, 211, 153, 0.45)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(92, 200, 251, 0.45)',
     borderRadius: 0,
     padding: '7px 12px',
     fontSize: 13,
@@ -7802,9 +8699,9 @@ const S = {
     cursor: 'pointer',
   },
   anniversaryBtnActive: {
-    background: 'rgba(16, 185, 129, 0.24)',
+    background: 'rgba(244, 248, 255, 0.24)',
     color: '#f8fafc',
-    border: '1px solid #10b981',
+    border: '1px solid #f4f8ff',
     borderRadius: 0,
     padding: '7px 12px',
     fontSize: 13,
@@ -7905,8 +8802,8 @@ const S = {
     fontSize: 16,
   },
   importSummaryBox: {
-    background: 'rgba(16, 185, 129, 0.1)',
-    border: '1px solid rgba(16, 185, 129, 0.4)',
+    background: 'rgba(244, 248, 255, 0.1)',
+    border: '1px solid rgba(244, 248, 255, 0.4)',
     borderRadius: 0,
     padding: 12,
   },
@@ -8006,9 +8903,9 @@ const S = {
     fontSize: 12,
   },
   venueBadge: {
-    background: 'rgba(16, 185, 129, 0.16)',
-    color: '#6ee7b7',
-    border: '1px solid rgba(16, 185, 129, 0.4)',
+    background: 'rgba(244, 248, 255, 0.16)',
+    color: '#a5dcfb',
+    border: '1px solid rgba(244, 248, 255, 0.4)',
     borderRadius: 0,
     padding: '3px 8px',
     fontSize: 12,
@@ -8036,8 +8933,8 @@ const S = {
     borderRadius: 0,
   },
   quoteBoxWish: {
-    background: 'rgba(16, 185, 129, 0.08)',
-    borderLeft: '3px solid #34d399',
+    background: 'rgba(244, 248, 255, 0.08)',
+    borderLeft: '3px solid #5cc8fb',
     padding: '8px 12px',
     borderRadius: 0,
   },
@@ -8154,9 +9051,9 @@ const S = {
     cursor: 'pointer',
   },
   btnEmerald: {
-    background: 'rgba(16, 185, 129, 0.2)',
-    color: '#34d399',
-    border: '1px solid #10b981',
+    background: 'rgba(244, 248, 255, 0.2)',
+    color: '#5cc8fb',
+    border: '1px solid #f4f8ff',
     borderRadius: 0,
     padding: '8px 14px',
     fontSize: 13,
@@ -8235,9 +9132,9 @@ const S = {
     cursor: 'pointer',
   },
   btnStatusConverted: {
-    background: 'rgba(16, 185, 129, 0.18)',
-    color: '#6ee7b7',
-    border: '1px solid rgba(16, 185, 129, 0.45)',
+    background: 'rgba(244, 248, 255, 0.18)',
+    color: '#a5dcfb',
+    border: '1px solid rgba(244, 248, 255, 0.45)',
     borderRadius: 0,
     padding: '7px 12px',
     fontSize: 12,
@@ -8306,9 +9203,9 @@ const S = {
   },
   alertReadyPill: {
     display: 'inline-block',
-    background: 'rgba(16, 185, 129, 0.2)',
-    color: '#34d399',
-    border: '1px solid #10b981',
+    background: 'rgba(244, 248, 255, 0.2)',
+    color: '#5cc8fb',
+    border: '1px solid #f4f8ff',
     borderRadius: 0,
     padding: '3px 10px',
     fontSize: 11,
@@ -8351,9 +9248,9 @@ const S = {
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 10,
-    background: 'rgba(16, 185, 129, 0.16)',
-    border: '1px solid rgba(16, 185, 129, 0.5)',
-    color: '#d1fae5',
+    background: 'rgba(244, 248, 255, 0.16)',
+    border: '1px solid rgba(244, 248, 255, 0.5)',
+    color: '#e0f2fe',
     borderRadius: 0,
     padding: '12px 16px',
     marginBottom: 16,

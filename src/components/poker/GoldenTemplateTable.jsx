@@ -415,9 +415,9 @@ export default function GoldenTemplateTable({
                                                 </div>
                                                 <div style={{
                                                     fontSize: 14,
-                                                    color: '#c4960a',
+                                                    color: '#5fa8d3',
                                                     marginTop: 6,
-                                                    textShadow: '0 0 10px rgba(196,150,10,0.3)',
+                                                    textShadow: '0 0 10px rgba(134,218,255,0.3)',
                                                 }}>
                                                     Smarter.Poker
                                                 </div>
@@ -573,7 +573,7 @@ export default function GoldenTemplateTable({
                 {[
                     { label: 'Fold', onClick: onFold, bg: '#1e3a5f' },
                     { label: 'Check', onClick: onCheck, bg: '#1e3a5f' },
-                    { label: 'Call', onClick: onCall, bg: '#1e4d2e' },
+                    { label: 'Call', onClick: onCall, bg: '#0b1e3a' },
                     { label: 'Raise', onClick: onRaise, bg: '#4d1e2e' },
                 ].map((btn) => (
                     <motion.button

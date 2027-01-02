@@ -12,7 +12,7 @@ import { persist } from 'zustand/middleware';
 export const POKER_IQ_ORBS = [
   { id: 'social-media', label: 'Social Media', color: '#00d4ff' },
   { id: 'club-arena', label: 'Poker Arena', color: '#8a2be2' },
-  { id: 'training-games', label: 'Training Games', color: '#ffa500' },
+  { id: 'training-games', label: 'Training Games', color: '#38bdf8' },
   { id: 'trivia', label: 'Trivia', color: '#ff00ff' },
   { id: 'bankroll-manager', label: 'Bankroll Manager', color: '#6495ed' },
   { id: 'marketplace-settings', label: 'Marketplace & Settings', color: '#ffffff' },

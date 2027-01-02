@@ -99,12 +99,12 @@ function generateGradientColors(name: string): [string, string] {
         ['#667eea', '#764ba2'], // Purple gradient
         ['#f093fb', '#f5576c'], // Pink gradient
         ['#4facfe', '#00f2fe'], // Cyan gradient
-        ['#43e97b', '#38f9d7'], // Green gradient
+        ['#0ea5e9', '#1e3a8a'], // Blue gradient
         ['#fa709a', '#fee140'], // Orange-pink gradient
         ['#a18cd1', '#fbc2eb'], // Lavender gradient
         ['#ff9a9e', '#fecfef'], // Soft pink
         ['#667eea', '#f093fb'], // Purple-pink
-        ['#0ba360', '#3cba92'], // Forest green
+        ['#0393d3', '#42ade4'], // Blue
         ['#f5af19', '#f12711'], // Fire gradient
         ['#4776e6', '#8e54e9'], // Blue-purple
         ['#00d2ff', '#3a7bd5'], // Ocean blue
@@ -120,10 +120,10 @@ function generateGradientColors(name: string): [string, string] {
 function getProfileGlow(profile: VillainProfile): string {
     switch (profile) {
         case 'Maniac': return 'rgba(239, 68, 68, 0.6)';   // Red - most aggressive
-        case 'LAG': return 'rgba(245, 158, 11, 0.5)';      // Orange
+        case 'LAG': return 'rgba(134, 218, 255, 0.5)';      // Orange
         case 'TAG': return 'rgba(59, 130, 246, 0.4)';      // Blue - controlled
         case 'Nit': return 'rgba(107, 114, 128, 0.3)';     // Gray - passive
-        case 'Fish': return 'rgba(34, 197, 94, 0.4)';      // Green - target
+        case 'Fish': return 'rgba(56, 189, 248, 0.4)';      // Blue - target
         default: return 'rgba(255, 255, 255, 0.2)';
     }
 }
@@ -131,10 +131,10 @@ function getProfileGlow(profile: VillainProfile): string {
 function getProfileBorderColor(profile: VillainProfile): string {
     switch (profile) {
         case 'Maniac': return '#ef4444';
-        case 'LAG': return '#f59e0b';
+        case 'LAG': return '#86daff';
         case 'TAG': return '#3b82f6';
         case 'Nit': return '#6b7280';
-        case 'Fish': return '#22c55e';
+        case 'Fish': return '#38bdf8';
         default: return '#888888';
     }
 }

@@ -79,7 +79,7 @@ export default function FloatingStrategy() {
         ) : (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 800, textAlign: 'center', marginBottom: 8,
-              color: spot.action.includes('✓') ? '#22c55e' : '#ef4444' }}>{spot.action}</div>
+              color: spot.action.includes('✓') ? '#f4f8ff' : '#ef4444' }}>{spot.action}</div>
             <div style={{ background: 'rgba(6,182,212,0.08)', borderRadius: 8, padding: 10, marginBottom: 8, borderLeft: '3px solid #06b6d4' }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#06b6d4' }}>Game Plan</div>
               <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.plan}</div>

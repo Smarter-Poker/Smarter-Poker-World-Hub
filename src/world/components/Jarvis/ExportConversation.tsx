@@ -89,7 +89,7 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '320px',
@@ -104,7 +104,7 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
             }}>
                 <h4 style={{
                     margin: 0,
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '14px',
                     fontWeight: 600
                 }}>
@@ -116,7 +116,7 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: 'rgba(255, 215, 0, 0.6)',
+                            color: 'rgba(134, 218, 255, 0.6)',
                             fontSize: '18px',
                             cursor: 'pointer'
                         }}
@@ -129,7 +129,7 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
             {/* Stats */}
             <div style={{
                 padding: '8px 12px',
-                background: 'rgba(255, 215, 0, 0.1)',
+                background: 'rgba(134, 218, 255, 0.1)',
                 borderRadius: '6px',
                 marginBottom: '12px',
                 fontSize: '11px',
@@ -143,7 +143,7 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
                 <p style={{
                     margin: '0 0 8px 0',
                     fontSize: '11px',
-                    color: 'rgba(255, 215, 0, 0.7)'
+                    color: 'rgba(134, 218, 255, 0.7)'
                 }}>
                     Copy To Clipboard:
                 </p>
@@ -153,10 +153,10 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
                         style={{
                             flex: 1,
                             padding: '8px',
-                            background: 'rgba(255, 215, 0, 0.1)',
-                            border: '1px solid rgba(255, 215, 0, 0.3)',
+                            background: 'rgba(134, 218, 255, 0.1)',
+                            border: '1px solid rgba(134, 218, 255, 0.3)',
                             borderRadius: '6px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '11px',
                             cursor: 'pointer'
                         }}
@@ -168,10 +168,10 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
                         style={{
                             flex: 1,
                             padding: '8px',
-                            background: 'rgba(255, 215, 0, 0.1)',
-                            border: '1px solid rgba(255, 215, 0, 0.3)',
+                            background: 'rgba(134, 218, 255, 0.1)',
+                            border: '1px solid rgba(134, 218, 255, 0.3)',
                             borderRadius: '6px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '11px',
                             cursor: 'pointer'
                         }}
@@ -183,7 +183,7 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
                     <p style={{
                         margin: '8px 0 0 0',
                         fontSize: '11px',
-                        color: '#4CAF50',
+                        color: '#38A6EE',
                         textAlign: 'center'
                     }}>
                         ✓ Copied To Clipboard!
@@ -196,7 +196,7 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
                 <p style={{
                     margin: '0 0 8px 0',
                     fontSize: '11px',
-                    color: 'rgba(255, 215, 0, 0.7)'
+                    color: 'rgba(134, 218, 255, 0.7)'
                 }}>
                     Download As File:
                 </p>
@@ -206,10 +206,10 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
                         style={{
                             flex: 1,
                             padding: '8px',
-                            background: 'rgba(255, 215, 0, 0.1)',
-                            border: '1px solid rgba(255, 215, 0, 0.3)',
+                            background: 'rgba(134, 218, 255, 0.1)',
+                            border: '1px solid rgba(134, 218, 255, 0.3)',
                             borderRadius: '6px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '11px',
                             cursor: 'pointer'
                         }}
@@ -221,10 +221,10 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
                         style={{
                             flex: 1,
                             padding: '8px',
-                            background: 'rgba(255, 215, 0, 0.1)',
-                            border: '1px solid rgba(255, 215, 0, 0.3)',
+                            background: 'rgba(134, 218, 255, 0.1)',
+                            border: '1px solid rgba(134, 218, 255, 0.3)',
                             borderRadius: '6px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '11px',
                             cursor: 'pointer'
                         }}
@@ -239,7 +239,7 @@ export function ExportConversation({ messages, onClose }: ExportConversationProp
                 <p style={{
                     margin: '0 0 8px 0',
                     fontSize: '11px',
-                    color: 'rgba(255, 215, 0, 0.7)'
+                    color: 'rgba(134, 218, 255, 0.7)'
                 }}>
                     Share:
                 </p>

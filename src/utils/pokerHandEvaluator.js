@@ -30,10 +30,10 @@ const SUITS = ['s', 'h', 'd', 'c'];
 
 // Classification hierarchy (higher rank = stronger hand)
 const CLASSIFICATIONS = {
-    QUADS: { rank: 20, label: 'Quads', category: 'made', color: '#16a34a' },
-    FULL_HOUSE: { rank: 19, label: 'Full House', category: 'made', color: '#15803d' },
-    FLUSH: { rank: 18, label: 'Flush', category: 'made', color: '#059669' },
-    STRAIGHT: { rank: 17, label: 'Straight', category: 'made', color: '#0d9488' },
+    QUADS: { rank: 20, label: 'Quads', category: 'made', color: '#f4f8ff' },
+    FULL_HOUSE: { rank: 19, label: 'Full House', category: 'made', color: '#0c4a6e' },
+    FLUSH: { rank: 18, label: 'Flush', category: 'made', color: '#8fa6be' },
+    STRAIGHT: { rank: 17, label: 'Straight', category: 'made', color: '#0284c7' },
     SET: { rank: 16, label: 'Set', category: 'made', color: '#0891b2' },
     TRIPS: { rank: 15, label: 'Trips', category: 'made', color: '#0e7490' },
     TWO_PAIR: { rank: 14, label: 'Two Pair', category: 'made', color: '#2563eb' },
@@ -42,8 +42,8 @@ const CLASSIFICATIONS = {
     SECOND_PAIR: { rank: 11, label: 'Second Pair', category: 'made', color: '#9333ea' },
     MIDDLE_PAIR: { rank: 10, label: 'Middle Pair', category: 'made', color: '#a855f7' },
     BOTTOM_PAIR: { rank: 9, label: 'Bottom Pair', category: 'made', color: '#c084fc' },
-    NUT_FLUSH_DRAW: { rank: 8, label: 'Nut Flush Draw', category: 'draw', color: '#f59e0b' },
-    FLUSH_DRAW: { rank: 7, label: 'Flush Draw', category: 'draw', color: '#d97706' },
+    NUT_FLUSH_DRAW: { rank: 8, label: 'Nut Flush Draw', category: 'draw', color: '#38bdf8' },
+    FLUSH_DRAW: { rank: 7, label: 'Flush Draw', category: 'draw', color: '#7dd3fc' },
     OESD: { rank: 6, label: 'OESD', category: 'draw', color: '#ea580c' },
     GUTSHOT: { rank: 5, label: 'Gutshot', category: 'draw', color: '#dc2626' },
     BACKDOOR_FLUSH: { rank: 4, label: 'Backdoor Flush', category: 'draw', color: '#b91c1c' },

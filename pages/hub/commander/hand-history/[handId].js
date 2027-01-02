@@ -170,8 +170,8 @@ function formatDetailProfit(profit) {
   if (num > 0) {
     return {
       text: `+$${num.toLocaleString('en-US')}`,
-      textClass: 'text-[#10B981]',
-      cardClass: 'bg-[#10B981]/10 border border-[#10B981]/20',
+      textClass: 'text-[#38BDF8]',
+      cardClass: 'bg-[#38BDF8]/10 border border-[#38BDF8]/20',
     };
   }
   return {
@@ -558,7 +558,7 @@ function Hand({ handId, ready }) {
                   {(Boolean(hand.has_showdown_cards) || (Array.isArray(hand.showdown_cards) && hand.showdown_cards.length > 0)) && (
                     <span
                       data-testid="detail-rfid-showdown-badge"
-                      className="px-2.5 py-0.5 rounded bg-[#10B981]/15 border border-[#10B981]/40 text-xs font-bold text-[#10B981]"
+                      className="px-2.5 py-0.5 rounded bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-xs font-bold text-[#38BDF8]"
                     >
                       {tr('hh_showdown_badge', 'Hole-Card Showdown')}
                     </span>
@@ -665,7 +665,7 @@ function Hand({ handId, ready }) {
             >
               <div className="flex items-center justify-between gap-3 flex-wrap border-b border-[#445E77]/60 pb-3">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <CheckCircle className="w-4 h-4 text-[#10B981] shrink-0" aria-hidden="true" />
+                  <CheckCircle className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                   <h3 id="hand-godmode-analysis-heading" className="text-sm font-bold text-[#F2F7FF]">
                     {tr('hh_godmode_analysis_title', 'GodMode Hand Analysis')}
                   </h3>

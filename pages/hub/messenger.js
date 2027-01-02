@@ -95,6 +95,7 @@ import { useActiveIdentity } from '../../src/contexts/ActiveIdentityContext';
 // BottomNavBar intentionally removed from messenger — input area was blocked
 
 import ClubArenaWorkspace from '../../src/components/messenger/ClubArenaWorkspace';
+import ClubPicture from '../../src/components/ui/ClubPicture';
 import { requestPushNudge } from '../../src/lib/push/enrollment-nudge.mjs';
 const NoticeBoard = dynamic(() => import('../../src/components/messenger/NoticeBoard'), { ssr: false });
 const InvoicesFolder = dynamic(() => import('../../src/components/messenger/InvoicesFolder'), { ssr: false });
@@ -473,6 +474,7 @@ function MessengerPage() {
     const workspaceRef = useRef(workspaceKey);
     workspaceRef.current = workspaceKey;
     const [activeConversation, setActiveConversation] = useState(null);
+    const [recordClub, setRecordClub] = useState(null);
     const [messages, setMessages] = useState([]);
     const arenaRewards = useArenaRewards(supabase, user?.id, messages);
     const messagesRef = useRef(messages);
@@ -1101,7 +1103,7 @@ function MessengerPage() {
             setPendingConversationId(result.conversation.id);
             if (controls.invoiceId) {
                 setQuestionChoices(null);
-                deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: result.question.text, messageId: result.question.messageId };
+                deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: [result.question.text, draftText.slice(0, 300)].filter(Boolean).join('\n'), messageId: result.question.messageId };
                 explicitAnchorRef.current = { conversationId: target, messageId: result.question.messageId };
             } else {
                 if (controls.messageId) {
@@ -3584,7 +3586,7 @@ function MessengerPage() {
         || activeConversation?.title
         || activeConversation?.group_name
         || (activeConversation?.is_group ? 'Group' : '');
-    const account = dockAccount(currentThread, user?.id, activeTitle);
+    const account = dockAccount(currentThread, user?.id, activeTitle, recordClub);
     const accountLabel = dockAccountLabel(currentThread, user?.id, activeTitle);
     const isOfficialAccount = isOfficialMessengerAccount(currentThread);
     const isOfficialBroadcaster = isOfficialBroadcastAccount(currentThread);
@@ -3861,7 +3863,7 @@ function MessengerPage() {
                         openThread={supportThread ? () => handleSelectConversation(supportThread) : null} />}
                     {questionChoices && questionChoices.actor === user?.id && questionChoices.invoiceId === router.query.askInvoice && <section aria-label="Choose Invoice Conversation" style={{ padding: 16 }}>
                         {questionChoices.error ? <p role="alert">{questionChoices.error}</p> : <strong>Who Would You Like To Ask?</strong>}
-                        {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id)}
+                        {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id, router.query.draft)}
                             style={{ display: 'block', padding: '8px 0', color: C.blue }}>{choice.label}</a>)}
                     </section>}
                     <ClubArenaWorkspace clubs={joinedClubs} open={clubDrawerOpen}
@@ -4345,7 +4347,7 @@ function MessengerPage() {
                                     </div>
                                 </div >
 
-                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} account={account} />
+                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} clubId={workspaceSelection.clubId} onClub={setRecordClub} />
 
                                 {/* Message Search Bar */}
                                 {
@@ -4465,7 +4467,7 @@ function MessengerPage() {
                                 {connectionStatus !== 'connected' && (
                                     <div key="connection-banner" style={{
                                         padding: '6px 16px',
-                                        background: connectionStatus === 'reconnecting' ? '#FFA500' : C.red,
+                                        background: connectionStatus === 'reconnecting' ? '#0866ff' : C.red,
                                         color: 'white',
                                         fontSize: 12,
                                         fontWeight: 600,
@@ -4945,11 +4947,11 @@ function MessengerPage() {
                                     }}>
                                         <div style={{
                                             width: 20, height: 20, borderRadius: '50%', flexShrink: 0,
-                                            background: clubPage.avatar_url ? `url(${clubPage.avatar_url}) center/cover` : '#1877F2',
+                                            background: '#1877F2',
                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                             color: 'white', fontSize: 9, fontWeight: 700
                                         }}>
-                                            {!clubPage.avatar_url && <span>{clubPage.name?.[0] || 'C'}</span>}
+                                            <ClubPicture src={clubPage.avatar_url} name={clubPage.name} />
                                         </div>
                                         <span style={{ fontWeight: 600 }}>{`Messaging As ${clubPage.name}`}</span>
                                     </div>

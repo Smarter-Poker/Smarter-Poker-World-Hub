@@ -191,7 +191,7 @@ function SessionHistoryPageBody() {
   const T = {
     bg: '#0a0a0a', card: '#18191a', border: '#3E4042',
     text: '#E4E6EB', textSec: '#B0B3B8', textDim: '#65676B',
-    green: '#4ade80', red: '#ef4444', gold: '#FFD700',
+    green: '#f4f8ff', red: '#ef4444', gold: '#86daff',
     accent: '#4facfe',
   };
 
@@ -207,10 +207,10 @@ function SessionHistoryPageBody() {
             {/* K8: Streak badge */}
             {streak && streak.count >= 2 && (
               <span style={{
-                background: streak.isWinning ? 'rgba(74,222,128,0.12)' : 'rgba(239,68,68,0.12)',
+                background: streak.isWinning ? 'rgba(244,248,255,0.12)' : 'rgba(239,68,68,0.12)',
                 color: streak.isWinning ? T.green : T.red,
                 padding: '4px 10px', borderRadius: 20, fontSize: 10, fontWeight: 800,
-                border: `1px solid ${streak.isWinning ? 'rgba(74,222,128,0.25)' : 'rgba(239,68,68,0.25)'}`,
+                border: `1px solid ${streak.isWinning ? 'rgba(244,248,255,0.25)' : 'rgba(239,68,68,0.25)'}`,
               }}>
                 {streak.label}
               </span>

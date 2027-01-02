@@ -116,7 +116,7 @@ function WeeklyWireCadenceCard() {
                     </p>
                 </div>
                 {feedback && (
-                    <span className="rounded-full bg-[#4fc1b3]/20 px-3 py-1 text-xs font-semibold text-[#4fc1b3]">
+                    <span className="rounded-full bg-[#62b6e4]/20 px-3 py-1 text-xs font-semibold text-[#62b6e4]">
                         {feedback}
                     </span>
                 )}
@@ -136,7 +136,7 @@ function WeeklyWireCadenceCard() {
                                 onClick={() => handleSelectMode(item.key)}
                                 className={`flex w-full items-center justify-between rounded-lg border p-3.5 text-left transition-colors ${
                                     active
-                                        ? 'border-[#4fc1b3] bg-[#4fc1b3]/10 text-white'
+                                        ? 'border-[#62b6e4] bg-[#62b6e4]/10 text-white'
                                         : 'border-white/10 bg-[#0b1118] text-gray-300 hover:border-gray-600 hover:text-white'
                                 }`}
                             >
@@ -145,7 +145,7 @@ function WeeklyWireCadenceCard() {
                                     <div className="text-xs text-gray-400">{item.desc}</div>
                                 </div>
                                 {active && (
-                                    <span className="ml-3 rounded bg-[#4fc1b3] px-2 py-0.5 text-xs font-bold text-[#05070a]">
+                                    <span className="ml-3 rounded bg-[#62b6e4] px-2 py-0.5 text-xs font-bold text-[#05070a]">
                                         Active
                                     </span>
                                 )}
@@ -156,7 +156,7 @@ function WeeklyWireCadenceCard() {
             )}
 
             <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-white/10 pt-3 text-xs font-semibold">
-                <Link href="/hub/magazine" className="text-[#4fc1b3] hover:underline">
+                <Link href="/hub/magazine" className="text-[#62b6e4] hover:underline">
                     Monthly Magazine
                 </Link>
                 <Link href="/hub/wire" className="text-[#60a5fa] hover:underline">
@@ -210,7 +210,7 @@ export default function NotificationSettingsPage() {
                                 <button
                                     type="button"
                                     onClick={() => router.push('/login')}
-                                    className="mt-4 rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-[#04211E]"
+                                    className="mt-4 rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-[#101D2C]"
                                 >
                                     Sign In
                                 </button>

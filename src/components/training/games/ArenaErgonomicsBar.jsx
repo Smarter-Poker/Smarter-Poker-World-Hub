@@ -216,9 +216,9 @@ function ArenaErgonomicsBarComponent({
               fontWeight: 700,
               cursor: 'pointer',
               whiteSpace: 'nowrap',
-              background: commuteAudioEnabled ? 'rgba(16, 185, 129, 0.25)' : 'rgba(30, 41, 59, 0.85)',
-              border: `1px solid ${commuteAudioEnabled ? '#34d399' : 'rgba(148, 163, 184, 0.35)'}`,
-              color: commuteAudioEnabled ? '#6ee7b7' : '#cbd5e1',
+              background: commuteAudioEnabled ? 'rgba(56, 189, 248, 0.25)' : 'rgba(30, 41, 59, 0.85)',
+              border: `1px solid ${commuteAudioEnabled ? '#5cc8fb' : 'rgba(148, 163, 184, 0.35)'}`,
+              color: commuteAudioEnabled ? '#f4f8ff' : '#cbd5e1',
             }}
           >
             {commuteAudioEnabled ? 'Read Aloud: On' : 'Read Aloud: Off'}
@@ -372,7 +372,7 @@ function ArenaErgonomicsBarComponent({
             </strong>
             <span style={{ color: '#e2e8f0' }}>{fatigueState.recommendation}</span>
             {resetSecondsLeft > 0 && (
-              <span style={{ color: '#6ee7b7', fontWeight: 700 }}>
+              <span style={{ color: '#f4f8ff', fontWeight: 700 }}>
                 Breathing Reset Active: {resetSecondsLeft}s Remaining
               </span>
             )}
@@ -388,9 +388,9 @@ function ArenaErgonomicsBarComponent({
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
-                background: 'rgba(16, 185, 129, 0.22)',
-                border: '1px solid #34d399',
-                color: '#6ee7b7',
+                background: 'rgba(56, 189, 248, 0.22)',
+                border: '1px solid #5cc8fb',
+                color: '#f4f8ff',
               }}
             >
               Save &amp; Review

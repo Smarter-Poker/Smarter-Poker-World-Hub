@@ -242,7 +242,7 @@ export default function ResetPasswordPage() {
 
                     {phase === 'success' && (
                         <>
-                            <h1 style={{ ...styles.title, color: '#10d97e' }}>Password Updated</h1>
+                            <h1 style={{ ...styles.title, color: '#49c5fe' }}>Password Updated</h1>
                             <p style={styles.subtitle}>Redirecting You To The Hub…</p>
                         </>
                     )}

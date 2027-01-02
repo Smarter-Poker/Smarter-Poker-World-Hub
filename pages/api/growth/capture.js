@@ -329,7 +329,111 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'setupCallBookedAt',
   'whisperCallbackRequestedAt',
   'callbackPhoneE164',
+  'ref_player',
+  'refPlayer',
+  'ref_handle',
+  'refHandle',
+  'playerHostBountyVerifiedAt',
+  'playerHostBountyReferrerId',
+  'playerHostBountyDistinctPlayers',
+  'postGalaSaveTheDateSentAt',
 ];
+
+const GENERIC_REF_PLAYER_PLACEHOLDERS = new Set([
+  'player',
+  'guest',
+  'anonymous',
+  'user',
+  'null',
+  'undefined',
+  'none',
+]);
+
+function cleanRefPlayerToken(rawVal) {
+  if (typeof rawVal !== 'string' && typeof rawVal !== 'number') return null;
+  const trimmed = String(rawVal).trim();
+  if (!trimmed || trimmed.length < 2 || trimmed.length > 64) return null;
+  if (GENERIC_REF_PLAYER_PLACEHOLDERS.has(trimmed.toLowerCase())) return null;
+  if (!/^[A-Za-z0-9_.-]{2,64}$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+export function extractCaptureRefPlayerAndHandle(body = {}, incomingTc = {}) {
+  let rawPlayer =
+    body?.refPlayer ??
+    body?.ref_player ??
+    incomingTc?.refPlayer ??
+    incomingTc?.ref_player ??
+    null;
+  let rawHandle =
+    body?.refHandle ??
+    body?.ref_handle ??
+    incomingTc?.refHandle ??
+    incomingTc?.ref_handle ??
+    null;
+
+  if ((!rawPlayer || !rawHandle) && typeof body?.landingPath === 'string' && body.landingPath.includes('?')) {
+    try {
+      const parsedUrl = new URL(
+        body.landingPath.startsWith('http')
+          ? body.landingPath
+          : `https://smarter.poker${body.landingPath.startsWith('/') ? '' : '/'}${body.landingPath}`
+      );
+      if (!rawPlayer) {
+        rawPlayer = parsedUrl.searchParams.get('ref_player') || parsedUrl.searchParams.get('refPlayer');
+      }
+      if (!rawHandle) {
+        rawHandle = parsedUrl.searchParams.get('ref_handle') || parsedUrl.searchParams.get('refHandle');
+      }
+    } catch {
+      /* ignore malformed landingPath */
+    }
+  }
+
+  return {
+    refPlayer: cleanRefPlayerToken(rawPlayer),
+    refHandle: cleanRefPlayerToken(rawHandle),
+  };
+}
+
+function sanitizeCaptureSponsorBanners(rawList) {
+  if (!Array.isArray(rawList)) return null;
+  const cleaned = rawList
+    .slice(0, 20)
+    .map((item, idx) => {
+      if (typeof item === 'string') {
+        const strName = cleanStr(item, 100);
+        if (!strName) return null;
+        return {
+          id: `sp_${idx + 1}`,
+          name: strName,
+          businessName: strName,
+          tier: 'Table Sponsor',
+          tagline: null,
+          tableNumber: idx + 1,
+        };
+      }
+      if (!item || typeof item !== 'object') return null;
+      const businessName = cleanStr(
+        item.businessName || item.name || item.companyName || item.sponsorName || item.displayName,
+        100
+      );
+      if (!businessName) return null;
+      const rawId = cleanStr(String(item.id || ''), 64);
+      const id = (rawId ? rawId.replace(/[^A-Za-z0-9_:-]/g, '') : '') || `sp_${idx + 1}`;
+      const tier = cleanStr(item.tier || item.tierLabel, 60) || 'Table Sponsor';
+      return {
+        id,
+        name: businessName,
+        businessName,
+        tier,
+        tagline: cleanStr(item.tagline || item.subtitle || item.item, 140) || null,
+        tableNumber: cleanInt(item.tableNumber ?? item.table_number, 1, 500) || idx + 1,
+      };
+    })
+    .filter(Boolean);
+  return cleaned.length > 0 ? cleaned : null;
+}
 
 export function extractOutreachCookieToken(req) {
   const rawCookie = String(req?.headers?.cookie || req?.headers?.Cookie || '');
@@ -3533,6 +3637,14 @@ export default async function handler(req, res) {
       if (step2VendorRfpRequested) {
         mergedConfig.requestVendorRfp = true;
       }
+      const sanitizedStep2Sponsors = sanitizeCaptureSponsorBanners(
+        body.sponsorBanners ?? body.sponsor_banners ?? incomingTc.sponsorBanners ?? incomingTc.sponsor_banners
+      );
+      if (sanitizedStep2Sponsors) {
+        mergedConfig.sponsorBanners = sanitizedStep2Sponsors;
+      } else if (Array.isArray(existingTc.sponsorBanners) && existingTc.sponsorBanners.length > 0) {
+        mergedConfig.sponsorBanners = existingTc.sponsorBanners;
+      }
 
       const nowIso = new Date().toISOString();
       if (skipOwnerAlert) {
@@ -3790,6 +3902,28 @@ export default async function handler(req, res) {
           .catch(() => null);
       }
 
+      if (Array.isArray(mergedConfig.sponsorBanners) && mergedConfig.sponsorBanners.length > 0) {
+        await Promise.resolve(
+          adm
+            .from('growth_live_clocks')
+            .upsert(
+              {
+                table_code: updated.table_code,
+                vertical: toDbGrowthVertical(logicalVertical),
+                event_title:
+                  resolvedEventTitle2 ||
+                  orgName ||
+                  'Charity Poker Gala Smart TV Clock',
+                max_seats: maxSeats || expectedPlayersVal || 63,
+                sponsor_banners: mergedConfig.sponsorBanners,
+                updated_at: nowIso,
+              },
+              { onConflict: 'table_code' }
+            )
+            .select('table_code')
+        ).catch(() => null);
+      }
+
       return res.status(200).json({
         ok: true,
         leadId: updated.id,
@@ -3972,6 +4106,8 @@ export default async function handler(req, res) {
         : 'player';
     const dbRoleType = toDbGrowthRoleType(requestedRole, logicalVertical);
     const refCode = REF_CODE_RE.test(String(body.ref || '').trim()) ? String(body.ref).trim() : null;
+    const { refPlayer: cleanRefPlayer, refHandle: cleanRefHandle } =
+      extractCaptureRefPlayerAndHandle(body, incomingStep1Tc);
 
     const creatorReferralInput = cleanCreatorCode(body.creatorReferralCode || body.creatorCode);
     const dealerReferralCode = creatorReferralInput || cleanDealerCode(body.dealerReferralCode);
@@ -4254,6 +4390,23 @@ export default async function handler(req, res) {
     if (step1VendorRfpRequested) {
       toolConfig.requestVendorRfp = true;
     }
+    if (cleanRefPlayer && !toolConfig.ref_player) {
+      toolConfig.ref_player = cleanRefPlayer;
+      toolConfig.refPlayer = cleanRefPlayer;
+    }
+    if (cleanRefHandle && !toolConfig.ref_handle) {
+      toolConfig.ref_handle = cleanRefHandle;
+      toolConfig.refHandle = cleanRefHandle;
+    }
+    const sanitizedStep1Sponsors = sanitizeCaptureSponsorBanners(
+      body.sponsorBanners ??
+        body.sponsor_banners ??
+        incomingStep1Tc.sponsorBanners ??
+        incomingStep1Tc.sponsor_banners
+    );
+    if (sanitizedStep1Sponsors) {
+      toolConfig.sponsorBanners = sanitizedStep1Sponsors;
+    }
 
     const nowIso = new Date().toISOString();
     if (skipOwnerAlert) {
@@ -4295,7 +4448,9 @@ export default async function handler(req, res) {
       sms_opt_in: Boolean(body.smsOptIn),
       online_opt_in: Boolean(body.onlineOptIn),
       step_completed: effectiveStep,
-      source_ref_code: refCode,
+      source_ref_code:
+        refCode ||
+        (cleanRefPlayer ? `ref_player:${cleanRefPlayer}` : existingLead?.source_ref_code || null),
       parent_table_code: parentTableCode,
       dealer_referral_code: creatorCode || dealerReferralCode || existingLead?.dealer_referral_code || null,
       ...(convertedUserId ? { converted_user_id: convertedUserId, converted_at: convertedAt } : {}),
@@ -4343,6 +4498,28 @@ export default async function handler(req, res) {
         p_sponsor_slot: null,
       });
       if (evCntErr) void evCnt;
+    }
+
+    if (Array.isArray(toolConfig.sponsorBanners) && toolConfig.sponsorBanners.length > 0 && !parentTableCode) {
+      await Promise.resolve(
+        adm
+          .from('growth_live_clocks')
+          .upsert(
+            {
+              table_code: savedLead.table_code,
+              vertical: dbVertical,
+              event_title:
+                step1EventTitle ||
+                orgName ||
+                'Live Smart TV Poker Clock',
+              max_seats: maxSeats,
+              sponsor_banners: toolConfig.sponsorBanners,
+              updated_at: nowIso,
+            },
+            { onConflict: 'table_code' }
+          )
+          .select('table_code')
+      ).catch(() => null);
     }
 
     // Credit social outbound/inbound lead attribution when `?ref=lf_...` is present

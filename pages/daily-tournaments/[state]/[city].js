@@ -346,7 +346,7 @@ export default function CityDailyTournamentsPage({
           </a>
           <Link
             href={`/embed/daily-tournaments?state=${stateMeta.code}&city=${encodeURIComponent(citySlug)}`}
-            style={{ background: '#111c33', color: '#34d399', border: '1px solid #1e3a5f', fontWeight: 700, fontSize: 13, padding: '9px 14px', textDecoration: 'none' }}
+            style={{ background: '#111c33', color: '#5cc8fb', border: '1px solid #1e3a5f', fontWeight: 700, fontSize: 13, padding: '9px 14px', textDecoration: 'none' }}
           >
             Embed Live Widget
           </Link>
@@ -389,8 +389,8 @@ export default function CityDailyTournamentsPage({
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    background: buyInFilter === b.id ? '#34d399' : '#1e293b',
-                    color: buyInFilter === b.id ? '#052e16' : '#e2e8f0',
+                    background: buyInFilter === b.id ? '#5cc8fb' : '#1e293b',
+                    color: buyInFilter === b.id ? '#082f49' : '#e2e8f0',
                     border: '1px solid #334155',
                   }}
                 >
@@ -407,8 +407,8 @@ export default function CityDailyTournamentsPage({
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    background: gameFilter === g ? '#f59e0b' : '#1e293b',
-                    color: gameFilter === g ? '#451a03' : '#e2e8f0',
+                    background: gameFilter === g ? '#86daff' : '#1e293b',
+                    color: gameFilter === g ? '#071321' : '#e2e8f0',
                     border: '1px solid #334155',
                   }}
                 >
@@ -454,7 +454,7 @@ export default function CityDailyTournamentsPage({
                   <td style={{ padding: '11px 14px', fontWeight: 800, color: '#38bdf8' }}>
                     {t.buyIn > 0 ? `$${t.buyIn.toLocaleString('en-US')}` : 'See Room'}
                   </td>
-                  <td style={{ padding: '11px 14px', fontWeight: 800, color: '#34d399' }}>
+                  <td style={{ padding: '11px 14px', fontWeight: 800, color: '#5cc8fb' }}>
                     {t.guaranteed > 0 ? `$${t.guaranteed.toLocaleString('en-US')}` : '-'}
                   </td>
                   <td style={{ padding: '11px 14px', color: '#cbd5e1' }}>{t.gameType}</td>
@@ -508,7 +508,7 @@ export default function CityDailyTournamentsPage({
             <Link href="/daily-tournaments/plo" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#38bdf8', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Daily PLO Tournaments</Link>
             <Link href="/daily-tournaments/guaranteed" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#38bdf8', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Guaranteed Tournaments</Link>
             <Link href="/daily-tournaments/seniors" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#38bdf8', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Senior Tournaments (50+)</Link>
-            <Link href="/club-commander" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#34d399', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Club Commander Room Software</Link>
+            <Link href="/club-commander" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#5cc8fb', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Club Commander Room Software</Link>
           </div>
         </section>
 

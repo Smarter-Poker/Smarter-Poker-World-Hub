@@ -160,7 +160,7 @@ export default function GuestSampleQuizCard({ tournamentsEnabled = true } = {}) 
                                         minHeight: '44px',
                                         padding: '10px 12px',
                                         textAlign: 'left',
-                                        borderColor: showCorrect ? '#4ade80' : showWrong ? '#f02849' : undefined,
+                                        borderColor: showCorrect ? '#5b9dff' : showWrong ? '#f02849' : undefined,
                                         display: 'flex',
                                         justifyContent: 'space-between',
                                         alignItems: 'center',
@@ -179,7 +179,7 @@ export default function GuestSampleQuizCard({ tournamentsEnabled = true } = {}) 
                             role="status"
                             style={{
                                 padding: '10px 12px',
-                                border: isCorrect ? '1px solid #4ade80' : '1px solid #86daff',
+                                border: isCorrect ? '1px solid #5b9dff' : '1px solid #86daff',
                                 borderRadius: '8px',
                                 background: '#050607',
                                 display: 'flex',

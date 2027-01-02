@@ -105,7 +105,7 @@ export default function TrainingQuestionReport({
                     border: '2px solid transparent',
                     background: 'linear-gradient(180deg, #34434c 0%, #0d1b25 12%, #030a0e 52%, #07151d 86%, #142e3b 100%) padding-box, linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box',
                     backgroundOrigin: 'border-box',
-                    color: state.sent ? '#22C55E' : '#E4E6EB',
+                    color: state.sent ? '#38BDF8' : '#E4E6EB',
                     fontSize: 13,
                     fontWeight: 700,
                     cursor: 'pointer',

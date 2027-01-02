@@ -12,12 +12,23 @@
  * with no handler it reloads the page, which is what a player would do by
  * hand anyway. Copy is Title Case with no em dashes (popup law).
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 
 export default function OfflineBar({ onRetry }) {
   const online = useOnlineStatus();
-  if (online) return null;
+  const [gone, setGone] = useState(false);
+
+  // A browser can say "offline" on a connection that works, and this bar covers Sign In.
+  // So ask our own server first: only a request that fails is offline.
+  useEffect(() => {
+    if (online) { setGone(false); return undefined; }
+    let here = true;
+    fetch(`/favicon.svg?online=${Date.now()}`, { method: 'HEAD', cache: 'no-store' })
+      .then((answer) => { if (here) setGone(!answer.ok); }, () => { if (here) setGone(true); });
+    return () => { here = false; };
+  }, [online]);
+  if (!gone) return null;
 
   const retry = () => {
     if (typeof onRetry === 'function') {

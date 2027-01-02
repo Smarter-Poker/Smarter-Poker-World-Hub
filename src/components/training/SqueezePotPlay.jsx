@@ -14,7 +14,7 @@ const SQUEEZE_SPOTS = [
       { action: 'Barrel turns with equity', detail: 'If you c-bet flop and got called, barrel turns when you have draws or strong hands.' },
       { action: 'Give up air on turn', detail: 'If you have pure air and villain called flop, they usually have something. Let it go.' },
     ]},
-  { title: 'You Squeezed and Went HU', color: '#22c55e',
+  { title: 'You Squeezed and Went HU', color: '#38bdf8',
     desc: 'Original raiser called your squeeze, callers folded. Standard 3-bet pot.',
     strategy: [
       { action: 'Play like a standard 3BP', detail: 'This is now a normal 3-bet pot. Apply your 3-bet pot strategy.' },

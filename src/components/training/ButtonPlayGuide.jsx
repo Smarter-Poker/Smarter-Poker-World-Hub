@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const BTN_SECTIONS = [
-  { title: 'Open Range', color: '#22c55e', icon: '●',
+  { title: 'Open Range', color: '#38bdf8', icon: '●',
     desc: 'BTN should open 40-50% of hands. You have guaranteed position postflop.',
     hands: '22+, A2s+, K2s+, Q2s+, J4s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, A2o+, K5o+, Q8o+, J9o+, T9o',
     sizing: 'Open to 2-2.5x. Smaller sizing because fewer players to act behind you.' },
@@ -30,7 +30,7 @@ export default function ButtonPlayGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #0284c7, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Button Play Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>The BTN Prints Money - Here's How To Maximize Every Orbit.</p>
@@ -66,10 +66,10 @@ export default function ButtonPlayGuide() {
       </motion.div>
 
       {/* Win rate by position */}
-      <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 10, padding: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#22c55e', marginBottom: 8 }}>Expected Win Rate By Position</div>
+      <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 10, padding: 12 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 8 }}>Expected Win Rate By Position</div>
         {[
-          { pos: 'BTN', rate: '+25 bb/100', width: '100%', color: '#22c55e' },
+          { pos: 'BTN', rate: '+25 bb/100', width: '100%', color: '#38bdf8' },
           { pos: 'CO', rate: '+15 bb/100', width: '60%', color: '#3b82f6' },
           { pos: 'HJ', rate: '+5 bb/100', width: '30%', color: '#86daff' },
           { pos: 'UTG', rate: '-5 bb/100', width: '10%', color: '#ef4444' },

@@ -70,7 +70,9 @@ test('the cron dispatches scheduled messages, then the VIP offer, and never call
         : name.includes('supabaseServerClient') ? synthetic({ createClient: () => db })
         : name.includes('delivery') ? synthetic({ sendBulkEmail() {}, sendSms() {} })
         : name.includes('promoLimit') ? synthetic({ createPromoLimit: () => ({ push() {}, sendEmail() {}, summary: { errors: [] } }) })
-        : name.includes('vipSignupNudge') ? synthetic({ runVipSignupNudges: async () => nudge(), runVipSignupSweep: async () => null })
+        : name.includes('chipsWaitingEmail') ? synthetic({ runChipsWaitingEmail: async () => null })
+        : name.includes('verifyForChips') ? synthetic({ runVerifyForChips: async () => ({ told: 0, failed: 0 }) })
+        : name.includes('vipSignupNudge') ? synthetic({ runVipSignupNudges: async () => nudge(), runVipSignupFollowupNudges: async () => offered, runVipSignupSweep: async () => null })
         : name.includes('vipIntroEligibility') ? synthetic({ resolveVipIntroOffer() {} })
         : name.endsWith('/notify') ? synthetic({ notify() {} }) : synthetic({ reportApiError() {} }));
     await module.evaluate();
@@ -89,7 +91,7 @@ test('the cron dispatches scheduled messages, then the VIP offer, and never call
     const failure = { data: null, error: { message: 'Scheduled Queue Unavailable' } };
     const rejected = () => Promise.reject(new Error('Transport Unavailable'));
     for (const [scheduledResult, status, body] of [
-        [okScheduled, 200, { ...sent, vipNudges: { joined: offered, everyone: null } }],
+        [okScheduled, 200, { ...sent, verifyForChips: { told: 0, failed: 0 }, chipsWaiting: { first: null, again: null }, vipNudges: { joined: offered, followup: offered, everyone: null } }],
         [failure, 500, { success: false, error: 'Scheduled Queue Unavailable' }],
         [new Error('Synchronous Transport Failure'), 500, { success: false, error: 'Internal server error' }],
         [rejected, 500, { success: false, error: 'Internal server error' }],
@@ -101,7 +103,7 @@ test('the cron dispatches scheduled messages, then the VIP offer, and never call
     // A broken offer never turns the scheduled messages red.
     responses[scheduled] = okScheduled;
     nudge = () => { throw new Error('offer down'); };
-    assert.deepEqual(await invoke(), { status: 200, body: { ...sent, vipNudges: { error: 'not run' } } });
+    assert.deepEqual(await invoke(), { status: 200, body: { ...sent, verifyForChips: { told: 0, failed: 0 }, chipsWaiting: { first: null, again: null }, vipNudges: { error: 'not run' } } });
 });
 test('bounded local cache compression cannot change Vercel or development cache behavior',async()=>{
  const {readFileSync}=await import('node:fs');const {createRequire}=await import('node:module');const vm=await import('node:vm');

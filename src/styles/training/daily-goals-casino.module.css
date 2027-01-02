@@ -2,13 +2,13 @@
    DAILY GOALS VAULT - #SMARTERDESIGN
    One continuous steel rim per surface (Club Arena chrome nine-slices),
    ink-navy fills, square corners, white titles, silver copy, ice (#86daff)
-   emphasis. Green only for goals actually completed.
+   emphasis. Success ink only for goals actually completed.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .shell {
   --dg-ice: #86daff;
   --dg-silver: #bdd0e2;
-  --dg-green: #3ddc97;
+  --dg-green: #5b9dff;
   --dg-navy: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
   min-height: 100dvh;
   width: 100%;

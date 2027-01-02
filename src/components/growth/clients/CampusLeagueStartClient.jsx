@@ -501,7 +501,7 @@ export default function StartCampusLeaguePage() {
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at bottom right, rgba(0, 212, 255, 0.12), transparent 42%), #070b14',
+            'radial-gradient(circle at top left, rgba(56, 189, 248, 0.14), transparent 44%), radial-gradient(circle at bottom right, rgba(0, 212, 255, 0.12), transparent 42%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
@@ -526,7 +526,7 @@ export default function StartCampusLeaguePage() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   minHeight: '48px',
-                  color: '#34d399',
+                  color: '#5cc8fb',
                   textDecoration: 'none',
                   fontWeight: 800,
                   fontSize: '15px',
@@ -541,7 +541,7 @@ export default function StartCampusLeaguePage() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   minHeight: '48px',
-                  color: '#34d399',
+                  color: '#5cc8fb',
                   textDecoration: 'none',
                   fontWeight: 800,
                   fontSize: '15px',
@@ -561,9 +561,9 @@ export default function StartCampusLeaguePage() {
                   minHeight: '44px',
                   padding: '0 14px',
                   borderRadius: '12px',
-                  border: '1px solid rgba(16, 185, 129, 0.42)',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  color: '#10b981',
+                  border: '1px solid rgba(56, 189, 248, 0.42)',
+                  background: 'rgba(56, 189, 248, 0.12)',
+                  color: '#38bdf8',
                   textDecoration: 'none',
                   fontSize: '13px',
                   fontWeight: 800,
@@ -639,8 +639,8 @@ export default function StartCampusLeaguePage() {
                   marginBottom: '14px',
                   padding: '14px 18px',
                   borderRadius: '14px',
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  border: '1.5px solid #10b981',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1.5px solid #38bdf8',
                   color: '#f8fafc',
                   fontSize: '14.5px',
                   fontWeight: 900,
@@ -693,9 +693,9 @@ export default function StartCampusLeaguePage() {
                 display: 'inline-block',
                 padding: '5px 12px',
                 borderRadius: '999px',
-                background: 'rgba(16, 185, 129, 0.14)',
-                border: '1px solid rgba(16, 185, 129, 0.35)',
-                color: '#34d399',
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                color: '#5cc8fb',
                 fontSize: '12px',
                 fontWeight: 800,
                 textTransform: 'uppercase',
@@ -778,7 +778,7 @@ export default function StartCampusLeaguePage() {
                   <label htmlFor="cc-field" style={{ fontSize: '13.5px', fontWeight: 700, color: '#cbd5e1' }}>
                     Weeknight Entrant Field Size
                   </label>
-                  <span style={{ fontWeight: 900, color: '#34d399' }}>
+                  <span style={{ fontWeight: 900, color: '#5cc8fb' }}>
                     {`${fieldSize} Players (${turboPlan.tablesNeeded} Tables)`}
                   </span>
                 </div>
@@ -790,7 +790,7 @@ export default function StartCampusLeaguePage() {
                   step="3"
                   value={fieldSize}
                   onChange={(e) => setFieldSize(Number(e.target.value))}
-                  style={{ width: '100%', accentColor: '#10b981', cursor: 'pointer' }}
+                  style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
                 />
               </div>
 
@@ -838,7 +838,7 @@ export default function StartCampusLeaguePage() {
                       }}
                     >
                       <span style={{ color: '#94a3b8', fontWeight: 700 }}>{`#${row.finish}`}</span>
-                      <span style={{ color: row.finish <= 3 ? '#34d399' : '#f8fafc', fontWeight: 900 }}>
+                      <span style={{ color: row.finish <= 3 ? '#5cc8fb' : '#f8fafc', fontWeight: 900 }}>
                         {`${row.points} Pts`}
                       </span>
                     </div>
@@ -872,7 +872,7 @@ export default function StartCampusLeaguePage() {
                     <tbody>
                       {activeBlindLevels.map((lvl) => (
                         <tr key={lvl.level} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                          <td style={{ padding: '6px 10px', fontWeight: 800, color: '#34d399' }}>{lvl.level}</td>
+                          <td style={{ padding: '6px 10px', fontWeight: 800, color: '#5cc8fb' }}>{lvl.level}</td>
                           <td style={{ padding: '6px 10px', fontWeight: 700 }}>
                             {`${lvl.smallBlind.toLocaleString()} / ${lvl.bigBlind.toLocaleString()}`}
                           </td>
@@ -892,7 +892,7 @@ export default function StartCampusLeaguePage() {
             <section
               style={{
                 background: '#111827',
-                border: '1px solid rgba(16, 185, 129, 0.38)',
+                border: '1px solid rgba(56, 189, 248, 0.38)',
                 borderRadius: '18px',
                 padding: '24px 22px',
                 boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
@@ -916,8 +916,8 @@ export default function StartCampusLeaguePage() {
                       display: 'inline-block',
                       padding: '4px 10px',
                       borderRadius: '8px',
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      color: '#34d399',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      color: '#5cc8fb',
                       fontSize: '12px',
                       fontWeight: 800,
                       marginBottom: '10px',
@@ -1006,9 +1006,9 @@ export default function StartCampusLeaguePage() {
                             minHeight: '44px',
                             padding: '0 14px',
                             borderRadius: '10px',
-                            border: '1px solid #34d399',
-                            background: 'rgba(16, 185, 129, 0.2)',
-                            color: '#34d399',
+                            border: '1px solid #5cc8fb',
+                            background: 'rgba(56, 189, 248, 0.2)',
+                            color: '#5cc8fb',
                             fontWeight: 800,
                             cursor: 'pointer',
                           }}
@@ -1087,7 +1087,7 @@ export default function StartCampusLeaguePage() {
                         type="checkbox"
                         checked={smsOptIn}
                         onChange={(e) => setSmsOptIn(e.target.checked)}
-                        style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
+                        style={{ width: '20px', height: '20px', accentColor: '#38bdf8', flexShrink: 0 }}
                       />
                       <span>Send Me SMS Member Check-In And League Alerts (Reply STOP To Opt Out)</span>
                     </label>
@@ -1100,7 +1100,7 @@ export default function StartCampusLeaguePage() {
                         minHeight: '52px',
                         borderRadius: '14px',
                         border: 'none',
-                        background: 'linear-gradient(135deg, #10b981, #34d399)',
+                        background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '16px',
@@ -1115,13 +1115,13 @@ export default function StartCampusLeaguePage() {
                 <div style={{ display: 'grid', gap: '16px' }}>
                   <div
                     style={{
-                      background: 'rgba(16, 185, 129, 0.15)',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      background: 'rgba(56, 189, 248, 0.15)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       borderRadius: '14px',
                       padding: '16px',
                     }}
                   >
-                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399' }}>
+                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#5cc8fb' }}>
                       {`LEAGUE TABLE CODE ACTIVE · ${tableCode}`}
                     </div>
                     <div style={{ fontSize: '17px', fontWeight: 900, margin: '4px 0 12px' }}>
@@ -1155,7 +1155,7 @@ export default function StartCampusLeaguePage() {
                           minHeight: '44px',
                           padding: '0 14px',
                           borderRadius: '10px',
-                          background: '#10b981',
+                          background: '#38bdf8',
                           color: '#070b14',
                           textDecoration: 'none',
                           fontWeight: 900,
@@ -1224,7 +1224,7 @@ export default function StartCampusLeaguePage() {
                       <div style={{ color: '#fca5a5', fontSize: '13px', fontWeight: 700 }}>{step2Error}</div>
                     )}
                     {step2Saved && (
-                      <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800 }}>
+                      <div style={{ color: '#5cc8fb', fontSize: '13px', fontWeight: 800 }}>
                         Campus & Team Profile Saved!
                       </div>
                     )}
@@ -1315,7 +1315,7 @@ export default function StartCampusLeaguePage() {
                           width: '100%',
                           minHeight: '46px',
                           borderRadius: '10px',
-                          border: '1px solid rgba(16, 185, 129, 0.4)',
+                          border: '1px solid rgba(56, 189, 248, 0.4)',
                           background: '#060d1a',
                           color: '#f8fafc',
                           padding: '0 10px',
@@ -1338,7 +1338,7 @@ export default function StartCampusLeaguePage() {
                         padding: '8px 12px',
                         borderRadius: '10px',
                         background: '#060d1a',
-                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
                         fontSize: '12.5px',
                         color: '#cbd5e1',
                         cursor: 'pointer',
@@ -1348,7 +1348,7 @@ export default function StartCampusLeaguePage() {
                         type="checkbox"
                         checked={isPublicLeague}
                         onChange={(e) => setIsPublicLeague(e.target.checked)}
-                        style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                        style={{ width: '18px', height: '18px', accentColor: '#38bdf8', flexShrink: 0 }}
                       />
                       <span>Opt In To Public Leagues Directory &amp; Regional Standings</span>
                     </label>
@@ -1360,7 +1360,7 @@ export default function StartCampusLeaguePage() {
                         minHeight: '46px',
                         borderRadius: '10px',
                         border: 'none',
-                        background: 'linear-gradient(135deg, #10b981, #34d399)',
+                        background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '14.5px',
@@ -1450,7 +1450,7 @@ export default function StartCampusLeaguePage() {
                             minHeight: '44px',
                             borderRadius: '10px',
                             border: 'none',
-                            background: '#10b981',
+                            background: '#38bdf8',
                             color: '#060d1a',
                             fontWeight: 900,
                             fontSize: '13.5px',
@@ -1472,15 +1472,15 @@ export default function StartCampusLeaguePage() {
                             style={{
                               padding: '10px 12px',
                               borderRadius: '10px',
-                              background: 'rgba(16, 185, 129, 0.16)',
-                              border: '1px solid #10b981',
+                              background: 'rgba(56, 189, 248, 0.16)',
+                              border: '1px solid #38bdf8',
                               fontSize: '12.5px',
                               color: '#f8fafc',
                               display: 'grid',
                               gap: '6px',
                             }}
                           >
-                            <div style={{ fontWeight: 900, color: '#10b981' }}>
+                            <div style={{ fontWeight: 900, color: '#38bdf8' }}>
                               {`Imported ${importedStandingsResult.importedCount} Ranked Players Into Live Leaderboard!`}
                             </div>
                             <Link

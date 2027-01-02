@@ -664,9 +664,9 @@ export default function LivesPage({ livesListing = null }) {
                         <button
                             onClick={() => setShowDrafts(true)}
                             style={{
-                                padding: '6px 14px', borderRadius: 20, border: '1px solid rgba(255,215,0,0.4)',
-                                background: 'rgba(255,215,0,0.1)',
-                                color: '#FFD700', fontSize: 13, fontWeight: 600,
+                                padding: '6px 14px', borderRadius: 20, border: '1px solid rgba(134,218,255,0.4)',
+                                background: 'rgba(134,218,255,0.1)',
+                                color: '#86daff', fontSize: 13, fontWeight: 600,
                                 cursor: 'pointer', whiteSpace: 'nowrap',
                             }}
                         >
@@ -805,10 +805,10 @@ export default function LivesPage({ livesListing = null }) {
                                     display: 'block',
                                     margin: '0 auto 16px',
                                     padding: '10px 22px',
-                                    background: 'rgba(255, 215, 0, 0.15)',
-                                    border: '1px solid rgba(255, 215, 0, 0.4)',
+                                    background: 'rgba(134, 218, 255, 0.15)',
+                                    border: '1px solid rgba(134, 218, 255, 0.4)',
                                     borderRadius: 8,
-                                    color: '#FFD700',
+                                    color: '#86daff',
                                     fontSize: 14,
                                     fontWeight: 600,
                                     cursor: 'pointer',
@@ -1299,7 +1299,7 @@ export default function LivesPage({ livesListing = null }) {
             top: 80,
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(0, 200, 100, 0.95)',
+            background: 'rgba(3, 105, 161, 0.95)',
             color: 'white',
             padding: '12px 28px',
             borderRadius: 12,

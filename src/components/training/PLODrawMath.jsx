@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const DRAW_TYPES = [
-  { name: '13-Card Wrap', outs: 13, icon: '·', color: '#22c55e',
+  { name: '13-Card Wrap', outs: 13, icon: '·', color: '#38bdf8',
     example: 'Hand: 9♠8♥ on board J♦T♣3♥ - Any Q, 9, 8, 7 makes a straight (13 outs)',
     equity: '~48% vs overpair, ~52% vs top pair. This is a coin flip or better!',
     play: 'Bet or raise aggressively. You\'re a slight favorite against most made hands.',
@@ -73,8 +73,8 @@ export default function PLODrawMath() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>EQUITY</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{d.equity}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>HOW TO PLAY</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>HOW TO PLAY</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{d.play}</div>
           </div>
         </div>

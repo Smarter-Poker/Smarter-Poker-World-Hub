@@ -229,6 +229,8 @@ async function reportGame(body, db = database({ poker_venues: [{ id: 77, name: '
         require(name) { if (name.endsWith('cors')) return { applyCors: () => true }; throw new Error(`unexpected require: ${name}`); },
     });
     const route = await loadModule('pages/api/poker/live-games.js', {
+        tableReportReward: { rewardAgreement: async () => 0 },
+        awardGuard: { safeAward: async () => ({ ok: false }) },
         serverAuth: { getServerUserWithFallback: async () => ({ user: { id: PLAYER }, error: null }) },
         supabaseServerClient: { createClient: () => db },
         'poker-venue-directory-snapshot.json': { default: { venues: [{ id: 77, name: 'Fixture Card Room' }] } },

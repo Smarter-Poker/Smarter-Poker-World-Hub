@@ -370,7 +370,7 @@ export default function TrainingProgress() {
         background:
           'linear-gradient(135deg, rgba(0, 212, 255, 0.12) 0%, #0B1220 55%, rgba(56, 189, 248, 0.1) 100%)',
         border: hasAcademyProgress
-          ? '1px solid rgba(74, 222, 128, 0.36)'
+          ? '1px solid rgba(244, 248, 255, 0.36)'
           : '1px solid rgba(0, 212, 255, 0.32)',
         display: 'grid',
         gap: 12,
@@ -450,7 +450,7 @@ export default function TrainingProgress() {
               style={{
                 width: `${academyCompletionPct}%`,
                 height: '100%',
-                background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
+                background: 'linear-gradient(90deg, #00D4FF 0%, #38BDF8 100%)',
               }}
             />
           </div>
@@ -473,8 +473,8 @@ export default function TrainingProgress() {
                 padding: '4px 10px',
                 borderRadius: 6,
                 background: '#06101F',
-                border: '1px solid rgba(74, 222, 128, 0.34)',
-                color: '#86EFAC',
+                border: '1px solid rgba(244, 248, 255, 0.34)',
+                color: '#BAE6FD',
                 fontWeight: 700,
               }}
             >

@@ -28,7 +28,7 @@ const SPOTS = [
     tips: ['Respect early position opens', 'Fewer bluffs when ranges are strong', 'MP caller might have TT-JJ (trapping)'],
   },
   {
-    position: 'BTN vs MP open + CO call', color: '#10b981',
+    position: 'BTN vs MP open + CO call', color: '#38bdf8',
     squeezeRange: '10-13%',
     value: 'AA-JJ, AKs-AJs, KQs, AKo-AQo',
     bluffs: 'A5s-A2s, K9s-K8s, Q9s, J9s, T9s',
@@ -77,7 +77,7 @@ function SqueezPlayGuide() {
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Squeeze Range</div>
             </div>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 18, fontWeight: 900, color: '#10b981' }}>{spot.foldEquity}</div>
+              <div style={{ fontSize: 18, fontWeight: 900, color: '#38bdf8' }}>{spot.foldEquity}</div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Fold Equity</div>
             </div>
             <div style={{ textAlign: 'center' }}>
@@ -88,8 +88,8 @@ function SqueezPlayGuide() {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
-          <div style={{ padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, borderLeft: '3px solid #10b981' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 4 }}>Value Range</div>
+          <div style={{ padding: 10, background: 'rgba(56,189,248,0.06)', borderRadius: 8, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>Value Range</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>{spot.value}</div>
           </div>
           <div style={{ padding: 10, background: 'rgba(239,68,68,0.06)', borderRadius: 8, borderLeft: '3px solid #ef4444' }}>

@@ -110,8 +110,8 @@ function StatusIndicator({ label, status }: { label: string; status: 'online' | 
                 width: '6px',
                 height: '6px',
                 borderRadius: '50%',
-                background: status === 'online' ? '#00f593' : '#ff4444',
-                boxShadow: status === 'online' ? '0 0 8px #00f593' : '0 0 8px #ff4444',
+                background: status === 'online' ? '#8edaff' : '#ff4444',
+                boxShadow: status === 'online' ? '0 0 8px #8edaff' : '0 0 8px #ff4444',
             }} />
             <span style={{
                 fontFamily: 'Inter, sans-serif',

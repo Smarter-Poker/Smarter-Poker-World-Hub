@@ -489,11 +489,11 @@
 }
 
 .vl-console-page .vl-console-controls strong[data-enabled='true'] {
-    color: #4ade80;
+    color: #f4f8ff;
 }
 
 .vl-console-page .vl-console-controls strong[data-enabled='false'] {
-    color: #fbbf24;
+    color: #86daff;
 }
 
 .vl-console-updated {

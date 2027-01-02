@@ -2,6 +2,7 @@ import { deliverClubJoinEmails } from '../../../src/lib/push/clubJoinEmail.mjs';
 import { deliverWeeklyRakebackEmails } from '../../../src/lib/email/weeklyRakeback.mjs';
 import { deliverHomeGameAlertEmails } from '../../../src/lib/push/homeGameEmail.mjs';
 import { sweepSavedSearchAlerts } from '../../../src/lib/home-games/savedSearchAlerts.mjs';
+import { remindSavedGames } from '../../../src/lib/home-games/foundGames.mjs';
 import { sendHostNotices } from '../../../src/lib/home-games/hostNotices.mjs';
 import { mayDeliverNotification } from '../../../src/lib/notifications/deliveryPolicy.mjs';
 /**
@@ -283,11 +284,14 @@ async function handler(req, res) {
     //  - host notices (2026-12-30), one minute an hour: review requests, local
     //    demand to nearby hosts, one invitation to host.
     // A Home Games failure never blocks unrelated pushes.
-    [stats.homeEmails, stats.joinEmails, stats.homeSavedSearches, stats.hostNotices] = await Promise.all([
+    //  - saved poker nights (2027-01-01), one minute an hour: a player who saved a
+    //    public game is told on the day it meets.
+    [stats.homeEmails, stats.joinEmails, stats.homeSavedSearches, stats.hostNotices, stats.savedPokerNights] = await Promise.all([
         deliverHomeGameAlertEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 })),
         deliverClubJoinEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 })),
         sweepSavedSearchAlerts(supabase).catch(() => ({ failed: 1 })),
         sendHostNotices(supabase).catch(() => ({ failed: 1 })),
+        remindSavedGames(supabase).catch(() => ({ failed: 1 })),
     ]);
     try {
         const { data, error } = await supabase.rpc('hg_fatigue_summaries');
@@ -297,6 +301,15 @@ async function handler(req, res) {
         const { data, error } = await supabase.rpc('hg_ops_watch', { p_force: false });
         stats.homeOps = error ? { ran: false, error: true } : data;
     } catch { stats.homeOps = { ran: false, error: true }; }
+    // Is the Monday close check itself running? It is a pg_cron job, so the question is
+    // asked from here, a different scheduler. Ten minutes apart; outside the checked
+    // week the database answers at once.
+    if (new Date().getUTCMinutes() % 10 === 4) {
+        try {
+            const { data, error } = await supabase.rpc('fn_weekly_close_check_ran');
+            stats.mondayCheck = error ? { ok: false, error: true } : data;
+        } catch { stats.mondayCheck = { ok: false, error: true }; }
+    }
     // A Home Game email the provider did not accept stays queued in the
     // database and is retried on a later slot; it is reported in stats, the
     // staff page and the daily digest, not as a failed dispatcher run.

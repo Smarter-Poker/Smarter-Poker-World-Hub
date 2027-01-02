@@ -169,13 +169,13 @@ export default function EmbedHomeGameClockClient() {
       <section
         style={{
           background: '#081121',
-          border: '1px solid rgba(16, 185, 129, 0.4)',
+          border: '1px solid rgba(56, 189, 248, 0.4)',
           borderRadius: '16px',
           padding: '16px',
           textAlign: 'center',
         }}
       >
-        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
           {`Blind Level ${activeLevel?.level || 1} Of ${plan.blindLevels.length}`}
         </div>
         <div
@@ -183,7 +183,7 @@ export default function EmbedHomeGameClockClient() {
             fontSize: 'clamp(42px, 9vw, 64px)',
             fontWeight: 900,
             fontVariantNumeric: 'tabular-nums',
-            color: running ? '#10b981' : '#f8fafc',
+            color: running ? '#38bdf8' : '#f8fafc',
             margin: '4px 0',
           }}
         >
@@ -208,7 +208,7 @@ export default function EmbedHomeGameClockClient() {
               padding: '0 18px',
               borderRadius: '10px',
               border: 'none',
-              background: running ? '#1d4ed8' : '#10b981',
+              background: running ? '#1d4ed8' : '#38bdf8',
               color: running ? '#f8fafc' : '#060d1a',
               fontWeight: 900,
               fontSize: '14px',
@@ -273,9 +273,9 @@ export default function EmbedHomeGameClockClient() {
               minHeight: '42px',
               padding: '0 12px',
               borderRadius: '10px',
-              border: soundEnabled ? '1.5px solid #10b981' : '1px solid rgba(148, 184, 224, 0.28)',
-              background: soundEnabled ? 'rgba(16, 185, 129, 0.18)' : '#060d1a',
-              color: soundEnabled ? '#10b981' : '#cbd5e1',
+              border: soundEnabled ? '1.5px solid #38bdf8' : '1px solid rgba(148, 184, 224, 0.28)',
+              background: soundEnabled ? 'rgba(56, 189, 248, 0.18)' : '#060d1a',
+              color: soundEnabled ? '#38bdf8' : '#cbd5e1',
               fontWeight: 800,
               cursor: 'pointer',
             }}
@@ -305,7 +305,7 @@ export default function EmbedHomeGameClockClient() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700 }}>
               <label htmlFor="emb-hg-players">Players</label>
-              <span style={{ color: '#10b981' }}>{`${plan.players} (${plan.tablesNeeded} Table)`}</span>
+              <span style={{ color: '#38bdf8' }}>{`${plan.players} (${plan.tablesNeeded} Table)`}</span>
             </div>
             <input
               id="emb-hg-players"
@@ -314,7 +314,7 @@ export default function EmbedHomeGameClockClient() {
               max="54"
               value={players}
               onChange={(e) => setPlayers(Number(e.target.value))}
-              style={{ width: '100%', accentColor: '#10b981' }}
+              style={{ width: '100%', accentColor: '#38bdf8' }}
             />
           </div>
 
@@ -348,9 +348,9 @@ export default function EmbedHomeGameClockClient() {
                   style={{
                     minHeight: '36px',
                     borderRadius: '8px',
-                    border: smallestChip === d ? '2px solid #10b981' : '1px solid rgba(148, 184, 224, 0.24)',
-                    background: smallestChip === d ? 'rgba(16, 185, 129, 0.18)' : '#060d1a',
-                    color: smallestChip === d ? '#10b981' : '#f8fafc',
+                    border: smallestChip === d ? '2px solid #38bdf8' : '1px solid rgba(148, 184, 224, 0.24)',
+                    background: smallestChip === d ? 'rgba(56, 189, 248, 0.18)' : '#060d1a',
+                    color: smallestChip === d ? '#38bdf8' : '#f8fafc',
                     fontWeight: 800,
                     cursor: 'pointer',
                   }}
@@ -372,7 +372,7 @@ export default function EmbedHomeGameClockClient() {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '13px' }}>
             <span style={{ fontWeight: 800, color: '#cbd5e1' }}>Starting Stack</span>
-            <span style={{ fontWeight: 900, color: '#10b981' }}>{`${plan.startingStack.toLocaleString()} Chips`}</span>
+            <span style={{ fontWeight: 900, color: '#38bdf8' }}>{`${plan.startingStack.toLocaleString()} Chips`}</span>
           </div>
           <div style={{ display: 'grid', gap: '6px' }}>
             {plan.chipsPerPlayer.map((c) => (
@@ -436,9 +436,9 @@ export default function EmbedHomeGameClockClient() {
               minHeight: '40px',
               padding: '0 12px',
               borderRadius: '8px',
-              border: '1px solid rgba(16, 185, 129, 0.45)',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
               background: '#081121',
-              color: '#10b981',
+              color: '#38bdf8',
               fontWeight: 800,
               textDecoration: 'none',
             }}
@@ -451,7 +451,7 @@ export default function EmbedHomeGameClockClient() {
           href={poweredByHref}
           target="_blank"
           rel="noopener"
-          style={{ color: '#10b981', fontWeight: 800, textDecoration: 'none' }}
+          style={{ color: '#38bdf8', fontWeight: 800, textDecoration: 'none' }}
         >
           Powered By Smarter.Poker - Unlock Live Mobile Pocket Clock &amp; Printable QR Table-Tents
         </a>

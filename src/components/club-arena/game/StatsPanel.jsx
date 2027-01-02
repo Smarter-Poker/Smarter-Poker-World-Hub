@@ -19,7 +19,7 @@ function formatAmount(n) {
 const StatRow = ({ label, value, highlight }) => (
   <div className="flex items-center justify-between py-2 border-b border-gray-800">
     <span className="text-gray-400 text-sm">{label}</span>
-    <span className={`text-sm font-semibold ${highlight ? 'text-green-400' : 'text-white'}`}>
+    <span className={`text-sm font-semibold ${highlight ? 'text-sky-400' : 'text-white'}`}>
       {value}
     </span>
   </div>

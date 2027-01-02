@@ -3000,8 +3000,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               background: rgba(79, 197, 255, 0.16); color: #dff4ff;
             }
             .club-invite-dm-btn {
-              border: 1px solid rgba(52, 211, 153, 0.7);
-              background: rgba(16, 185, 129, 0.24); color: #ecfdf5;
+              border: 1px solid rgba(92, 200, 251, 0.7);
+              background: rgba(56, 189, 248, 0.24); color: #f0f9ff;
             }
             .club-invite-sms-btn {
               border: 1px solid rgba(79, 197, 255, 0.65);
@@ -3135,12 +3135,12 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                 marginBottom: 14,
                 padding: '13px 15px',
                 borderRadius: 10,
-                background: 'linear-gradient(145deg, rgba(8, 17, 33, 0.96) 0%, rgba(16, 185, 129, 0.14) 52%, rgba(29, 78, 216, 0.2) 100%)',
-                border: '1px solid rgba(52, 211, 153, 0.45)',
+                background: 'linear-gradient(145deg, rgba(8, 17, 33, 0.96) 0%, rgba(56, 189, 248, 0.14) 52%, rgba(29, 78, 216, 0.2) 100%)',
+                border: '1px solid rgba(92, 200, 251, 0.45)',
                 boxShadow: 'inset 0 1px 0 rgba(203, 213, 225, 0.14), 0 8px 20px rgba(2, 6, 23, 0.32)',
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#34d399', marginBottom: 4 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#5cc8fb', marginBottom: 4 }}>
                 Live Table &amp; Season Standings Pass
               </div>
               <div style={{ fontSize: 14.5, fontWeight: 800, color: '#f8fafc', lineHeight: 1.35, marginBottom: 6 }}>
@@ -3756,7 +3756,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             .bridge-signup-hint, .bridge-signup-form small { color: #aabed0; font-size: 12px; }
             .bridge-signup-form .bridge-feedback small { display: block; overflow-wrap: anywhere; }
             .bridge-signup-form .bridge-alias-status { min-height: 18px; }
-            .bridge-signup-form .bridge-alias-status[data-status="available"] { color: #75eda7; font-weight: 700; }
+            .bridge-signup-form .bridge-alias-status[data-status="available"] { color: #95dcfe; font-weight: 700; }
             .bridge-signup-form .bridge-alias-status[data-status="taken"] { color: #ff979e; font-weight: 700; }
             .bridge-signup-footer { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 14px; }
             .bridge-signup-footer .bridge-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
@@ -3802,7 +3802,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             }
             .signup-route-b-btn:disabled { opacity: 0.5; cursor: not-allowed; }
             .signup-route-b-success {
-              margin: 0; font-size: 13px; font-weight: 700; color: #7ef4b8; line-height: 1.4;
+              margin: 0; font-size: 13px; font-weight: 700; color: #a7e2ff; line-height: 1.4;
             }
             .signup-route-b-note { font-size: 12px; color: #b7cde2; line-height: 1.35; }
           `}</style>
@@ -3824,8 +3824,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                     marginBottom: 14,
                     padding: '12px 14px',
                     borderRadius: 10,
-                    background: 'linear-gradient(145deg, rgba(8, 17, 33, 0.96), rgba(16, 185, 129, 0.14), rgba(29, 78, 216, 0.2))',
-                    border: '1px solid rgba(52, 211, 153, 0.45)',
+                    background: 'linear-gradient(145deg, rgba(8, 17, 33, 0.96), rgba(56, 189, 248, 0.14), rgba(29, 78, 216, 0.2))',
+                    border: '1px solid rgba(92, 200, 251, 0.45)',
                     display: 'grid',
                     gap: 8,
                   }}

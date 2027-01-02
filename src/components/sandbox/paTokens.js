@@ -24,8 +24,8 @@ export const T = {
     accent: '#63E7FF',      // signal cyan (kept for contract compatibility; pairs with #56D8FF / #83DEFF)
     accentPress: '#087CFA', // approved MTT lobby active royal blue
     accentSoft: 'rgba(8,124,250,0.18)',
-    success: '#4DE0A5',
-    successSoft: 'rgba(77,224,165,0.14)',
+    success: '#5B9DFF',
+    successSoft: 'rgba(91,157,255,0.14)',
     warn: '#86DAFF',
     warnSoft: 'rgba(134,218,255,0.14)',
     danger: '#FF6B7A',
@@ -123,8 +123,8 @@ export function btn(variant = 'primary', opts = {}) {
             borderImage: "url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch",
         },
         success: {
-            background: 'linear-gradient(180deg, rgba(22,126,90,0.48), rgba(8,52,38,0.82))',
-            color: '#D5FFF0',
+            background: 'linear-gradient(180deg, rgba(38,113,163,0.48), rgba(22,45,69,0.82))',
+            color: '#E7F7FF',
             borderImage: "url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch",
         },
         purple: {

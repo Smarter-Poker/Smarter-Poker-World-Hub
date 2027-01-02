@@ -444,7 +444,7 @@ export default function HandHistoryImporter() {
                         {hand.winner && (
                           <div>
                             <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Winner</div>
-                            <div style={{ color: '#22c55e', fontSize: 13, fontWeight: 600 }}>
+                            <div style={{ color: '#f4f8ff', fontSize: 13, fontWeight: 600 }}>
                               {hand.winner.name} (${hand.winner.amount.toFixed(2)})
                             </div>
                           </div>
@@ -497,7 +497,7 @@ export default function HandHistoryImporter() {
                                 {action.player.slice(0, 12)}
                               </span>
                               <span style={{
-                                color: action.action === 'folds' ? '#64748b' : action.action === 'raises' || action.action === 'bets' ? '#ef4444' : '#22c55e',
+                                color: action.action === 'folds' ? '#64748b' : action.action === 'raises' || action.action === 'bets' ? '#ef4444' : '#f4f8ff',
                                 fontSize: 12, fontWeight: 600, minWidth: 50,
                               }}>
                                 {action.action}
@@ -508,8 +508,8 @@ export default function HandHistoryImporter() {
                               {dec && (
                                 <span style={{
                                   marginLeft: 'auto', padding: '1px 6px', borderRadius: 3, fontSize: 12, fontWeight: 700,
-                                  background: ['best', 'correct'].includes(dec.grade) ? 'rgba(34,197,94,0.15)' : ['wrong', 'blunder'].includes(dec.grade) ? 'rgba(239,68,68,0.15)' : 'rgba(56, 189, 248, 0.15)',
-                                  color: ['best', 'correct'].includes(dec.grade) ? '#22c55e' : ['wrong', 'blunder'].includes(dec.grade) ? '#ef4444' : '#86daff',
+                                  background: ['best', 'correct'].includes(dec.grade) ? 'rgba(244,248,255,0.15)' : ['wrong', 'blunder'].includes(dec.grade) ? 'rgba(239,68,68,0.15)' : 'rgba(56, 189, 248, 0.15)',
+                                  color: ['best', 'correct'].includes(dec.grade) ? '#f4f8ff' : ['wrong', 'blunder'].includes(dec.grade) ? '#ef4444' : '#86daff',
                                 }}>
                                   {['best', 'correct'].includes(dec.grade)
                                     ? 'GTO'
@@ -532,7 +532,7 @@ export default function HandHistoryImporter() {
                           <div style={{ display: 'flex', gap: 16 }}>
                             <div>
                               <div style={{ color: '#64748b', fontSize: 12, textTransform: 'uppercase' }}>EV Lost</div>
-                              <div style={{ color: parseFloat(analysis.totalEVLoss) > 0.5 ? '#ef4444' : '#22c55e', fontSize: 16, fontWeight: 700 }}>
+                              <div style={{ color: parseFloat(analysis.totalEVLoss) > 0.5 ? '#ef4444' : '#f4f8ff', fontSize: 16, fontWeight: 700 }}>
                                 {analysis.totalEVLoss} BB
                               </div>
                             </div>
@@ -542,11 +542,11 @@ export default function HandHistoryImporter() {
                             </div>
                             <div>
                               <div style={{ color: '#64748b', fontSize: 12, textTransform: 'uppercase' }}>Verified</div>
-                              <div style={{ color: '#22c55e', fontSize: 16, fontWeight: 700 }}>{analysis.verifiedDecisions}</div>
+                              <div style={{ color: '#f4f8ff', fontSize: 16, fontWeight: 700 }}>{analysis.verifiedDecisions}</div>
                             </div>
                             <div>
                               <div style={{ color: '#64748b', fontSize: 12, textTransform: 'uppercase' }}>Mistakes</div>
-                              <div style={{ color: analysis.mistakes > 0 ? '#ef4444' : '#22c55e', fontSize: 16, fontWeight: 700 }}>{analysis.mistakes}</div>
+                              <div style={{ color: analysis.mistakes > 0 ? '#ef4444' : '#f4f8ff', fontSize: 16, fontWeight: 700 }}>{analysis.mistakes}</div>
                             </div>
                           </div>
                         </div>

@@ -17,7 +17,7 @@ const CURRICULUM = [
   {
     level: 1,
     name: 'Foundations',
-    color: '#22c55e',
+    color: '#38bdf8',
     icon: '1',
     desc: 'Core concepts every poker player must know',
     modules: [

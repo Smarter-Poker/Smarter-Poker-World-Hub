@@ -9,7 +9,7 @@
  */
 export const GRADE_TONES = {
   S: '#86daff',
-  A: '#39e9a5',
+  A: '#f4f8ff',
   B: '#5aa9ff',
   C: '#bdd0e2',
   D: '#ff5c74',

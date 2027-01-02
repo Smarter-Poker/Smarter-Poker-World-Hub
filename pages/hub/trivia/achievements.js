@@ -569,7 +569,7 @@ export default function TriviaAchievements() {
                                                         minHeight: 44,
                                                         padding: '8px 14px',
                                                         borderRadius: 8,
-                                                        border: '1px solid #4ade80',
+                                                        border: '1px solid #5b9dff',
                                                         background: '#050607',
                                                         fontWeight: 700,
                                                         cursor: online && !claimingAll ? 'pointer' : 'default',

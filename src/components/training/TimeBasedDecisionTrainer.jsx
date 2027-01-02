@@ -117,7 +117,7 @@ function TimeBasedDecisionTrainer() {
             <div style={{ height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 4, overflow: 'hidden' }}>
               <div style={{
                 height: '100%', width: `${timerPct}%`, borderRadius: 4, transition: 'width 1s linear',
-                background: timerPct > 50 ? '#10b981' : timerPct > 25 ? '#38bdf8' : '#ef4444',
+                background: timerPct > 50 ? '#f4f8ff' : timerPct > 25 ? '#38bdf8' : '#ef4444',
               }} />
             </div>
             <div style={{ textAlign: 'center', fontSize: 24, fontWeight: 900, color: timerPct > 25 ? '#fff' : '#ef4444', marginTop: 4 }}>{timeLeft}s</div>
@@ -158,10 +158,10 @@ function TimeBasedDecisionTrainer() {
           <div>
             <div style={{
               padding: 12, borderRadius: 8, marginBottom: 12, textAlign: 'center',
-              background: selected === decision.correct ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-              border: `1px solid ${selected === decision.correct ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+              background: selected === decision.correct ? 'rgba(244,248,255,0.1)' : 'rgba(239,68,68,0.1)',
+              border: `1px solid ${selected === decision.correct ? 'rgba(244,248,255,0.3)' : 'rgba(239,68,68,0.3)'}`,
             }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: selected === decision.correct ? '#10b981' : '#ef4444' }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: selected === decision.correct ? '#f4f8ff' : '#ef4444' }}>
                 {!selected ? '⏰ Timed Out!': selected === decision.correct ? '✓ Correct!': '✕ Wrong'}
               </div>
               <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>{decision.explanation}</div>
@@ -183,8 +183,8 @@ function TimeBasedDecisionTrainer() {
               {history.map((h, i) => (
                 <span key={i} style={{
                   padding: '3px 8px', borderRadius: 4, fontSize: 12, fontWeight: 600,
-                  background: h.timedOut ? 'rgba(56, 189, 248,0.12)' : h.correct ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
-                  color: h.timedOut ? '#86daff' : h.correct ? '#10b981' : '#ef4444',
+                  background: h.timedOut ? 'rgba(56, 189, 248,0.12)' : h.correct ? 'rgba(244,248,255,0.12)' : 'rgba(239,68,68,0.12)',
+                  color: h.timedOut ? '#86daff' : h.correct ? '#f4f8ff' : '#ef4444',
                 }}>{h.time}s {h.timedOut ? '⏰': h.correct ? '✓': '✕'}</span>
               ))}
             </div>

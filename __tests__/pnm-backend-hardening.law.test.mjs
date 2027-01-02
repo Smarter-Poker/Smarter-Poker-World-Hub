@@ -111,7 +111,7 @@ test('qualifyVenueTournamentRows admits manual_research rows consistently with d
 
 test('PNM API security, privacy, caching, and offset-resolution source invariants hold', () => {
   const checkins = read('pages/api/poker/checkins.js');
-  assert.match(checkins, /user_id:\s*_redactedUserId/, 'public venue check-ins strip raw user_id');
+  assert.match(checkins, /return \{ id: row\.id, venue_id: row\.venue_id, created_at: row\.created_at, user_name: 'A Player' \};/, 'public venue check-ins carry no account, name or note');
   assert.match(checkins, /res\.setHeader\('Cache-Control', 'private, no-store'\);\s*return res\.status\(200\)\.json\(\{ success: true, checkins: enriched \}\)/, 'user check-in history is private, no-store');
 
   const follow = read('pages/api/poker/follow.js');

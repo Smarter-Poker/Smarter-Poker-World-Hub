@@ -71,9 +71,9 @@ function LessonVideo({ clip, lang }) {
             style={{
               padding: '2px 8px',
               borderRadius: 6,
-              background: 'rgba(16, 185, 129, 0.18)',
-              border: '1px solid rgba(74, 222, 128, 0.5)',
-              color: '#86EFAC',
+              background: 'rgba(56, 189, 248, 0.18)',
+              border: '1px solid rgba(125, 211, 252, 0.5)',
+              color: '#BAE6FD',
               fontSize: 12,
               fontWeight: 800,
             }}

@@ -124,6 +124,25 @@ async function retireLegacyApiCaches() {
     return true;
 }
 
+/**
+ * The page that was open when this worker arrived was loaded without it, so it was never kept:
+ * a player's first room page was the one page that did not open with no signal (2027-01-01).
+ * Same pages and same cache as the document rule in next.config.js.
+ */
+const POKER_PAGES = /^\/hub\/(?:poker-near-me|venues|daily-tournaments|events-calendar)(?:\/|$)/;
+async function keepOpenPokerPages(clients) {
+    const open = [...new Set(clients.map((client) => client.url.split('#')[0]))]
+        .filter((url) => new URL(url).origin === self.location.origin && POKER_PAGES.test(new URL(url).pathname));
+    if (!open.length) return;
+    const cache = await caches.open('pnm-offline-pages-v1');
+    await Promise.all(open.map(async (url) => {
+        try {
+            const page = await fetch(url, { headers: { Accept: 'text/html' } });
+            if (page.ok && !page.redirected) await cache.put(url, page);
+        } catch (_) { /* no signal already; the next page opened is kept */ }
+    }));
+}
+
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         (async () => {
@@ -139,6 +158,7 @@ self.addEventListener('activate', (event) => {
             await self.clients.claim();
             const clients = await self.clients.matchAll({ type: 'window' });
             console.log(`[SW ${SP_SW_VERSION}] Activated. Controlled clients: ${clients.length}.`);
+            await keepOpenPokerPages(clients);
         })()
     );
 });

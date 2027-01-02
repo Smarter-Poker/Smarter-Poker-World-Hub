@@ -7,9 +7,9 @@ import {
 const BLOCKER_CATEGORY_STYLES = {
   value: {
     label: 'Value',
-    bg: 'rgba(16, 185, 129, 0.16)',
-    border: 'rgba(52, 211, 153, 0.5)',
-    color: '#34d399',
+    bg: 'rgba(244, 248, 255, 0.16)',
+    border: 'rgba(245, 249, 255, 0.5)',
+    color: '#f5f9ff',
   },
   draw: {
     label: 'Draw',
@@ -349,7 +349,7 @@ function ArenaCounterfactualWhyPanelComponent({
               }}
             >
               <div style={{ color: '#94a3b8', fontWeight: 600 }}>EV Delta</div>
-              <div style={{ color: counterfactual.evDeltaBb > 0 ? '#f87171' : '#34d399', fontWeight: 700 }}>
+              <div style={{ color: counterfactual.evDeltaBb > 0 ? '#f87171' : '#f4f8ff', fontWeight: 700 }}>
                 {counterfactual.evDeltaBb > 0 ? `-${counterfactual.evDeltaBb.toFixed(2)} BB` : '0.00 BB'}
               </div>
             </div>
@@ -414,7 +414,7 @@ function ArenaCounterfactualWhyPanelComponent({
       <div
         style={{
           background: 'rgba(30, 41, 59, 0.72)',
-          border: '1px solid rgba(52, 211, 153, 0.3)',
+          border: '1px solid rgba(244, 248, 255, 0.3)',
           borderRadius: 8,
           padding: 10,
           display: 'grid',
@@ -422,7 +422,7 @@ function ArenaCounterfactualWhyPanelComponent({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-          <strong style={{ fontSize: 13, color: '#34d399' }}>
+          <strong style={{ fontSize: 13, color: '#f4f8ff' }}>
             OOP Vs. IP Range Advantage &amp; Equity CDF
           </strong>
           <span style={{ fontSize: 12, color: '#cbd5e1' }}>
@@ -434,7 +434,7 @@ function ArenaCounterfactualWhyPanelComponent({
         <div style={{ display: 'grid', gap: 4 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#e2e8f0' }}>
             <span>
-              OOP Avg Equity: <strong style={{ color: '#34d399' }}>{cdf.oopAvgEquityPct.toFixed(1)}%</strong>
+              OOP Avg Equity: <strong style={{ color: '#f4f8ff' }}>{cdf.oopAvgEquityPct.toFixed(1)}%</strong>
             </span>
             <span style={{ color: '#94a3b8', fontWeight: 600 }}>
               Range Edge: {cdf.rangeAdvantageLeader}
@@ -453,7 +453,7 @@ function ArenaCounterfactualWhyPanelComponent({
               border: '1px solid rgba(148, 163, 184, 0.25)',
             }}
           >
-            <div style={{ width: `${oopRangeWidth}%`, background: '#34d399' }} />
+            <div style={{ width: `${oopRangeWidth}%`, background: '#f4f8ff' }} />
             <div style={{ width: `${ipRangeWidth}%`, background: '#38bdf8' }} />
           </div>
         </div>
@@ -462,7 +462,7 @@ function ArenaCounterfactualWhyPanelComponent({
         <div style={{ display: 'grid', gap: 4 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#e2e8f0' }}>
             <span>
-              OOP Nut Share: <strong style={{ color: '#34d399' }}>{cdf.oopNutSharePct.toFixed(1)}%</strong>
+              OOP Nut Share: <strong style={{ color: '#f4f8ff' }}>{cdf.oopNutSharePct.toFixed(1)}%</strong>
             </span>
             <span style={{ color: '#94a3b8', fontWeight: 600 }}>
               Nut Edge: {cdf.nutAdvantageLeader}
@@ -481,7 +481,7 @@ function ArenaCounterfactualWhyPanelComponent({
               border: '1px solid rgba(148, 163, 184, 0.25)',
             }}
           >
-            <div style={{ width: `${oopNutWidth}%`, background: '#10b981' }} />
+            <div style={{ width: `${oopNutWidth}%`, background: '#f4f8ff' }} />
             <div style={{ width: `${ipNutWidth}%`, background: '#0ea5e9' }} />
           </div>
         </div>
@@ -492,7 +492,7 @@ function ArenaCounterfactualWhyPanelComponent({
             <span style={{ color: '#cbd5e1', fontWeight: 600 }}>10-Point Equity Distribution CDF</span>
             <div style={{ display: 'flex', gap: 12 }}>
               <span style={{ color: '#38bdf8', fontWeight: 700 }}>● Hero / IP</span>
-              <span style={{ color: '#34d399', fontWeight: 700 }}>● OOP</span>
+              <span style={{ color: '#f4f8ff', fontWeight: 700 }}>● OOP</span>
             </div>
           </div>
 
@@ -540,7 +540,7 @@ function ArenaCounterfactualWhyPanelComponent({
             {/* OOP Curve (Emerald) */}
             <polyline
               fill="none"
-              stroke="#34d399"
+              stroke="#f4f8ff"
               strokeWidth="2.5"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -562,7 +562,7 @@ function ArenaCounterfactualWhyPanelComponent({
               const x = toX(i, cdf.buckets.length);
               return (
                 <g key={b.equityThreshold}>
-                  <circle cx={x} cy={toY(b.oopCumulativePct)} r="3" fill="#34d399" />
+                  <circle cx={x} cy={toY(b.oopCumulativePct)} r="3" fill="#f4f8ff" />
                   <circle cx={x} cy={toY(b.ipCumulativePct)} r="3" fill="#38bdf8" />
                   {(i === 0 || i === 4 || i === 9) && (
                     <text

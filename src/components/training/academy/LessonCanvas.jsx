@@ -1592,9 +1592,9 @@ export default function LessonCanvas({
                     minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
-                    border: speaking ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
-                    background: speaking ? 'rgba(74, 222, 128, 0.16)' : 'rgba(6, 16, 31, 0.72)',
-                    color: speaking ? '#86EFAC' : '#E0F2FE',
+                    border: speaking ? '1px solid #F4F8FF' : '1px solid rgba(0, 212, 255, 0.35)',
+                    background: speaking ? 'rgba(244, 248, 255, 0.16)' : 'rgba(6, 16, 31, 0.72)',
+                    color: speaking ? '#5B9DFF' : '#E0F2FE',
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -1616,12 +1616,12 @@ export default function LessonCanvas({
                     padding: '0 12px',
                     borderRadius: 6,
                     border: activePlaylistMode
-                      ? '1px solid #4ADE80'
+                      ? '1px solid #F4F8FF'
                       : '1px solid rgba(56, 189, 248, 0.35)',
                     background: activePlaylistMode
-                      ? 'rgba(74, 222, 128, 0.18)'
+                      ? 'rgba(244, 248, 255, 0.18)'
                       : 'rgba(6, 16, 31, 0.72)',
-                    color: activePlaylistMode ? '#86EFAC' : '#BAE6FD',
+                    color: activePlaylistMode ? '#5B9DFF' : '#BAE6FD',
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -1900,9 +1900,9 @@ export default function LessonCanvas({
                   minHeight: 44,
                   padding: '0 10px',
                   borderRadius: 6,
-                  border: trapSaved ? '1px solid #4ADE80' : '1px solid rgba(56, 189, 248, 0.35)',
-                  background: trapSaved ? 'rgba(74, 222, 128, 0.16)' : 'rgba(6, 16, 31, 0.72)',
-                  color: trapSaved ? '#86EFAC' : '#BAE6FD',
+                  border: trapSaved ? '1px solid #F4F8FF' : '1px solid rgba(56, 189, 248, 0.35)',
+                  background: trapSaved ? 'rgba(244, 248, 255, 0.16)' : 'rgba(6, 16, 31, 0.72)',
+                  color: trapSaved ? '#5B9DFF' : '#BAE6FD',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -1919,9 +1919,9 @@ export default function LessonCanvas({
         )}
 
         {lesson.proTip && (
-          <div style={{ padding: 14, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.35)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ padding: 14, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(244, 248, 255, 0.1)', border: '1px solid rgba(244, 248, 255, 0.35)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#4ADE80', marginBottom: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#F4F8FF', marginBottom: 6 }}>
                 <Lightbulb size={14} aria-hidden="true" /> {ui.winningHabit}
               </div>
               <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight }}>
@@ -1937,9 +1937,9 @@ export default function LessonCanvas({
                   minHeight: 44,
                   padding: '0 10px',
                   borderRadius: 6,
-                  border: proTipSaved ? '1px solid #4ADE80' : '1px solid rgba(74, 222, 128, 0.35)',
-                  background: proTipSaved ? 'rgba(74, 222, 128, 0.16)' : 'rgba(6, 16, 31, 0.72)',
-                  color: proTipSaved ? '#86EFAC' : '#CBD5E1',
+                  border: proTipSaved ? '1px solid #F4F8FF' : '1px solid rgba(244, 248, 255, 0.35)',
+                  background: proTipSaved ? 'rgba(244, 248, 255, 0.16)' : 'rgba(6, 16, 31, 0.72)',
+                  color: proTipSaved ? '#5B9DFF' : '#CBD5E1',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -1978,9 +1978,9 @@ export default function LessonCanvas({
                 minHeight: 44,
                 padding: '0 10px',
                 borderRadius: 6,
-                border: takeawaySaved ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
-                background: takeawaySaved ? 'rgba(74, 222, 128, 0.16)' : 'rgba(6, 16, 31, 0.72)',
-                color: takeawaySaved ? '#86EFAC' : '#BAE6FD',
+                border: takeawaySaved ? '1px solid #F4F8FF' : '1px solid rgba(0, 212, 255, 0.35)',
+                background: takeawaySaved ? 'rgba(244, 248, 255, 0.16)' : 'rgba(6, 16, 31, 0.72)',
+                color: takeawaySaved ? '#5B9DFF' : '#BAE6FD',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -2075,9 +2075,9 @@ export default function LessonCanvas({
                 gap: 5,
                 padding: '3px 8px',
                 borderRadius: 4,
-                background: 'rgba(74, 222, 128, 0.14)',
-                border: '1px solid rgba(74, 222, 128, 0.35)',
-                color: '#86EFAC',
+                background: 'rgba(244, 248, 255, 0.14)',
+                border: '1px solid rgba(244, 248, 255, 0.35)',
+                color: '#5B9DFF',
                 fontSize: 12,
                 fontWeight: 700,
               }}

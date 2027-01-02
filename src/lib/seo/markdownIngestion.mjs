@@ -946,11 +946,11 @@ export function renderPokerNearMeMarkdown({ canonicalUrl = 'https://smarter.poke
     `> Source: [Poker Near Me on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Smarter.Poker Poker Near Me (https://smarter.poker/hub/poker-near-me) Is A Directory Of ${currentRoomLabel()} Live Poker Rooms, Casino Cardrooms, And 800+ Weekly Tournaments Across The United States. It Lists Cash Game Stakes, Tournament Schedules, Series Dates (WSOP, WPT, RunGood, MSPT), Phone Numbers And Directions. A Room That Runs Club Commander Also Takes Waitlist Sign-Ups.`,
+    `Smarter.Poker Poker Near Me (https://smarter.poker/hub/poker-near-me) Is A Directory Of ${currentRoomLabel()} Live Poker Rooms, Casino Cardrooms, And 1,800+ Weekly Tournaments Across The United States. It Lists Cash Game Stakes, Tournament Schedules, Series Dates (WSOP, WPT, RunGood, MSPT), Phone Numbers And Directions. A Room That Runs Club Commander Also Takes Waitlist Sign-Ups.`,
     '',
     '## Core Capabilities & Features',
     `- **${currentRoomLabel()} Poker Venues**: Complete Profiles For Legal Poker Rooms With Table Counts, Game Types, Amenities, And Direct Contacts.`,
-    '- **800+ Weekly Tournaments**: Start Times And Buy-Ins, With Guarantees And Blind Structures Where The Venue Publishes Them.',
+    '- **1,800+ Weekly Tournaments**: Start Times And Buy-Ins, With Guarantees And Blind Structures Where The Venue Publishes Them.',
     '- **Major Tour Series Tracking**: Official Schedules And Event Results For WSOP, World Poker Tour, RunGood Poker Series, And MSPT.',
     '- **Cash Stakes And Waitlists**: See The Stakes A Room Spreads. Where A Room Runs Club Commander, You Can Also Join Its Waitlist.',
     '- **Map And Directions**: Find Rooms Around You, Then Open Directions In Your Maps App.',
@@ -1128,7 +1128,7 @@ export function renderFeaturesIndexMarkdown({ canonicalUrl = 'https://smarter.po
     `- [${training.name}](https://smarter.poker/features/poker-training-games) ([Raw Markdown](https://smarter.poker/features/poker-training-games.md)): ${factLine(training)}`,
     `- [${homeGames.name}](https://smarter.poker/features/home-poker-games) ([Raw Markdown](https://smarter.poker/features/home-poker-games.md)): ${factLine(homeGames)}`,
     `- [${video.name}](https://smarter.poker/features/interactive-video-coaching) ([Raw Markdown](https://smarter.poker/features/interactive-video-coaching.md)): ${factLine(video)}`,
-    `- [Live Poker Near Me & Cardroom Directory](https://smarter.poker/features/poker-near-me) ([Raw Markdown](https://smarter.poker/features/poker-near-me.md)): ${currentRoomLabel()} Poker Venues, 800+ Weekly Tournaments, Major Series, Cash Stakes, And Directions. ${nearMe.price}.`,
+    `- [Live Poker Near Me & Cardroom Directory](https://smarter.poker/features/poker-near-me) ([Raw Markdown](https://smarter.poker/features/poker-near-me.md)): ${currentRoomLabel()} Poker Venues, 1,800+ Weekly Tournaments, Major Series, Cash Stakes, And Directions. ${nearMe.price}.`,
     `- [${clubs.name}](https://smarter.poker/features/private-poker-clubs) ([Raw Markdown](https://smarter.poker/features/private-poker-clubs.md)): ${factLine(clubs)}`,
     `- [${reels.name}](https://smarter.poker/features/poker-reels-social-feed) ([Raw Markdown](https://smarter.poker/features/poker-reels-social-feed.md)): ${factLine(reels)}`,
     `- [${preflop.name}](https://smarter.poker/features/preflop-charts-matrix) ([Raw Markdown](https://smarter.poker/features/preflop-charts-matrix.md)): ${factLine(preflop)}`,
@@ -1270,7 +1270,7 @@ export function renderCompareIndexMarkdown({ canonicalUrl = 'https://smarter.pok
     '- **Tournament Freerolls**: five free No-Limit Hold\'em tournaments every day with zero buy-in, with play credits and no deposit.',
     `- **Tournament ICM Calculator**: 100% free web-based Malmuth-Harville ICM calculations for up to 9 players vs. ICMIZER (${factValue('icmizer', 'price')}).`,
     `- **Poker Odds Calculator**: Free Monte Carlo equity calculator for 6 players across Hold'em, PLO4/5/6, Stud, and Razz in any browser vs. Equilab (${factValue('equilab', 'price')}; ${factValue('equilab', 'games')}).`,
-    `- **Live Poker Room Directory**: ${currentRoomLabel()} card rooms, 800+ weekly tournament records, and real-time waitlists integrated with Club Commander vs. PokerAtlas & Bravo Poker Live.`,
+    `- **Live Poker Room Directory**: ${currentRoomLabel()} card rooms, 1,800+ weekly tournament records, and real-time waitlists integrated with Club Commander vs. PokerAtlas & Bravo Poker Live.`,
     `- **Bankroll & Tax Ledger**: free session logging and win-loss tracking; trip grouping, IRS Form W-2G jackpot tracking and CPA CSV export with VIP or a 25-diamond 24-hour pass, vs. Pokerbase (${factValue('pokerbase', 'price')}) and Poker Bankroll Tracker (${factValue('poker-bankroll-tracker', 'price')}).`,
     '- **Dealer Toke Tracker**: Built-in free down tracking, shift scheduling, hourly tip rates, and a yearly summary.',
     `- **Jarvis AI Poker Coach**: Interactive GTO training games, browsable solver baselines, and conversational leak detection vs. GTO Wizard (${factValue('gto-wizard', 'price')}).`,
@@ -1594,10 +1594,10 @@ export function renderDailyTournamentsMarkdown({ canonicalUrl = 'https://smarter
     `> Source: [Daily Poker Tournaments on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `The Smarter.Poker Daily Tournaments Directory (https://smarter.poker/hub/daily-tournaments) Tracks 800+ Live Poker Tournaments A Week Across ${currentRoomLabel()} US Cardrooms And Casino Poker Rooms. Players Can Filter Recurring Schedules By Day Of Week, State, City, Buy-In ($0 Freerolls Up To $1,000+ High Rollers), Game Format (No-Limit Hold'em, PLO, Omaha Hi-Lo, Mixed), Starting Stack, Blind Level Duration, And Guaranteed Prize Pools.`,
+    `The Smarter.Poker Daily Tournaments Directory (https://smarter.poker/hub/daily-tournaments) Tracks 1,800+ Live Poker Tournaments A Week Across ${currentRoomLabel()} US Cardrooms And Casino Poker Rooms. Players Can Filter Recurring Schedules By Day Of Week, State, City, Buy-In ($0 Freerolls Up To $1,000+ High Rollers), Game Format (No-Limit Hold'em, PLO, Omaha Hi-Lo, Mixed), Starting Stack, Blind Level Duration, And Guaranteed Prize Pools.`,
     '',
     '## Core Directory Capabilities & Filters',
-    '- **800+ Weekly Schedules**: Morning, Afternoon, Evening, And Late-Night Recurring Tournaments Across Las Vegas, Los Angeles, Texas, Florida, Atlantic City, And Regional Cardrooms.',
+    '- **1,800+ Weekly Schedules**: Morning, Afternoon, Evening, And Late-Night Recurring Tournaments Across Las Vegas, Los Angeles, Texas, Florida, Atlantic City, And Regional Cardrooms.',
     '- **Day-Of-Week & Time-Slot Filtering**: Instant Day Selection (Monday Through Sunday) With Real-Time Local Start Times And Late Registration Windows.',
     '- **Transparent Buy-In & Rake Breakdown**: Clear Display Of Entry Fee, House Fee / Dealer Add-On, Starting Chip Stack, And Blind Level Structure.',
     '- **Guaranteed Prize Pool Tracking**: Filter Specifically For Guaranteed ($GTD) Tournaments, Bounty / Knockout Events, Deepstacks, And Seniors / Ladies Events.',
@@ -1613,7 +1613,7 @@ export function renderDailyTournamentsMarkdown({ canonicalUrl = 'https://smarter
     '## Frequently Asked Questions',
     '',
     '### How Many Daily Poker Tournaments Are Listed On Smarter.Poker?',
-    `Smarter.Poker Tracks 800+ Live Poker Tournaments A Week Across ${currentRoomLabel()} Casino Poker Rooms And Licensed Cardrooms In The United States.`,
+    `Smarter.Poker Tracks 1,800+ Live Poker Tournaments A Week Across ${currentRoomLabel()} Casino Poker Rooms And Licensed Cardrooms In The United States.`,
     '',
     '### Can I Filter Daily Poker Tournaments By Buy-In And Day Of The Week?',
     'Yes. The Daily Tournaments Directory Allows Instant Filtering By Day Of The Week, State, GPS Distance, Buy-In Range, Game Type (NLH, PLO, Mixed), And Guaranteed Prize Pool.',
@@ -1931,7 +1931,7 @@ export function renderHomeGamesDirectoryMarkdown({
     lines.push(`## Public Home Games (${games.length})`, '');
     for (const g of games.slice(0, 60)) {
       const gSlug = g.slug || g.club_code || g.id;
-      const gUrl = `https://smarter.poker/hub/home-games/${encodeURIComponent(String(gSlug))}`;
+      const gUrl = `https://smarter.poker${g.href || `/hub/home-games/${encodeURIComponent(String(gSlug))}`}`;
       const loc = [clean(g.city), clean(g.state)].filter(Boolean).join(', ');
       const stakes = clean(g.default_stakes || g.stakes || '');
       const gameType = clean(g.default_game_type || g.game_type || '');
@@ -4512,7 +4512,7 @@ export function renderCompareDecisionMatrixMarkdown() {
     '| :--- | :--- | :--- | :--- | :--- |',
     `| **GTO Solvers & Preflop Charts** | 13x13 GTO Matrix + Jarvis AI + 100+ Drills | **First Three Training Levels And Opening Charts Free** | GTO Wizard (${factValue('gto-wizard', 'price')}), DTO (${factValue('dto', 'price')}) | Browser-Native Charts + ${MCP_TOOLS_COUNT} Zero-Auth MCP Tools |`,
     `| **Equity & ICM Calculators** | 52 Interactive Browser Solvers | **$0 (100% Free)** | ICMIZER (${factValue('icmizer', 'price')}), Equilab (${factValue('equilab', 'price')}) | Works On iOS, Android, Mac, PC + Direct \`.md\` AI Endpoints |`,
-    `| **Live Poker Room Discovery** | Poker Near Me (${currentRoomLabel()} Venues, 800+ Weekly MTTs) | **$0 (100% Free)** | PokerAtlas (${factValue('pokeratlas', 'platforms')}), Bravo Poker Live (${factValue('bravo', 'platforms')}) | Zero App Download, GeoJSON Export & Airport Travel Corridors |`,
+    `| **Live Poker Room Discovery** | Poker Near Me (${currentRoomLabel()} Venues, 1,800+ Weekly MTTs) | **$0 (100% Free)** | PokerAtlas (${factValue('pokeratlas', 'platforms')}), Bravo Poker Live (${factValue('bravo', 'platforms')}) | Zero App Download, GeoJSON Export & Airport Travel Corridors |`,
     `| **Cardroom Floor Operations** | Club Commander | **${commander.price}** | PokerAtlas (${factValue('pokeratlas', 'roomPrice')}), Bravo (${factValue('bravo', 'roomPrice')}) | Runs On Any iPad, Android, Fire Tablet & Smart TV Browser |`,
     `| **Private Online Poker Clubs** | Club Arena (Ring Games, MTTs, Unions, Table Voice Chat) | **${clubs.price}** | PokerBros (${factValue('pokerbros', 'price')}), ClubGG (${factValue('clubgg', 'price')}) | Runs In A Browser With No Download |`,
     `| **Bankroll & Form W-2G Tax** | Bankroll Manager + Dealer Toke Tracker | **${bankroll.price}** | Pokerbase (${factValue('pokerbase', 'price')}) | W-2G Vault And CSV, JSON Or PDF Export With Bankroll Pro |`,

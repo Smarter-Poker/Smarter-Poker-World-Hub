@@ -56,7 +56,7 @@ Format your response exactly like this with clear separators:
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '400px',
@@ -72,7 +72,7 @@ Format your response exactly like this with clear separators:
                 <div>
                     <h4 style={{
                         margin: 0,
-                        color: '#FFD700',
+                        color: '#86daff',
                         fontSize: '14px',
                         fontWeight: 600
                     }}>
@@ -89,7 +89,7 @@ Format your response exactly like this with clear separators:
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -105,7 +105,7 @@ Format your response exactly like this with clear separators:
                     <div style={{
                         width: '50px',
                         height: '50px',
-                        background: 'linear-gradient(135deg, #f44336, #FF9800)',
+                        background: 'linear-gradient(135deg, #f44336, #86daff)',
                         borderRadius: '50%',
                         display: 'flex',
                         alignItems: 'center',
@@ -117,7 +117,7 @@ Format your response exactly like this with clear separators:
                     </div>
                     <span style={{
                         fontSize: '10px',
-                        color: '#FF9800',
+                        color: '#86daff',
                         fontWeight: 600
                     }}>
                         AGGRO
@@ -135,7 +135,7 @@ Format your response exactly like this with clear separators:
                     <div style={{
                         width: '50px',
                         height: '50px',
-                        background: 'linear-gradient(135deg, #2196F3, #4CAF50)',
+                        background: 'linear-gradient(135deg, #2196F3, #0284C7)',
                         borderRadius: '50%',
                         display: 'flex',
                         alignItems: 'center',
@@ -147,7 +147,7 @@ Format your response exactly like this with clear separators:
                     </div>
                     <span style={{
                         fontSize: '10px',
-                        color: '#4CAF50',
+                        color: '#38A6EE',
                         fontWeight: 600
                     }}>
                         SAFE
@@ -159,7 +159,7 @@ Format your response exactly like this with clear separators:
             <div style={{ marginBottom: '12px' }}>
                 <label style={{
                     fontSize: '10px',
-                    color: 'rgba(255, 215, 0, 0.7)',
+                    color: 'rgba(134, 218, 255, 0.7)',
                     display: 'block',
                     marginBottom: '6px'
                 }}>
@@ -174,7 +174,7 @@ Format your response exactly like this with clear separators:
                         width: '100%',
                         padding: '10px',
                         background: 'rgba(0, 0, 0, 0.3)',
-                        border: '1px solid rgba(255, 215, 0, 0.2)',
+                        border: '1px solid rgba(134, 218, 255, 0.2)',
                         borderRadius: '8px',
                         color: '#fff',
                         fontSize: '12px',
@@ -188,7 +188,7 @@ Format your response exactly like this with clear separators:
                 <p style={{
                     margin: '0 0 6px 0',
                     fontSize: '10px',
-                    color: 'rgba(255, 215, 0, 0.7)'
+                    color: 'rgba(134, 218, 255, 0.7)'
                 }}>
                     Quick Examples:
                 </p>
@@ -199,8 +199,8 @@ Format your response exactly like this with clear separators:
                             onClick={() => setScenario(ex)}
                             style={{
                                 padding: '4px 8px',
-                                background: 'rgba(255, 215, 0, 0.1)',
-                                border: '1px solid rgba(255, 215, 0, 0.2)',
+                                background: 'rgba(134, 218, 255, 0.1)',
+                                border: '1px solid rgba(134, 218, 255, 0.2)',
                                 borderRadius: '4px',
                                 color: 'rgba(255, 255, 255, 0.7)',
                                 fontSize: '9px',
@@ -222,8 +222,8 @@ Format your response exactly like this with clear separators:
                     width: '100%',
                     padding: '12px',
                     background: scenario.trim()
-                        ? 'linear-gradient(135deg, #FFD700, #FFA500)'
-                        : 'rgba(255, 215, 0, 0.2)',
+                        ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
+                        : 'rgba(134, 218, 255, 0.2)',
                     border: 'none',
                     borderRadius: '8px',
                     color: scenario.trim() ? '#000' : 'rgba(255, 255, 255, 0.4)',

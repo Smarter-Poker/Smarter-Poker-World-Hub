@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { rememberLockTest, checkLockTest } from '../../lib/push/lockTestResult.mjs';
 import AttentionSettings from './AttentionSettings';
 import JoinDeliverySettings from './JoinDeliverySettings';
+import FavoriteReminderOptions from './FavoriteReminderOptions';
 import Switch from '../ui/Switch';
 import {
     enablePush, disablePush, sendTestPush, requestLockScreenTest,
@@ -23,7 +24,7 @@ import {
     thisDeviceServerEnrolled, isOptedOut,
 } from '../../lib/push-client';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
-import { groupedPushTypes } from '../../lib/push/push-prefs';
+import { groupedPushTypes, OPT_IN_PUSH_TYPES } from '../../lib/push/push-prefs';
 import { useToastStore } from '../../stores/toastStore';
 import { supabase } from '../../lib/supabase';
 
@@ -287,7 +288,7 @@ function DevicePreferences({
         const priorVal = prefs[key];
         setPrefs((prev) => {
             const next = { ...prev };
-            if (enabled) delete next[key]; else next[key] = false;
+            if (enabled && !OPT_IN_PUSH_TYPES.has(key)) delete next[key]; else next[key] = enabled;
             return next;
         }); // optimistic
 
@@ -387,7 +388,7 @@ function DevicePreferences({
     const blocked = permission === 'denied';
     const needsIosInstall = !supported && isIos() && !isIosStandalonePwa();
 
-    const dotClass = blocked ? 'bg-red-500' : subscribed ? 'bg-teal-400' : 'bg-gray-500';
+    const dotClass = blocked ? 'bg-red-500' : subscribed ? 'bg-sky-400' : 'bg-gray-500';
     const statusText = blocked
         ? 'Blocked in browser settings'
         : subscribed ? 'On for this device' : 'Off';
@@ -465,7 +466,7 @@ function DevicePreferences({
                     type="button"
                     onClick={handleTest}
                     disabled={testing}
-                    className="mt-4 rounded-lg border border-teal-500/40 bg-teal-500/10 px-4 py-2 text-sm font-medium text-teal-200 hover:bg-teal-500/20 disabled:opacity-50"
+                    className="mt-4 rounded-lg border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm font-medium text-sky-200 hover:bg-sky-500/20 disabled:opacity-50"
                 >
                     {testing ? 'Sending...' : 'Send Test Notification'}
                 </button>
@@ -607,7 +608,7 @@ function DevicePreferences({
 
                     <h4 className="mt-6 text-sm font-semibold">Alert Categories</h4>
                     <p className="mb-3 text-xs text-gray-400">
-                        Everything Is On Unless You Switch It Off. Changes Save Instantly.
+                        Everything Is On Unless You Switch It Off, Except Where It Says Otherwise. Changes Save Instantly.
                     </p>
 
                     {loadingPrefs ? (
@@ -618,8 +619,8 @@ function DevicePreferences({
                                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{group}</p>
                                 <div className="space-y-2">
                                     {types.map((t) => {
-                                        const on = prefs[t.key] !== false;
-                                        return (
+                                        const on = OPT_IN_PUSH_TYPES.has(t.key) ? prefs[t.key] === true : prefs[t.key] !== false;
+                                        const row = (
                                             <div key={t.key} className="flex items-center justify-between gap-4 rounded-lg bg-white/5 px-3 py-2">
                                                 <div className="min-w-0">
                                                     <p className="truncate text-sm">{t.label}</p>
@@ -631,6 +632,15 @@ function DevicePreferences({
                                                     onChange={(next) => handleType(t.key, next)}
                                                     label={t.label}
                                                 />
+                                            </div>
+                                        );
+                                        if (t.key !== 'tournament_favorite') return row;
+                                        // When and what: drawn only when the server has the options.
+                                        return (
+                                            <div key={t.key} className="space-y-2">
+                                                {row}
+                                                <FavoriteReminderOptions authFetch={authFetch} disabled={muteAll || !on}
+                                                    onError={(message) => toast('error', message)} />
                                             </div>
                                         );
                                     })}

@@ -654,8 +654,12 @@ export function planMagazineQrCodes(pages = []) {
     return plan;
 }
 
-/** Outlets whose feed picture is always their own share card, never a photograph. */
-export const OUTLET_SHARE_CARD_HOSTS = Object.freeze(['pokerfuse.com']);
+/**
+ * Outlets whose feed picture is their own advertising, never a photograph:
+ * Pokerfuse sends its share card, and Upswing, a rival training site, sends
+ * promotional art (a "25% Off" course banner reached page 5 of December 2026).
+ */
+export const OUTLET_SHARE_CARD_HOSTS = Object.freeze(['pokerfuse.com', 'upswingpoker.com']);
 
 const SHARE_CARD_PATH_RE = /\/(?:share|og|opengraph|og[-_]image|opengraph[-_]image|social[-_]?cards?|share[-_]?cards?|twitter[-_]image)(?:[/._-]|$)/i;
 
@@ -1054,6 +1058,39 @@ export function magazineReaderHandForPage(page, readerHand) {
     return normalizeManifestReaderHand(readerHand);
 }
 
+/** The month printed as Issue #1. The month before it went out as a preview (Dan, 2027-01-01). */
+export const MAGAZINE_FIRST_ISSUE_PERIOD = '2026-12';
+
+/**
+ * The number an issue prints, from its month: December 2026 is 1, January 2027
+ * is 2. Zero or less is a preview; null means the month is unknown. Takes a
+ * 'YYYY-MM' period, a manifest or a magazine_issues row.
+ *
+ * magazine_issues.issue_number is NOT this number. It started at 1 with the
+ * preview, orders the issues and answers old by-number links; never print it.
+ */
+export function magazineIssueNumberFor(source) {
+    const period = String(
+        (source && typeof source === 'object' ? source.issuePeriod || source.issue_period : source) || ''
+    ).trim();
+    if (!isValidIssuePeriod(period)) return null;
+    const months = (p) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5, 7));
+    return months(period) - months(MAGAZINE_FIRST_ISSUE_PERIOD) + 1;
+}
+
+/** 'Issue #1', or 'No. 1' with prefix 'No. '; 'Preview Issue' before the first issue. */
+export function magazineIssueLabel(source, prefix = 'Issue #') {
+    const n = magazineIssueNumberFor(source);
+    if (n === null) return 'Monthly Issue';
+    return n < 1 ? 'Preview Issue' : `${prefix}${n}`;
+}
+
+/** schema.org issueNumber: '1', or 'Preview' before the first issue. */
+export function magazineIssueNumberText(source) {
+    const n = magazineIssueNumberFor(source);
+    return n === null ? '' : n < 1 ? 'Preview' : String(n);
+}
+
 /**
  * Defensive normalizer ensuring reader, flipbook, and print pages always receive
  * a valid, complete manifest structure.
@@ -1199,7 +1236,20 @@ const COVER_DIR = '/images/magazine/covers';
 const COVER_PATH_RE = /^\/images\/magazine\/covers\/[a-z0-9-]+-(?:web|print)\.jpg$/;
 
 /** Issue period to its picked cover. A period with no entry keeps the photo cover. */
-export const COMMISSIONED_COVERS = Object.freeze({});
+export const COMMISSIONED_COVERS = Object.freeze({
+    // The January 1, 2027 release. Dan left the choice to Claude that day; to swap it, change this entry and its two files.
+    '2026-12': {
+        art: "2026-12-step-inside",
+        alt: "December 2026 cover: Step Inside, The Future Of The Game. A steel spade doorway opens onto a poker room lit in blue.",
+        headline: "Step Inside: The Future Of The Game",
+        subheadline: "Train, Compete And Find Your Next Game, All In One Place",
+        lines: [
+            { label: "New On Smarter.Poker", line: "What We Added In December", pageNumber: 40, kind: "new_on_smarter_poker" },
+            { label: "The Strategy Lab", line: "No Limit, ICM And Omaha", pageNumber: 26, kind: "strategy_nlh" },
+            { label: "Champions Board", line: "December's Title Winners", pageNumber: 20, kind: "poy_standings" },
+        ],
+    },
+});
 
 /** The site path of a commissioned cover file, or '' for any other picture. */
 export function commissionedCoverPath(rawUrl) {

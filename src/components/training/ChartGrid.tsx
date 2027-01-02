@@ -47,7 +47,7 @@ const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 // Position colors
 const POSITION_COLORS: Record<string, string> = {
     BTN: '#00d4ff',
-    CO: '#00ff88',
+    CO: '#f4f8ff',
     HJ: '#86daff',
     MP: '#38bdf8',
     UTG: '#ff4444',
@@ -109,8 +109,8 @@ const getCellStyle = (row: number, col: number, isSelected: boolean, isHighlight
 
     // Result states
     if (result === 'correct') {
-        background = 'rgba(0, 255, 136, 0.5)';
-        borderColor = '#00ff88';
+        background = 'rgba(143, 166, 190, 0.5)';
+        borderColor = '#8fa6be';
     } else if (result === 'wrong') {
         background = 'rgba(255, 68, 68, 0.5)';
         borderColor = '#ff4444';
@@ -163,12 +163,12 @@ const ChartGrid: React.FC<ChartGridProps> = ({
             case '3bet_defend':
                 return [
                     { action: '3BET', label: '3-BET', color: '#ff4444' },
-                    { action: 'CALL', label: 'CALL', color: '#00ff88' },
+                    { action: 'CALL', label: 'CALL', color: '#f4f8ff' },
                     { action: 'FOLD', label: 'FOLD', color: '#666666' },
                 ];
             case 'bb_defense':
                 return [
-                    { action: 'CALL', label: 'CALL', color: '#00ff88' },
+                    { action: 'CALL', label: 'CALL', color: '#f4f8ff' },
                     { action: 'FOLD', label: 'FOLD', color: '#666666' },
                 ];
             default:
@@ -337,7 +337,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
                             animate={{ scale: 1 }}
                             style={{
                                 ...styles.resultCard,
-                                borderColor: resultFeedback.isCorrect ? '#00ff88' : '#ff4444',
+                                borderColor: resultFeedback.isCorrect ? '#f4f8ff' : '#ff4444',
                             }}
                         >
                             <div style={{
@@ -349,7 +349,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
                             <div style={{
                                 fontSize: 24,
                                 fontWeight: 700,
-                                color: resultFeedback.isCorrect ? '#00ff88' : '#ff4444',
+                                color: resultFeedback.isCorrect ? '#f4f8ff' : '#ff4444',
                                 marginBottom: 8,
                             }}>
                                 {resultFeedback.isCorrect ? 'CORRECT!' : 'WRONG!'}
@@ -494,7 +494,7 @@ const styles: Record<string, React.CSSProperties> = {
         top: 2,
         right: 2,
         fontSize: 12,
-        color: '#00ff88',
+        color: '#f4f8ff',
     },
     xMark: {
         position: 'absolute',

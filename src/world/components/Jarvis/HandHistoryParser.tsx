@@ -188,7 +188,7 @@ What should I have done differently? What are the key decision points?`;
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '450px',
@@ -203,7 +203,7 @@ What should I have done differently? What are the key decision points?`;
             }}>
                 <h4 style={{
                     margin: 0,
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '14px',
                     fontWeight: 600
                 }}>
@@ -215,7 +215,7 @@ What should I have done differently? What are the key decision points?`;
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: 'rgba(255, 215, 0, 0.6)',
+                            color: 'rgba(134, 218, 255, 0.6)',
                             fontSize: '18px',
                             cursor: 'pointer'
                         }}
@@ -248,8 +248,8 @@ Dealt to Hero [Ah Kh]
                         width: '100%',
                         height: '150px',
                         padding: '12px',
-                        background: dragOver ? 'rgba(255, 215, 0, 0.15)' : 'rgba(0, 0, 0, 0.3)',
-                        border: `1px solid ${dragOver ? '#FFD700' : 'rgba(255, 215, 0, 0.2)'}`,
+                        background: dragOver ? 'rgba(134, 218, 255, 0.15)' : 'rgba(0, 0, 0, 0.3)',
+                        border: `1px solid ${dragOver ? '#86daff' : 'rgba(134, 218, 255, 0.2)'}`,
                         borderRadius: '8px',
                         color: '#fff',
                         fontSize: '11px',
@@ -265,10 +265,10 @@ Dealt to Hero [Ah Kh]
                         bottom: '8px',
                         right: '8px',
                         padding: '4px 8px',
-                        background: 'rgba(255, 215, 0, 0.2)',
-                        border: '1px solid rgba(255, 215, 0, 0.3)',
+                        background: 'rgba(134, 218, 255, 0.2)',
+                        border: '1px solid rgba(134, 218, 255, 0.3)',
                         borderRadius: '4px',
-                        color: '#FFD700',
+                        color: '#86daff',
                         fontSize: '10px',
                         cursor: 'pointer'
                     }}
@@ -289,15 +289,15 @@ Dealt to Hero [Ah Kh]
             {parsedHand && (
                 <div style={{
                     padding: '12px',
-                    background: 'rgba(100, 255, 100, 0.1)',
-                    border: '1px solid rgba(100, 255, 100, 0.3)',
+                    background: 'rgba(171, 227, 254, 0.1)',
+                    border: '1px solid rgba(171, 227, 254, 0.3)',
                     borderRadius: '8px',
                     marginBottom: '12px'
                 }}>
                     <p style={{
                         margin: '0 0 8px 0',
                         fontSize: '12px',
-                        color: '#4CAF50',
+                        color: '#38A6EE',
                         fontWeight: 600
                     }}>
                         ✓ Hand Parsed Successfully
@@ -310,22 +310,22 @@ Dealt to Hero [Ah Kh]
                         color: 'rgba(255, 255, 255, 0.8)'
                     }}>
                         <div>
-                            <strong style={{ color: '#FFD700' }}>Site:</strong> {parsedHand.site}
+                            <strong style={{ color: '#86daff' }}>Site:</strong> {parsedHand.site}
                         </div>
                         <div>
-                            <strong style={{ color: '#FFD700' }}>Stakes:</strong> {parsedHand.stakes}
+                            <strong style={{ color: '#86daff' }}>Stakes:</strong> {parsedHand.stakes}
                         </div>
                         <div>
-                            <strong style={{ color: '#FFD700' }}>Hero:</strong> {parsedHand.heroCards.join(' ') || 'N/A'}
+                            <strong style={{ color: '#86daff' }}>Hero:</strong> {parsedHand.heroCards.join(' ') || 'N/A'}
                         </div>
                         <div>
-                            <strong style={{ color: '#FFD700' }}>Board:</strong> {parsedHand.board.join(' ') || 'Preflop'}
+                            <strong style={{ color: '#86daff' }}>Board:</strong> {parsedHand.board.join(' ') || 'Preflop'}
                         </div>
                         <div>
-                            <strong style={{ color: '#FFD700' }}>Pot:</strong> ${parsedHand.pot}
+                            <strong style={{ color: '#86daff' }}>Pot:</strong> ${parsedHand.pot}
                         </div>
                         <div>
-                            <strong style={{ color: '#FFD700' }}>Actions:</strong> {parsedHand.actions.length}
+                            <strong style={{ color: '#86daff' }}>Actions:</strong> {parsedHand.actions.length}
                         </div>
                     </div>
                 </div>
@@ -337,7 +337,7 @@ Dealt to Hero [Ah Kh]
                 color: 'rgba(255, 255, 255, 0.5)',
                 marginBottom: '12px'
             }}>
-                <strong style={{ color: '#FFD700' }}>Supported:</strong> PokerStars, GGPoker (Partial), ACR (Partial)
+                <strong style={{ color: '#86daff' }}>Supported:</strong> PokerStars, GGPoker (Partial), ACR (Partial)
             </div>
 
             {/* Action Button */}
@@ -348,8 +348,8 @@ Dealt to Hero [Ah Kh]
                     width: '100%',
                     padding: '12px',
                     background: parsedHand
-                        ? 'linear-gradient(135deg, #FFD700, #FFA500)'
-                        : 'rgba(255, 215, 0, 0.2)',
+                        ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
+                        : 'rgba(134, 218, 255, 0.2)',
                     border: 'none',
                     borderRadius: '8px',
                     color: parsedHand ? '#000' : 'rgba(255, 255, 255, 0.3)',

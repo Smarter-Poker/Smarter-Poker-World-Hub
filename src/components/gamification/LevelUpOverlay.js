@@ -46,14 +46,14 @@ export default function LevelUpOverlay({
                     angle: 60,
                     spread: 55,
                     origin: { x: 0, y: 0.7 },
-                    colors: ['#FFD700', '#00D4FF', '#00ff88'],
+                    colors: ['#FFD700', '#00D4FF', '#f4f8ff'],
                 });
                 fireConfetti({
                     particleCount: 3,
                     angle: 120,
                     spread: 55,
                     origin: { x: 1, y: 0.7 },
-                    colors: ['#FFD700', '#00D4FF', '#00ff88'],
+                    colors: ['#FFD700', '#00D4FF', '#f4f8ff'],
                 });
 
                 if (Date.now() < end) {
@@ -68,7 +68,7 @@ export default function LevelUpOverlay({
                     particleCount: 100,
                     spread: 100,
                     origin: { y: 0.5 },
-                    colors: ['#FFD700', '#00D4FF', '#00ff88', '#ff6600'],
+                    colors: ['#FFD700', '#00D4FF', '#f4f8ff', '#ff6600'],
                 });
             }, 500);
 
@@ -131,19 +131,19 @@ export default function LevelUpOverlay({
                                 width: 150,
                                 height: 150,
                                 borderRadius: '50%',
-                                background: 'linear-gradient(135deg, #FFD700, #ff8c00, #ff6600)',
+                                background: 'linear-gradient(135deg, #86daff, #5fa8d3, #0c55c0)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                boxShadow: '0 0 60px rgba(255, 215, 0, 0.6), 0 0 120px rgba(255, 215, 0, 0.3)',
+                                boxShadow: '0 0 60px rgba(134, 218, 255, 0.6), 0 0 120px rgba(134, 218, 255, 0.3)',
                                 position: 'relative',
                             }}
                             animate={{
                                 scale: [1, 1.1, 1],
                                 boxShadow: [
-                                    '0 0 60px rgba(255, 215, 0, 0.6), 0 0 120px rgba(255, 215, 0, 0.3)',
-                                    '0 0 80px rgba(255, 215, 0, 0.8), 0 0 160px rgba(255, 215, 0, 0.4)',
-                                    '0 0 60px rgba(255, 215, 0, 0.6), 0 0 120px rgba(255, 215, 0, 0.3)',
+                                    '0 0 60px rgba(134, 218, 255, 0.6), 0 0 120px rgba(134, 218, 255, 0.3)',
+                                    '0 0 80px rgba(134, 218, 255, 0.8), 0 0 160px rgba(134, 218, 255, 0.4)',
+                                    '0 0 60px rgba(134, 218, 255, 0.6), 0 0 120px rgba(134, 218, 255, 0.3)',
                                 ],
                             }}
                             transition={{
@@ -161,14 +161,14 @@ export default function LevelUpOverlay({
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                border: '3px solid rgba(255, 215, 0, 0.5)',
+                                border: '3px solid rgba(134, 218, 255, 0.5)',
                             }}>
                                 <span style={{
                                     fontSize: 48,
                                     fontWeight: 900,
                                     fontFamily: 'Rajdhani, sans-serif',
-                                    color: '#FFD700',
-                                    textShadow: '0 0 20px rgba(255, 215, 0, 0.5)',
+                                    color: '#86daff',
+                                    textShadow: '0 0 20px rgba(134, 218, 255, 0.5)',
                                 }}>
                                     {level}
                                 </span>
@@ -211,12 +211,12 @@ export default function LevelUpOverlay({
                                 fontSize: 48,
                                 fontWeight: 900,
                                 fontFamily: 'Rajdhani, sans-serif',
-                                background: 'linear-gradient(135deg, #FFD700, #00D4FF)',
+                                background: 'linear-gradient(135deg, #86daff, #00D4FF)',
                                 WebkitBackgroundClip: 'text',
                                 WebkitTextFillColor: 'transparent',
                                 textAlign: 'center',
                                 margin: 0,
-                                textShadow: '0 0 40px rgba(255, 215, 0, 0.3)',
+                                textShadow: '0 0 40px rgba(134, 218, 255, 0.3)',
                             }}
                         >
                             {title}
@@ -270,7 +270,7 @@ export default function LevelUpOverlay({
                                         <span>{reward.icon}</span>
                                         <span style={{
                                             fontWeight: 700,
-                                            color: '#FFD700',
+                                            color: '#86daff',
                                         }}>
                                             +{reward.amount}
                                         </span>

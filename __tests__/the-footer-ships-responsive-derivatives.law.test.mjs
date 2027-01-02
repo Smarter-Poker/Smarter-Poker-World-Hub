@@ -80,14 +80,32 @@ for (const world of generated) {
   });
 }
 
+// Replaced on 2027-01-01, when green left the footers. A phone with the app open still asks
+// for these by name, so they stay one release (scripts/ci/check-open-app-pictures.mjs).
+// Delete the files and their names here together.
+const RETIRING = new Set([
+  'footer-bankroll-manager-v2-1280.9db36d0959.webp',
+  'footer-bankroll-manager-v2-2172.5d623174be.webp',
+  'footer-bankroll-manager-v2-640.b3e16e65bd.webp',
+  'footer-bankroll-manager-v2-960.6da11d7854.webp',
+  'footer-poker-trivia-v2-1916.d526120ec9.webp',
+  'footer-poker-trivia-v2-640.8127741cce.webp',
+  'footer-poker-trivia-v2-960.ce11e590da.webp',
+  'footer-training-games-v2-1280.42f1ba1384.webp',
+  'footer-training-games-v2-2081.28742e5649.webp',
+  'footer-training-games-v2-640.e4f2080787.webp',
+  'footer-training-games-v2-960.1bf0ec0529.webp',
+]);
+
 test('no footer derivative is left on disk unreferenced', () => {
   const referenced = new Set(config.worlds.flatMap((world) => (world.artwork?.sources || [])
     .flatMap((source) => source.srcSet.split(',').map((entry) => entry.trim().split(/\s+/)[0].split('/').pop()))));
   for (const file of readdirSync(FOOTER_DIR)) {
     if (!file.endsWith('.webp')) continue;
-    assert.ok(referenced.has(file), `${file} is not referenced by any footer`);
+    assert.ok(referenced.has(file) || RETIRING.has(file), `${file} is not referenced by any footer`);
     assert.ok(statSync(join(FOOTER_DIR, file)).size > 0);
   }
+  for (const file of RETIRING) assert.ok(!referenced.has(file), `${file} is in use again, so it is not retiring`);
 });
 
 test('the footer renders the sources ahead of the approved PNG', () => {

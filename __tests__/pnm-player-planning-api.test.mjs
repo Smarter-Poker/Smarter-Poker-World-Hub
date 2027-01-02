@@ -215,7 +215,7 @@ test('venue game preferences never claim an unimplemented background sender or a
     const res = { headers: {}, setHeader(key, value) { this.headers[key] = value; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
     await route({ method: 'POST', headers: { authorization: 'Bearer isolated-not-a-real-session' }, body: { venue_name: 'Venue', game_type: 'NLH' } }, res);
     assert.equal(res.headers['Cache-Control'], 'private, no-store');
-    if (['new', 'existing'].includes(mode)) { assert.equal(res.statusCode, mode === 'new' ? 201 : 200); assert.equal(res.body.delivery_status, 'preference_only'); assert.match(res.body.message, /Background Game-Start Delivery Is Not Available/); }
+    if (['new', 'existing'].includes(mode)) { assert.equal(res.statusCode, mode === 'new' ? 201 : 200); assert.equal(res.body.delivery_status, 'when_players_confirm'); assert.match(res.body.message, /When Two Players There Confirm/); }
     else { assert.equal(res.statusCode, 500); assert.equal(res.body.delivery_status, undefined); }
     assert.equal(writes, ['new', 'missing'].includes(mode) ? 1 : 0);
   }
@@ -224,4 +224,9 @@ test('trip validation preserves private planning values but refuses extra URL or
   assert.deepEqual(contracts.validateTripDocument(trip), { ...trip, seriesIds: [] });
   assert.throws(() => contracts.validateTripDocument({ ...trip, invitation_token: 'private' }));
   assert.throws(() => contracts.validateSearchDocument({ ...search, location: { ...search.location, lat: 1 } }));
+});
+
+test('a saved-plans answer with no list is a failed read, never a crashed Saved tab', async () => {
+  const source = fs.readFileSync(new URL('../src/services/pokerNearMePlayerPlanning.js', import.meta.url), 'utf8');
+  assert.match(source, /if \(!Array\.isArray\(plans\)\) throw new Error\('Saved Plans Could Not Be Read\. Try Again\.'\)/);
 });

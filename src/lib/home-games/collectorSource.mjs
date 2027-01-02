@@ -1,6 +1,7 @@
 // Server only. The caller supplies a permission-checked source registry row.
 // Never fetch an event's link, embed, redirect, image or user-submitted URL.
 import dns from 'node:dns';
+import http from 'node:http';
 import https from 'node:https';
 import { isIPv4 } from 'node:net';
 import { generalArea } from './safety.mjs';
@@ -17,11 +18,13 @@ const media = {
   html: ['text/html'],
 };
 
+// World Tavern Poker's finder names one area in its address ("?findagame=1083").
+export const PAGE_QUERY = /\?(?:ical=1|findagame=\d{1,6}|(?:[a-z]{1,10})?id=[a-z0-9]{1,8})$/i;
 export function checkedSourceUrl(url) {
   if (typeof url !== 'string' || url.length > 2048 || !url.startsWith('https://')
-      // The one permitted query is the export switch WordPress calendars use.
-      // It is a constant, so no token, filter or address can travel in it.
-      || /[\s\\?#@]/.test(url.replace(/\?ical=1$/, '')) || locationProblem(url)) throw Error('Invalid Source URL');
+      // Two queries are permitted: the export switch WordPress calendars use, and one
+      // short page number ("?venueId=875"). Neither can carry a token, filter or address.
+      || /[\s\\?#@]/.test(url.replace(PAGE_QUERY, '')) || locationProblem(url)) throw Error('Invalid Source URL');
   const parsed = new URL(url);
   if (parsed.port || isIPv4(parsed.hostname) || !/^(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}$/.test(parsed.hostname)
       || /\.(?:local|internal|localhost|home|lan|arpa|onion)$/.test(parsed.hostname)) throw Error('Invalid Source Host');
@@ -68,10 +71,10 @@ export const DISALLOWED = 'Website Disallows Collection';
 
 // Permission is read again on every run, never remembered from registration.
 // `run` holds one answer per website for one run, and spaces out its requests.
-async function robotsAllow(url, run) {
+async function robotsAllow(url, run, robots = true) {
   const { origin, pathname, search } = new URL(url);
   if (!run.has(origin)) {
-    run.set(origin, readPublicSource(origin + '/robots.txt', 'text', GAME_AGENT, true)
+    run.set(origin, readPublicSource(origin + '/robots.txt', 'text', GAME_AGENT, robots)
       .then(body => { const rules = collectionRules(body, GAME_AGENT_NAMES); return { ...rules, next: Date.now() + rules.delay * 1000 }; }));
   }
   let site;
@@ -88,6 +91,17 @@ export async function readSource(source, run = new Map()) {
   const { url, format } = checkedSource(source);
   await robotsAllow(url, run);
   return readPublicSource(url, format, GAME_AGENT);
+}
+
+/**
+ * A league's own published week, at an address written in our code and never one anybody typed.
+ * Two leagues have no secure website. Theirs is read as it is, and may only keep a night we
+ * already list: anybody on the way could have changed the page, so nothing on it is copied
+ * and it gets no larger limit.
+ */
+export async function readLeagueFeed(url, format, run = new Map()) {
+  await robotsAllow(url, run, 'league');
+  return readPublicSource(url, format, GAME_AGENT, false, url.startsWith('http:') ? MAX_BYTES : MAX_PAGE_BYTES);
 }
 
 // Contact discovery uses the same socket-bound public resolver and body limits.
@@ -109,10 +123,9 @@ export async function readBusinessPage(input) {
   }
 }
 
-async function readPublicSource(url, format, agent, robots = false) {
-  const limit = agent.startsWith(BUSINESS_BOT) && !robots ? MAX_PAGE_BYTES : MAX_BYTES;
+async function readPublicSource(url, format, agent, robots = false, limit = agent.startsWith(BUSINESS_BOT) && !robots ? MAX_PAGE_BYTES : MAX_BYTES) {
   const response = await new Promise((resolve, reject) => {
-    https.get(url, {
+    (url.startsWith('http:') ? http : https).get(url, {
       agent: false, family: 4, lookup, signal: AbortSignal.timeout(6000),
       headers: { Accept: media[format].join(', '), 'Accept-Encoding': 'identity',
         'User-Agent': agent },
@@ -130,9 +143,14 @@ async function readPublicSource(url, format, agent, robots = false) {
       throw Error(DISALLOWED);
     }
     const type = response.headers['content-type']?.split(';')[0].trim().toLowerCase();
-    if (response.statusCode !== 200 || !media[format].includes(type)
+    // World Tavern Poker answers every unknown address with its home page. For a league named in our
+    // code that is no rules file, unless the page is one that stops a visitor to check it. For any
+    // other website it stays an answer nobody can read.
+    const home = robots === 'league' && type === 'text/html';
+    if (response.statusCode !== 200 || !(home || media[format].includes(type))
         || (response.headers['content-encoding'] || 'identity') !== 'identity') {
-      throw Error('Unexpected Source Response');
+      // A page that is gone says something. A page that will not answer a robot says nothing.
+      throw Object.assign(Error('Unexpected Source Response'), { gone: [404, 410].includes(response.statusCode) });
     }
     let size = 0;
     const chunks = [];
@@ -144,7 +162,10 @@ async function readPublicSource(url, format, agent, robots = false) {
     }
     // An empty robots file is a complete answer: it sets no rule.
     if ((!size && !robots) || !response.complete) throw Error('Incomplete Source');
-    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+    const body = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+    if (!home) return body;
+    if (/verify(?:ing)? (?:that )?you|checking your (?:browser|connection)|cf-challenge|access denied/i.test(body)) throw Error('Website Refused The Visit');
+    return '';
   } finally {
     response.destroy();
   }

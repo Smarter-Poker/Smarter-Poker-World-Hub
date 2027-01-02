@@ -54,7 +54,7 @@ body.world-training .sp-arena-shell {
     --sp-primary: #00d4ff;
     --sp-primary-ink: #001a22;
     --sp-warn: #86daff;
-    --sp-good: #22c55e;
+    --sp-good: #f4f8ff;
     --sp-bad: #ef4444;
     --sp-r-md: 12px;
     --sp-r-lg: 16px;
@@ -722,9 +722,9 @@ body.world-training .sp-arena-review__score {
 body.world-training .sp-arena-review__reward {
     border-radius: 0 !important;
     padding: 16px 18px !important;
-    border-color: rgba(255, 211, 92, .48) !important;
+    border-color: rgba(134, 218, 255, .48) !important;
     background: linear-gradient(145deg, rgba(73, 58, 16, .54), rgba(8, 13, 17, .98) 56%, rgba(43, 35, 9, .55)) !important;
-    box-shadow: 0 14px 28px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 238, 176, .2);
+    box-shadow: 0 14px 28px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(134, 218, 255, .2);
 }
 
 body.world-training .sp-arena-review__summary {
@@ -1205,7 +1205,7 @@ body.world-training .sp-dynamics-metric strong {
     font-size: 21px;
 }
 
-body.world-training .sp-dynamics-tone--positive { color: #5df5a7; }
+body.world-training .sp-dynamics-tone--positive { color: #f4f8ff; }
 body.world-training .sp-dynamics-tone--warning { color: #86daff; }
 body.world-training .sp-dynamics-tone--danger { color: #ff7777; }
 body.world-training .sp-dynamics-tone--info { color: #64bdff; }
@@ -1416,7 +1416,7 @@ body.world-training .sp-dynamics-adjustment p {
     line-height: 1.5;
 }
 
-body.world-training .sp-dynamics-adjustment--positive { color: #5df5a7; }
+body.world-training .sp-dynamics-adjustment--positive { color: #f4f8ff; }
 body.world-training .sp-dynamics-adjustment--warning { color: #86daff; }
 body.world-training .sp-dynamics-adjustment--danger { color: #ff7777; }
 body.world-training .sp-dynamics-adjustment--info { color: #64bdff; }
@@ -1516,8 +1516,8 @@ body.world-training .sp-dynamics-adjustment--accent { color: #86daff; }
 body.world-training .sp-training-command {
     --command-cyan: #63e7ff;
     --command-blue: #178cff;
-    --command-amber: #ffc65b;
-    --command-green: #54f4b5;
+    --command-amber: #86daff;
+    --command-green: #9cdeff;
     --command-line: rgba(132, 224, 252, 0.42);
     --command-panel: rgba(3, 13, 20, 0.97);
     position: relative;
@@ -1579,7 +1579,7 @@ body.world-training .sp-command-header::after {
     bottom: -1px;
     height: 4px;
     pointer-events: none;
-    background: linear-gradient(90deg, #e0faff 0 4%, #59e6ff 4% 34%, #168cff 34% 65%, #ffc65b 65% 70%, rgba(76, 200, 244, 0.15) 70% 100%);
+    background: linear-gradient(90deg, #e0faff 0 4%, #59e6ff 4% 34%, #168cff 34% 65%, #86daff 65% 70%, rgba(76, 200, 244, 0.15) 70% 100%);
     box-shadow: 0 0 16px rgba(75, 214, 255, 0.56);
 }
 
@@ -1740,9 +1740,9 @@ body.world-training .sp-command-verdict {
 }
 
 body.world-training .sp-command-verdict.is-correct {
-    border-color: #50f1b5 !important;
-    background: linear-gradient(145deg, rgba(7, 61, 45, 0.98), rgba(2, 20, 16, 0.99)) !important;
-    box-shadow: 0 0 30px rgba(70, 242, 180, 0.24), 0 16px 34px rgba(0,0,0,0.5), inset 0 1px rgba(255,255,255,0.17) !important;
+    border-color: #96dcfe !important;
+    background: linear-gradient(145deg, rgba(25, 53, 81, 0.98), rgba(7, 17, 28, 0.99)) !important;
+    box-shadow: 0 0 30px rgba(148, 220, 255, 0.24), 0 16px 34px rgba(0,0,0,0.5), inset 0 1px rgba(255,255,255,0.17) !important;
 }
 
 body.world-training .sp-command-verdict > strong {
@@ -1757,7 +1757,7 @@ body.world-training .sp-command-verdict > strong {
 }
 
 body.world-training .sp-command-verdict.is-correct > strong {
-    color: #78ffd2;
+    color: #c0e9fe;
 }
 
 body.world-training .sp-command-verdict > div {
@@ -2337,8 +2337,8 @@ body.world-training {
     /* Trainer accent palette — #SMARTERDESIGN compliant (no yellow/amber/orange/purple text tokens) */
     --sp-accent-cyan:   #00d4ff;
     --sp-accent-purple: #86daff;
-    --sp-accent-green:  #22c55e;
-    --sp-accent-emerald:#10b981;
+    --sp-accent-green:  #f4f8ff;
+    --sp-accent-emerald:#f4f8ff;
     --sp-accent-amber:  #86daff;
     --sp-accent-orange: #86daff;
     --sp-accent-red:    #ef4444;
@@ -2347,8 +2347,8 @@ body.world-training {
     /* RGB triplets (use with rgba(var(--sp-accent-cyan-rgb), 0.12)) */
     --sp-accent-cyan-rgb:    0, 212, 255;
     --sp-accent-purple-rgb:  134, 218, 255;
-    --sp-accent-green-rgb:   34, 197, 94;
-    --sp-accent-emerald-rgb: 16, 185, 129;
+    --sp-accent-green-rgb:   244, 248, 255;
+    --sp-accent-emerald-rgb: 244, 248, 255;
     --sp-accent-amber-rgb:   134, 218, 255;
     --sp-accent-orange-rgb:  134, 218, 255;
     --sp-accent-red-rgb:     239, 68, 68;
@@ -3298,7 +3298,7 @@ body.world-training .sp-journey-title::after {
     bottom: -1px;
     height: 3px;
     pointer-events: none;
-    background: linear-gradient(90deg, #d8f6ff 0 4%, #4ee4ff 4% 34%, #177cff 34% 58%, #f2b84b 58% 62%, rgba(62, 184, 231, 0.22) 62% 100%);
+    background: linear-gradient(90deg, #d8f6ff 0 4%, #4ee4ff 4% 34%, #177cff 34% 58%, #86daff 58% 62%, rgba(62, 184, 231, 0.22) 62% 100%);
     box-shadow: 0 0 14px rgba(50, 202, 255, 0.58);
 }
 
@@ -3431,7 +3431,7 @@ body.world-training .sp-journey-data-card {
 }
 
 body.world-training .sp-journey-data-card--warning {
-    border-color: rgba(255, 174, 71, 0.4) !important;
+    border-color: rgba(134, 218, 255, 0.4) !important;
 }
 
 body.world-training .sp-journey-filter-rail {
@@ -3558,7 +3558,7 @@ body.world-training .sp-intelligence-page-shell,
 body.world-training .sp-training-intelligence {
     --intel-cyan: #62e6ff;
     --intel-blue: #168cff;
-    --intel-amber: #ffbd4a;
+    --intel-amber: #86daff;
     --intel-line: rgba(137, 222, 251, 0.4);
     --intel-panel: rgba(3, 13, 20, 0.96);
     color: #edfaff !important;
@@ -3620,7 +3620,7 @@ body.world-training .sp-training-intelligence--leaderboard::before {
     z-index: 2;
     height: 4px;
     pointer-events: none;
-    background: linear-gradient(90deg, #e0f9ff 0 4%, #55e4ff 4% 32%, #168cff 32% 63%, #ffbd4a 63% 68%, rgba(61, 188, 236, 0.18) 68% 100%);
+    background: linear-gradient(90deg, #e0f9ff 0 4%, #55e4ff 4% 32%, #168cff 32% 63%, #86daff 63% 68%, rgba(61, 188, 236, 0.18) 68% 100%);
     box-shadow: 0 0 15px rgba(66, 210, 255, 0.54);
 }
 
@@ -4367,8 +4367,8 @@ body.world-training .sp-training-command--coach .sp-coach-module-complete {
     display: flex;
     align-items: center;
     gap: 5px;
-    color: #67f4c2;
-    border-color: rgba(80, 241, 181, 0.5);
+    color: #a3e0fe;
+    border-color: rgba(150, 220, 254, 0.5);
 }
 
 body.world-training .sp-training-command--coach .sp-coach-module-body {
@@ -4745,15 +4745,15 @@ body.world-training .sp-training-command--coach .sp-coach-option > i {
 }
 
 body.world-training .sp-training-command--coach button.sp-coach-option.is-correct {
-    border-color: #50f1b5 !important;
-    color: #cffff0 !important;
-    background: linear-gradient(180deg, #103229, #03110c 75%) !important;
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.11), 0 0 22px rgba(80, 241, 181, 0.18);
+    border-color: #96dcfe !important;
+    color: #e5f6fe !important;
+    background: linear-gradient(180deg, #1a2c40, #060e18 75%) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.11), 0 0 22px rgba(150, 220, 254, 0.18);
 }
 
 body.world-training .sp-training-command--coach button.sp-coach-option.is-correct > i {
-    background: #50f1b5;
-    box-shadow: 0 0 9px rgba(80, 241, 181, 0.9);
+    background: #96dcfe;
+    box-shadow: 0 0 9px rgba(150, 220, 254, 0.9);
 }
 
 body.world-training .sp-training-command--coach button.sp-coach-option.is-incorrect {
@@ -4784,8 +4784,8 @@ body.world-training .sp-training-command--coach .sp-command-verdict.sp-coach-ver
 }
 
 body.world-training .sp-training-command--coach .sp-command-verdict.sp-coach-verdict.is-correct {
-    border-left-color: #50f1b5 !important;
-    box-shadow: inset 14px 0 35px rgba(80, 241, 181, 0.06), 0 13px 28px rgba(0, 0, 0, 0.55) !important;
+    border-left-color: #96dcfe !important;
+    box-shadow: inset 14px 0 35px rgba(150, 220, 254, 0.06), 0 13px 28px rgba(0, 0, 0, 0.55) !important;
 }
 
 body.world-training .sp-training-command--coach .sp-command-verdict.sp-coach-verdict.is-incorrect {
@@ -4820,8 +4820,8 @@ body.world-training .sp-training-command--coach .sp-coach-verdict-status strong 
 }
 
 body.world-training .sp-training-command--coach .sp-coach-verdict.is-correct .sp-coach-verdict-status strong {
-    color: #50f1b5;
-    text-shadow: 0 0 14px rgba(80, 241, 181, 0.5);
+    color: #96dcfe;
+    text-shadow: 0 0 14px rgba(150, 220, 254, 0.5);
 }
 
 body.world-training .sp-training-command--coach .sp-coach-verdict.is-incorrect .sp-coach-verdict-status strong {
@@ -5455,10 +5455,10 @@ body.world-training .sp-training-page-stage.sp-training-page-stage [data-quiz-an
 body.world-training .sp-training-page-stage.sp-training-page-stage [data-quiz-answer][data-action='bet'] {
     border: 2px solid transparent !important;
     border-radius: 10px !important;
-    background: linear-gradient(180deg, #14df75 0%, #00ad4e 56%, #006d30 100%) padding-box, var(--sd-training-chrome) border-box !important;
+    background: linear-gradient(180deg, #8fa6be 0%, #5f7690 40%, #2f4257 100%) padding-box, var(--sd-training-chrome) border-box !important;
     background-origin: border-box !important;
     color: #ffffff !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -3px 5px rgba(0, 0, 0, 0.32), 0 6px 14px rgba(0, 109, 48, 0.34) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -3px 5px rgba(0, 0, 0, 0.32), 0 6px 14px rgba(28, 44, 62, 0.34) !important;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72) !important;
 }
 

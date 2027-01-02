@@ -26,6 +26,7 @@ import {
   addPokerMapLayers,
   createPokerMapSession,
   isTouchMap,
+  keepPokerPopupOpen,
   createPokerMarkerLayer,
   POKER_MAP_DETAIL_ZOOM,
   loadPokerMapRuntime,
@@ -562,14 +563,13 @@ export default function VenueMap({
 
       userMarkerRef.current = L.marker(initialUserLatLng, {
         icon: userIcon,
-        // A ZIP center can cover the only room. Keep venue taps above the search pin.
-        zIndexOffset: -1000,
+        zIndexOffset: 2000,
         keyboard: true,
-        title: 'Your location',
+        title: 'You Are Here',
         alt: 'Your location map marker',
       })
         .addTo(map)
-        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Search Center' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
+        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'You Are Here' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
 
       // Do NOT auto-zoom to user location — keep full US overview so users can explore all venues
     }
@@ -618,6 +618,10 @@ export default function VenueMap({
     if (renderKey === renderedSignatureRef.current) return;
     renderedSignatureRef.current = renderKey;
     if (homeGameDirectory && (radiusMiles || !drawnVenues.length)) fittedGeographyRef.current = null;
+
+    // New counts redraw every pin. The card a player is reading must outlive that.
+    const openCard = mapInstanceRef.current._popup;
+    const readingId = openCard?.isOpen?.() ? openCard._source?._venueData?.id : null;
 
     // Clear existing markers
     clusterGroup.clearLayers();
@@ -748,6 +752,8 @@ export default function VenueMap({
     });
     addPokerMapLayers(clusterGroup, clusteredMarkers);
     addPokerMapLayers(tourLayer, tourMarkers);
+    const reading = readingId == null ? null : [...clusteredMarkers, ...tourMarkers].find((marker) => marker._venueData.id === readingId);
+    if (reading) keepPokerPopupOpen(mapInstanceRef.current, reading);
     scheduleKeyboardTargetSync();
 
     // A caller that supplies neither a centre nor a radius (the global search
@@ -819,14 +825,13 @@ export default function VenueMap({
 
       userMarkerRef.current = L.marker(nextUserLatLng, {
         icon: userIcon,
-        // A ZIP center can cover the only room. Keep venue taps above the search pin.
-        zIndexOffset: -1000,
+        zIndexOffset: 2000,
         keyboard: true,
-        title: 'Your location',
+        title: 'You Are Here',
         alt: 'Your location map marker',
       })
         .addTo(map)
-        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Search Center' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
+        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'You Are Here' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
       scheduleKeyboardTargetSync();
 
       // Do NOT auto-zoom — user explores the full map freely
@@ -860,6 +865,26 @@ export default function VenueMap({
     setAreaMovedByUser(false);
     setPendingBounds(null);
     onSearchBounds?.(null);
+  };
+  // Where the phone really is, only when asked, only on this map: it moves the pin and is
+  // never saved, sent or used to search. The area a player chose stays as it is.
+  const [locating, setLocating] = useState('');
+  const showWhereIAm = () => {
+    const geo = typeof navigator === 'undefined' ? null : navigator.geolocation;
+    if (!geo) { setLocating('This Phone Does Not Share Its Location Here.'); return; }
+    setLocating('Finding You\u2026');
+    geo.getCurrentPosition(({ coords }) => {
+      const spot = toLeafletLatLng(coords.latitude, coords.longitude);
+      const map = mapInstanceRef.current;
+      if (!spot || !map) { setLocating('Your Location Could Not Be Read.'); return; }
+      setLocating('');
+      if (userMarkerRef.current) userMarkerRef.current.setLatLng(spot);
+      else {
+        userMarkerRef.current = window.L.marker(spot, { icon: createPokerUserLocationIcon(window.L), zIndexOffset: 2000, keyboard: true, title: 'You Are Here', alt: 'Your location map marker' }).addTo(map);
+      }
+      map.setView(spot, Math.max(map.getZoom(), 11), { animate: false });
+    }, (error) => setLocating(error?.code === 1 ? 'Location Is Off For This App. Your ZIP Still Works.' : 'No Location Signal. Your ZIP Still Works.'),
+    { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
   };
   recenterRef.current = viewCenter && Number(radiusMiles) > 0 ? recenter : null;
 
@@ -921,10 +946,6 @@ export default function VenueMap({
     }
   }, [mapReady, rememberView, viewLat, viewLng, radiusMiles]);
 
-  // The key prints each type name in the exact ink its map labels and
-  // dossiers use. A page that forces one uniform venue colour gets that
-  // colour in its key too, so the legend never describes colours the map
-  // is not showing.
   // Tone belongs to the street tiles only. Venue art, attribution and the
   // user's camera remain intact when switching between night and daylight.
   useEffect(() => {
@@ -936,11 +957,6 @@ export default function VenueMap({
     }
   }, [mapReady, daylight]);
 
-  const legendItems = POKER_MAP_LEGEND_ITEMS.map((item) => (
-    normalizedUniformColor && item.type !== 'tour_stop'
-      ? { ...item, color: normalizedUniformColor }
-      : item
-  ));
 
   return (
     <MapSurfaceFrame
@@ -1023,7 +1039,7 @@ export default function VenueMap({
             role="button"
             tabIndex={0}
             aria-expanded={!legendCollapsed}
-            aria-label="Toggle venue type legend"
+            aria-label="Map Key"
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
                 e.preventDefault();
@@ -1033,15 +1049,21 @@ export default function VenueMap({
             }}
             onClick={(e) => { e.stopPropagation(); setLegendCollapsed(!legendCollapsed); }}>
             <div className="venue-map-legend__body">
-            <div className="venue-map-legend-title">{legendCollapsed ? 'Legend' : 'Venue Types'}</div>
-            {!legendCollapsed && legendItems.map(item => (
+            <div className="venue-map-legend-title">Map Key</div>
+            {!legendCollapsed && POKER_MAP_LEGEND_ITEMS.map(item => (
               <div key={item.type} className="venue-map-legend-item">
-                <span className="venue-map-legend-label" style={{ color: item.color }}>{item.label}</span>
+                <span className={`pnm-map-key pnm-map-key--${item.type}`} aria-hidden="true">{item.type === 'group' ? '3' : ''}</span>
+                <span className="venue-map-legend-label">{item.label}</span>
               </div>
             ))}
             </div>
           </div>
         )}
+
+        {mapReady && !homeGameDirectory && (
+          <button type="button" className="pnm-where-i-am" onClick={(e) => { e.stopPropagation(); showWhereIAm(); }}>Show Where I Am</button>
+        )}
+        {locating && <p role="status" className="pnm-where-i-am__note">{locating}</p>}
 
         <MapCoverageReadout
           onFitAll={homeGameDirectory && mapReady && viewportCount < visibleCount ? fitHomeGames : undefined}

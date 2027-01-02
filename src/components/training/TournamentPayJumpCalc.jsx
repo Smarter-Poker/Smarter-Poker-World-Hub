@@ -15,7 +15,7 @@ const TOURNAMENT_STRUCTURES = [
     jumps: [
       { from: 4, to: 3, label: 'Bubble → Money', jumpValue: 180, significance: 'CRITICAL', color: '#ef4444' },
       { from: 3, to: 2, label: '3rd → 2nd', jumpValue: 90, significance: 'Important', color: '#86daff' },
-      { from: 2, to: 1, label: '2nd → 1st', jumpValue: 180, significance: 'High', color: '#10b981' },
+      { from: 2, to: 1, label: '2nd → 1st', jumpValue: 180, significance: 'High', color: '#38bdf8' },
     ],
   },
   {
@@ -34,7 +34,7 @@ const TOURNAMENT_STRUCTURES = [
       { from: 6, to: 5, label: '6th → 5th', jumpValue: 5000, significance: 'Medium', color: '#3b82f6' },
       { from: 4, to: 3, label: '4th → 3rd', jumpValue: 12500, significance: 'High', color: '#86daff' },
       { from: 3, to: 2, label: '3rd → 2nd', jumpValue: 25000, significance: 'Very High', color: '#ef4444' },
-      { from: 2, to: 1, label: '2nd → 1st', jumpValue: 50000, significance: 'MASSIVE', color: '#10b981' },
+      { from: 2, to: 1, label: '2nd → 1st', jumpValue: 50000, significance: 'MASSIVE', color: '#38bdf8' },
     ],
   },
   {
@@ -91,7 +91,7 @@ function TournamentPayJumpCalc() {
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Buy-In</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#10b981' }}>${icmEquity.toLocaleString()}</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#38bdf8' }}>${icmEquity.toLocaleString()}</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Your ICM Equity ({heroChips}% Chips)</div>
           </div>
         </div>
@@ -124,7 +124,7 @@ function TournamentPayJumpCalc() {
                   <span style={{ fontSize: 13, fontWeight: 700, color: j.color }}>{j.label}</span>
                   <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginLeft: 8 }}>{j.significance}</span>
                 </div>
-                <span style={{ fontSize: 14, fontWeight: 800, color: j.jumpValue > 0 ? '#10b981' : '#6b7280' }}>
+                <span style={{ fontSize: 14, fontWeight: 800, color: j.jumpValue > 0 ? '#38bdf8' : '#6b7280' }}>
                   +${j.jumpValue.toLocaleString()}
                 </span>
               </div>

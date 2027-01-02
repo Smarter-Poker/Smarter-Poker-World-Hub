@@ -890,7 +890,7 @@ export default function InlineHandReplay({
                             <div style={{ display: 'grid', gap: 3 }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: '#9eb4c8' }}>
                                 <span>Hero Action Frequency</span>
-                                <strong style={{ color: divergent ? '#86daff' : '#4de0a5' }}>{freqComparison.heroFrequencyPct}%</strong>
+                                <strong style={{ color: divergent ? '#86daff' : '#f4f8ff' }}>{freqComparison.heroFrequencyPct}%</strong>
                               </div>
                               <div
                                 role="progressbar"
@@ -919,7 +919,7 @@ export default function InlineHandReplay({
                                     transformOrigin: 'left center',
                                     background: divergent
                                       ? 'linear-gradient(90deg, #0c55c0 0%, #86daff 100%)'
-                                      : 'linear-gradient(90deg, #1fa97c 0%, #4de0a5 100%)',
+                                      : 'linear-gradient(90deg, #299bd6 0%, #f4f8ff 100%)',
                                     borderRadius: 999,
                                   }}
                                 />
@@ -1084,7 +1084,7 @@ export default function InlineHandReplay({
               color: shareStatus?.tone === 'error'
                 ? '#ff8290'
                 : shareStatus?.tone === 'success'
-                  ? '#4de0a5'
+                  ? '#f4f8ff'
                   : '#9eb4c8',
             }}
           >

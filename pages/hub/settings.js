@@ -1017,7 +1017,7 @@ export default function SettingsPage() {
                     <h1 style={styles.pageTitle}> Settings</h1>
                     {saved && (
                         <span style={{
-                            background: 'linear-gradient(135deg, #00ff88, #00cc66)',
+                            background: 'linear-gradient(135deg, #0369a1, #075985)',
                             padding: '8px 20px',
                             borderRadius: 8,
                             fontSize: 14,
@@ -1155,7 +1155,7 @@ export default function SettingsPage() {
                                                 {initializing ? '' : (user?.email || 'Not Logged In')}
                                             </span>
                                             {isVip && (
-                                                <span style={{ color: '#FFD700', fontSize: 13, marginTop: 4 }}>
+                                                <span style={{ color: '#86daff', fontSize: 13, marginTop: 4 }}>
                                                     Diamonds VIP Member
                                                 </span>
                                             )}
@@ -1172,7 +1172,7 @@ export default function SettingsPage() {
                                 {/* Build Your Avatar Card */}
                                 <div style={{
                                     ...styles.card,
-                                    background: 'linear-gradient(135deg, rgba(24, 119, 242, 0.15), rgba(66, 183, 42, 0.08))',
+                                    background: 'linear-gradient(135deg, rgba(24, 119, 242, 0.15), rgba(29, 155, 240, 0.08))',
                                     border: '1px solid rgba(24, 119, 242, 0.3)',
                                 }}>
                                     <h3 style={{ ...styles.cardTitle, color: '#1877F2', marginBottom: 8 }}>
@@ -1322,9 +1322,9 @@ export default function SettingsPage() {
                                         <div style={{
                                             marginTop: 16,
                                             padding: '12px 16px',
-                                            background: 'rgba(255, 215, 0, 0.1)',
+                                            background: 'rgba(134, 218, 255, 0.1)',
                                             borderRadius: 8,
-                                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                                            border: '1px solid rgba(134, 218, 255, 0.2)',
                                         }}>
                                             <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13 }}>
                                                 An Avatar Pass Makes 1 Custom Avatar.
@@ -1332,7 +1332,7 @@ export default function SettingsPage() {
                                                 <a
                                                     href="/hub/vip-membership/monthly"
                                                     style={{
-                                                        color: '#FFD700',
+                                                        color: '#86daff',
                                                         fontWeight: 600,
                                                         marginLeft: 6,
                                                         textDecoration: 'none',
@@ -1391,7 +1391,7 @@ export default function SettingsPage() {
                                         {passwordResetStatus === 'sending' ? 'Sending...' : 'Change Password'}
                                     </button>
                                     {passwordResetStatus === 'sent' && (
-                                        <div style={{ padding: '8px 12px', marginBottom: 8, background: 'rgba(49, 162, 76, 0.15)', border: '1px solid rgba(49, 162, 76, 0.3)', borderRadius: 8, color: '#31A24C', fontSize: 13 }}>
+                                        <div style={{ padding: '8px 12px', marginBottom: 8, background: 'rgba(29, 155, 240, 0.15)', border: '1px solid rgba(29, 155, 240, 0.3)', borderRadius: 8, color: '#1D9BF0', fontSize: 13 }}>
                                             Password Reset Email Sent! Check Your Inbox.
                                         </div>
                                     )}
@@ -1511,7 +1511,7 @@ export default function SettingsPage() {
                                             href="/hub/settings/notifications"
                                             style={{
                                                 display: 'inline-block', marginTop: '10px', fontSize: '0.9rem',
-                                                color: '#2dd4bf', textDecoration: 'none',
+                                                color: '#38bdf8', textDecoration: 'none',
                                             }}
                                         >
                                             Choose Exactly Which Alerts Reach Your Phone &rarr;
@@ -1922,10 +1922,10 @@ export default function SettingsPage() {
                                                                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
                                                                         <div style={{
                                                                             width: 34, height: 34, borderRadius: 8,
-                                                                            background: isCredit ? 'rgba(49, 162, 76, 0.15)' : 'rgba(240, 40, 73, 0.15)',
+                                                                            background: isCredit ? 'rgba(29, 155, 240, 0.15)' : 'rgba(240, 40, 73, 0.15)',
                                                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                                             fontSize: 15, fontWeight: 700, flexShrink: 0,
-                                                                            color: isCredit ? '#31a24c' : '#f02849',
+                                                                            color: isCredit ? '#1d9bf0' : '#f02849',
                                                                         }}>{isCredit ? '↑' : '↓'}</div>
                                                                         <div style={{ minWidth: 0 }}>
                                                                             <div style={{ fontSize: 13, fontWeight: 500, color: '#e4e6eb', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1938,7 +1938,7 @@ export default function SettingsPage() {
                                                                     </div>
                                                                     <div style={{
                                                                         fontSize: 14, fontWeight: 600, flexShrink: 0, marginLeft: 12,
-                                                                        color: isCredit ? '#31a24c' : '#f02849',
+                                                                        color: isCredit ? '#1d9bf0' : '#f02849',
                                                                     }}>
                                                                         {isCredit ? '+' : ''}{(tx.amount || tx.diamonds || 0).toLocaleString()}
                                                                     </div>
@@ -1990,8 +1990,8 @@ export default function SettingsPage() {
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                                                     {billingOrders.map(order => {
                                                         const statusMap = {
-                                                            completed: { bg: 'rgba(49, 162, 76, 0.12)', color: '#31a24c', label: 'Completed' },
-                                                            pending: { bg: 'rgba(251, 191, 36, 0.12)', color: '#fbbf24', label: 'Pending' },
+                                                            completed: { bg: 'rgba(29, 155, 240, 0.12)', color: '#1d9bf0', label: 'Completed' },
+                                                            pending: { bg: 'rgba(134, 218, 255, 0.12)', color: '#86daff', label: 'Pending' },
                                                             processing: { bg: 'rgba(35, 116, 225, 0.12)', color: '#2374e1', label: 'Processing' },
                                                             failed: { bg: 'rgba(240, 40, 73, 0.12)', color: '#f02849', label: 'Failed' },
                                                             refunded: { bg: 'rgba(156, 163, 175, 0.12)', color: '#9ca3af', label: 'Refunded' }
@@ -2157,20 +2157,20 @@ export default function SettingsPage() {
                                             padding: '14px 18px',
                                             borderRadius: 10,
                                             background: promoResult.success
-                                                ? 'rgba(49, 162, 76, 0.15)'
+                                                ? 'rgba(29, 155, 240, 0.15)'
                                                 : 'rgba(255, 71, 87, 0.15)',
-                                            border: `1px solid ${promoResult.success ? 'rgba(49, 162, 76, 0.4)' : 'rgba(255, 71, 87, 0.4)'}`,
+                                            border: `1px solid ${promoResult.success ? 'rgba(29, 155, 240, 0.4)' : 'rgba(255, 71, 87, 0.4)'}`,
                                             display: 'flex',
                                             alignItems: 'center',
                                             gap: 12,
                                             animation: 'fadeIn 0.3s ease',
                                         }}>
                                             <span style={{ fontSize: 24 }}>
-                                                {promoResult.success ? '✅' : '❌'}
+                                                {promoResult.success ? '✓' : '❌'}
                                             </span>
                                             <div>
                                                 <div style={{
-                                                    color: promoResult.success ? '#31A24C' : '#ff4757',
+                                                    color: promoResult.success ? '#1D9BF0' : '#ff4757',
                                                     fontWeight: 600,
                                                     fontSize: 14,
                                                 }}>
@@ -2304,7 +2304,7 @@ export default function SettingsPage() {
                                                 <div style={{ fontSize: 12, fontWeight: 700, color: '#B0B3B8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>Agent Roles</div>
                                                 {caRoles.agents.map(agent => {
                                                     const roleLabel = { super_agent: 'Super Agent', agent: 'Agent', sub_agent: 'Sub Agent' }[agent.role] || agent.role;
-                                                    const roleColor = { super_agent: '#F7C52A', agent: '#2374E1', sub_agent: '#A855F7' }[agent.role] || '#2374E1';
+                                                    const roleColor = { super_agent: '#86daff', agent: '#2374E1', sub_agent: '#A855F7' }[agent.role] || '#2374E1';
                                                     return (
                                                         <div key={agent.id} style={{ background: '#242526', borderRadius: 10, padding: '14px 16px', marginBottom: 8, border: '1px solid #3E4042' }}>
                                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
@@ -2319,19 +2319,19 @@ export default function SettingsPage() {
                                                                 </div>
                                                                 <div style={{ textAlign: 'right' }}>
                                                                     <div style={{ fontSize: 12, color: '#B0B3B8', marginBottom: 2 }}>Commission Rate</div>
-                                                                    <div style={{ fontSize: 20, fontWeight: 900, color: '#F7C52A' }}>
+                                                                    <div style={{ fontSize: 20, fontWeight: 900, color: '#86daff' }}>
                                                                         {((agent.commission_rate || 0) * 100).toFixed(0)}%
                                                                     </div>
                                                                 </div>
                                                             </div>
                                                             <div style={{ display: 'flex', gap: 16, marginTop: 10, fontSize: 12, color: '#B0B3B8', flexWrap: 'wrap' }}>
-                                                                <span>Payment Type: <strong style={{ color: agent.is_prepaid ? '#31A24C' : '#ea580c' }}>{agent.is_prepaid ? 'Prepaid' : 'Credit'}</strong></span>
-                                                                <span>Status: <strong style={{ color: agent.status === 'active' ? '#31A24C' : '#FA383E' }}>{agent.status}</strong></span>
+                                                                <span>Payment Type: <strong style={{ color: agent.is_prepaid ? '#1D9BF0' : '#ea580c' }}>{agent.is_prepaid ? 'Prepaid' : 'Credit'}</strong></span>
+                                                                <span>Status: <strong style={{ color: agent.status === 'active' ? '#1D9BF0' : '#FA383E' }}>{agent.status}</strong></span>
                                                                 {(agent.rakeback_percentage || 0) > 0 && (
                                                                     <span>Player Rakeback You Can Offer: <strong style={{ color: '#2374E1' }}>{((agent.rakeback_percentage || 0) * 100).toFixed(0)}%</strong></span>
                                                                 )}
                                                             </div>
-                                                            <div style={{ marginTop: 10, padding: '8px 12px', background: 'rgba(247,197,42,0.06)', borderRadius: 8, border: '1px solid rgba(247,197,42,0.15)', fontSize: 12, color: '#B0B3B8' }}>
+                                                            <div style={{ marginTop: 10, padding: '8px 12px', background: 'rgba(134,218,255,0.06)', borderRadius: 8, border: '1px solid rgba(134,218,255,0.15)', fontSize: 12, color: '#B0B3B8' }}>
                                                                 Agents Earn Commission By Selling Chips To Players. Your Commission Rate Is Set By The Club Owner.
                                                                 Sub-Agents Have Lower Rates Than Their Parent Agent.
                                                             </div>
@@ -2371,7 +2371,7 @@ export default function SettingsPage() {
                                                             <div style={{ fontSize: 14, fontWeight: 700, color: '#E4E6EB' }}>{ua.unions?.name || 'Unknown Union'}</div>
                                                             <div style={{ fontSize: 12, color: '#B0B3B8', marginTop: 2 }}>Code: {ua.unions?.code || '--'}</div>
                                                         </div>
-                                                        <span style={{ fontSize: 11, fontWeight: 700, color: ua.role === 'union_lead' ? '#F7C52A' : '#2374E1', background: ua.role === 'union_lead' ? 'rgba(247,197,42,0.12)' : 'rgba(35,116,225,0.12)', padding: '3px 10px', borderRadius: 4 }}>
+                                                        <span style={{ fontSize: 11, fontWeight: 700, color: ua.role === 'union_lead' ? '#86daff' : '#2374E1', background: ua.role === 'union_lead' ? 'rgba(134,218,255,0.12)' : 'rgba(35,116,225,0.12)', padding: '3px 10px', borderRadius: 4 }}>
                                                             {ua.role === 'union_lead' ? 'Union Lead' : 'Union Admin'}
                                                         </span>
                                                     </div>
@@ -2514,7 +2514,7 @@ export default function SettingsPage() {
                                         {exportLoading ? 'Compiling Data...' : 'Download My Data'}
                                     </button>
                                     {exportFeedback && (
-                                        <div style={{ padding: '8px 12px', marginTop: 8, background: exportFeedback.type === 'success' ? 'rgba(49, 162, 76, 0.15)' : 'rgba(255, 71, 87, 0.15)', border: `1px solid ${exportFeedback.type === 'success' ? 'rgba(49, 162, 76, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`, borderRadius: 8, color: exportFeedback.type === 'success' ? '#31A24C' : '#ff4757', fontSize: 13 }}>
+                                        <div style={{ padding: '8px 12px', marginTop: 8, background: exportFeedback.type === 'success' ? 'rgba(29, 155, 240, 0.15)' : 'rgba(255, 71, 87, 0.15)', border: `1px solid ${exportFeedback.type === 'success' ? 'rgba(29, 155, 240, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`, borderRadius: 8, color: exportFeedback.type === 'success' ? '#1D9BF0' : '#ff4757', fontSize: 13 }}>
                                             {exportFeedback.message}
                                         </div>
                                     )}

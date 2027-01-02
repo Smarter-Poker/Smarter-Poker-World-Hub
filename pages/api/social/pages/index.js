@@ -449,6 +449,11 @@ export default async function handler(req, res) {
           }
 
           let joinedClubIds = [];
+          // A closed club is kept for its records and its members keep their
+          // rows, so without this every club a person was ever in stayed in the
+          // header menu as a page to act as, and its picture was fetched on every
+          // page (2027-01-01). Only the identity list leaves them out.
+          let closedOwnClubIds = [];
           if (owner_id && include_memberships && ownerView) {
               // Advanced Identity Lookup: find pages user owns OR is a member of (as player, agent, etc)
               try {
@@ -459,6 +464,26 @@ export default async function handler(req, res) {
                       // in-list: bounded, two words
                       .in('status', CURRENT_MEMBER);
                   joinedClubIds = (memberships || []).map(m => m.club_id);
+                  const closedOf = async (column, values) => {
+                      const closed = [];
+                      for (let at = 0; at < values.length; at += 100) {
+                          const { data: rows, error: closedError } = await getSupabase()
+                              .from('clubs')
+                              .select('id')
+                              .eq('lifecycle_status', 'retired')
+                              // in-list: bounded, 100 at a time
+                              .in(column, values.slice(at, at + 100));
+                          if (closedError) throw closedError;
+                          closed.push(...(rows || []).map(c => c.id));
+                      }
+                      return closed;
+                  };
+                  const [closedJoined, closedOwn] = await Promise.all([
+                      closedOf('id', joinedClubIds),
+                      closedOf('owner_id', [owner_id]),
+                  ]);
+                  joinedClubIds = joinedClubIds.filter(id => !closedJoined.includes(id));
+                  closedOwnClubIds = closedOwn;
               } catch (e) {
                   console.warn('[SocialPages] Membership lookup failed:', e);
               }
@@ -498,6 +523,10 @@ export default async function handler(req, res) {
                   } else {
                       q = q.eq('owner_id', owner_id);
                   }
+              }
+
+              if (closedOwnClubIds.length) {
+                  q = q.or(`linked_entity_type.is.null,linked_entity_type.neq.club,linked_entity_id.not.in.(${closedOwnClubIds.join(',')})`);
               }
 
               if (category && category !== 'all') q = q.eq('category', category);

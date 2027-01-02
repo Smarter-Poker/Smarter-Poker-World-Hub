@@ -52,9 +52,9 @@ export function PreflopCharts({ onAskJarvis, onClose }: PreflopChartsProps) {
 
     const getHandColor = (hand: string) => {
         if (isInRange(hand)) {
-            if (isPair(hand)) return '#4CAF50';
+            if (isPair(hand)) return '#8FA6BE';
             if (isSuited(hand)) return '#2196F3';
-            return '#FF9800';
+            return '#86daff';
         }
         return 'rgba(255, 255, 255, 0.05)';
     };
@@ -67,7 +67,7 @@ export function PreflopCharts({ onAskJarvis, onClose }: PreflopChartsProps) {
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '12px',
             maxWidth: '400px',
@@ -80,13 +80,13 @@ export function PreflopCharts({ onAskJarvis, onClose }: PreflopChartsProps) {
                 alignItems: 'center',
                 marginBottom: '10px'
             }}>
-                <h4 style={{ margin: 0, color: '#FFD700', fontSize: '14px', fontWeight: 600 }}>
+                <h4 style={{ margin: 0, color: '#86daff', fontSize: '14px', fontWeight: 600 }}>
                     📊 Preflop Charts
                 </h4>
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -105,10 +105,10 @@ export function PreflopCharts({ onAskJarvis, onClose }: PreflopChartsProps) {
                         style={{
                             flex: 1,
                             padding: '5px',
-                            background: chartType === t.key ? 'rgba(255, 215, 0, 0.2)' : 'transparent',
-                            border: chartType === t.key ? '1px solid rgba(255, 215, 0, 0.4)' : '1px solid rgba(255, 255, 255, 0.1)',
+                            background: chartType === t.key ? 'rgba(134, 218, 255, 0.2)' : 'transparent',
+                            border: chartType === t.key ? '1px solid rgba(134, 218, 255, 0.4)' : '1px solid rgba(255, 255, 255, 0.1)',
                             borderRadius: '5px',
-                            color: chartType === t.key ? '#FFD700' : 'rgba(255, 255, 255, 0.5)',
+                            color: chartType === t.key ? '#86daff' : 'rgba(255, 255, 255, 0.5)',
                             fontSize: '9px',
                             fontWeight: 600,
                             cursor: 'pointer'
@@ -127,7 +127,7 @@ export function PreflopCharts({ onAskJarvis, onClose }: PreflopChartsProps) {
                         onClick={() => setSelectedPosition(pos)}
                         style={{
                             padding: '3px 6px',
-                            background: selectedPosition === pos ? '#FFD700' : 'rgba(255, 255, 255, 0.05)',
+                            background: selectedPosition === pos ? '#86daff' : 'rgba(255, 255, 255, 0.05)',
                             border: 'none',
                             borderRadius: '3px',
                             color: selectedPosition === pos ? '#000' : 'rgba(255, 255, 255, 0.6)',
@@ -182,9 +182,9 @@ export function PreflopCharts({ onAskJarvis, onClose }: PreflopChartsProps) {
                 fontSize: '8px',
                 color: 'rgba(255, 255, 255, 0.6)'
             }}>
-                <span><span style={{ color: '#4CAF50' }}>■</span> Pair</span>
+                <span><span style={{ color: '#8FA6BE' }}>■</span> Pair</span>
                 <span><span style={{ color: '#2196F3' }}>■</span> Suited</span>
-                <span><span style={{ color: '#FF9800' }}>■</span> Offsuit</span>
+                <span><span style={{ color: '#86daff' }}>■</span> Offsuit</span>
             </div>
 
             {/* Range Info */}
@@ -195,10 +195,10 @@ export function PreflopCharts({ onAskJarvis, onClose }: PreflopChartsProps) {
                 borderRadius: '6px',
                 textAlign: 'center'
             }}>
-                <div style={{ fontSize: '9px', color: 'rgba(255, 215, 0, 0.7)' }}>
+                <div style={{ fontSize: '9px', color: 'rgba(134, 218, 255, 0.7)' }}>
                     {selectedPosition} {chartType.toUpperCase()} Range
                 </div>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#FFD700' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#86daff' }}>
                     {currentRange.length} Combos ({((currentRange.length / 169) * 100).toFixed(1)}%)
                 </div>
             </div>

@@ -45,7 +45,7 @@ export default function SemiBluffTrainer() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <p style={{ color: '#94a3b8', fontSize: 13, margin: 0 }}>Should You Semi-Bluff Or Give Up?</p>
         {score.total > 0 && (
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>
             {score.correct}/{score.total} ({Math.round(score.correct/score.total*100)}%)
           </span>
         )}
@@ -92,7 +92,7 @@ export default function SemiBluffTrainer() {
                 <div style={{ fontSize: 14, fontWeight: 800, color: '#86daff' }}>{spot.sizing}</div>
               </div>
             </div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: spot.verdict === 'SEMI-BLUFF' ? '#22c55e' : '#ef4444', marginBottom: 6 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: spot.verdict === 'SEMI-BLUFF' ? '#f4f8ff' : '#ef4444', marginBottom: 6 }}>
               {spot.verdict}
             </div>
             <p style={{ fontSize: 13, color: '#cbd5e1', textAlign: 'left' }}>{spot.reason}</p>

@@ -36,7 +36,7 @@ export const PUBLIC_VENUE_COLUMNS = Object.freeze([
   // contact details may be shown (publicVenuePrivacy.mjs); scrape_status and
   // scrape_confidence break ties between duplicate map pins.
   'source', 'data_quality', 'scrape_status', 'scrape_confidence',
-  'last_verified_at', 'last_scraped', 'last_scraped_at', 'location_integrity_revision',
+  'last_verified_at', 'website_health_status', 'last_scraped', 'last_scraped_at', 'location_integrity_revision',
 ]);
 
 export const PUBLIC_VENUE_SELECT = PUBLIC_VENUE_COLUMNS.join(',');

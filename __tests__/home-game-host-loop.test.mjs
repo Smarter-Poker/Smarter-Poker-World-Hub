@@ -181,8 +181,8 @@ test('demand joins stakes and days, needs three players, and sends ids only to t
   const demand = await readDemand(db, due);
   assert.deepEqual(demand, [{ city: 'Austin', key: 'austin', states: ['TX', 'Texas'], game: 'NLH', label: 'NLH', players: ['a', 'b', 'c'] }]);
   const stats = await sendHostNotices(db, due);
-  assert.deepEqual(stats, { due: true, reviews: 2, demand: 1, invites: 1 });
-  assert.deepEqual(db.calls.map(([name]) => name), ['fn_home_game_recap_prompt', 'hg_send_demand_alerts', 'hg_send_host_invites']);
+  assert.deepEqual(stats, { due: true, reviews: 2, demand: 1, invites: 1, rewards: 1 });
+  assert.deepEqual(db.calls.map(([name]) => name), ['fn_home_game_recap_prompt', 'hg_send_demand_alerts', 'hg_send_host_invites', 'hg_pay_first_game_rewards']);
   const two = dispatcher([request('a'), request('b')]);
   await sendHostNotices(two, due);
   assert.ok(!two.calls.some(([name]) => name === 'hg_send_demand_alerts'), 'two players are never mentioned');
@@ -193,7 +193,7 @@ test('the lane runs one minute an hour, never throws, and one failure does not s
   assert.deepEqual(await sendHostNotices(idle, due + 60000), { due: false });
   assert.equal(idle.calls.length, 0);
   const bad = dispatcher([], { read: { message: 'down' }, fn_home_game_recap_prompt: { data: null, error: { message: 'down' } } });
-  assert.deepEqual(await sendHostNotices(bad, due), { due: true, reviews: -1, demand: -1, invites: 1 });
+  assert.deepEqual(await sendHostNotices(bad, due), { due: true, reviews: -1, demand: -1, invites: 1, rewards: 1 });
   const route = sourceOf('pages/api/cron/push-dispatch.js');
   assert.match(route, /sendHostNotices\(supabase\)\.catch\(/);
   assert.doesNotMatch(route, /homeIncomplete[^\n]*hostNotices/, 'it never fails the push run');

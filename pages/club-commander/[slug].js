@@ -272,7 +272,7 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
                 {page.comparisonRows.map((row) => (
                   <tr key={row.feature} style={{ borderBottom: '1px solid rgba(148,184,224,0.14)' }}>
                     <td style={{ padding: '12px 14px', fontWeight: 700, color: '#f8fafc', fontSize: 14 }}>{row.feature}</td>
-                    <td style={{ padding: '12px 14px', color: '#34d399', fontWeight: 700, fontSize: 14 }}>{row.commander}</td>
+                    <td style={{ padding: '12px 14px', color: '#5cc8fb', fontWeight: 700, fontSize: 14 }}>{row.commander}</td>
                     <td style={{ padding: '12px 14px', color: '#cbd5e1', fontSize: 14 }}>{row.competitor}</td>
                   </tr>
                 ))}
@@ -296,7 +296,7 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
         </section>
 
         {Array.isArray(page.howToSteps) && page.howToSteps.length > 0 ? (
-          <section aria-labelledby="commander-howto" style={{ background: '#0a1a2b', border: '1px solid rgba(52, 211, 153, 0.35)', padding: 22, marginBottom: 24 }}>
+          <section aria-labelledby="commander-howto" style={{ background: '#0a1a2b', border: '1px solid rgba(92, 200, 251, 0.35)', padding: 22, marginBottom: 24 }}>
             <h2 id="commander-howto" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
               Step-By-Step Migration Playbook
             </h2>
@@ -407,7 +407,10 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
               badgeLabel="Club Commander B2B"
               badgeValue="Smarter.Poker Cardroom Suite"
               summary={page.summary || page.description}
-              publishedYear="2026"
+              publishedYear={new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago',
+                year: 'numeric',
+              }).format(new Date())}
               slug={`club-commander-${page.slug}`}
             />
           </div>

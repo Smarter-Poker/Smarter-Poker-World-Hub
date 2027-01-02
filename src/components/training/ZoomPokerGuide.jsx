@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const ZOOM_TOPICS = [
-  { title: 'Tighter is Better', icon: '■', color: '#22c55e',
+  { title: 'Tighter is Better', icon: '■', color: '#38bdf8',
     detail: 'In Zoom, you\'re instantly dealt a new hand when you fold. This means folding is "free" - there\'s no opportunity cost of waiting.',
     strategy: 'Tighten your opening ranges by 5-10% vs regular tables. You\'ll see so many hands that you can afford to be selective.',
     stat: 'Average VPIP at Zoom tables: 18-22%. At regular tables: 22-28%. The pool naturally plays tighter.',

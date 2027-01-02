@@ -84,7 +84,7 @@ export default function InstallPage() {
                 num: 4,
                 title: 'Name It & Tap "Add"',
                 desc: 'The name will auto-fill as "Smarter.Poker." Tap "Add" in the top-right corner to confirm.',
-                icon: '✅',
+                icon: '✓',
                 highlight: 'Tap Add'
             },
             {
@@ -121,7 +121,7 @@ export default function InstallPage() {
                 num: 4,
                 title: 'Confirm Installation',
                 desc: 'Tap "Install" or "Add" in the confirmation prompt. The app will be added to your home screen and app drawer.',
-                icon: '✅',
+                icon: '✓',
                 highlight: 'Tap Install'
             },
             {
@@ -162,7 +162,7 @@ export default function InstallPage() {
                         </p>
 
                         {installed ? (
-                            <div className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#34A853]/15 border border-[#34A853]/40 text-[#34A853] font-bold text-sm mb-8">
+                            <div className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#0199DA]/15 border border-[#0199DA]/40 text-[#0199DA] font-bold text-sm mb-8">
                                 <CheckCircle2 className="w-5 h-5" />
                                 Already Installed On This Device
                             </div>
@@ -171,7 +171,7 @@ export default function InstallPage() {
                                 type="button"
                                 onClick={handleInstall}
                                 disabled={busy}
-                                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-[#34A853] text-white font-bold text-base shadow-lg shadow-[#34A853]/25 mb-8 disabled:opacity-60"
+                                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-[#0369A1] text-white font-bold text-base shadow-lg shadow-[#0199DA]/25 mb-8 disabled:opacity-60"
                             >
                                 <Smartphone className="w-5 h-5" />
                                 {busy ? 'Opening...' : 'Install Now'}
@@ -179,7 +179,7 @@ export default function InstallPage() {
                         ) : null}
 
                         {note && (
-                            <p className="text-[#FCD34D] text-sm max-w-md mx-auto mb-6">{note}</p>
+                            <p className="text-[#86daff] text-sm max-w-md mx-auto mb-6">{note}</p>
                         )}
                     </div>
                 </div>
@@ -200,7 +200,7 @@ export default function InstallPage() {
                         <button
                             onClick={() => setTab('android')}
                             className={`flex-1 py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${tab === 'android'
-                                ? 'bg-[#34A853] text-white shadow-lg shadow-[#34A853]/20'
+                                ? 'bg-[#0369A1] text-white shadow-lg shadow-[#0199DA]/20'
                                 : 'bg-[#242526] text-[#B0B3B8] border border-[#3A3B3C]'
                                 }`}
                         >

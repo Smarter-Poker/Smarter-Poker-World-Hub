@@ -2189,11 +2189,11 @@ export function SharedPostCreator({
             gap: 8,
             padding: '9px 10px',
             borderRadius: 10,
-            border: '1px solid #d6b15c',
-            background: 'linear-gradient(135deg, #fffaf0, #fff4d6)',
+            border: '1px solid #8bb9f5',
+            background: 'linear-gradient(135deg, #f2f8ff, #e0eeff)',
           }}>
             <div style={{ flex: 1, minWidth: 0, lineHeight: 1.8 }}>
-              <div style={{ color: '#8a5a00', fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.7 }}>
+              <div style={{ color: '#0b57d0', fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.7 }}>
                 Poker Cards In This Post
               </div>
               <PokerCardText text={pokerCardsMarkup} style={{ color: '#1f2937', fontSize: 13, fontWeight: 700 }} />
@@ -2202,7 +2202,7 @@ export function SharedPostCreator({
               type="button"
               onClick={() => setShowPokerCardPicker(true)}
               aria-label="Edit Poker Cards"
-              style={{ minWidth: 44, minHeight: 44, border: '1px solid #d6b15c', background: '#fff', color: '#8a5a00', borderRadius: 7, padding: '6px 9px', fontWeight: 700, cursor: 'pointer' }}
+              style={{ minWidth: 44, minHeight: 44, border: '1px solid #8bb9f5', background: '#fff', color: '#0b57d0', borderRadius: 7, padding: '6px 9px', fontWeight: 700, cursor: 'pointer' }}
             >
               Edit
             </button>
@@ -2210,7 +2210,7 @@ export function SharedPostCreator({
               type="button"
               onClick={clearPokerCards}
               aria-label="Remove Poker Cards"
-              style={{ minWidth: 44, minHeight: 44, border: 0, background: 'transparent', color: '#7c5a12', fontSize: 20, cursor: 'pointer', padding: 3 }}
+              style={{ minWidth: 44, minHeight: 44, border: 0, background: 'transparent', color: '#0b3f8f', fontSize: 20, cursor: 'pointer', padding: 3 }}
             >
               &times;
             </button>
@@ -2937,7 +2937,7 @@ export function SharedPostCreator({
               style={{
                 height: '100%',
                 borderRadius: 4,
-                background: 'linear-gradient(90deg, #1877F2, #42B72A)',
+                background: 'linear-gradient(90deg, #1877F2, #1D9BF0)',
                 width: `${Math.min(uploadProgress.pct || 0, 100)}%`,
                 transition: 'width 0.3s ease',
               }}
@@ -3082,9 +3082,9 @@ export function SharedPostCreator({
               minHeight: 44,
               borderRadius: 6,
               border: 'none',
-              background: pokerCardsMarkup ? '#FEF3C7' : 'transparent',
+              background: pokerCardsMarkup ? '#E7F1FF' : 'transparent',
               cursor: 'pointer',
-              color: pokerCardsMarkup ? '#8a5a00' : '#65676B',
+              color: pokerCardsMarkup ? '#0b57d0' : '#65676B',
               fontSize: 14,
               fontWeight: 600,
               transition: 'background 0.2s',
@@ -3095,10 +3095,10 @@ export function SharedPostCreator({
               justifyContent: 'center',
             }}
             onMouseEnter={(e) =>
-              (e.currentTarget.style.background = pokerCardsMarkup ? '#FDE68A' : '#F0F2F5')
+              (e.currentTarget.style.background = pokerCardsMarkup ? '#CFE3FF' : '#F0F2F5')
             }
             onMouseLeave={(e) =>
-              (e.currentTarget.style.background = pokerCardsMarkup ? '#FEF3C7' : 'transparent')
+              (e.currentTarget.style.background = pokerCardsMarkup ? '#E7F1FF' : 'transparent')
             }
           >
             Cards

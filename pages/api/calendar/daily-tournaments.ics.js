@@ -2,6 +2,7 @@
  * /api/calendar/daily-tournaments.ics
  * Live RFC 5545 iCalendar feed for U.S. state and city daily poker tournaments.
  */
+import { plainTournamentName } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import {
   findUsStateByParam,
   formatVenueTypeLabel,
@@ -112,7 +113,7 @@ export default async function handler(req, res) {
           venue: v.name,
           city: v.city,
           venueType: v.venueType,
-          name: r.tournament_name || `${r.game_type || 'NLH'} Daily Tournament`,
+          name: plainTournamentName(r.tournament_name) || `${r.game_type || 'NLH'} Daily Tournament`,
           day: String(r.day_of_week || 'Daily'),
           time: r.start_time || '7:00 PM',
           buyIn: r.buy_in ? `$${Number(r.buy_in).toLocaleString('en-US')}` : 'See Room',

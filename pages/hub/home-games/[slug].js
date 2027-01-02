@@ -241,13 +241,23 @@ function buildHomeGameFaqs(data) {
   return homeGameFaqs({ name: String(page.name || 'This Home Game').trim(), place: [page.city, page.state].filter(Boolean).join(', '), group });
 }
 
+// A town with nothing listed has no page, and a place outside the United States has no state page.
+function placeBreadcrumbs({ state, city, city_listed: cityListed }) {
+  const stateSlug = stateCodeToSlug(state);
+  if (!stateSlug) return [];
+  return [
+    { label: state, href: `/hub/home-games/in/${stateSlug}` },
+    ...(cityListed === true && city ? [{ label: city, href: `/hub/home-games/in/${stateSlug}/${cityTitleToSlug(city)}` }] : []),
+  ];
+}
+
 // Build JSON-LD for crawlers. One LocalBusiness for the host, one Event per
 // upcoming game, plus BreadcrumbList, SpeakableSpecification, and FAQPage.
 function buildJsonLd(data) {
   if (data?.group?.is_private) return [];
   const { page, group, host, upcoming_games = [] } = data;
   const canonicalUrl = `${SITE_URL}/hub/home-games/${page.slug}`;
-  const stateCode = page.state ? String(page.state).trim().toLowerCase() : '';
+  const stateCode = stateCodeToSlug(page.state);
   const faqs = buildHomeGameFaqs(data);
 
   const localBusiness = {
@@ -1485,8 +1495,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
           breadcrumbs={[
             { label: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
             { label: 'Home Games', href: '/hub/home-games' },
-            ...(page.state ? [{ label: page.state, href: `/hub/home-games/in/${stateCodeToSlug(page.state)}` }] : []),
-            ...(page.state && page.city ? [{ label: page.city, href: `/hub/home-games/in/${stateCodeToSlug(page.state)}/${cityTitleToSlug(page.city)}` }] : []),
+            ...placeBreadcrumbs(page),
             { label: page.name },
           ]}
           status={upcoming_games.length > 0 ? `${upcoming_games.length} Upcoming ${upcoming_games.length === 1 ? 'game' : 'games'}` : 'Community Profile Available'}

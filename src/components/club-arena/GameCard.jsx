@@ -53,8 +53,8 @@ function ensureLivePulse() {
   s.textContent = `
     @keyframes livePulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
     @keyframes activeTableGlow {
-      0%, 100% { box-shadow: 0 4px 16px rgba(0,0,0,0.7), 0 0 0 rgba(0,230,118,0); }
-      50% { box-shadow: 0 4px 20px rgba(0,0,0,0.7), 0 0 18px rgba(0,230,118,0.15), inset 0 0 8px rgba(0,230,118,0.05); }
+      0%, 100% { box-shadow: 0 4px 16px rgba(0,0,0,0.7), 0 0 0 rgba(244,248,255,0); }
+      50% { box-shadow: 0 4px 20px rgba(0,0,0,0.7), 0 0 18px rgba(244,248,255,0.15), inset 0 0 8px rgba(244,248,255,0.05); }
     }
     @keyframes miniExpandFadeIn { from { opacity: 0; } to { opacity: 1; } }
     @keyframes miniExpandScaleUp { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -102,7 +102,7 @@ function MiniViewExpandModal({ miniState, maxSeats, blinds, variant, accentColor
           transform: 'scale(1)',
           borderRadius: 16,
           overflow: 'hidden',
-          boxShadow: '0 8px 40px rgba(0,0,0,0.8), 0 0 20px rgba(180,150,60,0.2)',
+          boxShadow: '0 8px 40px rgba(0,0,0,0.8), 0 0 20px rgba(134,218,255,0.2)',
           border: '1px solid rgba(255,255,255,0.1)',
           animation: 'miniExpandScaleUp 0.3s ease-out',
         }}
@@ -134,17 +134,17 @@ function MiniViewExpandModal({ miniState, maxSeats, blinds, variant, accentColor
 // ─────────────────────────────────────────────────────────────────────
 const VC = {
   nlh: { label: 'NLH', color: '#E74C3C', accent: '#E74C3C' },
-  flh: { label: 'FLH', color: '#2ECC71', accent: '#2ECC71' },
+  flh: { label: 'FLH', color: '#F4F8FF', accent: '#F4F8FF' },
   short_deck: { label: '6+', color: '#3498DB', accent: '#3498DB' },
   plo4: { label: 'PLO', color: '#A855F7', accent: '#A855F7' },
   plo5: { label: 'PLO5', color: '#8B5CF6', accent: '#8B5CF6' },
   plo6: { label: 'PLO6', color: '#7C3AED', accent: '#7C3AED' },
   plo8: { label: 'Hi/Lo', color: '#F97316', accent: '#F97316' },
-  flo: { label: 'FLO', color: '#14B8A6', accent: '#14B8A6' },
-  mixed: { label: 'MIX', color: '#EAB308', accent: '#EAB308' },
+  flo: { label: 'FLO', color: '#8FA6BE', accent: '#8FA6BE' },
+  mixed: { label: 'MIX', color: '#bdd0e2', accent: '#bdd0e2' },
   ofc: { label: 'OFC', color: '#EC4899', accent: '#EC4899' },
-  pineapple: { label: 'PA', color: '#F1C40F', accent: '#F1C40F' },
-  spin: { label: 'SPIN', color: '#F1C40F', accent: '#F1C40F' },
+  pineapple: { label: 'PA', color: '#22d3ee', accent: '#22d3ee' },
+  spin: { label: 'SPIN', color: '#86daff', accent: '#86daff' },
 };
 const DV = { label: '?', color: '#888', accent: '#555' };
 
@@ -160,7 +160,7 @@ function generateCalendarUrl(tournament) {
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${name}&dates=${fmt(start)}/${fmt(end)}&details=${details}`;
 }
 
-const STATUS_DOT = { active: '#00E676', running: '#00E676', waiting: '#FFA726', full: '#EF5350', paused: '#78909C', completed: '#546E7A' };
+const STATUS_DOT = { active: '#F4F8FF', running: '#F4F8FF', waiting: '#86daff', full: '#EF5350', paused: '#78909C', completed: '#546E7A' };
 
 // ─────────────────────────────────────────────────────────────────────
 // FORMAT HELPERS
@@ -200,13 +200,13 @@ function timeAgo(dateStr) {
 function getCountdown(dateStr) {
   if (!dateStr) return null;
   const ms = new Date(dateStr) - Date.now();
-  if (ms <= 0) return { label: 'Starting…', color: '#00E676', urgent: true };
+  if (ms <= 0) return { label: 'Starting…', color: '#F4F8FF', urgent: true };
   const totalMin = Math.floor(ms / 60000);
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
   if (totalMin < 1) return { label: '< 1 min', color: '#FF5252', urgent: true };
-  if (totalMin < 60) return { label: totalMin + ' min', color: totalMin < 10 ? '#FF5252' : '#FFA726', urgent: totalMin < 10 };
-  if (h < 24) return { label: h + 'h ' + m + 'm', color: '#FFA726', urgent: false };
+  if (totalMin < 60) return { label: totalMin + ' min', color: totalMin < 10 ? '#FF5252' : '#86daff', urgent: totalMin < 10 };
+  if (h < 24) return { label: h + 'h ' + m + 'm', color: '#86daff', urgent: false };
   return { label: Math.floor(h / 24) + 'd ' + (h % 24) + 'h', color: '#78909C', urgent: false };
 }
 
@@ -262,7 +262,7 @@ function StickerBadge({ stickerKey, assetMap, gtdAmount }) {
             fontSize: 6,
             fontWeight: 800,
             fontFamily: '"Rajdhani", monospace',
-            color: '#FFD700',
+            color: '#86daff',
             textShadow: '0 0 3px #000, 0 0 2px #000',
             whiteSpace: 'nowrap',
             letterSpacing: -0.3,
@@ -349,7 +349,7 @@ function CashCard({ table: t, assetMap, onPress, onSpectate, onWaitlist, avgVpip
     <>
     <button onClick={() => onPress?.(t)} style={{
       ...S.card,
-      ...(isLive ? { animation: 'activeTableGlow 3s ease-in-out infinite', borderColor: 'rgba(0,230,118,0.2)' } : {}),
+      ...(isLive ? { animation: 'activeTableGlow 3s ease-in-out infinite', borderColor: 'rgba(244,248,255,0.2)' } : {}),
     }}>
 
       {/* LIVE badge */}
@@ -366,7 +366,7 @@ function CashCard({ table: t, assetMap, onPress, onSpectate, onWaitlist, avgVpip
           {vc.label}
         </span>
         <div style={S.seatsBox}>
-          <span style={{ color: isFull ? '#EF5350' : isEmpty ? '#78909C' : '#00E676', fontWeight: 700, fontSize: 11 }}>{cur}</span>
+          <span style={{ color: isFull ? '#EF5350' : isEmpty ? '#78909C' : '#F4F8FF', fontWeight: 700, fontSize: 11 }}>{cur}</span>
           <span style={{ color: '#555', fontSize: 10 }}>/{max}</span>
           <div style={{ ...S.statusDot, background: STATUS_DOT[isFull ? 'full' : status] || '#555' }} />
         </div>
@@ -528,7 +528,7 @@ function TournamentCard({ tournament: t, assetMap, onPress, onSpectate, onQuickR
   // Countdown
   const countdown = useCountdown(isLive ? null : startDate);
   const lateRegCountdown = useCountdown(lateRegEndsAt);
-  const trophyGlow = isSpin ? '#F1C40F' : isMTT ? '#FFD700' : '#C0C0C0';
+  const trophyGlow = isSpin ? '#86daff' : isMTT ? '#5aa9ff' : '#C0C0C0';
 
   return (
     <button onClick={() => onPress?.(t)} style={S.card}>
@@ -548,7 +548,7 @@ function TournamentCard({ tournament: t, assetMap, onPress, onSpectate, onQuickR
         </span>
         <div style={S.seatsBox}>
           <span key={`reg-${reg}`} style={{
-            color: isFull ? '#EF5350' : '#00E676', fontWeight: 700, fontSize: 11,
+            color: isFull ? '#EF5350' : '#F4F8FF', fontWeight: 700, fontSize: 11,
             animation: 'regPulse 0.4s ease-out',
           }}>{reg}</span>
           <span style={{ color: '#555', fontSize: 10 }}>/{maxP}</span>
@@ -609,7 +609,7 @@ function TournamentCard({ tournament: t, assetMap, onPress, onSpectate, onQuickR
                     Late Reg: {lateRegCountdown.label.replace('Starting…', '< 1 min')}
                   </span>
                 ) : (
-                  <span style={{ ...S.overlayCountdown, color: '#00E676', background: '#00E67620', borderColor: '#00E67640' }}>
+                  <span style={{ ...S.overlayCountdown, color: '#F4F8FF', background: '#F4F8FF20', borderColor: '#F4F8FF40' }}>
                     LIVE
                   </span>
                 )
@@ -631,7 +631,7 @@ function TournamentCard({ tournament: t, assetMap, onPress, onSpectate, onQuickR
           <div style={{
             ...S.prizeBarFill,
             width: `${fillPct}%`,
-            background: fillPct >= 100 ? 'linear-gradient(90deg, #31A24C, #00E676)' : 'linear-gradient(90deg, #FFD700, #FFA000)',
+            background: fillPct >= 100 ? 'linear-gradient(90deg, #1D9BF0, #F4F8FF)' : 'linear-gradient(90deg, #86daff, #5fa8d3)',
           }} />
           <span style={S.prizeBarLabel}>
             {fmtChips(currentPool)}{fillPct < 100 ? ` / ${fmtChips(gtdTarget)} GTD` : ' GTD MET '}
@@ -661,7 +661,7 @@ function TournamentCard({ tournament: t, assetMap, onPress, onSpectate, onQuickR
           </button>
         ) : t.is_registered ? (
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            <span style={{ fontSize: 8, color: '#00E676', fontWeight: 700 }}> REG</span>
+            <span style={{ fontSize: 8, color: '#F4F8FF', fontWeight: 700 }}> REG</span>
             {!isLive && generateCalendarUrl(t) && (
               <a
                 href={generateCalendarUrl(t)}
@@ -728,15 +728,15 @@ const S = {
   liveBadge: {
     position: 'absolute', top: 6, right: 6,
     display: 'flex', alignItems: 'center', gap: 3,
-    background: 'rgba(0,230,118,0.12)', border: '1px solid rgba(0,230,118,0.3)',
+    background: 'rgba(244,248,255,0.12)', border: '1px solid rgba(244,248,255,0.3)',
     borderRadius: 10, padding: '1px 6px', zIndex: Z_INDEX.CARD_BADGE,
   },
   liveDot: {
-    width: 5, height: 5, borderRadius: '50%', background: '#00E676',
-    boxShadow: '0 0 4px #00E676',
+    width: 5, height: 5, borderRadius: '50%', background: '#F4F8FF',
+    boxShadow: '0 0 4px #F4F8FF',
     animation: 'livePulse 1.5s ease-in-out infinite',
   },
-  liveText: { fontSize: 8, fontWeight: 800, color: '#00E676', letterSpacing: 0.5 },
+  liveText: { fontSize: 8, fontWeight: 800, color: '#F4F8FF', letterSpacing: 0.5 },
 
   // Top row
   topRow: {
@@ -893,10 +893,10 @@ const S = {
   // Quick Register Button
   quickRegBtn: {
     fontSize: 8, fontWeight: 800, color: '#fff',
-    background: 'linear-gradient(135deg, #31A24C, #00C853)',
+    background: 'linear-gradient(135deg, #075985, #0369A1)',
     border: 'none', borderRadius: 6, padding: '3px 8px',
     cursor: 'pointer', letterSpacing: 0.3,
-    boxShadow: '0 2px 6px rgba(49,162,76,0.4)',
+    boxShadow: '0 2px 6px rgba(29,155,240,0.4)',
     transition: 'transform 0.1s, box-shadow 0.15s',
     whiteSpace: 'nowrap', zIndex: 2,
   },
@@ -904,10 +904,10 @@ const S = {
   // Waitlist Button
   waitlistBtn: {
     width: '100%', padding: '5px 0', textAlign: 'center',
-    background: 'linear-gradient(135deg, #FF9800, #F57C00)',
+    background: 'linear-gradient(135deg, #0866ff, #0b57d0)',
     border: 'none', borderRadius: 6, color: '#fff',
     fontSize: 9, fontWeight: 800, cursor: 'pointer',
-    letterSpacing: 0.3, boxShadow: '0 2px 8px rgba(255,152,0,0.3)',
+    letterSpacing: 0.3, boxShadow: '0 2px 8px rgba(134,218,255,0.3)',
     transition: 'transform 0.1s',
   },
   
@@ -935,7 +935,7 @@ function ensureRegPulse() {
   const style = document.createElement('style');
   style.textContent = `
     @keyframes regPulse {
-      0% { transform: scale(1.4); color: #FFD700; }
+      0% { transform: scale(1.4); color: #86daff; }
       100% { transform: scale(1); }
     }
   `;

@@ -28,7 +28,7 @@ const SENDERS = {
     transport: ['src/lib/dailyDigest/delivery.mjs', 'src/lib/email/transactionalEmail.mjs', 'pages/api/webhooks/twilio-status.js'],
     // Promotions. Each is handed its transports by a file in `opensTheGate`.
     promo: ['src/lib/welcomeBack/run.mjs', 'src/lib/tournamentRelaunch/notice.mjs', 'src/lib/playerAnnouncements/notice.mjs', 'src/lib/seo/organicWelcomeDripRunner.mjs',
-        'src/lib/acquisition/kingsClubInviteOffers.mjs', 'src/lib/acquisition/step2Recovery.mjs', 'src/lib/referrals/verificationEmail.mjs', 'src/lib/promoCampaigns/lifecycleEngine.mjs', 'src/lib/promoCampaigns/vipSignupNudge.mjs'],
+        'src/lib/acquisition/kingsClubInviteOffers.mjs', 'src/lib/acquisition/step2Recovery.mjs', 'src/lib/referrals/verificationEmail.mjs', 'src/lib/promoCampaigns/lifecycleEngine.mjs', 'src/lib/promoCampaigns/vipSignupNudge.mjs', 'src/lib/promoCampaigns/chipsWaitingEmail.mjs'],
     opensTheGate: ['pages/api/messenger/dispatch-scheduled.js', 'pages/api/cron/signup-welcome-back.js', 'pages/api/news/lifecycle.js', 'pages/api/admin/host-ticket-action.js', 'src/lib/acquisition/kingsClubAdOfferPayout.mjs'],
     // Same rules, its own claim under the same lock.
     ownClaim: ['src/lib/promoCampaigns/lowChipsNotice.mjs', 'src/lib/promoCampaigns/dispatch.mjs', 'src/lib/offerwall/comebackNudges.mjs'],
@@ -47,7 +47,7 @@ const SENDERS = {
     staff: ['pages/api/webhooks/resend.js', 'pages/api/admin/sms-diagnostics.js', 'pages/api/cron/critical-pager.js', 'pages/api/cron/daily-digest.js',
         'pages/api/live-help/report-bug.js',
         'src/lib/meta/capiReceipts.mjs', 'src/lib/ops/textChannel.mjs', 'src/lib/rateLimitRefusalAlert.mjs', 'src/lib/security/credentialWatch.mjs',
-        'src/lib/offerwall/runWeeklyOwnerSummary.mjs', 'src/lib/growth/replyProbe.mjs'],
+        'src/lib/offerwall/runWeeklyOwnerSummary.mjs', 'src/lib/growth/replyProbe.mjs', 'src/lib/growth/outreachLetters.server.mjs'],
 };
 const CAN_SEND = /api\.resend\.com\/emails|api\.twilio\.com|\bsendSms(?:Fn)?\b|\bsendBulkEmail\b|\bsendTransactionalEmail\b|\.(?:emails|batch)\.send\(|\bsendEmail(?:Fn)?\(|\bnew Resend\(|messages\.create\(/;
 
@@ -75,7 +75,9 @@ const BELLS = {
     // The two bell writers every event uses, and events somebody caused or asked to hear about.
     events: ['src/lib/notify.js', 'src/lib/club-arena/notify.js', 'src/lib/store/vipLifecycleNotices.mjs',
         'pages/api/admin/venue-contributions.js', 'pages/api/social/share-to-feed.js', 'pages/api/public/home-games/[slug]/follow.js', 'pages/api/public/home-games/[slug]/events/[eventId]/request-seat.js',
-        'pages/api/notifications/follow.js', 'pages/api/live/schedule.js', 'pages/api/notifications/live-notify.js', 'pages/api/cron/live-reminders.js', 'pages/api/internal/commander-evaluate-game-alerts.js'],
+        'pages/api/notifications/follow.js', 'pages/api/live/schedule.js', 'pages/api/notifications/live-notify.js', 'pages/api/cron/live-reminders.js', 'pages/api/internal/commander-evaluate-game-alerts.js',
+        // The day a poker night meets, to the player who pressed Save And Remind Me on it.
+        'src/lib/home-games/foundGames.mjs'],
     // Subscriptions: bell only, or a release push with its own once-an-issue claim.
     newsletters: ['pages/api/news/digest.js', 'pages/api/news/magazine.js'],
     staff: ['src/lib/magazine/releasePreflight.mjs'],

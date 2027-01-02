@@ -262,7 +262,7 @@ const S = {
     },
     num: {
         flexShrink: 0, width: 24, height: 24, borderRadius: '50%',
-        background: TEAL, color: '#04211E', fontSize: 12, fontWeight: 800,
+        background: TEAL, color: '#101D2C', fontSize: 12, fontWeight: 800,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
     },
     stepIcon: { flexShrink: 0, lineHeight: 0, marginTop: 1 },
@@ -277,5 +277,5 @@ const S = {
         ...promptSecondary,
         width: '100%', marginTop: 10,
     },
-    note: { marginTop: 12, fontSize: 13, color: '#FCD34D', lineHeight: 1.45 },
+    note: { marginTop: 12, fontSize: 13, color: '#86daff', lineHeight: 1.45 },
 };

@@ -149,7 +149,7 @@ export function TrainingStreak({ userId, compact = false, onStreakUpdate }) {
                                 style={{
                                     ...styles.milestone,
                                     opacity: m.achieved ? 1 : 0.4,
-                                    borderColor: m.claimed ? '#22c55e' : m.achieved ? '#86daff' : '#333'
+                                    borderColor: m.claimed ? '#38bdf8' : m.achieved ? '#86daff' : '#333'
                                 }}
                             >
                                 <div style={styles.mDays}>{m.days}d</div>
@@ -308,7 +308,7 @@ const styles = {
         right: -4,
         width: 16,
         height: 16,
-        background: '#22c55e',
+        background: '#38bdf8',
         borderRadius: '50%',
         fontSize: 12,
         display: 'flex',

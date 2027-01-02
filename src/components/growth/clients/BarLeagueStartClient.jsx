@@ -24,7 +24,21 @@ import {
   normalizeGrowthLang,
   resolveGrowthAttributionUtms,
 } from '../../../lib/growth/pokerLeadEngine.mjs';
+import {
+  convertImportedLevelsToClockBlinds,
+  parseTournamentStructureText,
+} from '../../../lib/growth/structureSheetImporter.mjs';
 import { renderQrSvgString } from '../../../lib/growth/qrSvg.mjs';
+
+const SAMPLE_BAR_FLYER_TEXT = [
+  '15,000 Starting Chips - $75 Bar Gift Card Nightly',
+  'Level 1: 100/200 - 15 min',
+  'Level 2: 200/400 (400) 15m',
+  'Level 3: 400/800 (800) 15m',
+  'Break 10 min',
+  'Level 4: 600/1200 (1200) 15m',
+  '1st 50%, 2nd 30%, 3rd 20%',
+].join('\n');
 
 const LANG_OPTIONS = [
   { code: 'en', label: 'English' },
@@ -100,6 +114,9 @@ export default function StartBarLeaguePage() {
   const [cobrandVendorName, setCobrandVendorName] = useState('');
   const [previewBannerLabel, setPreviewBannerLabel] = useState('');
   const [clonedBannerActive, setClonedBannerActive] = useState(false);
+  const [flyerImporterOpen, setFlyerImporterOpen] = useState(false);
+  const [flyerRawText, setFlyerRawText] = useState('');
+  const [importedStructureMeta, setImportedStructureMeta] = useState(null);
   const hydratedCodeRef = useRef('');
   const clonedKeyRef = useRef('');
 
@@ -326,6 +343,41 @@ export default function StartBarLeaguePage() {
       ? hydratedBlindLevels
       : plan.blindLevels;
 
+  const parsedFlyerStructure = useMemo(
+    () => parseTournamentStructureText(flyerRawText),
+    [flyerRawText]
+  );
+
+  const handleApplyFlyerStructure = () => {
+    const clockLevels = convertImportedLevelsToClockBlinds(parsedFlyerStructure);
+    if (clockLevels.length === 0) return;
+    setHydratedBlindLevels(clockLevels);
+    if (parsedFlyerStructure.buyInDollars) {
+      setNightlyBarGiftCard(Math.min(2000, Math.max(0, Math.round(parsedFlyerStructure.buyInDollars))));
+    }
+    setImportedStructureMeta({
+      summaryLabel: parsedFlyerStructure.summaryLabel,
+      buyInDollars: parsedFlyerStructure.buyInDollars,
+      guaranteeDollars: parsedFlyerStructure.guaranteeDollars,
+      startingChips: parsedFlyerStructure.startingChips,
+      payoutPercentages: parsedFlyerStructure.payoutPercentages,
+      parsedLevelCount: parsedFlyerStructure.parsedLevelCount,
+    });
+    if (unlocked && tableCode && captureToken) {
+      fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          captureToken,
+          tableCode,
+          eventTitle: leagueName.trim() || 'Pub Poker Season League',
+          blindStructure: clockLevels,
+          blind_structure: clockLevels,
+        }),
+      }).catch(() => {});
+    }
+  };
+
   const activeCode = tableCode || 'BL-PUB01';
 
   const qrSvg = useMemo(() => {
@@ -460,6 +512,14 @@ export default function StartBarLeaguePage() {
       const creatorReferralCode =
         (typeof router.query.creator === 'string' && router.query.creator) ||
         (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
+      const refPlayer =
+        typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+          ? router.query.ref_player.trim()
+          : undefined;
+      const refHandle =
+        typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+          ? router.query.ref_handle.trim()
+          : undefined;
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -479,6 +539,8 @@ export default function StartBarLeaguePage() {
           smsOptIn,
           onlineOptIn: true,
           ref,
+          refPlayer,
+          refHandle,
           dealerReferralCode,
           creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
@@ -501,6 +563,7 @@ export default function StartBarLeaguePage() {
             estimatedSeasonBarRevenue: plan.estimatedSeasonBarRevenue,
             cobrandVendorName: cobrandVendorName.trim() || null,
             blindLevels: activeBlindLevels,
+            importedStructure: importedStructureMeta || null,
           },
         }),
       });
@@ -686,7 +749,7 @@ export default function StartBarLeaguePage() {
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.15), transparent 44%), radial-gradient(circle at top right, rgba(56, 189, 248, 0.13), transparent 42%), #070b14',
+            'radial-gradient(circle at top left, rgba(56, 189, 248, 0.15), transparent 44%), radial-gradient(circle at top right, rgba(56, 189, 248, 0.13), transparent 42%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
@@ -710,7 +773,7 @@ export default function StartBarLeaguePage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 minHeight: '48px',
-                color: '#34d399',
+                color: '#5cc8fb',
                 textDecoration: 'none',
                 fontWeight: 800,
                 fontSize: '15px',
@@ -729,9 +792,9 @@ export default function StartBarLeaguePage() {
                   minHeight: '42px',
                   padding: '0 14px',
                   borderRadius: '10px',
-                  border: '1px solid rgba(16, 185, 129, 0.42)',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  color: '#10b981',
+                  border: '1px solid rgba(56, 189, 248, 0.42)',
+                  background: 'rgba(56, 189, 248, 0.12)',
+                  color: '#38bdf8',
                   textDecoration: 'none',
                   fontSize: '13px',
                   fontWeight: 800,
@@ -808,8 +871,8 @@ export default function StartBarLeaguePage() {
                   marginBottom: '14px',
                   padding: '14px 18px',
                   borderRadius: '14px',
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  border: '1.5px solid #10b981',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1.5px solid #38bdf8',
                   color: '#f8fafc',
                   fontSize: '14.5px',
                   fontWeight: 900,
@@ -862,9 +925,9 @@ export default function StartBarLeaguePage() {
                 display: 'inline-block',
                 padding: '5px 12px',
                 borderRadius: '999px',
-                background: 'rgba(16, 185, 129, 0.15)',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
-                color: '#34d399',
+                background: 'rgba(56, 189, 248, 0.15)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                color: '#5cc8fb',
                 fontSize: '12px',
                 fontWeight: 800,
                 textTransform: 'uppercase',
@@ -907,13 +970,13 @@ export default function StartBarLeaguePage() {
           >
             <div
               style={{
-                background: 'rgba(16, 185, 129, 0.12)',
-                border: '1px solid rgba(16, 185, 129, 0.42)',
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.42)',
                 borderRadius: '16px',
                 padding: '18px',
               }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 Projected Season Bar F&B Sales
               </div>
               <div style={{ fontSize: '30px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
@@ -957,7 +1020,7 @@ export default function StartBarLeaguePage() {
               <div style={{ fontSize: '28px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
                 {`$${plan.totalSeasonPrizeCost.toLocaleString()}`}
               </div>
-              <div style={{ fontSize: '12px', color: '#34d399', fontWeight: 800, marginTop: '3px' }}>
+              <div style={{ fontSize: '12px', color: '#5cc8fb', fontWeight: 800, marginTop: '3px' }}>
                 {roiMultiple > 0 ? `${roiMultiple}x Gross Bar Tab Return Vs. Prizes` : 'No-Cost Pub Poker Format'}
               </div>
             </div>
@@ -1014,7 +1077,7 @@ export default function StartBarLeaguePage() {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
                     <label htmlFor="bl-venues">Host Bar Venues</label>
-                    <span style={{ color: '#34d399', fontWeight: 900 }}>{plan.venuesCount}</span>
+                    <span style={{ color: '#5cc8fb', fontWeight: 900 }}>{plan.venuesCount}</span>
                   </div>
                   <input
                     id="bl-venues"
@@ -1023,7 +1086,7 @@ export default function StartBarLeaguePage() {
                     max="25"
                     value={venuesCount}
                     onChange={(e) => setVenuesCount(Number(e.target.value))}
-                    style={{ width: '100%', accentColor: '#10b981', cursor: 'pointer' }}
+                    style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
                   />
                 </div>
 
@@ -1048,7 +1111,7 @@ export default function StartBarLeaguePage() {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
                     <label htmlFor="bl-players">Players / Night</label>
-                    <span style={{ color: '#34d399', fontWeight: 900 }}>
+                    <span style={{ color: '#5cc8fb', fontWeight: 900 }}>
                       {`${plan.avgPlayersPerNight} (${plan.tablesPerNight}T)`}
                     </span>
                   </div>
@@ -1060,7 +1123,7 @@ export default function StartBarLeaguePage() {
                     step="3"
                     value={avgPlayersPerNight}
                     onChange={(e) => setAvgPlayersPerNight(Number(e.target.value))}
-                    style={{ width: '100%', accentColor: '#10b981', cursor: 'pointer' }}
+                    style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
                   />
                 </div>
 
@@ -1158,6 +1221,198 @@ export default function StartBarLeaguePage() {
                 </div>
               </div>
 
+              {/* INSTANT FLYER / BLIND SHEET IMPORTER (15-SEC AUTO-SETUP) */}
+              <div
+                data-testid="structure-flyer-importer-panel"
+                style={{
+                  background: '#070b14',
+                  border: '1px solid rgba(56, 189, 248, 0.38)',
+                  borderRadius: '14px',
+                  padding: '14px',
+                  display: 'grid',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
+                      Instant Pub Structure Importer
+                    </div>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>
+                      Paste Flyer Or Blind Sheet (15-Sec Auto-Setup)
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="toggle-flyer-importer-btn"
+                    aria-expanded={flyerImporterOpen}
+                    onClick={() => setFlyerImporterOpen((v) => !v)}
+                    style={{
+                      minHeight: '38px',
+                      padding: '0 12px',
+                      borderRadius: '9px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: flyerImporterOpen ? '#1d4ed8' : '#0c192e',
+                      color: '#f8fafc',
+                      fontWeight: 800,
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {flyerImporterOpen ? 'Hide Importer' : 'Open Flyer Importer'}
+                  </button>
+                </div>
+
+                {importedStructureMeta ? (
+                  <div
+                    role="status"
+                    data-testid="imported-structure-active-badge"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      borderRadius: '9px',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      border: '1px solid #38bdf8',
+                      fontSize: '12.5px',
+                      fontWeight: 800,
+                      color: '#5cc8fb',
+                    }}
+                  >
+                    <span>{`Custom Structure Active: ${importedStructureMeta.summaryLabel}`}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHydratedBlindLevels(null);
+                        setImportedStructureMeta(null);
+                      }}
+                      style={{
+                        minHeight: '30px',
+                        padding: '0 10px',
+                        borderRadius: '6px',
+                        border: '1px solid rgba(148, 184, 224, 0.35)',
+                        background: '#070b14',
+                        color: '#cbd5e1',
+                        fontWeight: 700,
+                        fontSize: '11.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Reset Default
+                    </button>
+                  </div>
+                ) : null}
+
+                {flyerImporterOpen ? (
+                  <div style={{ display: 'grid', gap: '10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+                        Paste Any League Flyer, TD Blind Schedule, Or CSV Sheet
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="load-sample-flyer-btn"
+                        onClick={() => setFlyerRawText(SAMPLE_BAR_FLYER_TEXT)}
+                        style={{
+                          minHeight: '32px',
+                          padding: '0 10px',
+                          borderRadius: '7px',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: 'rgba(56, 189, 248, 0.14)',
+                          color: '#5cc8fb',
+                          fontWeight: 800,
+                          fontSize: '12px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Load Sample Flyer
+                      </button>
+                    </div>
+
+                    <textarea
+                      rows={5}
+                      data-testid="flyer-importer-textarea"
+                      value={flyerRawText}
+                      onChange={(e) => setFlyerRawText(e.target.value)}
+                      placeholder={'Level 1: 100/200 - 15 min\n200 / 400 (400) 15m\nBreak 10 min\n1st 50%, 2nd 30%, 3rd 20%'}
+                      aria-label="Paste Bar League Flyer Or Blind Sheet"
+                      style={{
+                        width: '100%',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(148, 184, 224, 0.3)',
+                        background: '#111827',
+                        color: '#f8fafc',
+                        padding: '10px 12px',
+                        fontSize: '13.5px',
+                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+
+                    {flyerRawText.trim() ? (
+                      <div
+                        data-testid="flyer-importer-preview"
+                        style={{
+                          background: '#111827',
+                          border: '1px solid rgba(56, 189, 248, 0.28)',
+                          borderRadius: '10px',
+                          padding: '10px 12px',
+                          display: 'grid',
+                          gap: '8px',
+                        }}
+                      >
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                          {parsedFlyerStructure.summaryLabel}
+                        </div>
+                        {parsedFlyerStructure.levels.length > 0 ? (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                            {parsedFlyerStructure.levels.slice(0, 8).map((item, idx) => (
+                              <span
+                                key={`bl-imp-${idx}`}
+                                style={{
+                                  padding: '3px 8px',
+                                  borderRadius: '6px',
+                                  background: item.isBreak ? 'rgba(56, 189, 248, 0.16)' : 'rgba(244, 248, 255, 0.14)',
+                                  border: item.isBreak ? '1px solid #38bdf8' : '1px solid rgba(244, 248, 255, 0.4)',
+                                  color: item.isBreak ? '#38bdf8' : '#e2e8f0',
+                                  fontSize: '11.5px',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {item.isBreak
+                                  ? `Break (${item.durationMinutes}m)`
+                                  : `L${item.level}: ${item.smallBlind}/${item.bigBlind}${item.bigBlindAnte ? ` (${item.bigBlindAnte})` : ''} ${item.durationMinutes}m`}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                        <button
+                          type="button"
+                          data-testid="apply-imported-structure-btn"
+                          disabled={parsedFlyerStructure.parsedLevelCount === 0}
+                          onClick={handleApplyFlyerStructure}
+                          style={{
+                            minHeight: '42px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: parsedFlyerStructure.parsedLevelCount > 0 ? '#38bdf8' : '#1e293b',
+                            color: parsedFlyerStructure.parsedLevelCount > 0 ? '#070b14' : '#64748b',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                            cursor: parsedFlyerStructure.parsedLevelCount > 0 ? 'pointer' : 'not-allowed',
+                          }}
+                        >
+                          Apply Structure To Live 4K Clock
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+
               {/* 2.5-HOUR PUB BLIND SCHEDULE + POINTS PREVIEW */}
               <div
                 style={{
@@ -1167,7 +1422,7 @@ export default function StartBarLeaguePage() {
                   padding: '14px',
                 }}
               >
-                <div style={{ fontSize: '13px', fontWeight: 800, color: '#34d399', marginBottom: '8px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 800, color: '#5cc8fb', marginBottom: '8px' }}>
                   {`2.5-Hour Fast Pub Blind Structure (${activeBlindLevels.length} Levels x ${plan.levelMinutes}m)`}
                 </div>
                 <div style={{ maxHeight: '165px', overflowY: 'auto' }}>
@@ -1183,7 +1438,7 @@ export default function StartBarLeaguePage() {
                     <tbody>
                       {activeBlindLevels.map((lvl) => (
                         <tr key={lvl.level} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                          <td style={{ padding: '6px 8px', fontWeight: 800, color: '#34d399' }}>{lvl.level}</td>
+                          <td style={{ padding: '6px 8px', fontWeight: 800, color: '#5cc8fb' }}>{lvl.level}</td>
                           <td style={{ padding: '6px 8px', fontWeight: 700 }}>
                             {`${lvl.smallBlind.toLocaleString()} / ${lvl.bigBlind.toLocaleString()}`}
                           </td>
@@ -1203,7 +1458,7 @@ export default function StartBarLeaguePage() {
             <section
               style={{
                 background: '#111827',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
                 borderRadius: '18px',
                 padding: '24px 22px',
                 boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
@@ -1227,8 +1482,8 @@ export default function StartBarLeaguePage() {
                       display: 'inline-block',
                       padding: '4px 10px',
                       borderRadius: '8px',
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      color: '#34d399',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      color: '#5cc8fb',
                       fontSize: '12px',
                       fontWeight: 800,
                       marginBottom: '10px',
@@ -1255,6 +1510,14 @@ export default function StartBarLeaguePage() {
                       state: stateCode || undefined,
                       maxSeats: plan.avgPlayersPerNight,
                       ref: typeof router.query.ref === 'string' ? router.query.ref : undefined,
+                      refPlayer:
+                        typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+                          ? router.query.ref_player.trim()
+                          : undefined,
+                      refHandle:
+                        typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+                          ? router.query.ref_handle.trim()
+                          : undefined,
                       dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
                       creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                       landingPath: router.asPath || '/start/bar-league',
@@ -1321,9 +1584,9 @@ export default function StartBarLeaguePage() {
                             minHeight: '44px',
                             padding: '0 14px',
                             borderRadius: '10px',
-                            border: '1px solid #34d399',
-                            background: 'rgba(16, 185, 129, 0.2)',
-                            color: '#34d399',
+                            border: '1px solid #5cc8fb',
+                            background: 'rgba(56, 189, 248, 0.2)',
+                            color: '#5cc8fb',
                             fontWeight: 800,
                             cursor: 'pointer',
                           }}
@@ -1402,7 +1665,7 @@ export default function StartBarLeaguePage() {
                         type="checkbox"
                         checked={smsOptIn}
                         onChange={(e) => setSmsOptIn(e.target.checked)}
-                        style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
+                        style={{ width: '20px', height: '20px', accentColor: '#38bdf8', flexShrink: 0 }}
                       />
                       <span>Send Me SMS League Check-In And Waitlist Alerts (Reply STOP To Opt Out)</span>
                     </label>
@@ -1415,7 +1678,7 @@ export default function StartBarLeaguePage() {
                         minHeight: '52px',
                         borderRadius: '14px',
                         border: 'none',
-                        background: 'linear-gradient(135deg, #10b981, #34d399)',
+                        background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '16px',
@@ -1430,13 +1693,13 @@ export default function StartBarLeaguePage() {
                 <div style={{ display: 'grid', gap: '16px' }}>
                   <div
                     style={{
-                      background: 'rgba(16, 185, 129, 0.14)',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       borderRadius: '16px',
                       padding: '16px',
                     }}
                   >
-                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                       {`BAR LEAGUE CODE LIVE | ${tableCode}`}
                     </div>
                     <h3 style={{ margin: '4px 0 12px', fontSize: '18px', fontWeight: 900 }}>
@@ -1477,9 +1740,9 @@ export default function StartBarLeaguePage() {
                             justifyContent: 'center',
                             minHeight: '44px',
                             borderRadius: '10px',
-                            background: 'rgba(16, 185, 129, 0.2)',
-                            border: '1px solid #10b981',
-                            color: '#34d399',
+                            background: 'rgba(56, 189, 248, 0.2)',
+                            border: '1px solid #38bdf8',
+                            color: '#5cc8fb',
                             textDecoration: 'none',
                             fontWeight: 900,
                             fontSize: '13.5px',
@@ -1539,7 +1802,7 @@ export default function StartBarLeaguePage() {
                           minHeight: '40px',
                           padding: '0 14px',
                           borderRadius: '8px',
-                          background: '#10b981',
+                          background: '#38bdf8',
                           color: '#070b14',
                           textDecoration: 'none',
                           fontWeight: 900,
@@ -1607,7 +1870,7 @@ export default function StartBarLeaguePage() {
                           <span style={{ fontSize: '13px', fontWeight: 900, color: '#38bdf8' }}>
                             {"Tonight's Live Roster Roll-Call Blast"}
                           </span>
-                          <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#10b981' }}>
+                          <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8' }}>
                             {`${rollCallBlast.confirmedCount} Confirmed · ${rollCallBlast.seatsRemaining} Open`}
                           </span>
                         </div>
@@ -1656,7 +1919,7 @@ export default function StartBarLeaguePage() {
                               minHeight: '40px',
                               padding: '0 14px',
                               borderRadius: '8px',
-                              background: '#10b981',
+                              background: '#38bdf8',
                               color: '#060d1a',
                               textDecoration: 'none',
                               fontWeight: 900,
@@ -1707,7 +1970,7 @@ export default function StartBarLeaguePage() {
                       <div style={{ color: '#f87171', fontSize: '13px', fontWeight: 700 }}>{step2Error}</div>
                     )}
                     {step2Saved && (
-                      <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800 }}>
+                      <div style={{ color: '#5cc8fb', fontSize: '13px', fontWeight: 800 }}>
                         Bar League Director & Venue Schedule Saved!
                       </div>
                     )}
@@ -1793,7 +2056,7 @@ export default function StartBarLeaguePage() {
                         style={{
                           minHeight: '44px',
                           borderRadius: '10px',
-                          border: '1px solid rgba(16, 185, 129, 0.4)',
+                          border: '1px solid rgba(56, 189, 248, 0.4)',
                           background: '#060d1a',
                           color: '#f8fafc',
                           padding: '0 10px',
@@ -1817,7 +2080,7 @@ export default function StartBarLeaguePage() {
                         padding: '8px 12px',
                         borderRadius: '10px',
                         background: '#060d1a',
-                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
                         fontSize: '12.5px',
                         color: '#cbd5e1',
                         cursor: 'pointer',
@@ -1827,7 +2090,7 @@ export default function StartBarLeaguePage() {
                         type="checkbox"
                         checked={isPublicLeague}
                         onChange={(e) => setIsPublicLeague(e.target.checked)}
-                        style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                        style={{ width: '18px', height: '18px', accentColor: '#38bdf8', flexShrink: 0 }}
                       />
                       <span>List League In Public Leagues Directory With Live Standings</span>
                     </label>
@@ -1928,7 +2191,7 @@ export default function StartBarLeaguePage() {
                             minHeight: '44px',
                             borderRadius: '10px',
                             border: 'none',
-                            background: '#10b981',
+                            background: '#38bdf8',
                             color: '#060d1a',
                             fontWeight: 900,
                             fontSize: '13.5px',
@@ -1950,15 +2213,15 @@ export default function StartBarLeaguePage() {
                             style={{
                               padding: '10px 12px',
                               borderRadius: '10px',
-                              background: 'rgba(16, 185, 129, 0.16)',
-                              border: '1px solid #10b981',
+                              background: 'rgba(56, 189, 248, 0.16)',
+                              border: '1px solid #38bdf8',
                               fontSize: '12.5px',
                               color: '#f8fafc',
                               display: 'grid',
                               gap: '6px',
                             }}
                           >
-                            <div style={{ fontWeight: 900, color: '#10b981' }}>
+                            <div style={{ fontWeight: 900, color: '#38bdf8' }}>
                               {`Imported ${importedStandingsResult.importedCount} Ranked Players Into Live Leaderboard!`}
                             </div>
                             <Link
@@ -2089,7 +2352,7 @@ export default function StartBarLeaguePage() {
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
                       Weeknight Sports Bar &amp; Tavern Partnership Proposal
                     </div>
                     <h3 style={{ margin: '4px 0', fontSize: '22px', fontWeight: 900 }}>
@@ -2140,7 +2403,7 @@ export default function StartBarLeaguePage() {
 
                   <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
                     <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>8-Week Bar Revenue Lift</div>
-                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
+                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
                       {`$${(plan.estimatedNightlyBarSales * plan.nightsPerWeek * 8).toLocaleString()}`}
                     </div>
                     <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
@@ -2150,7 +2413,7 @@ export default function StartBarLeaguePage() {
 
                   <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
                     <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>Venue Software &amp; Clock Cost</div>
-                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>$0 Venue Cost</div>
+                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>$0 Venue Cost</div>
                     <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>Includes 4K TV Clock &amp; QR Check-In</div>
                   </div>
                 </div>

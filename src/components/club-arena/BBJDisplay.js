@@ -20,10 +20,10 @@ const METAL = {
   cyanMuted: 'rgba(0, 242, 254, 0.2)',
   text: '#c9d1d9',
   textMuted: '#8b949e',
-  gold: '#FFD700',
-  goldDark: '#B8860B',
+  gold: '#86daff',
+  goldDark: '#5fa8d3',
   danger: '#fa383e',
-  success: '#31a24c'
+  success: '#1d9bf0'
 };
 
 const STYLES = {
@@ -62,7 +62,7 @@ const STYLES = {
     fontWeight: 900,
     color: METAL.gold,
     margin: 0,
-    textShadow: '0 0 20px rgba(255, 215, 0, 0.4)',
+    textShadow: '0 0 20px rgba(134, 218, 255, 0.4)',
     fontFamily: '"Rajdhani", sans-serif',
     letterSpacing: '1px'
   },
@@ -112,7 +112,7 @@ const STYLES = {
     fontWeight: 'bold',
     color: '#000',
     fontSize: '18px',
-    boxShadow: '0 2px 8px rgba(255,215,0,0.3)',
+    boxShadow: '0 2px 8px rgba(134,218,255,0.3)',
     objectFit: 'cover'
   }
 };
@@ -397,7 +397,7 @@ export const BBJModal = ({ clubId, onClose }) => {
           display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center',
           animation: 'fadeIn 0.5s ease'
         }}>
-          <h1 style={{...STYLES.title, fontSize: '48px', color: METAL.gold, textShadow: '0 0 40px #FFD700'}}>
+          <h1 style={{...STYLES.title, fontSize: '48px', color: METAL.gold, textShadow: '0 0 40px #86daff'}}>
             {(celebration.kind || 'main') === 'mini' ? 'MINI JACKPOT HIT!' : 'JACKPOT HIT!'}
           </h1>
           <h2 style={{color: '#fff', fontSize: '24px'}}>{formatChips(celebration.total_payout)}</h2>

@@ -101,7 +101,7 @@ function fmtSeconds(value) {
 }
 
 function burnInTone(status) {
-    if (status === 'passed') return { background: '#14532d', border: '1px solid #2d8b60' };
+    if (status === 'passed') return { background: '#1d4ed8', border: '1px solid #5d80e3' };
     if (status === 'pending') return { background: '#1e3a5f', border: '1px solid #4b8ec6' };
     return { background: '#7f1d1d', border: '1px solid #c8505c' };
 }
@@ -139,7 +139,7 @@ function requestKey() {
 }
 
 function Status({ ok, good = 'Healthy', bad = 'Needs attention' }) {
-    return <span style={{ ...S.badge, background: ok ? '#14532d' : '#7f1d1d' }}>{ok ? good : bad}</span>;
+    return <span style={{ ...S.badge, background: ok ? '#10305f' : '#7f1d1d' }}>{ok ? good : bad}</span>;
 }
 
 function Metric({ label, value, detail, span = 1, mono = false, children = null }) {
@@ -1223,7 +1223,7 @@ const S = {
     panelHead: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 16 },
     issuePanel: { marginBottom: 20, padding: 20, background: '#2b1115', border: '1px solid #9f303b', borderRadius: 10 },
     mfaPanel: { marginBottom: 20, padding: 20, background: '#0a1f36', border: '1px solid #86daff', borderRadius: 10 },
-    resultPanel: { marginBottom: 20, padding: 20, background: '#0d261c', border: '1px solid #2d8b60', borderRadius: 10 },
+    resultPanel: { marginBottom: 20, padding: 20, background: '#132132', border: '1px solid #2d7fb2', borderRadius: 10 },
     mfaLink: { display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '9px 15px', border: '1px solid #86daff', borderRadius: 6, background: '#0c55c0', color: '#f2f7ff', fontWeight: 750, textDecoration: 'none' },
     grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: 12 },
     metric: { minWidth: 0, padding: 14, background: '#0b1c2c', border: '1px solid #445e77', borderRadius: 8 },

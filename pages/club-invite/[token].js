@@ -550,14 +550,14 @@ export default function ClubMemberInvitePage() {
           color: #7ee8ff;
         }
         .ci-badge-success {
-          background: rgba(16, 185, 129, 0.14);
-          border: 1px solid rgba(52, 211, 153, 0.45);
-          color: #6ee7b7;
+          background: rgba(56, 189, 248, 0.14);
+          border: 1px solid rgba(92, 200, 251, 0.45);
+          color: #a5dcfb;
         }
         .ci-badge-amber {
-          background: rgba(245, 158, 11, 0.14);
-          border: 1px solid rgba(251, 191, 36, 0.45);
-          color: #fde68a;
+          background: rgba(134, 218, 255, 0.14);
+          border: 1px solid rgba(134, 218, 255, 0.45);
+          color: #86daff;
         }
         .ci-badge-muted {
           background: rgba(148, 163, 184, 0.14);

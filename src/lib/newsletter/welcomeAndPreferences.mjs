@@ -80,7 +80,7 @@ export function buildWelcomeEmail({
 <tr><td style="padding:28px 24px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:4px;"><tr>
 <td valign="middle" style="padding-right:10px;"><img src="${safeCrestUrl}" alt="Smarter.Poker" width="32" height="32" style="display:block;width:32px;height:32px;border-radius:8px;border:0;" /></td>
-<td valign="middle"><div style="color:#4fc1b3;font-size:12px;font-weight:800;letter-spacing:2.8px;text-transform:uppercase;">SMARTER.POKER WEEKLY WIRE</div></td>
+<td valign="middle"><div style="color:#62b6e4;font-size:12px;font-weight:800;letter-spacing:2.8px;text-transform:uppercase;">SMARTER.POKER WEEKLY WIRE</div></td>
 </tr></table>
 <h1 style="margin:10px 0 12px 0;color:#ffffff;font-size:24px;line-height:1.25;font-weight:800;">Welcome To The Wire &middot; Your New-Player Bonus Is Ready</h1>
 <p style="margin:0 0 20px 0;color:#b7cadc;font-size:15px;line-height:1.6;">You are now on the Smarter.Poker Weekly Wire for solver decision spots, pro poker calculator drops, and live tournament intelligence.</p>
@@ -89,10 +89,10 @@ export function buildWelcomeEmail({
 <div style="color:#60a5fa;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">EXCLUSIVE SUBSCRIBER REWARD</div>
 <div style="color:#ffffff;font-size:19px;font-weight:800;margin:6px 0 8px 0;line-height:1.3;">500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips</div>
 <div style="color:#b7cadc;font-size:14px;line-height:1.55;margin-bottom:16px;">Create your free Smarter.Poker account through this link and verify your phone number to get 500 free Diamonds, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime after the first 10 days of activation) and get 500 Diamonds plus 25 Chips in Kings Club (Code 25450), once per account with a verified phone.</div>
-<a href="${escapeHtml(signupUrl)}" style="display:inline-block;background:#4fc1b3;color:#05070a;text-decoration:none;font-weight:800;font-size:14px;padding:12px 22px;border-radius:8px;">Claim Your 500 Free Diamonds</a>
+<a href="${escapeHtml(signupUrl)}" style="display:inline-block;background:#62b6e4;color:#05070a;text-decoration:none;font-weight:800;font-size:14px;padding:12px 22px;border-radius:8px;">Claim Your 500 Free Diamonds</a>
 </td></tr>
 </table>
-<p style="margin:0 0 10px 0;color:#b7cadc;font-size:13.5px;line-height:1.55;">While you wait for the next Weekly Wire edition, explore <a href="${escapeHtml(wireArchiveUrl)}" style="color:#4fc1b3;text-decoration:underline;">past Weekly Wire issues</a> or run math in our <a href="${escapeHtml(toolsUrl)}" style="color:#60a5fa;text-decoration:underline;">42 Free Poker Calculators</a>.</p>
+<p style="margin:0 0 10px 0;color:#b7cadc;font-size:13.5px;line-height:1.55;">While you wait for the next Weekly Wire edition, explore <a href="${escapeHtml(wireArchiveUrl)}" style="color:#62b6e4;text-decoration:underline;">past Weekly Wire issues</a> or run math in our <a href="${escapeHtml(toolsUrl)}" style="color:#60a5fa;text-decoration:underline;">42 Free Poker Calculators</a>.</p>
 <div style="border-top:1px solid #1b2c3d;margin-top:22px;padding-top:16px;color:#8fa6bc;font-size:12px;line-height:1.6;">
 <div>Smarter.Poker &middot; ${escapeHtml(DEFAULT_POSTAL_ADDRESS)}</div>
 <div style="margin-top:6px;">
@@ -144,7 +144,7 @@ export function buildWelcomeEmail({
 <tr><td style="padding:28px 24px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:4px;"><tr>
 <td valign="middle" style="padding-right:10px;"><img src="${safeCrestUrl}" alt="Smarter.Poker" width="32" height="32" style="display:block;width:32px;height:32px;border-radius:8px;border:0;" /></td>
-<td valign="middle"><div style="color:#4fc1b3;font-size:12px;font-weight:800;letter-spacing:2.8px;text-transform:uppercase;">SMARTER.POKER WEEKLY WIRE</div></td>
+<td valign="middle"><div style="color:#62b6e4;font-size:12px;font-weight:800;letter-spacing:2.8px;text-transform:uppercase;">SMARTER.POKER WEEKLY WIRE</div></td>
 </tr></table>
 <h1 style="margin:10px 0 12px 0;color:#ffffff;font-size:24px;line-height:1.25;font-weight:800;">Welcome Back, ${escapeHtml(greeting)} &middot; You're On The Wire</h1>
 <p style="margin:0 0 20px 0;color:#b7cadc;font-size:15px;line-height:1.6;">Every week you will receive curated world poker storylines, a solver-backed Spot Of The Week, new Smarter.Poker upgrades, and rotating pro calculator spotlights.</p>
@@ -153,7 +153,7 @@ export function buildWelcomeEmail({
 <div style="color:#60a5fa;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">READY RIGHT NOW</div>
 <div style="color:#ffffff;font-size:18px;font-weight:800;margin:6px 0 8px 0;">Sharpen Your Edge &amp; Hit The Tables</div>
 <div style="color:#b7cadc;font-size:14px;line-height:1.55;margin-bottom:16px;">Warm up with real-time EV grading in the 4-Variant GTO Hand Lab or jump straight into live cash and tournament tables inside Club Arena.</div>
-<a href="${escapeHtml(handLabUrl)}" style="display:inline-block;background:#4fc1b3;color:#05070a;text-decoration:none;font-weight:800;font-size:13.5px;padding:11px 18px;border-radius:8px;margin-right:10px;">Open GTO Hand Lab</a>
+<a href="${escapeHtml(handLabUrl)}" style="display:inline-block;background:#62b6e4;color:#05070a;text-decoration:none;font-weight:800;font-size:13.5px;padding:11px 18px;border-radius:8px;margin-right:10px;">Open GTO Hand Lab</a>
 <a href="${escapeHtml(clubArenaUrl)}" style="display:inline-block;background:#1b2c3d;color:#ffffff;text-decoration:none;font-weight:800;font-size:13.5px;padding:11px 18px;border-radius:8px;">Enter Club Arena</a>
 </td></tr>
 </table>

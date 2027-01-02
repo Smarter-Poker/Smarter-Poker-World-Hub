@@ -1,77 +1,42 @@
 /**
- * "Problem With This Offer?" opens one Help Ticket prefilled with offer id,
- * click time, provider and player. If a missing-credit ticket is already open
- * for that offer, that ticket is returned so staff see one thread.
+ * "Problem With This Offer?" opens one Help Ticket that says what the player said
+ * is wrong, when, and from which page. The task, its partner, how often it was
+ * opened and whether a start is on record are added by helpTicket.mjs.
+ *
+ * A report with no reason is refused: it reaches a person who cannot act on it.
+ * A not-paid report joins the missing-credit ticket already open for that offer.
  */
-import { openTaskHelpTicket } from './helpTicket.mjs';
+import { openTaskHelpTicket, when } from './helpTicket.mjs';
 import { ticketForOffer, readMissingCreditTickets, ticketAnswer } from './missingCreditTicket.mjs';
 import { rawOfferId } from './listedTerms.mjs';
+import { OFFER_PROBLEM_NOTE_MAX, problemLabel, problemMissing, reportedFrom } from './offerProblems.mjs';
 
 export async function openOfferProblemTicket(supabase, {
-  userId, provider: rawProvider, offerId: rawId, clickTime, note,
+  userId, provider: rawProvider, offerId: rawId, reason, note, referer, now = Date.now(),
 }, options = {}) {
   const provider = String(rawProvider || '').trim().toLowerCase();
   const offerId = rawOfferId(provider, rawId);
   if (!userId || !provider || !offerId) {
     return { statusCode: 400, body: { ok: false, error: 'Choose The Offer You Need Help With.' } };
   }
+  const missing = problemMissing({ reason, note });
+  if (missing) return { statusCode: 400, body: { ok: false, code: 'reason_needed', error: missing } };
 
-  let startedAt = clickTime || '';
-  try {
-    const { data } = await supabase
-      .from('offerwall_user_activity')
-      .select('created_at, event')
-      .eq('user_id', userId)
-      .eq('provider', provider)
-      // in-list: bounded 2-item raw and prefixed offer_id lookup
-      .in('offer_id', [offerId, `${provider}:${offerId}`])
-      // in-list: two fixed events
-      .in('event', ['click', 'start'])
-      .order('created_at', { ascending: true })
-      .limit(1);
-    if (data?.[0]?.created_at) startedAt = data[0].created_at;
-  } catch {
-    // The ticket still opens with the click time the page sent.
+  if (reason === 'not_paid') {
+    const existing = ticketForOffer(await readMissingCreditTickets(supabase, userId), provider, offerId);
+    if (existing && ['open', 'in_progress'].includes(String(existing.status))) {
+      return { statusCode: 200, body: { ok: true, duplicate: true, linkedMissingCredit: true, ...ticketAnswer(existing) } };
+    }
   }
 
-  const existingMissing = ticketForOffer(await readMissingCreditTickets(supabase, userId), provider, offerId);
-  if (existingMissing) {
-    return {
-      statusCode: 200,
-      body: {
-        ok: true,
-        duplicate: true,
-        linkedMissingCredit: true,
-        offerId,
-        provider,
-        player: userId,
-        clickTime: startedAt || 'Not Recorded',
-        ...ticketAnswer(existingMissing),
-      },
-    };
-  }
-
+  const said = String(note || '').trim().slice(0, OFFER_PROBLEM_NOTE_MAX);
   const words = [
-    String(note || '').trim() || 'The Player Reported A Problem With This Offer.',
-    `Offer ID: ${offerId}`,
-    `Provider: ${provider}`,
-    `Player: ${userId}`,
-    `Click Time: ${startedAt || 'Not Recorded'}`,
-    'If Diamonds Are Missing After The Partner Confirms, Use The Missing Diamonds Claim On This Task.',
+    `What Went Wrong: ${problemLabel(reason)}`,
+    `In The Player's Words: ${said || 'Nothing Added'}`,
   ].join('\n');
-
-  const result = await openTaskHelpTicket(supabase, {
-    userId, provider, offerId, note: words,
-  }, options);
-  if (result?.body) {
-    result.body = {
-      ...result.body,
-      linkedMissingCredit: false,
-      offerId,
-      provider,
-      player: userId,
-      clickTime: startedAt || 'Not Recorded',
-    };
-  }
-  return result;
+  const detail = [
+    `Reported: ${when(new Date(now).toISOString())}`,
+    `Reported From: ${reportedFrom(referer)}`,
+  ].join('\n');
+  return openTaskHelpTicket(supabase, { userId, provider, offerId, note: words, detail }, options);
 }

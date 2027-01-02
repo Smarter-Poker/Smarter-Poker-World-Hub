@@ -8,6 +8,7 @@ import ClubCommanderLiveDemoClient from '../../src/components/growth/clients/Clu
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import { COMMANDER_PLANS } from '../../src/lib/commanderPlans.mjs';
+import { estimateMetroActivePlayerDemand } from '../../src/lib/growth/structureSheetImporter.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/demo';
@@ -61,12 +62,20 @@ function humanizeSlugName(slug) {
     .join(' ');
 }
 
+export function normalizePreviewLang(rawLang) {
+  const clean = String(rawLang || '').trim().toLowerCase();
+  if (clean === 'es' || clean.startsWith('es-')) return 'es';
+  if (clean === 'pt' || clean.startsWith('pt-')) return 'pt';
+  return 'en';
+}
+
 export function buildPersonalizedPreviewModel(venueRow = null, query = {}) {
   const rawPreview = cleanPreviewParam(query?.preview, 100);
   const rawOrg = cleanPreviewParam(query?.org, 100);
   const rawCity = cleanPreviewParam(query?.city, 80);
   const rawState = cleanPreviewParam(query?.state, 16).toUpperCase();
   const rawOutreach = cleanPreviewParam(query?.outreach, 80);
+  const previewLang = normalizePreviewLang(query?.lang);
   const rawVenueId = cleanPreviewParam(
     String(query?.venue_id || query?.venueId || ''),
     32
@@ -111,6 +120,14 @@ export function buildPersonalizedPreviewModel(venueRow = null, query = {}) {
   const exampleMonthlyBill = resolvedTables * EXAMPLE_LEGACY_BILL.perTable + EXAMPLE_LEGACY_BILL.base;
   const clubPlanMonthly = COMMANDER_PLANS.club.cents / 100;
   const annualSoftwareSavings = Math.max(0, (exampleMonthlyBill - clubPlanMonthly) * 12);
+  const localDemand =
+    typeof estimateMetroActivePlayerDemand === 'function'
+      ? estimateMetroActivePlayerDemand({
+          city,
+          state,
+          tableCount: resolvedTables,
+        })
+      : null;
 
   return {
     venueId,
@@ -118,12 +135,14 @@ export function buildPersonalizedPreviewModel(venueRow = null, query = {}) {
     name: venueName,
     city: city || null,
     state: state || null,
+    lang: previewLang,
     pokerTables: resolvedTables,
     tablesKnown: Number(venueRow?.poker_tables) > 0 || rawTablesNum > 0,
     games: defaultGames,
     exampleBill: { ...EXAMPLE_LEGACY_BILL, monthly: exampleMonthlyBill, clubPlanMonthly },
     annualSoftwareSavings,
     totalEstimatedAnnualValue: annualSoftwareSavings,
+    localDemand,
     outreachToken: outreachToken || null,
   };
 }
@@ -207,10 +226,34 @@ export async function getServerSideProps({ req, res, query }) {
   const wantsMd =
     query?.format === 'md' ||
     String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
+  const rawOutreachQuery = cleanPreviewParam(query?.outreach, 80);
+  const validOutreachToken = /^ao_[0-9a-f]{16,64}$/i.test(rawOutreachQuery)
+    ? rawOutreachQuery
+    : '';
+  let cookieOutreachToken = '';
+  if (!validOutreachToken) {
+    const rawCookieHeader = String(req?.headers?.cookie || req?.headers?.Cookie || '');
+    for (const part of rawCookieHeader.split(';')) {
+      const eq = part.indexOf('=');
+      if (eq < 0) continue;
+      if (part.slice(0, eq).trim() !== 'sp_jaqk_outreach') continue;
+      try {
+        const decoded = decodeURIComponent(part.slice(eq + 1).trim());
+        if (/^ao_[0-9a-f]{16,64}$/i.test(decoded)) {
+          cookieOutreachToken = decoded;
+          break;
+        }
+      } catch {
+        /* ignore malformed cookie */
+      }
+    }
+  }
+  const effectiveOutreachToken = validOutreachToken || cookieOutreachToken || '';
 
   // The sample room's own numbers, or none: a failed read shows no numbers at all.
   let telemetry = null;
   let previewVenue = buildPersonalizedPreviewModel(null, query);
+  const previewLang = normalizePreviewLang(query?.lang);
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
   const hasKey = Boolean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -280,17 +323,40 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   if (res) {
-    if (previewVenue) {
+    if (validOutreachToken) {
+      const cookieVal = `sp_jaqk_outreach=${encodeURIComponent(validOutreachToken)}; Path=/; Max-Age=604800; SameSite=Lax; Domain=.smarter.poker; Secure`;
+      const existingCookies = typeof res.getHeader === 'function' ? res.getHeader('Set-Cookie') : null;
+      if (Array.isArray(existingCookies)) {
+        res.setHeader('Set-Cookie', [...existingCookies, cookieVal]);
+      } else if (typeof existingCookies === 'string' && existingCookies) {
+        res.setHeader('Set-Cookie', [existingCookies, cookieVal]);
+      } else {
+        res.setHeader('Set-Cookie', cookieVal);
+      }
+    }
+    if (previewVenue || validOutreachToken) {
       res.setHeader('Cache-Control', 'private, no-store');
     } else {
       setPublicSeoHtmlCache(res, { req });
     }
     res.setHeader('Vary', 'Accept');
   }
-  return { props: { initialTelemetry: telemetry, previewVenue: previewVenue || null } };
+  return {
+    props: {
+      initialTelemetry: telemetry,
+      previewVenue: previewVenue || null,
+      initialLang: previewLang,
+      initialOutreachToken: effectiveOutreachToken || null,
+    },
+  };
 }
 
-export default function ClubCommanderDemoPage({ initialTelemetry = null, previewVenue = null }) {
+export default function ClubCommanderDemoPage({
+  initialTelemetry = null,
+  previewVenue = null,
+  initialLang = 'en',
+  initialOutreachToken = null,
+}) {
   const [waitlist, setWaitlist] = useState(INITIAL_WAITLIST);
   const [selectedStake, setSelectedStake] = useState('All Stakes');
   const [levelIdx, setLevelIdx] = useState(0);
@@ -380,7 +446,12 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null, preview
           <span>Club JAQK 24/7 Live Sample Floor</span>
         </nav>
 
-        <ClubCommanderLiveDemoClient initialTelemetry={initialTelemetry} previewVenue={previewVenue}>
+        <ClubCommanderLiveDemoClient
+          initialTelemetry={initialTelemetry}
+          previewVenue={previewVenue}
+          initialLang={initialLang}
+          initialOutreachToken={initialOutreachToken || ''}
+        >
           <CommanderDemoForm preview={previewVenue} />
           <CommanderRoomQuotes />
         </ClubCommanderLiveDemoClient>
@@ -402,7 +473,7 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null, preview
               style={{
                 minHeight: 44,
                 padding: '10px 18px',
-                background: tvMode ? '#34d399' : '#06101f',
+                background: tvMode ? '#5cc8fb' : '#06101f',
                 color: tvMode ? '#04101d' : '#38bdf8',
                 border: '1px solid rgba(56, 189, 248, 0.5)',
                 borderRadius: 0,
@@ -538,9 +609,9 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null, preview
                     style={{
                       minHeight: 40,
                       padding: '6px 12px',
-                      background: '#0a2b22',
-                      color: '#34d399',
-                      border: '1px solid rgba(52, 211, 153, 0.45)',
+                      background: '#152638',
+                      color: '#5cc8fb',
+                      border: '1px solid rgba(92, 200, 251, 0.45)',
                       borderRadius: 0,
                       fontWeight: 800,
                       fontSize: 12.5,
@@ -558,7 +629,7 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null, preview
             aria-labelledby="demo-clock-heading"
             style={{
               background: tvMode ? '#020812' : '#0a1a2b',
-              border: tvMode ? '2px solid #34d399' : '1px solid rgba(148,184,224,0.28)',
+              border: tvMode ? '2px solid #f4f8ff' : '1px solid rgba(148,184,224,0.28)',
               borderRadius: 0,
               padding: 20,
             }}
@@ -567,7 +638,7 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null, preview
               Synced Tournament Director Clock
             </h2>
             <div style={{ background: '#06101f', border: '1px solid rgba(56, 189, 248, 0.35)', padding: 20, textAlign: 'center', marginBottom: 14 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              <div style={{ fontSize: 12.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                 Level {currentLevel.level} - Nightly Deepstack
               </div>
               <div style={{ fontSize: tvMode ? 60 : 48, fontWeight: 900, color: '#00d4ff', fontVariantNumeric: 'tabular-nums', margin: '8px 0' }}>
@@ -588,7 +659,7 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null, preview
                 style={{
                   flex: 1,
                   minHeight: 44,
-                  background: clockRunning ? '#f87171' : '#34d399',
+                  background: clockRunning ? '#f87171' : '#5cc8fb',
                   color: '#04101d',
                   border: 'none',
                   borderRadius: 0,

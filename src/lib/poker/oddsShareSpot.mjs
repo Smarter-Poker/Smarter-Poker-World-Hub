@@ -96,10 +96,10 @@ export function buildOddsShareCard(query) {
     metrics: shown.map((hand, i) => ({
       label: `${i === 0 ? 'HERO' : `V${i}`} ${compact(hand)}`,
       value: equity[i],
-      accent: results[i].equity === Math.max(...results.map((r) => r.equity)) ? '#34D399' : '#38BDF8',
+      accent: results[i].equity === Math.max(...results.map((r) => r.equity)) ? '#F4F8FF' : '#38BDF8',
     })),
     domain: 'Smarter.Poker/Tools',
     accentColor: '#38BDF8',
-    pillColor: '#34D399',
+    pillColor: '#5CC8FB',
   };
 }

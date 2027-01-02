@@ -166,7 +166,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setFeedback({ type: 'success', msg: 'Game Preference Saved. Background Game-Start Delivery Is Not Available.' });
+        setFeedback({ type: 'success', msg: 'Game Alert Saved. We Will Tell You When Two Players There Confirm This Game Is On.' });
         setShowCreate(false);
         setSelectedVenue('');
         setSelectedGame('');
@@ -246,13 +246,13 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
           {showCreate ? 'Cancel' : 'New Alert'}
         </button>
       </div>
-      <p role="status" style={{ color: '#b9c8d7', fontSize: 14, lineHeight: 1.6 }}>Saved Game Preferences Are Not Background Subscriptions. Game-Start Delivery Is Not Available. Current Context Below Is Labelled Observed Or Estimated.</p>
+      <p role="status" style={{ color: '#b9c8d7', fontSize: 14, lineHeight: 1.6 }}>You Are Told Only When Two Players In The Room Confirm Your Game, Never From An Estimate. The Games Below Say Whether They Were Seen Or Estimated.</p>
 
       {/* Feedback toast */}
       {feedback && (
         <p role="status" aria-live="polite" style={{
           margin: '0 0 12px', fontSize: 13, fontWeight: 700,
-          color: feedback.type === 'success' ? '#c8ffd2' : '#ff5b6e',
+          color: feedback.type === 'success' ? '#bae6fd' : '#ff5b6e',
         }}>
           {feedback.msg}
         </p>
@@ -303,8 +303,8 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
           textAlign: 'center', padding: 24, color: '#64748b', fontSize: 14,
         }}>
           {userId 
-            ? 'No Saved Game Preferences. Background Game-Start Delivery Is Not Available.'
-            : 'Sign In To Save Game Preferences. Background Game-Start Delivery Is Not Available.'}
+            ? 'No Game Alerts Yet. Pick A Room And A Game, And We Will Tell You When Two Players There Confirm It Is On.'
+            : 'Sign In To Be Told When A Game You Play Is On.'}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -312,18 +312,18 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
             const state = getRunningState(alert.venue_name, alert.game_type);
             const running = state === 'live';
             const estimated = state === 'estimated';
-            const dot = running ? '#4ade80' : estimated ? '#bfe6ff' : '#64748b';
+            const dot = running ? '#7dd3fc' : estimated ? '#bfe6ff' : '#64748b';
             return (
               <div key={alert.id} style={{
                 display: 'flex', alignItems: 'center', gap: 12,
                 padding: '10px 12px', borderRadius: 10,
-                background: running ? 'rgba(34,197,94,0.06)' : estimated ? 'rgba(191,230,255,0.05)' : 'rgba(255,255,255,0.03)',
-                border: running ? '1px solid rgba(34,197,94,0.15)' : estimated ? '1px solid rgba(191,230,255,0.15)' : '1px solid transparent',
+                background: running ? 'rgba(56,189,248,0.06)' : estimated ? 'rgba(191,230,255,0.05)' : 'rgba(255,255,255,0.03)',
+                border: running ? '1px solid rgba(56,189,248,0.15)' : estimated ? '1px solid rgba(191,230,255,0.15)' : '1px solid transparent',
               }}>
                 <div style={{
                   width: 8, height: 8, borderRadius: '50%',
                   background: dot, flexShrink: 0,
-                  boxShadow: running ? '0 0 6px rgba(34,197,94,0.5)' : 'none',
+                  boxShadow: running ? '0 0 6px rgba(56,189,248,0.5)' : 'none',
                   animation: running ? 'vga-pulse 2s infinite' : 'none',
                 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -332,15 +332,15 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
                     <span style={{ color: '#00d4ff', fontSize: 12 }}>{alert.game_type}</span>
                     {running && (
                       <span style={{
-                        fontSize: 12, color: '#4ade80', fontWeight: 700,
-                        background: 'rgba(34,197,94,0.15)', padding: '1px 6px', borderRadius: 4,
+                        fontSize: 12, color: '#7dd3fc', fontWeight: 700,
+                        background: 'rgba(56,189,248,0.15)', padding: '1px 6px', borderRadius: 4,
                       }}>Live Now</span>
                     )}
                     {estimated && (
                       <span style={{
                         fontSize: 12, color: '#bfe6ff', fontWeight: 700,
                         background: 'rgba(191,230,255,0.12)', padding: '1px 6px', borderRadius: 4,
-                      }} title="Modelled from historical activity, not a live count">Likely Running, Estimated</span>
+                      }} title="Estimated From Usual Games And Hours, Not A Live Count">Likely Running, Estimated</span>
                     )}
                   </div>
                 </div>
@@ -375,7 +375,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
                 background: estimated ? 'rgba(191,230,255,0.07)' : 'rgba(0,212,255,0.08)',
                 border: `1px solid ${estimated ? 'rgba(191,230,255,0.18)' : 'rgba(0,212,255,0.15)'}`,
                 color: '#94a3b8', cursor: 'default',
-              }} title={estimated ? 'Estimated from historical activity' : 'Reported table count'}>
+              }} title={estimated ? 'Estimated From Usual Games And Hours' : 'Reported table count'}>
                 {game}{' '}
                 <span style={{ color: estimated ? '#bfe6ff' : '#00d4ff', fontWeight: 600 }}>
                   ({count}{estimated ? ' est.' : ''})
@@ -384,7 +384,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
             ))}
           </div>
           <div style={{ marginTop: 6, fontSize: 12, color: 'rgba(148,163,184,0.55)' }}>
-            Counts Marked &quot;Est.&quot; Are Modelled From Historical Activity, Not A Live Table Count.
+            Counts Marked &quot;Est.&quot; Are Estimated From The Usual Games And Hours, Not A Live Count.
           </div>
         </div>
       )}

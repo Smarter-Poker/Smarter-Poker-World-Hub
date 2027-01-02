@@ -28,7 +28,7 @@ export default function DashboardOverview({ stats, isLoading }) {
             value: stats?.handsAnalyzed || 0,
             label: 'GTO Checked',
             Icon: Layers,
-            color: '#4CAF50',
+            color: '#38A6EE',
             onClick: () => router.push('/hub/personal-assistant/leaks'),
         },
         {
@@ -36,7 +36,7 @@ export default function DashboardOverview({ stats, isLoading }) {
             value: stats?.leaksFound || 0,
             label: `${(stats?.resolvedLeaks || 0).toLocaleString()} Resolved`,
             Icon: Droplet,
-            color: '#FF9800',
+            color: '#86daff',
             onClick: () => router.push('/hub/personal-assistant/leaks'),
         },
         {
@@ -146,9 +146,9 @@ const styles = {
     },
     demoNote: {
         fontSize: 13,
-        color: 'rgba(255, 214, 102, 0.9)',
-        background: 'rgba(255, 214, 102, 0.08)',
-        border: '1px solid rgba(255, 214, 102, 0.25)',
+        color: 'rgba(134, 218, 255, 0.9)',
+        background: 'rgba(134, 218, 255, 0.08)',
+        border: '1px solid rgba(134, 218, 255, 0.25)',
         borderRadius: 8,
         padding: '8px 12px',
         margin: '-12px 0 20px',

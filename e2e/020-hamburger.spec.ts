@@ -87,7 +87,7 @@ const WORLDS: WorldCase[] = [
     id: 'training',
     label: 'Training Games',
     path: '/hub/training',
-    accent: '#22e67a',
+    accent: '#7cc9ff',
     primary: items([
       ['/hub/training', 'Library'],
       ['/hub/training/arena/cash-001?level=1', 'Play'],
@@ -200,7 +200,7 @@ const WORLDS: WorldCase[] = [
     id: 'toke-tracker',
     label: 'Toke Tracker',
     path: '/hub/toke-tracker',
-    accent: '#ffb020',
+    accent: '#86daff',
     primary: items([
       ['/hub/toke-tracker', 'Tokes'],
       ['/hub/toke-tracker/shift', 'Shift'],
@@ -243,7 +243,7 @@ const WORLDS: WorldCase[] = [
     id: 'marketplace',
     label: 'Marketplace',
     path: '/hub/marketplace',
-    accent: '#ffd84a',
+    accent: '#86daff',
     expectedActiveHref: '/hub/diamond-store',
     primary: items([
       ['/hub/marketplace', 'Market'],

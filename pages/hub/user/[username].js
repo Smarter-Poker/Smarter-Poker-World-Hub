@@ -183,8 +183,8 @@ const C = {
   textSec: '#8b949e',
   border: '#30363d',
   blue: '#00f2fe', // Smarter.Poker Cyan
-  gold: '#FFD700',
-  green: '#31a24c',
+  gold: '#86daff',
+  green: '#1d9bf0',
 };
 
 // Helper: Time ago
@@ -940,7 +940,7 @@ function PokerResumeBadge({ hendonData, isOwnProfile = false, onOpenResume }) {
               height: 40,
               borderRadius: '50%',
               background: hasHendon
-                ? 'linear-gradient(135deg, #FFD700, #FFA500)'
+                ? 'linear-gradient(135deg, #86daff, #5fa8d3)'
                 : 'rgba(255,255,255,0.1)',
               display: 'flex',
               alignItems: 'center',
@@ -958,8 +958,8 @@ function PokerResumeBadge({ hendonData, isOwnProfile = false, onOpenResume }) {
         {hasHendon ? (
           <div
             style={{
-              background: 'rgba(255, 215, 0, 0.15)',
-              border: '1px solid rgba(255, 215, 0, 0.4)',
+              background: 'rgba(134, 218, 255, 0.15)',
+              border: '1px solid rgba(134, 218, 255, 0.4)',
               padding: '3px 10px',
               borderRadius: 16,
               fontSize: 10,
@@ -1011,7 +1011,7 @@ function PokerResumeBadge({ hendonData, isOwnProfile = false, onOpenResume }) {
               textAlign: 'center',
             }}
           >
-            <div style={{ fontSize: 24, fontWeight: 800, color: '#00ff88' }}>
+            <div style={{ fontSize: 24, fontWeight: 800, color: '#74dfff' }}>
               ${hendonData.hendon_total_earnings?.toLocaleString() || '-'}
             </div>
             <div style={{ fontSize: 10, opacity: 0.6, textTransform: 'uppercase' }}>Earnings</div>
@@ -1052,7 +1052,7 @@ function PokerResumeBadge({ hendonData, isOwnProfile = false, onOpenResume }) {
               style={{
                 display: 'inline-block',
                 padding: '8px 20px',
-                background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                 color: '#000',
                 borderRadius: 8,
                 fontWeight: 700,
@@ -1470,7 +1470,7 @@ function PostCard({
                 right: 0,
                 width: 10,
                 height: 10,
-                background: '#31a24c',
+                background: '#1d9bf0',
                 border: '2px solid white',
                 borderRadius: '50%',
               }}
@@ -4441,7 +4441,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                       right: 4,
                       width: 18,
                       height: 18,
-                      background: '#31a24c',
+                      background: '#1d9bf0',
                       border: `3px solid ${C.bg}`,
                       borderRadius: '50%',
                       zIndex: 5,
@@ -4545,8 +4545,8 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                   padding: '10px 14px',
                   borderRadius: 10,
                   background:
-                    'linear-gradient(135deg, rgba(245,158,11,0.15), rgba(251,191,36,0.10))',
-                  border: '1px solid rgba(245,158,11,0.4)',
+                    'linear-gradient(135deg, rgba(134,218,255,0.15), rgba(134,218,255,0.10))',
+                  border: '1px solid rgba(134,218,255,0.4)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -4556,10 +4556,10 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: '#f59e0b' }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#86daff' }}>
                       Your Share Streak Boost Lapsed
                     </div>
-                    <div style={{ fontSize: 12, color: '#92400e' }}>
+                    <div style={{ fontSize: 12, color: '#bdd0e2' }}>
                       Share A Post Today To Re-Activate Your Diamond Multiplier!
                     </div>
                   </div>
@@ -4570,7 +4570,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    color: '#f59e0b',
+                    color: '#86daff',
                     fontSize: 18,
                     lineHeight: 1,
                     padding: 0,
@@ -4703,17 +4703,17 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                         alignItems: 'center',
                         gap: 3,
                         background:
-                          'linear-gradient(135deg, rgba(245,158,11,0.15), rgba(239,68,68,0.15))',
-                        border: '1px solid rgba(245,158,11,0.3)',
+                          'linear-gradient(135deg, rgba(134,218,255,0.15), rgba(239,68,68,0.15))',
+                        border: '1px solid rgba(134,218,255,0.3)',
                         borderRadius: 12,
                         padding: '2px 8px',
                         fontSize: 12,
                         fontWeight: 700,
-                        color: '#f59e0b',
+                        color: '#86daff',
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b" stroke="none">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="#86daff" stroke="none">
                         <path d="M12 23c-3.5-2.4-6-5.3-7.5-8.5C3 11 3.5 7.5 5.5 5.5S10 2 12 2s4.5 1.5 6.5 3.5S21 11 19.5 14.5C18 17.7 15.5 20.6 12 23z" />
                       </svg>
                       {checkinStreak.currentStreak}-Day Streak
@@ -4721,7 +4721,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                         <span
                           style={{
                             fontSize: 10,
-                            color: 'rgba(245,158,11,0.6)',
+                            color: 'rgba(134,218,255,0.6)',
                             fontWeight: 500,
                             marginLeft: 4,
                           }}
@@ -4768,13 +4768,13 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                         alignItems: 'center',
                         gap: 3,
                         background:
-                          'linear-gradient(135deg, rgba(245,158,11,0.15), rgba(251,191,36,0.12))',
-                        border: '1px solid rgba(245,158,11,0.4)',
+                          'linear-gradient(135deg, rgba(134,218,255,0.15), rgba(134,218,255,0.12))',
+                        border: '1px solid rgba(134,218,255,0.4)',
                         borderRadius: 12,
                         padding: '2px 8px',
                         fontSize: 12,
                         fontWeight: 700,
-                        color: '#f59e0b',
+                        color: '#86daff',
                         whiteSpace: 'nowrap',
                         cursor: 'default',
                       }}
@@ -4981,7 +4981,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                   }}
                   style={{
                     padding: '10px 14px',
-                    background: shareCopied ? '#31a24c' : '#21262d',
+                    background: shareCopied ? '#0369a1' : '#21262d',
                     color: shareCopied ? 'white' : C.text,
                     borderRadius: 20,
                     border: 'none',
@@ -5360,8 +5360,8 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                       borderRadius: 3,
                       background:
                         pct >= 80
-                          ? 'linear-gradient(90deg, #31a24c, #2d8c1f)'
-                          : 'linear-gradient(90deg, #00f2fe, #31a24c)',
+                          ? 'linear-gradient(90deg, #1d9bf0, #017dba)'
+                          : 'linear-gradient(90deg, #00f2fe, #1d9bf0)',
                       transition: 'width 0.6s ease',
                     }}
                   />
@@ -6178,7 +6178,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                           ? '#00f2fe'
                           : f.page_type === 'tour'
                             ? '#E74C3C'
-                            : '#F39C12';
+                            : '#86daff';
                       return (
                         <Link key={f.id || i} href={pageUrl} style={{ textDecoration: 'none' }}>
                           <div
@@ -6285,7 +6285,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                         b.tier === 'platinum'
                           ? '#e5e7eb'
                           : b.tier === 'gold'
-                            ? '#f59e0b'
+                            ? '#86daff'
                             : b.tier === 'silver'
                               ? '#94a3b8'
                               : '#92400e';
@@ -6379,11 +6379,11 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                       {
                         val: checkinStats.totalCheckins,
                         label: 'Total Check-Ins',
-                        color: '#22c55e',
+                        color: '#38bdf8',
                       },
                       { val: checkinStats.uniqueVenues, label: 'Venues Visited', color: '#3b82f6' },
                       { val: checkinStats.uniqueStates, label: 'States', color: '#a78bfa' },
-                      { val: checkinStats.avgPerWeek, label: 'Avg / Week', color: '#f59e0b' },
+                      { val: checkinStats.avgPerWeek, label: 'Avg / Week', color: '#86daff' },
                     ].map(function (stat) {
                       return (
                         <div
@@ -6412,15 +6412,15 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                         marginTop: 10,
                         padding: '8px 12px',
                         borderRadius: 8,
-                        background: 'rgba(245,158,11,0.08)',
-                        border: '1px solid rgba(245,158,11,0.15)',
+                        background: 'rgba(134,218,255,0.08)',
+                        border: '1px solid rgba(134,218,255,0.15)',
                         fontSize: 13,
                       }}
                     >
                       <span style={{ color: C.textSec }}>Favorite Venue:</span>{' '}
                       <Link
                         href={'/hub/venues/' + checkinStats.favoriteVenue.id}
-                        style={{ color: '#f59e0b', fontWeight: 600, textDecoration: 'none' }}
+                        style={{ color: '#86daff', fontWeight: 600, textDecoration: 'none' }}
                       >
                         {checkinStats.favoriteVenue.name}
                       </Link>
@@ -6506,7 +6506,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                       var intensity = dt.total / maxT;
                       var barColor =
                         intensity > 0.7
-                          ? '#22c55e'
+                          ? '#0284c7'
                           : intensity > 0.3
                             ? '#60a5fa'
                             : intensity > 0
@@ -6625,8 +6625,8 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                                 width: 40,
                                 height: 40,
                                 borderRadius: 8,
-                                background: 'rgba(66,183,42,0.1)',
-                                color: '#31a24c',
+                                background: 'rgba(29,155,240,0.1)',
+                                color: '#1d9bf0',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',

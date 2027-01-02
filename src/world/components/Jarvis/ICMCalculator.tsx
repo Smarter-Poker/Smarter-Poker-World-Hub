@@ -74,7 +74,7 @@ What hands should I push all-in with?`;
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '380px',
@@ -87,13 +87,13 @@ What hands should I push all-in with?`;
                 alignItems: 'center',
                 marginBottom: '12px'
             }}>
-                <h4 style={{ margin: 0, color: '#FFD700', fontSize: '14px', fontWeight: 600 }}>
+                <h4 style={{ margin: 0, color: '#86daff', fontSize: '14px', fontWeight: 600 }}>
                     🏆 ICM Calculator
                 </h4>
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -115,7 +115,7 @@ What hands should I push all-in with?`;
                             width: '100%',
                             padding: '6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
                             color: '#fff',
                             fontSize: '12px'
@@ -132,7 +132,7 @@ What hands should I push all-in with?`;
                             width: '100%',
                             padding: '6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
                             color: '#fff',
                             fontSize: '12px'
@@ -150,7 +150,7 @@ What hands should I push all-in with?`;
                             width: '100%',
                             padding: '6px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px',
                             color: '#fff',
                             fontSize: '12px'
@@ -161,7 +161,7 @@ What hands should I push all-in with?`;
 
             {/* Player Stacks */}
             <div style={{ marginBottom: '12px' }}>
-                <div style={{ fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)', marginBottom: '6px' }}>
+                <div style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)', marginBottom: '6px' }}>
                     Player Stacks (BB):
                 </div>
                 {players.map(p => (
@@ -175,7 +175,7 @@ What hands should I push all-in with?`;
                             onClick={() => setHero(p.position)}
                             style={{
                                 padding: '2px 8px',
-                                background: p.isHero ? '#FFD700' : 'rgba(255, 255, 255, 0.1)',
+                                background: p.isHero ? '#86daff' : 'rgba(255, 255, 255, 0.1)',
                                 border: 'none',
                                 borderRadius: '3px',
                                 color: p.isHero ? '#000' : 'rgba(255, 255, 255, 0.5)',
@@ -194,7 +194,7 @@ What hands should I push all-in with?`;
                                 flex: 1,
                                 padding: '4px 8px',
                                 background: 'rgba(0, 0, 0, 0.3)',
-                                border: `1px solid ${p.isHero ? 'rgba(255, 215, 0, 0.4)' : 'rgba(255, 255, 255, 0.1)'}`,
+                                border: `1px solid ${p.isHero ? 'rgba(134, 218, 255, 0.4)' : 'rgba(255, 255, 255, 0.1)'}`,
                                 borderRadius: '4px',
                                 color: '#fff',
                                 fontSize: '11px'
@@ -219,11 +219,11 @@ What hands should I push all-in with?`;
                 gap: '8px',
                 marginBottom: '12px',
                 padding: '10px',
-                background: 'rgba(255, 215, 0, 0.1)',
+                background: 'rgba(134, 218, 255, 0.1)',
                 borderRadius: '8px'
             }}>
                 <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '18px', fontWeight: 700, color: '#FFD700' }}>
+                    <div style={{ fontSize: '18px', fontWeight: 700, color: '#86daff' }}>
                         {heroStack}
                     </div>
                     <div style={{ fontSize: '9px', color: 'rgba(255, 255, 255, 0.5)' }}>Stack BB</div>
@@ -232,7 +232,7 @@ What hands should I push all-in with?`;
                     <div style={{
                         fontSize: '18px',
                         fontWeight: 700,
-                        color: heroM < 5 ? '#f44336' : heroM < 10 ? '#FF9800' : '#4CAF50'
+                        color: heroM < 5 ? '#f44336' : heroM < 10 ? '#86daff' : '#38A6EE'
                     }}>
                         {heroM.toFixed(1)}
                     </div>
@@ -252,7 +252,7 @@ What hands should I push all-in with?`;
                 style={{
                     width: '100%',
                     padding: '12px',
-                    background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                    background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                     border: 'none',
                     borderRadius: '8px',
                     color: '#000',

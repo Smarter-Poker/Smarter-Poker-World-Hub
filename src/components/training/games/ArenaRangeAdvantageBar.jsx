@@ -208,7 +208,7 @@ export default function ArenaRangeAdvantageBar({
           <span style={{ color: '#E4E6EB', fontWeight: 700 }}>Hero Equity Realization (EQR)</span>
           <span
             style={{
-              color: metrics.eqrPct >= 100 ? '#22C55E' : '#38BDF8',
+              color: metrics.eqrPct >= 100 ? '#F4F8FF' : '#38BDF8',
               fontWeight: 800,
             }}
           >
@@ -226,7 +226,7 @@ export default function ArenaRangeAdvantageBar({
           <div
             style={{
               width: `${metrics.eqrBarFill}%`,
-              background: metrics.eqrPct >= 100 ? '#22C55E' : '#38BDF8',
+              background: metrics.eqrPct >= 100 ? '#F4F8FF' : '#38BDF8',
               height: '100%',
               borderRadius: 6,
             }}

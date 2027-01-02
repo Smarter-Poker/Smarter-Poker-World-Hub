@@ -103,7 +103,7 @@ const DisclaimerPopup: React.FC<DisclaimerPopupProps> = ({ onAccept, isVisible }
                             <span>↓ Scroll To Continue Reading ↓</span>
                         )}
                         {scrolledToBottom && (
-                            <span style={{ color: '#00ff66' }}>✓ You Have Read The Disclaimer</span>
+                            <span style={{ color: '#9edfff' }}>✓ You Have Read The Disclaimer</span>
                         )}
                     </div>
                 </div>
@@ -440,13 +440,13 @@ const lobbyStyles: Record<string, React.CSSProperties> = {
         display: 'inline-block',
         marginTop: '16px',
         padding: '10px 24px',
-        background: 'rgba(0, 255, 102, 0.1)',
-        border: '1px solid rgba(0, 255, 102, 0.3)',
+        background: 'rgba(158, 223, 255, 0.1)',
+        border: '1px solid rgba(158, 223, 255, 0.3)',
         borderRadius: '20px',
         fontFamily: 'Rajdhani, sans-serif',
         fontSize: '12px',
         fontWeight: 600,
-        color: '#00ff66',
+        color: '#9edfff',
     },
     clubList: {
         marginBottom: '40px',

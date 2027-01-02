@@ -218,8 +218,8 @@ export default function ClubCommanderSeoHubPage() {
                 minHeight: 44,
                 padding: '10px 18px',
                 background: '#06101f',
-                color: '#34d399',
-                border: '1px solid rgba(52, 211, 153, 0.45)',
+                color: '#5cc8fb',
+                border: '1px solid rgba(92, 200, 251, 0.45)',
                 fontWeight: 800,
                 fontSize: 14,
                 textDecoration: 'none',
@@ -320,8 +320,8 @@ export default function ClubCommanderSeoHubPage() {
                 minHeight: 44,
                 padding: '10px 18px',
                 background: '#06101f',
-                color: '#34d399',
-                border: '1px solid rgba(52,211,153,0.45)',
+                color: '#5cc8fb',
+                border: '1px solid rgba(92,200,251,0.45)',
                 fontWeight: 800,
                 fontSize: 14,
                 textDecoration: 'none',
@@ -439,8 +439,8 @@ export default function ClubCommanderSeoHubPage() {
                 minHeight: 44,
                 padding: '10px 18px',
                 background: '#06101f',
-                color: '#34d399',
-                border: '1px solid rgba(52,211,153,0.45)',
+                color: '#5cc8fb',
+                border: '1px solid rgba(92,200,251,0.45)',
                 fontWeight: 800,
                 fontSize: 14,
                 textDecoration: 'none',
@@ -469,7 +469,7 @@ export default function ClubCommanderSeoHubPage() {
           aria-label="Reverse-Demand Poker Room Claim And PokerAtlas Comparison"
           style={{
             background: '#0a1a2b',
-            border: '1px solid rgba(52, 211, 153, 0.38)',
+            border: '1px solid rgba(92, 200, 251, 0.38)',
             borderRadius: 0,
             padding: 20,
             marginBottom: 24,
@@ -481,7 +481,7 @@ export default function ClubCommanderSeoHubPage() {
           }}
         >
           <div style={{ flex: '1 1 360px' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>
               Reverse-Demand Room Claim
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
@@ -513,8 +513,8 @@ export default function ClubCommanderSeoHubPage() {
                 minHeight: 44,
                 padding: '10px 16px',
                 background: '#06101f',
-                color: '#34d399',
-                border: '1px solid rgba(52, 211, 153, 0.45)',
+                color: '#5cc8fb',
+                border: '1px solid rgba(92, 200, 251, 0.45)',
                 fontWeight: 800,
                 fontSize: 13.5,
                 textDecoration: 'none',
@@ -575,7 +575,7 @@ export default function ClubCommanderSeoHubPage() {
                   color: '#f8fafc',
                 }}
               >
-                <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', marginBottom: 6 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', marginBottom: 6 }}>
                   B2B Operator Comparison
                 </div>
                 <h3 style={{ fontSize: 17, fontWeight: 800, margin: '0 0 8px', color: '#f8fafc' }}>
@@ -748,7 +748,10 @@ export default function ClubCommanderSeoHubPage() {
               badgeLabel="Club Commander B2B"
               badgeValue="Smarter.Poker Cardroom Suite"
               summary={COMMANDER_HUB.lead}
-              publishedYear="2026"
+              publishedYear={new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago',
+                year: 'numeric',
+              }).format(new Date())}
               slug="club-commander-hub"
             />
           </div>

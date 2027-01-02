@@ -1,7 +1,13 @@
 import { idBatches } from '../inBatches.mjs';
+import { createHash, randomUUID } from 'node:crypto';
 import { stateCode } from './adFacts.mjs';
 import { collectHomeGames } from './collector.mjs';
 import { checkedSource, DISALLOWED } from './collectorSource.mjs';
+import { listingTextProblem } from './listingText.mjs';
+import { nextNight, nightLabel, organizerLogo, whosePhone, zoneOf } from './foundGames.mjs';
+import { cityTitleToSlug } from './locationUtils.js';
+import { knownTowns, leagueSlug, milesToPoint, milesToTown, statesWithin } from './geoDirectoryServer.mjs';
+import { tournamentStartDate } from '../poker-near-me/eventSchema.mjs';
 
 export const isId = (value) =>
   typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -34,12 +40,59 @@ export function sourceInput(input, actor) {
   }
 }
 
+// A game its host sent us in a reply has no page to collect. This address marks
+// it, so the collector never visits it and never expires it as missing.
+export const HOST_SENT = 'https://smarter.poker/host-sent/';
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const RATES = ['weekly', 'biweekly', 'monthly'];
+const CONTACT = /@|https?:|www\.|(?:\d[\s().-]*){7,}/i;
+const STREET = /\b\d{1,6}\s+(?:[\w.'-]+\s+){0,4}(?:st|street|ave|avenue|rd|road|dr|drive|ln|lane|blvd|boulevard|ct|court|way|pl|place|cir|circle|pkwy|parkway|hwy|highway|ter|terrace)\b/i;
+
+/** What a host told us, as one source and one listing waiting for review, or a reason in plain words. */
+export function hostSentInput(input, actor, { id = randomUUID(), now = new Date() } = {}) {
+  const [name, game, stakes, day, time, rate, heard] = ['name', 'game', 'stakes', 'day', 'time', 'rate', 'heard'].map((k) => clean(input?.[k]));
+  const source = sourceInput({ ...input, url: HOST_SENT + id, format: 'text', authorized: input?.authorized === true,
+    permission: `The Host Asked Us To List This Game: ${heard}` }, actor);
+  if (!source) return { error: 'Check The City, State, Time Zone And How The Host Told Us' };
+  if (name.length < 3 || name.length > 80 || !game || game.length > 40 || stakes.length > 40) return { error: 'Check The Name, Game And Buy-In' };
+  if (!DAYS.includes(day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !RATES.includes(rate)) return { error: 'Choose The Day, Time And How Often' };
+  if (heard.length < 10 || heard.length > 300) return { error: 'Say Who Told Us And When' };
+  const written = [name, game, stakes].join(' ');
+  if (CONTACT.test(written) || STREET.test(written)) return { error: 'Leave Out Street Addresses, Phone Numbers, Emails And Links' };
+  const fee = listingTextProblem(written);
+  if (fee) return { error: fee };
+  const clock = `${Number(time.slice(0, 2)) % 12 || 12}${time.slice(2)} ${time < '12' ? 'AM' : 'PM'}`;
+  return { source: { ...source, accepted: 1, rejected: 0 }, listing: {
+    name: `${name}, ${day} ${clock}`, city: source.city, state: source.state, country: source.country, game_type: game, stakes: stakes || null, frequency: rate,
+    starts_at: null, expires_at: new Date(now.getTime() + LISTING_DAYS * 86400000).toISOString(),
+    fingerprint: createHash('sha256').update(JSON.stringify(['host-sent', source.country, source.state, source.city, name, day, time].map((v) => v.toLowerCase()))).digest('hex'),
+  } };
+}
+
+export async function addHostSent(db, input, actor) {
+  const made = hostSentInput(input, actor);
+  if (made.error) return made;
+  const { data: twin, error: lookup } = await db.from('pnm_game_imports').select('id').eq('fingerprint', made.listing.fingerprint).maybeSingle();
+  if (lookup) throw lookup;
+  if (twin) return { error: 'This Game Is Already Listed Or Was Taken Down' };
+  const { data: source, error } = await db.from('pnm_game_sources').insert(made.source).select('id').maybeSingle();
+  if (error || !source) throw error || Error('Source Not Saved');
+  const { data: listing, error: failure } = await db.from('pnm_game_imports').insert({ ...made.listing, source_id: source.id }).select('id').maybeSingle();
+  if (failure || !listing) {
+    await db.from('pnm_game_sources').delete().eq('id', source.id);
+    throw failure || Error('Listing Not Saved');
+  }
+  return { id: listing.id };
+}
+
 const LISTING_DAYS = 30;
 const EMPTY_FEED = 'Feed Returned No Eligible Games. Current Listings Were Kept.';
 // The collector's own fixed refusals, in words staff can act on. Any other
 // failure stays private.
 const reasons = {
   'Disabled': 'This Source Is Paused.',
+  'Host Sent': 'The Host Sent Us This Game. There Is No Page To Collect.',
+  'Read By A Person': 'A Person Read This Page. It Is Checked Again By Itself About Once A Week.',
   'Check Feed Format': 'More Than 200 Games Returned. Check The Feed Address And Format.',
   'Unreadable Event Feed': 'The Feed Is Not Readable JSON. Check The Format.',
   'Invalid Event Feed': 'The Feed Has No Event List. Check The Address And Format.',
@@ -126,6 +179,9 @@ export async function renewListing(db, id, now = new Date()) {
 
 export async function refreshSource(db, source, run) {
   if (!source?.enabled) throw Error('Disabled');
+  if (source.url?.startsWith(HOST_SENT)) throw Error('Host Sent');
+  // Collecting it would expire every game the person read from it.
+  if (source.read_by === 'person') throw Error('Read By A Person');
   const started = new Date().toISOString();
   let batch;
   try {
@@ -156,7 +212,7 @@ export async function refreshSource(db, source, run) {
 }
 
 export function publicFilters(input) {
-  const { id, city, state, offset = '0', limit = '20' } = input;
+  const { id, city, state, day, all, bars, lat, lng, radius, offset = '0', limit = '20' } = input;
   if (id !== undefined && !isId(id)) return null;
   if (
     ![city, state].every((v) => v === undefined || (typeof v === 'string' && (!v || area.test(v))))
@@ -169,32 +225,238 @@ export function publicFilters(input) {
     +offset > 5000
   )
     return null;
-  return { id, city, state, offset: +offset, limit: +limit };
+  if (day !== undefined && !/^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/.test(day)) return null;
+  if ([all, bars].some((v) => v !== undefined && v !== '1')) return null;
+  const point = [lat, lng, radius].map((v) => (v === undefined ? null : typeof v === 'string' && /^-?\d{1,3}(?:\.\d{1,6})?$/.test(v) ? +v : NaN));
+  if (point.some(Number.isNaN) || (point[0] === null) !== (point[1] === null) || Math.abs(point[0]) > 90 || Math.abs(point[1]) > 180
+    || (point[2] !== null && (point[0] === null || point[2] < 1 || point[2] > 500))) return null;
+  return { id, city, state, day, all: all === '1', ...(bars && { bars: true }), offset: +offset, limit: +limit,
+    ...(point[0] !== null && { from: { lat: point[0], lng: point[1] }, radius: point[2] }) };
 }
 
+const PAGE = 1000;
+// Tonight comes before a closer game next week, but only where a player would drive tonight.
+const DRIVE = 60;
+const VOTE_LIFE = 30 * 86400000;
+const nightOrder = (row) => (row.night?.sure ? row.night.days : 90);
+const titleOf = (name) => (name.includes(', ') ? name.slice(0, name.lastIndexOf(', ')) : name);
+
+/** One row for a bar with all its nights, the next one first. */
+function byBar(rows) {
+  const bars = new Map();
+  for (const row of rows) {
+    const contact = [row.pnm_game_contacts].flat()[0];
+    const key = [row.state, row.city, titleOf(row.name), contact?.phone].join('|').toLowerCase();
+    bars.set(key, [...(bars.get(key) || []), row]);
+  }
+  return [...bars.values()].map((nights) => {
+    nights.sort((a, b) => nightOrder(a) - nightOrder(b) || (a.night?.starts ?? 0) - (b.night?.starts ?? 0));
+    return { ...nights[0], title: titleOf(nights[0].name), nights };
+  });
+}
+
+/**
+ * Published games, the ones a player can contact unless `all` is asked for. With a place to
+ * measure from, the nearest town comes first. With `bars`, each bar is one row with all its
+ * nights, and tonight's games come first.
+ */
 export async function publicImports(db, filters, now = new Date()) {
-  const { id, city, state, offset, limit } = filters;
+  const { id, ids, city, state, day, all, bars, league, from, radius, offset, limit } = filters;
   const fields = 'id,name,city,state,country,game_type,stakes,frequency,starts_at,last_seen_at';
-  let q = db
-    .from('pnm_game_imports')
-    .select(fields + ',pnm_game_sources!inner(enabled)')
-    .eq('status', 'published')
-    .eq('pnm_game_sources.enabled', true)
-    .gt('expires_at', now.toISOString());
-  if (id) q = q.eq('id', id);
-  if (city) q = q.ilike('city', city);
-  if (state) q = q.ilike('state', state);
-  const { data, error } = await q
-    .order('last_seen_at', { ascending: false })
-    .order('id')
-    .range(offset, offset + limit);
-  if (error) throw error;
-  return {
-    listings: data
-      .slice(0, limit)
-      .map((row) => Object.fromEntries(fields.split(',').map((k) => [k, row[k]]))),
-    hasMore: data.length > limit,
+  const reachable = !all && !id && !ids;
+  const towns = from ? await knownTowns(db) : null;
+  const read = (first, last, place = { city, state }) => {
+    let q = db
+      .from('pnm_game_imports')
+      .select(`${fields},pnm_game_sources!inner(enabled,state,timezone),pnm_game_votes(vote,voted_at),pnm_game_contacts${reachable ? '!inner' : ''}(organizer,kind,phone,email,contact_url,address,lat,lng,logo_hidden,other_phone)`, { count: 'exact' })
+      .eq('status', 'published')
+      .eq('pnm_game_sources.enabled', true)
+      .gt('expires_at', now.toISOString());
+    // A private host's only contact is the public page they chose, which is always kept.
+    if (reachable) q = q.or('phone.not.is.null,email.not.is.null,kind.eq.home_group', { referencedTable: 'pnm_game_contacts' });
+    if (id && !place.whole) q = q.eq('id', id);
+    // in-list: bounded to 100 saved games by savedGames
+    if (ids) q = q.in('id', ids);
+    if (place.city) q = q.ilike('city', place.city);
+    if (place.state) q = q.ilike('state', place.state);
+    // in-list: bounded by the fifty states
+    else if (from && radius) q = q.in('state', statesWithin(from, radius, towns));
+    // A found game's night is the last part of its name: "..., 2nd Friday 7:00 PM".
+    if (day) q = q.ilike('name', `%, %${day}%`);
+    return q.order('state').order('city').order('name').order('id').range(first, last);
   };
+  const everything = async (place) => {
+    const rows = [];
+    for (let start = 0, page; !page || page.length === PAGE; start += PAGE) {
+      const { data, error } = await read(start, start + PAGE - 1, place);
+      if (error) throw error;
+      page = data;
+      rows.push(...page);
+    }
+    return rows;
+  };
+  const dated = (row) => ({ ...row, night: nextNight({ ...row, timezone: zoneOf(row) }, now) });
+  let rows = [];
+  let total = null;
+  if (from || bars || league) {
+    rows = await everything(undefined);
+    // One bar's page shows its other nights too.
+    if (id && bars && rows.length) {
+      const found = rows[0];
+      rows = byBar((await everything({ city: found.city, state: found.state, whole: true })).map(dated))
+        .filter((bar) => bar.nights.some((night) => night.id === id))
+        .map((bar) => ({ ...bar, ...dated(found), title: bar.title, nights: bar.nights }));
+    } else {
+      if (league) rows = rows.filter((row) => { const contact = [row.pnm_game_contacts].flat()[0]; return contact?.kind === 'bar_league' && leagueSlug(contact.organizer) === league; });
+      if (from) {
+        rows = rows.map((row) => {
+          const { lat, lng } = [row.pnm_game_contacts].flat()[0] || {};
+          return { ...row, miles: Number.isFinite(lat) && Number.isFinite(lng) ? milesToPoint(from, [lat, lng]) : milesToTown(from, row.city, row.state, towns) };
+        });
+        if (radius) rows = rows.filter((row) => row.miles !== null && row.miles <= radius);
+      }
+      if (bars) rows = byBar(rows.map(dated));
+      // The database's own order settles two games in one town.
+      const soon = (row) => (bars && (!from || (row.miles !== null && row.miles <= DRIVE)) ? nightOrder(row) : 99);
+      rows.sort((a, b) => soon(a) - soon(b) || (from ? (a.miles ?? Infinity) - (b.miles ?? Infinity) || 0 : 0));
+    }
+    total = rows.length;
+    rows = rows.slice(offset, offset + limit + 1);
+  } else {
+    const { data, error, count } = await read(offset, offset + limit);
+    if (error) throw error;
+    rows = data;
+    if (Number.isInteger(count)) total = count;
+  }
+  const said = (row, vote) => [...new Set([row, ...(row.nights || [])])].reduce((most, { pnm_game_votes: votes }) =>
+    Math.max(most, (votes || []).filter((one) => one.vote === vote && Date.parse(one.voted_at) > now.getTime() - VOTE_LIFE).length), 0);
+  return {
+    listings: rows
+      .slice(0, limit)
+      .map((row) => {
+        const contact = [row.pnm_game_contacts].flat()[0];
+        const home = contact?.kind === 'home_group';
+        const logo = contact && !contact.logo_hidden ? organizerLogo(contact.organizer) : null;
+        // Players get the published phone. An organization with no phone is reached at the
+        // address it publishes. A private host's page is all anybody is given.
+        const email = contact && !contact.phone && !home ? contact.email : null;
+        const votes = { running: said(row, 'running'), closed: said(row, 'closed') };
+        return { ...Object.fromEntries(fields.split(',').map((k) => [k, row[k]])),
+          ...(from && { miles: row.miles }),
+          ...(row.nights && { title: row.title, when: nightLabel(row.night, row.name, row.frequency),
+            nights: row.nights.map((night) => ({ id: night.id, when: nightLabel(night.night, night.name, night.frequency), name: night.name.slice(night.name.lastIndexOf(', ') + 2) })),
+            ...(row.night?.sure && row.night.starts !== null && { starts: tournamentStartDate({ date: row.night.date,
+              time: [Math.floor(row.night.starts / 60), row.night.starts % 60].map((part) => String(part).padStart(2, '0')).join(':'), timeZone: zoneOf(row) }) }) }),
+          ...((votes.running || votes.closed) && { votes }),
+          ...(contact && { contact: { organizer: contact.organizer, kind: contact.kind, phone: contact.phone, url: contact.contact_url, ...(email && { email }), ...(logo !== null && { logo }),
+            ...(contact.phone && { whose: whosePhone(contact, row.name) }), ...(contact.phone && contact.other_phone && { unsure: true }),
+            // A bar is a public place. A private host's street is never stored, and never sent if it were.
+            ...(!home && contact.address && { address: contact.address }),
+            ...(!home && Number.isFinite(contact.lat) && { lat: contact.lat, lng: contact.lng }) } }) };
+      }),
+    hasMore: rows.length > limit,
+    ...(total !== null && { total }),
+  };
+}
+
+/** One town's public bars, by the town's address on the site ("st-louis"), its written name, and how many nights they hold. */
+export async function publicGamesInTown(db, state, slug, now = new Date()) {
+  const { listings } = await publicImports(db, { state, bars: true, offset: 0, limit: PAGE }, now);
+  const games = listings.filter((row) => cityTitleToSlug(row.city) === slug && row.contact?.kind !== 'home_group');
+  return { city: games[0]?.city || null, games, nights: games.reduce((sum, row) => sum + row.nights.length, 0) };
+}
+
+/** Every bar of one league, by state and town. */
+export async function publicLeague(db, slug, now = new Date()) {
+  const { listings } = await publicImports(db, { league: slug, bars: true, offset: 0, limit: PAGE }, now);
+  const games = listings.filter((row) => row.contact.phone || row.contact.email)
+    .sort((a, b) => a.state.localeCompare(b.state) || a.city.localeCompare(b.city) || a.title.localeCompare(b.title));
+  return { games, nights: games.reduce((sum, row) => sum + row.nights.length, 0) };
+}
+
+/** Search engines' own words for a public night with a street address and a known next date. */
+export function pokerNightEvents(bars, page) {
+  return bars.flatMap((bar) => {
+    const [, street, town, region, zip] = /^(.+), ([^,]+), ([A-Z]{2}) (\d{5})$/.exec(bar.contact?.address || '') || [];
+    if (!street || !bar.starts || bar.contact.kind === 'home_group') return [];
+    const place = / At (.+)$/.exec(bar.title)?.[1] || bar.contact.organizer;
+    const night = bar.nights[0];
+    return [{
+      '@type': 'Event', name: bar.title, startDate: bar.starts, url: page,
+      description: `${bar.title} In ${bar.city}, ${bar.state}. ${night.name}. Call Before You Go.`,
+      image: 'https://smarter.poker/api/og/tool-card?tool=pnm&title=' + encodeURIComponent(bar.title),
+      eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      ...(bar.frequency === 'weekly' && { eventSchedule: { '@type': 'Schedule', repeatFrequency: 'P1W', byDay: 'https://schema.org/' + DAYS.find((day) => night.name.includes(day)) } }),
+      ...(/^free$/i.test(bar.stakes || '') && { isAccessibleForFree: true }),
+      organizer: { '@type': 'Organization', name: bar.contact.organizer, url: bar.contact.url },
+      location: { '@type': 'Place', name: place, address: { '@type': 'PostalAddress', streetAddress: street, addressLocality: town, addressRegion: region, postalCode: zip, addressCountry: 'US' },
+        ...(Number.isFinite(bar.contact.lat) && { geo: { '@type': 'GeoCoordinates', latitude: bar.contact.lat, longitude: bar.contact.lng } }) },
+    }];
+  });
+}
+
+export const TAPS = Object.freeze(['call', 'email', 'page', 'directions']);
+/** Counts one tap on a listing. Nothing about who tapped is written. */
+export async function countTap(db, { id, kind }) {
+  if (!isId(id) || !TAPS.includes(kind)) return false;
+  const { error } = await db.rpc('pnm_game_tap', { p_listing: id, p_kind: kind });
+  if (error) throw error;
+  return true;
+}
+
+const LISTED = 30 * 86400000;
+/**
+ * One player's word on whether a game still runs, which they may change. A game nobody calls
+ * closed is kept another 30 days. Two players who call it closed take it out of sight until
+ * staff look; one alone only puts a warning on it. "none" takes the player's word back.
+ */
+export async function voteOnGame(db, { id, vote, user }, now = new Date()) {
+  if (!isId(id) || !['running', 'closed', 'none'].includes(vote)) return { error: 'Check Your Answer' };
+  const stamp = now.toISOString();
+  const { data: game, error: unread } = await db.from('pnm_game_imports').select('id,expires_at').eq('id', id).eq('status', 'published').gt('expires_at', stamp).maybeSingle();
+  if (unread) throw unread;
+  if (!game) return { missing: true };
+  const { error } = await (vote === 'none' ? db.from('pnm_game_votes').delete().eq('listing_id', id).eq('user_id', user)
+    : db.from('pnm_game_votes').upsert({ listing_id: id, user_id: user, vote, voted_at: stamp }, { onConflict: 'listing_id,user_id' }));
+  if (error) throw error;
+  const { data: votes, error: uncounted } = await db.from('pnm_game_votes').select('vote').eq('listing_id', id).gt('voted_at', new Date(now.getTime() - VOTE_LIFE).toISOString()).limit(1000);
+  if (uncounted) throw uncounted;
+  const closed = votes.filter((row) => row.vote === 'closed').length;
+  const running = votes.length - closed;
+  const until = new Date(now.getTime() + LISTED).toISOString();
+  const change = vote === 'closed' && closed > 1 && closed > running ? { status: 'review', reviewed_by: null, reviewed_at: null }
+    : vote === 'running' && !closed && Date.parse(game.expires_at) < Date.parse(until) ? { expires_at: until } : null;
+  if (change) {
+    const { error: refused } = await db.from('pnm_game_imports').update(change).eq('id', id).eq('status', 'published');
+    if (refused) throw refused;
+  }
+  return { votes: { running, closed }, hidden: change?.status === 'review' };
+}
+
+const SAVES = 100;
+/** Saves every night of one bar for a player, or takes them off. */
+export async function saveGames(db, { ids, on, user }) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 14 || !ids.every(isId)) return { error: 'Choose A Game' };
+  if (!on) {
+    // in-list: bounded to fourteen nights
+    const { error } = await db.from('pnm_game_saves').delete().eq('user_id', user).in('listing_id', ids);
+    if (error) throw error;
+    return { saved: false };
+  }
+  const { count, error: uncounted } = await db.from('pnm_game_saves').select('listing_id', { count: 'exact', head: true }).eq('user_id', user);
+  if (uncounted) throw uncounted;
+  if (count + ids.length > SAVES) return { error: 'You Have Saved The Most Games Allowed. Remove One First.' };
+  const { error } = await db.from('pnm_game_saves').upsert(ids.map((listing_id) => ({ user_id: user, listing_id })), { onConflict: 'user_id,listing_id', ignoreDuplicates: true });
+  if (error?.code === '23503') return { missing: true };
+  if (error) throw error;
+  return { saved: true };
+}
+/** The games a player saved that are still listed, one row for each bar. */
+export async function savedGames(db, user, now = new Date()) {
+  const { data, error } = await db.from('pnm_game_saves').select('listing_id').eq('user_id', user).order('saved_at', { ascending: false }).limit(SAVES);
+  if (error || !Array.isArray(data)) throw error || Error('Saved Games Unavailable');
+  if (!data.length) return { listings: [], hasMore: false, total: 0 };
+  return publicImports(db, { ids: data.map((row) => row.listing_id), bars: true, offset: 0, limit: SAVES }, now);
 }
 
 export function requestInput(body, actor) {

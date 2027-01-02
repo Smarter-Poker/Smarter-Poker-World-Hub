@@ -21,7 +21,7 @@
     --premium-platinum: hsl(220, 15%, 75%);
     --premium-diamond: hsl(195, 100%, 70%);
     --premium-ruby: hsl(350, 80%, 55%);
-    --premium-emerald: hsl(160, 70%, 45%);
+    --premium-emerald: hsl(198, 91%, 54%);
 
     /* Premium Typography */
     --font-premium-display: var(--font-space-grotesk), var(--font-rajdhani), sans-serif;
@@ -143,7 +143,7 @@ textarea {
 }
 
 .premium-gold-text {
-    background: linear-gradient(135deg, #ffd700 0%, #ffaa00 50%, #ffd700 100%);
+    background: linear-gradient(135deg, #86daff 0%, #5fa8d3 50%, #86daff 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -269,16 +269,16 @@ textarea {
 
 /* Gold button */
 .premium-button-gold {
-    background: linear-gradient(135deg, #ffd700 0%, #ff9500 100%);
+    background: linear-gradient(135deg, #86daff 0%, #5fa8d3 100%);
     color: #000;
     box-shadow:
-        0 4px 15px rgba(255, 215, 0, 0.3),
+        0 4px 15px rgba(134, 218, 255, 0.3),
         inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 .premium-button-gold:hover {
     box-shadow:
-        0 8px 25px rgba(255, 215, 0, 0.4),
+        0 8px 25px rgba(134, 218, 255, 0.4),
         inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 

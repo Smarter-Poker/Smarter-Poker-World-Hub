@@ -42,7 +42,7 @@ export default function AcademyGraduateBadge({
         padding: compact ? '4px 10px' : '5px 12px',
         borderRadius: 6,
         background:
-          'linear-gradient(135deg, rgba(0, 212, 255, 0.2) 0%, rgba(11, 28, 44, 0.96) 55%, rgba(74, 222, 128, 0.16) 100%)',
+          'linear-gradient(135deg, rgba(0, 212, 255, 0.2) 0%, rgba(11, 28, 44, 0.96) 55%, rgba(125, 211, 252, 0.16) 100%)',
         border: '1px solid rgba(0, 212, 255, 0.58)',
         boxShadow: 'inset 0 1px 0 rgba(224, 242, 254, 0.22)',
         color: '#E0F2FE',
@@ -83,10 +83,10 @@ export default function AcademyGraduateBadge({
               gap: 4,
               fontSize: 12,
               fontWeight: 700,
-              color: '#86EFAC',
+              color: '#BAE6FD',
             }}
           >
-            <ShieldCheck size={12} color="#4ADE80" aria-hidden="true" />
+            <ShieldCheck size={12} color="#7DD3FC" aria-hidden="true" />
             <span>Verified Diploma</span>
           </span>
         )}

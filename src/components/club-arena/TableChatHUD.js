@@ -180,7 +180,7 @@ export default function TableChatHUD({ tableId, userId, isMuted = false }) {
                         }}>
                             {isDealer ? (
                                 <div style={styles.dealerPill}>
-                                    <span style={{ color: '#F1C40F', marginRight: 4 }}>♠️</span>
+                                    <span style={{ color: '#86daff', marginRight: 4 }}>♠️</span>
                                     {msg.message}
                                 </div>
                             ) : (
@@ -382,9 +382,9 @@ const styles = {
         boxShadow: '0 1px 2px rgba(0,0,0,0.2)'
     },
     dealerPill: {
-        background: 'rgba(241, 196, 15, 0.15)',
-        border: '1px solid rgba(241, 196, 15, 0.3)',
-        color: '#F1C40F',
+        background: 'rgba(134, 218, 255, 0.15)',
+        border: '1px solid rgba(134, 218, 255, 0.3)',
+        color: '#86daff',
         fontSize: 11,
         fontWeight: 600,
         padding: '4px 12px',

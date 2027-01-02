@@ -75,8 +75,8 @@ export default function PreFlopMistakes() {
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{m.why}</p>
 
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Fix</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Fix</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{m.fix}</div>
           </div>
           <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>

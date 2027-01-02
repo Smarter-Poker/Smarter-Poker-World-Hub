@@ -55,7 +55,7 @@ const PAGE_TYPE_ICONS = {
 const TYPE_COLORS = {
     venue: { bg: '#1877F2', light: 'rgba(24, 119, 242, 0.1)', border: 'rgba(24, 119, 242, 0.2)' },
     tour: { bg: '#E74C3C', light: 'rgba(231, 76, 60, 0.1)', border: 'rgba(231, 76, 60, 0.2)' },
-    series: { bg: '#F39C12', light: 'rgba(243, 156, 18, 0.1)', border: 'rgba(243, 156, 18, 0.2)' },
+    series: { bg: '#0E7490', light: 'rgba(14, 116, 144, 0.1)', border: 'rgba(14, 116, 144, 0.2)' },
 };
 
 export default function PokerPagesPage() {
@@ -851,8 +851,8 @@ export default function PokerPagesPage() {
                     color: #E67E22;
                 }
                 .meta-tag.buyin {
-                    background: #E8F5E9;
-                    color: #2E7D32;
+                    background: #E3F4FC;
+                    color: #0070AB;
                 }
                 .meta-tag.established {
                     background: #F3E5F5;

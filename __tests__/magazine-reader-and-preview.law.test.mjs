@@ -29,8 +29,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+    commissionedCoverPath,
     formatChipsOnly,
     isMagazineFallbackImageUrl,
+    magazineIssueLabel,
     stripMagazineDashes,
 } from '../src/lib/magazine/magazineSchema.mjs';
 import { optimizedImageUrl } from '../src/lib/images/optimizedSrcSet.mjs';
@@ -99,9 +101,11 @@ function loadReaderHelpers() {
         'formatChipsOnly',
         'isMagazineFallbackImageUrl',
         'optimizedImageUrl',
+        'commissionedCoverPath',
+        'magazineIssueLabel',
         `${block}\nreturn { ${names.join(', ')} };`
     );
-    return factory(stripMagazineDashes, formatChipsOnly, isMagazineFallbackImageUrl, optimizedImageUrl);
+    return factory(stripMagazineDashes, formatChipsOnly, isMagazineFallbackImageUrl, optimizedImageUrl, commissionedCoverPath, magazineIssueLabel);
 }
 
 const H = loadReaderHelpers();
@@ -396,8 +400,8 @@ test('LAW 4: reader articles follow page numbers and items keep the flipbook ord
         ['X', 'Y']
     );
 
-    assert.equal(H.readerEditionLabel({ volumeNumber: 1, issueNumber: 1 }), 'Reader Edition • Vol. 1, No. 1');
-    assert.equal(H.readerEditionLabel({ volumeNumber: 2, issueNumber: 14 }), 'Reader Edition • Vol. 2, No. 14');
+    assert.equal(H.readerEditionLabel({ volumeNumber: 1, issueNumber: 2, issuePeriod: '2026-12' }), 'Reader Edition • Vol. 1, No. 1');
+    assert.equal(H.readerEditionLabel({ volumeNumber: 2, issueNumber: 14, issuePeriod: '2027-12' }), 'Reader Edition • Vol. 2, No. 13');
     assert.doesNotMatch(issueSrc, /Clean Mobile Reader/);
 
     assert.match(issueSrc, /const readerPages = useMemo\(\(\) => sortReaderPages\(pages\), \[pages\]\);/);
@@ -568,6 +572,13 @@ test('Spread thumbnails never send the optimizer a source it answers 400 to', ()
 
     const local = '/images/magazine/plate.webp';
     assert.equal(H.magazineThumbUrl(local), `/_next/image?url=${encodeURIComponent(local)}&w=256&q=75`);
+
+    const coverPath = '/images/magazine/covers/2026-12-step-inside-web.jpg';
+    assert.equal(
+        H.magazineThumbUrl(`https://smarter.poker${coverPath}`),
+        `/_next/image?url=${encodeURIComponent(coverPath)}&w=256&q=75`,
+        'a picked cover saved with its full address still gets a thumbnail'
+    );
 
     const signed = '/api/news/email-image?spot=btn-vs-bb-turn-overbet-brick-202611&s=abc';
     assert.equal(H.magazineThumbUrl(signed), signed, 'a local source with a query is shown as is');

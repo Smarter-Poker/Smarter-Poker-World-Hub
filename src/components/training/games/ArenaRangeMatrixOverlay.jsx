@@ -210,7 +210,7 @@ export default function ArenaRangeMatrixOverlay({
                 {why.rangeAdvantage.heroNutSharePct !== null && why.rangeAdvantage.villainNutSharePct !== null && (
                   <div style={{ background: '#1e293b', borderRadius: 6, padding: '8px 10px', fontSize: 12 }}>
                     <div style={{ color: '#94a3b8' }}>Nut Share (&gt;=80% Equity)</div>
-                    <strong style={{ color: '#6ee7b7' }}>
+                    <strong style={{ color: '#a5dcfb' }}>
                       Hero {why.rangeAdvantage.heroNutSharePct}% Vs Villain {why.rangeAdvantage.villainNutSharePct}%
                     </strong>
                   </div>
@@ -244,8 +244,8 @@ export default function ArenaRangeMatrixOverlay({
                 aria-selected={activeView === 'equity'}
                 onClick={() => setActiveView('equity')}
                 style={{
-                  background: activeView === 'equity' ? 'rgba(34, 197, 94, 0.24)' : '#1e293b',
-                  border: `1px solid ${activeView === 'equity' ? '#22c55e' : 'rgba(148, 163, 184, 0.35)'}`,
+                  background: activeView === 'equity' ? 'rgba(244, 248, 255, 0.24)' : '#1e293b',
+                  border: `1px solid ${activeView === 'equity' ? '#f4f8ff' : 'rgba(148, 163, 184, 0.35)'}`,
                   borderRadius: 6,
                   color: '#f8fafc',
                   fontSize: 12,
@@ -283,13 +283,13 @@ export default function ArenaRangeMatrixOverlay({
                       {why?.rangeAdvantage?.villainRangeEquityPct ?? '--'}%
                     </div>
                   </div>
-                  <div style={{ background: '#0f172a', border: '1px solid rgba(34, 197, 94, 0.3)', borderRadius: 6, padding: '8px 10px' }}>
+                  <div style={{ background: '#0f172a', border: '1px solid rgba(244, 248, 255, 0.3)', borderRadius: 6, padding: '8px 10px' }}>
                     <div style={{ fontSize: 12, color: '#94a3b8' }}>Nut Advantage Gap</div>
                     <div
                       style={{
                         fontSize: 18,
                         fontWeight: 800,
-                        color: Number(why?.rangeAdvantage?.nutAdvantageGapPct || 0) >= 0 ? '#6ee7b7' : '#f87171',
+                        color: Number(why?.rangeAdvantage?.nutAdvantageGapPct || 0) >= 0 ? '#a5dcfb' : '#f87171',
                       }}
                     >
                       {Number.isFinite(Number(why?.rangeAdvantage?.nutAdvantageGapPct))
@@ -381,8 +381,8 @@ export default function ArenaRangeMatrixOverlay({
                     onClick={() => setActiveCategory(cat.id)}
                     aria-pressed={activeCategory === cat.id}
                     style={{
-                      background: activeCategory === cat.id ? 'rgba(34, 197, 94, 0.24)' : '#1e293b',
-                      border: `1px solid ${activeCategory === cat.id ? '#22c55e' : 'rgba(148, 163, 184, 0.3)'}`,
+                      background: activeCategory === cat.id ? 'rgba(244, 248, 255, 0.24)' : '#1e293b',
+                      border: `1px solid ${activeCategory === cat.id ? '#f4f8ff' : 'rgba(148, 163, 184, 0.3)'}`,
                       borderRadius: 6,
                       color: '#f8fafc',
                       fontSize: 12,
@@ -423,7 +423,7 @@ export default function ArenaRangeMatrixOverlay({
                     : aggPct >= 55
                       ? 'rgba(14, 165, 233, 0.65)'
                       : callPct >= 55
-                        ? 'rgba(34, 197, 94, 0.55)'
+                        ? 'rgba(244, 248, 255, 0.55)'
                         : 'rgba(51, 65, 85, 0.85)';
                   return (
                     <button
@@ -437,13 +437,13 @@ export default function ArenaRangeMatrixOverlay({
                         background: bg,
                         opacity: dimmed ? 0.22 : (cell ? 1 : 0.35),
                         border: isHighlighted
-                          ? '2px solid #22c55e'
+                          ? '2px solid #bdd0e2'
                           : isHero
                             ? '2px solid #ffffff'
                             : isSelected
                               ? '2px solid #38bdf8'
                               : '1px solid rgba(148, 163, 184, 0.18)',
-                        boxShadow: isHighlighted ? '0 0 0 2px rgba(34, 197, 94, 0.45), 0 0 12px rgba(56, 189, 248, 0.65)' : undefined,
+                        boxShadow: isHighlighted ? '0 0 0 2px rgba(244, 248, 255, 0.45), 0 0 12px rgba(56, 189, 248, 0.65)' : undefined,
                         borderRadius: 4,
                         padding: '4px 2px',
                         color: '#f8fafc',
@@ -477,7 +477,7 @@ export default function ArenaRangeMatrixOverlay({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                   <strong>{activeCell.handClass} Suit-Combo Breakdown</strong>
-                  <span style={{ color: '#6ee7b7' }}>Avg EV: {formatEvBb(activeCell.evBb)} BB</span>
+                  <span style={{ color: '#a5dcfb' }}>Avg EV: {formatEvBb(activeCell.evBb)} BB</span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 6 }}>
                   {(activeCell.suitCombos || []).slice(0, 12).map((sc) => (

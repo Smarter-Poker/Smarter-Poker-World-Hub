@@ -8,51 +8,8 @@
 
 const crypto = require('crypto');
 
-// ═══════════════════════════════════════════════════════════════
-// DISPOSABLE EMAIL DOMAIN BLOCKLIST
-// Covers 60+ throwaway email providers. Users with these domains
-// will NOT receive the 500 phone-verification Diamonds.
-// ═══════════════════════════════════════════════════════════════
-const DISPOSABLE_DOMAINS = new Set([
-    'guerrillamail.com', 'guerrillamail.net', 'guerrillamail.org',
-    'guerrillamailblock.com', 'grr.la', 'sharklasers.com',
-    'tempmail.com', 'temp-mail.org', 'temp-mail.io',
-    'throwaway.email', 'throwaway.com',
-    'mailinator.com', 'mailinater.com',
-    'yopmail.com', 'yopmail.fr', 'yopmail.net',
-    'dispostable.com', 'maildrop.cc',
-    'guerrillamail.de', 'guerrillamail.biz',
-    'trashmail.com', 'trashmail.net', 'trashmail.me',
-    'fakeinbox.com', 'sharklasers.com',
-    'mailnesia.com', 'mailcatch.com',
-    'tempail.com', 'tempr.email',
-    'discard.email', 'discardmail.com', 'discardmail.de',
-    'emailondeck.com', 'getnada.com',
-    'mohmal.com', 'mailnull.com',
-    '10minutemail.com', '10minutemail.net',
-    'minutemail.com',
-    'harakirimail.com', 'jetable.org',
-    'spamgourmet.com', 'mytrashmail.com',
-    'bugmenot.com', 'mailexpire.com',
-    'safetymail.info', 'filzmail.com',
-    'trashymail.com', 'trashymail.net',
-    'mailforspam.com', 'tempomail.fr',
-    'getairmail.com', 'meltmail.com',
-    'spamfree24.org', 'binkmail.com',
-    'spamavert.com', 'incognitomail.org',
-    'mailnator.com', 'anonbox.net',
-    'anonymbox.com', 'greensloth.com',
-]);
-
-/**
- * Check if an email uses a disposable/throwaway domain.
- */
-function isDisposableEmail(email) {
-    if (!email || typeof email !== 'string') return false;
-    const domain = email.toLowerCase().trim().split('@')[1];
-    if (!domain) return false;
-    return DISPOSABLE_DOMAINS.has(domain);
-}
+// Throwaway inboxes: one list for every gate (disposableEmailDomains.js).
+const { DISPOSABLE_DOMAINS, isDisposableEmail } = require('./disposableEmailDomains');
 
 /**
  * Normalize an email to detect aliases and dot variations.

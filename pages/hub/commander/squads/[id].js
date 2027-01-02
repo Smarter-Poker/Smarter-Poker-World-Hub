@@ -40,10 +40,10 @@ function isConfirmedMember(member) {
 
 function MemberCard({ member, leaderId, onRemove, canRemove }) {
   const statusColors = {
-    confirmed: 'bg-[#10B981]/10 text-[#10B981]',
-    joined: 'bg-[#10B981]/10 text-[#10B981]',
-    accepted: 'bg-[#10B981]/10 text-[#10B981]',
-    active: 'bg-[#10B981]/10 text-[#10B981]',
+    confirmed: 'bg-[#F4F8FF]/10 text-[#F4F8FF]',
+    joined: 'bg-[#F4F8FF]/10 text-[#F4F8FF]',
+    accepted: 'bg-[#F4F8FF]/10 text-[#F4F8FF]',
+    active: 'bg-[#F4F8FF]/10 text-[#F4F8FF]',
     pending: 'bg-[#22D3EE]/10 text-[#22D3EE]',
     invited: 'bg-[#22D3EE]/10 text-[#22D3EE]',
     declined: 'bg-[#EF4444]/10 text-[#EF4444]'
@@ -467,8 +467,8 @@ export default function SquadDetailPage() {
     forming: 'bg-[#22D3EE]/10 text-[#22D3EE]',
     submitted: 'bg-[#22D3EE]/10 text-[#22D3EE]',
     waiting: 'bg-[#22D3EE]/10 text-[#22D3EE]',
-    called: 'bg-[#10B981]/10 text-[#10B981]',
-    seated: 'bg-[#10B981]/10 text-[#10B981]',
+    called: 'bg-[#F4F8FF]/10 text-[#F4F8FF]',
+    seated: 'bg-[#F4F8FF]/10 text-[#F4F8FF]',
     expired: 'bg-[#445E77]/10 text-[#8FA6BE]',
     cancelled: 'bg-[#445E77]/10 text-[#8FA6BE]',
   };
@@ -613,7 +613,7 @@ export default function SquadDetailPage() {
                 type="button"
                 onClick={handleJoinWaitlist}
                 disabled={actionLoading}
-                className="w-full h-14 bg-[#10B981] text-white text-lg font-semibold rounded-xl hover:bg-[#059669] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full h-14 bg-[#0369A1] text-white text-lg font-semibold rounded-xl hover:bg-[#075985] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {actionLoading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
@@ -654,7 +654,7 @@ export default function SquadDetailPage() {
                     data-testid="accept-squad-invitation-btn"
                     disabled={actionLoading}
                     onClick={() => handleRespondInvitation('accept')}
-                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#10B981] hover:bg-[#059669] text-[#F2F7FF] text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0369A1] hover:bg-[#075985] text-[#F2F7FF] text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                   >
                     {actionLoading ? (
                       <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -710,13 +710,13 @@ export default function SquadDetailPage() {
               <ul className="space-y-2 text-sm text-[#9FB3C8]">
                 <li className="flex items-center justify-between">
                   <span>Prefer Same Table</span>
-                  <span className={squad.prefer_same_table !== false ? 'text-[#10B981]' : 'text-[#9FB3C8]'}>
+                  <span className={squad.prefer_same_table !== false ? 'text-[#F4F8FF]' : 'text-[#9FB3C8]'}>
                     {squad.prefer_same_table !== false ? 'Yes' : 'No'}
                   </span>
                 </li>
                 <li className="flex items-center justify-between">
                   <span>Accept Split Seating</span>
-                  <span className={squad.accept_split ? 'text-[#10B981]' : 'text-[#9FB3C8]'}>
+                  <span className={squad.accept_split ? 'text-[#F4F8FF]' : 'text-[#9FB3C8]'}>
                     {squad.accept_split ? 'Yes' : 'No'}
                   </span>
                 </li>

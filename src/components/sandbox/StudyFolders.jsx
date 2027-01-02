@@ -569,7 +569,7 @@ export default function StudyFolders({ onClose, onLoadTarget }) {
                                     fontSize: F.label,
                                     minHeight: 44,
                                     color: copiedFolder === activeFolder ? T.success : T.accent,
-                                    borderColor: copiedFolder === activeFolder ? 'rgba(77,224,165,0.45)' : 'rgba(99,231,255,0.42)',
+                                    borderColor: copiedFolder === activeFolder ? 'rgba(244,248,255,0.45)' : 'rgba(99,231,255,0.42)',
                                 }}
                             >
                                 {copiedFolder === activeFolder ? <Check size={16} strokeWidth={2} /> : <Copy size={16} strokeWidth={2} />}

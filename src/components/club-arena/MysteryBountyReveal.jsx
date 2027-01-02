@@ -15,18 +15,18 @@ import { eventBus, EventType } from '../../engine/EventBus';
 
 const FB = {
     bg: '#18191A', card: '#242526', text: '#E4E6EB', dim: '#B0B3B8',
-    border: '#3E4042', gold: '#FFD700', danger: '#dc2626',
+    border: '#3E4042', gold: '#86daff', danger: '#dc2626',
 };
 
 const TIER_COLORS = {
     min: '#6b7280',
     small: '#60a5fa',
-    medium: '#34d399',
-    large: '#fbbf24',
+    medium: '#bdd0e2',
+    large: '#22d3ee',
     huge: '#f97316',
     mega: '#ef4444',
     grand: '#a855f7',
-    jackpot: '#FFD700',
+    jackpot: '#f4f8ff',
 };
 
 // ═══════════════════════════════════════════════════════════════
@@ -77,8 +77,8 @@ function ensureMysteryKeyframes() {
       100% { background-position: 200% center; }
     }
     @keyframes mystJackpotPulse {
-      0%, 100% { box-shadow: 0 0 30px rgba(255,215,0,0.4); }
-      50% { box-shadow: 0 0 60px rgba(255,215,0,0.8), 0 0 100px rgba(255,215,0,0.3); }
+      0%, 100% { box-shadow: 0 0 30px rgba(134,218,255,0.4); }
+      50% { box-shadow: 0 0 60px rgba(134,218,255,0.8), 0 0 100px rgba(134,218,255,0.3); }
     }
   `;
     document.head.appendChild(s);
@@ -113,7 +113,7 @@ function fireConfetti(isJackpot) {
             setTimeout(() => confetti({ particleCount: 100, spread: 200, origin: { y: 0.6 }, colors: gold, gravity: 0.5, ticks: 300 }), 1200);
         } else {
             // REGULAR — colorful 3-burst for bounty > 10K
-            const colors = ['#FFD700', '#FFA500', '#FF6347', '#9333ea', '#00E676'];
+            const colors = ['#FFD700', '#FFA500', '#FF6347', '#9333ea', '#5CC8FB'];
             confetti({ particleCount: 200, spread: 120, origin: { y: 0.5 }, colors });
             setTimeout(() => confetti({ particleCount: 100, spread: 160, origin: { y: 0.3, x: 0.3 }, colors }), 300);
             setTimeout(() => confetti({ particleCount: 100, spread: 160, origin: { y: 0.3, x: 0.7 }, colors }), 600);

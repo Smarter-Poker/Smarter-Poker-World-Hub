@@ -94,7 +94,7 @@ function LiveGameCard({ game, onJoinWaitlist }) {
           </p>
         </div>
         <div className={`px-2 py-0.5 rounded-full text-xs font-bold ${game.status === 'running'
-          ? 'bg-[#10B981]/20 text-[#34D399]'
+          ? 'bg-[#F4F8FF]/20 text-[#F5F9FF]'
           : 'bg-[#22D3EE]/20 text-[#22D3EE]'
           }`}>
           {game.status === 'running' ? 'Live' : 'Forming'}
@@ -300,7 +300,7 @@ function ReviewCard({ review }) {
               {[...Array(5)].map((_, i) => (
                 <Star
                   key={i}
-                  className={`w-4 h-4 ${i < review.overall_rating ? 'text-[#F59E0B] fill-current' : 'text-[#E5E7EB]'}`}
+                  className={`w-4 h-4 ${i < review.overall_rating ? 'text-[#0866ff] fill-current' : 'text-[#E5E7EB]'}`}
                 />
               ))}
             </div>
@@ -310,7 +310,7 @@ function ReviewCard({ review }) {
           </p>
         </div>
         {review.is_verified && (
-          <span className="flex items-center gap-1 text-xs text-[#10B981]">
+          <span className="flex items-center gap-1 text-xs text-[#38BDF8]">
             <CheckCircle className="w-3 h-3" />
             Verified
           </span>
@@ -349,18 +349,18 @@ function TournamentCard({ tournament }) {
   return (
     <div
       className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${
-        isLive ? 'bg-[#10B981]/5 border border-[#10B981]/20 hover:bg-[#10B981]/10' :
+        isLive ? 'bg-[#38BDF8]/5 border border-[#38BDF8]/20 hover:bg-[#38BDF8]/10' :
         isCompleted ? 'bg-[#F3F4F6] opacity-60' : 'bg-[#F3F4F6] hover:bg-[#E5E7EB]'
       }`}
       onClick={() => tournament.id && window.open(`/commander/tournaments/${tournament.id}/public`, '_blank')}
     >
       <div className={`w-12 h-12 rounded-lg flex flex-col items-center justify-center border ${
-        isLive ? 'bg-[#10B981]/10 border-[#10B981]/30' : 'bg-white border-[#E5E7EB]'
+        isLive ? 'bg-[#38BDF8]/10 border-[#38BDF8]/30' : 'bg-white border-[#E5E7EB]'
       }`}>
         <span className="text-xs text-[#6B7280] uppercase">
           {startDate.toLocaleDateString('en-US', { month: 'short' })}
         </span>
-        <span className={`text-lg font-bold ${isLive ? 'text-[#10B981]' : 'text-[#1F2937]'}`}>
+        <span className={`text-lg font-bold ${isLive ? 'text-[#38BDF8]' : 'text-[#1F2937]'}`}>
           {startDate.getDate()}
         </span>
       </div>
@@ -368,8 +368,8 @@ function TournamentCard({ tournament }) {
         <div className="flex items-center gap-2">
           <p className="font-medium text-[#1F2937] truncate">{tournament.name}</p>
           {isLive && (
-            <span className="flex items-center gap-1 px-1.5 py-0.5 bg-[#10B981]/10 text-[#10B981] text-xs font-bold rounded whitespace-nowrap">
-              <span className="w-1.5 h-1.5 bg-[#10B981] rounded-full animate-pulse" />
+            <span className="flex items-center gap-1 px-1.5 py-0.5 bg-[#38BDF8]/10 text-[#38BDF8] text-xs font-bold rounded whitespace-nowrap">
+              <span className="w-1.5 h-1.5 bg-[#38BDF8] rounded-full animate-pulse" />
               LIVE
             </span>
           )}
@@ -381,7 +381,7 @@ function TournamentCard({ tournament }) {
           {gtd ? ` · $${gtd.toLocaleString()} GTD` : ''}
         </p>
         {isLive && (
-          <p className="text-xs text-[#10B981] font-medium mt-0.5">
+          <p className="text-xs text-[#38BDF8] font-medium mt-0.5">
             {tournament.players_remaining ? `${tournament.players_remaining} players remaining` : ''}
             {tournament.players_remaining && prizePool > 0 ? ' · ' : ''}
             {prizePool > 0 ? `$${prizePool.toLocaleString()} prize pool` : ''}
@@ -1151,10 +1151,10 @@ export default function ClubPage() {
                       return (
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
                           isOpen
-                            ? 'bg-[#10B981]/10 text-[#10B981]'
+                            ? 'bg-[#38BDF8]/10 text-[#38BDF8]'
                             : 'bg-[#6B7280]/10 text-[#6B7280]'
                         }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${isOpen ? 'bg-[#10B981] animate-pulse' : 'bg-[#6B7280]'}`} />
+                          <span className={`w-1.5 h-1.5 rounded-full ${isOpen ? 'bg-[#0369A1] animate-pulse' : 'bg-[#6B7280]'}`} />
                           {isOpen ? 'Open Now' : 'Closed'}
                         </span>
                       );
@@ -1168,7 +1168,7 @@ export default function ClubPage() {
                   )}
                   <div className="flex items-center gap-4 text-sm">
                     <span className="flex items-center gap-1">
-                      <Star className="w-4 h-4 text-[#F59E0B] fill-current" />
+                      <Star className="w-4 h-4 text-[#0866ff] fill-current" />
                       <span className="font-medium">{averageRating}</span>
                       <span className="text-[#6B7280]">({reviews.length || venue.review_count || 0} Reviews)</span>
                     </span>
@@ -1270,7 +1270,7 @@ export default function ClubPage() {
                 <div className="bg-white rounded-xl border border-[#E5E7EB] p-4">
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 bg-[#10B981] rounded-full animate-pulse" />
+                      <div className="w-2 h-2 bg-[#38BDF8] rounded-full animate-pulse" />
                       <h3 className="font-semibold text-[#1F2937]">Live Games ({liveGames.length})</h3>
                     </div>
                   </div>
@@ -1318,7 +1318,7 @@ export default function ClubPage() {
                     <p className="text-xs text-[#6B7280] mb-2">Cash Stakes</p>
                     <div className="flex flex-wrap gap-1">
                       {venue.stakes_cash.map((stake) => (
-                        <span key={stake} className="px-2 py-0.5 bg-[#10B981]/10 text-[#10B981] rounded text-xs font-medium">
+                        <span key={stake} className="px-2 py-0.5 bg-[#38BDF8]/10 text-[#38BDF8] rounded text-xs font-medium">
                           {stake}
                         </span>
                       ))}
@@ -1361,7 +1361,7 @@ export default function ClubPage() {
                       };
                       return (
                         <div key={key} className="flex items-center gap-2 text-sm text-[#6B7280]">
-                          <CheckCircle className="w-4 h-4 text-[#10B981]" />
+                          <CheckCircle className="w-4 h-4 text-[#38BDF8]" />
                           {labels[key] || key.replace(/_/g, ' ')}
                         </div>
                       );
@@ -1372,31 +1372,31 @@ export default function ClubPage() {
                     <>
                       {venue.has_bad_beat_jackpot && (
                         <div className="flex items-center gap-2 text-sm text-[#6B7280]">
-                          <Trophy className="w-4 h-4 text-[#F59E0B]" />
+                          <Trophy className="w-4 h-4 text-[#0866ff]" />
                           Bad Beat Jackpot
                         </div>
                       )}
                       {venue.has_food_service && (
                         <div className="flex items-center gap-2 text-sm text-[#6B7280]">
-                          <CheckCircle className="w-4 h-4 text-[#10B981]" />
+                          <CheckCircle className="w-4 h-4 text-[#38BDF8]" />
                           Food Service
                         </div>
                       )}
                       {venue.has_hotel && (
                         <div className="flex items-center gap-2 text-sm text-[#6B7280]">
-                          <CheckCircle className="w-4 h-4 text-[#10B981]" />
+                          <CheckCircle className="w-4 h-4 text-[#38BDF8]" />
                           Hotel On-Site
                         </div>
                       )}
                       {venue.has_valet && (
                         <div className="flex items-center gap-2 text-sm text-[#6B7280]">
-                          <CheckCircle className="w-4 h-4 text-[#10B981]" />
+                          <CheckCircle className="w-4 h-4 text-[#38BDF8]" />
                           Valet Parking
                         </div>
                       )}
                       {venue.has_comps && (
                         <div className="flex items-center gap-2 text-sm text-[#6B7280]">
-                          <CheckCircle className="w-4 h-4 text-[#10B981]" />
+                          <CheckCircle className="w-4 h-4 text-[#38BDF8]" />
                           Comps Available
                         </div>
                       )}
@@ -1416,7 +1416,7 @@ export default function ClubPage() {
                 <div className="bg-white rounded-xl border border-[#E5E7EB] p-4">
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="font-semibold text-[#1F2937] flex items-center gap-2">
-                      <Trophy className="w-4 h-4 text-[#F59E0B]" />
+                      <Trophy className="w-4 h-4 text-[#0866ff]" />
                       Upcoming Events
                     </h3>
                     <button
@@ -1434,15 +1434,15 @@ export default function ClubPage() {
                         <div
                           key={t.id}
                           className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-colors ${
-                            isLive ? 'bg-[#10B981]/5 hover:bg-[#10B981]/10' : 'bg-[#F3F4F6] hover:bg-[#E5E7EB]'
+                            isLive ? 'bg-[#38BDF8]/5 hover:bg-[#38BDF8]/10' : 'bg-[#F3F4F6] hover:bg-[#E5E7EB]'
                           }`}
                           onClick={() => t.id && window.open(`/commander/tournaments/${t.id}/public`, '_blank')}
                         >
                           <div className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center text-center ${
-                            isLive ? 'bg-[#10B981]/10' : 'bg-white border border-[#E5E7EB]'
+                            isLive ? 'bg-[#38BDF8]/10' : 'bg-white border border-[#E5E7EB]'
                           }`}>
                             <span className="text-[9px] text-[#6B7280] uppercase leading-none">{d.toLocaleDateString('en-US', { month: 'short' })}</span>
-                            <span className={`text-sm font-bold leading-none ${isLive ? 'text-[#10B981]' : 'text-[#1F2937]'}`}>{d.getDate()}</span>
+                            <span className={`text-sm font-bold leading-none ${isLive ? 'text-[#38BDF8]' : 'text-[#1F2937]'}`}>{d.getDate()}</span>
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-medium text-[#1F2937] truncate">{t.name}</p>
@@ -1451,7 +1451,7 @@ export default function ClubPage() {
                               {t.buyin_amount ? ` · $${t.buyin_amount}` : ''}
                             </p>
                           </div>
-                          {isLive && <span className="w-2 h-2 bg-[#10B981] rounded-full animate-pulse flex-shrink-0" />}
+                          {isLive && <span className="w-2 h-2 bg-[#38BDF8] rounded-full animate-pulse flex-shrink-0" />}
                         </div>
                       );
                     })}
@@ -1505,7 +1505,7 @@ export default function ClubPage() {
                             const sessionText = `Session at ${venue?.name || 'the club'}\nGame: ${gameInfo}\nResult: ${outcomeLabel}${duration ? `\nDuration: ${duration}` : ''}\n\n#PokerSession #LivePoker`;
                             setPostContent(sessionText);
                           }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F59E0B] bg-[#F59E0B]/5 hover:bg-[#F59E0B]/10 rounded-lg transition-colors border border-[#F59E0B]/20"
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0866ff] bg-[#0866ff]/5 hover:bg-[#0866ff]/10 rounded-lg transition-colors border border-[#0866ff]/20"
                         >
                           <Trophy className="w-3.5 h-3.5" />
                           Share Session Results
@@ -1566,7 +1566,7 @@ export default function ClubPage() {
                               />
                               <button
                                 onClick={() => postMediaRef.current?.click()}
-                                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#45bd62] hover:bg-[#45bd62]/10 rounded-lg transition-colors"
+                                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#38bdf8] hover:bg-[#38bdf8]/10 rounded-lg transition-colors"
                                 disabled={postUploading}
                               >
                                 <ImageIcon className="w-5 h-5" />
@@ -1679,7 +1679,7 @@ export default function ClubPage() {
                               <div className="text-right">
                                 {isOpen ? (
                                   <div className="flex items-center gap-2">
-                                    <span className="text-[#10B981] font-medium">Open</span>
+                                    <span className="text-[#38BDF8] font-medium">Open</span>
                                     {sched.games?.length > 0 && (
                                       <span className="text-xs text-[#6B7280]">
                                         {sched.games.map(g => `${g.game_type || ''} ${g.stakes || ''}`).filter(Boolean).join(', ')}
@@ -1759,7 +1759,7 @@ export default function ClubPage() {
                           {[...Array(5)].map((_, i) => (
                             <Star
                               key={i}
-                              className={`w-4 h-4 ${i < Math.round(parseFloat(averageRating)) ? 'text-[#F59E0B] fill-current' : 'text-[#E5E7EB]'}`}
+                              className={`w-4 h-4 ${i < Math.round(parseFloat(averageRating)) ? 'text-[#0866ff] fill-current' : 'text-[#E5E7EB]'}`}
                             />
                           ))}
                         </div>
@@ -1790,7 +1790,7 @@ export default function ClubPage() {
                     ))
                   )}
                   {reviewSuccess && (
-                    <div className="bg-green-50 border border-green-200 text-green-700 p-3 rounded-lg text-sm">{reviewSuccess}</div>
+                    <div className="bg-sky-50 border border-sky-200 text-sky-700 p-3 rounded-lg text-sm">{reviewSuccess}</div>
                   )}
                 </div>
               )}
@@ -1820,7 +1820,7 @@ export default function ClubPage() {
                           >
                             <Star
                               className={`w-8 h-8 ${star <= reviewRating
-                                ? 'text-[#F59E0B] fill-current'
+                                ? 'text-[#0866ff] fill-current'
                                 : 'text-[#D1D5DB]'
                                 }`}
                             />
@@ -1894,10 +1894,10 @@ export default function ClubPage() {
                   )}
                   {/* Live Tournaments */}
                   {tournaments.filter(t => ['running', 'break', 'final_table'].includes(t.status)).length > 0 && (
-                    <div className="bg-white rounded-xl border border-[#10B981]/20 p-4">
+                    <div className="bg-white rounded-xl border border-[#38BDF8]/20 p-4">
                       <div className="flex items-center gap-2 mb-3">
-                        <span className="w-2 h-2 bg-[#10B981] rounded-full animate-pulse" />
-                        <h2 className="font-semibold text-[#10B981]">Live Now</h2>
+                        <span className="w-2 h-2 bg-[#38BDF8] rounded-full animate-pulse" />
+                        <h2 className="font-semibold text-[#38BDF8]">Live Now</h2>
                       </div>
                       <div className="space-y-2">
                         {tournaments.filter(t => ['running', 'break', 'final_table'].includes(t.status)).map((tournament) => (

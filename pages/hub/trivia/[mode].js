@@ -2278,7 +2278,7 @@ export default function TriviaModePage({ initialMode = null }) {
                                     style={{
                                         marginBottom: '12px',
                                         padding: '10px 14px',
-                                        border: '1px solid #4ade80',
+                                        border: '1px solid #5b9dff',
                                         borderRadius: '8px',
                                         background: '#0a1829',
                                         color: '#f2f7ff',
@@ -2289,7 +2289,7 @@ export default function TriviaModePage({ initialMode = null }) {
                                         flexWrap: 'wrap',
                                     }}
                                 >
-                                    <span className="tc-label" style={{ color: '#4ade80' }}>
+                                    <span className="tc-label" style={{ color: '#5b9dff' }}>
                                         {`Your ${carriedOverQuiz.score}/${carriedOverQuiz.total} ${carriedOverQuiz.topicTitle} Score Carried Over - Ready For Today's Daily!`}
                                     </span>
                                     <button
@@ -2346,7 +2346,7 @@ export default function TriviaModePage({ initialMode = null }) {
                                     <span className="tc-label" style={{ color: '#86daff' }}>
                                         {`Friend Challenge From ${dailyFriendChallenge.challengeFrom}`}
                                     </span>
-                                    <strong style={{ color: '#4ade80' }}>
+                                    <strong style={{ color: '#5b9dff' }}>
                                         {`Target To Beat: ${formatTriviaDisplayNumber(dailyFriendChallenge.targetScore)}/${formatTriviaDisplayNumber(dailyFriendChallenge.targetTotal)}`}
                                     </strong>
                                 </div>
@@ -2686,8 +2686,8 @@ export default function TriviaModePage({ initialMode = null }) {
                                 const myTotal = Number.isFinite(Number(result.totalQuestions)) ? Number(result.totalQuestions) : dailyFriendChallenge.targetTotal;
                                 const didBeat = myCorrect > dailyFriendChallenge.targetScore;
                                 const didTie = myCorrect === dailyFriendChallenge.targetScore;
-                                const borderColor = didBeat ? '#4ade80' : didTie ? '#86daff' : '#445e77';
-                                const verdictColor = didBeat ? '#4ade80' : '#86daff';
+                                const borderColor = didBeat ? '#5b9dff' : didTie ? '#86daff' : '#445e77';
+                                const verdictColor = didBeat ? '#5b9dff' : '#86daff';
                                 const verdictText = didBeat
                                     ? `You Beat ${dailyFriendChallenge.challengeFrom} (${formatTriviaDisplayNumber(myCorrect)}/${formatTriviaDisplayNumber(myTotal)} Vs ${formatTriviaDisplayNumber(dailyFriendChallenge.targetScore)}/${formatTriviaDisplayNumber(dailyFriendChallenge.targetTotal)})`
                                     : didTie
@@ -2801,7 +2801,7 @@ export default function TriviaModePage({ initialMode = null }) {
                                                                 padding: '6px 8px',
                                                                 borderRadius: '6px',
                                                                 background: '#040d18',
-                                                                border: item.wasCorrect ? '1px solid #4ade80' : '1px solid #ff5b6e',
+                                                                border: item.wasCorrect ? '1px solid #5b9dff' : '1px solid #ff5b6e',
                                                                 display: 'flex',
                                                                 justifyContent: 'space-between',
                                                                 alignItems: 'center',

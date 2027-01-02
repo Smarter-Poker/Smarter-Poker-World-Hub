@@ -12,11 +12,13 @@ import ReportGameModal from './ReportGameModal';
 import useDistanceUnit from '../../hooks/useDistanceUnit';
 import { formatDistance } from '../../lib/poker-near-me/constants.mjs';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
+import { USUAL_TABLES_NOTE } from '../../lib/poker-near-me/usualTablesNote.mjs';
 import {
     buildLiveCashGameEntry,
     buildVenueDirectoryIdentityIndex,
     expireCachedLiveCashGameMap,
     findVenueDirectoryEntry,
+    runsOnEventDays,
 } from '../../lib/poker-near-me/liveCashGameData';
 
 // ─── HTML entity decoder (handles &amp; &lt; &gt; &quot; &#39; etc.) ───
@@ -154,7 +156,7 @@ function SourceBadge({ source, dataMode }) {
                 padding: '2px 6px',
                 borderRadius: 4,
                 fontWeight: 800,
-            }} title="Modeled From Qualified Saved Observations, Not A Current Live Report">
+            }} title={USUAL_TABLES_NOTE}>
                 Estimated
             </span>
         );
@@ -189,14 +191,14 @@ function CashGameLine({ facts }) {
     const { label, status, tables, waiting, seats, seated, buyin, schedule, updated } = facts;
     const quantity = tables === 1 ? '1 Table' : tables + ' Tables';
     const activity = status === 'running' ? quantity + ' Running'
-        : status === 'estimated' ? quantity + ' Estimated'
+        : status === 'estimated' ? 'Approx. ' + quantity
         : status === 'interest' ? 'Interest List'
         : status === 'inactive' ? 'No Tables Running' : 'Listed';
     return (
         <div style={{ padding: '9px 0', borderBottom: '1px solid #93c3ff22', overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}>
             <div style={{ display:'flex', flexWrap:'wrap', justifyContent:'space-between', alignItems:'baseline', gap:'3px 8px' }}>
                 <strong style={{color:'#edf7ff',fontSize:15}}>{label}</strong>
-                <span style={{fontSize:13,fontWeight:700,color:status === 'running' ? '#73ebbe' : '#a5d9ff'}}>{activity}</span>
+                <span style={{fontSize:13,fontWeight:700,color:status === 'running' ? '#7dd3fc' : '#a5d9ff'}}>{activity}</span>
             </div>
             {buyin && <div style={{ color:'#dcefff',fontSize:14 }}>Buy-In · {buyin}</div>}
             {schedule && <div style={{ color:'#afc6d9',fontSize:13 }}>Usual Schedule · {schedule}</div>}
@@ -725,7 +727,7 @@ function LiveGamesFeed({
             if (bTables !== aTables) return bTables - aTables;
             const waitDiff = Number(b.totalWait || 0) - Number(a.totalWait || 0);
             if (waitDiff !== 0) return waitDiff;
-            return (b.trust_score || 0) - (a.trust_score || 0);
+            return 0;
         };
         list.sort((a, b) => {
             if (filterSort === 'tables') {
@@ -737,12 +739,7 @@ function LiveGamesFeed({
                 if (distDiff !== 0) return distDiff;
                 return compareByActivity(a, b);
             }
-            if (filterSort === 'trust') {
-                const trustDiff = (b.trust_score || 0) - (a.trust_score || 0);
-                if (trustDiff !== 0) return trustDiff;
-                return compareByActivity(a, b);
-            }
-            return 0;
+            return compareByActivity(a, b);
         });
 
         return list;
@@ -857,15 +854,11 @@ function LiveGamesFeed({
             if (openVenueModal) openVenueModal(`/hub/venues/${detailId}`);
             else router.push(`/hub/venues/${detailId}`);
         };
-        const trustScore = v.trust_score || 0;
-        const trustPct = Math.round((trustScore / 5) * 100);
-        const trustColor = trustScore >= 4.5 ? '#22c55e' : trustScore >= 4.0 ? '#3b82f6' : trustScore >= 3.0 ? '#94a3b8' : '#ef4444';
-        const trustLabel = trustScore >= 4.5 ? 'Excellent' : trustScore >= 4.0 ? 'Good' : trustScore >= 3.0 ? 'Moderate' : 'Low';
         // Venue type border — full color frames per mockup
         const vType = (v.venue_type || '').toLowerCase();
         let venueAccentColor = 'rgba(255,255,255,0.28)';
         if (vType === 'casino') venueAccentColor = '#ffffff';
-        else if (vType === 'poker_club' || vType === 'card_room') venueAccentColor = '#4ade80';
+        else if (vType === 'poker_club' || vType === 'card_room') venueAccentColor = '#7dd3fc';
         else if (vType === 'charity') venueAccentColor = '#3b82f6';
         else if (vType === 'home_game') venueAccentColor = '#94a3b8';
         else if (['poker_tour', 'tour', 'tour_stop', 'series'].includes(vType)) venueAccentColor = '#ef4444';
@@ -975,7 +968,7 @@ function LiveGamesFeed({
                                 </button>
                             )}
                             {effectiveLocation && v.latitude && dist < 99999 && (
-                                <span style={{ fontSize: 12, color: '#3fb950', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 3 }}>
+                                <span style={{ fontSize: 12, color: '#7dd3fc', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 3 }}>
                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11" /></svg>
                                     {formatDistance(dist, distanceUnit)}
                                 </span>
@@ -989,21 +982,21 @@ function LiveGamesFeed({
                             the running badge; catalog rows keep the count unknown. */}
                         {isCatalog ? (
                             <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(170,184,196,0.1)', color: '#d8e4ec', border: '1px solid rgba(170,184,196,0.28)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                Games Listed, Live Count Unknown
+                                {runsOnEventDays(v.hours) ? 'Runs On Event Days' : 'Games Listed, Live Count Unknown'}
                             </span>
                         ) : v._hasPublishedActivity && isModelled ? (
                             /* Modelled counts: no pulsing "live" dot, no "Running" claim. */
                             <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: LGF_ADVISORY.well, color: LGF_ADVISORY.ink, border: `1px solid ${LGF_ADVISORY.edge}`, display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                                title="Modeled From Qualified Saved Observations, Not A Current Live Report">
-                                {v.totalTables} {v.totalTables !== 1 ? 'Tables' : 'Table'} Estimated
+                                title={USUAL_TABLES_NOTE}>
+                                Approx. {v.totalTables} {v.totalTables !== 1 ? 'Tables' : 'Table'}
                             </span>
                         ) : v._hasPublishedActivity && isMixed ? (
                             <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: LGF_ADVISORY.well, color: LGF_ADVISORY.inkSoft, border: `1px solid ${LGF_ADVISORY.edge}`, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                {v.totalTables} Tables Observed + Estimated
+                                {v.totalTables} Tables, Some Estimated
                             </span>
                         ) : v._isLive ? (
-                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(34,197,94,0.15)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.35)', boxShadow: '0 0 12px rgba(34,197,94,0.2)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#4ade80', boxShadow: '0 0 8px #4ade80', animation: 'lgf-pulse 1.5s ease-in-out infinite' }} />
+                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(56,189,248,0.15)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.35)', boxShadow: '0 0 12px rgba(56,189,248,0.2)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#0369a1', boxShadow: '0 0 8px #0369a1', animation: 'lgf-pulse 1.5s ease-in-out infinite' }} />
                                 {v.totalTables} {v.totalTables !== 1 ? 'Tables' : 'Table'} Running
                             </span>
                         ) : (
@@ -1039,7 +1032,7 @@ function LiveGamesFeed({
                                     : v.data_mode === 'live'
                                       ? 'No Tables Reported'
                                       : v.data_mode === 'estimated'
-                                        ? 'No Tables Estimated'
+                                        ? 'Usually No Tables At This Hour'
                                         : 'No Live Data'}
                             </span>
                         )}
@@ -1122,18 +1115,6 @@ function LiveGamesFeed({
                         </div>
                     </div>
 
-                    {/* === TRUST SCORE BAR === */}
-                    {trustScore > 0 && (
-                        <div style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.07)', marginTop: 6 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                                <span style={{ fontSize: 12, fontWeight: 700, color: trustColor }}>Trust: {trustLabel}</span>
-                                <span style={{ fontSize: 12, fontWeight: 800, color: trustColor }}>{trustScore}/5</span>
-                            </div>
-                            <div style={{ height: 6, background: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' }}>
-                                <div style={{ height: '100%', width: `${trustPct}%`, borderRadius: 3, background: `linear-gradient(90deg, ${trustColor}, ${trustColor}77)`, boxShadow: `0 0 8px ${trustColor}33`, transition: 'width 0.8s cubic-bezier(0.4, 0, 0.2, 1)' }} />
-                            </div>
-                        </div>
-                    )}
 
                     {/* Last Updated — RELATIVE TIME with Stale Indicator */}
                     {v.last_updated && (() => {
@@ -1173,7 +1154,6 @@ function LiveGamesFeed({
                     {[
                         ['distance', 'Nearest'],
                         ['tables', 'Most Tables'],
-                        ['trust', 'Trust Score'],
                     ].map(([key, label]) => {
                         const active = filterSort === key;
                         return (
@@ -1240,7 +1220,7 @@ function LiveGamesFeed({
                                 >
                                     <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
                                     {s.totalTables > 0 && (
-                                        <span style={{ flexShrink: 0, fontSize: 12, color: '#3fb950', fontWeight: 700 }}>{s.totalTables}</span>
+                                        <span style={{ flexShrink: 0, fontSize: 12, color: '#7dd3fc', fontWeight: 700 }}>{s.totalTables}</span>
                                     )}
                                 </button>
                             ))}
@@ -1311,10 +1291,10 @@ function LiveGamesFeed({
                     </svg>
                     <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 12, fontWeight: 700, color: LGF_ADVISORY.ink }}>
-                            {globalStats.dataMode === 'estimated' ? 'Estimated Table Counts' : 'Some Table Counts Are Estimated'}
+                            {globalStats.dataMode === 'estimated' ? 'About How Many Tables Are Going' : 'Some Table Counts Are Estimated'}
                         </div>
                         <div style={{ fontSize: 12, color: LGF_ADVISORY.inkSoft, marginTop: 1 }}>
-                            Cards Marked ESTIMATED Use Qualified Saved Observations, Not A Current Live Report.
+                            {USUAL_TABLES_NOTE}. Call The Room Before You Go.
                         </div>
                     </div>
                 </div>
@@ -1399,7 +1379,7 @@ function LiveGamesFeed({
                                     ) : (
                                         <><span style={{ color: '#ef4444', fontWeight: 800 }}>{mergedVenues.length}</span> {mergedVenues.length === 1 ? 'Poker Venue' : 'Poker Venues'}</>
                                     )}
-                                    {filterGameType !== 'all' && <span style={{ color: '#3fb950' }}> · {filterGameType.toUpperCase()}</span>}
+                                    {filterGameType !== 'all' && <span style={{ color: '#7dd3fc' }}> · {filterGameType.toUpperCase()}</span>}
                                     {filterStakes !== 'any' && <span style={{ color: '#ffffff' }}> · {filterStakes}</span>}
                                 </span>
                                 <button
@@ -1413,14 +1393,18 @@ function LiveGamesFeed({
                                 </button>
                             </div>
 
-                            {/* Color Coded Map Legend for Venues */}
-                            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16, padding: '0 4px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ffffff', boxShadow: '0 0 6px rgba(255,255,255,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Casino</span></div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#4ade80', boxShadow: '0 0 6px rgba(74,222,128,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Poker Club</span></div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#3b82f6', boxShadow: '0 0 6px rgba(59,130,246,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Charity</span></div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#94a3b8', boxShadow: '0 0 6px rgba(148,163,184,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Home Game</span></div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 6px rgba(239,68,68,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Poker Tour</span></div>
-                            </div>
+                            {/* In the page with its name on it: as a floating icon it sat on top of other buttons. */}
+                            {user && (
+                                <button
+                                    type="button"
+                                    className="pnm-console-cta"
+                                    style={{ width: '100%', marginBottom: 12 }}
+                                    onClick={() => { setReportVenue(null); setReportModalOpen(true); }}
+                                >
+                                    Report A Live Game
+                                </button>
+                            )}
+
                             </>
                         )}
 
@@ -1452,7 +1436,7 @@ function LiveGamesFeed({
                                         Reset Filters
                                     </button>
                                     {user && (
-                                        <button onClick={() => { setReportVenue(null); setReportModalOpen(true); }} style={{ padding: '8px 16px', borderRadius: 8, background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.3)', color: '#22c55e', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6 }}>
+                                        <button onClick={() => { setReportVenue(null); setReportModalOpen(true); }} style={{ padding: '8px 16px', borderRadius: 8, background: 'rgba(56,189,248,0.1)', border: '1px solid rgba(56,189,248,0.3)', color: '#38bdf8', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6 }}>
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
                                             Report A Game
                                         </button>
@@ -1509,42 +1493,15 @@ function LiveGamesFeed({
             {reportSuccess && (
                 <div style={{
                     position: 'fixed', bottom: 'calc(var(--sp-bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 84px)', left: '50%', transform: 'translateX(-50%)',
-                    background: 'linear-gradient(135deg, #22c55e, #16a34a)', color: '#fff',
+                    background: 'linear-gradient(135deg, #0369a1, #0369a1)', color: '#fff',
                     padding: '12px 24px', borderRadius: 12, fontSize: 14, fontWeight: 700,
-                    boxShadow: '0 8px 32px rgba(34,197,94,0.4)', zIndex: 9999,
+                    boxShadow: '0 8px 32px rgba(56,189,248,0.4)', zIndex: 9999,
                     animation: 'lgf-fadeInUp 0.3s ease-out',
                     display: 'flex', alignItems: 'center', gap: 8,
                 }}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
                     Game Reported At {reportSuccess}
                 </div>
-            )}
-
-            {/* ─── FLOATING REPORT BUTTON ─── */}
-            {user && !reportModalOpen && (
-                <button
-                    onClick={() => { setReportVenue(null); setReportModalOpen(true); }}
-                    type="button"
-                    aria-label="Report A Live Game"
-                    className="sp-icon-btn"
-                    style={{ '--sp-btn-size': '52px',
-                        // Above the app footer (mobile standard: never hardcode 56).
-                        position: 'fixed', bottom: 'calc(var(--sp-bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 16px)', right: 16, zIndex: 900,
-                        width: 52, height: 52, borderRadius: '50%',
-                        background: 'linear-gradient(135deg, #ffffff, #cbd5e1)',
-                        border: '2px solid rgba(255,255,255,0.2)',
-                        boxShadow: '0 6px 24px rgba(255,255,255,0.5)',
-                        color: '#000', cursor: 'pointer',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        transition: 'transform 0.2s, box-shadow 0.2s',
-                    }}
-                    title="Report A Live Game"
-                >
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                        <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                    </svg>
-                </button>
             )}
 
             {/* ─── SCOPED CSS ─── */}

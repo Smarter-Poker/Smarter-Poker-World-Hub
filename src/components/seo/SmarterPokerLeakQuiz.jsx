@@ -182,11 +182,11 @@ export default function SmarterPokerLeakQuiz() {
                     style={{
                       background:
                         picked !== undefined && opt.correct
-                          ? 'rgba(16, 185, 129, 0.22)'
+                          ? 'rgba(56, 189, 248, 0.22)'
                           : 'rgba(15, 23, 42, 0.9)',
                       border:
                         picked !== undefined && opt.correct
-                          ? '1px solid #34d399'
+                          ? '1px solid #5cc8fb'
                           : '1px solid rgba(148, 163, 184, 0.35)',
                       color: '#e2e8f0',
                       fontSize: 12.5,
@@ -205,7 +205,7 @@ export default function SmarterPokerLeakQuiz() {
                   style={{
                     marginTop: 8,
                     fontSize: 12.5,
-                    color: picked ? '#6ee7b7' : '#fcd34d',
+                    color: picked ? '#f4f8ff' : '#86daff',
                     lineHeight: 1.45,
                   }}
                 >

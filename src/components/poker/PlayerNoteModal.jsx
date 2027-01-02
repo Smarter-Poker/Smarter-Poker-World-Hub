@@ -10,7 +10,7 @@ const T = {
   dim: '#8E8E93',
   accent: '#2374E1',
   danger: '#FA383E',
-  success: '#31A24C',
+  success: '#1D9BF0',
 };
 
 const PLAYER_TYPES = [
@@ -33,13 +33,13 @@ export default function PlayerNoteModal({ isOpen, onClose, player, initialNote, 
 
   const BADGE_COLORS = [
     { id: null, hex: null, label: 'Auto' },
-    { id: '#22c55e', hex: '#22c55e', label: 'Green' },
+    { id: '#22c55e', hex: '#f4f8ff', label: 'White' },
     { id: '#ef4444', hex: '#ef4444', label: 'Red' },
     { id: '#3b82f6', hex: '#3b82f6', label: 'Blue' },
     { id: '#f97316', hex: '#f97316', label: 'Orange' },
     { id: '#a855f7', hex: '#a855f7', label: 'Purple' },
     { id: '#eab308', hex: '#eab308', label: 'Gold' },
-    { id: '#14b8a6', hex: '#14b8a6', label: 'Teal' },
+    { id: '#14b8a6', hex: '#22d3ee', label: 'Cyan' },
   ];
 
   // Initialize state when modal opens

@@ -96,7 +96,7 @@ export const LEVEL_REGISTRY: Record<number, LevelDefinition> = {
         evToleranceBB: 0.50, timeLimitSeconds: 30,
         scenarioTypes: ['PREFLOP_RANGES', 'POSTFLOP_DECISION', 'BOARD_TEXTURE', 'SIZING_LOGIC', 'POSITION_BATTLE'], scenarioComplexity: 1,
         xpMultiplier: 1.0, diamondMultiplier: 1.0,
-        accentColor: '#4ADE80', glowIntensity: 0.3, unlockAnimation: 'fade_in',
+        accentColor: '#F4F8FF', glowIntensity: 0.3, unlockAnimation: 'fade_in',
     },
     2: {
         id: 2, name: 'Opening Ranges', tier: 'BEGINNER',
@@ -105,7 +105,7 @@ export const LEVEL_REGISTRY: Record<number, LevelDefinition> = {
         evToleranceBB: 0.40, timeLimitSeconds: 25,
         scenarioTypes: ['PREFLOP_RANGES', 'POSTFLOP_DECISION', 'BOARD_TEXTURE', 'SIZING_LOGIC', 'POSITION_BATTLE'], scenarioComplexity: 2,
         xpMultiplier: 1.1, diamondMultiplier: 1.0,
-        accentColor: '#34D399', glowIntensity: 0.35, unlockAnimation: 'slide_up',
+        accentColor: '#8FA6BE', glowIntensity: 0.35, unlockAnimation: 'slide_up',
     },
 
     // STANDARD (Levels 3-4)
@@ -136,7 +136,7 @@ export const LEVEL_REGISTRY: Record<number, LevelDefinition> = {
         evToleranceBB: 0.25, timeLimitSeconds: 18,
         scenarioTypes: ['MULTI_STREET', 'SIZING_LOGIC', 'BOARD_TEXTURE'], scenarioComplexity: 5,
         xpMultiplier: 1.4, diamondMultiplier: 1.15,
-        accentColor: '#FBBF24', glowIntensity: 0.5, unlockAnimation: 'cascade',
+        accentColor: '#86daff', glowIntensity: 0.5, unlockAnimation: 'cascade',
     },
     6: {
         id: 6, name: 'Board Texture', tier: 'INTERMEDIATE',
@@ -145,7 +145,7 @@ export const LEVEL_REGISTRY: Record<number, LevelDefinition> = {
         evToleranceBB: 0.22, timeLimitSeconds: 16,
         scenarioTypes: ['BOARD_TEXTURE', 'POSTFLOP_DECISION', 'SIZING_LOGIC'], scenarioComplexity: 6,
         xpMultiplier: 1.5, diamondMultiplier: 1.25,
-        accentColor: '#F59E0B', glowIntensity: 0.55, unlockAnimation: 'texture_reveal',
+        accentColor: '#86daff', glowIntensity: 0.55, unlockAnimation: 'texture_reveal',
     },
 
     // ADVANCED (Levels 7-8)
@@ -214,7 +214,7 @@ export const LEVEL_REGISTRY: Record<number, LevelDefinition> = {
         ],
         scenarioComplexity: 10,
         xpMultiplier: 2.5, diamondMultiplier: 2.0,
-        accentColor: '#FFD700', glowIntensity: 1.0, unlockAnimation: 'boss_emergence',
+        accentColor: '#86daff', glowIntensity: 1.0, unlockAnimation: 'boss_emergence',
     },
 };
 

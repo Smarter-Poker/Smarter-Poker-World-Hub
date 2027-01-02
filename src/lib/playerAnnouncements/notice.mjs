@@ -51,11 +51,11 @@ export function announcementEmail(r) {
         + `<body style="margin:0;padding:0;background:#05070a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e7edf3;">`
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#05070a;"><tr><td align="center" style="padding:28px 12px;">`
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#0b0f14;border-radius:12px;"><tr><td style="padding:30px 26px;">`
-        + `<div style="color:#4fc1b3;font-size:18px;font-weight:800;letter-spacing:3px;">SMARTER.POKER</div>`
+        + `<div style="color:#62b6e4;font-size:18px;font-weight:800;letter-spacing:3px;">SMARTER.POKER</div>`
         + `<div style="padding:18px 0 6px 0;color:#ffffff;font-size:22px;font-weight:800;">${esc(r.title)}</div>`
         + `<div style="padding:0 0 12px 0;font-size:15px;line-height:1.55;">Hi ${esc(name)}, ${esc(r.body)}</div>`
         + (line ? `<div style="padding:0 0 16px 0;font-size:15px;line-height:1.55;">${esc(line)}</div>` : '')
-        + `<a href="${esc(ctaUrl)}" style="display:inline-block;background:#4fc1b3;color:#05221f;text-decoration:none;font-weight:700;font-size:15px;padding:14px 24px;border-radius:8px;">${esc(cta)}</a>`
+        + `<a href="${esc(ctaUrl)}" style="display:inline-block;background:#62b6e4;color:#101e2d;text-decoration:none;font-weight:700;font-size:15px;padding:14px 24px;border-radius:8px;">${esc(cta)}</a>`
         + `<div style="padding:22px 0 0 0;color:#8a97a8;font-size:12px;line-height:1.6;">Good luck out there!</div>`
         + `<div style="padding:14px 0 0 0;color:#8b95a7;font-size:11px;line-height:1.5;">You are getting this because you have a Smarter.Poker account. <a href="${UNSUBSCRIBE_URL}" style="color:#8b95a7;">Manage or turn off these emails</a>.</div>`
         + `</td></tr></table></td></tr></table></body></html>`;

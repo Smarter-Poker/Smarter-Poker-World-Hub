@@ -187,7 +187,7 @@
 .trivia-answer-option[data-correct='true'] {
     border-image: none;
     border: 2px solid var(--tc-ink-green);
-    background: rgb(34 197 94 / 20%);
+    background: rgb(59 130 246 / 20%);
     color: var(--tc-ink-white);
     text-shadow: none;
 }
@@ -197,7 +197,7 @@
 .trivia-answer-option.correct .trivia-answer-option__status,
 .trivia-answer-option[data-correct='true'] .trivia-answer-option__status {
     color: var(--tc-ink-green);
-    text-shadow: 0 0 1cqw rgb(53 217 90 / 80%);
+    text-shadow: 0 0 1cqw rgb(69 173 255 / 80%);
 }
 
 .trivia-answer-option.wrong,
@@ -590,7 +590,7 @@
 .trivia-game .cash-out-btn,
 .trivia-result .result-action--spin-wheel {
     color: var(--tc-ink-blue);
-    text-shadow: 0 0 1cqw rgb(255 215 0 / 70%), 0 0.25cqw 0 rgb(0 0 0 / 70%);
+    text-shadow: 0 0 1cqw rgb(134 218 255 / 70%), 0 0.25cqw 0 rgb(0 0 0 / 70%);
 }
 
 .trivia-game .mute-toggle {

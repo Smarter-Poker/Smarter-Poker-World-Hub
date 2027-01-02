@@ -35,6 +35,11 @@ const PAGES = {
   'pages/hub/trivia/survival-game.js': 'trivia-survival',
   'pages/hub/trivia/time-attack.js': 'trivia-time-attack',
   'pages/hub/trivia/mixed.js': 'trivia-mixed',
+  // Noindex with 31 words until 2027-01-01, while the lobby linked to all four.
+  'pages/hub/trivia/cash.js': 'trivia-cash',
+  'pages/hub/trivia/gto.js': 'trivia-gto',
+  'pages/hub/trivia/icm.js': 'trivia-icm',
+  'pages/hub/trivia/mtt.js': 'trivia-mtt',
   'pages/hub/trivia/pvp.js': 'trivia-pvp',
   'pages/hub/trivia/tournaments.js': 'trivia-tournaments',
   'pages/hub/trivia/leaderboard.js': 'trivia-leaderboard',
@@ -100,6 +105,10 @@ test('each mode has its own words, not one blurb repeated', () => {
     'trivia-survival': /Sign In To Start Or Recover[\s\S]*Entry Cost[\s\S]*Server/i,
     'trivia-time-attack': /Sign In To Start Or Recover[\s\S]*Entry Cost[\s\S]*Server/i,
     'trivia-mixed': /Sign In To Start Or Recover[\s\S]*Entry Cost[\s\S]*Server/i,
+    'trivia-cash': /Sign In To Start Or Recover[\s\S]*Entry Cost[\s\S]*Server/i,
+    'trivia-gto': /Sign In To Start Or Recover[\s\S]*Entry Cost[\s\S]*Server/i,
+    'trivia-icm': /Sign In To Start Or Recover[\s\S]*Entry Cost[\s\S]*Server/i,
+    'trivia-mtt': /Sign In To Start Or Recover[\s\S]*Entry Cost[\s\S]*Server/i,
     'trivia-pvp': /Diamond Stake[\s\S]*Rake[\s\S]*Possible Return/i,
     'trivia-tournaments': /Entry[\s\S]*Rake[\s\S]*Prize Pool/i,
   };
@@ -114,6 +123,15 @@ test('each mode has its own words, not one blurb repeated', () => {
       continue;
     }
     assert.match(lead, freeLanguage, `a free trivia lead must say it is free: ${lead.slice(0, 50)}`);
+  }
+});
+
+test('a summarised trivia mode can be found: no noindex, and in every sitemap list', () => {
+  for (const mode of ['cash', 'gto', 'icm', 'mtt', 'mixed', 'endless']) {
+    assert.doesNotMatch(read(`pages/hub/trivia/${mode}.js`), /noindex/, mode);
+    for (const list of ['pages/sitemap.xml.js', 'src/lib/seo/sitemapBuilders.mjs', 'src/lib/seo/publicHubRoutes.mjs']) {
+      assert.ok(read(list).includes(`path: '/hub/trivia/${mode}'`), `${list} lists ${mode}`);
+    }
   }
 });
 

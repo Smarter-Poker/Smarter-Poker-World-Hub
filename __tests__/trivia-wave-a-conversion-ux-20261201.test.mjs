@@ -159,7 +159,7 @@ test('Wave A Unit 4: Study bookmarks round-trip account-scoped and buildSpoilerF
         streak: 5,
     });
     assert.match(shareText, /Smarter\.Poker Daily Trivia \| 7\/10 \| 5-Day Streak/);
-    assert.match(shareText, /🟩🟩🟥🟩⬜/);
+    assert.match(shareText, /🟦🟦🟥🟦⬜/);
     assert.match(shareText, /Beat My Score: https:\/\/smarter\.poker\/hub\/trivia\/daily\?targetScore=7/);
 });
 

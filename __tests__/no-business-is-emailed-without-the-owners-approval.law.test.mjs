@@ -96,6 +96,7 @@ test('the live job uses the real approval, and no automatic answer leaves by ema
   assert.equal(identity.AUTO_REPLIES_APPROVED, false);
   assert.match(read('pages/api/webhooks/resend.js'), /if \(\s*AUTO_REPLIES_APPROVED === true &&\s*\(CONCIERGE_AUTO_REPLY_INTENTS/);
   assert.match(read('pages/api/webhooks/growth-sms-inbound.js'), /closer\.smsReplyDraft && AUTO_REPLIES_APPROVED === true/);
+  assert.match(read('pages/api/webhooks/twilio-inbound.js'), /b2bCloserSmsReply && AUTO_REPLIES_APPROVED === true/);
 });
 
 test('no follow-up made for people who signed up can reach a business the scraper found', () => {

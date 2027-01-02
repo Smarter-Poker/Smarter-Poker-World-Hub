@@ -90,7 +90,7 @@ export default function AcademyTrainingResumeBanner({ authUser = null }) {
         padding: '10px 14px',
         borderRadius: 8,
         background: isInProgress
-          ? 'linear-gradient(90deg, rgba(0, 212, 255, 0.14) 0%, rgba(11, 18, 32, 0.94) 65%, rgba(74, 222, 128, 0.1) 100%)'
+          ? 'linear-gradient(90deg, rgba(0, 212, 255, 0.14) 0%, rgba(11, 18, 32, 0.94) 65%, rgba(125, 211, 252, 0.1) 100%)'
           : 'rgba(11, 18, 32, 0.88)',
         border: isInProgress
           ? '1px solid rgba(0, 212, 255, 0.4)'
@@ -142,9 +142,9 @@ export default function AcademyTrainingResumeBanner({ authUser = null }) {
             style={{
               padding: '2px 8px',
               borderRadius: 6,
-              background: 'rgba(74, 222, 128, 0.14)',
-              border: '1px solid rgba(74, 222, 128, 0.36)',
-              color: '#86EFAC',
+              background: 'rgba(125, 211, 252, 0.14)',
+              border: '1px solid rgba(125, 211, 252, 0.36)',
+              color: '#BAE6FD',
               fontSize: 12,
               fontWeight: 700,
             }}

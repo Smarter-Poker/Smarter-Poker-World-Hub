@@ -631,7 +631,7 @@ try {
         const card = geometry.cards[i];
         assert.ok(Math.abs(card.height / card.width - 1.5) < .01, 'full original 2:3 art');
         assert.equal(card.fit, 'contain');
-        assert.match(card.src, /\/cards\/.*\.webp\?v=approved-v5-20261201$/);
+        assert.match(card.src, /\/cards\/.*\.webp\?v=(approved-v5-20261201|no-green-v1)$/);
         if (i) { assert.ok(card.x > geometry.cards[i-1].right, 'recent cards have a gap'); assert.ok(Math.abs(card.y-geometry.cards[0].y) < 1, 'single horizontal row'); }
       }
       assert.deepEqual(mainCards.map(card => card.src.split('/').pop().replace('.webp','')), initial);

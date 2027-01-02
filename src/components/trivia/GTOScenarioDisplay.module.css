@@ -265,7 +265,7 @@
     border: 1px solid #445e77;
     border-radius: 999px;
     background: #0e2236;
-    color: #4ade80;
+    color: #5b9dff;
     font-size: 13px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -335,7 +335,7 @@
 }
 
 .deterministicBarFill_green {
-    background: #4ade80;
+    background: #5b9dff;
 }
 
 .deterministicBarFill_blue,

@@ -202,7 +202,7 @@ const QuizMatrixCell = React.memo(({ cell, isHighlighted }) => {
     } else if (actions.call > 0.01 && actions.raise > 0.01) {
         // Mixed raise+call: split gradient
         const raisePercent = Math.round(actions.raise / (actions.raise + actions.call) * 100);
-        cellBg = `linear-gradient(135deg, #3b82f6 0%, #3b82f6 ${raisePercent}%, #22c55e ${raisePercent}%, #22c55e 100%)`;
+        cellBg = `linear-gradient(135deg, #3b82f6 0%, #3b82f6 ${raisePercent}%, #5b9dff ${raisePercent}%, #5b9dff 100%)`;
     } else if (actions.raise > 0.01) {
         // Pure raise — intensity by frequency
         const alpha = 0.3 + actions.raise * 0.7;
@@ -210,7 +210,7 @@ const QuizMatrixCell = React.memo(({ cell, isHighlighted }) => {
     } else {
         // Pure call
         const alpha = 0.3 + actions.call * 0.7;
-        cellBg = `rgba(34,197,94,${alpha})`;
+        cellBg = `rgba(91,157,255,${alpha})`;
     }
 
     // Dim cells that are mostly fold but have some action
@@ -251,9 +251,9 @@ const BuildMatrixCell = React.memo(({ cell, isSelected, solverInRange, rangeChec
 
     if (rangeChecked) {
         if (isSelected && solverInRange) {
-            cellBg = 'rgba(34, 197, 94, 0.35)';
-            cellTextColor = '#22c55e';
-            cellBorder = '1px solid rgba(34,197,94,0.5)';
+            cellBg = 'rgba(91, 157, 255, 0.35)';
+            cellTextColor = '#5b9dff';
+            cellBorder = '1px solid rgba(91,157,255,0.5)';
         } else if (!isSelected && solverInRange) {
             cellBg = 'rgba(134, 218, 255, 0.3)';
             cellTextColor = '#86daff';
@@ -450,7 +450,7 @@ export default function PreflopRangeTrainer({ onExit }) {
     }, [range, spotData, currentHand]);
 
     const accuracy = useMemo(() => score.total > 0 ? Math.round((score.correct / score.total) * 100) : 0, [score]);
-    const accColor = useMemo(() => accuracy >= 80 ? '#22c55e' : accuracy >= 60 ? '#86daff' : '#ef4444', [accuracy]);
+    const accColor = useMemo(() => accuracy >= 80 ? '#5b9dff' : accuracy >= 60 ? '#86daff' : '#ef4444', [accuracy]);
 
     // Phase 8: Toggle a cell in user range (build mode)
     const toggleUserRangeCell = useCallback((hand) => {
@@ -691,7 +691,7 @@ export default function PreflopRangeTrainer({ onExit }) {
             <div style={S.actionBar}>
                 {[
                     { id: 'raise', label: 'RAISE', color: '#3b82f6', border: '#60a5fa' },
-                    { id: 'call', label: 'CALL', color: '#22c55e', border: '#4ade80' },
+                    { id: 'call', label: 'CALL', color: '#5b9dff', border: '#7dd3fc' },
                     { id: 'fold', label: 'FOLD', color: '#ef4444', border: '#f87171' },
                 ].map(action => {
                     const isSelected = selectedAction === action.id;
@@ -722,7 +722,7 @@ export default function PreflopRangeTrainer({ onExit }) {
                                         : isCorrectAction
                                             ? CLASSIFICATION_CONFIG['best'].bgColor
                                             : 'rgba(255,255,255,0.03)'
-                                    : `linear-gradient(180deg, rgba(${action.id === 'raise' ? '59,130,246' : action.id === 'call' ? '34,197,94' : '239,68,68'},0.15), rgba(0,0,0,0.3))`,
+                                    : `linear-gradient(180deg, rgba(${action.id === 'raise' ? '59,130,246' : action.id === 'call' ? '91,157,255' : '239,68,68'},0.15), rgba(0,0,0,0.3))`,
                                 borderColor: showFeedback
                                     ? isSelected
                                         ? CLASSIFICATION_CONFIG[feedbackResult.classification]?.borderColor || 'rgba(255,255,255,0.1)'
@@ -814,8 +814,8 @@ export default function PreflopRangeTrainer({ onExit }) {
                     <div style={S.legend}>
                         {[
                             { label: 'Raise', color: '#3b82f6' },
-                            { label: 'Call', color: '#22c55e' },
-                            { label: 'Mixed', color: 'linear-gradient(135deg, #3b82f6 50%, #22c55e 50%)' },
+                            { label: 'Call', color: '#5b9dff' },
+                            { label: 'Mixed', color: 'linear-gradient(135deg, #3b82f6 50%, #5b9dff 50%)' },
                             { label: 'Fold', color: 'rgba(255,255,255,0.08)' },
                         ].map(l => (
                             <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 12, color: '#94a3b8' }}>
@@ -859,7 +859,7 @@ export default function PreflopRangeTrainer({ onExit }) {
                         >
                             <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginBottom: 8 }}>
                                 <div style={{ textAlign: 'center' }}>
-                                    <div style={{ fontSize: 22, fontWeight: 'bold', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)", color: rangeScore.f1 >= 80 ? '#22c55e' : rangeScore.f1 >= 60 ? '#86daff' : '#ef4444' }}>
+                                    <div style={{ fontSize: 22, fontWeight: 'bold', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)", color: rangeScore.f1 >= 80 ? '#5b9dff' : rangeScore.f1 >= 60 ? '#86daff' : '#ef4444' }}>
                                         {rangeScore.f1}%
                                     </div>
                                     <div style={{ fontSize: 12, color: '#64748b', letterSpacing: 1 }}>SCORE</div>
@@ -867,8 +867,8 @@ export default function PreflopRangeTrainer({ onExit }) {
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
-                                    <div style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(34,197,94,0.5)' }} />
-                                    <span style={{ color: '#22c55e' }}>Correct: {rangeScore.correct}</span>
+                                    <div style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(91,157,255,0.5)' }} />
+                                    <span style={{ color: '#5b9dff' }}>Correct: {rangeScore.correct}</span>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
                                     <div style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(134, 218, 255,0.5)' }} />

@@ -7,7 +7,7 @@
 import { declineFriendship } from '../../src/lib/friends/declineFriendship.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
 import Link from 'next/link';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import toast from '../../src/stores/toastStore';
@@ -23,15 +23,16 @@ import { friendPreferences } from '../../src/services/preferences-service';
 import { usePersistedState } from '../../src/hooks/usePersistedState';
 import { getAccessToken } from '../../src/lib/authUtils';
 import { eventBus, EventType, busEmit } from '../../src/engine/EventBus';
+import { usePresence } from '../../src/hooks/usePresence';
 import useTrainingBus from '../../src/hooks/useTrainingBus';
 
 const C = {
     bg: '#0a0a0a', card: '#1a1a1a', cardHover: '#252525', text: '#FFFFFF', textSec: '#9ca3af',
-    border: '#2a2a2a', blue: '#3b82f6', teal: '#14b8a6', red: '#ef4444',
+    border: '#2a2a2a', blue: '#3b82f6', teal: '#0ea5e9', red: '#ef4444',
     grey: '#6b7280', silver: '#e5e7eb', orange: '#f97316', cyan: '#06b6d4',
     gradient1: 'linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%)',
     gradient2: 'linear-gradient(135deg, #e5e7eb 0%, #9ca3af 100%)',
-    gradient3: 'linear-gradient(135deg, #14b8a6 0%, #06b6d4 100%)',
+    gradient3: 'linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)',
 };
 
 function Avatar({ src, name, size = 60, hasStory = false }) {
@@ -189,6 +190,7 @@ function UserCard({
     isPending,
     isFollowing,
     isFollower,
+    isOnline = false,
     mutualCount = 0,
     onAddFriend,
     onRemoveFriend,
@@ -230,8 +232,8 @@ function UserCard({
                         {user.favorite_game}
                     </div>
                 )}
-                {/* Presence: the public is_online flag. Last-seen is owner-only. */}
-                {user.is_online && (
+                {/* The one presence answer every surface uses (usePresence), never the raw flag. */}
+                {isOnline && (
                     <div style={{
                         fontSize: 12,
                         color: C.teal,
@@ -244,7 +246,7 @@ function UserCard({
                             width: 8, height: 8,
                             borderRadius: '50%',
                             background: C.teal,
-                            boxShadow: '0 0 6px rgba(20, 184, 166, 0.6)'
+                            boxShadow: '0 0 6px rgba(14, 165, 233, 0.6)'
                         }} />
                         Online Now
                     </div>
@@ -261,7 +263,7 @@ function UserCard({
                             padding: '6px 14px',
                             borderRadius: 20,
                             border: `1px solid ${C.teal}`,
-                            background: 'rgba(20, 184, 166, 0.15)',
+                            background: 'rgba(14, 165, 233, 0.15)',
                             color: C.teal,
                             fontWeight: 600,
                             fontSize: 12,
@@ -406,6 +408,12 @@ function FriendsPage() {
     // Search state — reset when switching internal sub-tabs
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState([]);
+    // Only the cards on screen are asked about, refreshed once a minute.
+    const presenceIds = useMemo(() => {
+        const shown = { friends, following, followers, discover: suggestions }[activeTab] || [];
+        return [...searchResults, ...shown.slice(0, visibleCount)].map(person => person.id);
+    }, [activeTab, friends, following, followers, suggestions, searchResults, visibleCount]);
+    const onlineIds = usePresence(presenceIds);
     const [isSearching, setIsSearching] = useState(false);
     const [searchFilter, setSearchFilter] = useState('all'); // 'all' | 'friends' | 'non-friends'
     const prevFriendsTabRef = useRef(activeTab);
@@ -1041,6 +1049,7 @@ function FriendsPage() {
                                 <UserCard
                                     key={person.id}
                                     user={person}
+                                    isOnline={onlineIds.has(person.id)}
                                     isFriend={friendIds.has(person.id)}
                                     isPending={pendingIds.has(person.id)}
                                     isFollowing={followingIds.has(person.id)}
@@ -1083,6 +1092,7 @@ function FriendsPage() {
                             <UserCard
                                 key={friend.id}
                                 user={friend}
+                                isOnline={onlineIds.has(friend.id)}
                                 isFriend={true}
                                 isFollowing={followingIds.has(friend.id)}
                                 isFollower={followerIds.has(friend.id)}
@@ -1105,6 +1115,7 @@ function FriendsPage() {
                             <UserCard
                                 key={person.id}
                                 user={person}
+                                isOnline={onlineIds.has(person.id)}
                                 isFriend={friendIds.has(person.id)}
                                 isPending={pendingIds.has(person.id)}
                                 isFollowing={true}
@@ -1128,6 +1139,7 @@ function FriendsPage() {
                             <UserCard
                                 key={person.id}
                                 user={person}
+                                isOnline={onlineIds.has(person.id)}
                                 isFriend={friendIds.has(person.id)}
                                 isPending={pendingIds.has(person.id)}
                                 isFollowing={followingIds.has(person.id)}
@@ -1152,6 +1164,7 @@ function FriendsPage() {
                             <UserCard
                                 key={person.id}
                                 user={person}
+                                isOnline={onlineIds.has(person.id)}
                                 isFriend={false}
                                 isPending={pendingIds.has(person.id)}
                                 isFollowing={followingIds.has(person.id)}

@@ -40,7 +40,7 @@ const SPOTS = [
     title: 'Set on Dry Board',
     hand: '7♠ 7♥ on K♣ 7♦ 2♠',
     action: 'Build the Pot!',
-    color: '#10b981',
+    color: '#f4f8ff',
     category: 'No Control',
     reasoning: 'You have a SET on a dry board - DO NOT pot control! You want to build the biggest pot possible. Bet all three streets. Sets are too strong to slow-play on most textures.',
     doList: ['Bet flop, bet turn, bet river', 'Size up with each street', 'Consider check-raise if OOP'],
@@ -61,7 +61,7 @@ const SPOTS = [
 function PotControlStrategy() {
   const [selected, setSelected] = useState(0);
   const spot = SPOTS[selected];
-  const catColors = { 'Control': '#38bdf8', 'No Control': '#10b981', 'Semi-Aggro': '#60a5fa' };
+  const catColors = { 'Control': '#38bdf8', 'No Control': '#f4f8ff', 'Semi-Aggro': '#60a5fa' };
 
   try {
     return (
@@ -96,8 +96,8 @@ function PotControlStrategy() {
         </div>
 
         <div style={{ display: 'flex', gap: 8, marginBottom: 0 }}>
-          <div style={{ flex: 1, padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, border: '1px solid rgba(16,185,129,0.12)' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 4 }}>Do</div>
+          <div style={{ flex: 1, padding: 10, background: 'rgba(244,248,255,0.06)', borderRadius: 8, border: '1px solid rgba(244,248,255,0.12)' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff', marginBottom: 4 }}>Do</div>
             {spot.doList.map((d, i) => (
               <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 2, lineHeight: 1.5 }}>+ {d}</div>
             ))}

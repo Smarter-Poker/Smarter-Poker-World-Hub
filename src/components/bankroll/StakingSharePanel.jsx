@@ -214,7 +214,7 @@ const styles = {
   },
   title: { margin: 0, fontSize: 15, fontWeight: 700, color: '#edf6ff' },
   hint: { margin: 0, fontSize: 12, lineHeight: 1.5, color: '#a5b7cc' },
-  warn: { margin: 0, fontSize: 12, color: '#fcd34d' },
+  warn: { margin: 0, fontSize: 12, color: '#86daff' },
   createBtn: {
     minHeight: 44, borderRadius: 8, border: '1px solid rgba(148, 231, 255, 0.5)',
     background: 'rgba(55, 127, 194, 0.35)', color: '#edf6ff', fontSize: 14, fontWeight: 600, cursor: 'pointer',
@@ -240,7 +240,7 @@ const styles = {
   itemTitle: { fontSize: 13, fontWeight: 600, color: '#edf6ff', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' },
   itemMeta: { fontSize: 12, color: '#94a3b8' },
   badge: { fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '2px 8px' },
-  badgeActive: { background: 'rgba(74, 222, 128, 0.15)', color: '#4ade80' },
+  badgeActive: { background: 'rgba(125, 211, 252, 0.15)', color: '#7dd3fc' },
   badgeOff: { background: 'rgba(148, 163, 184, 0.15)', color: '#94a3b8' },
   itemActions: { display: 'flex', gap: 6 },
   smallBtn: {

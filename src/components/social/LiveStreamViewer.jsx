@@ -979,9 +979,9 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
 
   const qualityColor =
     connectionQuality === 'excellent' || connectionQuality === 'good'
-      ? '#42B72A'
+      ? '#1D9BF0'
       : connectionQuality === 'poor'
-        ? '#FFA500'
+        ? '#86daff'
         : '#FA383E';
 
   return (
@@ -1513,7 +1513,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
                 position: 'absolute',
                 top: 60,
                 left: 12,
-                background: 'rgba(0,200,100,0.9)',
+                background: 'rgba(3,105,161,0.9)',
                 color: 'white',
                 padding: '6px 16px',
                 borderRadius: 20,
@@ -1574,7 +1574,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
                       : 'Tap to start recording the last 60s of this stream so you can clip it.'
                   }
                   style={{
-                    background: clipBufferArmed ? 'rgba(0,160,80,0.85)' : 'rgba(0,0,0,0.6)',
+                    background: clipBufferArmed ? 'rgba(3,105,161,0.85)' : 'rgba(0,0,0,0.6)',
                     border: 'none',
                     color: 'white',
                     padding: '6px 12px',
@@ -1967,10 +1967,10 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
               background: 'rgba(0,0,0,0.7)',
               borderRadius: 10,
               padding: '8px 12px',
-              border: '1px solid rgba(255,215,0,0.3)',
+              border: '1px solid rgba(134,218,255,0.3)',
             }}
           >
-            <div style={{ color: '#FFD700', fontSize: 11, fontWeight: 700, marginBottom: 4 }}>
+            <div style={{ color: '#86daff', fontSize: 11, fontWeight: 700, marginBottom: 4 }}>
               PINNED
             </div>
             <span style={{ color: '#00CFFF', fontWeight: 700, fontSize: 12, marginRight: 6 }}>
@@ -2207,7 +2207,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
                 style={{
                   fontSize: 11,
                   fontWeight: 800,
-                  color: '#FFD700',
+                  color: '#86daff',
                   textTransform: 'uppercase',
                   letterSpacing: 1,
                 }}

@@ -155,7 +155,7 @@ export default function StreakFire({
                         fontFamily: 'Rajdhani, sans-serif',
                         background: isOnFire
                             ? 'linear-gradient(135deg, #ff6600, #ff4500, #ff0000)'
-                            : 'linear-gradient(135deg, #ff8c00, #ff6600)',
+                            : 'linear-gradient(135deg, #86daff, #2f9bff)',
                         WebkitBackgroundClip: 'text',
                         WebkitTextFillColor: 'transparent',
                         textShadow: isOnFire ? '0 0 20px rgba(255, 100, 0, 0.5)' : 'none',

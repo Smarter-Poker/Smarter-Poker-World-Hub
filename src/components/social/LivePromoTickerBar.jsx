@@ -72,9 +72,9 @@ export default function LivePromoTickerBar({
               gap: 4,
               padding: '3px 8px',
               borderRadius: 999,
-              background: 'rgba(16, 185, 129, 0.16)',
-              border: '1px solid rgba(16, 185, 129, 0.45)',
-              color: '#34D399',
+              background: 'rgba(56, 189, 248, 0.16)',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              color: '#5CC8FB',
               fontSize: 11,
               fontWeight: 700,
             }}
@@ -157,8 +157,8 @@ export default function LivePromoTickerBar({
                 gap: 4,
                 padding: '3px 8px',
                 borderRadius: 6,
-                background: 'rgba(16, 185, 129, 0.18)',
-                color: '#34D399',
+                background: 'rgba(56, 189, 248, 0.18)',
+                color: '#5CC8FB',
                 fontSize: 11,
                 fontWeight: 800,
                 letterSpacing: '0.02em',
@@ -177,7 +177,7 @@ export default function LivePromoTickerBar({
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {highHandTicker.prize_amount != null && Number(highHandTicker.prize_amount) > 0 && (
-              <span style={{ fontSize: 14, fontWeight: 800, color: '#34D399' }}>
+              <span style={{ fontSize: 14, fontWeight: 800, color: '#5CC8FB' }}>
                 ${Number(highHandTicker.prize_amount).toLocaleString()}
               </span>
             )}
@@ -239,7 +239,7 @@ export default function LivePromoTickerBar({
               {topJackpot.name || 'Bad Beat Jackpot'}
             </span>
           </div>
-          <div style={{ fontSize: 15, fontWeight: 900, color: '#34D399', fontVariantNumeric: 'tabular-nums' }}>
+          <div style={{ fontSize: 15, fontWeight: 900, color: '#5CC8FB', fontVariantNumeric: 'tabular-nums' }}>
             ${Number(topJackpot.current_amount).toLocaleString()}
           </div>
         </div>

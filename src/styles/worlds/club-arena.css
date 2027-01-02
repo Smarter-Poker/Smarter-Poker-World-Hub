@@ -89,8 +89,8 @@ body.world-club-arena {
    MICRO-GRADIENT CARDS — Directional gradients by context
    ═══════════════════════════════════════════════════════════════════════════ */
 .ca-card-positive {
-    background: linear-gradient(135deg, #242526 0%, rgba(49, 162, 76, 0.08) 100%) !important;
-    border-color: rgba(49, 162, 76, 0.15) !important;
+    background: linear-gradient(135deg, #242526 0%, rgba(29, 155, 240, 0.08) 100%) !important;
+    border-color: rgba(29, 155, 240, 0.15) !important;
 }
 
 .ca-card-negative {
@@ -104,8 +104,8 @@ body.world-club-arena {
 }
 
 .ca-card-gold {
-    background: linear-gradient(135deg, #242526 0%, rgba(247, 197, 42, 0.08) 100%) !important;
-    border-color: rgba(247, 197, 42, 0.15) !important;
+    background: linear-gradient(135deg, #242526 0%, rgba(134, 218, 255, 0.08) 100%) !important;
+    border-color: rgba(134, 218, 255, 0.15) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -150,7 +150,7 @@ body.world-club-arena {
     0% {
         transform: translateY(8px);
         opacity: 0.6;
-        background-color: rgba(49, 162, 76, 0.15);
+        background-color: rgba(29, 155, 240, 0.15);
     }
 
     100% {
@@ -218,15 +218,15 @@ body.world-club-arena {
 }
 
 .ca-trust-high {
-    background: rgba(49, 162, 76, 0.15);
-    color: #4ade80;
-    border: 1px solid rgba(49, 162, 76, 0.3);
+    background: rgba(29, 155, 240, 0.15);
+    color: #f4f8ff;
+    border: 1px solid rgba(29, 155, 240, 0.3);
 }
 
 .ca-trust-medium {
-    background: rgba(247, 197, 42, 0.15);
-    color: #fbbf24;
-    border: 1px solid rgba(247, 197, 42, 0.3);
+    background: rgba(134, 218, 255, 0.15);
+    color: #86daff;
+    border: 1px solid rgba(134, 218, 255, 0.3);
 }
 
 .ca-trust-low {
@@ -315,19 +315,19 @@ body.world-club-arena {
 }
 
 .ca-calendar-win-1 {
-    background: rgba(49, 162, 76, 0.25);
+    background: rgba(29, 155, 240, 0.25);
 }
 
 .ca-calendar-win-2 {
-    background: rgba(49, 162, 76, 0.45);
+    background: rgba(29, 155, 240, 0.45);
 }
 
 .ca-calendar-win-3 {
-    background: rgba(49, 162, 76, 0.65);
+    background: rgba(29, 155, 240, 0.65);
 }
 
 .ca-calendar-win-4 {
-    background: #31A24C;
+    background: #1D9BF0;
 }
 
 .ca-calendar-loss-1 {
@@ -398,7 +398,7 @@ body.world-club-arena {
 }
 
 .ca-health-trend-up {
-    color: #4ade80;
+    color: #f4f8ff;
 }
 
 .ca-health-trend-down {
@@ -465,13 +465,13 @@ body.world-club-arena {
     align-items: center;
     gap: 4px;
     font-size: 10px;
-    color: #fbbf24;
+    color: #86daff;
     font-weight: 600;
     animation: ca-optimistic-pulse 1.2s ease-in-out infinite;
 }
 
 .ca-confirmed {
-    color: #4ade80;
+    color: #f4f8ff;
     font-size: 10px;
     font-weight: 600;
 }

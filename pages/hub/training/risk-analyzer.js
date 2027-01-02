@@ -194,7 +194,7 @@ export default function RiskAnalyzerPage() {
                 >
                   <div className={at.metric} style={{ textAlign: 'left' }}>
                     <span className={at.metricLabel}>Risk Of Ruin</span>
-                    <strong className={at.bigFigure} style={{ textAlign: 'left', color: riskOfRuin > 5 ? '#ff7a86' : '#5ee08a' }}>
+                    <strong className={at.bigFigure} style={{ textAlign: 'left', color: riskOfRuin > 5 ? '#ff7a86' : '#6dcffe' }}>
                       {riskOfRuin < 0.1 && riskOfRuin > 0 ? '< 0.1' : (Number.isFinite(Number(riskOfRuin)) ? Number(riskOfRuin) : 0).toFixed(1)}%
                     </strong>
                   </div>

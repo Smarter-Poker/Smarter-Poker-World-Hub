@@ -108,9 +108,9 @@ function BBJSlot({ top, left, width, height, value, animating, fontSize, onClick
       cursor: 'pointer', animation: animating ? 'walletBbjPulse 0.6s ease-out' : 'none',
     }}>
       <span style={{
-        color: '#FFD700', fontSize: `${fontSize}px`, fontWeight: 900,
+        color: '#86daff', fontSize: `${fontSize}px`, fontWeight: 900,
         fontFamily: "'Rajdhani', 'Rajdhani', monospace",
-        textShadow: '0 0 10px rgba(255,215,0,0.9), 0 0 25px rgba(255,215,0,0.4)',
+        textShadow: '0 0 10px rgba(134, 218, 255, 0.9), 0 0 25px rgba(134, 218, 255, 0.4)',
         letterSpacing: 2,
       }}>
         <AnimatedCounter value={value} />
@@ -171,14 +171,14 @@ export default function DynamicWallet({
         animating={bbjAnimating} fontSize={fs(17)} onClick={onOpenBBJ} />
 
       {/* Union Bank + mint */}
-      <Slot top="42%" value={unionBankBalance || 0} color="#FFD700" glow fontSize={fs(14)} onClick={() => onTapSlot?.('unionBank')} />
+      <Slot top="42%" value={unionBankBalance || 0} color="#86daff" glow fontSize={fs(14)} onClick={() => onTapSlot?.('unionBank')} />
       <PlusBtn onClick={onMintChips} top="42%" right="6%" scale={scale} />
 
       {/* Clubs Wallet */}
       <Slot top="52%" value={clubsWalletBalance || 0} color="#B0B3B8" fontSize={fs(14)} onClick={() => onTapSlot?.('clubsWallet')} />
 
       {/* Promo */}
-      <Slot top="62%" value={promoBalance} color={promoBalance > 0 ? '#4ECDC4' : '#65676B'}
+      <Slot top="62%" value={promoBalance} color={promoBalance > 0 ? '#5CC8FB' : '#65676B'}
         glow={promoBalance > 0} fontSize={fs(14)} onClick={() => onTapSlot?.('promo')} />
 
       {/* Backup BBJ */}
@@ -216,7 +216,7 @@ export default function DynamicWallet({
         animating={bbjAnimating} fontSize={fs(18)} onClick={onOpenBBJ} />
 
       {/* Row 1 */}
-      <Slot top="59.5%" value={topRowVal} color={isOwner ? '#FFD700' : '#E4E6EB'}
+      <Slot top="59.5%" value={topRowVal} color={isOwner ? '#86daff' : '#E4E6EB'}
         glow={isOwner} fontSize={fs(14)} onClick={() => onTapSlot?.(isOwner ? 'clubBank' : 'chips')} />
 
       {/* Row 2: Agent */}
@@ -226,7 +226,7 @@ export default function DynamicWallet({
       )}
 
       {/* Row 3: Promo */}
-      <Slot top="82.5%" value={promoBalance} color={promoBalance > 0 ? '#4ECDC4' : '#65676B'}
+      <Slot top="82.5%" value={promoBalance} color={promoBalance > 0 ? '#5CC8FB' : '#65676B'}
         glow={promoBalance > 0} fontSize={fs(14)} onClick={() => onTapSlot?.('promo')} />
 
     </div>

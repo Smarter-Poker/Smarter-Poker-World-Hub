@@ -59,7 +59,7 @@ function MiniSparkline({ data }) {
   return (
     <svg width={w} height={h} style={{ display: 'block' }}>
       <line x1={0} y1={h / 2} x2={w} y2={h / 2} stroke="rgba(255,255,255,0.1)" strokeWidth={1} />
-      <path d={pathD} fill="none" stroke={lastPoint >= 0 ? '#10b981' : '#ef4444'} strokeWidth={2} />
+      <path d={pathD} fill="none" stroke={lastPoint >= 0 ? '#f4f8ff' : '#ef4444'} strokeWidth={2} />
     </svg>
   );
 }
@@ -74,7 +74,7 @@ function StatBadge({ label, value, color }) {
 }
 
 function TableCard({ table, selected, onClick }) {
-  const profitColor = table.profit >= 0 ? '#10b981' : '#ef4444';
+  const profitColor = table.profit >= 0 ? '#f4f8ff' : '#ef4444';
 
   return (
     <div
@@ -96,7 +96,7 @@ function TableCard({ table, selected, onClick }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div style={{
             width: 8, height: 8, borderRadius: '50%',
-            background: table.status === 'active' ? '#10b981' : '#38bdf8',
+            background: table.status === 'active' ? '#f4f8ff' : '#38bdf8',
           }} />
           <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{table.name}</span>
         </div>
@@ -116,7 +116,7 @@ function TableCard({ table, selected, onClick }) {
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
-        <span>Win Rate: <span style={{ color: table.winRate >= 0 ? '#10b981' : '#ef4444', fontWeight: 600 }}>{table.winRate >= 0 ? '+' : ''}{table.winRate} BB/100</span></span>
+        <span>Win Rate: <span style={{ color: table.winRate >= 0 ? '#f4f8ff' : '#ef4444', fontWeight: 600 }}>{table.winRate >= 0 ? '+' : ''}{table.winRate} BB/100</span></span>
         <span>{countLabel(table.players, 'Player')} • {table.status}</span>
       </div>
     </div>
@@ -164,8 +164,8 @@ function MultiTableTracker() {
           padding: 14, background: 'rgba(59,130,246,0.06)', borderRadius: 8, border: '1px solid rgba(59,130,246,0.15)',
         }}>
           <StatBadge label="Total Hands" value={aggregate.totalHands} color="#3b82f6" />
-          <StatBadge label="Total P/L" value={`${aggregate.totalProfit >= 0 ? '+' : ''}$${aggregate.totalProfit.toFixed(0)}`} color={aggregate.totalProfit >= 0 ? '#10b981' : '#ef4444'} />
-          <StatBadge label="Avg Win Rate" value={`${aggregate.avgWinRate >= 0 ? '+' : ''}${aggregate.avgWinRate.toFixed(1)}`} color={aggregate.avgWinRate >= 0 ? '#10b981' : '#ef4444'} />
+          <StatBadge label="Total P/L" value={`${aggregate.totalProfit >= 0 ? '+' : ''}$${aggregate.totalProfit.toFixed(0)}`} color={aggregate.totalProfit >= 0 ? '#f4f8ff' : '#ef4444'} />
+          <StatBadge label="Avg Win Rate" value={`${aggregate.avgWinRate >= 0 ? '+' : ''}${aggregate.avgWinRate.toFixed(1)}`} color={aggregate.avgWinRate >= 0 ? '#f4f8ff' : '#ef4444'} />
           <StatBadge label="Avg VPIP" value={`${aggregate.avgVPIP.toFixed(1)}%`} />
           <StatBadge label="Avg PFR" value={`${aggregate.avgPFR.toFixed(1)}%`} />
           <StatBadge label="Avg AF" value={aggregate.avgAF.toFixed(1)} />
@@ -231,8 +231,8 @@ function MultiTableTracker() {
                   return (
                     <span key={i} style={{
                       padding: '3px 8px', borderRadius: 4, fontSize: 12, fontWeight: 600, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                      background: val >= 0 ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
-                      color: val >= 0 ? '#10b981' : '#ef4444',
+                      background: val >= 0 ? 'rgba(244,248,255,0.12)' : 'rgba(239,68,68,0.12)',
+                      color: val >= 0 ? '#f4f8ff' : '#ef4444',
                     }}>{h}</span>
                   );
                 })}

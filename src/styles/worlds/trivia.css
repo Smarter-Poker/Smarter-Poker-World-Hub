@@ -111,12 +111,12 @@ body.world-trivia,
     --trivia-accent-dim: rgba(0, 212, 255, 0.32);
     --trivia-accent-soft: rgba(0, 212, 255, 0.12);
 
-    --trivia-success: #22c55e;
-    --trivia-success-rgb: 34, 197, 94;
-    --trivia-success-text: #4ade80;
+    --trivia-success: #3b82f6;
+    --trivia-success-rgb: 59, 130, 246;
+    --trivia-success-text: #5b9dff;
     /* AA-safe on dark surfaces */
-    --trivia-success-soft: rgba(34, 197, 94, 0.15);
-    --trivia-success-border: rgba(34, 197, 94, 0.55);
+    --trivia-success-soft: rgba(59, 130, 246, 0.15);
+    --trivia-success-border: rgba(59, 130, 246, 0.55);
 
     --trivia-danger: #ef4444;
     --trivia-danger-rgb: 239, 68, 68;
@@ -160,7 +160,7 @@ body.world-trivia,
     --trivia-shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.55);
     --trivia-shadow-xl: 0 24px 60px rgba(0, 0, 0, 0.65);
     --trivia-glow-accent: 0 0 18px rgba(0, 212, 255, 0.35);
-    --trivia-glow-success: 0 0 18px rgba(34, 197, 94, 0.35);
+    --trivia-glow-success: 0 0 18px rgba(59, 130, 246, 0.35);
     --trivia-glow-danger: 0 0 18px rgba(239, 68, 68, 0.35);
 
     /* ═══ 7. TYPE SCALE ══════════════════════════════════════════════════ */
@@ -565,7 +565,7 @@ body.world-trivia :focus:not(:focus-visible),
 }
 
 .trivia-state-correct {
-    color: var(--trivia-success-text, #4ade80);
+    color: var(--trivia-success-text, #5b9dff);
 }
 
 .trivia-state-incorrect {
@@ -607,8 +607,8 @@ body.world-trivia :focus:not(:focus-visible),
 }
 
 .trivia-option[data-state="correct"] {
-    border-color: var(--trivia-success-border, rgba(34, 197, 94, 0.55));
-    background: var(--trivia-success-soft, rgba(34, 197, 94, 0.15));
+    border-color: var(--trivia-success-border, rgba(59, 130, 246, 0.55));
+    background: var(--trivia-success-soft, rgba(59, 130, 246, 0.15));
 }
 
 .trivia-option[data-state="incorrect"] {
@@ -626,7 +626,7 @@ body.world-trivia :focus:not(:focus-visible),
 
 .trivia-option[data-state="correct"]::after {
     content: "\2713";
-    color: var(--trivia-success-text, #4ade80);
+    color: var(--trivia-success-text, #5b9dff);
 }
 
 .trivia-option[data-state="incorrect"]::after {

@@ -134,7 +134,7 @@ function WaitlistRow({ player, position, onCall, onSeat, onRemove }) {
         ) : (
           <button
             onClick={onSeat}
-            className="p-3 rounded-lg bg-[#10B981] text-white hover:bg-[#059669] transition-colors min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
+            className="p-3 rounded-lg bg-[#0369A1] text-white hover:bg-[#075985] transition-colors min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
             title="Seat Player"
           >
             <UserCheck className="w-5 h-5" />

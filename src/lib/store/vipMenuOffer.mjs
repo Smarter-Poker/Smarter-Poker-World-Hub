@@ -269,7 +269,16 @@ export function vipSignupRowCopy(offer, { variant = 'a', native = false } = {}) 
 
 /* ── Where the row leads (contract section 5) ───────────────────────────── */
 
-export const VIP_SIGNUP_ENTRIES = Object.freeze(['wh_menu', 'ca_menu', 'wh_home', 'ca_lobby']);
+export const VIP_SIGNUP_ENTRIES = Object.freeze([
+  'wh_menu',
+  'ca_menu',
+  'wh_home',
+  'ca_lobby',
+  'vip_nudge_48h_message',
+  'vip_nudge_48h_push',
+  'vip_nudge_48h_email',
+  'vip_checkout_recovery',
+]);
 export const VIP_MONTHLY_PATH = `/hub/vip-membership/${VIP_INTRO_OFFER.plan}`;
 export const VIP_MANAGE_PATH = '/hub/vip-membership/manage';
 

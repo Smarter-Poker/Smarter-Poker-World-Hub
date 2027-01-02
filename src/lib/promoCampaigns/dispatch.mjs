@@ -301,12 +301,12 @@ export function renderPromoEmail({
 <tr><td style="padding:32px 28px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:4px;"><tr>
 <td valign="middle" style="padding-right:10px;"><img src="${safeCrestUrl}" alt="Smarter.Poker" width="32" height="32" style="display:block;width:32px;height:32px;border-radius:8px;border:0;" /></td>
-<td valign="middle"><div style="color:#4fc1b3;font-size:13px;font-weight:800;letter-spacing:2.8px;text-transform:uppercase;">SMARTER.POKER</div></td>
+<td valign="middle"><div style="color:#62b6e4;font-size:13px;font-weight:800;letter-spacing:2.8px;text-transform:uppercase;">SMARTER.POKER</div></td>
 </tr></table>
 <h1 style="margin:14px 0 18px 0;color:#ffffff;font-size:24px;line-height:1.25;font-weight:800;">${safeHeadline}</h1>
 ${htmlParagraphs}
 <div style="padding:8px 0 24px 0;">
-<a href="${safeCtaUrl}" style="display:inline-block;background:#4fc1b3;color:#041e1b;text-decoration:none;font-weight:800;font-size:15px;padding:14px 28px;border-radius:8px;">${safeCtaLabel}</a>
+<a href="${safeCtaUrl}" style="display:inline-block;background:#62b6e4;color:#0e1a28;text-decoration:none;font-weight:800;font-size:15px;padding:14px 28px;border-radius:8px;">${safeCtaLabel}</a>
 </div>
 <div style="border-top:1px solid #1c2a38;padding-top:18px;color:#7f93a8;font-size:12px;line-height:1.6;">
 <div>Smarter.Poker &middot; ${safePostal}</div>
@@ -642,7 +642,9 @@ export async function resolvePromoAudience(
     );
     for (const row of unsubscribed) if (row?.unsubscribed_at) emailMutedUsers.add(String(row.user_id));
 
-    // 3. Permanent carrier SMS refusals and carrier STOP codes (21610)
+    // 3. Permanent carrier SMS refusals and carrier STOP codes (21610).
+    // (Inactive sms:<phone> opt-out rows in newsletter_subscribers were already
+    // loaded in step 1 above, and filterSuppressedPhones checks fn_sms_number_is_suppressed.)
     try {
         const failedSms = await fetchPaged((from, to) =>
             sb

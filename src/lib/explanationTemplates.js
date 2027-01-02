@@ -63,8 +63,8 @@ const READABLE_FOR_ANALYSIS_PANEL = {
 };
 
 const ACTION_COLORS = {
-    FOLD: '#ff4444', CHECK: '#888888', CALL: '#ffaa00',
-    BET: '#00d4ff', RAISE: '#00ff88', '3-BET': '#00ff88',
+    FOLD: '#ff4444', CHECK: '#888888', CALL: '#86daff',
+    BET: '#00d4ff', RAISE: '#f4f8ff', '3-BET': '#f4f8ff',
     '4-BET': '#aa44ff', OVERBET: '#ff6600', 'ALL-IN': '#ff00ff',
 };
 
@@ -112,7 +112,7 @@ const readableAction = (code) => {
     return READABLE_FOR_ANALYSIS_PANEL[lower] || code.toUpperCase();
 };
 
-const colorForAction = (readable) => ACTION_COLORS[readable] || '#00ff88';
+const colorForAction = (readable) => ACTION_COLORS[readable] || '#f4f8ff';
 
 // ── Frequency-map normalizer (handles 0–1 or 0–100 input) ────────────────────
 function normalizeFrequencies(freqs) {

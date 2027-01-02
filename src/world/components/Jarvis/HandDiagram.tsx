@@ -10,7 +10,7 @@ const SUITS: Record<string, { symbol: string; color: string }> = {
     's': { symbol: '♠', color: '#1a1a1a' },    // Spades
     'h': { symbol: '♥', color: '#dc143c' },    // Hearts
     'd': { symbol: '♦', color: '#1e90ff' },    // Diamonds
-    'c': { symbol: '♣', color: '#228b22' }     // Clubs
+    'c': { symbol: '♣', color: '#037bb7' }     // Clubs
 };
 
 interface CardProps {
@@ -26,12 +26,12 @@ function Card({ card, size = 'medium' }: CardProps) {
                 width: size === 'small' ? 24 : size === 'large' ? 48 : 36,
                 height: size === 'small' ? 34 : size === 'large' ? 68 : 50,
                 background: 'linear-gradient(135deg, #2a2a4a, #1a1a3a)',
-                border: '1px solid rgba(255, 215, 0, 0.3)',
+                border: '1px solid rgba(134, 218, 255, 0.3)',
                 borderRadius: size === 'small' ? 3 : 5,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'rgba(255, 215, 0, 0.4)',
+                color: 'rgba(134, 218, 255, 0.4)',
                 fontSize: size === 'small' ? 10 : 14
             }}>
                 ?
@@ -121,7 +121,7 @@ export function HandDiagram({
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '300px',
@@ -137,7 +137,7 @@ export function HandDiagram({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <h4 style={{
                         margin: 0,
-                        color: '#FFD700',
+                        color: '#86daff',
                         fontSize: '14px',
                         fontWeight: 600
                     }}>
@@ -146,8 +146,8 @@ export function HandDiagram({
                     <span style={{
                         fontSize: '10px',
                         padding: '2px 6px',
-                        background: 'rgba(255, 215, 0, 0.2)',
-                        color: '#FFD700',
+                        background: 'rgba(134, 218, 255, 0.2)',
+                        color: '#86daff',
                         borderRadius: '4px'
                     }}>
                         {getStreet()}
@@ -159,7 +159,7 @@ export function HandDiagram({
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: 'rgba(255, 215, 0, 0.6)',
+                            color: 'rgba(134, 218, 255, 0.6)',
                             fontSize: '18px',
                             cursor: 'pointer'
                         }}
@@ -189,9 +189,9 @@ export function HandDiagram({
                     display: 'flex',
                     gap: '4px',
                     padding: '12px 16px',
-                    background: 'linear-gradient(135deg, #0a5f2c, #0d7a38)',
+                    background: 'linear-gradient(135deg, #005286, #016ba5)',
                     borderRadius: '8px',
-                    border: '2px solid #1a8044'
+                    border: '2px solid #0172ad'
                 }}>
                     {board.length > 0 ? (
                         board.map((card, idx) => (
@@ -208,7 +208,7 @@ export function HandDiagram({
                 {potSize !== undefined && (
                     <div style={{
                         fontSize: '12px',
-                        color: '#FFD700',
+                        color: '#86daff',
                         fontWeight: 600
                     }}>
                         Pot: ${potSize}
@@ -232,8 +232,8 @@ export function HandDiagram({
                     <span style={{
                         fontSize: '10px',
                         padding: '2px 8px',
-                        background: 'rgba(100, 255, 100, 0.2)',
-                        color: '#4CAF50',
+                        background: 'rgba(171, 227, 254, 0.2)',
+                        color: '#38A6EE',
                         borderRadius: '4px',
                         fontWeight: 600
                     }}>
@@ -290,10 +290,10 @@ export function HandDiagram({
                 <div style={{
                     marginTop: '12px',
                     padding: '8px 12px',
-                    background: 'rgba(255, 215, 0, 0.1)',
+                    background: 'rgba(134, 218, 255, 0.1)',
                     borderRadius: '6px',
                     fontSize: '11px',
-                    color: '#FFD700',
+                    color: '#86daff',
                     textAlign: 'center',
                     fontStyle: 'italic'
                 }}>

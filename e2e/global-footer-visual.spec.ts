@@ -6,6 +6,7 @@ import { signatureMerch } from '../src/data/signatureMerch.mjs';
 import { VIDEO_LIBRARY_PLAYERS } from '../src/lib/videoLibraryPlayers.mjs';
 import { tournamentIntentInventory } from '../src/lib/poker-near-me/intentPages.mjs';
 import { weekendWindowDates } from '../src/lib/poker-near-me/intentPagesServer.mjs';
+import { cityTitleToSlug } from '../src/lib/home-games/locationUtils';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 import { localHttpsTest } from './fixtures/loopbackHttps';
 
@@ -144,7 +145,9 @@ const reachableRouteOverrides: Record<string, string> = {
   '/hub/poker-near-me/in/[state]/tournaments/[intent]': '/hub/poker-near-me/in/il/tournaments/under-100',
   // oak-lawn has no weekend tournament page, so the generic city sample 404s.
   // Las Vegas does, and it renders the Poker Near Me footer.
-  '/hub/poker-near-me/in/[state]/[city]/this-weekend': '/hub/poker-near-me/in/nv/las-vegas/this-weekend',
+  '/hub/poker-near-me/in/[state]/[city]/[when]': '/hub/poker-near-me/in/nv/las-vegas/this-weekend',
+  // A tournament that is not listed still answers with this page, its footer and a 404.
+  '/hub/poker-near-me/tournament/[id]': '/hub/poker-near-me/tournament/00000000-0000-4000-8000-000000000000',
   '/hub/venues/[id]': '/hub/venues/1868',
   // Unknown series IDs return 404 before the world footer is painted.
   '/hub/series/[id]': '/hub/series/468',
@@ -203,7 +206,7 @@ async function playerFooterSample(request: APIRequestContext): Promise<string> {
 }
 
 const STATE_TOURNAMENT_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/tournaments/[intent]';
-const CITY_WEEKEND_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/[city]/this-weekend';
+const CITY_WEEKEND_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/[city]/[when]';
 
 /** Pick a city route that the same live tournament inventory says currently exists. */
 async function cityWeekendFooterSample(request: APIRequestContext): Promise<{
@@ -237,6 +240,27 @@ async function cityWeekendFooterSample(request: APIRequestContext): Promise<{
   const state = inventory.filter((entry) => !entry.city && entry.intent === 'this-weekend')
     .sort((a, b) => b.count - a.count)[0];
   return { complete: true, path: page?.path || null, statePath: state?.path || null };
+}
+
+const HOME_GAME_CITY_SOURCE_ROUTE = '/hub/home-games/in/[state]/[city]';
+
+/**
+ * Pick a city the public directory lists a home game in, or null when it lists
+ * none. The page exists only while a public game does: on 2027-01-01 the last one
+ * was unlisted, and the fixed Oak Lawn sample failed every pull request.
+ */
+async function homeGameCityFooterSample(request: APIRequestContext): Promise<string | null> {
+  const response = await request.get('/api/public/home-games/discover?limit=100');
+  expect(response.ok(), 'The Footer Home Game Sample Needs The Public Directory').toBe(true);
+  const payload = await response.json();
+  expect(payload?.success).toBe(true);
+  expect(Array.isArray(payload?.groups)).toBe(true);
+  const listed = payload.groups.find((group: { slug?: string; city?: string; state?: string }) => group.slug && group.city && group.state);
+  // A league night, a lodge game or a senior table makes a town page too.
+  const imported = await request.get('/api/public/home-games/imported?limit=1');
+  expect(imported.ok(), 'The Footer Home Game Sample Needs The Public Games').toBe(true);
+  const game = listed || (await imported.json()).listings[0];
+  return game ? `/hub/home-games/in/${game.state.toLowerCase()}/${cityTitleToSlug(game.city)}` : null;
 }
 
 // The watch page requires a verified catalog ID. A generic "sample" renders
@@ -547,6 +571,7 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
     const channelRoute = await channelFooterSample(request);
     const playerRoute = await playerFooterSample(request);
     const cityWeekendSample = await cityWeekendFooterSample(request);
+    const homeGameCityRoute = await homeGameCityFooterSample(request);
     const newsArchivePageRoute = await archivePageFooterSample(request, '/hub/news/archive');
     const videoArchivePageRoute = await archivePageFooterSample(request, '/hub/video-library/archive');
     for (let offset = 0; offset < routeMatrix.length; offset += 8) {
@@ -561,6 +586,8 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
               ? newsArchivePageRoute
               : sourceRoute === VIDEO_ARCHIVE_PAGE_SOURCE_ROUTE
                 ? videoArchivePageRoute
+                : sourceRoute === HOME_GAME_CITY_SOURCE_ROUTE && homeGameCityRoute
+                  ? homeGameCityRoute
                 : sourceRoute === VIDEO_WATCH_SOURCE_ROUTE ? watchRoute : reachableRoute;
           const channelSampledRoute = sourceRoute === VIDEO_CHANNEL_SOURCE_ROUTE ? channelRoute : sampledRoute;
           const response = await request.get(sourceRoute === VIDEO_PLAYER_SOURCE_ROUTE ? playerRoute : channelSampledRoute, {
@@ -585,6 +612,13 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
               expect(html).toContain(`data-footer-world="poker-near-me"`);
             }
             return;
+          }
+          if (sourceRoute === HOME_GAME_CITY_SOURCE_ROUTE) {
+            expect(response.status(), `${sampledRoute} exists only while it has a public game`).toBe(homeGameCityRoute ? 200 : 404);
+            if (!homeGameCityRoute) {
+              expect(html).not.toContain('data-global-bottom-nav="true"');
+              return;
+            }
           }
           const redirectOwner = redirectOwnedRoutes[sourceRoute];
           if (redirectOwner) {

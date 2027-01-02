@@ -45,16 +45,16 @@ const PRESENTATION = Object.freeze({
   SOLVER_EXACT: Object.freeze({
     label: 'EXACT SOLVER',
     title: 'Exact solver node with a complete decision key, exact legal sizes, and sealed source provenance.',
-    fg: '#4ade80',
-    bg: 'rgba(74,222,128,0.12)',
-    border: 'rgba(74,222,128,0.38)',
+    fg: '#f4f8ff',
+    bg: 'rgba(244,248,255,0.12)',
+    border: 'rgba(244,248,255,0.38)',
   }),
   SOLVER_AGGREGATED: Object.freeze({
     label: 'SOLVER AGGREGATE',
     title: 'An aggregate of solver output. It is solver-backed, but it is not one exact decision node.',
-    fg: '#6ee7b7',
-    bg: 'rgba(110,231,183,0.12)',
-    border: 'rgba(110,231,183,0.38)',
+    fg: '#5b9dff',
+    bg: 'rgba(91,157,255,0.12)',
+    border: 'rgba(91,157,255,0.38)',
   }),
   SOLVER_DERIVED_RESPONSE: Object.freeze({
     label: 'SOLVER DERIVED',
@@ -66,9 +66,9 @@ const PRESENTATION = Object.freeze({
   CHART_AUDITED: Object.freeze({
     label: 'AUDITED CHART',
     title: 'Audited chart or range policy. This is not a per-node PioSOLVER result.',
-    fg: '#a7f3d0',
-    bg: 'rgba(167,243,208,0.12)',
-    border: 'rgba(167,243,208,0.38)',
+    fg: '#8fa6be',
+    bg: 'rgba(143,166,190,0.12)',
+    border: 'rgba(143,166,190,0.38)',
   }),
   MODEL_DISTILLED: Object.freeze({
     label: 'MODEL DISTILLED',
@@ -80,9 +80,9 @@ const PRESENTATION = Object.freeze({
   CURATED: Object.freeze({
     label: 'CURATED',
     title: 'An authored and reviewed training policy. It is not solver output.',
-    fg: '#fcd34d',
-    bg: 'rgba(252,211,77,0.12)',
-    border: 'rgba(252,211,77,0.38)',
+    fg: '#bdd0e2',
+    bg: 'rgba(189,208,226,0.12)',
+    border: 'rgba(189,208,226,0.38)',
   }),
   HEURISTIC: Object.freeze({
     label: 'HEURISTIC',

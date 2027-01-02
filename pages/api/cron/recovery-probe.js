@@ -43,6 +43,7 @@ import { createClient } from '@supabase/supabase-js';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { unconfiguredProbe } from '../../../src/lib/probeUnconfigured';
+import { fetchNamingAuthPages } from '../../../src/lib/authPageEvidence.mjs';
 
 let _admin = null, _anon = null;
 function getAdmin() {
@@ -50,7 +51,7 @@ function getAdmin() {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) return null;
-    _admin = createClient(url, key, { auth: { persistSession: false } });
+    _admin = createClient(url, key, { auth: { persistSession: false }, global: { fetch: fetchNamingAuthPages } });
     return _admin;
 }
 function getAnon() {
@@ -58,7 +59,7 @@ function getAnon() {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!url || !key) return null;
-    _anon = createClient(url, key, { auth: { persistSession: false } });
+    _anon = createClient(url, key, { auth: { persistSession: false }, global: { fetch: fetchNamingAuthPages } });
     return _anon;
 }
 

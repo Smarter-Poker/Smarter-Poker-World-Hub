@@ -46,6 +46,8 @@ import {
 } from '../../../src/lib/poker-near-me/dataTruth';
 import { operatorRows } from '../../../src/lib/poker-near-me/operatorRows.server.mjs';
 import { fetchCommanderLiveBridge } from '../../../src/lib/poker-near-me/commanderBridge.mjs';
+import { LEARN_DAYS, learnedScales } from '../../../src/lib/poker-near-me/learnedTables.mjs';
+import { SHUT_WORDS, estimateBasis, usualTablesThroughTheDay, withUsualTables } from '../../../src/lib/poker-near-me/usualTables.mjs';
 
 // Decode HTML entities and fix pipe separators in venue names
 function cleanVenueName(str) {
@@ -157,6 +159,37 @@ function resolveSnapshotMetaForLiveVenue(v) {
   const coreKey = normalizeVenueName(rawName);
   if (coreKey && VENUE_META_BY_CORE.has(coreKey)) return VENUE_META_BY_CORE.get(coreKey);
   return null;
+}
+
+// Rooms that report their own count keep it; every other listed room gets the estimate.
+// What players reported, read at most every five minutes. Without it every room keeps its plain estimate.
+let playerReports = { at: 0, rows: [] };
+// Rooms closed now. The directory above is saved at each release, and a room that closed since must not show tables.
+let shutRooms = new Map();
+async function readShutRooms(supabase) {
+  const { data, error } = await supabase.from('poker_venues').select('id, hours')
+    .or(SHUT_WORDS.map((words) => `hours.ilike.*${words}*`).join(',')).limit(500);
+  if (!error && Array.isArray(data)) shutRooms = new Map(data.map((room) => [String(room.id), room.hours]));
+}
+async function recentPlayerReports(supabase, now) {
+  if (now - playerReports.at < 5 * 60 * 1000) return playerReports.rows;
+  const shut = readShutRooms(supabase).catch(() => {});
+  const { data, error } = await supabase.from('live_games').select('venue_id, user_id, stakes, game_type, table_count, created_at')
+    .gte('created_at', new Date(now - LEARN_DAYS * 86400000).toISOString()).order('created_at', { ascending: false }).limit(1000);
+  await shut;
+  playerReports = { at: now, rows: error ? playerReports.rows : data || [] };
+  return playerReports.rows;
+}
+const withLearned = (scales) => (row) => {
+  const room = resolveSnapshotMetaForLiveVenue(row);
+  const id = String(room?.id);
+  if (!room || !(id in scales || shutRooms.has(id))) return room;
+  return { ...room, ...(id in scales && { usual_scale: scales[id] }), ...(shutRooms.has(id) && { hours: shutRooms.get(id) }) };
+};
+
+function estimateListedRooms(rows, reports, now, scales = {}) {
+  const reporting = new Set(reports.map((row) => String(row.venue_id ?? resolveSnapshotMetaForLiveVenue(row)?.id ?? '')));
+  return withUsualTables(rows, withLearned(scales), now, (_row, room) => reporting.has(String(room.id)));
 }
 
 function parseBoundingBox(raw) {
@@ -272,7 +305,7 @@ export default async function handler(req, res) {
       const listCutoffIso = new Date(listNow - MAX_AGE_MS).toISOString();
       const { rows, error, truncated } = await fetchAllPages(() => supabase
         .from('venue_live_tables')
-        .select('id, bravo_slug, venue_name, scrape_timestamp, scrape_batch_id, source, data_quality, observation_kind')
+        .select('id, bravo_slug, venue_name, game_name, runs_schedule, scrape_timestamp, scrape_batch_id, source, data_quality, observation_kind')
         .gte('scrape_timestamp', listCutoffIso)
         .lte('scrape_timestamp', new Date(listNow).toISOString())
         .order('venue_name')
@@ -298,7 +331,8 @@ export default async function handler(req, res) {
       const liveRooms = await operatorRows(supabase, VENUE_META_BY_ID, {}).catch(() => []);
       listNow = Date.now();
       const bySlug = new Map();
-      for (const row of [...liveRooms, ...rows]) {
+      const learned = learnedScales(await recentPlayerReports(supabase, listNow).catch(() => []), rows, resolveSnapshotMetaForLiveVenue);
+      for (const row of [...liveRooms, ...estimateListedRooms(rows, liveRooms, listNow, learned)]) {
         if (!row.bravo_slug) continue;
         const basis = activityRowBasis(row);
         if (basis === 'unqualified') continue;
@@ -420,7 +454,8 @@ export default async function handler(req, res) {
       venue, venueIdParam, parsedState, parsedBbox, search,
     }).catch(() => []);
     responseNow = Date.now();
-    const batchFiltered = latestActivityRowsByVenueAndBasis([...reports, ...(data || [])]);
+    const learned = learnedScales(await recentPlayerReports(supabase, responseNow).catch(() => []), data || [], resolveSnapshotMetaForLiveVenue);
+    const batchFiltered = latestActivityRowsByVenueAndBasis([...reports, ...estimateListedRooms(data || [], reports, responseNow, learned)]);
     const batchFilteredRows = Math.max(0, reports.length + (data || []).length - batchFiltered.length);
 
     // ═══════════════════════════════════════════════════════════
@@ -809,23 +844,15 @@ export default async function handler(req, res) {
     const dataIsLive = venuesWithObservedEvidence > 0;
 
     // ─────────────────────────────────────────────────────────────────────────
-    // PUBLISHING POLICY (owner decision, 2026-08-01)
-    // The Bravo live scraper is intentionally not being run. "Cash Games
-    // Running" is published from bravo-simulator-daemon.py, which models each
-    // venue's per-game, per-hour, per-weekday activity from qualified saved
-    // observations in game_live_history.
-    //
-    // So a modelled table is a publishable number, not something to hide — but
-    // it must never be dressed up as an observation. The split is:
-    //   total_tables_live      - observed by a real scrape (0 while Bravo is off)
-    //   total_tables_simulated - modelled from historical observation
-    //   total_tables_running   - what the UI shows: live when we have it,
-    //                            otherwise the modelled estimate
-    //   data_mode              - 'live' | 'mixed' | 'estimated' | 'none'
-    //   data_is_live           - stays strictly honest (true only for observed)
-    //
-    // Counting only live here is what made the page read 0 tables while the
-    // list underneath it was full of games.
+    // PUBLISHING POLICY (owner, 2027-01-01)
+    // Live and active cash games show about how many tables are going, worked out from
+    // what was collected about each room (usualTables.mjs). An estimate is published and
+    // always called one:
+    //   total_tables_live      - reported by a room or Club Commander
+    //   total_tables_simulated - the estimate
+    //   total_tables_running   - what the UI shows
+    //   data_mode              - 'live' | 'mixed' | 'estimated' | 'catalog' | 'none'
+    //   data_is_live           - true only for a reported count
     // ─────────────────────────────────────────────────────────────────────────
     // A partial feed cannot establish a total waitlist, even when all
     // available reports say zero. Keep unknown distinct in every API shape.
@@ -941,6 +968,13 @@ export default async function handler(req, res) {
     const totalVenuesMatching = outputVenues.length;
     if (parsedLimit && parsedLimit > 0) {
       outputVenues = outputVenues.slice(0, parsedLimit);
+    }
+    // One room asked for by name also says how its day usually goes.
+    if ((venue || venueIdParam) && !countsOnlyMode && !compactMode) {
+      outputVenues = outputVenues.map((v) => (v.data_mode === 'estimated'
+        ? { ...v, usual_tables_by_hour: usualTablesThroughTheDay(v.games || [], withLearned(learned)(v), now),
+          estimate_basis: estimateBasis(v.games || [], withLearned(learned)(v)) }
+        : v));
     }
     if (countsOnlyMode) {
       outputVenues = outputVenues.map((v) => {

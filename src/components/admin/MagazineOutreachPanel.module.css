@@ -43,7 +43,7 @@
 }
 .ok {
   margin: 0;
-  color: var(--sd-house-green, #4dc660);
+  color: var(--sd-house-green, #5b9dff);
   font-weight: 700;
 }
 .bad {

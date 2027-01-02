@@ -232,7 +232,7 @@ export default function CrewDashboard({ currentUser }) {
           <button
             onClick={handleCreateCrew}
             style={{
-              background: '#00FF88',
+              background: '#74DFFF',
               color: 'black',
               border: 'none',
               padding: '0 16px',
@@ -281,7 +281,7 @@ export default function CrewDashboard({ currentUser }) {
           <button
             onClick={handleJoinCrew}
             style={{
-              background: '#00FF88',
+              background: '#74DFFF',
               color: 'black',
               border: 'none',
               padding: '0 16px',
@@ -351,7 +351,7 @@ export default function CrewDashboard({ currentUser }) {
                 Role:{' '}
                 <span
                   style={{
-                    color: crew.myRole === 'owner' ? '#FFD700' : '#06b6d4',
+                    color: crew.myRole === 'owner' ? '#86daff' : '#06b6d4',
                     fontWeight: 'bold',
                     textTransform: 'capitalize',
                   }}

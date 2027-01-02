@@ -40,8 +40,8 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
 
     // Tilt indicators
     const tiltColors = {
-        zen: '#4CAF50',
-        mild: '#FFA500',
+        zen: '#38A6EE',
+        mild: '#86daff',
         tilted: '#f44336'
     };
 
@@ -68,7 +68,7 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
                     left: '20px',
                     width: '50px',
                     height: '50px',
-                    background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                    background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                     borderRadius: '50%',
                     display: 'flex',
                     alignItems: 'center',
@@ -92,7 +92,7 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
             left: '20px',
             width: '280px',
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
             zIndex: 100,
@@ -101,8 +101,8 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
             {/* Header */}
             <div style={{
                 padding: '10px 12px',
-                background: 'rgba(255, 215, 0, 0.1)',
-                borderBottom: '1px solid rgba(255, 215, 0, 0.2)',
+                background: 'rgba(134, 218, 255, 0.1)',
+                borderBottom: '1px solid rgba(134, 218, 255, 0.2)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center'
@@ -110,7 +110,7 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span style={{ fontSize: '16px' }}>🎯</span>
                     <span style={{
-                        color: '#FFD700',
+                        color: '#86daff',
                         fontSize: '12px',
                         fontWeight: 600
                     }}>
@@ -123,7 +123,7 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: 'rgba(255, 215, 0, 0.6)',
+                            color: 'rgba(134, 218, 255, 0.6)',
                             fontSize: '14px',
                             cursor: 'pointer'
                         }}
@@ -136,7 +136,7 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
                             style={{
                                 background: 'none',
                                 border: 'none',
-                                color: 'rgba(255, 215, 0, 0.6)',
+                                color: 'rgba(134, 218, 255, 0.6)',
                                 fontSize: '14px',
                                 cursor: 'pointer'
                             }}
@@ -151,7 +151,7 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
             <div style={{
                 padding: '8px 12px',
                 background: 'rgba(0, 0, 0, 0.2)',
-                borderBottom: '1px solid rgba(255, 215, 0, 0.1)',
+                borderBottom: '1px solid rgba(134, 218, 255, 0.1)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center'
@@ -189,7 +189,7 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
                 <p style={{
                     margin: '0 0 8px 0',
                     fontSize: '10px',
-                    color: 'rgba(255, 215, 0, 0.7)'
+                    color: 'rgba(134, 218, 255, 0.7)'
                 }}>
                     Quick Decisions:
                 </p>
@@ -204,8 +204,8 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
                             onClick={() => handleQuickDecision(d.label)}
                             style={{
                                 padding: '8px',
-                                background: 'rgba(255, 215, 0, 0.1)',
-                                border: '1px solid rgba(255, 215, 0, 0.2)',
+                                background: 'rgba(134, 218, 255, 0.1)',
+                                border: '1px solid rgba(134, 218, 255, 0.2)',
                                 borderRadius: '6px',
                                 color: '#fff',
                                 fontSize: '10px',
@@ -225,12 +225,12 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
             {/* Session Stats */}
             <div style={{
                 padding: '10px',
-                borderTop: '1px solid rgba(255, 215, 0, 0.1)'
+                borderTop: '1px solid rgba(134, 218, 255, 0.1)'
             }}>
                 <p style={{
                     margin: '0 0 6px 0',
                     fontSize: '10px',
-                    color: 'rgba(255, 215, 0, 0.7)'
+                    color: 'rgba(134, 218, 255, 0.7)'
                 }}>
                     Session Stats:
                 </p>
@@ -241,7 +241,7 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
                     color: 'rgba(255, 255, 255, 0.7)'
                 }}>
                     <span>Hands: <strong>{sessionStats.handsPlayed}</strong></span>
-                    <span>Win Rate: <strong style={{ color: sessionStats.winRate > 0 ? '#4CAF50' : '#f44336' }}>
+                    <span>Win Rate: <strong style={{ color: sessionStats.winRate > 0 ? '#38A6EE' : '#f44336' }}>
                         {sessionStats.winRate.toFixed(1)}%
                     </strong></span>
                 </div>
@@ -257,10 +257,10 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
                         style={{
                             flex: 1,
                             padding: '6px',
-                            background: 'rgba(100, 255, 100, 0.2)',
-                            border: '1px solid rgba(100, 255, 100, 0.3)',
+                            background: 'rgba(171, 227, 254, 0.2)',
+                            border: '1px solid rgba(171, 227, 254, 0.3)',
                             borderRadius: '4px',
-                            color: '#4CAF50',
+                            color: '#38A6EE',
                             fontSize: '10px',
                             cursor: 'pointer'
                         }}

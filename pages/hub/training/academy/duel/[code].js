@@ -313,7 +313,7 @@ export default function AcademyDuelChallengePage({
                 {/* Rematch Leaderboard */}
                 <div style={S.leaderboardBox} aria-label="Rematch Leaderboard">
                   <div style={S.leaderboardHead}>
-                    <Trophy size={16} color="#4ADE80" aria-hidden="true" />
+                    <Trophy size={16} color="#7DD3FC" aria-hidden="true" />
                     <strong style={S.leaderboardTitle}>Rematch Leaderboard</strong>
                   </div>
                   <div style={S.leaderboardStats}>
@@ -431,9 +431,9 @@ const S = {
     gap: 6,
     padding: '5px 10px',
     borderRadius: 4,
-    background: 'rgba(74, 222, 128, 0.14)',
-    border: '1px solid rgba(74, 222, 128, 0.5)',
-    color: '#4ADE80',
+    background: 'rgba(125, 211, 252, 0.14)',
+    border: '1px solid rgba(125, 211, 252, 0.5)',
+    color: '#7DD3FC',
     fontSize: 12,
     fontWeight: 800,
     letterSpacing: '0.04em',
@@ -507,7 +507,7 @@ const S = {
   metricValueGreen: {
     fontSize: 22,
     fontWeight: 900,
-    color: '#4ADE80',
+    color: '#7DD3FC',
     fontVariantNumeric: 'tabular-nums',
   },
   metricValueMono: {
@@ -523,7 +523,7 @@ const S = {
     padding: 16,
     borderRadius: 6,
     background: 'rgba(4, 13, 24, 0.9)',
-    border: '1px solid rgba(74, 222, 128, 0.3)',
+    border: '1px solid rgba(125, 211, 252, 0.3)',
     display: 'grid',
     gap: 12,
   },
@@ -562,7 +562,7 @@ const S = {
   lbValueGreen: {
     fontSize: 16,
     fontWeight: 800,
-    color: '#4ADE80',
+    color: '#7DD3FC',
   },
   actionsRow: {
     display: 'flex',

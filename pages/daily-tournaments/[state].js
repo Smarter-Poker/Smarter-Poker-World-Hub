@@ -396,7 +396,7 @@ export default function StateDailyTournamentsPage({
             </a>
             <Link
               href={`/embed/daily-tournaments?state=${stateMeta.code}`}
-              style={{ background: '#071321', color: '#34d399', border: '1px solid rgba(52,211,153,0.4)', fontWeight: 700, fontSize: 13, padding: '8px 14px', textDecoration: 'none' }}
+              style={{ background: '#071321', color: '#5cc8fb', border: '1px solid rgba(92,200,251,0.4)', fontWeight: 700, fontSize: 13, padding: '8px 14px', textDecoration: 'none' }}
             >
               Embed Live Widget
             </Link>
@@ -471,8 +471,8 @@ export default function StateDailyTournamentsPage({
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  background: buyInFilter === b.id ? '#34d399' : '#071321',
-                  color: buyInFilter === b.id ? '#052e16' : '#e2e8f0',
+                  background: buyInFilter === b.id ? '#5cc8fb' : '#071321',
+                  color: buyInFilter === b.id ? '#082f49' : '#e2e8f0',
                   border: '1px solid rgba(148,184,224,0.3)',
                 }}
               >
@@ -489,8 +489,8 @@ export default function StateDailyTournamentsPage({
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  background: gameFilter === g ? '#f59e0b' : '#071321',
-                  color: gameFilter === g ? '#451a03' : '#e2e8f0',
+                  background: gameFilter === g ? '#86daff' : '#071321',
+                  color: gameFilter === g ? '#071321' : '#e2e8f0',
                   border: '1px solid rgba(148,184,224,0.3)',
                 }}
               >
@@ -607,7 +607,7 @@ export default function StateDailyTournamentsPage({
             <Link href="/daily-tournaments/plo" style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '6px 12px', color: '#38bdf8', textDecoration: 'none', fontSize: 13 }}>Daily PLO Events</Link>
             <Link href="/daily-tournaments/guaranteed" style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '6px 12px', color: '#38bdf8', textDecoration: 'none', fontSize: 13 }}>Guaranteed Prize Pools</Link>
             <Link href="/daily-tournaments/seniors" style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '6px 12px', color: '#38bdf8', textDecoration: 'none', fontSize: 13 }}>Senior Events (50+)</Link>
-            <Link href="/club-commander" style={{ background: '#071321', border: '1px solid rgba(52,211,153,0.4)', padding: '6px 12px', color: '#34d399', textDecoration: 'none', fontSize: 13 }}>Run Your Room With Club Commander</Link>
+            <Link href="/club-commander" style={{ background: '#071321', border: '1px solid rgba(92,200,251,0.4)', padding: '6px 12px', color: '#5cc8fb', textDecoration: 'none', fontSize: 13 }}>Run Your Room With Club Commander</Link>
           </div>
         </section>
 

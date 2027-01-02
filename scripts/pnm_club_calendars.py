@@ -44,6 +44,9 @@ CLUBS = {
     3733: dict(name="The Phoenix Poker Club", city="Massillon", state="OH", host="thephoenixpokerclub.com",
                zone="America/New_York", reader="cardopz", feed="https://thephoenix.cardopz.com/",
                proof=("The Phoenix Poker Club", "48 2nd Street SE, Massillon, OH 44646", "(330) 333-6767")),
+    3734: dict(name="River Cities Royale Poker Club", city="South Point", state="OH", host="rivercitiesroyale.com",
+               zone="America/New_York", reader="day_cells", feed="https://rivercitiesroyale.com/tournaments/",
+               proof=("250 Township Rd 1013, South Point, OH 45680", "(681) 535-2350")),
     3735: dict(name="Ship It Poker Club", city="Sandusky", state="OH", host="shipitpokerclub.com",
                zone="America/New_York", reader="month_board",
                feed="https://shipitpokerclub.com/api/board?month={month}"),
@@ -243,7 +246,42 @@ def read_cardopz(bodies: list[str], today: date, club: dict) -> tuple[list[dict]
     return events, complete and len(cards) == page.count('class="ll-schedule-card__name"')
 
 
-READERS = {"event_list": read_event_list, "club_events": read_club_events,
+def read_day_cells(bodies: list[str], today: date, club: dict) -> tuple[list[dict], bool]:
+    """River Cities Royale: one dated cell a day. A night with no price in its cell names the
+    weekly night it is (week.2), and the page says that night's price once."""
+    page = bodies[0] or ""
+    text = _copy(re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", page, flags=re.I | re.S))
+    if any(part not in text for part in club["proof"]):
+        return [], False
+    nights: dict[str, set] = {}
+    for night, blurb in re.findall(r'data-w="(week\.\d)\.blurb">([^<]*)<', page):
+        price = re.match(r"\$([\d,]+) for \d+K chips\b", _copy(blurb))
+        nights.setdefault(night, set()).add(price[1] if price else "")
+    cells = [head.groups() + (part[head.end():],) for part in re.split(r'(?=<div class="cd[ "])', page)
+             if (head := re.match(r'<div class="cd([^"]*)" data-d="(\d{4}-\d\d-\d\d)"[^>]*>', part))]
+
+    def one(kind, day, cell):
+        if "past" in kind.split() or "off" in kind.split():
+            return None
+        name = re.search(r'<span class="ev"([^>]*)>([^<]+)</span>', cell)
+        clock = re.search(r'<span class="tm"[^>]*>([^<]+)</span>', cell)
+        if not name or not clock:
+            raise Unreadable("cell")
+        title, notes = _copy(name[2]), _copy(" ".join(re.findall(r'<span class="cs">(.*?)</span>', cell)))
+        if re.match(r"\$\d+/\$\d+ ", title) or "freeroll" in title.lower():
+            return None  # a cash night, or one entered on league points
+        price = re.search(r"\$([\d,]+) / \d+K\b", notes)
+        night = re.search(r'data-w="(week\.\d)\.name"', name[1])
+        usual = nights.get(night[1], set()) if night else set()
+        cost = price[1] if price else next(iter(usual)) if len(usual) == 1 else ""
+        prize = re.search(r"\$([\d,]+) GTD\b", f"{title} {notes}")
+        return _event(day, _copy(clock[1]).partition(" \u00b7 ")[0], cost, title, "", today,
+                      **({"guaranteed": _dollars(prize[1])} if prize else {}))
+    events, complete = _collect(lambda c=c: one(*c) for c in cells)
+    return events, complete and bool(cells) and len(cells) == page.count(' data-d="')
+
+
+READERS = {"day_cells": read_day_cells, "event_list": read_event_list, "club_events": read_club_events,
            "month_board": read_month_board, "cardopz": read_cardopz}
 # Readers whose feed is the club's whole calendar, so no events means none.
 WHOLE_CALENDAR = frozenset({"club_events", "month_board"})

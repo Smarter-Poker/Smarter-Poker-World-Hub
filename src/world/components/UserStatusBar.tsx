@@ -23,7 +23,7 @@ const MOCK_USER_STATS = {
 const TIER_CONFIG: Record<string, { color: string; icon: string }> = {
     Bronze: { color: '#cd7f32', icon: '🥉' },
     Silver: { color: '#c0c0c0', icon: '🥈' },
-    Gold: { color: '#ffd700', icon: '🥇' },
+    Gold: { color: '#5aa9ff', icon: '🥇' },
     Platinum: { color: '#e5e4e2', icon: '♦' },
     Diamond: { color: '#00d4ff', icon: '💠' },
 };
@@ -177,9 +177,9 @@ function StreakDisplay({ streak, multiplier }: { streak: number; multiplier: num
                 padding: '6px 12px',
                 background: streak >= 5
                     ? 'linear-gradient(135deg, rgba(255, 100, 0, 0.2), rgba(255, 50, 0, 0.3))'
-                    : 'linear-gradient(135deg, rgba(255, 150, 0, 0.1), rgba(0, 0, 0, 0.3))',
+                    : 'linear-gradient(135deg, rgba(134, 218, 255, 0.1), rgba(0, 0, 0, 0.3))',
                 borderRadius: 20,
-                border: `1px solid ${streak >= 5 ? 'rgba(255, 100, 0, 0.5)' : 'rgba(255, 150, 0, 0.3)'}`,
+                border: `1px solid ${streak >= 5 ? 'rgba(255, 100, 0, 0.5)' : 'rgba(134, 218, 255, 0.3)'}`,
                 boxShadow: isFlaming ? '0 0 15px rgba(255, 100, 0, 0.4)' : 'none',
                 transition: 'box-shadow 0.3s ease',
             }}
@@ -199,7 +199,7 @@ function StreakDisplay({ streak, multiplier }: { streak: number; multiplier: num
                         fontFamily: 'Rajdhani, monospace',
                         fontSize: 14,
                         fontWeight: 700,
-                        color: streak >= 5 ? '#ff6600' : '#ffaa00',
+                        color: streak >= 5 ? '#ff6600' : '#86daff',
                     }}
                 >
                     {streak} Day{streak !== 1 ? 's' : ''}
@@ -209,7 +209,7 @@ function StreakDisplay({ streak, multiplier }: { streak: number; multiplier: num
                         style={{
                             fontFamily: 'Rajdhani, monospace',
                             fontSize: 10,
-                            color: '#00ff88',
+                            color: '#74dfff',
                         }}
                     >
                         {multiplier}x Bonus

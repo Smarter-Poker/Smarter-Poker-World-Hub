@@ -39,10 +39,10 @@ test('Phase 17 Hardening Law 3: daily-tournaments ?event=<id> deep-link defaults
   );
 });
 
-test('Phase 17 Hardening Law 4: TournamentCard Copy Event Link button provides Copied Link! visual feedback with aria-live', () => {
-  const daily = read('pages/hub/daily-tournaments.js');
-  assert.match(daily, /const \[copiedLink, setCopiedLink\] = useState\(false\);/, 'TournamentCard must track copiedLink feedback state');
-  assert.match(daily, /copiedLink \? 'Copied Link!' : 'Copy Event Link'/, 'Copy Event Link button must display Copied Link! confirmation');
+test('Phase 17 Hardening Law 4: TournamentCard Share says when the link was copied, with aria-live', () => {
+  const share = read('src/components/poker-near-me/TournamentTogether.jsx');
+  assert.match(share, /setSaid\('Link Copied'\)/);
+  assert.match(share, /aria-live="polite" onClick=\{share\}>\{said \|\| 'Share'\}/);
 });
 
 test('Phase 17 Hardening Law 5: venues/[id].js renders venue-nightly-filter-btn ONLY on the populated schedule branch (no dead filter control on empty schedules)', () => {

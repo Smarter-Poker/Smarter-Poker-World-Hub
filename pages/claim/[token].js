@@ -75,7 +75,7 @@ export default function ClaimPage() {
     const C = {
         bg: '#18191a', surface: '#242526', text: '#e4e6eb',
         textSec: '#b0b3b8', textMuted: '#65676b', blue: '#2374e1',
-        border: '#3E4042', green: '#31a24c', red: '#f02849',
+        border: '#3E4042', green: '#1d9bf0', red: '#f02849',
     };
 
     if (loading) {
@@ -116,7 +116,7 @@ export default function ClaimPage() {
                 {result ? (
                     <>
                         {/* SUCCESS STATE */}
-                        <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(49,162,76,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>✅</div>
+                        <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(29,155,240,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: '#1d9bf0' }}>✓</div>
                         <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: C.text }}>Account Linked!</h1>
                         <p style={{ fontSize: 14, color: C.textSec, margin: 0, lineHeight: 1.5 }}>{result.message}</p>
 

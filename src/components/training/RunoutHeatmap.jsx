@@ -114,7 +114,7 @@ export default function RunoutHeatmap({ runoutData = {}, deadCards = [], loading
                 fontSize: 12, color: '#94a3b8',
             }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <div style={{ width: 12, height: 12, borderRadius: 2, background: 'rgb(30, 255, 60)' }} />
+                    <div style={{ width: 12, height: 12, borderRadius: 2, background: 'rgb(157, 223, 255)' }} />
                     <span>Good For Hero</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -182,7 +182,7 @@ export default function RunoutHeatmap({ runoutData = {}, deadCards = [], loading
                                         <div style={{
                                             position: 'absolute', bottom: -1, left: '50%', transform: 'translateX(-50%)',
                                             fontSize: 12, fontWeight: 600,
-                                            color: evDelta >= 0 ? '#4ade80' : '#f87171',
+                                            color: evDelta >= 0 ? '#7dd3fc' : '#f87171',
                                         }}>
                                             {evDelta >= 0 ? '+' : ''}{evDelta.toFixed(1)}
                                         </div>

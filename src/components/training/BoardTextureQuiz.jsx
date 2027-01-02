@@ -138,7 +138,7 @@ function BoardTextureQuiz() {
                 <button onClick={checkClassification} style={{
                   padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#f43f5e', color: '#fff',
                 }}>Check →</button>
-                <div style={{ marginTop: 8, fontSize: 14, fontWeight: 700, color: selectedTexture === board.texture ? '#10b981' : '#ef4444' }}>
+                <div style={{ marginTop: 8, fontSize: 14, fontWeight: 700, color: selectedTexture === board.texture ? '#38bdf8' : '#ef4444' }}>
                   {selectedTexture === board.texture ? '✓ Correct!': `✕ It's ${board.texture}`}
                 </div>
               </div>
@@ -171,8 +171,8 @@ function BoardTextureQuiz() {
                 {Object.entries(board.properties || {}).map(([k, v]) => (
                   <span key={k} style={{
                     fontSize: 12, padding: '2px 8px', borderRadius: 4,
-                    background: (selectedProps[k] || false) === v ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
-                    color: (selectedProps[k] || false) === v ? '#10b981' : '#ef4444',
+                    background: (selectedProps[k] || false) === v ? 'rgba(56,189,248,0.15)' : 'rgba(239,68,68,0.15)',
+                    color: (selectedProps[k] || false) === v ? '#38bdf8' : '#ef4444',
                     textTransform: 'capitalize',
                   }}>{k}: {v ? 'Yes' : 'No'}</span>
                 ))}

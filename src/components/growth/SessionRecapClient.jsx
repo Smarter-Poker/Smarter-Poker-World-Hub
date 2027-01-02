@@ -353,7 +353,7 @@ export default function SessionRecapClient({
               display: 'inline-flex',
               alignItems: 'center',
               minHeight: '44px',
-              color: '#10b981',
+              color: '#38bdf8',
               textDecoration: 'none',
               fontWeight: 800,
               fontSize: '14px',
@@ -392,7 +392,7 @@ export default function SessionRecapClient({
               padding: '0 16px',
               borderRadius: '10px',
               border: 'none',
-              background: '#10b981',
+              background: '#38bdf8',
               color: '#060d1a',
               fontWeight: 900,
               fontSize: '13.5px',
@@ -433,7 +433,7 @@ export default function SessionRecapClient({
           data-testid="host-next-game-rollover-card"
           style={{
             background: '#0c192e',
-            border: '2px solid #10b981',
+            border: '2px solid #38bdf8',
             borderRadius: '18px',
             padding: '20px',
             display: 'grid',
@@ -446,7 +446,7 @@ export default function SessionRecapClient({
               style={{
                 fontSize: '12px',
                 fontWeight: 900,
-                color: '#10b981',
+                color: '#38bdf8',
                 textTransform: 'uppercase',
                 letterSpacing: '0.06em',
               }}
@@ -485,15 +485,15 @@ export default function SessionRecapClient({
               style={{
                 padding: '14px 16px',
                 borderRadius: '12px',
-                background: 'rgba(16, 185, 129, 0.16)',
-                border: '1.5px solid #10b981',
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1.5px solid #38bdf8',
                 color: '#f8fafc',
                 display: 'grid',
                 gap: '10px',
               }}
             >
               <div style={{ display: 'grid', gap: '4px' }}>
-                <div style={{ fontSize: '15px', fontWeight: 900, color: '#10b981' }}>
+                <div style={{ fontSize: '15px', fontWeight: 900, color: '#38bdf8' }}>
                   Next Session Scheduled &amp; Roll-Call Queued!
                 </div>
                 <div style={{ fontSize: '13.5px', fontWeight: 800 }}>
@@ -510,7 +510,7 @@ export default function SessionRecapClient({
                     minHeight: '42px',
                     padding: '0 16px',
                     borderRadius: '10px',
-                    background: '#10b981',
+                    background: '#38bdf8',
                     color: '#060d1a',
                     textDecoration: 'none',
                     fontWeight: 900,
@@ -578,7 +578,7 @@ export default function SessionRecapClient({
                   padding: '0 18px',
                   borderRadius: '10px',
                   border: 'none',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '14px',
@@ -601,9 +601,9 @@ export default function SessionRecapClient({
             style={{
               padding: '4px 12px',
               borderRadius: '999px',
-              background: 'rgba(16, 185, 129, 0.16)',
-              border: '1px solid rgba(16, 185, 129, 0.42)',
-              color: '#10b981',
+              background: 'rgba(56, 189, 248, 0.16)',
+              border: '1px solid rgba(56, 189, 248, 0.42)',
+              color: '#38bdf8',
               fontSize: '12px',
               fontWeight: 900,
               textTransform: 'uppercase',
@@ -679,7 +679,7 @@ export default function SessionRecapClient({
               style={{
                 background: isFirst ? '#0c192e' : '#081121',
                 border: isFirst
-                  ? '2px solid #10b981'
+                  ? '2px solid #f4f8ff'
                   : '1px solid rgba(56, 189, 248, 0.36)',
                 borderRadius: '16px',
                 padding: '18px',
@@ -692,7 +692,7 @@ export default function SessionRecapClient({
                 style={{
                   fontSize: '12px',
                   fontWeight: 900,
-                  color: isFirst ? '#10b981' : '#38bdf8',
+                  color: isFirst ? '#f4f8ff' : '#38bdf8',
                   textTransform: 'uppercase',
                 }}
               >
@@ -730,9 +730,9 @@ export default function SessionRecapClient({
                       minHeight: '36px',
                       padding: '0 12px',
                       borderRadius: '8px',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       background: '#060d1a',
-                      color: '#10b981',
+                      color: '#38bdf8',
                       textDecoration: 'none',
                       fontSize: '12px',
                       fontWeight: 800,
@@ -774,15 +774,15 @@ export default function SessionRecapClient({
         <div
           style={{
             background: '#081121',
-            border: '1px solid rgba(16, 185, 129, 0.35)',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
             borderRadius: '14px',
             padding: '14px 16px',
           }}
         >
-          <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
             Knockout Bounties
           </div>
-          <div style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
+          <div style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
             {`${totalSeasonBounties} KOs`}
           </div>
         </div>
@@ -898,14 +898,14 @@ export default function SessionRecapClient({
                     key={`${row.rank}-${row.displayName}`}
                     style={{
                       borderBottom: '1px solid rgba(148, 184, 224, 0.12)',
-                      background: row.rank <= 3 ? 'rgba(16, 185, 129, 0.06)' : 'transparent',
+                      background: row.rank <= 3 ? 'rgba(56, 189, 248, 0.06)' : 'transparent',
                     }}
                   >
                     <td
                       style={{
                         padding: '10px 12px',
                         fontWeight: 900,
-                        color: row.rank <= 3 ? '#10b981' : '#cbd5e1',
+                        color: row.rank <= 3 ? '#38bdf8' : '#cbd5e1',
                       }}
                     >
                       {`#${row.rank}`}
@@ -918,9 +918,9 @@ export default function SessionRecapClient({
                             style={{
                               padding: '2px 7px',
                               borderRadius: '999px',
-                              background: 'rgba(16, 185, 129, 0.2)',
-                              border: '1px solid #10b981',
-                              color: '#10b981',
+                              background: 'rgba(56, 189, 248, 0.2)',
+                              border: '1px solid #38bdf8',
+                              color: '#38bdf8',
                               fontSize: '10.5px',
                               fontWeight: 900,
                             }}
@@ -936,7 +936,7 @@ export default function SessionRecapClient({
                     <td style={{ padding: '10px 12px', color: '#f8fafc' }}>
                       {`${row.wins}W / ${row.podiums}P`}
                     </td>
-                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#10b981' }}>
+                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#38bdf8' }}>
                       {row.bounties}
                     </td>
                     <td style={{ padding: '10px 12px' }}>
@@ -969,9 +969,9 @@ export default function SessionRecapClient({
                             minHeight: '36px',
                             padding: '0 10px',
                             borderRadius: '8px',
-                            border: '1px solid rgba(16, 185, 129, 0.45)',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
                             background: '#060d1a',
-                            color: '#10b981',
+                            color: '#38bdf8',
                             textDecoration: 'none',
                             fontWeight: 800,
                             fontSize: '12px',
@@ -1045,7 +1045,7 @@ export default function SessionRecapClient({
         <div
           style={{
             background: '#081526',
-            border: '1.5px solid rgba(16, 185, 129, 0.45)',
+            border: '1.5px solid rgba(56, 189, 248, 0.45)',
             borderRadius: '16px',
             padding: '18px',
             display: 'flex',
@@ -1055,7 +1055,7 @@ export default function SessionRecapClient({
           }}
         >
           <div>
-            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
               1-Click Viral Host Cloning
             </div>
             <h2 style={{ margin: '4px 0 6px', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
@@ -1074,7 +1074,7 @@ export default function SessionRecapClient({
               minHeight: '46px',
               padding: '0 16px',
               borderRadius: '11px',
-              background: '#10b981',
+              background: '#38bdf8',
               color: '#060d1a',
               fontWeight: 900,
               fontSize: '13.5px',
@@ -1091,7 +1091,7 @@ export default function SessionRecapClient({
         data-testid="recap-viral-footer-cta"
         style={{
           background: '#0c192e',
-          border: '2px solid rgba(16, 185, 129, 0.48)',
+          border: '2px solid rgba(56, 189, 248, 0.48)',
           borderRadius: '18px',
           padding: '22px',
           display: 'flex',
@@ -1102,7 +1102,7 @@ export default function SessionRecapClient({
         }}
       >
         <div style={{ minWidth: 0, maxWidth: '640px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
             Zero-Cost Smarter.Poker Organizer Suite
           </div>
           <div style={{ fontSize: '19px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
@@ -1122,7 +1122,7 @@ export default function SessionRecapClient({
             minHeight: '48px',
             padding: '0 20px',
             borderRadius: '12px',
-            background: '#10b981',
+            background: '#38bdf8',
             color: '#060d1a',
             textDecoration: 'none',
             fontWeight: 900,

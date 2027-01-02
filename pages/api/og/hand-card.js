@@ -112,10 +112,10 @@ export default async function handler(req) {
         const isLoss = !isReview && !isWin && (result.toLowerCase().includes('lost') || amount.startsWith('-'));
         const accent = isReview
             ? '#83DEFF'
-            : (isWin ? '#4DE0A5' : (isLoss ? '#FF6B7A' : '#56D8FF'));
+            : (isWin ? '#F4F8FF' : (isLoss ? '#FF6B7A' : '#56D8FF'));
         const accentSoft = isReview
             ? 'rgba(131,222,255,0.14)'
-            : (isWin ? 'rgba(77,224,165,0.14)' : (isLoss ? 'rgba(255,107,122,0.14)' : 'rgba(86,216,255,0.14)'));
+            : (isWin ? 'rgba(244,248,255,0.14)' : (isLoss ? 'rgba(255,107,122,0.14)' : 'rgba(86,216,255,0.14)'));
         const badgeLabel = isReview ? 'Hand Review' : (amount || result || 'Hand Snapshot');
         const subtitle = [stakes, venue].filter(Boolean).join(' - ') || (isReview ? 'Hand Review' : 'Hand Snapshot');
 
@@ -349,7 +349,7 @@ export default async function handler(req) {
                                     display: 'flex',
                                     fontSize: 30,
                                     fontWeight: 800,
-                                    color: isReview ? '#F1F5FC' : (isWin ? '#4DE0A5' : (isLoss ? '#FF6B7A' : '#F1F5FC')),
+                                    color: isReview ? '#F1F5FC' : (isWin ? '#6ECFFE' : (isLoss ? '#FF6B7A' : '#F1F5FC')),
                                 }}>
                                     {isReview ? (reviewPosition || 'Not Shared') : (result || 'Not Shared')}
                                 </div>

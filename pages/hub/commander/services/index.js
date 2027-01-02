@@ -137,7 +137,7 @@ const SERVICE_TYPES = [
     label: 'Cash Out',
     description: 'Ready To Leave The Game',
     icon: DollarSign,
-    color: '#10B981',
+    color: '#F4F8FF',
   },
   {
     type: 'floor',
@@ -335,10 +335,10 @@ function ActiveRequestCard({ request, onCancel }) {
                   background: current
                     ? 'rgba(37, 99, 235, 0.22)'
                     : reached
-                      ? 'rgba(16, 185, 129, 0.14)'
+                      ? 'rgba(158, 227, 255, 0.14)'
                       : 'rgba(10, 21, 37, 0.8)',
-                  borderColor: current ? '#3B82F6' : reached ? '#10B981' : '#2A4560',
-                  color: current ? '#F8FAFC' : reached ? '#10B981' : '#5A7590',
+                  borderColor: current ? '#3B82F6' : reached ? '#9EE3FF' : '#2A4560',
+                  color: current ? '#F8FAFC' : reached ? '#9EE3FF' : '#5A7590',
                 }}
               >
                 {stage.label}
@@ -369,7 +369,7 @@ function ActiveRequestCard({ request, onCancel }) {
           </div>
           <div>
             <span className="text-[#9FB3C8] block">Comp Deducted</span>
-            <span className="font-bold text-[#10B981] tabular-nums">-${billing.compDeducted.toFixed(2)}</span>
+            <span className="font-bold text-[#9EE3FF] tabular-nums">-${billing.compDeducted.toFixed(2)}</span>
           </div>
           <div>
             <span className="text-[#9FB3C8] block">Cash Due</span>
@@ -533,7 +533,7 @@ function InSeatMenuBrowser({
                     {item.comp_eligible && (
                       <span
                         data-testid={`comp-eligible-badge-${item.id}`}
-                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]"
+                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#9EE3FF]/15 border border-[#9EE3FF]/40 text-[#9EE3FF]"
                       >
                         Comp Eligible
                       </span>
@@ -837,10 +837,10 @@ function TournamentDinnerPreOrderPanel({
             <div
               role="status"
               data-testid="dinner-preorder-confirmation"
-              className="rounded-xl p-3.5 bg-[#10B981]/12 border border-[#10B981]/40 space-y-2"
+              className="rounded-xl p-3.5 bg-[#9EE3FF]/12 border border-[#9EE3FF]/40 space-y-2"
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#10B981]">
+                <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#9EE3FF]">
                   <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Dinner Break Pre-Order Confirmed</span>
                 </div>
@@ -1167,7 +1167,7 @@ function RequestModal({ type, session, onSubmit, onClose }) {
 
           {type === 'cashout' && (
             <div className="cmd-inset rounded-xl p-4">
-              <p className="text-[#10B981] font-medium">Ready To Cash Out?</p>
+              <p className="text-[#9EE3FF] font-medium">Ready To Cash Out?</p>
               <p className="text-sm text-[#9FB3C8] mt-1">
                 A Chip Runner Will Come To Collect Your Chips And Bring Your Cash.
               </p>
@@ -1586,7 +1586,7 @@ export function InSeatTableConciergeSection({
             data-testid="concierge-status-banner"
             className={`rounded-xl p-3 border text-xs font-bold flex items-center gap-2 ${
               statusBanner.kind === 'success'
-                ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                ? 'bg-[#9EE3FF]/15 border-[#9EE3FF]/50 text-[#9EE3FF]'
                 : 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
             }`}
           >
@@ -1963,7 +1963,7 @@ export default function ServicesPage() {
           {successMessage && (
             <div
               role="status"
-              className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold bg-[#10B981]/20 border-b-2 border-[#10B981] text-[#10B981] flex items-center justify-center gap-2"
+              className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold bg-[#9EE3FF]/20 border-b-2 border-[#9EE3FF] text-[#9EE3FF] flex items-center justify-center gap-2"
             >
               <CheckCircle className="w-4 h-4" aria-hidden="true" />
               <span>{successMessage}</span>

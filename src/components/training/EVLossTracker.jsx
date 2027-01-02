@@ -51,8 +51,8 @@ function CumulativeEVChart({ handHistory, width = 500, height = 160 }) {
 
     const finalEV = data[data.length - 1].cumEV;
     const isPositive = finalEV >= 0;
-    const lineColor = isPositive ? '#22c55e' : '#ef4444';
-    const fillColor = isPositive ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)';
+    const lineColor = isPositive ? '#38bdf8' : '#ef4444';
+    const fillColor = isPositive ? 'rgba(56,189,248,0.1)' : 'rgba(239,68,68,0.1)';
 
     // Y-axis ticks
     const yTicks = [];
@@ -183,7 +183,7 @@ function PositionHeatmap({ handHistory }) {
                 const intensity = maxLoss > 0 ? Math.min(1, p.evLoss / maxLoss) : 0;
                 const color = p.evLoss > 0
                     ? `rgba(239, 68, 68, ${Math.max(0.1, intensity * 0.7)})`
-                    : 'rgba(34, 197, 94, 0.15)';
+                    : 'rgba(56, 189, 248, 0.15)';
                 return (
                     <div key={p.position} style={{
                         flex: 1, textAlign: 'center',
@@ -200,7 +200,7 @@ function PositionHeatmap({ handHistory }) {
                         </div>
                         <div style={{
                             fontSize: 12, fontWeight: 700, marginTop: 2,
-                            color: p.evLoss > 0 ? '#fca5a5' : '#86efac',
+                            color: p.evLoss > 0 ? '#fca5a5' : '#bae6fd',
                         }}>
                             {p.evLoss > 0 ? `-${p.evLoss.toFixed(1)}` : '0.0'}
                         </div>
@@ -273,7 +273,7 @@ function SpotTypeBreakdown({ handHistory }) {
                                     height: '100%', borderRadius: 4,
                                     background: data.evLoss > 0
                                         ? `linear-gradient(90deg, ${data.color}60, ${data.color}30)`
-                                        : 'rgba(34,197,94,0.2)',
+                                        : 'rgba(56,189,248,0.2)',
                                 }}
                             />
                             <span style={{
@@ -300,8 +300,8 @@ function SpotTypeBreakdown({ handHistory }) {
 function MistakeSeverityChart({ handHistory }) {
     const buckets = useMemo(() => {
         const bins = [
-            { label: '0 BB', min: 0, max: 0.001, count: 0, color: '#22c55e' },
-            { label: '<0.5', min: 0.001, max: 0.5, count: 0, color: '#4ade80' },
+            { label: '0 BB', min: 0, max: 0.001, count: 0, color: '#38bdf8' },
+            { label: '<0.5', min: 0.001, max: 0.5, count: 0, color: '#f4f8ff' },
             { label: '0.5-1', min: 0.5, max: 1, count: 0, color: '#86daff' },
             { label: '1-2', min: 1, max: 2, count: 0, color: '#86daff' },
             { label: '2-5', min: 2, max: 5, count: 0, color: '#ef4444' },
@@ -425,7 +425,7 @@ export default function EVLossTracker({ handHistory, compact = false }) {
                     </div>
                     <div style={{
                         fontSize: 20, fontWeight: 800, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
-                        color: summary.totalLoss > 0 ? '#ef4444' : '#22c55e',
+                        color: summary.totalLoss > 0 ? '#ef4444' : '#38bdf8',
                     }}>
                         {summary.totalLoss > 0 ? '-' : ''}{summary.totalLoss.toFixed(2)} BB
                     </div>

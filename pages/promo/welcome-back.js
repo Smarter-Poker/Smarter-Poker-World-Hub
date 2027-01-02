@@ -146,7 +146,7 @@ export default function WelcomeBackOfferPage() {
                 >
                     <div
                         style={{
-                            color: '#4fc1b3',
+                            color: '#62b6e4',
                             fontSize: '13px',
                             fontWeight: 800,
                             letterSpacing: '3px',
@@ -181,7 +181,7 @@ export default function WelcomeBackOfferPage() {
                         }}
                     >
                         <div style={{ background: '#101a24', border: '1px solid #1f3347', borderRadius: '12px', padding: '16px 14px' }}>
-                            <div style={{ color: '#4fc1b3', fontSize: '22px', fontWeight: 800 }}>25 Free Chips</div>
+                            <div style={{ color: '#62b6e4', fontSize: '22px', fontWeight: 800 }}>25 Free Chips</div>
                             <div style={{ color: '#8fa6bc', fontSize: '12.5px', marginTop: '4px' }}>In Kings Club (Code 25450)</div>
                         </div>
                         <div style={{ background: '#101a24', border: '1px solid #1f3347', borderRadius: '12px', padding: '16px 14px' }}>
@@ -236,8 +236,8 @@ export default function WelcomeBackOfferPage() {
                                     display: 'inline-block',
                                     width: '100%',
                                     textAlign: 'center',
-                                    background: '#4fc1b3',
-                                    color: '#041e1b',
+                                    background: '#62b6e4',
+                                    color: '#0e1a28',
                                     textDecoration: 'none',
                                     fontWeight: 800,
                                     fontSize: '16px',
@@ -253,13 +253,13 @@ export default function WelcomeBackOfferPage() {
                         <div
                             role="status"
                             style={{
-                                background: 'rgba(79, 193, 179, 0.12)',
-                                border: '1px solid rgba(79, 193, 179, 0.45)',
+                                background: 'rgba(98, 182, 228, 0.12)',
+                                border: '1px solid rgba(98, 182, 228, 0.45)',
                                 borderRadius: '12px',
                                 padding: '20px',
                             }}
                         >
-                            <div style={{ color: '#4fc1b3', fontWeight: 800, fontSize: '17px', marginBottom: '8px' }}>
+                            <div style={{ color: '#62b6e4', fontWeight: 800, fontSize: '17px', marginBottom: '8px' }}>
                                 Offer Accepted - Your Rewards Are Live
                             </div>
                             <p style={{ margin: '0 0 18px 0', color: '#d6e3f0', fontSize: '14px', lineHeight: 1.55 }}>
@@ -271,8 +271,8 @@ export default function WelcomeBackOfferPage() {
                                     display: 'inline-block',
                                     width: '100%',
                                     textAlign: 'center',
-                                    background: '#4fc1b3',
-                                    color: '#041e1b',
+                                    background: '#62b6e4',
+                                    color: '#0e1a28',
                                     textDecoration: 'none',
                                     fontWeight: 800,
                                     fontSize: '16px',
@@ -320,8 +320,8 @@ export default function WelcomeBackOfferPage() {
                             style={{
                                 display: 'block',
                                 width: '100%',
-                                background: '#4fc1b3',
-                                color: '#041e1b',
+                                background: '#62b6e4',
+                                color: '#0e1a28',
                                 border: 'none',
                                 fontWeight: 800,
                                 fontSize: '16px',

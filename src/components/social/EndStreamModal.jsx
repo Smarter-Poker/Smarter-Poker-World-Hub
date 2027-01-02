@@ -66,7 +66,7 @@ const C = {
   border: '#DADDE1',
   blue: '#1877F2',
   red: '#FA383E',
-  green: '#42B72A',
+  green: '#1D9BF0',
 };
 
 export function EndStreamModal({
@@ -581,7 +581,7 @@ export function EndStreamModal({
 
         {/* #13: No recording warning */}
         {!videoBlob && (
-          <div style={{ padding: '0 16px 16px', color: '#FFA500', fontSize: 13, fontWeight: 600 }}>
+          <div style={{ padding: '0 16px 16px', color: '#c8102e', fontSize: 13, fontWeight: 600 }}>
             Recording Not Available - This Stream Was Live-Only And Cannot Be Saved Or Posted.
           </div>
         )}

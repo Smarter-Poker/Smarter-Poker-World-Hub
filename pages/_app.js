@@ -153,6 +153,7 @@ import { SoundEngine } from '../src/audio/SoundEngine';
 import { AvatarProvider, useAvatar } from '../src/contexts/AvatarContext';
 import useEasterEggSweep from '../src/hooks/useEasterEggSweep';
 import usePresenceHeartbeat from '../src/hooks/usePresenceHeartbeat';
+import { usePresenceLocation } from '../src/hooks/usePresenceHeartbeat';
 import { ExternalLinkProvider } from '../src/components/ui/ExternalLinkContext';
 import { PushProvider } from '../src/contexts/PushContext';
 import { TrainingSettingsProvider } from '../src/contexts/TrainingSettingsContext';
@@ -201,6 +202,10 @@ const KingsClubAdOfferBanner = forMembers(() => import('../src/components/acquis
 import WorldCopyPolicy from '../src/components/ui/WorldCopyPolicy';
 import BottomNavBar, { BottomNavSpacer } from '../src/components/ui/BottomNavBar';
 const ActivePokerSeatLink = dynamic(() => import('../src/components/ui/ActivePokerSeatLink'), {
+  ssr: false,
+  loading: () => null,
+});
+const BackToClubLink = dynamic(() => import('../src/components/ui/BackToClubLink'), {
   ssr: false,
   loading: () => null,
 });
@@ -1008,6 +1013,9 @@ function EasterEggWatcher() {
 function PresenceHeartbeat() {
   const { user } = useAvatar();
   usePresenceHeartbeat(user?.id || null);
+  // Where they are, for their club's Player Management (2026-12-31).
+  // @see src/lib/presenceLocation.mjs
+  usePresenceLocation(user?.id || null);
   return null;
 }
 
@@ -1524,6 +1532,7 @@ export default function App({ Component, pageProps }) {
                               </PageErrorBoundary>
                               {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
                               {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path.startsWith('/hub') && <BackToClubLink />}
                               {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
                               {showBottomNav && (
                                 <BottomNavSpacer

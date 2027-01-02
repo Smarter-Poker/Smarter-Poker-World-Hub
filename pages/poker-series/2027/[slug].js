@@ -137,7 +137,7 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
             gap: 12,
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#7DD3FC', textTransform: 'uppercase' }}>
             {schedule.seasonWindow} · {schedule.signatureRegions}
           </div>
           <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900, lineHeight: 1.25 }}>
@@ -219,8 +219,8 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
                 padding: '0 16px',
                 borderRadius: 0,
                 background: '#0F172A',
-                color: '#4ADE80',
-                border: '1px solid rgba(74, 222, 128, 0.35)',
+                color: '#7DD3FC',
+                border: '1px solid rgba(125, 211, 252, 0.35)',
                 fontSize: 13,
                 fontWeight: 700,
                 textDecoration: 'none',
@@ -255,8 +255,8 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
                 padding: '0 16px',
                 borderRadius: 6,
                 background: '#06101F',
-                border: '1px solid rgba(74, 222, 128, 0.4)',
-                color: '#86EFAC',
+                border: '1px solid rgba(125, 211, 252, 0.4)',
+                color: '#BAE6FD',
                 fontSize: 13,
                 fontWeight: 800,
                 textDecoration: 'none',
@@ -301,7 +301,7 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
                   <strong style={{ fontSize: 13.5, color: '#38BDF8' }}>{row.quarter}</strong>
                   <div style={{ fontSize: 13, color: '#CBD5E1', marginTop: 2 }}>{row.focus}</div>
                 </div>
-                <span style={{ fontSize: 12.5, fontWeight: 800, color: '#86EFAC', alignSelf: 'center' }}>
+                <span style={{ fontSize: 12.5, fontWeight: 800, color: '#BAE6FD', alignSelf: 'center' }}>
                   {row.typicalMain}
                 </span>
               </div>

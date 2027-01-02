@@ -53,14 +53,14 @@ const SPOT_TYPES = [
 
 const SIZE_COLORS = {
     check: '#3b82f6',
-    s33: '#22c55e',
+    s33: '#f4f8ff',
     s50: '#06b6d4',
     s75: '#2563eb',
     s100: '#ef4444',
     s125: '#38bdf8',
     s150: '#38bdf8',
     fold: '#64748b',
-    call: '#22c55e',
+    call: '#f4f8ff',
     raise: '#60a5fa',
 };
 
@@ -431,7 +431,7 @@ function PostflopHandDetail({ hand, freqs, handClass, onClose }) {
                                 {i === 0 && sorted.length > 1 && (
                                     <span style={{
                                         position: 'absolute', left: 6, top: 3,
-                                        fontSize: 12, fontWeight: 700, color: '#4ade80',
+                                        fontSize: 12, fontWeight: 700, color: '#7dd3fc',
                                     }}>
                                         LOCAL PICK
                                     </span>

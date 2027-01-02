@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const MTT_STAGES = [
-  { stage: 'Early Levels (100+ BB)', icon: '○', color: '#22c55e',
+  { stage: 'Early Levels (100+ BB)', icon: '○', color: '#38bdf8',
     blinds: 'Levels 1-4 | Antes: None/Small',
     strategy: 'Play tight. Build a tight image. Speculate with small pairs and suited connectors deep-stacked.',
     avoid: 'Don\'t gamble for your tournament life early. The chips you win now are worth less than chips saved.',
@@ -39,7 +39,7 @@ export default function TournamentLifecycle() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ■ Tournament Lifecycle
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Adjust Strategy Through Every MTT Phase.</p>
@@ -67,8 +67,8 @@ export default function TournamentLifecycle() {
           </div>
         </div>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Strategy</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>Strategy</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{stage.strategy}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

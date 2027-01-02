@@ -202,7 +202,7 @@ export default function DailyTournamentsEmbedWidget({
                     {t.city ? <span style={{ color: '#94a3b8', fontWeight: 400 }}>{` (${t.city})`}</span> : null}
                   </td>
                   <td style={{ padding: '7px 8px', color: '#38bdf8', fontWeight: 700 }}>{t.buyIn}</td>
-                  <td style={{ padding: '7px 8px', color: '#34d399', fontWeight: 700 }}>{t.gtd}</td>
+                  <td style={{ padding: '7px 8px', color: '#5cc8fb', fontWeight: 700 }}>{t.gtd}</td>
                   <td style={{ padding: '7px 8px', color: '#cbd5e1' }}>{t.game}</td>
                 </tr>
               ))}

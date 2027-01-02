@@ -28,7 +28,7 @@ export default function PotOddsHUD({ potSize = 0, betToCall = 0, heroStack = 0, 
   // Color coding based on pot odds favorability
   const isGoodOdds = parseFloat(equityNeeded) < 25;
   const isMarginal = parseFloat(equityNeeded) >= 25 && parseFloat(equityNeeded) < 35;
-  const oddsColor = isGoodOdds ? '#22c55e' : isMarginal ? '#eab308' : '#ef4444';
+  const oddsColor = isGoodOdds ? '#38bdf8' : isMarginal ? '#86daff' : '#ef4444';
 
   return (
     <AnimatePresence>
@@ -74,7 +74,7 @@ export default function PotOddsHUD({ potSize = 0, betToCall = 0, heroStack = 0, 
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <span style={{ color: '#555', fontSize: 9, fontWeight: 700 }}>SPR</span>
             <span style={{
-              color: parseFloat(spr) > 8 ? '#22c55e' : parseFloat(spr) > 3 ? '#eab308' : '#ef4444',
+              color: parseFloat(spr) > 8 ? '#38bdf8' : parseFloat(spr) > 3 ? '#86daff' : '#ef4444',
               fontSize: 12, fontWeight: 800, fontVariantNumeric: 'tabular-nums',
             }}>
               {spr}

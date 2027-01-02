@@ -98,7 +98,7 @@ async function byIds(db, table, columns, field, ids) {
 
 export async function getCachedMessengerClubMetadata(db, clubIds) {
     return loadCachedMessengerClubAndPageMetadata(db, clubIds, {
-        fetchClubsByIds: (missingIds) => byIds(db, 'clubs', 'id,name,avatar_url,owner_id', 'id', missingIds),
+        fetchClubsByIds: (missingIds) => byIds(db, 'clubs', 'id,name,avatar_url,owner_id,lifecycle_status', 'id', missingIds),
         fetchSocialPagesByClubIds: (missingIds) =>
             byIds(db, 'social_pages', 'id,name,avatar_url,linked_entity_id,linked_entity_type', 'linked_entity_id', missingIds),
     });
@@ -111,7 +111,11 @@ export async function getMessengerClubs(db, userId) {
     const ids = [...new Set(memberships.map(m => m.club_id))];
     if (!ids.length) return [];
     const { clubsById, socialPagesByClubId } = await getCachedMessengerClubMetadata(db, ids);
-    const clubs = ids.map(id => clubsById.get(id)).filter(Boolean);
+    // A closed club keeps its messages, invoices and statements readable, after
+    // every club that is open: the first one is the one Messenger opens on.
+    const closed = club => club.lifecycle_status === 'retired';
+    const clubs = ids.map(id => clubsById.get(id)).filter(Boolean)
+        .sort((a, b) => Number(closed(a)) - Number(closed(b)));
     const agentClubIds = memberships.filter(m => AGENT_ROLES.has(m.role)).map(m => m.club_id);
     let activeAgentClubs = null;
     if (agentClubIds.length) {
@@ -144,6 +148,7 @@ export async function getMessengerClubs(db, userId) {
             canManage: isOwner || ADMIN_ROLES.has(role),
             canAccessNoticeBoard: canAccessNoticeBoard && STAFF_ROLES.has(role),
             role,
+            ...(closed(club) ? { closed: true } : {}),
         };
     });
 }

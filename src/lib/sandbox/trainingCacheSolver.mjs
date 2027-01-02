@@ -15,8 +15,8 @@ const ACTION_LABELS = {
 };
 
 const ACTION_COLORS = {
-  Fold: '#ef4444', Check: '#6b7280', Call: '#f59e0b',
-  Bet: '#3b82f6', Raise: '#22c55e', 'All-In': '#ec4899', Push: '#ec4899',
+  Fold: '#ef4444', Check: '#6b7280', Call: '#86daff',
+  Bet: '#3b82f6', Raise: '#38bdf8', 'All-In': '#ec4899', Push: '#ec4899',
 };
 
 function finite(value) {

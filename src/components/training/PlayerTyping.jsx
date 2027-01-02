@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const PLAYER_TYPES = [
-  { type: 'TAG (Tight-Aggressive)', icon: '◆', color: '#22c55e',
+  { type: 'TAG (Tight-Aggressive)', icon: '◆', color: '#38bdf8',
     stats: 'VPIP: 20-26% | PFR: 18-23% | AF: 2.5-4.0',
     style: 'Plays few hands, bets/raises when they play. The most winning player type.',
     exploit: 'Hard to exploit. Best approach: avoid big pots without big hands. They rarely bluff.',
@@ -39,7 +39,7 @@ export default function PlayerTyping() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         · Player Type System
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Classify Opponents And Exploit Their Tendencies.</p>
@@ -66,8 +66,8 @@ export default function PlayerTyping() {
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{ptype.style}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>How To Exploit</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>How To Exploit</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{ptype.exploit}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

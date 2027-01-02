@@ -6,7 +6,7 @@
    layout is src/components/tools/ToolPageShell.module.css, shipped only with
    tool pages (the _app CSS budget, __tests__/site-wide-payload-budget).
    Rims: chrome-stat.webp for sub-panels on top of the panels and buttons of
-   styles/smarterdesign.css. Inks: white, silver, ice; green and red only for
+   styles/smarterdesign.css. Inks: white, silver, ice; success ink and red only for
    real gains, losses and errors; Title Case at source, never uppercased.
    Law: __tests__/tool-pages-smarterdesign-shell.law.test.mjs */
 
@@ -62,7 +62,7 @@
 .sd-calc-share-buttons > .sd-button,
 .sd-calc-share-row > .sd-button { display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem; }
 .sd-calc-share-row > a.sd-button { flex: 1 1 100%; }
-.sd-calc-share [data-state='done'] { color: #dfffe6; }
+.sd-calc-share [data-state='done'] { color: #eaf8ff; }
 .sd-calc-share [data-state='done']::before { content: '\2713'; margin-right: 6px; color: var(--sd-house-green); }
 .sd-calc-subpanel {
   box-sizing: border-box;

@@ -16,7 +16,7 @@
  *      260-345 degrees (violet, purple, magenta, pink) - with real saturation;
  *   3. a reference to the retired painted chassis: painted-panels-v1 and the
  *      painted-controls-v1 utility well. Its framed icons went on 2026-12-31 and are not
- *      exempt; icons come from /images/smarterdesign/icons. Those references
+ *      exempt; icons come from /images/smarterdesign/icons-v3. Those references
  *      still exist on main, so this one is a RATCHET: each file's count is
  *      recorded in scripts/ci/pnm-smarterdesign-css-baseline.json and may
  *      only go down. Lower the baseline in the same commit that removes one.
@@ -69,7 +69,7 @@ export const EXEMPT_SELECTORS = Object.freeze([
 const INLINE_ALLOW = /pnm-sd-allow:\s*\S/;
 
 // All of it is retired. Its icons sat inside heavy metal frames (Dan, 2026-12-31:
-// every bulky icon replaced); icons now come from /images/smarterdesign/icons/.
+// every bulky icon replaced); icons now come from /images/smarterdesign/icons-v3/.
 const RETIRED_CHASSIS = /painted-panels-v1|painted-controls-v1\//g;
 export const BASELINE_PATH = 'scripts/ci/pnm-smarterdesign-css-baseline.json';
 
@@ -337,7 +337,7 @@ function selfTest() {
   assert(bannedBand(parseColor('#ec4899')), 'pink is banned');
   assert(!bannedBand(parseColor('#74dfff')), 'ice is allowed');
   assert(!bannedBand(parseColor('#9fbacc')), 'silver is allowed');
-  assert(!bannedBand(parseColor('#4dc660')), 'house green is allowed');
+  assert(!bannedBand(parseColor('#4dc660')), 'green is refused by the no-green law, not by this band');
   assert(!bannedBand(parseColor('#ef4444')), 'error red (hue 0) is allowed');
   assert(!bannedBand(parseColor('#2563eb')), 'cobalt is allowed');
   assert(!bannedBand(parseColor('rgba(245, 179, 1, 0)')), 'a transparent stop is not ink');
@@ -358,7 +358,7 @@ function selfTest() {
   assert(!rules.includes('banned-hue@4'), 'inline allow honoured: ' + rules);
   assert(rules.includes('retired-chassis@5'), 'retired chassis found: ' + rules);
   assert(rules.includes('banned-hue@6'), 'nested media rule found: ' + rules);
-  const icon = scanCss('.pnc-icon--x { background-image: url(/images/smarterdesign/icons/menu.webp); }', 'i.css');
+  const icon = scanCss('.pnc-icon--x { background-image: url(/images/smarterdesign/icons-v3/menu.webp); }', 'i.css');
   assert(icon.length === 0, 'frameless icons are allowed: ' + JSON.stringify(icon));
   const page = 'x\n<style jsx>{`\n  .g { color: #a855f7; }\n`}</style>\n';
   const blocks = styleBlocks(page);

@@ -163,12 +163,12 @@ function WeeklyWireTriviaBanner({ router }) {
                                 textAlign: 'left',
                                 fontSize: 14,
                                 fontWeight: 700,
-                                borderColor: isTheAnswer ? '#4ade80' : undefined,
+                                borderColor: isTheAnswer ? '#5b9dff' : undefined,
                             }}
                         >
                             <span>{`${opt.key}. ${opt.label}`}</span>
                             {isTheAnswer && (
-                                <span style={{ color: '#4ade80', fontSize: 12, fontWeight: 700 }}>
+                                <span style={{ color: '#5b9dff', fontSize: 12, fontWeight: 700 }}>
                                     Correct
                                 </span>
                             )}
@@ -183,12 +183,12 @@ function WeeklyWireTriviaBanner({ router }) {
                         marginTop: 14,
                         padding: '12px 16px',
                         background: 'var(--sd-ink, #040d18)',
-                        border: isCorrect ? '1px solid #4ade80' : '1px solid #86daff',
+                        border: isCorrect ? '1px solid #5b9dff' : '1px solid #86daff',
                     }}
                 >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                         {isCorrect ? (
-                            <span style={{ color: '#4ade80', fontSize: 13, fontWeight: 700 }}>
+                            <span style={{ color: '#5b9dff', fontSize: 13, fontWeight: 700 }}>
                                 Correct Solver Pick
                             </span>
                         ) : (
@@ -726,8 +726,8 @@ export default function TriviaHubPage({
                                         padding: '8px 12px',
                                         borderRadius: 8,
                                         background: '#050607',
-                                        border: `1px solid ${dailyCompleted ? '#4ade80' : '#86daff'}`,
-                                        color: dailyCompleted ? '#4ade80' : '#f2f7ff',
+                                        border: `1px solid ${dailyCompleted ? '#5b9dff' : '#86daff'}`,
+                                        color: dailyCompleted ? '#5b9dff' : '#f2f7ff',
                                         fontSize: 13,
                                         fontWeight: 700,
                                         textDecoration: 'none',

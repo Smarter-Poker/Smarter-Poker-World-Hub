@@ -338,7 +338,7 @@ export default function GameStartAlertsPanel() {
             <p role="alert" data-testid="game-alert-error" className="text-xs text-[#FCA5A5] font-medium">{error}</p>
           )}
           {success && (
-            <p role="status" className="text-xs text-[#10B981] font-medium">{success}</p>
+            <p role="status" className="text-xs text-[#38BDF8] font-medium">{success}</p>
           )}
 
           <button

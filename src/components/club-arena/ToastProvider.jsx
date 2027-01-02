@@ -35,10 +35,10 @@ function ensureToastKf() {
 }
 
 const TOAST_COLORS = {
-    success: { bg: 'rgba(34, 197, 94, 0.95)', icon: '✅', border: '#22c55e' },
+    success: { bg: 'rgba(56, 189, 248, 0.95)', icon: '✓', border: '#38bdf8' },
     error: { bg: 'rgba(239, 68, 68, 0.95)', icon: '❌', border: '#ef4444' },
     info: { bg: 'rgba(59, 130, 246, 0.95)', icon: 'ℹ️', border: '#3b82f6' },
-    warning: { bg: 'rgba(245, 158, 11, 0.95)', icon: '⚠️', border: '#f59e0b' },
+    warning: { bg: 'rgba(134, 218, 255, 0.95)', icon: '⚠️', border: '#86daff' },
 };
 
 const ToastContext = createContext(null);

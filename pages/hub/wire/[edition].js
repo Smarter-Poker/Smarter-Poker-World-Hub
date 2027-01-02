@@ -862,7 +862,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                             fontSize: '13.5px',
                         }}
                     >
-                        <Link href="/hub/wire" style={{ color: '#4fc1b3', textDecoration: 'none', fontWeight: 700 }}>
+                        <Link href="/hub/wire" style={{ color: '#62b6e4', textDecoration: 'none', fontWeight: 700 }}>
                             &larr; All Weekly Wire Editions
                         </Link>
                         <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -873,7 +873,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                     alignItems: 'center',
                                     gap: '6px',
                                     color: '#05070a',
-                                    background: '#4fc1b3',
+                                    background: '#62b6e4',
                                     borderRadius: 0,
                                     padding: '4px 13px',
                                     fontSize: '12.5px',
@@ -895,7 +895,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                     fontWeight: 700,
                                 }}
                             >
-                                <span aria-hidden="true" style={{ color: '#4fc1b3' }}>&#9679;</span>
+                                <span aria-hidden="true" style={{ color: '#62b6e4' }}>&#9679;</span>
                                 RSS Feed
                             </a>
                             <Link href="/tools" style={{ color: '#60a5fa', textDecoration: 'none', fontWeight: 700 }}>
@@ -928,7 +928,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                         >
                             <span
                                 style={{
-                                    color: '#4fc1b3',
+                                    color: '#62b6e4',
                                     fontSize: '12px',
                                     fontWeight: 800,
                                     letterSpacing: '2.8px',
@@ -1017,7 +1017,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                         </p>
                                         <Link
                                             href={toInternalHref(u.ctaUrl, '/hub')}
-                                            style={{ color: '#4fc1b3', fontSize: '13.5px', fontWeight: 800, textDecoration: 'none' }}
+                                            style={{ color: '#62b6e4', fontSize: '13.5px', fontWeight: 800, textDecoration: 'none' }}
                                         >
                                             {u.ctaLabel} &rarr;
                                         </Link>
@@ -1033,7 +1033,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                             style={{
                                 background: '#101a24',
                                 border: '1px solid #1b2c3d',
-                                borderLeft: '4px solid #4fc1b3',
+                                borderLeft: '4px solid #62b6e4',
                                 borderRadius: 0,
                                 padding: '24px 22px',
                                 marginBottom: '28px',
@@ -1041,7 +1041,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                         >
                             <div
                                 style={{
-                                    color: '#4fc1b3',
+                                    color: '#62b6e4',
                                     fontSize: '11.5px',
                                     fontWeight: 800,
                                     letterSpacing: '1.8px',
@@ -1101,12 +1101,12 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                                 textAlign: 'left',
                                                 cursor: 'pointer',
                                                 background: isCorrectOption
-                                                    ? 'rgba(79, 193, 179, 0.14)'
+                                                    ? 'rgba(244, 248, 255, 0.14)'
                                                     : isChosen
                                                       ? 'rgba(96, 165, 250, 0.14)'
                                                       : '#0b1118',
                                                 border: isCorrectOption
-                                                    ? '1px solid #4fc1b3'
+                                                    ? '1px solid #f4f8ff'
                                                     : isChosen
                                                       ? '1px solid #60a5fa'
                                                       : '1px solid #1b2c3d',
@@ -1126,7 +1126,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                                         width: '26px',
                                                         height: '26px',
                                                         borderRadius: 0,
-                                                        background: '#4fc1b3',
+                                                        background: '#62b6e4',
                                                         color: '#05070a',
                                                         fontSize: '12.5px',
                                                         fontWeight: 800,
@@ -1138,7 +1138,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                                 <span>{opt.label}</span>
                                             </span>
                                             {isCorrectOption && (
-                                                <span style={{ color: '#4fc1b3', fontSize: '12px', fontWeight: 800 }}>
+                                                <span style={{ color: '#62b6e4', fontSize: '12px', fontWeight: 800 }}>
                                                     Solver Line
                                                 </span>
                                             )}
@@ -1195,11 +1195,11 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                         marginTop: '14px',
                                         padding: '14px 16px',
                                         background: '#0b1118',
-                                        border: '1px solid #255c56',
+                                        border: '1px solid #355570',
                                         borderRadius: 0,
                                     }}
                                 >
-                                    <div style={{ color: '#4fc1b3', fontSize: '12.5px', fontWeight: 800, marginBottom: '4px' }}>
+                                    <div style={{ color: '#62b6e4', fontSize: '12.5px', fontWeight: 800, marginBottom: '4px' }}>
                                         {selectedSpotPick === spot.correctKey
                                             ? `Exact Solver Match (${spot.solverFrequency || 'Highest-EV Line'})`
                                             : `Solver Prefers Option ${spot.correctKey} (${spot.solverFrequency || 'Highest-EV Line'})`}
@@ -1218,10 +1218,10 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                         borderRadius: 0,
                                         background: '#0b1118',
                                         border: '1px solid #1b2c3d',
-                                        borderLeft: '3px solid #4fc1b3',
+                                        borderLeft: '3px solid #62b6e4',
                                     }}
                                 >
-                                    <div style={{ color: '#4fc1b3', fontSize: '11.5px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '4px' }}>
+                                    <div style={{ color: '#62b6e4', fontSize: '11.5px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '4px' }}>
                                         {`Last Issue's Solver Verdict · ${issue.previousSpotRecap.title}`}
                                     </div>
                                     <p style={{ margin: 0, color: '#c8d8e8', fontSize: '13px', lineHeight: 1.55 }}>
@@ -1253,7 +1253,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                             <h2
                                 style={{
                                     margin: '0 0 12px 0',
-                                    color: '#4fc1b3',
+                                    color: '#62b6e4',
                                     fontSize: '13px',
                                     fontWeight: 800,
                                     letterSpacing: '1.8px',
@@ -1304,7 +1304,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                         <div style={{ flex: 1, minWidth: 0 }}>
                                             <div
                                                 style={{
-                                                    color: '#4fc1b3',
+                                                    color: '#62b6e4',
                                                     fontSize: '11px',
                                                     fontWeight: 800,
                                                     letterSpacing: '1px',
@@ -1391,7 +1391,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                     <div style={{ color: '#9fb3c8', fontSize: '13px', marginBottom: '8px' }}>
                                         {[video.sourceName, video.duration].filter(Boolean).join(' - ')}
                                     </div>
-                                    <span style={{ color: '#4fc1b3', fontSize: '13.5px', fontWeight: 800 }}>
+                                    <span style={{ color: '#62b6e4', fontSize: '13.5px', fontWeight: 800 }}>
                                         Watch In Video Library &rarr;
                                     </span>
                                 </div>
@@ -1484,11 +1484,11 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                 {trivia.categoryLabel && (
                                     <span
                                         style={{
-                                            color: '#4fc1b3',
+                                            color: '#62b6e4',
                                             fontSize: '11.5px',
                                             fontWeight: 700,
-                                            background: 'rgba(79, 193, 179, 0.12)',
-                                            border: '1px solid rgba(79, 193, 179, 0.3)',
+                                            background: 'rgba(98, 182, 228, 0.12)',
+                                            border: '1px solid rgba(98, 182, 228, 0.3)',
                                             padding: '2px 8px',
                                             borderRadius: 0,
                                         }}
@@ -1520,12 +1520,12 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                                 textAlign: 'left',
                                                 cursor: 'pointer',
                                                 background: isAnswer
-                                                    ? 'rgba(79, 193, 179, 0.16)'
+                                                    ? 'rgba(244, 248, 255, 0.16)'
                                                     : isPicked
                                                         ? 'rgba(96, 165, 250, 0.16)'
                                                         : '#101a24',
                                                 border: isAnswer
-                                                    ? '1px solid #4fc1b3'
+                                                    ? '1px solid #f4f8ff'
                                                     : isPicked
                                                         ? '1px solid #60a5fa'
                                                         : '1px solid #1b2c3d',
@@ -1536,7 +1536,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                         >
                                             <span>{`${opt.key}. ${opt.label}`}</span>
                                             {isAnswer && (
-                                                <span style={{ color: '#4fc1b3', fontSize: '11.5px', fontWeight: 800 }}>
+                                                <span style={{ color: '#62b6e4', fontSize: '11.5px', fontWeight: 800 }}>
                                                     Correct
                                                 </span>
                                             )}
@@ -1552,12 +1552,12 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                         padding: '14px 16px',
                                         borderRadius: 0,
                                         background: '#101a24',
-                                        border: selectedTriviaKey === trivia.answerKey ? '1px solid #4fc1b3' : '1px solid #60a5fa',
+                                        border: selectedTriviaKey === trivia.answerKey ? '1px solid #f4f8ff' : '1px solid #60a5fa',
                                     }}
                                 >
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
                                         {selectedTriviaKey === trivia.answerKey ? (
-                                            <span style={{ color: '#4fc1b3', fontSize: '13px', fontWeight: 800 }}>
+                                            <span style={{ color: '#f4f8ff', fontSize: '13px', fontWeight: 800 }}>
                                                 Correct Solver Pick
                                             </span>
                                         ) : (
@@ -1602,12 +1602,12 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                         borderRadius: 0,
                                         background: '#101a24',
                                         border: '1px solid #1b2c3d',
-                                        borderLeft: '3px solid #4fc1b3',
+                                        borderLeft: '3px solid #62b6e4',
                                     }}
                                 >
                                     <div
                                         style={{
-                                            color: '#4fc1b3',
+                                            color: '#62b6e4',
                                             fontSize: '11.5px',
                                             fontWeight: 800,
                                             letterSpacing: '1.6px',
@@ -1649,7 +1649,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                     <h2
                                         style={{
                                             margin: '0 0 12px 0',
-                                            color: '#4fc1b3',
+                                            color: '#62b6e4',
                                             fontSize: '13px',
                                             fontWeight: 800,
                                             letterSpacing: '1.8px',
@@ -1679,7 +1679,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                                         href="/hub/club-arena/?join=25450"
                                                         style={{
                                                             display: 'inline-block',
-                                                            background: '#4fc1b3',
+                                                            background: '#62b6e4',
                                                             color: '#05070a',
                                                             textDecoration: 'none',
                                                             fontWeight: 800,
@@ -1730,7 +1730,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                         }}
                     >
                         <div style={{ flex: '1 1 280px' }}>
-                            <div style={{ color: '#4fc1b3', fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.6px', textTransform: 'uppercase' }}>
+                            <div style={{ color: '#62b6e4', fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.6px', textTransform: 'uppercase' }}>
                                 Take A Seat Tonight
                             </div>
                             <div style={{ color: '#ffffff', fontSize: '19px', fontWeight: 800, margin: '4px 0 6px 0' }}>
@@ -1761,7 +1761,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                 href="/hub/club-arena/?join=25450"
                                 style={{
                                     display: 'inline-block',
-                                    background: '#4fc1b3',
+                                    background: '#62b6e4',
                                     color: '#05070a',
                                     textDecoration: 'none',
                                     fontWeight: 800,
@@ -1818,7 +1818,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                     gap: '8px',
                                     background: '#0b1118',
                                     border: '1px solid #1b2c3d',
-                                    color: '#4fc1b3',
+                                    color: '#62b6e4',
                                     textDecoration: 'none',
                                     fontWeight: 800,
                                     fontSize: '13.5px',

@@ -10,7 +10,7 @@ const MIXED_CONCEPTS = [
     detail: 'GTO solvers mix between betting and checking (or different sizes) to stay unexploitable. If you always bet with a hand, opponents can exploit that pattern.',
     example: 'Solver checks AK on A♠7♦2♣ about 40% of the time. Why? To protect the checking range and trap.',
     practical: 'You don\'t need to mix perfectly. Use a simplified strategy: always bet with your strongest and weakest hands, check the middle.' },
-  { concept: 'Indifference Principle', icon: '', color: '#22c55e',
+  { concept: 'Indifference Principle', icon: '', color: '#38bdf8',
     detail: 'At equilibrium, mixed strategy hands are indifferent between actions - each action has the SAME EV. The solver picks frequencies to make the opponent indifferent too.',
     example: 'If you\'re mixed between bet and check with KQ on a K-high board, both options are worth exactly the same in EV.',
     practical: 'If both options are equal EV, just pick one and be consistent. The error is small either way.' },
@@ -62,8 +62,8 @@ export default function MixedStrategyGuide() {
             <div style={{ fontSize: 12, fontWeight: 700, color: concept.color }}>Example</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{concept.example}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Practical Application</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>Practical Application</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{concept.practical}</div>
           </div>
         </div>

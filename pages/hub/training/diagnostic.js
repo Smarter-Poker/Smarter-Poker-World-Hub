@@ -157,7 +157,7 @@ function PillarRadarChart({ axes }) {
             cx={pt.x}
             cy={pt.y}
             r="4"
-            fill={axes[i].accuracyPct === null ? '#64748b' : axes[i].accuracyPct >= 75 ? '#22c55e' : '#38bdf8'}
+            fill={axes[i].accuracyPct === null ? '#64748b' : axes[i].accuracyPct >= 75 ? '#f4f8ff' : '#38bdf8'}
             stroke="#0f172a"
             strokeWidth="1.5"
           >
@@ -540,7 +540,7 @@ export default function DiagnosticPage() {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <strong style={{ color: '#e2e8f0', fontSize: 13 }}>SM-2 Spaced-Repetition Leak Queue</strong>
-                    <span style={{ color: sm2Queue.dueCount > 0 ? '#38bdf8' : '#6ee7b7', fontWeight: 800, fontSize: 13 }}>
+                    <span style={{ color: sm2Queue.dueCount > 0 ? '#38bdf8' : '#a5dcfb', fontWeight: 800, fontSize: 13 }}>
                       {sm2Queue.dueCount} Due Now
                     </span>
                   </div>
@@ -567,12 +567,12 @@ export default function DiagnosticPage() {
                       padding: '12px 14px',
                       borderRadius: 8,
                       background: 'rgba(15, 23, 42, 0.72)',
-                      border: '1px solid rgba(34, 197, 94, 0.28)',
+                      border: '1px solid rgba(244, 248, 255, 0.28)',
                       display: 'grid',
                       gap: 6,
                     }}
                   >
-                    <strong style={{ color: '#6ee7b7', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                    <strong style={{ color: '#a5dcfb', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 }}>
                       Recommended Poker Academy Course ({weakestPillar.label})
                     </strong>
                     <span style={{ color: '#e2e8f0', fontSize: 13, fontWeight: 700 }}>{weakestPillar.academyTitle}</span>
@@ -707,14 +707,14 @@ export default function DiagnosticPage() {
                       const bg = acc === null
                         ? 'rgba(15, 23, 42, 0.72)'
                         : acc >= 80
-                          ? 'rgba(34, 197, 94, 0.24)'
+                          ? 'rgba(244, 248, 255, 0.24)'
                           : acc >= 60
                             ? 'rgba(56, 189, 248, 0.22)'
                             : 'rgba(239, 68, 68, 0.28)';
                       const border = acc === null
                         ? '1px solid rgba(148, 163, 184, 0.22)'
                         : acc >= 80
-                          ? '1px solid #22C55E'
+                          ? '1px solid #F4F8FF'
                           : acc >= 60
                             ? '1px solid #38BDF8'
                             : '1px solid #EF4444';
@@ -867,7 +867,7 @@ export default function DiagnosticPage() {
                             <span style={{ color: '#38bdf8' }}>
                               EV Loss: {evVal !== null && Number.isFinite(Number(evVal)) ? `${Number(evVal).toFixed(3)} BB` : 'Unmeasured'}
                             </span>
-                            <span style={{ color: Number(usdVal) >= 0 ? '#34d399' : '#f87171' }}>
+                            <span style={{ color: Number(usdVal) >= 0 ? '#f4f8ff' : '#f87171' }}>
                               Net: {Number(usdVal) >= 0 ? '+' : '-'}${Math.abs(Number(usdVal)).toLocaleString()}
                             </span>
                           </div>

@@ -263,7 +263,7 @@ export default function DealerAmbassadorCard() {
                   gap: 10,
                   padding: '8px 12px',
                   background: '#06101f',
-                  border: '1px solid rgba(52, 211, 153, 0.45)',
+                  border: '1px solid rgba(92, 200, 251, 0.45)',
                   borderRadius: 0,
                   marginBottom: 14,
                 }}
@@ -271,7 +271,7 @@ export default function DealerAmbassadorCard() {
                 <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>
                   Ambassador Code
                 </span>
-                <strong style={{ fontSize: 15, fontWeight: 900, color: '#34d399', letterSpacing: '0.04em' }}>
+                <strong style={{ fontSize: 15, fontWeight: 900, color: '#5cc8fb', letterSpacing: '0.04em' }}>
                   {dealerCode}
                 </strong>
               </div>
@@ -316,7 +316,7 @@ export default function DealerAmbassadorCard() {
                   </div>
                   <div
                     data-testid="dealer-referred-players-count"
-                    style={{ fontSize: 22, fontWeight: 800, color: '#34d399', marginTop: 2 }}
+                    style={{ fontSize: 22, fontWeight: 800, color: '#5cc8fb', marginTop: 2 }}
                   >
                     {card.referred_players_count}
                   </div>
@@ -362,9 +362,9 @@ export default function DealerAmbassadorCard() {
                   style={{
                     minHeight: 44,
                     padding: '10px 18px',
-                    background: copied ? 'rgba(16, 185, 129, 0.2)' : '#00d4ff',
-                    color: copied ? '#34d399' : '#06101f',
-                    border: copied ? '1px solid #10b981' : '1px solid #38bdf8',
+                    background: copied ? 'rgba(244, 248, 255, 0.2)' : '#00d4ff',
+                    color: copied ? '#5cc8fb' : '#06101f',
+                    border: copied ? '1px solid #f4f8ff' : '1px solid #38bdf8',
                     borderRadius: 0,
                     fontSize: 14,
                     fontWeight: 900,

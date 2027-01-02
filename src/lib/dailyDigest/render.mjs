@@ -6,7 +6,7 @@
  * __tests__/daily-digest.test.mjs. The look matches the Pep Nation Lab digest
  * (dark card, teal accent, red only where a rule fired).
  */
-import { homeGameHostRows, homeGamesRows } from './homeGames.mjs';
+import { homeGameHostRows, homeGamesRows, weekRows } from './homeGames.mjs';
 import { hubStuckRows } from './hubStuck.mjs';
 import { searchGrowthRows } from './searchGrowth.mjs';
 
@@ -17,10 +17,10 @@ const C = {
     line: '#1e2632',
     text: '#e7edf3',
     muted: '#8a97a8',
-    teal: '#4fc1b3',
+    teal: '#62b6e4',
     red: '#ef4444',
-    amber: '#f59e0b',
-    green: '#22c55e',
+    amber: '#86daff',
+    green: '#f4f8ff',
 };
 
 export function esc(v) {
@@ -183,6 +183,10 @@ const SECTION_DEFS = [
             { label: 'Estimated Active VIP MRR', path: 'sales.vip_active_breakdown.mrr_usd', fmt: fmtUsd, naIfMissing: true },
             { label: 'Upcoming 7d VIP Renewals', path: 'sales.vip_upcoming_7d.renewing_count', fmt: fmtInt, extra: 'sales.vip_upcoming_7d.renewing_usd', naIfMissing: true },
             { label: '$1 Promo To $20 Renewal Rate', path: 'sales.vip_promo_conversion.rate', fmt: fmtShare, naIfMissing: true },
+            { label: '$1 VIP Offer Seen', path: 'vip_funnel.offer_seen', fmt: fmtInt, naIfMissing: true },
+            { label: '$1 VIP Checkouts Started', path: 'vip_funnel.checkout_started', fmt: fmtInt, naIfMissing: true },
+            { label: '$1 VIP Stripe Sessions Opened', path: 'vip_funnel.sessions_created', fmt: fmtInt, naIfMissing: true },
+            { label: '$1 VIP Seen-To-Paid Rate', path: 'vip_funnel.seen_to_paid_rate', fmt: fmtShare, naIfMissing: true },
             { label: 'VIP Plan Switches', path: 'sales.vip_plan_switches', fmt: fmtInt },
             { label: 'Test VIP Checkouts (Excluded)', path: 'sales.vip_test_excluded', fmt: fmtInt, naIfMissing: true, quiet: true },
             { label: 'Store Purchases (Diamonds)', path: 'sales.store_purchases.count', fmt: fmtInt },
@@ -190,6 +194,10 @@ const SECTION_DEFS = [
             { label: 'Merch Shipped / Delivered', path: 'sales.merch_shipped', fmt: fmtInt, extraRaw: 'sales.merch_delivered' },
             { label: 'Refunds', path: 'sales.refunds_usd', fmt: fmtUsd, redIf: (v) => Number(v) > 0 },
             { label: 'Disputes', path: 'sales.disputes', fmt: fmtInt, redIf: (v) => Number(v) > 0 },
+        ],
+        breakdowns: [
+            { label: '$1 VIP Checkouts By Entry Channel', path: 'vip_funnel.by_entry', skipIfEmpty: true },
+            { label: '$1 VIP Signups By Payment Method', path: 'vip_funnel.payment_instruments', skipIfEmpty: true },
         ],
     },
     {
@@ -309,6 +317,11 @@ function cardOpen(title) {
         + `<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;background:${C.row};border:1px solid ${C.line};border-radius:10px;border-collapse:separate;overflow:hidden;">`;
 }
 const cardClose = '</table></td></tr>';
+
+function hasBreakdownEntries(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+    return Object.values(obj).some((v) => Number(v) !== 0 && Number.isFinite(Number(v)));
+}
 
 function breakdownText(obj) {
     if (!obj || typeof obj !== 'object') return '';
@@ -433,6 +446,25 @@ function attentionStatusLabel(item) {
     return ATTENTION_STATUS_LABELS[item.status] || 'Not Yet Picked Up';
 }
 
+/**
+ * Formats the top blocker from a `db_activity_snapshot` array captured by
+ * `public.fn_ca_post_commit_lag_watch()`. Pure, never emits em dashes.
+ */
+export function formatTopDbBlocker(snapshot) {
+    const rows = Array.isArray(snapshot)
+        ? snapshot
+        : (Array.isArray(snapshot?.db_activity_snapshot) ? snapshot.db_activity_snapshot : []);
+    const top = rows.find((r) => r && typeof r === 'object' && (r.wait_event || r.query_prefix || r.state));
+    if (!top) return '';
+    const waitParts = [top.wait_event_type, top.wait_event].filter(Boolean).map((s) => String(s).trim());
+    const waitLabel = waitParts.length ? waitParts.join(':') : String(top.state || 'active').trim();
+    const ageNum = num(top.age_s);
+    const ageSuffix = ageNum !== null ? ` (${fmtNum(ageNum, 1)}s)` : '';
+    const rawQuery = String(top.query_prefix || '').replace(/\s+/g, ' ').trim();
+    const querySuffix = rawQuery ? `: ${cleanClip(rawQuery, 90)}` : '';
+    return `[Top blocker: ${waitLabel}${ageSuffix}${querySuffix}]`;
+}
+
 /** One line per alert type: durable repair and recovery evidence for its original records. */
 export function alertFixLines(it) {
     if (!Array.isArray(it?.fixes)) return [];
@@ -456,7 +488,11 @@ export function alertFixLines(it) {
         const recurrenceNote = Number.isFinite(f.recurrence_count_7d) && f.recurrence_count_7d >= 3
             ? ` [Escalated: ${fmtInt(f.recurrence_count_7d)} unverified self-recoveries in 7d]`
             : '';
-        return `${f.alertname}: ${lines.join('; ')}${recurrenceNote}`;
+        const blockerSnap = f.db_activity_snapshot
+            || (f.alertname === 'fn_ca_post_commit_lag_watch' ? it?.detail?.db_activity_snapshot : null);
+        const blockerText = formatTopDbBlocker(blockerSnap);
+        const blockerNote = blockerText ? ` ${blockerText}` : '';
+        return `${f.alertname}: ${lines.join('; ')}${recurrenceNote}${blockerNote}`;
     });
 }
 
@@ -507,7 +543,7 @@ export function attentionHtml(digest) {
     const fleetItems = openItems.filter((it) => !isOwnerActionAttentionItem(it) && !isBusinessOpsAttentionItem(it));
     const allFixed = openItems.length === 0 && fixedItems.length > 0;
     const borderColor = allFixed ? C.green : C.red;
-    const bgColor = allFixed ? '#0d1a12' : '#1a0d10';
+    const bgColor = allFixed ? '#0f1722' : '#1a0d10';
     const titleColor = allFixed ? C.green : C.red;
     const investigatingRecovered = items.filter(recoveredUnderInvestigation).length;
     const investigationDetail = investigatingRecovered ? ` (including ${fmtInt(investigatingRecovered)} recovered)` : '';
@@ -1457,7 +1493,7 @@ function limiterRefusalCard(digest) {
 
 function homeGamesCard(digest) {
     const card = (title, rows) => (rows.length ? cardOpen(title) + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose : '');
-    return card('Home Games', homeGamesRows(digest)) + card('Home Game Hosts', homeGameHostRows(digest));
+    return card('Home Games', homeGamesRows(digest)) + card('Home Game Hosts', homeGameHostRows(digest)) + card('Poker Near Me This Week', weekRows(digest));
 }
 
 function hubStuckCard(digest) {
@@ -1624,7 +1660,9 @@ export function buildHtml(digest, opts = {}) {
             body += rowHtml(r.label, `${r.bars}${esc(r.value)}`, r.sub, r.red, r.quiet);
         }
         for (const b of def.breakdowns || []) {
-            body += rowHtml(b.label, `<span style="font-weight:400;font-size:12px;color:${C.muted};">${esc(breakdownText(get(m, b.path)))}</span>`, '', false, false);
+            const rawBreakdown = get(m, b.path);
+            if (b.skipIfEmpty && !hasBreakdownEntries(rawBreakdown)) continue;
+            body += rowHtml(b.label, `<span style="font-weight:400;font-size:12px;color:${C.muted};">${esc(breakdownText(rawBreakdown))}</span>`, '', false, false);
         }
         body += cardClose;
         if (def.title === 'Growth') body += signupsCard(digest) + funnelCard(m);
@@ -1649,7 +1687,7 @@ export function buildHtml(digest, opts = {}) {
 
     const viewUrl = opts.viewUrl ? `<a href="${esc(opts.viewUrl)}" style="display:inline-block;margin:0 8px 8px 0;background:transparent;color:${C.teal};border:1px solid ${C.teal};text-decoration:none;font-weight:700;font-size:14px;padding:13px 22px;border-radius:8px;">View This Digest Online</a>` : '';
     const buttons = `<tr><td style="padding:26px 0 10px 0;">`
-        + `<a href="${esc(opts.dashboardUrl || 'https://smarter.poker/admin')}" style="display:inline-block;margin:0 8px 8px 0;background:${C.teal};color:#05221f;text-decoration:none;font-weight:700;font-size:14px;padding:14px 24px;border-radius:8px;">Open The Admin Dashboard</a>${viewUrl}</td></tr>`;
+        + `<a href="${esc(opts.dashboardUrl || 'https://smarter.poker/admin')}" style="display:inline-block;margin:0 8px 8px 0;background:${C.teal};color:#101e2d;text-decoration:none;font-weight:700;font-size:14px;padding:14px 24px;border-radius:8px;">Open The Admin Dashboard</a>${viewUrl}</td></tr>`;
 
     const footer = `<tr><td style="padding:18px 0 0 0;border-top:1px solid ${C.line};color:${C.muted};font-size:11px;line-height:1.6;">`
         + `Data window: ${esc(get(digest, 'metrics.window.start'))} to ${esc(get(digest, 'metrics.window.end'))} (Central day ${esc(digest.day)}). `
@@ -2140,6 +2178,11 @@ export function buildText(digest, opts = {}) {
         lines.push('', 'HOME GAME HOSTS');
         for (const [label, value, sub] of hostRows) lines.push(`${label}: ${value}  (${sub})`);
     }
+    const week = weekRows(digest);
+    if (week.length) {
+        lines.push('', 'POKER NEAR ME THIS WEEK');
+        for (const [label, value, sub] of week) lines.push(`${label}: ${value}  (${sub})`);
+    }
     const stuck = hubStuckRows(digest);
     if (stuck.length) {
         lines.push('', 'WHERE PLAYERS GOT STUCK THIS WEEK');
@@ -2172,7 +2215,11 @@ export function buildText(digest, opts = {}) {
         lines.push('');
         lines.push(def.title.toUpperCase());
         for (const r of sectionRows(def, digest)) lines.push(`${r.label}: ${r.value}${r.sub ? `  (${r.sub})` : ''}`);
-        for (const b of def.breakdowns || []) lines.push(`${b.label}: ${breakdownText(get(digest.metrics, b.path))}`);
+        for (const b of def.breakdowns || []) {
+            const rawBreakdown = get(digest.metrics, b.path);
+            if (b.skipIfEmpty && !hasBreakdownEntries(rawBreakdown)) continue;
+            lines.push(`${b.label}: ${breakdownText(rawBreakdown)}`);
+        }
         if (def.title === 'Platform Health') {
             const cut = engineCutoverRow(digest);
             if (cut) lines.push(`${cut[0]}: ${cut[1]}  (${cut[2]})`);

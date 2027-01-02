@@ -115,7 +115,7 @@ function ThinValueTrainer() {
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 16 }}>
             <button onClick={() => handleChoice('bet')} style={{
               padding: '14px 32px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700,
-              cursor: 'pointer', background: '#10b981', color: '#fff', flex: 1, maxWidth: 180,
+              cursor: 'pointer', background: '#0369a1', color: '#fff', flex: 1, maxWidth: 180,
             }}>Bet For Value</button>
             <button onClick={() => handleChoice('check')} style={{
               padding: '14px 32px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700,
@@ -129,18 +129,18 @@ function ThinValueTrainer() {
           <div>
             <div style={{
               padding: 12, borderRadius: 8, marginBottom: 12, textAlign: 'center',
-              background: userChoice === spot.correct ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-              border: `1px solid ${userChoice === spot.correct ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+              background: userChoice === spot.correct ? 'rgba(56,189,248,0.1)' : 'rgba(239,68,68,0.1)',
+              border: `1px solid ${userChoice === spot.correct ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)'}`,
             }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: userChoice === spot.correct ? '#10b981' : '#ef4444' }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: userChoice === spot.correct ? '#38bdf8' : '#ef4444' }}>
                 {userChoice === spot.correct ? '✓ Correct!': `✕ Optimal: ${spot.action}`}
               </div>
             </div>
 
             {/* EV Comparison */}
             <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-              <div style={{ flex: 1, padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, textAlign: 'center', border: spot.correct === 'bet' ? '1px solid rgba(16,185,129,0.3)' : '1px solid rgba(255,255,255,0.06)' }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: '#10b981' }}>{spot.evBet}</div>
+              <div style={{ flex: 1, padding: 10, background: 'rgba(56,189,248,0.06)', borderRadius: 8, textAlign: 'center', border: spot.correct === 'bet' ? '1px solid rgba(56,189,248,0.3)' : '1px solid rgba(255,255,255,0.06)' }}>
+                <div style={{ fontSize: 16, fontWeight: 800, color: '#38bdf8' }}>{spot.evBet}</div>
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>EV Of Betting</div>
               </div>
               <div style={{ flex: 1, padding: 10, background: 'rgba(107,114,128,0.06)', borderRadius: 8, textAlign: 'center', border: spot.correct === 'check' ? '1px solid rgba(107,114,128,0.3)' : '1px solid rgba(255,255,255,0.06)' }}>
@@ -151,8 +151,8 @@ function ThinValueTrainer() {
 
             {/* Range Breakdown */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
-              <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 6, borderLeft: '3px solid #10b981' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: '#10b981' }}>Called By: </span>
+              <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 6, borderLeft: '3px solid #38bdf8' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>Called By: </span>
                 <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{spot.calledBy}</span>
               </div>
               <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 6, borderLeft: '3px solid #ef4444' }}>

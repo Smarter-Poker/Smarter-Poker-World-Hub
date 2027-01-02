@@ -106,7 +106,7 @@ const getTriggerBadge = (scriptName: string): { label: string; color: string; ic
             return { label: 'FEAR TEST', color: '#86daff', icon: ''};
         case 'winning_streaks':
         case 'greed_test':
-            return { label: 'GREED CHECK', color: '#00ff88', icon: ''};
+            return { label: 'GREED CHECK', color: '#f4f8ff', icon: ''};
         case 'patience':
             return { label: 'PATIENCE TEST', color: '#00d4ff', icon: '⏳' };
         default:
@@ -267,11 +267,11 @@ const MentalGym: React.FC<MentalGymProps> = ({
                             {choice.emotionalType && (
                                 <span style={{
                                     ...styles.emotionalTag,
-                                    background: choice.emotionalType === 'rational' ? 'rgba(0, 255, 136, 0.2)' :
+                                    background: choice.emotionalType === 'rational' ? 'rgba(244, 248, 255, 0.2)' :
                                         choice.emotionalType === 'impulsive' ? 'rgba(255, 68, 68, 0.2)' :
                                             choice.emotionalType === 'aggressive' ? 'rgba(56, 189, 248, 0.2)' :
                                                 'rgba(100, 100, 100, 0.2)',
-                                    color: choice.emotionalType === 'rational' ? '#00ff88' :
+                                    color: choice.emotionalType === 'rational' ? '#f4f8ff' :
                                         choice.emotionalType === 'impulsive' ? '#ff4444' :
                                             choice.emotionalType === 'aggressive' ? '#38bdf8' :
                                                 '#888',
@@ -298,7 +298,7 @@ const MentalGym: React.FC<MentalGymProps> = ({
                             animate={{ scale: 1, y: 0 }}
                             style={{
                                 ...styles.resultCard,
-                                borderColor: resultFeedback.isCorrect ? '#00ff88' : '#ff4444',
+                                borderColor: resultFeedback.isCorrect ? '#f4f8ff' : '#ff4444',
                             }}
                         >
                             <div style={{
@@ -310,7 +310,7 @@ const MentalGym: React.FC<MentalGymProps> = ({
                             <div style={{
                                 fontSize: 28,
                                 fontWeight: 800,
-                                color: resultFeedback.isCorrect ? '#00ff88' : '#ff4444',
+                                color: resultFeedback.isCorrect ? '#f4f8ff' : '#ff4444',
                                 marginBottom: 16,
                             }}>
                                 {resultFeedback.isCorrect ? 'GOOD DECISION!' : 'WRONG CHOICE'}

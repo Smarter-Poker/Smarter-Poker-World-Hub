@@ -34,7 +34,7 @@ const SUITS = [
 ];
 
 const ACTION_COLORS = {
-    bet_small: '#22c55e',
+    bet_small: '#f4f8ff',
     bet_medium: '#06b6d4',
     bet_large: '#3b82f6',
     bet_pot: '#ef4444',
@@ -277,7 +277,7 @@ const RunoutCell = memo(({ rank, suit, strategy, isDead, isSelected, onClick }) 
                         Hand: {strategy.handClass?.replace(/_/g, ' ')}
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                        <span style={{ color: '#22c55e', fontWeight: 700 }}>Bet {strategy.betFreq}%</span>
+                        <span style={{ color: '#f4f8ff', fontWeight: 700 }}>Bet {strategy.betFreq}%</span>
                         <span style={{ color: '#64748b', fontWeight: 700 }}>Chk {strategy.checkFreq}%</span>
                     </div>
                     {strategy.sizes && Object.keys(strategy.sizes || {}).length > 0 && (

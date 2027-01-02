@@ -563,6 +563,14 @@ export default function PokerClubStartClient() {
     const creatorReferralCode =
       (typeof router.query.creator === 'string' && router.query.creator) ||
       (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
+    const refPlayer =
+      typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+        ? router.query.ref_player.trim()
+        : undefined;
+    const refHandle =
+      typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+        ? router.query.ref_handle.trim()
+        : undefined;
     const activeClubName = selectedVenue?.name || customClubName || 'Listed Poker Club';
     const baseUtms = resolveGrowthAttributionUtms({
       query: router.query,
@@ -588,6 +596,8 @@ export default function PokerClubStartClient() {
       smsOptIn,
       onlineOptIn: true,
       ref,
+      refPlayer,
+      refHandle,
       dealerReferralCode,
       creatorReferralCode: creatorReferralCode || undefined,
       cobrandVendorName: cobrandVendorName.trim() || undefined,
@@ -979,9 +989,9 @@ export default function PokerClubStartClient() {
                 minHeight: '44px',
                 padding: '0 14px',
                 borderRadius: '12px',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
                 background: '#0c192e',
-                color: '#10b981',
+                color: '#38bdf8',
                 textDecoration: 'none',
                 fontSize: '13.5px',
                 fontWeight: 800,
@@ -1042,8 +1052,8 @@ export default function PokerClubStartClient() {
                 marginBottom: '14px',
                 padding: '14px 18px',
                 borderRadius: '14px',
-                background: 'rgba(16, 185, 129, 0.16)',
-                border: '1.5px solid #10b981',
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1.5px solid #38bdf8',
                 color: '#f8fafc',
                 fontSize: '14.5px',
                 fontWeight: 900,
@@ -1164,7 +1174,7 @@ export default function PokerClubStartClient() {
           }}
         >
           <div style={{ maxWidth: '640px' }}>
-            <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
               24/7 Live Production Showcase · Venue #1996
             </div>
             <div style={{ fontSize: '17.5px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
@@ -1206,7 +1216,7 @@ export default function PokerClubStartClient() {
                 minHeight: '44px',
                 padding: '0 16px',
                 borderRadius: '10px',
-                background: '#10b981',
+                background: '#38bdf8',
                 color: '#060d1a',
                 fontWeight: 900,
                 fontSize: '13.5px',
@@ -1225,9 +1235,9 @@ export default function PokerClubStartClient() {
                 minHeight: '44px',
                 padding: '0 14px',
                 borderRadius: '10px',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
                 background: '#0c192e',
-                color: '#10b981',
+                color: '#38bdf8',
                 fontWeight: 800,
                 fontSize: '13px',
                 textDecoration: 'none',
@@ -1267,9 +1277,9 @@ export default function PokerClubStartClient() {
                 minHeight: '44px',
                 padding: '0 14px',
                 borderRadius: '10px',
-                border: '1px solid #10b981',
-                background: 'rgba(16, 185, 129, 0.16)',
-                color: '#34d399',
+                border: '1px solid #38bdf8',
+                background: 'rgba(56, 189, 248, 0.16)',
+                color: '#5cc8fb',
                 fontWeight: 900,
                 fontSize: '13px',
                 cursor: 'pointer',
@@ -1304,19 +1314,19 @@ export default function PokerClubStartClient() {
             data-testid="poker-club-whisper-drawer"
             style={{
               background: '#081526',
-              border: '1.5px solid #10b981',
+              border: '1.5px solid #38bdf8',
               borderRadius: '14px',
               padding: '14px 18px',
               marginBottom: '16px',
             }}
           >
             {whisperDone ? (
-              <div role="status" style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399' }}>
+              <div role="status" style={{ fontSize: '13.5px', fontWeight: 800, color: '#5cc8fb' }}>
                 {callbackSavedText(whisperDone)}
               </div>
             ) : (
               <form onSubmit={handleRequestWhisperCallback} style={{ display: 'grid', gap: '8px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 900, color: '#34d399' }}>
+                <div style={{ fontSize: '13px', fontWeight: 900, color: '#5cc8fb' }}>
                   Instant 60-Second Setup Specialist Callback (9:00 AM To 8:00 PM CT)
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
@@ -1332,7 +1342,7 @@ export default function PokerClubStartClient() {
                   <button
                     type="submit"
                     disabled={whisperBusy}
-                    style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
+                    style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#38bdf8', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
                   >
                     {whisperBusy ? 'Sending' : 'Ask Us To Call You'}
                   </button>
@@ -1359,7 +1369,7 @@ export default function PokerClubStartClient() {
             }}
           >
             {setupCallDone ? (
-              <div role="status" style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399' }}>
+              <div role="status" style={{ fontSize: '13.5px', fontWeight: 800, color: '#5cc8fb' }}>
                 {setupCallSavedText(setupCallDone)}
               </div>
             ) : (
@@ -1418,7 +1428,7 @@ export default function PokerClubStartClient() {
         <div
           style={{
             background: '#0c192e',
-            border: '1px solid rgba(16, 185, 129, 0.38)',
+            border: '1px solid rgba(56, 189, 248, 0.38)',
             borderRadius: '16px',
             padding: '16px 20px',
             marginBottom: '22px',
@@ -1430,7 +1440,7 @@ export default function PokerClubStartClient() {
           }}
         >
           <div>
-            <div style={{ fontSize: '18px', fontWeight: 900, color: '#10b981' }}>
+            <div style={{ fontSize: '18px', fontWeight: 900, color: '#38bdf8' }}>
               {tr(
                 `${Math.max(12, totalAreaSignals)} Local Player Demand Signals In Your Area`,
                 `${Math.max(12, totalAreaSignals)} Senales De Demanda De Jugadores Locales En Tu Zona`,
@@ -1548,7 +1558,7 @@ export default function PokerClubStartClient() {
                     style={{
                       background: isSelected ? '#0c192e' : '#060d1a',
                       border: isSelected
-                        ? '2px solid #10b981'
+                        ? '2px solid #38bdf8'
                         : '1px solid rgba(148, 184, 224, 0.22)',
                       borderRadius: '14px',
                       padding: '14px',
@@ -1578,9 +1588,9 @@ export default function PokerClubStartClient() {
                           fontSize: '12px',
                           fontWeight: 800,
                           background: v.isClaimed
-                            ? 'rgba(16, 185, 129, 0.18)'
+                            ? 'rgba(56, 189, 248, 0.18)'
                             : 'rgba(29, 78, 216, 0.25)',
-                          color: v.isClaimed ? '#10b981' : '#e2e8f0',
+                          color: v.isClaimed ? '#38bdf8' : '#e2e8f0',
                           whiteSpace: 'nowrap',
                         }}
                       >
@@ -1600,7 +1610,7 @@ export default function PokerClubStartClient() {
                         marginTop: '10px',
                       }}
                     >
-                      <span style={{ fontSize: '13px', fontWeight: 800, color: '#10b981' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 800, color: '#38bdf8' }}>
                         {tr(
                           `${v.localDemandSignals} Local Player Demand Signals In Your Area`,
                           `${v.localDemandSignals} Senales De Demanda Local En Tu Zona`,
@@ -1616,7 +1626,7 @@ export default function PokerClubStartClient() {
                           padding: '0 14px',
                           borderRadius: '10px',
                           border: isSelected ? 'none' : '1px solid rgba(56, 189, 248, 0.45)',
-                          background: isSelected ? '#10b981' : '#1d4ed8',
+                          background: isSelected ? '#38bdf8' : '#1d4ed8',
                           color: isSelected ? '#060d1a' : '#f8fafc',
                           fontWeight: 800,
                           fontSize: '13.5px',
@@ -1775,9 +1785,9 @@ export default function PokerClubStartClient() {
                             minHeight: '44px',
                             padding: '0 14px',
                             borderRadius: '10px',
-                            border: '1px solid #10b981',
-                            background: 'rgba(16, 185, 129, 0.2)',
-                            color: '#10b981',
+                            border: '1px solid #38bdf8',
+                            background: 'rgba(56, 189, 248, 0.2)',
+                            color: '#38bdf8',
                             fontWeight: 800,
                             cursor: 'pointer',
                           }}
@@ -1981,7 +1991,7 @@ export default function PokerClubStartClient() {
                         type="checkbox"
                         checked={smsOptIn}
                         onChange={(e) => setSmsOptIn(e.target.checked)}
-                        style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
+                        style={{ width: '20px', height: '20px', accentColor: '#38bdf8', flexShrink: 0 }}
                       />
                       <span>
                         {tr(
@@ -2023,12 +2033,12 @@ export default function PokerClubStartClient() {
                 <div
                   style={{
                     background: '#0c192e',
-                    border: '1px solid rgba(16, 185, 129, 0.4)',
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
                     borderRadius: '14px',
                     padding: '16px',
                   }}
                 >
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#10b981' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#38bdf8' }}>
                     {`${tr('FLOOR QR CODE', 'CODIGO QR DE SALA', 'CODIGO QR DO SALAO')}: ${tableCode}`}
                   </div>
                   <div style={{ fontSize: '18px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
@@ -2167,7 +2177,7 @@ export default function PokerClubStartClient() {
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                         Live Personalized Club Commander Floor Sandbox
                       </div>
                       <h3 style={{ margin: '3px 0 0', fontSize: '17px', fontWeight: 900 }}>
@@ -2178,8 +2188,8 @@ export default function PokerClubStartClient() {
                       style={{
                         padding: '3px 10px',
                         borderRadius: '999px',
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        color: '#10b981',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        color: '#38bdf8',
                         fontSize: '12px',
                         fontWeight: 800,
                       }}
@@ -2215,7 +2225,7 @@ export default function PokerClubStartClient() {
                               style={{
                                 fontSize: '12px',
                                 fontWeight: 800,
-                                color: openSeats > 0 ? '#10b981' : '#38bdf8',
+                                color: openSeats > 0 ? '#f4f8ff' : '#38bdf8',
                               }}
                             >
                               {openSeats > 0 ? `${openSeats} Open Seat(s)` : 'Full 9/9'}
@@ -2233,9 +2243,9 @@ export default function PokerClubStartClient() {
                                   borderRadius: '8px',
                                   border: isOccupied
                                     ? '1px solid rgba(148, 184, 224, 0.28)'
-                                    : '1px solid #10b981',
-                                  background: isOccupied ? '#0c192e' : 'rgba(16, 185, 129, 0.16)',
-                                  color: isOccupied ? '#cbd5e1' : '#10b981',
+                                    : '1px solid #38bdf8',
+                                  background: isOccupied ? '#0c192e' : 'rgba(56, 189, 248, 0.16)',
+                                  color: isOccupied ? '#cbd5e1' : '#38bdf8',
                                   fontSize: '12px',
                                   fontWeight: 800,
                                   cursor: 'pointer',
@@ -2319,9 +2329,9 @@ export default function PokerClubStartClient() {
                             borderRadius: '8px',
                             background: '#060d1a',
                             border: w.paged
-                              ? '1px solid #10b981'
+                              ? '1px solid #38bdf8'
                               : '1px solid rgba(148, 184, 224, 0.24)',
-                            color: w.paged ? '#10b981' : '#cbd5e1',
+                            color: w.paged ? '#38bdf8' : '#cbd5e1',
                             fontSize: '12px',
                             fontWeight: 700,
                           }}
@@ -2336,7 +2346,7 @@ export default function PokerClubStartClient() {
                         style={{
                           marginTop: '8px',
                           fontSize: '12px',
-                          color: '#10b981',
+                          color: '#38bdf8',
                           fontWeight: 700,
                         }}
                       >
@@ -2356,7 +2366,7 @@ export default function PokerClubStartClient() {
                     padding: '16px',
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase' }}>
                     1-Click Concierge Onboarding
                   </div>
                   <h3 style={{ margin: '4px 0 6px', fontSize: '17.5px', fontWeight: 900 }}>
@@ -2402,9 +2412,9 @@ export default function PokerClubStartClient() {
                         marginTop: '10px',
                         padding: '9px 12px',
                         borderRadius: '10px',
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        border: '1px solid rgba(16, 185, 129, 0.45)',
-                        color: '#10b981',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        color: '#38bdf8',
                         fontSize: '12.5px',
                         fontWeight: 800,
                       }}
@@ -2461,9 +2471,9 @@ export default function PokerClubStartClient() {
                   {step2Saved ? (
                     <div
                       style={{
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        border: '1px solid rgba(16, 185, 129, 0.45)',
-                        color: '#10b981',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        color: '#38bdf8',
                         padding: '10px 12px',
                         borderRadius: '10px',
                         fontSize: '13.5px',

@@ -669,7 +669,7 @@ export function ClubStatementCard({ meta, isOwn, theme: C = defaultTheme }) {
     const lines = meta?.lines || {};
     const outstanding = Number(meta?.outstanding || 0);
     const owes = outstanding < 0;
-    const accent = outstanding === 0 ? C.textSec : owes ? '#E41E3F' : '#31A24C';
+    const accent = outstanding === 0 ? C.textSec : owes ? '#E41E3F' : C.blue;
     const label = outstanding === 0 ? 'Square for the week' : owes ? 'Amount due' : 'Owed to you';
 
     const period = [meta?.period_start, meta?.period_end]
@@ -778,7 +778,7 @@ function MessageStatusIcon({ isOwn, status, message, onRetry }) {
         return <span key="read" style={{ color: '#0084FF', fontSize: 10 }} title="Read">{'\u2713\u2713'}</span>;
     }
     if (status === 'delivered') {
-        return <span key="delivered" style={{ color: '#31A24C', fontSize: 10 }} title="Delivered">{'\u2713\u2713'}</span>;
+        return <span key="delivered" style={{ color: '#7F97B0', fontSize: 10 }} title="Delivered">{'\u2713\u2713'}</span>;
     }
     return <span key="sent" style={{ color: '#65676B', fontSize: 10 }} title="Sent">{'\u2713'}</span>;
 }
@@ -1236,7 +1236,7 @@ export function MessageBubble({
                             ? 'transparent'
                             : isOwn
                                 ? C.ownBubble
-                                : (senderIsVip ? 'linear-gradient(135deg, rgba(255,215,0,0.08), rgba(255,215,0,0.03))' : C.otherBubble),
+                                : (senderIsVip ? 'linear-gradient(135deg, rgba(0, 132, 255, 0.08), rgba(0, 132, 255, 0.03))' : C.otherBubble),
                         border: isVisualMedia ? `1px solid ${C.border}` : undefined,
                         color: isOwn ? 'white' : C.text,
                         fontSize: 15,
@@ -1246,8 +1246,8 @@ export function MessageBubble({
                         wordBreak: 'break-word',
                         overflow: 'hidden',
                         ...(senderIsVip && !isOwn && !isVisualMedia ? {
-                            borderLeft: '3px solid #FFD700',
-                            boxShadow: '0 0 6px rgba(255,215,0,0.15)',
+                            borderLeft: '3px solid #0084FF',
+                            boxShadow: '0 0 6px rgba(0, 132, 255, 0.15)',
                         } : {}),
                     }}
                 >
@@ -1301,7 +1301,7 @@ export function MessageBubble({
                             return <AccountingInvoiceCard renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
                                 renderRequestedPayout={(cashoutId) => <CashoutRequestActions cashoutId={cashoutId} currentUserId={currentUserId} theme={C} />} key="accounting-invoice" />;
                         }
-                        if (isVipOffer) return <VipOfferCard key="vip-offer" />;
+                        if (isVipOffer) return <VipOfferCard key="vip-offer" message={message} />;
                         // 48 hour nudge and 5 day flag for unpaid invoices.
                         const reminderMeta = invoiceReminderMessageMeta(message);
                         if (reminderMeta) return <InvoiceReminderCard meta={reminderMeta} theme={C} key="invoice-reminder" />;
@@ -1585,7 +1585,7 @@ export function MessageBubble({
                                                         setResolvingBug(false);
                                                     }
                                                 }}
-                                                style={{ ...actionControlStyle, color: '#10b981', opacity: resolvingBug ? 0.65 : 1 }}>
+                                                style={{ ...actionControlStyle, color: '#38bdf8', opacity: resolvingBug ? 0.65 : 1 }}>
                                                 {resolvingBug ? 'Resolving...' : 'Resolve Ticket'}
                                             </button>
                                             {parsedBug.reporterUserId && parsedBug.reporterUserId !== currentUserId && (
@@ -1610,7 +1610,7 @@ export function MessageBubble({
                                                             setResolvingBug(false);
                                                         }
                                                     }}
-                                                    style={{ ...actionControlStyle, color: '#10b981', opacity: resolvingBug ? 0.65 : 1 }}>
+                                                    style={{ ...actionControlStyle, color: '#38bdf8', opacity: resolvingBug ? 0.65 : 1 }}>
                                                     {resolvingBug ? 'Resolving...' : 'Resolve & Notify'}
                                                 </button>
                                             )}
@@ -1631,8 +1631,8 @@ export function MessageBubble({
                                                 <span style={{
                                                     padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 800,
                                                     textTransform: 'uppercase',
-                                                    background: /high|critical/i.test(parsedBug.priority) ? 'rgba(239,68,68,0.16)' : 'rgba(245,158,11,0.16)',
-                                                    color: /high|critical/i.test(parsedBug.priority) ? '#ef4444' : '#f59e0b',
+                                                    background: /high|critical/i.test(parsedBug.priority) ? 'rgba(239,68,68,0.16)' : 'rgba(0, 132, 255, 0.16)',
+                                                    color: /high|critical/i.test(parsedBug.priority) ? '#ef4444' : '#0084FF',
                                                 }}>{parsedBug.priority}</span>
                                             )}
                                             {parsedBug.reference && (

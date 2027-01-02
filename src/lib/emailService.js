@@ -60,7 +60,7 @@ export async function sendTicketNotification({
                         .priority { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
                         .priority.high { background: #ff4444; color: white; }
                         .priority.medium { background: #ffa500; color: white; }
-                        .priority.low { background: #00ff88; color: black; }
+                        .priority.low { background: #74dfff; color: black; }
                         .field { margin-bottom: 15px; }
                         .label { color: rgba(255, 255, 255, 0.6); font-size: 12px; text-transform: uppercase; margin-bottom: 5px; }
                         .value { color: #ffffff; font-size: 14px; }
@@ -160,7 +160,7 @@ export async function sendTicketStatusUpdate({
                         .container { max-width: 600px; margin: 0 auto; background: linear-gradient(180deg, rgba(0, 20, 45, 0.98), rgba(0, 10, 30, 0.99)); border: 1px solid rgba(0, 212, 255, 0.3); border-radius: 12px; padding: 30px; }
                         .header { border-bottom: 2px solid #00d4ff; padding-bottom: 20px; margin-bottom: 20px; }
                         .header h1 { color: #00d4ff; margin: 0; font-size: 24px; }
-                        .status { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; text-transform: uppercase; background: #00ff88; color: black; }
+                        .status { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; text-transform: uppercase; background: #74dfff; color: black; }
                         .message { background: rgba(0, 212, 255, 0.1); border: 1px solid rgba(0, 212, 255, 0.2); border-radius: 8px; padding: 15px; margin-top: 20px; }
                         .footer { margin-top: 30px; padding-top: 20px; border-top: 1px solid rgba(0, 212, 255, 0.2); font-size: 12px; color: rgba(255, 255, 255, 0.6); }
                         a { color: #00d4ff; text-decoration: none; }

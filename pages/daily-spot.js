@@ -257,7 +257,7 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot, shareScore 
   };
 
   const handleCopyShareGrid = async () => {
-    const grid = attempts.map((a) => (a === 'G' ? '🟩' : '🟥')).join('');
+    const grid = attempts.map((a) => (a === 'G' ? '🟦' : '🟥')).join('');
     const shareText = `Smarter.Poker Daily GTO Spot #${dayNumber} ♠️\n${spot.spotTitle}\n${grid} (${attempts.length === 1 ? 'Solved On Try 1' : `Solved In ${attempts.length} Tries`})\nPlay Today's Free Spot: https://smarter.poker/daily-spot`;
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       try {
@@ -342,7 +342,7 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot, shareScore 
             Daily GTO Spot #{dayNumber} · {dateStr} · {spot.category}
           </span>
           {streak > 0 && (
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#34d399', border: '1px solid rgba(52,211,153,0.4)', padding: '4px 10px' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#5cc8fb', border: '1px solid rgba(92,200,251,0.4)', padding: '4px 10px' }}>
               Current Streak: {streak} Day{streak === 1 ? '' : 's'}
             </span>
           )}
@@ -397,7 +397,7 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot, shareScore 
             </div>
             <div style={{ background: '#07101c', border: '1px solid #1e293b', padding: '10px 12px' }}>
               <div style={{ fontSize: 11, color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Pot Size</div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: '#34d399', marginTop: 3 }}>{spot.potBb} BB</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: '#5cc8fb', marginTop: 3 }}>{spot.potBb} BB</div>
             </div>
           </div>
 
@@ -411,7 +411,7 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot, shareScore 
               const isCorrectChoice = opt.id === spot.correctId;
               const borderColor =
                 solved && isCorrectChoice
-                  ? '#34d399'
+                  ? '#5cc8fb'
                   : isSelected && !isCorrectChoice
                     ? '#f87171'
                     : 'rgba(148, 163, 184, 0.35)';
@@ -429,7 +429,7 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot, shareScore 
                     fontSize: 15,
                     fontWeight: 700,
                     color: '#f8fafc',
-                    background: solved && isCorrectChoice ? 'rgba(16, 185, 129, 0.16)' : '#07101c',
+                    background: solved && isCorrectChoice ? 'rgba(56, 189, 248, 0.16)' : '#07101c',
                     border: `1px solid ${borderColor}`,
                     borderRadius: 0,
                     cursor: solved ? 'default' : 'pointer',
@@ -448,8 +448,8 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot, shareScore 
           )}
 
           {solved && (
-            <div role="status" aria-live="polite" style={{ marginTop: 16, padding: '16px', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(52, 211, 153, 0.45)' }}>
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#34d399', marginBottom: 6 }}>
+            <div role="status" aria-live="polite" style={{ marginTop: 16, padding: '16px', background: 'rgba(56, 189, 248, 0.12)', border: '1px solid rgba(92, 200, 251, 0.45)' }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: '#5cc8fb', marginBottom: 6 }}>
                 Solver Verdict Confirmed ({attempts.length === 1 ? 'First Try' : `${attempts.length} Tries`})
               </div>
               <p style={{ fontSize: 14.5, lineHeight: 1.6, color: '#e2e8f0', margin: '0 0 14px' }}>

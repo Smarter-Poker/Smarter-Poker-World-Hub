@@ -38,6 +38,7 @@ import {
     buildSpotCardImageUrl,
 } from '../newsletter/emailImageProxy.mjs';
 import {
+    magazineIssueLabel,
     MAGAZINE_FREE_TOOL_COUNT,
     MAGAZINE_WELCOME_OFFER,
     welcomeOfferParagraphs,
@@ -461,7 +462,7 @@ export function featureRelatedness(leadHeadline, otherHeadline) {
 
 /** Words a headline or deck uses for a personal dispute or an accusation. */
 export const PERSONAL_DISPUTE_RE =
-    /\b(?:owes?|owed|owing|accus\w*|alleg\w*|lawsuits?|sues|sued|suing|feuds?|feuding|disputes?|disputed|slams?|blasts?|banned|ban|bans|cheat\w*|scandals?|harass\w*|intimidat\w*|threat\w*|defam\w*|insults?|smears?)\b/i;
+    /\b(?:owes?|owed|owing|accus\w*|alleg\w*|lawsuits?|sues|sued|suing|feuds?|feuding|disputes?|disputed|slams?|blasts?|banned|ban|bans|cheat\w*|scandals?|harass\w*|intimidat\w*|threat\w*|defam\w*|insults?|smears?|erupt\w*|confront\w*|blam\w*|revok\w*|penalt\w*|outbursts?|tirades?|altercations?|spats?)\b/i;
 
 /** True when a story is about a personal dispute or an accusation (headline or deck). Pure. */
 export function isPersonalDisputeStory(item) {
@@ -472,9 +473,30 @@ export function isPersonalDisputeStory(item) {
 /** Stories within this many editorial points of the best one compete for the cover on size. */
 export const COVER_TIER_POINTS = 5;
 
-/** The largest money figure a story states, in dollars ($8M, $1,751,050, $7.1 million). Pure. */
+// A story's size is the prize a player won in it (Dec 25 refresh: "WSOP
+// Paradise Generated $9.3 Million Net Profit" led the draft over Alex Foxen's
+// $8 million win). Operator money, guarantees, pools, overlays and buy-ins are
+// news, not a prize. Dec 30 refresh: "Triton Awards Over $473 Million Across 97
+// Events" led on a whole year's payouts, and with those refused the next lead
+// was a career total ("collected over $64 million throughout nearly fifteen
+// years"), a hoped-for prize ("A win would bring $8 million") and a past
+// winner named deep in the body. So only the story's own news counts: its
+// headline, deck and the first two sentences of its body, and never a total,
+// a career figure or a prize still to be won ("will receive an $8 million
+// top prize", "an $8 million first prize still on the table").
+const PRIZE_WORDS_RE = /\b(?:win|wins|won|winning|bank|banks|banked|banking|earn|earns|earned|earning|collect|collects|collected|take|takes|took|taking|claim|claims|claimed|capture|captures|captured|scoop|scoops|scooped|payday|first prize|top prize|first place|cash(?:es|ed)? for|score|victory|delivered|delivers)\b/i;
+const NOT_PRIZE_RE = /\b(?:guarantee|guarantees|guaranteed|gtd|pool|prizepool|profit|profits|revenue|revenues|overlay|overlays|shortfall|misses|missed|buy-?in|buy-?ins|entry|tax|taxes|valuation|deal|sponsorship|deficit|across|total|totals|combined|career|lifetime|all[- ]time|throughout|would|could|might|hunt|chas\w*|pursu\w*|potential\w*|eyes|eyeing|will|still|awaits|awaiting|grabs)\b/i;
+
+/** The story's own news: headline, deck and the first two sentences of its body. Pure. */
+function storyNewsText(item) {
+    const body = String(item?.body_text || '').replace(/\s+/g, ' ').trim();
+    const lead = body.split(/(?<=[.!?])\s+(?=[A-Z"'])/).slice(0, 2).join(' ');
+    return [item?.headline, item?.summary || item?.deck, lead].map((t) => String(t || '')).join(' . ');
+}
+
+/** The largest prize a player won in the story's own news, in dollars ($8M, $1,751,050, $7.1 million). Pure. */
 export function storyPrizeSize(item) {
-    const text = [item?.headline, item?.summary, item?.deck, item?.body_text].map((t) => String(t || '')).join(' ');
+    const text = storyNewsText(item);
     const re = /\$\s?(\d[\d,]*(?:\.\d+)?)\s*(million|billion|thousand|mm|bn|m|k)?\b/gi;
     const scale = { million: 1e6, mm: 1e6, m: 1e6, billion: 1e9, bn: 1e9, thousand: 1e3, k: 1e3 };
     let best = 0;
@@ -482,6 +504,11 @@ export function storyPrizeSize(item) {
     while ((m = re.exec(text))) {
         const n = Number(m[1].replace(/,/g, ''));
         if (!Number.isFinite(n)) continue;
+        const before = text.slice(Math.max(0, m.index - 48), m.index);
+        const after = text.slice(m.index + m[0].length, m.index + m[0].length + 28);
+        const near = text.slice(Math.max(0, m.index - 20), m.index + m[0].length + 20);
+        if (!PRIZE_WORDS_RE.test(before) && !/^\s*(?:prize|payday|first prize|top prize)\b/i.test(after)) continue;
+        if (NOT_PRIZE_RE.test(near)) continue;
         const value = n * (scale[String(m[2] || '').toLowerCase()] || 1);
         if (value > best) best = value;
     }
@@ -519,7 +546,7 @@ const DECK_VERBS = new Set([
     'debuts', 'brings', 'joins', 'signs', 'adds', 'hits', 'tops', 'beats', 'denies', 'makes', 'ships', 'books',
     'bags', 'closes', 'crowns', 'reaches', 'announces', 'launches', 'unveils', 'gets', 'puts', 'is', 'are', 'has',
     'have', 'will', 'goes', 'heads', 'seeks', 'urges', 'accuses', 'responds', 'wraps', 'sets', 'breaks', 'draws',
-    'drew', 'pays', 'awards', 'names', 'confirms', 'adds', 'cuts', 'keeps', 'stays', 'remains', 'finishes', 'ends',
+    'drew', 'pays', 'awards', 'advance', 'advances', 'advanced', 'names', 'confirms', 'adds', 'cuts', 'keeps', 'stays', 'remains', 'finishes', 'ends',
     'starts', 'begins', 'enters', 'earns', 'secures', 'outlasts', 'defeats', 'tops', 'shows', 'expands', 'moves',
     'plans', 'reveals', 'partner', 'partners', 'up', 'needs', 'nears', 'eyes', 'aims', 'can', 'could', 'set',
     // Base forms (a plural subject) and adverbs that sit before a verb.
@@ -534,6 +561,8 @@ const DECK_VERBS = new Set([
 ]);
 const DECK_STOP_BEFORE = new Set(['on', 'in', 'at', 'for', 'with', 'from', 'as', 'after', 'to', 'of', 'vs', 'versus', 'and', 'into', 'by']);
 const DECK_WEAK_SUBJECTS = new Set(['top stories', 'top story', 'the', 'day', 'final table', 'report', 'news', 'poker news', 'players', 'player']);
+// A count is not a subject ("Six Advance In Wynn Las Vegas" names nobody).
+const DECK_COUNT_WORDS = new Set(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'dozens', 'hundreds', 'thousands', 'many', 'several', 'few']);
 
 /**
  * Who or what a headline is about: the words before its first verb or
@@ -559,6 +588,7 @@ export function headlineSubject(headline) {
         if (out.length > 5) return '';
     }
     if (out[0] && out[0].toLowerCase() === 'the') out.shift();
+    if (out[0] && DECK_COUNT_WORDS.has(out[0].toLowerCase())) return '';
     const subject = out.join(' ').trim();
     if (!subject || subject.length < 3 || out.length === words.length || DECK_WEAK_SUBJECTS.has(subject.toLowerCase())) return '';
     return subject;
@@ -871,6 +901,8 @@ export function buildMagazineManifestFromVault({
     const periodLabel = formatPeriodLabel(period);
     const yearNum = Number(period.slice(0, 4)) || new Date().getUTCFullYear();
     const issueNum = Math.max(1, Math.round(Number(issueNumber) || 1));
+    const issueLabel = magazineIssueLabel(period);
+    const issueLabelPlain = magazineIssueLabel(period, 'Issue ');
     const volNum = Math.max(1, Math.round(Number(volumeNumber) || 1));
     const siteOrigin = String(overrides?.siteUrl || MAGAZINE_SITE_URL).replace(/\/+$/, '');
     const slug = (String(overrides?.slug || period).trim() || period).slice(0, 128);
@@ -1469,7 +1501,7 @@ export function buildMagazineManifestFromVault({
     // Editor's "First Hand" Note (p. 3)
     const editorNote = stripMagazineDashes(
         overrides?.editorNote ||
-            `Welcome to Volume ${volNum}, Issue #${issueNum} (${periodLabel}) of ${MAGAZINE_MASTHEAD}. Built in the classic tradition of print poker journalism and powered by real-time solver math, live tour telemetry, and our 42-tool pro suite, every spread is engineered to sharpen your decisions whether you are flipping through on desktop, reading on mobile between hands, or picking up a print copy in your local cardroom.`
+            `Welcome to Volume ${volNum}, ${issueLabel} (${periodLabel}) of ${MAGAZINE_MASTHEAD}. Built in the classic tradition of print poker journalism and powered by real-time solver math, live tour telemetry, and our 42-tool pro suite, every spread is engineered to sharpen your decisions whether you are flipping through on desktop, reading on mobile between hands, or picking up a print copy in your local cardroom.`
     );
 
     const issueStats = [
@@ -1566,7 +1598,7 @@ export function buildMagazineManifestFromVault({
             items: coverLines.map((line, i) => ({ number: i + 1, headline: line, title: line })),
             paragraphs: [coverSubheadline],
             meta: {
-                volumeIssueLine: `Vol. ${volNum} • Issue ${issueNum} • ${periodLabel}`,
+                volumeIssueLine: `Vol. ${volNum} • ${issueLabelPlain} • ${periodLabel}`,
                 coverLines,
                 coverImageStoragePath,
             },
@@ -1598,7 +1630,7 @@ export function buildMagazineManifestFromVault({
             tocGroup: 'departments',
             runningHeader: `First Hand • ${periodLabel}`,
             headline: 'First Hand: Precision At Every Decision Point',
-            subheadline: `From The Smarter.Poker Editorial Desk • Vol. ${volNum}, Issue #${issueNum}`,
+            subheadline: `From The Smarter.Poker Editorial Desk • Vol. ${volNum}, ${issueLabel}`,
             byline: 'Smarter.Poker Editorial Board',
             imageUrl: IMAGE_VAULT_FALLBACK_URL,
             masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
@@ -1626,7 +1658,7 @@ export function buildMagazineManifestFromVault({
             tocGroup: 'features',
             runningHeader: `Contents • ${periodLabel}`,
             headline: 'In This Issue: Features & Departments',
-            subheadline: `Vol. ${volNum} • Issue ${issueNum} • ${periodLabel}`,
+            subheadline: `Vol. ${volNum} • ${issueLabelPlain} • ${periodLabel}`,
             imageUrl: coverWebImage,
             masterImageUrl: coverMasterImage,
             ctaLabel: 'Jump To Cover Story',
@@ -2479,7 +2511,7 @@ export function buildMagazineManifestFromVault({
     });
 
     const signaturePageCount = normalizeSignaturePageCount(taggedPages.length);
-    const title = stripMagazineDashes(`${MAGAZINE_MASTHEAD} - Issue #${issueNum} (${periodLabel})`).slice(0, 240);
+    const title = stripMagazineDashes(`${MAGAZINE_MASTHEAD} - ${issueLabel} (${periodLabel})`).slice(0, 240);
 
     const assembledManifest = normalizeIssueManifest({
         masthead: MAGAZINE_MASTHEAD,

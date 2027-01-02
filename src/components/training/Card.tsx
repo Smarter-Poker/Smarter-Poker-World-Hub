@@ -398,7 +398,7 @@ const Card: React.FC<CardProps> = ({
                                         width={Math.max(8, badgeSize - 6)}
                                         height={Math.max(8, badgeSize - 6)}
                                         viewBox="0 0 16 16"
-                                        fill="#4ADE80"
+                                        fill="#7DD3FC"
                                     >
                                         <circle cx="8" cy="4.6" r="3" />
                                         <circle cx="4.6" cy="9.2" r="3" />

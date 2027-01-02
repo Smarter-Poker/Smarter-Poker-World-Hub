@@ -145,9 +145,9 @@ const SCENARIOS = [
 
 // ●●● EV COLOR ●●●
 function getEVColor(ev) {
-  if (ev > 2) return '#22c55e';
-  if (ev > 0.5) return '#34d399';
-  if (ev > 0) return '#86efac';
+  if (ev > 2) return '#f4f8ff';
+  if (ev > 0.5) return '#8fa6be';
+  if (ev > 0) return '#5b9dff';
   if (ev > -0.5) return '#86daff';
   if (ev > -1.5) return '#38bdf8';
   return '#ef4444';
@@ -156,7 +156,7 @@ function getEVColor(ev) {
 // ●●● ACTION COLOR ●●●
 function getActionColor(action) {
   if (action.includes('Bet') || action.includes('Raise') || action.includes('3-Bet') || action.includes('All-In') || action.includes('Overbet')) return '#ef4444';
-  if (action.includes('Call')) return '#22c55e';
+  if (action.includes('Call')) return '#f4f8ff';
   if (action.includes('Fold')) return '#3b82f6';
   if (action.includes('Check')) return '#94a3b8';
   return '#38bdf8';
@@ -181,8 +181,8 @@ function TreeNodeView({ node, depth, expanded, toggleExpand }) {
         style={{
           display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px',
           borderRadius: 6, cursor: hasChildren ? 'pointer' : 'default', marginBottom: 2,
-          background: isHovered ? 'rgba(255,255,255,0.06)' : node.optimal ? 'rgba(34,197,94,0.06)' : 'transparent',
-          border: node.optimal ? '1px solid rgba(34,197,94,0.15)' : '1px solid transparent',
+          background: isHovered ? 'rgba(255,255,255,0.06)' : node.optimal ? 'rgba(244,248,255,0.06)' : 'transparent',
+          border: node.optimal ? '1px solid rgba(244,248,255,0.15)' : '1px solid transparent',
           transition: 'all 0.15s',
         }}
       >
@@ -235,7 +235,7 @@ function TreeNodeView({ node, depth, expanded, toggleExpand }) {
         {node.optimal && (
           <span style={{
             padding: '1px 5px', borderRadius: 3, fontSize: 12, fontWeight: 700,
-            background: 'rgba(34,197,94,0.15)', color: '#22c55e',
+            background: 'rgba(244,248,255,0.15)', color: '#f4f8ff',
           }}>
             GTO
           </span>
@@ -278,7 +278,7 @@ function NodeStats({ tree }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
       {[
         { label: 'Total Nodes', value: totalNodes, color: '#f1f5f9' },
-        { label: 'Best Action', value: bestAction, sub: `+${bestEV.toFixed(2)}bb`, color: '#22c55e' },
+        { label: 'Best Action', value: bestAction, sub: `+${bestEV.toFixed(2)}bb`, color: '#f4f8ff' },
         { label: 'Worst Action', value: worstAction, sub: `${worstEV.toFixed(2)}bb`, color: '#ef4444' },
       ].map((s, i) => (
         <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 6, padding: 8, textAlign: 'center' }}>
@@ -359,7 +359,7 @@ export default function EVTreeVisualizer() {
         <div style={{ display: 'flex', gap: 12, margin: '12px 0', flexWrap: 'wrap' }}>
           {[
             { color: '#ef4444', label: 'Bet/Raise' },
-            { color: '#22c55e', label: 'Call' },
+            { color: '#f4f8ff', label: 'Call' },
             { color: '#3b82f6', label: 'Fold' },
             { color: '#94a3b8', label: 'Check' },
           ].map((l, i) => (
@@ -369,7 +369,7 @@ export default function EVTreeVisualizer() {
             </div>
           ))}
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ padding: '1px 4px', borderRadius: 2, fontSize: 12, fontWeight: 700, background: 'rgba(34,197,94,0.15)', color: '#22c55e' }}>GTO</span>
+            <span style={{ padding: '1px 4px', borderRadius: 2, fontSize: 12, fontWeight: 700, background: 'rgba(244,248,255,0.15)', color: '#f4f8ff' }}>GTO</span>
             <span style={{ color: '#64748b', fontSize: 12 }}>= Optimal Path</span>
           </div>
         </div>

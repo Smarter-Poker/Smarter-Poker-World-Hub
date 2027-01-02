@@ -284,13 +284,13 @@ export default function PokerAcademyBilingualLingoPage({
               style={{
                 padding: '12px 14px',
                 borderRadius: 8,
-                background: 'rgba(16, 185, 129, 0.1)',
-                border: '1px solid rgba(74, 222, 128, 0.3)',
+                background: 'rgba(56, 189, 248, 0.1)',
+                border: '1px solid rgba(125, 211, 252, 0.3)',
                 display: 'grid',
                 gap: 4,
               }}
             >
-              <strong style={{ fontSize: 'var(--academy-copy)', color: '#86EFAC' }}>
+              <strong style={{ fontSize: 'var(--academy-copy)', color: '#BAE6FD' }}>
                 Academia De Póker Gratis En Español E Inglés (Sin Suscripción)
               </strong>
               <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#E2E8F0', lineHeight: 1.55 }}>
@@ -387,7 +387,7 @@ export default function PokerAcademyBilingualLingoPage({
                   <tr role="row" style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.28)', textAlign: 'left' }}>
                     <th role="columnheader" style={{ padding: '8px 10px', color: '#38BDF8' }}>Rank</th>
                     <th role="columnheader" style={{ padding: '8px 10px', color: '#F8FAFC' }}>English</th>
-                    <th role="columnheader" style={{ padding: '8px 10px', color: '#86EFAC' }}>Spanish</th>
+                    <th role="columnheader" style={{ padding: '8px 10px', color: '#BAE6FD' }}>Spanish</th>
                     <th role="columnheader" style={{ padding: '8px 10px', color: '#BAE6FD' }}>Portuguese</th>
                     <th role="columnheader" style={{ padding: '8px 10px', color: '#CBD5E1' }}>Showdown Rule</th>
                   </tr>
@@ -404,7 +404,7 @@ export default function PokerAcademyBilingualLingoPage({
                       <td role="cell" data-label="English" style={{ padding: '8px 10px', fontWeight: 700, color: '#F8FAFC' }}>
                         {row.en.name}
                       </td>
-                      <td role="cell" data-label="Spanish" style={{ padding: '8px 10px', fontWeight: 700, color: '#DCFCE7' }}>
+                      <td role="cell" data-label="Spanish" style={{ padding: '8px 10px', fontWeight: 700, color: '#E0F2FE' }}>
                         {row.es.name}
                       </td>
                       <td role="cell" data-label="Portuguese" style={{ padding: '8px 10px', color: '#BAE6FD' }}>{row.pt.name}</td>

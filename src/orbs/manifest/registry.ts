@@ -17,18 +17,18 @@ export interface OrbConfig {
 export const POKER_IQ_ORBS: OrbConfig[] = [
   {
     id: 'club-arena',
-    color: '#ff9900',
+    color: '#38bdf8',
     label: 'Poker Arena',
-    gradient: ['#ffb347', '#cc7722'],
-    imageUrl: '/cards/poker-arena.webp?v=approved-v5-20261201',
+    gradient: ['#7dd3fc', '#0369a1'],
+    imageUrl: '/cards/poker-arena.webp?v=no-green-v1',
     description: 'KINGS CLUB, DIAMOND ARENA AND YOUR JOINED CLUBS',
   },
   {
     id: 'bankroll-manager',
-    color: '#1b5e3b',
+    color: '#1e547d',
     label: 'Bankroll Manager',
-    gradient: ['#2e8b57', '#0b3d2e'],
-    imageUrl: '/cards/bankroll-manager.webp?v=approved-v5-20261201',
+    gradient: ['#217fb5', '#1a3650'],
+    imageUrl: '/cards/bankroll-manager.webp?v=no-green-v1',
     description: 'PROFESSIONAL TRACKING - MANAGE AND GROW YOUR POKER BANKROLL',
   },
   {
@@ -36,7 +36,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#00ffff',
     label: 'Preflop Charts',
     gradient: ['#84ffff', '#00bcd4'],
-    imageUrl: '/cards/preflop-charts.webp?v=approved-v5-20261201',
+    imageUrl: '/cards/preflop-charts.webp?v=no-green-v1',
     description: 'MASTER GTO RANGES - TRAIN PREFLOP DECISIONS UNDER PRESSURE',
   },
   {
@@ -49,9 +49,9 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
   },
   {
     id: 'marketplace',
-    color: '#ffd700',
+    color: '#bdd0e2',
     label: 'Marketplace',
-    gradient: ['#ffe066', '#ccaa00'],
+    gradient: ['#f4f8ff', '#7f9bb3'],
     imageUrl: '/cards/marketplace.webp?v=approved-v5-20261201',
     description: 'PREMIUM POKER GEAR - CARDS, CHIPS, AND EXCLUSIVE MERCH',
   },
@@ -65,9 +65,9 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
   },
   {
     id: 'training',
-    color: '#00ff66',
+    color: '#8fa6be',
     label: 'Training',
-    gradient: ['#69f0ae', '#00c853'],
+    gradient: ['#8fa6be', '#6e7f92'],
     imageUrl: '/cards/training.webp?v=approved-v5-20261201',
     description: '100 GAMES TO MASTER - LEVEL UP YOUR POKER IQ ONE DRILL AT A TIME',
   },
@@ -76,7 +76,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#86daff',
     label: 'Poker Academy',
     gradient: ['#087cfa', '#002b68'],
-    imageUrl: '/cards/poker-academy.webp?v=graduate-black-chips-v1',
+    imageUrl: '/cards/poker-academy.webp?v=no-green-v1',
     description: 'ZERO TO HERO POKER COURSE - 100 LESSONS, 54 CLUB ARENA VIDEOS & LIVE PRACTICE',
   },
   {
@@ -144,9 +144,9 @@ export const EMPLOYEE_PORTAL_ORB: OrbConfig = {
 // Toke Tracker — always shown for ALL authenticated users (traveler/independent dealer access)
 export const TOKE_TRACKER_ORB: OrbConfig = {
   id: 'toke-tracker',
-  color: '#f59e0b',
+  color: '#38bdf8',
   label: 'Toke Tracker',
-  gradient: ['#f59e0b', '#b45309'],
+  gradient: ['#38bdf8', '#0369a1'],
   imageUrl: '/cards/toke-tracker.webp?v=approved-v5-20261201',
   description: 'DEALER INCOME ENGINE - TRACK TOKES, DOWNS, EXPENSES & CAREER STATS. Every Player Gets 500+ Free Diamonds When They Sign Up',
 };

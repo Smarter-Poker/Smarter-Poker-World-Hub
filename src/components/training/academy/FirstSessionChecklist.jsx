@@ -96,14 +96,14 @@ export default function FirstSessionChecklist() {
         padding: 18,
         borderRadius: 8,
         background: 'rgba(15, 23, 42, 0.84)',
-        border: allReady ? '1px solid rgba(74, 222, 128, 0.45)' : '1px solid rgba(0, 212, 255, 0.28)',
+        border: allReady ? '1px solid rgba(244, 248, 255, 0.45)' : '1px solid rgba(0, 212, 255, 0.28)',
         display: 'grid',
         gap: 12,
       }}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <ClipboardCheck size={18} color={allReady ? '#4ADE80' : '#00D4FF'} aria-hidden="true" />
+          <ClipboardCheck size={18} color={allReady ? '#F4F8FF' : '#00D4FF'} aria-hidden="true" />
           <strong style={{ fontSize: 15, color: '#F8FAFC' }}>
             First-Session Live Cardroom Readiness Checklist ({doneCount}/{CHECKLIST_ITEMS.length})
           </strong>
@@ -145,8 +145,8 @@ export default function FirstSessionChecklist() {
                 minHeight: 52,
                 padding: '10px 14px',
                 borderRadius: 6,
-                border: isChecked ? '1px solid rgba(74, 222, 128, 0.45)' : '1px solid rgba(148,163,184,0.2)',
-                background: isChecked ? 'rgba(74, 222, 128, 0.1)' : '#06101F',
+                border: isChecked ? '1px solid rgba(244, 248, 255, 0.45)' : '1px solid rgba(148,163,184,0.2)',
+                background: isChecked ? 'rgba(244, 248, 255, 0.1)' : '#06101F',
                 color: '#F1F5F9',
                 textAlign: 'left',
                 cursor: 'pointer',
@@ -157,12 +157,12 @@ export default function FirstSessionChecklist() {
             >
               <CheckCircle2
                 size={18}
-                color={isChecked ? '#4ADE80' : '#475569'}
+                color={isChecked ? '#F4F8FF' : '#475569'}
                 style={{ flexShrink: 0, marginTop: 2 }}
                 aria-hidden="true"
               />
               <div>
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: isChecked ? '#86EFAC' : '#F8FAFC' }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: isChecked ? '#BAE6FD' : '#F8FAFC' }}>
                   {item.title}
                 </div>
                 <div style={{ fontSize: 12.5, color: '#94A3B8', marginTop: 2, lineHeight: 1.45 }}>

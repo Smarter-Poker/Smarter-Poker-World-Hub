@@ -21,7 +21,7 @@ const TIMING_TELLS = [
     exploit: 'Long tank → bet is slightly more likely to be a bluff. They\'re deciding whether to take the risk.',
     reliability: 'Medium - many players genuinely tank with strong hands too, deciding on sizing.',
     caveat: 'At higher stakes, tanking is more balanced. At micro/low stakes, it leans bluff.' },
-  { tell: 'Long Tank Then Check', icon: '·', color: '#22c55e',
+  { tell: 'Long Tank Then Check', icon: '·', color: '#f4f8ff',
     meaning: 'Thought about betting but decided not to. Usually a medium-strength hand or a missed draw.',
     exploit: 'Attack this weakness. They\'re unsure about their hand - put pressure on them.',
     reliability: 'Medium-high - the hesitation reveals they considered aggression but chickened out.',
@@ -39,7 +39,7 @@ export default function OnlineTimingTells() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ○ Online Timing Tells
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Speed Of Action Reveals Hand Strength Online.</p>
@@ -63,8 +63,8 @@ export default function OnlineTimingTells() {
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{tell.meaning}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Exploit</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>Exploit</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{tell.exploit}</div>
           </div>
           <div style={{ background: `${tell.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${tell.color}` }}>

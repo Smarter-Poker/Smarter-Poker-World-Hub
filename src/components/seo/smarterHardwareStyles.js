@@ -14,7 +14,7 @@ export const SMARTER_INKS = {
   cyan: '#38bdf8',
   line: '#304d6b',
   lineBright: '#4895d9',
-  emerald: '#34d399',
+  emerald: '#5cc8fb',
 };
 
 export const SMARTER_FRAME = {

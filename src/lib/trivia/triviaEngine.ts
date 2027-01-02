@@ -169,7 +169,7 @@ export const TRIVIA_MODES = {
         diamondReward: 5,
         perfectBonus: 10,
         icon: 'banknote',
-        color: '#22c55e'
+        color: '#f4f8ff'
     },
     icm: {
         id: 'icm',
@@ -234,7 +234,7 @@ export const TRIVIA_MODES = {
         diamondReward: 1,
         perfectBonus: 0,
         icon: 'timer',
-        color: '#14b8a6'
+        color: '#8fa6be'
     },
     pvp: {
         id: 'pvp',
@@ -437,7 +437,7 @@ export function calculateCreditedDiamonds(
 
 export function getDifficultyColor(difficulty: string): string {
     switch (difficulty) {
-        case 'easy': return '#22c55e';
+        case 'easy': return '#f4f8ff';
         case 'medium': return '#86daff';
         case 'hard': return '#ef4444';
         default: return '#6b7280';

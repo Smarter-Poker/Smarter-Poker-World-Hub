@@ -26,7 +26,7 @@ export const AI_PERSONAS = {
     style: 'Calling Station',
     archetypeTag: 'Loose-Passive Calling Station',
     vpipPfr: '48% / 6%',
-    accent: '#4ADE80',
+    accent: '#F4F8FF',
     note: 'Calls too much with weak pairs; rarely bluffs.',
     topLeak: 'Refuses to fold any pair or weak draw, calling down far too wide across flop, turn, and river.',
     counterPlay: 'Bet for value when weaker hands can call. Reassess top pair as the board changes and bluff less often.',
