@@ -86,6 +86,10 @@ export function sanitizeClientRescueUrl(raw) {
   }
 }
 
+// Typing an email or a phone number does not prove whose seat it is; the key on the phone does.
+const SEAT_KEY_NEEDED =
+  'To Change Your Seat, Open The Link We Sent You, Use The Phone You Checked In On, Or Ask The Host.';
+
 function normalizeRsvpChoice(raw) {
   const upper = String(raw || '').trim().toUpperCase();
   if (upper === 'DECLINED' || upper === 'OUT') return 'OUT';
@@ -301,7 +305,6 @@ export default function TableScanCheckInPage({
     normalizeRsvpChoice(initialRsvpQuery) === 'OUT' ? 'OUT' : 'IN'
   );
   const [rsvpUpdating, setRsvpUpdating] = useState(false);
-  const [rollCallContact, setRollCallContact] = useState('');
   const [rollCallBusy, setRollCallBusy] = useState(false);
   const [rollCallNotice, setRollCallNotice] = useState('');
   const [rollCallError, setRollCallError] = useState('');
@@ -612,7 +615,6 @@ export default function TableScanCheckInPage({
     const savedContact = savedGuest.email || savedGuest.phone || '';
     if (typeof savedContact === 'string' && savedContact.trim()) {
       setContactInput((prev) => prev || savedContact.trim());
-      setRollCallContact((prev) => prev || savedContact.trim());
     }
   }, [activeCode, initialRsvpQuery, router.query.rsvp]);
 
@@ -1105,6 +1107,7 @@ export default function TableScanCheckInPage({
 
     const payload = {
       tableCode: activeCode,
+      captureToken: readStoredGuestCheckIn(activeCode)?.captureToken || undefined,
       displayName: displayName.trim() || undefined,
       phone: parsedContact.phone,
       email: parsedContact.email,
@@ -1180,14 +1183,9 @@ export default function TableScanCheckInPage({
       const rsvpTok =
         (tokenOverride !== undefined ? tokenOverride : activeRsvpToken) || '';
       const capTok = checkInDone?.captureToken || '';
-      const rawContact = (rollCallContact || contactInput).trim();
-      const emailVal = rawContact.includes('@') ? rawContact : '';
-      const phoneVal = !rawContact.includes('@') && rawContact ? rawContact : '';
 
-      if (!rsvpTok && !capTok && !emailVal && !phoneVal) {
-        setRollCallError(
-          'Enter Your Registered Email Address Or Mobile Number To Confirm Or Release Your Seat.'
-        );
+      if (!rsvpTok && !capTok) {
+        setRollCallError(SEAT_KEY_NEEDED);
         return;
       }
 
@@ -1204,8 +1202,6 @@ export default function TableScanCheckInPage({
             rsvp: rsvpApiVal,
             ...(rsvpTok ? { rt: rsvpTok } : {}),
             ...(capTok ? { captureToken: capTok } : {}),
-            ...(emailVal ? { email: emailVal } : {}),
-            ...(phoneVal ? { phone: phoneVal } : {}),
           }),
         });
         const body = await res.json().catch(() => ({}));
@@ -1233,7 +1229,7 @@ export default function TableScanCheckInPage({
         setRollCallBusy(false);
       }
     },
-    [activeCode, activeRsvpToken, checkInDone, contactInput, rollCallContact]
+    [activeCode, activeRsvpToken, checkInDone]
   );
 
   useEffect(() => {
@@ -1285,11 +1281,6 @@ export default function TableScanCheckInPage({
     if (!activeCode || passingSeat) return;
     setPassingSeat(true);
     setPassSeatNotice('');
-    const resolvedDisplayName = (
-      displayName.trim() ||
-      actionPlayerName.trim() ||
-      String(checkInDone?.displayName || checkInDone?.display_name || '').trim()
-    ).slice(0, 80);
     try {
       const res = await fetch('/api/growth/table-scan', {
         method: 'POST',
@@ -1301,9 +1292,6 @@ export default function TableScanCheckInPage({
           leadId: checkInDone?.leadId || undefined,
           captureToken: checkInDone?.captureToken || undefined,
           playerPassCode: checkInDone?.playerPassCode || undefined,
-          displayName: resolvedDisplayName || undefined,
-          phone: parsedContact.phone || undefined,
-          email: parsedContact.email || undefined,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -2162,38 +2150,7 @@ export default function TableScanCheckInPage({
               ) : null}
 
               {!activeRsvpToken && !checkInDone?.captureToken ? (
-                <div>
-                  <label
-                    htmlFor="ts-rollcall-contact"
-                    style={{
-                      display: 'block',
-                      fontSize: '12.5px',
-                      fontWeight: 700,
-                      color: '#cbd5e1',
-                      marginBottom: '5px',
-                    }}
-                  >
-                    Registered Email Address Or Mobile Number
-                  </label>
-                  <input
-                    id="ts-rollcall-contact"
-                    type="text"
-                    value={rollCallContact}
-                    onChange={(e) => setRollCallContact(e.target.value)}
-                    placeholder="(555) 234-5678 Or Registered Email"
-                    style={{
-                      width: '100%',
-                      minHeight: '46px',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(56, 189, 248, 0.42)',
-                      background: '#060d1a',
-                      color: '#f8fafc',
-                      padding: '0 14px',
-                      fontSize: '16px',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
+                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#cbd5e1' }}>{SEAT_KEY_NEEDED}</div>
               ) : null}
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '10px' }}>
