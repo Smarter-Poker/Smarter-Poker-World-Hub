@@ -149,6 +149,9 @@ async function handler(req, res) {
       .insert({ probe_name: 'club-stats-maintenance', status: body.status, duration_ms: body.duration_ms, details: body })
       .abortSignal(AbortSignal.timeout(RESPONSE_RESERVE_SECONDS * 1000));
     if (hbErr) console.warn('[club-stats-maintenance] heartbeat write failed:', hbErr.message);
+    // A run that did nothing neither starts nor ends a failure episode.
+    if (skipped) res.cronRunSkipped = true;
+    else res.cronFailureReason = breakState;
     return res.status(skipped ? 200 : 503).json(body);
   }
 
@@ -329,7 +332,13 @@ async function handler(req, res) {
       console.warn('[club-stats-maintenance] heartbeat write failed:', heartbeatErr.message);
     }
 
-    return res.status(200).json({
+    // The stat rollup ran out of time on one run in four in December and every
+    // one of those runs answered 200, so no alert was ever raised. A 5xx is what
+    // withCronHealth reads: two such runs in a row open one alert, and the next
+    // good run closes it. The other steps report `partial`, as before.
+    const rollupError = result.errors.find((e) => e.startsWith('stat rollup:'));
+    if (rollupError) res.cronFailureReason = rollupError;
+    return res.status(rollupError ? 503 : 200).json({
       status: result.errors.length ? 'partial' : 'ok',
       ...result,
       duration_ms: Date.now() - started,
