@@ -100,6 +100,7 @@ export function buildLiveCashGameEntry(venue, metadata = {}, seenAt = Date.now()
     bravo_slug: venue?.bravo_slug || null,
     venue_id: venue?.venue_id ?? null,
     state: venue?.state || null,
+    estimate_basis: venue?.estimate_basis || null,
     usual_tables_by_hour: Array.isArray(venue?.usual_tables_by_hour) ? venue.usual_tables_by_hour : null,
     _seen_at: seenAt,
     feed_data_mode: metadata?.data_mode || null,

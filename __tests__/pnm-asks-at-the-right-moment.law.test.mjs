@@ -8,6 +8,7 @@ import { learnedScale } from '../src/lib/poker-near-me/learnedTables.mjs';
 import { ESTIMATE_BASIS_NOTE } from '../src/lib/poker-near-me/usualTablesNote.mjs';
 import { cashGameCountLabel, runsOnEventDays } from '../src/lib/poker-near-me/liveCashGameData.js';
 import { roomsDue } from '../src/lib/poker-near-me/roomsDue.mjs';
+import { buildLiveCashGameIndex } from '../src/lib/poker-near-me/liveCashGameData.js';
 import { watchRoomFacts } from '../src/lib/ops/pokerNearMeWatch.mjs';
 import { POKER_MAP_LEGEND_ITEMS } from '../src/components/poker-near-me/mapPresentation.js';
 
@@ -93,4 +94,15 @@ test('the sheet that shows a room is part of the page, never a download that can
   const page = read('pages/hub/poker-near-me/[pnmTab].js');
   assert.match(page, /^import FullScreenPageOverlay from '/m);
   assert.doesNotMatch(page, /import\('[^']*FullScreenPageOverlay'\)/);
+});
+
+test('every table fact the room page reads survives the trip from the feed', () => {
+  // The feed sent what an estimate is based on and the page asked for it; the step between
+  // passes only the fields it names, and dropped it without a word (live 2027-01-01).
+  const page = read('pages/hub/venues/[id].js');
+  const [entry] = Object.values(buildLiveCashGameIndex({ venues: [{ venue_id: 7, venue_name: 'River Room', estimate_basis: 'usual', games: [] }] }));
+  assert.equal(entry.estimate_basis, 'usual');
+  const wanted = new Set([...page.matchAll(/bravoLiveTables\??\.([a-z_]+)/g)].map((found) => found[1]));
+  assert.ok(wanted.has('estimate_basis'));
+  for (const field of wanted) assert.ok(field in entry, `${field} is read by the room page and never arrives`);
 });

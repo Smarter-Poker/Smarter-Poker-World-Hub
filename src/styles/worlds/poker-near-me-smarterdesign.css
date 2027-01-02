@@ -1257,8 +1257,23 @@ body.world-poker-near-me .pnm-map-surface .pnm-map-marker-label:not(.venue-label
 @media (max-width: 768px) {
   /* The key and the count share one short row instead of a bar across the map. */
   body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack {
-    flex-direction: row;
+    flex-flow: row wrap;
     align-items: flex-end;
+  }
+  /* Nothing in the row is ever squeezed: what does not fit goes on the next line. */
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack > :is(.venue-map-legend, .pnm-where-i-am) {
+    flex: none;
+    white-space: nowrap;
+  }
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack .venue-map-legend {
+    max-width: 100%;
+  }
+  body.world-poker-near-me .pnm-map-surface--fullscreen .venue-map-legend[data-legend-collapsed='true'] {
+    display: grid;
+    align-items: center;
+  }
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack .pnm-map-coverage--overlay:has(button) {
+    flex: 0 0 100%;
   }
   body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack .pnm-map-coverage--overlay:not(:has(button)) {
     width: auto !important;
@@ -1595,7 +1610,7 @@ body.world-poker-near-me .pnm-map-surface .pnm-you-are-here {
 
 /* The map key draws each thing the way the map does. */
 body.world-poker-near-me .pnm-map-surface .venue-map-legend-item {display:flex;align-items:center;gap:8px;min-height:26px;color:#eef5fb}
-.pnm-map-key {flex:0 0 22px;height:22px;box-sizing:border-box;display:grid;place-items:center;font:800 12px/1 var(--font-rajdhani),Rajdhani,sans-serif;color:#eef5fb}
+.pnm-map-key {flex:none;width:22px;height:22px;box-sizing:border-box;display:grid;place-items:center;font:800 12px/1 var(--font-rajdhani),Rajdhani,sans-serif;color:#eef5fb}
 .pnm-map-key--you {background:radial-gradient(circle,#0c55c0 0 4px,#fff 5px);border:2px solid #0c55c0;border-radius:50% 50% 50% 0;transform:scale(.8) rotate(-45deg)}
 .pnm-map-key--room {background:#fff;border:3px solid #7fb4e0;border-radius:5px;transform:scale(.72) rotate(45deg)}
 .pnm-map-key--saved {background:url('/images/smarterdesign/icons-v3/saved.webp') center/contain no-repeat}

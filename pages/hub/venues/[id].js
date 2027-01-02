@@ -3256,7 +3256,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               <VenueProvenanceDrawer
                 venue={venue}
                 scheduleFreshness={venue.schedule_freshness}
-                liveUpdatedAt={bravoLiveTables?.last_updated || bravoLiveTables?.scrape_timestamp || null}
+                liveUpdatedAt={bravoLiveTables?.last_updated || null}
               />
               <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
               <VenueFloorRulesSheet venue={venue} />
