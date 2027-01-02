@@ -47,3 +47,14 @@ test('the prerendered rewrites come before the catch-all, and the catch-all surv
   assert.ok(help < catchAll, 'a named file rewrite after the catch-all never matches');
   assert.match(rewrites, /source: '\/hub\/club-arena',\s*destination: 'https:\/\/ca-static\.smarter\.poker\/index\.html'/);
 });
+
+test('the public app pages read their own file, after the KINGS CLUB shares and before the catch-all', () => {
+  const pages = rewrites.match(/source: '\/hub\/club-arena\/:page\(([^)]*)\)',\s*destination: 'https:\/\/ca-static\.smarter\.poker\/:page\/index\.html'/);
+  assert.ok(pages, 'without a named file these pages serve the landing page and its title');
+  const names = pages[1].split('|');
+  assert.equal(names.length, 19);
+  for (const page of ['play', 'tournaments', 'cashier', 'stats', 'features']) assert.ok(names.includes(page), page);
+  // Deep links such as /tournaments/<id> keep the app shell.
+  assert.ok(pages.index > rewrites.lastIndexOf("source: '/hub/club-arena/:page(stats|marketplace)'"));
+  assert.ok(pages.index < rewrites.indexOf("source: '/hub/club-arena/:path*'"));
+});
