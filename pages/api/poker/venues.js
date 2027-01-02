@@ -709,6 +709,7 @@ export default async function handler(req, res) {
           let pagingSource = 'database';
           // Real count of the rows the filters match, for `total` (see below).
           let matchedCount = null;
+          const nearPoint = Boolean(effectiveLat && effectiveLng && effectiveRadius);
           // Every listed room's name, place, address and phone, so a page of
           // rooms (or one venue) is checked for contact details borrowed from
           // an unrelated venue elsewhere (sharedContactGuard.mjs). Loaded in
@@ -1078,13 +1079,15 @@ export default async function handler(req, res) {
                       ? getSupabase().from('poker_venues').select(PUBLIC_VENUE_SELECT, { count: 'exact' })
                       : getSupabase().from('poker_venues').select(PUBLIC_VENUE_SELECT);
                   let q = applyVenueQueryFilters(venueSelectQuery);
-                  q = q.order('trust_score', { ascending: false, nullsFirst: false }).range(offset, offset + maxResults - 1);
+                  // Near a point, the page is cut after the distances are known: cut by trust first,
+                  // MGM Grand was missing from the rooms near MGM Grand (2027-01-02).
+                  q = q.order('trust_score', { ascending: false, nullsFirst: false }).range(nearPoint ? 0 : offset, nearPoint ? 999 : offset + maxResults - 1);
                   q = q.order('id', { ascending: true });
                   const { data: dbVenues, error: dbErr, count: dbCount } = await q;
 
                   if (!dbErr && (offset > 0 || (dbVenues && dbVenues.length > 0))) {
                       const returnedLen = (dbVenues || []).length;
-                      hasMore = (dbVenues || []).length === maxResults;
+                      hasMore = !nearPoint && (dbVenues || []).length === maxResults;
                       matchedCount = Number.isFinite(dbCount) ? dbCount : null;
                       if (matchedCount === null && offset === 0 && returnedLen < maxResults) {
                           matchedCount = returnedLen;
@@ -1128,8 +1131,8 @@ export default async function handler(req, res) {
               if (!usedSupabase) {
                   pagingSource = 'snapshot';
                   matchedCount = venues.length;
-                  hasMore = venues.length > offset + maxResults;
-                  venues = venues.slice(offset, offset + maxResults);
+                  hasMore = !nearPoint && venues.length > offset + maxResults;
+                  if (!nearPoint) venues = venues.slice(offset, offset + maxResults);
               }
 
               // Only `poker_venues` is paginated (the .range() above). The
@@ -1657,7 +1660,7 @@ export default async function handler(req, res) {
                   };
               });
 
-              venues.sort((a,b) => a.distance_mi - b.distance_mi);
+              venues.sort((a,b) => a.distance_mi - b.distance_mi || String(a.id).localeCompare(String(b.id), 'en', { numeric: true }));
           }
 
           // Assess whole venue records before rendering or pagination capping. A
@@ -2228,6 +2231,13 @@ export default async function handler(req, res) {
           // the page plus three merged entries, with has_more true; the default
           // call reported 471 against the directory's 467). Merged social pages
           // and Home Games are reported separately (total_home_groups).
+          if (nearPoint && !id) {
+              const core = venues.filter(v => v?._merged_social !== true);
+              matchedCount = core.length;
+              hasMore = core.length > offset + maxResults;
+              const page = new Set(core.slice(offset, offset + maxResults));
+              venues = venues.filter(v => v?._merged_social === true || page.has(v));
+          }
           const total = listedRoomTotal({ venues, matchedCount, offset, hasMore });
           // Honour `limit`. This used to be a bare .map() — despite the variable
           // name nothing sliced, so the social-page merge blew straight past the

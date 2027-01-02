@@ -232,7 +232,7 @@ test('OTC TIER 6 LAW 1: guest Follow tap on /hub/venues/[id] persists pending cl
   assert.equal(signupCalls[0].unlockKey, 'venue-follow');
   assert.equal(signupCalls[0].source, 'venue-follow-button');
   assert.equal(signupCalls[0].redirectPath, '/hub/venues/bellagio-las-vegas');
-  assert.equal(signupCalls[0].title, 'Save Your Followed Room & Get Live Waitlist Alerts');
+  assert.equal(signupCalls[0].title, 'Save This Room & Hear When A Game Is On');
   assert.match(signupCalls[0].subtitle, /500 Free Diamonds On Phone Verify/);
   assert.equal(fetchCalls.length, 0, 'Guest follow must not POST /api/poker/follow');
 

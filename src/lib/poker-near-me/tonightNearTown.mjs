@@ -43,7 +43,7 @@ export async function roomTournamentTonight(db, { origin, ...place }, now = new 
   if (!list) {
     const rooms = await roomsAround(db, place);
     const miles = new Map(rooms.map((room) => [Number(room.id), room.miles]));
-    list = (rooms.length ? await next({ origin, venues: rooms, now, limit: 8, waitMs: 900 }) : [])
+    list = ((rooms.length ? await next({ origin, venues: rooms, now, limit: 8, waitMs: 900 }) : []) || [])
       .map((item) => ({ ...item, miles: miles.get(item.venueId), startsAt: now.getTime() + item.minutesAway * 60000 }));
     answers.delete(key);
     if (answers.size >= 500) answers.delete(answers.keys().next().value);

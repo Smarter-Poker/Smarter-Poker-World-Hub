@@ -334,7 +334,7 @@ function PokerMarketGuidesIndexPage({ guides = POKER_MARKET_GUIDES, stateLabels 
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-rooms-guides-index"}
-            title={"Unlock Live Room Waitlists & Peak Hours Across All 12 US Markets"}
+            title={"Save Rooms & Get Tournament Alerts Across All 12 US Markets"}
             redirectPath={canonicalPath}
           />
         </div>

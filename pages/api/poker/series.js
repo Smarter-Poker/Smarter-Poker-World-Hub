@@ -1170,10 +1170,6 @@ async function handler(req, res) {
           const today = getTodayCST(); // Phase 77 — CST anchor: "upcoming" filter doesn't drop today's series at 6pm CST
           psQuery = psQuery.or(currentOrUpcomingSeriesFilter(today));
         }
-        if (type) {
-          const tierMap = { major: 'A', circuit: 'B', regional: 'C', 'mid-major': 'C', weekly: 'C' };
-          if (tierMap[type]) psQuery = psQuery.eq('tier', tierMap[type]);
-        }
         if (tour) {
           const safeTour = tour.replace(/[()'",.;%_\\\[\]]/g, ' ').trim().slice(0, 50);
           // poker_series has tour/tour_code/series_name/short_name (there is no `name` column)
@@ -1320,6 +1316,8 @@ async function handler(req, res) {
         // Omit undated zero-event stubs from the default feed unless requested.
         const includeUnscheduled = include_unscheduled === 'true';
         const merged = [...mergedMap.values()]
+          // By the type the answer shows: the two tables store it differently, and the filter read one way.
+          .filter((s) => !type || s.series_type === type)
           .filter((s) => includeUnscheduled || Boolean(s.start_date || s.end_date || Number(s.event_count || s.total_events) > 0))
           .sort((a, b) =>
             (a.start_date || '9999-99-99').localeCompare(b.start_date || '9999-99-99')

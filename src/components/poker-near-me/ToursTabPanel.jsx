@@ -153,7 +153,7 @@ export default function ToursTabPanel({
                 </select>
             </div>
             <div className="results-bar">
-                <span className="results-count"><span style={{ color: '#ffffff', fontWeight: 800 }}>{filteredTours.length}</span> {filteredTours.length !== 1 ? 'tours' : 'tour'}</span>
+                {!(filteredTours.length === 0 && areaPrompt) && <span className="results-count"><span style={{ color: '#ffffff', fontWeight: 800 }}>{filteredTours.length}</span> {filteredTours.length !== 1 ? 'tours' : 'tour'}</span>}
                 <span className="results-count">Upcoming Dates First · All Tours Retained</span>
             </div>
             </PokerNearMePanelShell>

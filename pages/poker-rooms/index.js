@@ -242,7 +242,7 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
               { label: 'Listed Venues', value: `${venueCountLabel} Rooms` },
               { label: 'US State Guides', value: '51 Profiles' },
               { label: 'Metro Markets', value: '12 Guides' },
-              { label: 'Waitlist Alerts', value: 'Free Account' },
+              { label: 'Tournament Alerts', value: 'Free Account' },
             ]}
             redirectPath="/poker-rooms"
             unlockKey="masthead-poker-rooms"

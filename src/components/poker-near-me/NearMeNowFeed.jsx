@@ -478,8 +478,8 @@ export default function NearMeNowFeed({ searchRadius, onSearchRadiusChange, user
                     <div className="nmf-empty-icon">
                         <PokerNearMeConsoleIcon name="location" className="pnm-console-tool__state-icon" />
                     </div>
-                    <p className="nmf-empty-title">No Activity Nearby Right Now</p>
-                    <p className="nmf-empty-hint">Try Increasing Your Radius Or Check Back Soon</p>
+                    <p className="nmf-empty-title">{hasUserFix ? 'No Activity Nearby Right Now' : 'Choose An Area To See What Is On'}</p>
+                    <p className="nmf-empty-hint">{hasUserFix ? 'Try Increasing Your Radius Or Check Back Soon' : 'Nothing Can Be Near You Until We Know Where To Look'}</p>
                     
                     {/* CTA Buttons */}
                     <div className="nmf-empty-ctas">

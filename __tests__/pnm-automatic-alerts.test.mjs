@@ -238,7 +238,7 @@ test('timing actions need the right user, revision and opt-in, and never write f
 });
 
 test('weekly choice, saved-area filter preset, snooze, pause and resume survive a remount',async()=>{
-    const store=new Map(), calls=[];
+    const store=new Map(), calls=[], tracked=[];
     const localStorage={getItem:key=>store.get(key),setItem:(key,v)=>store.set(key,v)};
     manualOrigin.editSavedArea(localStorage,'me','Home',{lat:41,lng:-88,radius:50,source:'pin'});
     let row=null;
@@ -246,7 +246,7 @@ test('weekly choice, saved-area filter preset, snooze, pause and resume survive 
         'manualOrigin.mjs':manualOrigin,
         'alertSchedule.mjs':{alertDates:()=>['2026-12-28'],loadAlertSchedule:async()=>[]},
         react:React,'push-client':{enablePush:async()=>({ok:true})},
-        'alertPrompt.mjs':{rememberAlerts(){}}, authUtils:{getFreshAccessToken:async()=>'session'},
+        'alertPrompt.mjs':{rememberAlerts(){}}, 'attribution':{trackPnmAttribution(type){tracked.push(type);}}, authUtils:{getFreshAccessToken:async()=>'session'},
         'pacedRouteBudget.mjs':{pacedTimeout:()=>0},
         PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null}
     },{window:{addEventListener(){},removeEventListener(){}},localStorage,
@@ -270,6 +270,7 @@ test('weekly choice, saved-area filter preset, snooze, pause and resume survive 
         await click('Weekly');
         await click('Enable Automatic Push');
         assert.equal(calls[0].digest_frequency,'weekly');
+        assert.deepEqual(tracked,['alert_saved']);
         const preset=JSON.parse(store.get('poker-tournament-alert-prefs:me:area-filters'))[0];
         assert.equal(preset.frequency,'weekly');
         assert.doesNotMatch(JSON.stringify(preset),/center|lat|lng|enabled|push|pause/i);

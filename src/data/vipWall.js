@@ -155,7 +155,7 @@ const ROWS = [
     label: 'Bankroll Manager', detail: 'Analytics, Reports And Receipt Scanner',
     gate: 'bankroll_pro', without: dayPass('bankroll_pro') },
   { id: 'poker-near-me', group: 'tools', live: true,
-    label: 'Poker Near Me', detail: 'Peak Hours And Venue Activity History',
+    label: 'Poker Near Me', detail: 'Road Trip Planner And Trip Cost Calculator',
     gate: 'poker_near_me', without: dayPass('poker_near_me') },
   { id: 'lives', group: 'tools', live: true,
     label: 'Lives', detail: 'Go Live And Chat',

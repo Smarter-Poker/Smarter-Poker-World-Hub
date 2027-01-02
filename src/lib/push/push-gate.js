@@ -89,7 +89,7 @@ export function gateDecision({ prefs, legacy, unavailable } = {}, event, opts = 
         // No new-style row, but a legacy opt-out must still be honoured.
         if (!legacyPrefAllowed(legacy, key)) return { allowed: false, reason: `legacy_disabled:${key}` };
         // A failed read is not "never chose": it silences nobody.
-        if (!unavailable && !urgent && !opts.confirmedJoin && isQuietNow(null, event, key, opts.now)) {
+        if (!unavailable && !urgent && !opts.confirmedJoin && !opts.askedFor && isQuietNow(null, event, key, opts.now)) {
             return { allowed: false, reason: 'quiet_hours' };
         }
         return { allowed: true, reason: 'no_prefs_row_default_allow' };
@@ -107,7 +107,8 @@ export function gateDecision({ prefs, legacy, unavailable } = {}, event, opts = 
 
     // A confirmed join has its own switches (preferences.club_join), so only a
     // window the player chose holds it, never the default.
-    const quietPrefs = opts.confirmedJoin && !choseQuietHours(prefs) ? null : prefs;
+    // A reminder the player set for one tournament is the same: 10:35 PM is when it is useful.
+    const quietPrefs = (opts.confirmedJoin || opts.askedFor) && !choseQuietHours(prefs) ? null : prefs;
     if (!urgent && quietPrefs && isQuietNow(quietPrefs, event, key, opts.now)) {
         return { allowed: false, reason: 'quiet_hours' };
     }

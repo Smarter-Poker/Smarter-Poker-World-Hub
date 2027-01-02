@@ -154,7 +154,7 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
     useEffect(() => {
         const controller = new AbortController();
         // Fetch tournament series (tour names) via shared coalescer/cache
-        fetchPokerSeriesJson('/api/poker/series?limit=200', { signal: controller.signal })
+        fetchPokerSeriesJson('/api/poker/series?limit=999', { signal: controller.signal })
             .then(data => {
                 if (!controller.signal.aborted && data?.success && data.data) {
                     const tourSet = new Set();

@@ -92,7 +92,6 @@ async function syncPrefsToServer(prefs, authToken, account, action) {
     });
     const json = await response.json();
     if (!response.ok || !json.synced || !json.prefs) throw new Error(json.error || 'Could Not Save Alerts. Please Retry.');
-    if (!action && prefs.enabled) trackPnmAttribution('alert_saved', { surface: 'alerts' });
     return json.prefs;
 }
 
@@ -498,6 +497,8 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
             });
             if (row.user_id !== account || row.enabled !== on || row.notify_via_push !== on
                 || (on && row.digest_frequency !== next.frequency)) throw new Error('Check Your Alert Settings.');
+            // Counted when an alert is really on, not each time the preview is edited.
+            if (on && !digest) trackPnmAttribution('alert_saved', { surface: 'alerts' });
             if (on) areaPreset(account, point, next);
             version.current = row.updated_at;
             lastSyncedRef.current = JSON.stringify(next);

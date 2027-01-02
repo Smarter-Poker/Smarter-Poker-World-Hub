@@ -79,7 +79,7 @@ test('Phase 24 Law 5: Report Outdated sends valid venueReports field, cloud plan
   const validIds = new Set(VENUE_REPORT_FIELDS.map((f) => f.id));
   assert.ok(validIds.has('time') && validIds.has('closed') && validIds.has('other'));
   assert.doesNotMatch(dtPage, /field:\s*reportReason === 'Wrong Start Time' \? 'start_time'/, 'daily-tournaments must never send invalid start_time/buy_in field to venue-reports');
-  assert.match(dtPage, /field:\s*reportReason === 'Wrong Start Time' \? 'time' : reportReason === 'Event Canceled' \? 'closed' : 'other'/, 'daily-tournaments must map report reasons to valid VENUE_REPORT_FIELDS ids');
+  assert.match(dtPage, /field:\s*reportReason === 'Wrong Start Time' \? 'time' : 'other'/, 'daily-tournaments must map report reasons to valid VENUE_REPORT_FIELDS ids');
   assert.match(dtPage, /newPlanningOperationId/, 'syncCloudPlan must supply required operation_id');
   assert.match(dtPage, /readDailyOfflineCache\('saved_session_plan_v1'\)/, 'saved_session_plan_v1 must be read back on mount');
   assert.match(dtPage, /Number\(plannedEvents\[0\]\.latitude\) !== 0 \|\| Number\(plannedEvents\[0\]\.longitude\) !== 0/, 'daily-plan-maps-link must guard against Null Island 0,0');

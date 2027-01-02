@@ -1272,9 +1272,6 @@
     "pages/api/poker/tours.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: refresh every 5 min (worst 1 a minute)"
     },
-    "pages/api/poker/venue-activity.js": {
-      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
     "pages/api/poker/venue-alerts.js": {
       "limitType": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap limitType; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

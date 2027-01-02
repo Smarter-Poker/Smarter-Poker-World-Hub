@@ -72,7 +72,7 @@ test('the old modal is gone and every gate opens the popup that sells at the ser
   const gated = [...walk('src'), ...walk('pages')].filter((path) => /\buseVIPGate\('/.test(read(path)));
   // A player's own notes are never behind a gate: only a 26th new note is refused, by the database.
   assert.ok(!gated.some((path) => path.endsWith('PlayerNotes.js')), 'player notes are gated again');
-  assert.equal(gated.length, 5, gated.join(', '));
+  assert.equal(gated.length, 4, gated.join(', '));
   for (const path of gated) {
     assert.doesNotMatch(read(path), /VIPGateModal/, path);
     assert.match(read(path), /\{upgradePopup && <FeatureGatePopup \{\.\.\.upgradePopup\}/, path);
@@ -89,7 +89,7 @@ test('each screen asks for the pass that is sold, so buying it opens the screen'
   const asked = new Set([...walk('src'), ...walk('pages')].flatMap((path) => [...read(path).matchAll(/\buseVIPGate\('([\w-]+)'\)/g)].map((m) => m[1])));
   const keys = Object.fromEntries([...asked].map((key) => [key, passKey[key] || key.replace(/-/g, '_')]));
   assert.deepEqual(keys, {
-    'gto-training': 'gto_training', 'poker-near-me': 'poker_near_me', 'bankroll-manager': 'bankroll_pro', 'hand-history': 'hand_history',
+    'gto-training': 'gto_training', 'bankroll-manager': 'bankroll_pro', 'hand-history': 'hand_history',
   });
   for (const [screen, key] of Object.entries(keys)) {
     // Hand history has no pass of its own: VIP or All-Access opens it, and the popup offers only those.

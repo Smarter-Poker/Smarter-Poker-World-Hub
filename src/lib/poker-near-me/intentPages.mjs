@@ -23,6 +23,7 @@
  * Pure: no network, no database. Server loading is intentPagesServer.mjs.
  * __tests__/pnm-intent-landing-pages.law.test.mjs holds the rules in place.
  */
+import { describeLateRegWindow } from './tournamentValue.mjs';
 import { MAJOR_METRO_PAGES } from '../seo/majorMetroPages.mjs';
 import { milesFrom } from './localDiscovery.mjs';
 import { US_STATES_BY_CODE, cityTitleToSlug } from '../home-games/locationUtils.js';
@@ -161,7 +162,7 @@ function minutesOf(value) {
  * The tournaments one page lists. `rows` are /api/poker/daily-tournaments
  * rows for the dates the intent covers; `dates` limits them to that window.
  */
-export function tournamentsForIntent(rows, { state, city = null, intent, dates, metro = null }) {
+export function tournamentsForIntent(rows, { state, city = null, intent, dates, metro = null, now = null }) {
   const code = String(state || '').toUpperCase();
   const dateSet = new Set((dates || []).map((d) => String(d).slice(0, 10)));
   const citySlug = city ? cityTitleToSlug(city) : null;
@@ -170,7 +171,8 @@ export function tournamentsForIntent(rows, { state, city = null, intent, dates, 
       : String(row.state || '').toUpperCase() === code)
     && dateSet.has(String(row.event_date || '').slice(0, 10))
     && (metro || !citySlug || cityTitleToSlug(row.city) === citySlug)
-    && (intent !== 'under-100' || isBudgetTournament(row)));
+    && (intent !== 'under-100' || isBudgetTournament(row))
+    && !(now && describeLateRegWindow(row, row.venue_timezone || row.timezone, now).status === 'started'));
   return sortRows(dedupeRows(picked));
 }
 
@@ -188,7 +190,7 @@ export function tournamentPageQualifies(rows, { city = null } = {}) {
  * Every qualifying tournament page, from one national read of the rows for
  * the budget window and the weekend.
  */
-export function tournamentIntentInventory(rows, { budgetDates, weekendDates }) {
+export function tournamentIntentInventory(rows, { budgetDates, weekendDates, now = null }) {
   const out = [];
   const states = new Set();
   const citiesByState = new Map();
@@ -203,19 +205,19 @@ export function tournamentIntentInventory(rows, { budgetDates, weekendDates }) {
     }
   }
   for (const state of [...states].sort()) {
-    const budget = tournamentsForIntent(rows, { state, intent: 'under-100', dates: budgetDates });
+    const budget = tournamentsForIntent(rows, { now, state, intent: 'under-100', dates: budgetDates });
     if (tournamentPageQualifies(budget)) {
       out.push({ state, intent: 'under-100', count: budget.length, path: stateTournamentPagePath(state, 'under-100') });
     }
     // The week is the same seven days the budget page covers.
     const windows = { 'this-week': budgetDates, 'this-weekend': weekendDates };
     for (const intent of CITY_TOURNAMENT_INTENTS) {
-      const found = tournamentsForIntent(rows, { state, intent, dates: windows[intent] });
+      const found = tournamentsForIntent(rows, { now, state, intent, dates: windows[intent] });
       if (tournamentPageQualifies(found)) out.push({ state, intent, count: found.length, path: stateTournamentPagePath(state, intent) });
     }
     for (const [, city] of [...(citiesByState.get(state) || new Map())].sort()) {
       for (const intent of CITY_TOURNAMENT_INTENTS) {
-        const cityRows = tournamentsForIntent(rows, { state, city, intent, dates: windows[intent] });
+        const cityRows = tournamentsForIntent(rows, { now, state, city, intent, dates: windows[intent] });
         if (tournamentPageQualifies(cityRows, { city })) {
           out.push({ state, city, intent, count: cityRows.length, path: cityTournamentPagePath(state, city, intent) });
         }
@@ -226,7 +228,7 @@ export function tournamentIntentInventory(rows, { budgetDates, weekendDates }) {
   for (const metro of MAJOR_METRO_PAGES) {
     if (citiesByState.get(metro.stateCode)?.has(metro.slug)) continue;
     for (const [intent, dates] of [['this-week', budgetDates], ['this-weekend', weekendDates]]) {
-      const around = tournamentsForIntent(rows, { metro, intent, dates });
+      const around = tournamentsForIntent(rows, { now, metro, intent, dates });
       if (tournamentPageQualifies(around, { city: metro.city })) {
         out.push({ state: metro.stateCode, city: metro.city, near: true, intent, count: around.length, path: cityTournamentPagePath(metro.stateCode, metro.city, intent) });
       }

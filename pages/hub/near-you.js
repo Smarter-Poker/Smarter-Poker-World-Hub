@@ -100,7 +100,7 @@ export default function NearYouPage() {
                         {shown.nearby ? (
                             <>
                                 <NearbyList title="Next Tournaments" rows={shown.nearby.tournaments} href={(row) => row.href} label={(row) => [row.when, row.name, row.room].filter(Boolean).join(', ')} />
-                                <NearbyList title="Bar And League Poker Nights" rows={shown.nearby.barNights || []} href={(row) => `/hub/home-games/imported/${row.id}`} label={(row) => [row.name, row.when, row.miles > 0 && `${row.miles} Mi Away`].filter(Boolean).join(', ')} none="None Listed Within 25 Miles Yet." />
+                                <NearbyList title="Bar And League Poker Nights" rows={shown.nearby.barNights} href={(row) => `/hub/home-games/imported/${row.id}`} label={(row) => [row.name, row.when, row.miles > 0 && `${row.miles} Mi Away`].filter(Boolean).join(', ')} none="None Listed Within 25 Miles Yet." />
                                 <NearbyList title="Poker Rooms" rows={shown.nearby.venues} href={(row) => `/hub/venues/${row.id}`} label={(row) => (row.miles > 0 ? `${row.name}, ${row.miles} Mi Away` : row.name)} none="None Listed Within 50 Miles Yet." />
                                 <NearbyList title="Public Home Games" rows={shown.nearby.homeGames} href={(row) => `/hub/home-games/${encodeURIComponent(row.slug)}`} label={(row) => row.name} />
                             </>
@@ -118,7 +118,7 @@ function NearbyList({ title, rows, href, label, none = 'None Listed In This City
     return (
         <div style={{ marginTop: 16 }}>
             <h3 style={{ fontSize: 18, margin: '0 0 6px' }}>{title}</h3>
-            {rows.length === 0 ? <p>{none}</p> : (
+            {!rows ? <p>Could Not Be Loaded Just Now.</p> : rows.length === 0 ? <p>{none}</p> : (
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
                     {rows.map((row) => (
                         <li key={row.id}><Link href={href(row)} style={{ ...link, display: 'inline-block', padding: '8px 0', overflowWrap: 'anywhere' }}>{label(row)}</Link></li>

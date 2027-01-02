@@ -159,7 +159,6 @@ test('PNM API security, privacy, caching, and offset-resolution source invariant
     'pages/api/poker/results.js',
     'pages/api/poker/venue-predictions-batch.js',
     'pages/api/poker/promotions.js',
-    'pages/api/poker/venue-activity.js',
     'pages/api/poker/notifications.js',
     'pages/api/poker/player-notes.js',
     'pages/api/poker/tournament-alerts.js',

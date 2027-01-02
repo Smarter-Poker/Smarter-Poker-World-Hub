@@ -202,7 +202,7 @@ test('the city route acts on the signed-in player only and tells "could not read
     assert.equal((await homeCity({ method: 'GET', anonymous: true })).status, 401);
     const mine = await homeCity({ method: 'POST', body: { userId: 'somebody-else', city: 'Chicago', state: 'Illinois' } });
     assert.deepEqual(mine.saved, [['fn_growth_save_home_city', { p_user: ID, p_city: 'Chicago', p_state: 'IL', p_skip: false }]]);
-    assert.deepEqual(mine.body.nearby, { venues: [], homeGames: [], tournaments: [], barNights: [] });
+    assert.deepEqual(mine.body.nearby, { venues: [], homeGames: [], tournaments: [], barNights: null }, 'the schedule was never read here, and is not reported as empty');
     const blind = await homeCity({ method: 'POST', body: { city: 'Chicago' } }, { broken: 'poker_venues' });
     assert.deepEqual([blind.status, blind.body.nearby], [200, null]);
     assert.equal((await homeCity({ method: 'POST', body: { city: 'Chicago' } }, { broken: 'rpc' })).status, 503);
@@ -224,7 +224,7 @@ test('a shared position is rounded before it leaves, is not saved, and a refusal
 // and offers games within 25 miles. This page listed the one town only, so it could say "none" over them.
 test('the city page shows tonight first within 25 miles, can be skipped, and leads back to the Hub', () => {
     const route = read('pages/api/growth/home-city.js');
-    assert.match(route, /nightsNearTown\(supabase, \{ city, state: state \|\| undefined, limit: SHOWN \}\)\.catch\(\(\) => \[\]\)/);
+    assert.match(route, /nightsNearTown\(supabase, \{ city, state: state \|\| undefined, limit: SHOWN \}\)\.catch\(\(\) => null\)/);
     const page = read('pages/hub/near-you.js');
     assert.doesNotMatch(page, /cityWelcomeAccount|created_at/, 'an older account may use it');
     assert.ok(page.indexOf('title="Bar And League Poker Nights"') < page.indexOf('title="Poker Rooms"'));

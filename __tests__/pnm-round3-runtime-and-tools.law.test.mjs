@@ -263,7 +263,7 @@ test('Round 3 ecosystem bridges, aliases, and Past Editions stay wired in source
   assert.match(venueCompare, /initialSelectedIds = \[\]/);
 
   const favPanel = read('src/components/poker-near-me/FavoritesTabPanel.jsx');
-  assert.match(favPanel, /compareIds=/);
+  assert.match(favPanel, /poker-near-me\/compare\?venues=/);
 
   const pnmTab = read('pages/hub/poker-near-me/[pnmTab].js');
   assert.match(pnmTab, /checkinCounts=\{checkinCounts\}/);

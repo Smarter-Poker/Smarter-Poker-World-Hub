@@ -226,7 +226,8 @@ function LiveGamesFeed({
     user,
     selectedCity = null,
     globalFilters = null,
-    setGlobalFilters = null
+    setGlobalFilters = null,
+    areaPrompt = null
 }) {
     const distanceUnit = useDistanceUnit();
     // ─── REPORT GAME MODAL STATE ───
@@ -340,6 +341,8 @@ function LiveGamesFeed({
     
     // Single Venue drill-down (from autocomplete or clicking a card)
     const [searchQuery, setSearchQuery] = useState('');
+    // Nothing has been narrowed: an empty list is the area's, not a filter's.
+    const untouched = filterState === 'all' && filterGameType === 'all' && filterStakes === 'any' && cashVariant === 'all' && filterRadius !== 'any' && !searchQuery;
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [selectedVenue, setSelectedVenue] = useState(null);
     
@@ -1374,7 +1377,8 @@ function LiveGamesFeed({
                                 <span style={{ fontSize: 12, color: '#c9d1d9', fontWeight: 600 }}>
                                     {/* The list below is hard-capped at 200 cards; say so
                                         rather than reporting a total the list never reaches. */}
-                                    {mergedVenues.length > 200 ? (
+                                    {/* With none to count, the message below the bar says why. */}
+                                    {!mergedVenues.length ? null : mergedVenues.length > 200 ? (
                                         <>Showing <span style={{ color: '#ef4444', fontWeight: 800 }}>200</span> Of {mergedVenues.length} Poker Venues</>
                                     ) : (
                                         <><span style={{ color: '#ef4444', fontWeight: 800 }}>{mergedVenues.length}</span> {mergedVenues.length === 1 ? 'Poker Venue' : 'Poker Venues'}</>
@@ -1409,6 +1413,8 @@ function LiveGamesFeed({
                         )}
 
                         {mergedVenues.length === 0 ? (
+                            // With no area the list is empty by rule, whatever the filters say.
+                            areaPrompt && !effectiveLocation && filterRadius !== 'any' ? areaPrompt :
                             isScraperDead ? (
                                 // ── SCRAPER DEAD + NO CACHED DATA: show warm placeholder, never a hard "no games" ──
                                 <div style={{ textAlign: 'center', padding: 40, background: 'rgba(13,17,23,0.6)', borderRadius: 16, border: `1px dashed ${LGF_CAUTION.edgeSoft}` }}>
@@ -1426,8 +1432,8 @@ function LiveGamesFeed({
                                 <div style={{ width: 64, height: 64, borderRadius: 32, background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
                                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5"><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></svg>
                                 </div>
-                                <p style={{ fontSize: 16, fontWeight: 700, color: '#e0e8f0', margin: '0 0 4px' }}>{cashStatus === 'all' ? 'No Games Match Your Filters' : 'No Confirmed Matches'}</p>
-                                <p style={{ fontSize: 13, color: '#9fbacc', marginBottom: 16 }}>{cashStatus === 'all' ? 'Try Another Game Or Stake.' : 'Choose All Listings To Include Games Without Current Counts.'}</p>
+                                <p style={{ fontSize: 16, fontWeight: 700, color: '#e0e8f0', margin: '0 0 4px' }}>{cashStatus !== 'all' ? 'No Confirmed Matches' : untouched ? `No Cash Games Within ${filterRadius} Miles` : 'No Games Match Your Filters'}</p>
+                                <p style={{ fontSize: 13, color: '#9fbacc', marginBottom: 16 }}>{cashStatus === 'all' ? (untouched ? 'Try A Wider Area.' : 'Try Another Game Or Stake.') : 'Choose All Listings To Include Games Without Current Counts.'}</p>
                                 <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
                                     <DiscoveryNextSteps kind="cash" context="empty" title="No Live Game Nearby? Sit At A Table Now" />
                                 </div>

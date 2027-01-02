@@ -6,6 +6,7 @@
  * game there. One message per room in twenty hours, three in total, never to the two reporters.
  * Quiet hours and the Venue Alerts switch are the notification gateway's.
  */
+import { venueDisplayName } from './venueDisplayName.mjs';
 import { normalizeGameName } from '../../components/poker-near-me/normalize-game.js';
 
 export const GAME_ON_KIND = 'game_on';
@@ -13,7 +14,7 @@ export const ROOM_QUIET_MS = 20 * 60 * 60 * 1000;
 export const MOST_A_DAY = 3;
 const MOST_PLAYERS = 200;
 const LONG_NAMES = { NLH: 'No Limit Holdem', PLO: 'Pot Limit Omaha', LHE: 'Limit Holdem' };
-const gameKey = (name) => normalizeGameName(String(name || '').replace(/^(NLH|PLO|LHE)\b/i, (short) => LONG_NAMES[short.toUpperCase()])).canonical;
+export const gameKey = (name) => normalizeGameName(String(name || '').replace(/^(NLH|PLO|LHE)\b/i, (short) => LONG_NAMES[short.toUpperCase()])).canonical;
 
 /** The players still due a message, given what each was already sent. */
 export function whoToTell(asked, sent, venueId, reporters, nowMs) {
@@ -31,10 +32,11 @@ export async function tellPlayersGameIsOn({ supabase, notify, report, reporters,
     const [follows, saves, picks] = await Promise.all([
       supabase.from('page_followers').select('user_id').eq('page_type', 'venue').eq('page_id', String(room.id)).limit(MOST_PLAYERS),
       supabase.from('poker_near_me_favorites').select('user_id').eq('venue_id', String(room.id)).limit(MOST_PLAYERS),
-      supabase.from('venue_game_alerts').select('user_id, game_type').eq('venue_name', room.name).eq('active', true).limit(MOST_PLAYERS),
+      supabase.from('venue_game_alerts').select('user_id, game_type')// in-list: bounded to the room's stored name and the way pages show it
+        .in('venue_name', [...new Set([room.name, venueDisplayName(room.name)])]).eq('active', true).limit(MOST_PLAYERS),
     ]);
     const game = [report.stakes, report.game_type].filter(Boolean).join(' ');
-    const asked = [...(follows.data || []), ...(saves.data || []), ...(picks.data || []).filter((row) => gameKey(row.game_type) === gameKey(game))].map((row) => row.user_id);
+    const asked = [...(follows.data || []), ...(saves.data || []), ...(picks.data || []).filter((row) => /^any\b/i.test(row.game_type || '') || gameKey(row.game_type) === gameKey(game))].map((row) => row.user_id);
     if (!asked.length) return 0;
     const people = [...new Set(asked)].slice(0, MOST_PLAYERS);
     const { data: sent, error: sentError } = await supabase.from('notifications').select('user_id, created_at, data')
@@ -49,7 +51,7 @@ export async function tellPlayersGameIsOn({ supabase, notify, report, reporters,
     for (let at = 0; at < due.length; at += 20) {
       const answers = await Promise.all(due.slice(at, at + 20).map((userId) => notify(supabase, {
         userId, type: 'pnm_follow_update', title: `A Game Is On At ${room.name}`,
-        body: `${game}, About ${tables}. Two Players In The Room Just Confirmed It.`,
+        body: `${game}, About ${tables}. Two Players Just Reported It.`,
         url: `/hub/venues/${room.id}`, tag: `game-on-${room.id}`, data: { kind: GAME_ON_KIND, venue_id: String(room.id) },
       })));
       told += answers.filter((answer) => answer?.ok).length;
