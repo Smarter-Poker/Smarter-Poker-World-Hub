@@ -2703,7 +2703,7 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                         >
                             {adOfferHealth.preflight?.platformFrozen && (
                                 <span style={{ fontWeight: 700, color: '#86d7fe' }}>
-                                    Scheduled Cutover Break Active — Held Payouts Auto-Settle At :05
+                                    Scheduled Cutover Break Active - Held Payouts Auto-Settle At :05
                                     {Number(adOfferHealth.preflight?.breakHeldUnsettled || 0) > 0
                                         ? ` (${adOfferHealth.preflight.breakHeldUnsettled} Held)`
                                         : ''}

@@ -108,7 +108,7 @@ test('admin signup-health surfaces maintenance break & preflight banner with com
   const uiSrc = read('pages/admin/signup-health.js');
   assert.match(apiSrc, /fn_kings_club_payout_preflight/);
   assert.match(uiSrc, /data-testid="ad-offer-preflight-banner"/);
-  assert.match(uiSrc, /Scheduled Cutover Break Active — Held Payouts Auto-Settle At :05/);
+  assert.match(uiSrc, /Scheduled Cutover Break Active - Held Payouts Auto-Settle At :05/);
   const bannerStart = uiSrc.indexOf('data-testid="ad-offer-preflight-banner"');
   const bannerChunk = uiSrc.slice(bannerStart, bannerStart + 1800);
   assert.doesNotMatch(bannerChunk, /#(22c55e|16a34a|4ade80|86efac|10b981|facc15|eab308|fbbf24|f59e0b|fde047)/i);
