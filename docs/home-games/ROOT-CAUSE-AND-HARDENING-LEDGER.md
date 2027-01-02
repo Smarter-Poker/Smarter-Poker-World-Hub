@@ -355,6 +355,7 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | A Player Who Said "I'm Going" Could Be Counted Twice, Or Shown As Going Next Week Too. | The page added one to its own number, and the saved answer carried no date. | The server counts, and each answer names its night. | `found-games.law.test.mjs` |
 | A Start Time Staff Had Refused Could Come Back. | Only the last suggestion was remembered, so a newer one erased the refusal. | Every refused time is kept for its game. | `found-games.law.test.mjs` |
 | The Bar Poker List On Home Games Near Me Was 24 Pixels Wide On A Phone From January 1. | It was added as a centered child of a grid, and such a child is only as wide as its smallest word. The list opens with the page, and no check measured it: the page did not scroll sideways and every word was present. | The child is told its width, a test refuses a centered child of that page without one, and the check that opens Poker Near Me on a phone every four hours measures the list on all three pages that hold it. | `found-games.law.test.mjs`, `pokerNearMeLive.mjs` |
+| The New Phone Width Check Failed On A Page That Was Fine. | The check goes from page to page, and Safari's engine reports each request cut off by leaving as an error. Search had failed the same way now and then, and a second try hid it. | A cut off request to our own address is not counted as a crash. Every other page error still is. | `found-games.law.test.mjs` |
 
 ## Club Commander
 

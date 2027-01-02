@@ -4081,6 +4081,12 @@
       "sha256": "3f7e1ad8d618f261e02da9e0bf3cec889c50414cacc3d67299dbac142547bdb4",
       "installedVersion": "20270101210437",
       "installedName": "a_confirmed_table_report_earns_diamonds"
+    },
+    {
+      "path": "supabase/migrations/20270102062813_chicago_table_reports_earn_more_for_six_weeks.sql",
+      "sha256": "69bf2b06568d8ccd265e5ac72d8437a89eea3c7ce5b669d3e8072273b585a16f",
+      "installedVersion": "20270102062813",
+      "installedName": "chicago_table_reports_earn_more_for_six_weeks"
     }
   ]
 }

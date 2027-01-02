@@ -8,6 +8,7 @@
  */
 import { openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 import { ROOM_FACTS, ROOM_TYPES, TOO_MANY_OVERDUE, roomsDue } from '../poker-near-me/roomsDue.mjs';
+import { isFiller, realStakes, reopenedHours } from '../poker-near-me/realStakes.mjs';
 
 export const PNM_WATCH = { source: 'worldhub.poker-near-me', alertname: 'PokerNearMeIsBlank' };
 const SITE = 'https://smarter.poker';
@@ -74,16 +75,60 @@ export async function watchRoomFacts(sb, { nowMs = Date.now(), record = recordOp
     .in('venue_type', ROOM_TYPES).limit(1000);
   if (error) throw new Error(`room facts: ${error.message}`);
   const { total, overdue } = roomsDue(data, nowMs, 0);
-  const old = total > 0 && overdue / total > TOO_MANY_OVERDUE;
+  // Tournaments go stale faster and hurt more: a wrong start time is a wasted drive.
+  const ahead = (since) => {
+    let query = sb.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).gte('event_date', clock.toISOString().slice(0, 10));
+    if (since) query = query.lt('updated_at', new Date(nowMs - 21 * 86_400_000).toISOString());
+    return query;
+  };
+  const [all, unread] = await Promise.all([ahead(false), ahead(true)]);
+  if (all.error || unread.error) throw new Error(`tournament dates: ${(all.error || unread.error).message}`);
+  const tooManyOld = all.count > 0 && unread.count / all.count > 0.4;
+  const old = (total > 0 && overdue / total > TOO_MANY_OVERDUE) || tooManyOld;
   const open = await findOpen({ ...ROOM_FACTS_WATCH, field: 'scope', value: 'poker-rooms' });
   const at = clock.toISOString();
   if (old && !open.length) {
     await record([{ ...ROOM_FACTS_WATCH, event_key: `${ROOM_FACTS_WATCH.alertname}:${at}`, status: 'firing', severity: 'warning',
-      payload: { scope: 'poker-rooms', detected_at: at, summary: `${overdue} of ${total} poker rooms have not been checked in 90 days. The list is at /hub/admin/pnm-search-gaps` } }]);
+      payload: { scope: 'poker-rooms', detected_at: at, summary: tooManyOld ? `${unread.count} of ${all.count} upcoming tournaments have not been read again in three weeks` : `${overdue} of ${total} poker rooms have not been checked in 90 days. The list is at /hub/admin/pnm-search-gaps` } }]);
   }
   if (!old && open.length) {
     await record([{ ...ROOM_FACTS_WATCH, event_key: `${ROOM_FACTS_WATCH.alertname}:resolved:${open.join(',')}`, status: 'resolved', severity: 'info',
       payload: { scope: 'poker-rooms', resolves_event_ids: open, resolved_at: at, summary: 'Most poker rooms have been checked in the last 90 days again' } }]);
   }
-  return { ok: !old, total, overdue };
+  return { ok: !old, total, overdue, tournaments: all.count, unread: unread.count };
+}
+
+/**
+ * Every hour: filler stakes give way to the room's own listed games, and a room that said when
+ * it would reopen gets its hours back that day. Each write names the value it replaces, so
+ * somebody's newer correction is never overwritten.
+ */
+export async function correctRoomFacts(sb, { nowMs = Date.now(), fetchImpl = fetch, most = 60 } = {}) {
+  const minute = new Date(nowMs).getUTCMinutes();
+  if (minute < 10 || minute >= 15) return { skipped: true };
+  const { data, error } = await sb.from('poker_venues').select('id, hours, stakes_cash').eq('is_active', true).limit(1000);
+  if (error) throw new Error(`room facts: ${error.message}`);
+  let reopened = 0;
+  for (const room of data || []) {
+    const hours = reopenedHours(room.hours, nowMs);
+    if (!hours) continue;
+    // Its own notice said so, and nobody has looked since: it goes back on the list to check.
+    const saved = await sb.from('poker_venues').update({ hours, last_verified_at: null }).eq('id', room.id).eq('hours', room.hours);
+    if (saved.error) throw new Error(`reopening: ${saved.error.message}`);
+    reopened += 1;
+  }
+  const filler = (data || []).filter((room) => isFiller(room.stakes_cash)).slice(0, most);
+  if (!filler.length) return { stakes: 0, reopened };
+  const response = await fetchImpl(`${SITE}/api/poker/live-tables`, { headers: { 'User-Agent': 'SmarterPokerWatch/1.0' }, signal: AbortSignal.timeout(12000) });
+  const feed = response.ok ? (await response.json())?.venues : null;
+  // An empty feed is a broken feed, not two hundred rooms without games.
+  if (!Array.isArray(feed) || feed.length < 200) return { stakes: 0, reopened, feed: 'unread' };
+  let stakes = 0;
+  for (const fix of realStakes(filler, feed)) {
+    const was = filler.find((room) => room.id === fix.id).stakes_cash;
+    const saved = await sb.from('poker_venues').update({ stakes_cash: fix.stakes }).eq('id', fix.id).contains('stakes_cash', was).containedBy('stakes_cash', was);
+    if (saved.error) throw new Error(`stakes: ${saved.error.message}`);
+    stakes += 1;
+  }
+  return { stakes, reopened };
 }

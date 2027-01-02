@@ -11,7 +11,6 @@ import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import { dismissReward, rewardDismissed } from '../src/lib/rewards/passportMember.mjs';
 import { groupVenueDailyTournamentRows, plainTournamentName, scheduleCountLine } from '../src/lib/poker-near-me/dailyTournamentData.mjs';
-import { trackPnmAttribution } from '../src/lib/poker-near-me/attribution.js';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const require = createRequire(import.meta.url);
@@ -89,14 +88,21 @@ test('a tournament is called by its name, not by its time and price', () => {
   assert.match(read('pages/api/poker/daily-tournaments.js'), /tournamentName = plainTournamentName\(/);
 });
 
-test('our own tests are not counted as players', () => {
+test('our own tests are not counted as players', async () => {
+  // Its own copy: the module remembers that somebody is there, and other tests share this process.
+  const { trackPnmAttribution } = await import(new URL('../src/lib/poker-near-me/attribution.js', import.meta.url).href + '?our-own-tests');
   const sent = [];
   const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const as = (webdriver) => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { webdriver, sendBeacon: (url) => { sent.push(url); return true; } } });
-  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  let touch = null;
+  globalThis.window = { matchMedia: () => ({ matches: true }), addEventListener: (_name, heard) => { touch = heard; }, removeEventListener() {} };
   try {
     as(true); assert.equal(trackPnmAttribution('page_view', { surface: 'map' }), false);
     as(false); assert.equal(trackPnmAttribution('page_view', { surface: 'map' }), true);
+    assert.equal(sent.length, 0, 'an opened page nobody has touched is not a visit yet');
+    touch({ isTrusted: false });
+    assert.equal(sent.length, 0, 'a program pretending to touch it is not a person');
+    touch({ isTrusted: true });
     assert.equal(sent.length, 1);
   } finally { delete globalThis.window; if (before) Object.defineProperty(globalThis, 'navigator', before); }
 });

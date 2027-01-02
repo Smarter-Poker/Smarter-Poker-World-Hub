@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { forgetHeading, rememberHeading, roomToAskAbout } from '../src/lib/poker-near-me/arrivalAsk.mjs';
+import { forgetHeading, rememberHeading, roomToAskAbout, roomToLog, tablesTold } from '../src/lib/poker-near-me/arrivalAsk.mjs';
 import { estimateBasis, usualTablesByGame } from '../src/lib/poker-near-me/usualTables.mjs';
 import { learnedScale } from '../src/lib/poker-near-me/learnedTables.mjs';
 import { ESTIMATE_BASIS_NOTE } from '../src/lib/poker-near-me/usualTablesNote.mjs';
@@ -35,7 +35,7 @@ test('every way to set off starts the question, and a check-in asks at once', ()
   assert.match(page, /ask=\{justCheckedIn \|\| ask === 'tables'\}/);
   assert.equal(read('src/components/poker-near-me/VenueMobileActionBar.jsx').match(/rememberHeading\(venue\)/g).length, 2);
   assert.match(read('src/components/poker-near-me/lobby/LobbyOverlay.jsx'), /<ArrivalAsk\/>/);
-  assert.match(read('src/components/poker-near-me/ReportTables.jsx'), /forgetHeading\(\)/);
+  assert.match(read('src/components/poker-near-me/ReportTables.jsx'), /tablesTold\(\)/);
 });
 
 const room = { id: 1, timezone: 'America/Chicago', hours: '24/7', poker_tables: 20 };
@@ -72,13 +72,18 @@ test('staff see the rooms nobody has checked, and one alert while there are too 
   const rooms = [{ ...fresh, id: 1 }, { ...fresh, id: 2, last_verified_at: null }, { ...fresh, id: 3, hours: '' }, { ...fresh, id: 4, last_verified_at: '2027-01-01' }];
   const due = roomsDue(rooms, now);
   assert.deepEqual([due.total, due.overdue, due.missing, due.rooms.map((r) => r.id)], [4, 2, 1, [2, 4, 3]]);
-  const db = (data) => ({ from: () => ({ select: () => ({ eq: () => ({ in: () => ({ limit: async () => ({ data, error: null }) }) }) }) }) });
+  let unread = 10;
+  const counted = (count) => ({ error: null, count, lt: () => Promise.resolve({ error: null, count: unread }) });
+  const db = (data) => ({ from: (table) => (table === 'venue_daily_tournaments'
+    ? { select: () => ({ eq: () => ({ gte: () => Object.assign(Promise.resolve({ error: null, count: 100 }), counted(100)) }) }) }
+    : { select: () => ({ eq: () => ({ in: () => ({ limit: async () => ({ data, error: null }) }) }) }) }) });
   const sent = []; let open = [];
   const run = (data, nowMs = now) => watchRoomFacts(db(data), { nowMs, record: async (rows) => sent.push(...rows), findOpen: async () => open });
   assert.deepEqual(await run(rooms, now + 10 * MIN), { skipped: true });
   await run(rooms); assert.equal(sent.at(-1).status, 'firing');
   open = ['a']; await run(rooms); assert.equal(sent.length, 1, 'one alert while it lasts');
   await run([rooms[0]]); assert.equal(sent.at(-1).status, 'resolved');
+  open = []; unread = 41; await run([rooms[0]]); assert.match(sent.at(-1).payload.summary, /41 of 100 upcoming tournaments/);
   assert.match(read('pages/api/cron/critical-pager.js'), /await watchRoomFacts\(sb\)/);
 });
 
@@ -105,4 +110,20 @@ test('every table fact the room page reads survives the trip from the feed', () 
   const wanted = new Set([...page.matchAll(/bravoLiveTables\??\.([a-z_]+)/g)].map((found) => found[1]));
   assert.ok(wanted.has('estimate_basis'));
   for (const field of wanted) assert.ok(field in entry, `${field} is read by the room page and never arrives`);
+});
+
+test('the session is asked about after the game, once, and not to somebody still at the table', () => {
+  const kept = new Map();
+  const store = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) };
+  const left = Date.parse('2027-01-02T00:00:00Z');
+  const hour = 3600e3;
+  rememberHeading({ id: 7, name: 'River Room' }, left, store);
+  assert.equal(roomToLog(left + 2 * hour, store), null);
+  assert.ok(roomToAskAbout(left + 2 * hour, store));
+  tablesTold(left + 2 * hour, store);
+  assert.equal(roomToAskAbout(left + 2 * hour, store), null, 'the tables are asked once');
+  assert.deepEqual(roomToLog(left + 4 * hour, store), { id: '7', name: 'River Room' });
+  assert.equal(roomToLog(left + 49 * hour, store), null);
+  forgetHeading(store);
+  assert.equal(roomToLog(left + 4 * hour, store), null);
 });

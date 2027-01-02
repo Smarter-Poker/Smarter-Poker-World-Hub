@@ -104,7 +104,7 @@ function automatic(games, now, speech, left, askTown) {
   const asked = reviewProduct(games.reviewInvite);
   const review = asked && { href: `${reviewPath(asked.id)}#write`, title: say('gReview'), detail: say('gReviewHint') };
   // A real table a few miles away starts once. The club's next event comes round again.
-  const near = games.pokerTonight?.id ? { href: '/hub/home-games/imported/' + encodeURIComponent(games.pokerTonight.id), title: say('gTonight'), counted: 'poker-near-me',
+  const near = games.pokerTonight?.id ? { href: /^\/hub\/poker-near-me\/tournament\/[0-9a-f-]{36}$/.test(games.pokerTonight.href) ? games.pokerTonight.href : '/hub/home-games/imported/' + encodeURIComponent(games.pokerTonight.id), title: say('gTonight'), counted: 'poker-near-me',
     detail: [games.pokerTonight.clock, Number.isInteger(games.pokerTonight.miles) && say('gMiles', games.pokerTonight.miles.toLocaleString(speech.locale))].filter(Boolean).join(' · ') } : null;
   const event = club?.id && when ? { href: link('tournaments', nextEvent.id), title: say('gEvent'), detail: when } : null;
   // Asked where nothing else would be shown, and over the club's next event once a day.

@@ -1,7 +1,9 @@
-import React, { useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { buildVenueNavigationLinks } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
+import { manualArea } from '../../lib/poker-near-me/manualOrigin.mjs';
+import { milesBetween } from '../../lib/poker-near-me/nearbyRooms.mjs';
 import { rememberHeading } from '../../lib/poker-near-me/arrivalAsk.mjs';
 import { acceptGuestOffer } from '../seo/GuestConversionBar';
 import { getActiveGuestOffer, guestOfferForPath, subscribeGuestOffers } from '../../lib/seo/guestOffers.mjs';
@@ -14,6 +16,16 @@ import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
  * Keeps Save Venue in the single hero deck action while surfacing Directions,
  * Ride Share, Call Floor For Waitlist, Log Session, and Report Issue at the bottom of mobile viewports.
  */
+const LONG_DRIVE_MILES = 60;
+
+/** Far enough that a wrong table count costs an evening. Only from the area the player chose. */
+export function isLongDrive(venue, area) {
+  const spot = (lat, lng) => (lat == null || lng == null ? null : { lat: Number(lat), lng: Number(lng) });
+  const from = spot(area?.lat, area?.lng);
+  const to = spot(venue?.latitude ?? venue?.lat, venue?.longitude ?? venue?.lng);
+  return Boolean(from && to) && milesBetween(from, to) >= LONG_DRIVE_MILES;
+}
+
 export default function VenueMobileActionBar({
   venue,
   locationConflict = false,
@@ -21,6 +33,10 @@ export default function VenueMobileActionBar({
 }) {
   // The guest offer's turn at the bottom of the screen, as one button of this bar.
   const guest = useSyncExternalStore(subscribeGuestOffers, getActiveGuestOffer, () => null) === 'mobile-sticky';
+  const [far, setFar] = useState(false);
+  useEffect(() => {
+    try { setFar(isLongDrive(venue, manualArea(window.localStorage))); } catch { setFar(false); }
+  }, [venue]);
   if (!venue) return null;
   const joinFree = () => {
     const currentPath = window.location.pathname;
@@ -34,18 +50,32 @@ export default function VenueMobileActionBar({
     ? `/hub/bankroll-manager?view=log-session&category=cash&venue_id=${encodeURIComponent(venue.id || '')}&venue_name=${encodeURIComponent(venue.name)}`
     : null;
 
+  const callButton = hasValidPhone ? (
+    <a
+      href={`tel:${phoneDigits}`}
+      className={`venue-mobile-sticky-btn${far ? ' venue-mobile-sticky-btn--primary' : ''}`}
+      title="Call Poker Floor For Live Waitlist Call-In"
+      data-testid="call-waitlist-btn"
+      onClick={() => trackPnmAttribution('call_waitlist', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'call_waitlist' })}
+    >
+      {far ? 'Call First' : 'Call Waitlist'}
+    </a>
+  ) : null;
+
   return (
     <nav
       className="venue-mobile-sticky-bar"
       aria-label="Quick Venue Actions"
       data-testid="venue-mobile-action-bar"
     >
+      {/* An estimate is not worth an hour's drive: past sixty miles the phone comes first. */}
+      {far && hasValidPhone && callButton}
       {navLinks?.googleMaps && (
         <a
           href={navLinks.googleMaps}
           target="_blank"
           rel="noopener noreferrer"
-          className="venue-mobile-sticky-btn venue-mobile-sticky-btn--primary"
+          className={`venue-mobile-sticky-btn${far && hasValidPhone ? '' : ' venue-mobile-sticky-btn--primary'}`}
           onClick={() => { rememberHeading(venue); trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'google_maps' }); }}
         >
           Directions
@@ -63,17 +93,7 @@ export default function VenueMobileActionBar({
           {navLinks.uber ? 'Uber' : 'Lyft'}
         </a>
       )}
-      {hasValidPhone && (
-        <a
-          href={`tel:${phoneDigits}`}
-          className="venue-mobile-sticky-btn"
-          title="Call Poker Floor For Live Waitlist Call-In"
-          data-testid="call-waitlist-btn"
-          onClick={() => trackPnmAttribution('call_waitlist', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'call_waitlist' })}
-        >
-          Call Waitlist
-        </a>
-      )}
+      {!(far && hasValidPhone) && callButton}
       {bankrollHref && (
         <Link href={bankrollHref} className="venue-mobile-sticky-btn" onClick={() => trackPnmAttribution('bankroll_prefill', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'cash' })}>
           Log Session

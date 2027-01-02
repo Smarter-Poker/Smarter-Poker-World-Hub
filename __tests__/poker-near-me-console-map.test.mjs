@@ -842,7 +842,7 @@ test('Home Games can reframe only eligible public points after a phone pan',asyn
   const directory=await source('pages/hub/home-games.js');
   const map=await source('src/components/poker-near-me/VenueMap.jsx');
   assert.match(directory,/homeGameDirectory\s+radiusMiles=\{userLocation && Number\(filters.radius\)\s*>\s*0 \? filters.radius : undefined\}/);
-  assert.match(map,/minZoom: homeGameDirectory \? 2 : 4/);
+  assert.match(map,/minZoom: homeGameDirectory \? 2 : container\.clientWidth < 600 \? 3 : 4/);
   const reset=map.slice(map.indexOf('const fitHomeGames'),map.indexOf('const recenter ='));
   const fits=[];
   const run = new Function('mapInstanceRef','homeGameDirectory','venuesRef','isVenueMapEligible','toLeafletLatLng','window',reset+';return fitHomeGames');

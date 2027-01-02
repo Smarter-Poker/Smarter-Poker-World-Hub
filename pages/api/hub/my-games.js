@@ -3,6 +3,8 @@ import { applyRateLimit } from '../../../src/lib/apiRateLimit.js';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 import { areaPoint, pokerTonight } from '../../../src/lib/home-games/importServer.mjs';
+import { requestOrigin } from '../../../src/lib/poker-near-me/intentPagesServer.mjs';
+import { roomTournamentTonight } from '../../../src/lib/poker-near-me/tonightNearTown.mjs';
 import { cleanCityName, cleanRegion } from '../../../src/lib/growth/cityWelcome.mjs';
 
 const KINGS = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
@@ -37,12 +39,15 @@ async function clubActivity(db, id) {
 }
 
 /**
- * A bar game tonight near the area the player's device shared, or else their own saved town.
+ * Poker tonight, a card room's tournament or else a bar's game, near the area the player's device shared, or else their own saved town.
  * With neither, whether to ask for the town: never after an answer or a skip, and never when
  * either could not be read. An extra: without it the answer stands. The area is used and dropped.
  */
-async function nearby(db, user, area) {
-  const tonight = async place => { const game = await pokerTonight(db, place); return game ? { pokerTonight: game } : {}; };
+async function nearby(db, user, area, origin) {
+  const tonight = async place => {
+    const [room, bar] = await Promise.all([roomTournamentTonight(db, { ...place, origin }).catch(() => null), pokerTonight(db, place).catch(() => null)]);
+    return room || bar ? { pokerTonight: room || bar } : {};
+  };
   if (area) return tonight(area);
   const { data, error } = await db.from('profiles').select('city,state').eq('id', user).maybeSingle();
   if (error || !data) return {};
@@ -78,7 +83,7 @@ export default async function handler(req, res) {
     }
     const shown = clubs.filter(club => club.id === data.club?.id ||
       club.id === req.query?.left || club.id === req.query?.right);
-    const near = nearby(db, session.user.id, areaPoint(req.headers?.['x-hub-near'])).catch(() => ({}));
+    const near = nearby(db, session.user.id, areaPoint(req.headers?.['x-hub-near']), requestOrigin(req)).catch(() => ({}));
     const activity = Promise.all(shown.map(async ({ id }) =>
       [id, await clubActivity(db, id).catch(() => ({}))]));
     // The older RPC's open seats and Free Buy belong to the last-played club.

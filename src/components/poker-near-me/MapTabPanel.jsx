@@ -207,8 +207,8 @@ export default function MapTabPanel({
                             onVenueClick={onMapVenueClick}
                             onSearchBounds={setBoundsFilter}
                             onChooseArea={requestGpsLocation}
-                            radiusMiles={filters.radius}
-                            mapEyebrow={userLocation ? 'Within ' + filters.radius + ' mi' : 'Choose A Location'}
+                            radiusMiles={userLocation ? filters.radius : null}
+                            mapEyebrow={userLocation ? 'Within ' + filters.radius + ' mi' : 'Every Poker Room'}
                             mapTitle="Poker Discovery Map"
                             mapDetail={boundsFilter
                                 ? `${filteredVenues.length} listings in selected map area`

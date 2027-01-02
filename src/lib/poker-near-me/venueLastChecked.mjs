@@ -80,3 +80,17 @@ export function scheduleIsCurrent(schedule, nowMs = Date.now()) {
   const newest = newestTimestamp(Object.values(schedule).flat().map((entry) => entry?.updated_at));
   return newest === null || nowMs - Date.parse(newest) < SCHEDULE_GOOD_FOR_MS;
 }
+
+const TOURNAMENT_GOOD_FOR_MS = 21 * 86_400_000;
+
+/** A tournament nobody has read again for three weeks may have moved. No date at all counts as old. */
+export function isOldListing(checkedAt, nowMs = Date.now()) {
+  const at = Date.parse(String(checkedAt || ''));
+  return !Number.isFinite(at) || nowMs - at > TOURNAMENT_GOOD_FOR_MS;
+}
+
+/** One line under a room's hours. A room nobody has confirmed says that, never its hours alone. */
+export function factsCheckedLine(checkedAt, timeZone) {
+  const when = formatLastChecked(checkedAt, { timeZone, withTime: false });
+  return when ? `Hours, Phone And Stakes Checked ${when}` : 'We Have Not Confirmed These. Call Before You Go.';
+}

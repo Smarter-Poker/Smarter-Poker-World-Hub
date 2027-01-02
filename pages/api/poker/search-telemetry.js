@@ -55,6 +55,9 @@ const ALLOWED_EVENTS = new Set([
   'review_sent',
   'room_saved',
   'alert_saved',
+  'found_it',
+  'not_found',
+  'missing',
 ]);
 
 export default async function handler(req, res) {

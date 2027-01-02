@@ -1621,3 +1621,12 @@ body.world-poker-near-me .pnm-map-surface .pnm-where-i-am__note {margin:0;paddin
 @media (max-width: 768px) {
   body.world-poker-near-me .pnm-map-surface:not(.pnm-map-surface--fullscreen) .pnm-where-i-am {display:none}
 }
+
+/* What is on next, at the top of a city page: one line a tournament, the time first. */
+.pnm-next-up {list-style:none;margin:0;padding:0}
+.pnm-next-up li + li {border-top:1px solid rgba(174,189,202,.22)}
+.pnm-next-up a {display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 4px;color:#eef5fb;text-decoration:none}
+.pnm-next-up b {flex:0 0 84px;color:#8fd0ff;font-size:14px;line-height:1.25}
+.pnm-next-up span {min-width:0;font-size:14px;line-height:1.35;color:#b9c8d7}
+.pnm-next-up strong {display:block;color:#fff;font-size:16px}
+.pnm-next-up a:focus-visible {outline:2px solid #8fd0ff;outline-offset:2px}

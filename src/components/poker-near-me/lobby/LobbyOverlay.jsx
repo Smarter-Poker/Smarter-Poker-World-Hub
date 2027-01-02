@@ -163,6 +163,9 @@ export default function LobbyOverlay({
         <button type="button" onClick={()=>setChoices(defaultLobbyChoices)}>Clear Game Filters</button>
         <small>{storageError ? 'Filters Could Not Be Saved On This Device.' : 'Lobby Filters Are Remembered On This Device.'} Travel Time Is Your Estimate. Starts Use Each Room’s Local Time.</small>
       </section>}
+      {/* About a trip the player already made, so they need no chosen area: coming from a room's own page picks none. */}
+      <ArrivalAsk/>
+      <HowDidItGo/>
       {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
       {searchQuery && <button type="button" className="pnm-query" onClick={onClearSearch}>Clear Search · {searchQuery}</button>}
       {!center && manual ? <div className={`pnm-feature ${styles.search}`}>
@@ -174,8 +177,6 @@ export default function LobbyOverlay({
         Use GPS Or Choose A City Above
       </button> : <>
         {previewAt && <p role="status" className={styles.preview}>Saved Listings · {new Date(previewAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} · {roomsError || status === 'error' ? 'Offline Copy' : 'Refreshing'}</p>}
-        <ArrivalAsk/>
-        <HowDidItGo/>
         {mine.length>0 && <div data-testid="my-rooms"><h2>Your Rooms <a href="/hub/poker-near-me/saved">All Saved</a></h2>
           {mine.map(room => {
             const next = tonight.find(({row}) => String(row.venue_id) === String(room.id));

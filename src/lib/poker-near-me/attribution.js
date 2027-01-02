@@ -41,7 +41,37 @@ const ALLOWED_ATTRIBUTION_EVENTS = new Set([
   'review_sent',
   'room_saved',
   'alert_saved',
+  // Asked at the end of a room page (FoundIt.jsx).
+  'found_it',
+  'not_found',
+  'missing',
 ]);
+
+const SIGNS_OF_LIFE = ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown'];
+let waitingView = null;
+let alive = false;
+
+/**
+ * A page view counts once somebody moves, touches, scrolls or types. Programs open pages with
+ * an ordinary browser's name: Home Games counted 1,086 views in two days, seven from phones
+ * (2027-01-02). Opening a second page replaces the first when nobody ever touched it.
+ */
+function whenSomebodyIsThere(send) {
+  if (alive) return send();
+  waitingView = send;
+  if (!whenSomebodyIsThere.listening) {
+    whenSomebodyIsThere.listening = true;
+    const wake = (event) => {
+      if (!event.isTrusted) return;
+      alive = true;
+      SIGNS_OF_LIFE.forEach((name) => window.removeEventListener(name, wake, true));
+      waitingView?.();
+      waitingView = null;
+    };
+    SIGNS_OF_LIFE.forEach((name) => window.addEventListener(name, wake, { capture: true, passive: true }));
+  }
+  return true;
+}
 
 export function trackPnmAttribution(eventType, { surface = 'venue_detail', venueId = null, target = null } = {}) {
   if (typeof window === 'undefined') return false;
@@ -59,6 +89,10 @@ export function trackPnmAttribution(eventType, { surface = 'venue_detail', venue
     payload.target = String(target).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
   }
 
+  return eventType === 'page_view' ? whenSomebodyIsThere(() => post(payload)) : post(payload);
+}
+
+function post(payload) {
   const body = JSON.stringify(payload);
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {

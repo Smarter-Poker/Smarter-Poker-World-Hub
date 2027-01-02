@@ -6,18 +6,20 @@ import { useEffect, useRef, useState } from 'react';
 import { getAuthUserId, getFreshAccessToken } from '../../lib/authUtils';
 import { reportableGames } from '../../lib/poker-near-me/tableReport.mjs';
 import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
-import { forgetHeading } from '../../lib/poker-near-me/arrivalAsk.mjs';
+import { inLaunch, LAUNCH, REPORT_DIAMONDS } from '../../lib/poker-near-me/tableReportReward.mjs';
+import { tablesTold } from '../../lib/poker-near-me/arrivalAsk.mjs';
 import { openQuickSignup } from '../seo/SmarterQuickSignupSheet';
 
 const COUNTS = [1, 2, 3, 4, 5, 6];
 
 /** `ask` opens the question by itself, once: the player has just checked in or said they are there. */
-export default function ReportTables({ venueId, games, onReported, onOther, ask = false }) {
+export default function ReportTables({ venueId, room = null, games, onReported, onOther, ask = false }) {
   const [open, setOpen] = useState(false);
   const [game, setGame] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
   const choices = reportableGames(games);
+  const earns = inLaunch(room) ? LAUNCH.diamonds : REPORT_DIAMONDS;
 
   const start = () => {
     if (!getAuthUserId()) { openQuickSignup({ source: 'venue_report_game' }); return; }
@@ -48,9 +50,9 @@ export default function ReportTables({ venueId, games, onReported, onOther, ask 
       });
       const body = await answer.json().catch(() => null);
       if (!answer.ok || !body?.success) throw new Error('Not Sent. Please Try Again.');
-      forgetHeading();
+      tablesTold();
       trackPnmAttribution('tables_reported', { surface: 'venue-page', venueId });
-      setNote(body.diamonds > 0 ? `Another Player Agrees. You Both Earned Diamonds: ${body.diamonds} For You.` : 'Thanks. Players Can See It For The Next 4 Hours. If A Second Player Agrees Within An Hour, You Both Earn Diamonds.');
+      setNote(body.diamonds > 0 ? `Another Player Agrees. You Both Earned Diamonds: ${body.diamonds} For You.` : `Thanks. Players Can See It For The Next 4 Hours. If A Second Player Agrees Within An Hour, You Both Earn ${earns} Diamonds.`);
       setGame(null);
       setOpen(false);
       onReported();
@@ -60,6 +62,7 @@ export default function ReportTables({ venueId, games, onReported, onOther, ask 
   return (
     <div className="pnm-report-tables" ref={box}>
       {!open && <button type="button" className="bravo-live-scroll-btn" data-testid="report-tables" onClick={start}>At The Room? Report The Tables</button>}
+      {!open && !note && <p className="pnm-report-tables__earns">{`When A Second Player Agrees Within An Hour, You Both Earn ${earns} Diamonds.`}</p>}
       {open && !game && (
         <div role="group" aria-label="Which Game Are You Looking At?">
           <strong>Which Game Are You Looking At?</strong>
