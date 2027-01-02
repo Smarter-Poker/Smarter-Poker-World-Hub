@@ -537,8 +537,8 @@ test('filter-only queries search the full event collection before applying dates
   assert.equal(tourMatchesDiscoveryFilters({ series_2027: [{ state: 'NV', start_date: '2027-02-10' }] }, 'NV', range), false);
   assert.equal(tourMatchesDiscoveryFilters({ stops_2027: [{ state: 'NV', start_date: '2027-02-10' }] }, 'NV', null), true);
   const api = read('pages/api/poker/venues.js');
-  assert.match(api, /hasMore = \(dbVenues \|\| \[\]\)\.length === maxResults/);
-  assert.match(api, /hasMore = venues\.length > offset \+ maxResults/);
+  assert.match(api, /hasMore = !nearPoint && \(dbVenues \|\| \[\]\)\.length === maxResults/);
+  assert.match(api, /hasMore = !nearPoint && venues\.length > offset \+ maxResults/);
   assert.match(api, /has_more: hasMore/);
   assert.match(api, /if \(req\.query\.listing_source !== 'snapshot'\) \{/);
   assert.match(api, /paging_source: pagingSource/);

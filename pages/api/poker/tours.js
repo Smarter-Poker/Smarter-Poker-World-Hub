@@ -550,7 +550,8 @@ export default async function handler(req, res) {
               tours.forEach(t => {
                   let minDistance = Infinity;
                   let closestCoords = null;
-                  const allStops = [...(t.stops_2026 || []), ...(t.series_2026 || [])];
+                  // Only where it is going. WPT ranked three miles from Las Vegas for a stop long over.
+                  const allStops = allUpcoming.filter(stop => stop.tour === t.tour_code);
                   for (const stop of allStops) {
                       const coords = findVenueCoords(stop);
                       if (coords && coords.latitude && coords.longitude) {
@@ -559,14 +560,6 @@ export default async function handler(req, res) {
                               minDistance = dist;
                               closestCoords = coords;
                           }
-                      }
-                  }
-                  // Check HQ distance if no stops match
-                  if (minDistance === Infinity && t.headquarters) {
-                      const hqCoords = findVenueCoords({ location: t.headquarters });
-                      if (hqCoords && hqCoords.latitude && hqCoords.longitude) {
-                          minDistance = haversineDistance(userLat, userLng, hqCoords.latitude, hqCoords.longitude);
-                          closestCoords = hqCoords;
                       }
                   }
                   t.distance_mi = minDistance !== Infinity ? minDistance : null;

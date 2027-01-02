@@ -258,7 +258,7 @@ export default function SeriesTabPanel({
                 </select>
             </div>
             <div className="results-bar">
-                <span className="results-count"><span style={{ color: '#ffffff', fontWeight: 800 }}>{filteredSeries.length}</span> Series</span>
+                {!(filteredSeries.length === 0 && areaPrompt) && <span className="results-count"><span style={{ color: '#ffffff', fontWeight: 800 }}>{filteredSeries.length}</span> Series</span>}
                 <span className="results-count">Upcoming Dates First · Undated And Past Schedules Retained</span>
                 <div className="view-toggle">
                     <button className={'view-btn' + (seriesViewMode === 'grid' ? ' active' : '')} onClick={() => setSeriesViewMode('grid')}>

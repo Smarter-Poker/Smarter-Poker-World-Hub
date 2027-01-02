@@ -210,7 +210,8 @@ export function describeLateRegWindow(t, timeZone, now = new Date(), { allowUnda
     return {status:'late_reg_open', label:'Late Reg Open · ' + durationLabel(remaining) + ' Left',
       minutesRemaining:remaining, estimated:registration.estimate, closesAt:new Date(start + registration.mins * MINUTE).toISOString()};
   }
-  return inactive(date === today ? 'started' : 'scheduled');
+  // The start has passed, today or yesterday: it is over, never still to come.
+  return inactive('started');
 }
 
 /**

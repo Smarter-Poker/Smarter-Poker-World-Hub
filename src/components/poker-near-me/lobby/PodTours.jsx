@@ -12,7 +12,7 @@ import LobbyPodConsole, {
 
 export default function PodTours({
   filters, setFilters,
-  tours, toursLoaded,
+  tours, toursLoaded, failed = false, areaPrompt = null,
   favorites, handleToggleFavorite,
   router
 }) {
@@ -55,9 +55,9 @@ export default function PodTours({
         </div>
       </LobbyPodControlPanel>
 
-      <LobbyPodResultsBar>
+      {filteredTours.length > 0 && <LobbyPodResultsBar>
         <strong>{filteredTours.length}</strong> {filteredTours.length === 1 ? 'Tour' : 'Tours'}
-      </LobbyPodResultsBar>
+      </LobbyPodResultsBar>}
 
       {!toursLoaded && filteredTours.length === 0 ? (
         <LobbyPodState kind="loading" title="Loading Poker Tours">
@@ -82,11 +82,15 @@ export default function PodTours({
         </LobbyPodCardList>
       ) : null}
 
-      {toursLoaded && filteredTours.length === 0 && (
+      {toursLoaded && filteredTours.length === 0 && (failed ? (
+        <LobbyPodState kind="error" title="Tours Could Not Load">
+          <p>Please Try Again Shortly.</p>
+        </LobbyPodState>
+      ) : areaPrompt || (
         <LobbyPodState kind="empty" title="No Tours Found">
           <p>Try Adjusting Your Search Criteria.</p>
         </LobbyPodState>
-      )}
+      ))}
     </LobbyPodConsole>
   );
 }

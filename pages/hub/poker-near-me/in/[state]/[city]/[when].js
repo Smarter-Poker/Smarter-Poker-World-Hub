@@ -54,7 +54,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   if (`/hub/poker-near-me/in/${params.state}/${citySlug}/${when}` !== canonicalPath) {
     return { redirect: { destination: canonicalPath, permanent: true } };
   }
-  const tournaments = tournamentsForIntent(rows, { state: state.code, city: cityName, intent: when, dates, metro });
+  const tournaments = tournamentsForIntent(rows, { state: state.code, city: cityName, intent: when, dates, metro, now: new Date() });
   if (!tournamentPageQualifies(tournaments, { city: cityName }) && complete) return sparseIntentResponse(res, state);
   const publicRows = complete ? tournaments.map(publicTournamentRow) : [];
   const related = await intentRelatedLinks({ origin, state, city: cityName, excludePath: canonicalPath });

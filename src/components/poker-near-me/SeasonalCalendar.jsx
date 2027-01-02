@@ -63,7 +63,11 @@ function safeHref(url) {
 
 const dayKey = (year, month, day) => `${year}-${month}-${day}`;
 
-export default function SeasonalCalendar({ series = [], tours = [], onEventClick }) {
+export default function SeasonalCalendar({ series: nearbySeries = [], tours: nearbyTours = [], onEventClick, areaPrompt = null, everywhere = null, loadState = 'ready' }) {
+    // An area's calendar, or the whole country's when the player asks for it.
+    const [allStates, setAllStates] = useState(false);
+    const series = allStates ? everywhere?.series : nearbySeries;
+    const tours = allStates ? everywhere?.tours : nearbyTours;
     const today = new Date();
     const [selectedDay, setSelectedDay] = useState(null);
     const [filterType, setFilterType] = useState('All');
@@ -199,9 +203,19 @@ export default function SeasonalCalendar({ series = [], tours = [], onEventClick
             <div className="sc-header">
                 <PokerNearMeConsoleIcon name="calendar" className="pnm-console-tool__header-icon" />
                 <h2 id="pnm-seasonal-calendar-title">Seasonal Calendar</h2>
-                <span className="sc-event-count">{allEvents.length} Events</span>
+                {allEvents.length > 0 && <span className="sc-event-count">{allEvents.length} {allEvents.length === 1 ? 'Event' : 'Events'}</span>}
             </div>
 
+            {/* Twelve blank months said nothing was on when no area had been chosen. */}
+            {!(series || []).length && !(tours || []).length ? (
+                <div className="empty-state" role="status" data-testid="calendar-empty">
+                    {loadState === 'loading' ? <p>Finding Events…</p>
+                        : loadState === 'failed' ? <p>Events Could Not Load. Please Try Again Shortly.</p>
+                            : areaPrompt || <p>No Upcoming Events In This Area</p>}
+                    {loadState === 'ready' && everywhere && !allStates && <button type="button" className="sc-filter-chip" onClick={() => setAllStates(true)}>See Events In All States</button>}
+                </div>
+            ) : <>
+            {allStates && <button type="button" className="sc-filter-chip" onClick={() => setAllStates(false)}>Back To My Area</button>}
             {/* Filters */}
             <div className="sc-filters">
                 <div className="sc-filter-group">
@@ -359,7 +373,7 @@ export default function SeasonalCalendar({ series = [], tours = [], onEventClick
                     </div>
                 </div>
             )}
-
+            </>}
         </PokerNearMePanelShell>
     );
 }

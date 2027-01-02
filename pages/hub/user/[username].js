@@ -3067,7 +3067,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
                 
                 if (j.badges) {
                   const b = [...j.badges];
-                  if (j.badges._nextBadge) b._nextBadge = j.badges._nextBadge;
+                  if (j.nextBadge) b._nextBadge = j.nextBadge;
                   setCheckinBadges(b);
                 }
                 if (j.stats) setCheckinStats(j.stats);

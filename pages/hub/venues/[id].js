@@ -48,7 +48,7 @@ import {
 } from '../../../src/components/poker-near-me/mapPresentation';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { claimReward } from '../../../src/lib/claimReward';
-import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
+import { getAuthUserId, getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
 import { captureInboundPnmReferral, countVenueView } from '../../../src/lib/poker-near-me/attribution';
 import VenueContributions, { VenueScheduleEditor } from '../../../src/components/poker-near-me/VenueContributions';
 import { supabase } from '../../../src/lib/supabase';
@@ -72,7 +72,6 @@ import { openNativeMaps as openNativeMapsUtil, buildVenueAddress, getMapProvider
 import dynamic from 'next/dynamic';
 import PreSessionWarmupCard from '../../../src/components/training/PreSessionWarmupCard';
 import { createClient } from '@supabase/supabase-js';
-import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../../src/lib/poker-near-me/activity';
 import {
   cashGameCountLabel,
@@ -180,10 +179,6 @@ const BestTimeToGoWidget = dynamic(
   { ssr: false }
 );
 
-const PeakHoursHeatmap = dynamic(
-  () => import('../../../src/components/poker/PeakHoursHeatmap'),
-  { ssr: false }
-);
 
 const VenuePhotos = dynamic(() => import('../../../src/components/poker-near-me/VenuePhotos'), { ssr: false });
 const VenueReviews = dynamic(
@@ -1231,7 +1226,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // require the resolved canonical venue.id, never the raw URL slug.
   const routeId = queryId || venueId;
   const bus = useTrainingBus();
-  const { hasAccess: isVip, loading: vipLoading, unverified: vipUnread, guardAction, UpgradePopup } = useFeatureGate('poker_near_me');
 
   // Global Favorite Status (Poker Near Me)
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1331,7 +1325,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     });
   }, []);
   const onBestTimeAvailability = useCallback(function (empty) { markQuietWidget('bestTime', empty); }, [markQuietWidget]);
-  const onPopularTimesAvailability = useCallback(function (empty) { markQuietWidget('popularTimes', empty); }, [markQuietWidget]);
   const onReviewsAvailability = useCallback(function (state) { markQuietWidget('reviews', state); }, [markQuietWidget]);
 
   // Account-specific permissions, never another user's claim.
@@ -2132,7 +2125,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     var venueId = String(id);
     var newState = !isFollowed;
     setIsFollowed(newState);
-    setFollowerCount(function (prev) { return newState ? prev + 1 : Math.max(0, prev - 1); });
+    // From the number on the page: the local count starts as nothing, and nothing plus one is one.
+    setFollowerCount(newState ? followerCount + 1 : Math.max(0, followerCount - 1));
 
     // Persist follow state to localStorage for instant load next visit
     try {
@@ -2201,7 +2195,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         openQuickSignup({
           unlockKey: 'venue-follow',
           eyebrow: 'Free Poker Room Alerts',
-          title: 'Save Your Followed Room & Get Live Waitlist Alerts',
+          title: 'Save This Room & Hear When A Game Is On',
           subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Sync Followed Rooms, Live Schedules, And Claim 500 Free Diamonds On Phone Verify.',
           source: 'venue-follow-button',
           redirectPath: venuePath,
@@ -2458,12 +2452,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   var handleCheckin = async function (e) {
     e.preventDefault();
+    // The server takes a check-in from an account only; ask before saying it is done.
+    if (!getAuthUserId()) { openQuickSignup({ source: 'venue_checkin' }); return; }
     setCheckinSubmitting(true);
     setCheckinError('');
-    // Optimistic UI — show checked-in immediately
-    setHasCheckedIn(true);
-    setCheckinConfirm(true);
-    setShowCheckinForm(false);
     try {
       // Prefer authenticated user ID for streak/profile/friend matching
       var authUser = getAuthUser();
@@ -2493,6 +2485,15 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           share_post: checkinShare,
         }),
       });
+
+      if (!res.ok) {
+        var errBody = null;
+        try { errBody = await res.json(); } catch (_e2) { console.warn('[App] Handled exception:', _e2?.message || _e2); }
+        throw new Error((errBody && errBody.error) || 'Check-in failed (' + res.status + ')');
+      }
+      setHasCheckedIn(true);
+      setCheckinConfirm(true);
+      setShowCheckinForm(false);
 
       // Register geofence visit for verified review eligibility.
       //
@@ -2529,11 +2530,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         geoNote = 'Location visit could not be recorded.';
       }
 
-      if (!res.ok) {
-        var errBody = null;
-        try { errBody = await res.json(); } catch (_e2) { console.warn('[App] Handled exception:', _e2?.message || _e2); }
-        throw new Error((errBody && errBody.error) || 'Check-in failed (' + res.status + ')');
-      }
       var json = await res.json();
       if (json.success) {
         trackPnmAttribution('checkin_done', { surface: 'venue-page', venueId: id });
@@ -2712,7 +2708,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   var checkinsQuiet = checkins.length === 0 && !showCheckinForm && !hasCheckedIn && !checkinConfirm && !checkinError && whosHere.total === 0;
   var activityQuiet = activities.length === 0 && !showPostForm;
   var reviewsQuiet = Boolean(quietWidgets.reviews);
-  var popularTimesQuiet = quietWidgets.popularTimes === true;
   var openQuietSection = function (sectionId) {
     setTimeout(function () {
       var el = document.getElementById(sectionId);
@@ -2748,9 +2743,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     },
     quietWidgets.bestTime === true && {
       key: 'bestTime', label: 'Best Time To Go', note: 'Not Enough Activity Data Yet',
-    },
-    popularTimesQuiet && {
-      key: 'popularTimes', label: 'Popular Times', note: 'Not Enough Check-Ins Yet',
     },
     reviewsQuiet && {
       key: 'reviews', anchor: 'reviews-section', label: 'Player Reviews', note: 'No Reviews Yet',
@@ -4885,49 +4877,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
             {/* ============================================ */}
-            {/* POPULAR HOURS (REPLACED WITH PeakHoursHeatmap) */}
-            {/* ============================================ */}
-            <section hidden={popularTimesQuiet || undefined} className="venue-popular-times" style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)', padding: 16, marginBottom: 16, position: 'relative' }}>
-              <h3 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#86daff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                Popular Times Heatmap
-              </h3>
-              
-              {/* While the server has not said no, the heatmap shows its own loading line. */}
-              {!lowerNear ? null : !isVip && !vipLoading && !vipUnread ? (
-                <div style={{ position: 'relative', minHeight: 220 }}>
-                  <div style={{ filter: 'blur(8px)', opacity: 0.5, pointerEvents: 'none' }}>
-                    <PeakHoursHeatmap venueId={id} behindLock onAvailabilityChange={onPopularTimesAvailability} />
-                  </div>
-                  <div style={{
-                    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 10
-                  }}>
-                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#bdd0e2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginBottom: 8 }}><rect x="4" y="11" width="16" height="10" rx="1" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-                    <h4 style={{ color: '#fff', margin: '0 0 8px', fontSize: 16, fontWeight: 800 }}>VIP Feature</h4>
-                    <p style={{ color: '#a0aec0', fontSize: 13, marginBottom: 16, textAlign: 'center', maxWidth: 220 }}>
-                      Upgrade To View Peak Hour Predictions And Avoid Long Wait Lists.
-                    </p>
-                    <button
-                      onClick={() => guardAction(() => {})}
-                      className="peak-analytics-upgrade"
-                      style={{
-                        background: 'linear-gradient(90deg, #2563eb, #1d4ed8)',
-                        color: '#ffffff', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: '10px 20px',
-                        fontSize: 14, fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 15px rgba(37, 99, 235, 0.35)'
-                      }}
-                    >
-                      Unlock Peak Analytics
-                    </button>
-                    {UpgradePopup}
-                  </div>
-                </div>
-              ) : (
-                <PeakHoursHeatmap venueId={id} onAvailabilityChange={onPopularTimesAvailability} />
-              )}
-            </section>
-
-            {/* ============================================ */}
             {/* UNIFIED COMMANDER LIVE FLOOR PANEL           */}
             {/* ============================================ */}
             {venue?.commander_enabled && (
@@ -5208,7 +5157,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             <SmarterAccountUnlockGate
               variant="live-venue-intel"
               context={`venue-${String(id || 'detail')}`}
-              title={`See Live Waitlists, Peak Hours & Seat Alerts At ${venue?.name || 'This Poker Room'} Free`}
+              title={`Save ${venue?.name || 'This Poker Room'} & Hear When A Game Is On, Free`}
               redirectPath={`/hub/venues/${id || ''}`}
             />
             <SmarterConversionCta

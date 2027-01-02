@@ -31,7 +31,7 @@ test('everyone who asked is told once, and the two who reported are not', async 
   assert.equal(told, 3);
   assert.deepEqual(sent.map((note) => note.userId).sort(), ['a', 'b', 'c']);
   assert.equal(sent[0].title, 'A Game Is On At River Room');
-  assert.match(sent[0].body, /Two Players In The Room/);
+  assert.match(sent[0].body, /Two Players Just Reported It/);
   assert.equal(sent[0].url, '/hub/venues/7');
 });
 

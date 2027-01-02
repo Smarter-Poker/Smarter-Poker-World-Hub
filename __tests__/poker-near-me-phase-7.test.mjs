@@ -44,7 +44,7 @@ test('map bounds reject malformed queries and support ordinary and date-line vie
 test('public venue API applies viewport filtering before expensive detail enrichment', async () => {
   const api = await read('pages/api/poker/venues.js');
   const filterIndex = api.indexOf('if (viewportBounds)', api.indexOf('let venues = []'));
-  const paginationIndex = api.indexOf("q = q.order('trust_score', { ascending: false, nullsFirst: false }).range(offset, offset + maxResults - 1)");
+  const paginationIndex = api.indexOf("q = q.order('trust_score', { ascending: false, nullsFirst: false }).range(nearPoint ? 0 : offset, nearPoint ? 999 : offset + maxResults - 1)");
   const enrichmentIndex = api.indexOf('// --- Single venue by ID');
   assert.ok(filterIndex > 0 && filterIndex < paginationIndex && paginationIndex < enrichmentIndex);
   assert.match(api, /q\.gte\('latitude', viewportBounds\.south\)/);

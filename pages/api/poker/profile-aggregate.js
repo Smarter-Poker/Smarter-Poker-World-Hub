@@ -1,3 +1,4 @@
+import { addDaysToIsoDate, isoDateInTimeZone } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -21,6 +22,8 @@ function getSupabase() {
     }
     return _supabase;
 }
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET', headers: 'Content-Type, Authorization' })) return;
@@ -127,7 +130,7 @@ export default async function handler(req, res) {
                 .from('poker_venues')
                 // No `emoji` column exists on poker_venues. Asking for it made
                 // this whole select 42703, so no checkin ever got its venue.
-                .select('id, name, city, state')
+                .select('id, name, city, state, timezone')
                 .in('id', venueIds);
                 
             if (venues) {
@@ -149,15 +152,17 @@ export default async function handler(req, res) {
         let longestStreak = 0;
         let lastCheckinDate = null;
         
+        // The day and hour on the wall at the room. In UTC an evening in Chicago is tomorrow.
+        const roomZone = (c) => venuesMap[String(c.venue_id)]?.timezone || 'America/Chicago';
         const uniqueDays = new Set();
-        for (const c of safeCheckins) uniqueDays.add(c.created_at.substring(0, 10));
+        for (const c of safeCheckins) uniqueDays.add(isoDateInTimeZone(new Date(c.created_at), roomZone(c)));
         
         if (uniqueDays.size > 0) {
             const sortedDays = Array.from(uniqueDays).sort().reverse();
             lastCheckinDate = sortedDays[0];
             
-            const today = new Date().toISOString().substring(0, 10);
-            const yesterday = new Date(Date.now() - 86400000).toISOString().substring(0, 10);
+            const today = isoDateInTimeZone(new Date(), roomZone(safeCheckins[0]));
+            const yesterday = addDaysToIsoDate(today, -1);
             
             if (sortedDays[0] === today || sortedDays[0] === yesterday) {
                 currentStreak = 1;
@@ -230,9 +235,9 @@ export default async function handler(req, res) {
             const date = new Date(c.created_at);
             if (isNaN(date)) continue;
             
-            const localDate = new Date(date.getTime() - (date.getTimezoneOffset() * 60000));
-            const day = localDate.getUTCDay();
-            const hour = localDate.getUTCHours();
+            const clock = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: roomZone(c), weekday: 'short', hour: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(part => [part.type, part.value]));
+            const day = DAY_NAMES.findIndex(name => name.startsWith(clock.weekday));
+            const hour = Number(clock.hour);
             
             grid[day][hour]++;
             if (grid[day][hour] > maxCount) maxCount = grid[day][hour];
@@ -252,8 +257,10 @@ export default async function handler(req, res) {
             count: grid[d].reduce((a, b) => a + b, 0)
         }));
         
+        const busiest = maxCount > 0 ? grid.flatMap((hours, day) => hours.map((count, hour) => ({ count, day, hour }))).find(cell => cell.count === maxCount) : null;
         const heatmap = {
             grid,
+            ...(busiest && { peakDay: DAY_NAMES[busiest.day], peakHour: busiest.hour }),
             maxCount,
             totalCheckins: totalHeatmapCheckins,
             topVenues,

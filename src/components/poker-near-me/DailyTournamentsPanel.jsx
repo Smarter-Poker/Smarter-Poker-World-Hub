@@ -317,10 +317,6 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
     // Sending those to /hub/venues/<id> produced a dead page. Route each source to the
     // target the API already supplies and only use the venue route for real numeric ids.
     const handleCardClick = () => {
-      if (t.is_clustered) {
-          setExpandedCards(prev => ({ ...prev, [cardId]: !prev[cardId] }));
-          return;
-      }
       const rawVenueId = t.venue_id;
       if (rawVenueId == null || rawVenueId === '') return;
       const idStr = String(rawVenueId);
@@ -443,11 +439,6 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
                 {formatGameType(t.game_type)}
               </span>
             )}
-            {t.is_clustered && (
-              <span style={{ fontSize: 12, background: 'rgba(255,255,255,0.1)', padding: '2px 6px', borderRadius: 4, color: '#cbd5e1' }}>
-                {t.flights?.length || 0} Flights
-              </span>
-            )}
           </div>
 
           {/* Structural Data Row */}
@@ -472,20 +463,6 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
             </a>
           )}
           
-          {/* Clustered Flights Dropdown */}
-          {t.is_clustered && isExpanded && t.flights?.length > 1 && (
-            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed rgba(255,255,255,0.08)' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 8, letterSpacing: '0.05em' }}>Included Flights</div>
-                <div style={{ display: 'grid', gap: 6 }}>
-                      {t.flights.map((f, idx) => (
-                        <div key={f.id || `${f.start_time || ''}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(255,255,255,0.03)', padding: '6px 10px', borderRadius: 4, fontSize: 12, color: '#cbd5e1' }}>
-                            <span>{f.day_of_week && f.day_of_week !== 'Daily' ? `${f.day_of_week} ` : ''}{formatTime(f.start_time)}</span>
-                            {f.tournament_name && <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12 }}>{f.tournament_name}</span>}
-                        </div>
-                    ))}
-                </div>
-            </div>
-          )}
         </div>
       </div>
     );

@@ -11,7 +11,7 @@ import LobbyPodConsole, {
 
 export default function PodSeries({
   filters, setFilters,
-  series, seriesLoaded,
+  series, seriesLoaded, failed = false, areaPrompt = null,
   favorites, handleToggleFavorite,
   router
 }) {
@@ -66,9 +66,9 @@ export default function PodSeries({
         </div>
       </LobbyPodControlPanel>
 
-      <LobbyPodResultsBar>
+      {filteredSeries.length > 0 && <LobbyPodResultsBar>
         <strong>{filteredSeries.length}</strong> Series
-      </LobbyPodResultsBar>
+      </LobbyPodResultsBar>}
 
       {!seriesLoaded && filteredSeries.length === 0 ? (
         <LobbyPodState kind="loading" title="Loading Poker Series">
@@ -90,11 +90,15 @@ export default function PodSeries({
         </LobbyPodCardList>
       ) : null}
 
-      {seriesLoaded && filteredSeries.length === 0 && (
+      {seriesLoaded && filteredSeries.length === 0 && (failed ? (
+        <LobbyPodState kind="error" title="Series Could Not Load">
+          <p>Please Try Again Shortly.</p>
+        </LobbyPodState>
+      ) : areaPrompt || (
         <LobbyPodState kind="empty" title="No Matching Series">
           <p>{seriesSearch || seriesState !== 'all' ? 'Try Adjusting Your Filters.' : 'Check Back Soon For Poker Series Schedules.'}</p>
         </LobbyPodState>
-      )}
+      ))}
     </LobbyPodConsole>
   );
 }

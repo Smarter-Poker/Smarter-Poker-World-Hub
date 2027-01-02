@@ -50,7 +50,7 @@ async function nearby(supabase, city, state, origin) {
     if (state) gamesQuery = gamesQuery.ilike('state', state);
     const [venues, games, bars] = await Promise.all([venuesQuery, gamesQuery,
         // An extra: the rooms are still worth showing when this cannot be read.
-        nightsNearTown(supabase, { city, state: state || undefined, limit: SHOWN }).catch(() => [])]);
+        nightsNearTown(supabase, { city, state: state || undefined, limit: SHOWN }).catch(() => null)]);
     if (venues.error) throw venues.error;
     if (games.error) throw games.error;
 
@@ -59,12 +59,12 @@ async function nearby(supabase, city, state, origin) {
     const rooms = (own.length ? own : await roomsAround(supabase, { city, state }, 50).catch(() => [])).slice(0, SHOWN);
     // The next ones to start, in order, each with its own page. The same list as the city pages.
     const tournaments = (await nextTournamentsAt({ origin, venues: rooms, limit: SHOWN }))
-        .map(({ href, name, room, when }) => ({ id: href, href, name, room, when }));
+        ?.map(({ href, name, room, when }) => ({ id: href, href, name, room, when }));
     return {
         venues: rooms.map(({ id, name, miles }) => ({ id, name, ...(Number.isInteger(miles) && { miles }) })),
         homeGames: (games.data || []).filter((game) => game.slug).map(({ id, name, slug }) => ({ id, name, slug })),
-        tournaments,
-        barNights: bars.map(({ id, title, when, miles }) => ({ id, name: title, when, miles: miles ?? null })),
+        tournaments: tournaments ?? null,
+        barNights: bars && bars.map(({ id, title, when, miles }) => ({ id, name: title, when, miles: miles ?? null })),
     };
 }
 

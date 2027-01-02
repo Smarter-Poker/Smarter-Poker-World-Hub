@@ -77,7 +77,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     }
     res.setHeader('Vary', 'Accept');
     res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
-    const nextUp = nextTournamentsAt({ origin: requestOrigin(req), venues: result.venues }).catch(() => []);
+    const nextUp = nextTournamentsAt({ origin: requestOrigin(req), venues: result.venues }).catch(() => null);
     const searchLinks = await intentRelatedLinks({
       origin: requestOrigin(req),
       state,
@@ -95,7 +95,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     });
     const national = await fetchPokerVenueLocation({ req, state: undefined }).catch(() => ({ venues: [] }));
     const nearbyStates = nearbyStatesWithRooms(state.code, national.venues || []);
-    return { props: { ...result, state, city: canonicalCity, locationIntro, nearbyStates, searchLinks, metroPage, nextTournaments: await nextUp } };
+    return { props: { ...result, state, city: canonicalCity, locationIntro, nearbyStates, searchLinks, metroPage, nextTournaments: (await nextUp) || [] } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');
@@ -136,7 +136,7 @@ export default function PokerCityPage({ state, city, ...props }) {
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={`pnm-city-${state.slug}-${cityTitleToSlug(city)}`}
-            title={`See Live ${city} Waitlists, Peak Hours & Seat Alerts Free`}
+            title={`Save ${city} Rooms & Get Tournament Alerts Free`}
             redirectPath={cityPath}
           />
           <SmarterConversionCta

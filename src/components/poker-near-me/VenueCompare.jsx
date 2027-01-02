@@ -141,17 +141,19 @@ export default function VenueCompare({ venues = [], userLocation, onClose, initi
 
   const toggleVenue = (id) => {
     const key = String(id);
-    setSelectedIds(prev => {
+    setSelectedIds(held => {
+      // An id this list cannot show must not use up one of the three places.
+      const prev = held.filter(x => venues.some(v => String(v.id) === x));
       if (prev.includes(key)) return prev.filter(x => x !== key);
       if (prev.length >= 3) return prev; // Max 3
       return [...prev, key];
     });
     // Adding the 3rd venue closes the picker again. Kept outside the updater so
     // React StrictMode's double-invoked updater can't fire this twice.
-    if (!selectedIds.includes(key) && selectedIds.length + 1 >= 3) setShowPicker(false);
+    if (!selectedIds.includes(key) && selectedVenues.length + 1 >= 3) setShowPicker(false);
   };
 
-  const atLimit = selectedIds.length >= 3;
+  const atLimit = selectedVenues.length >= 3;
 
   return (
     <div className="pnm-venue-compare">

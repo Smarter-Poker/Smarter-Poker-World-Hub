@@ -8,6 +8,7 @@
  * back) instead of 404 (gone), and the sitemap and links leave tournament
  * pages out of that build rather than list one that may not exist.
  */
+import { buildSsrHeaders, internalSsrToken, isInternalSsrOrigin } from './seriesSeo.mjs';
 import { tournamentDay, tournamentPagePath, tournamentTime, tournamentTitle } from './tournamentPage.mjs';
 import { parseTimeToMinutes } from './tournamentValue.mjs';
 import { getWeekendDates } from './weekendSchedule.mjs';
@@ -68,8 +69,11 @@ async function readDay(origin, date, { state = null, maxBuyin = null, venue = nu
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), READ_TIMEOUT_MS) : null;
   try {
+    // Our own pages say who they are. As strangers they shared one visitor's allowance, and a
+    // search engine reading ten pages at once was answered 503 on most of them (2027-01-02).
+    const token = isInternalSsrOrigin(origin) ? await internalSsrToken() : null;
     const response = await fetch(`${origin}/api/poker/daily-tournaments?${params}`, {
-      headers: { Accept: 'application/json' },
+      headers: { ...buildSsrHeaders(undefined), Accept: 'application/json', ...(token && { 'x-sp-internal-ssr': token }) },
       ...(controller ? { signal: controller.signal } : {}),
     });
     const body = await response.json().catch(() => null);
@@ -111,7 +115,7 @@ export async function fetchTournamentIntentInventory({ origin, now = new Date() 
   const dates = [...new Set([...budgetDates, ...weekendDates])];
   const { complete, rows } = await fetchIntentRows({ origin, dates });
   const value = complete
-    ? { complete: true, pages: tournamentIntentInventory(rows, { budgetDates, weekendDates }) }
+    ? { complete: true, pages: tournamentIntentInventory(rows, { budgetDates, weekendDates, now }) }
     : { complete: false, pages: [] };
   if (complete) inventoryCache = { key, value, expiresAt: Date.now() + INVENTORY_TTL_MS };
   return value;
@@ -232,7 +236,8 @@ export async function nextTournamentsAt({ origin, venues, now = new Date(), limi
   let rows = nextDays?.key === key && nextDays.until > Date.now() ? nextDays.rows : null;
   if (!rows) {
     const answer = await Promise.race([read({ origin, dates }), new Promise((done) => { setTimeout(() => done(null), waitMs); })]).catch(() => null);
-    if (!answer?.complete) return [];
+    // Null is "could not be read", which is not "nothing is on".
+    if (!answer?.complete) return null;
     rows = answer.rows;
     nextDays = { key, rows, until: Date.now() + 5 * 60 * 1000 };
   }

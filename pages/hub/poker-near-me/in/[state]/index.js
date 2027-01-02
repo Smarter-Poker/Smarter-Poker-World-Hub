@@ -106,7 +106,7 @@ function PokerStatePage({ state, venueStats: _venueStats, ...props }) {
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={`pnm-state-${state.slug}`}
-            title={`See Live ${state.name} Waitlists, Peak Hours & Seat Alerts Free`}
+            title={`Save ${state.name} Rooms & Get Tournament Alerts Free`}
             redirectPath={statePath}
           />
           <SmarterConversionCta

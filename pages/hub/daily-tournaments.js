@@ -190,7 +190,7 @@ function formatTime(timeStr) {
 }
 
 function formatGameType(raw) {
-    if (!raw) return 'NLH';
+    if (!raw) return 'Game Not Listed';
     const lower = raw.toLowerCase();
     if (lower === 'holdem' || lower === 'hold\'em' || lower === 'texas hold\'em') return 'Hold\'em';
     if (lower === 'nlh' || lower === 'no limit holdem' || lower === 'no limit hold\'em') return 'NLH';
@@ -2098,7 +2098,7 @@ export default function DailyTournaments() {
                                                 headers: { 'Content-Type': 'application/json' },
                                                 body: JSON.stringify({
                                                     venue_id: targetVenueId,
-                                                    field: reportReason === 'Wrong Start Time' ? 'time' : reportReason === 'Event Canceled' ? 'closed' : 'other',
+                                                    field: reportReason === 'Wrong Start Time' ? 'time' : 'other',
                                                     details: detailText.slice(0, 1000),
                                                     tournament: roomName.slice(0, 200),
                                                 }),

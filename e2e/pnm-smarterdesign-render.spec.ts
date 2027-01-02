@@ -1023,3 +1023,72 @@ test('a first visit with no area chosen sees rooms on the map, never an empty on
   await expect(page.locator('.pnm-map-surface').first()).toContainText('Every Poker Room');
   expect(Number(await page.locator('[data-map-total-count]').first().getAttribute('data-map-total-count'))).toBeGreaterThan(0);
 });
+
+// The empty map of 2027-01-02 was one of nine: every screen that lists an area's rooms, games or
+// events is empty until an area is chosen, and each has to say that instead of "none found".
+test('with no area chosen no screen says nothing was found', async ({ page, context, baseURL }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const nothing = /No (Games Match|Matching|Tours Found|Series Found|Venues Found|Activity Nearby|Upcoming (Series|Tours|Events))|Check Back Soon|\b0 (Venues On Map|Events|Series|Tours|Poker Venues|Matching Listings)\b/i;
+  const screens = ['venues', 'live-games', 'daily', 'tours', 'series', 'events-calendar', 'lobby?pod=livegames', 'lobby?pod=mapview', 'lobby?pod=tours', 'lobby?pod=series', 'lobby?pod=calendar'];
+  for (const screen of screens) {
+    await page.goto('/hub/poker-near-me/' + screen, { waitUntil: 'load' });
+    const answered = page.locator('[data-testid="pnm-choose-area"]:visible, .pnm-painted-marker:visible, .pnm-painted-cluster:visible');
+    await expect.poll(() => answered.count(), { timeout: 30_000, message: screen + ' neither asks for an area nor shows the country' }).toBeGreaterThan(0);
+    await page.waitForTimeout(1200);
+    const main = await page.locator('body').innerText();
+    expect(nothing.exec(main)?.[0] ?? null, screen).toBeNull();
+    await expect(page.locator('#pnm-scroll-top:visible'), screen + ' covers its own words').toHaveCount(0);
+  }
+});
+
+test('losing the signal keeps the rooms already on the page', async ({ page, context, baseURL }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.grantPermissions(['geolocation'], { origin: new URL(baseURL!).origin });
+  await context.setGeolocation({ latitude: VENUES[0].latitude, longitude: VENUES[0].longitude });
+  await page.goto('/hub/poker-near-me/venues', { waitUntil: 'load' });
+  const room = page.getByText(VENUES[0].name).first();
+  await expect(async () => {
+    const find = page.getByRole('button', { name: /^Use My Location/ }).first();
+    if (await find.isVisible()) await find.click({ timeout: 2000 });
+    await expect(room).toBeVisible({ timeout: 4000 });
+  }).toPass({ timeout: 40_000 });
+  const listed = async () => Number((await page.locator('body').innerText()).match(/(\d+) Area Venues?/)?.[1] || 0);
+  const before = await listed();
+  expect(before).toBeGreaterThan(1);
+  let refused = 0;
+  await page.route('**/api/poker/venues?**', (route) => { refused += 1; return route.fulfill({ status: 503, json: { success: false } }); });
+  // The same filter a player changes on the road: it asks again, and the answer does not come.
+  await page.evaluate(() => {
+    const radius = [...document.querySelectorAll('select')].find((box) => [...box.options].some((option) => option.value === '100'));
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(radius, '100');
+    radius!.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect.poll(() => refused, { timeout: 15_000 }).toBeGreaterThan(0);
+  // The page tries again for several seconds before it gives up; the list used to go then.
+  await page.waitForTimeout(12_000);
+  expect(await listed(), 'a wider radius never lists fewer rooms').toBeGreaterThanOrEqual(before);
+  await expect(room).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('No Venues Found');
+});
+
+test('a guest who checks in is asked to sign in, and is never told it worked', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const sent: string[] = [];
+  page.on('request', (request) => { if (request.method() === 'POST' && /checkin/.test(request.url())) sent.push(request.url()); });
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  await page.waitForTimeout(3000);
+  const open = page.getByRole('button', { name: /^Check In/i }).first();
+  for (let down = 0; down < 30 && !(await open.count()); down += 1) { await page.evaluate(() => window.scrollBy(0, 600)); await page.waitForTimeout(200); }
+  if (await open.count()) {
+    await open.click();
+    await page.getByRole('button', { name: /^(Check In|Submit|Confirm)/i }).last().click({ timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(800);
+  }
+  expect(sent).toEqual([]);
+  await expect(page.locator('body')).not.toContainText('Checked In!');
+});

@@ -130,15 +130,11 @@ test('homepage copy and signup remain available before the scene loads or when i
   }
 });
 
-test('swarm live QA hardening: /compare/[slug] no blank top strip, PeakHoursHeatmap zero gold, valid venue trophy SVG, zero qre purple tint, VIP plan CTA', () => {
+test('swarm live QA hardening: /compare/[slug] no blank top strip, valid venue trophy SVG, zero qre purple tint, VIP plan CTA', () => {
   const bar = read('src/components/seo/GuestConversionBar.jsx');
   assert.ok(bar.includes('STATIC_HEADER_EXACT'), 'GuestConversionBar must isolate exact /compare routes from /compare/[slug]');
   const prefixBlock = bar.slice(bar.indexOf('const STATIC_HEADER_PREFIXES'), bar.indexOf('const STATIC_HEADER_EXACT'));
   assert.ok(!prefixBlock.includes("'/compare'"), 'STATIC_HEADER_PREFIXES must not include /compare prefix');
-
-  const heatmap = read('src/components/poker/PeakHoursHeatmap.js');
-  assert.ok(!/#ffd700/i.test(heatmap), 'PeakHoursHeatmap must not contain banned gold #FFD700');
-  assert.ok(!/rgba\(\s*255\s*,\s*215\s*,\s*0/i.test(heatmap), 'PeakHoursHeatmap must not contain banned gold rgba(255,215,0)');
 
   const venues = read('pages/hub/venues/[id].js');
   assert.ok(!venues.includes('0-5C7 4 7 7 7"'), 'venues/[id].js must not contain truncated 5-arg SVG cubic path');

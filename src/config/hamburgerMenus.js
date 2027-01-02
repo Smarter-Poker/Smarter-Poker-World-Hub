@@ -706,12 +706,11 @@ export const MENU_CONFIGS = {
             // page tour is registered in src/tutorials/poker-near-me.js and
             // HamburgerMenu adds its own "Page Tutorial" row for every registered
             // route, so a second row here would be a duplicate.
-            createMenuItem.section('Preferences'),
             ...(state.manualOnly ? [] : [
+            createMenuItem.section('Preferences'),
             createMenuItem.toggle('Geofence Alerts', state.geofenceAlerts !== false, handlers.setGeofenceAlerts, 'Get Notified When Near Poker Venues'),
             createMenuItem.toggle('Location Services', state.locationEnabled !== false, handlers.setLocationEnabled),
             ]),
-            createMenuItem.toggle('Show Newcomer-Friendly', state.showNewcomerFriendly !== false, handlers.setShowNewcomerFriendly)
         ],
         bottomLinks: [
             { label: 'Help', href: '/hub/help', icon: MenuIcons.help }

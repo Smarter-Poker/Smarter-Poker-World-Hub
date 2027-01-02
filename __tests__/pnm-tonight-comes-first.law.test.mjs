@@ -26,7 +26,7 @@ test('started events are gone, the soonest is first across time zones, and other
 
 test('a schedule that cannot be read leaves the section out and never the page', async () => {
   for (const [n, read] of [async () => ({ complete: false, rows: [] }), async () => { throw new Error('down'); }, () => new Promise(() => {})].entries()) {
-    assert.deepEqual(await nextTournamentsAt({ origin: 'https://down' + n, venues: [{ id: 1 }], now, waitMs: 5, read }), []);
+    assert.deepEqual(await nextTournamentsAt({ origin: 'https://down' + n, venues: [{ id: 1 }], now, waitMs: 5, read }), null, 'null is "could not be read", which the town page says');
   }
 });
 

@@ -139,7 +139,8 @@ test('every screen sells VIP only on a known "not a member"', () => {
   assert.match(bankroll, /analyticsLocked: !hasProAccess && !featureAccessLoading && !featureAccessUnread/);
   assert.doesNotMatch(bankroll, /select\('is_vip'\)/);
   assert.match(read('src/components/bankroll/sections/DashboardSection.jsx'), /\{analyticsLocked && \(/);
-  assert.match(read('pages/hub/venues/[id].js'), /!isVip && !vipLoading && !vipUnread \?/);
+  // The room page sells nothing: its one locked chart had no data at any room (2027-01-02).
+  assert.doesNotMatch(read('pages/hub/venues/[id].js'), /useFeatureGate|Unlock Peak/);
   assert.match(read('src/components/trivia/HintButtons.jsx'), /pays = !initializing && !isVip/);
   const gallery = read('src/components/avatars/AvatarGallery.jsx');
   assert.match(gallery, /vipKnown = user\?\.id \? vipResolved : !initializing/);

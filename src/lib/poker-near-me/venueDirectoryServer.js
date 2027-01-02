@@ -252,6 +252,7 @@ export async function fetchVenueDirectory({ supabase, params = {} }) {
     .order('is_featured', { ascending: false })
     .order('trust_score', { ascending: false, nullsFirst: false })
     .order('name', { ascending: true })
+    .order('id', { ascending: true })
     .range(rangeStart, rangeEnd);
   const [{ data, error, count }, contactReference] = await Promise.all([
     query,

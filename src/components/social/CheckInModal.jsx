@@ -115,7 +115,7 @@ export default function CheckInModal({ onSelect, onClose, userId }) {
                     if (cancelled) return;
                     const resolved = venueResults
                         .map((vr, i) => {
-                            const venueData = vr?.data?.[0] || vr?.venues?.[0] || (Array.isArray(vr) ? vr[0] : null);
+                            const venueData = (Array.isArray(vr?.data) ? vr.data[0] : vr?.data) || vr?.venues?.[0] || (Array.isArray(vr) ? vr[0] : null);
                             if (!venueData) return null;
                             return { ...venueData, lastCheckin: unique[i].created_at };
                         })
