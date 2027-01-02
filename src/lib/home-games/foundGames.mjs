@@ -641,14 +641,14 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
   return counts;
 }
 
-/** The start a league now prints for this bar on its next date, when it is not the one we show. */
+/** The start a league now prints for this bar on its next date, when the one we show is on none of its dates. */
 function newStart(nights, game) {
   const place = letters(/ At (.+?)(?: Poker)?(?:, |$)/.exec(game.name)?.[1] || '');
   const own = nights.filter((night) => night.time && night.date && letters(night.venue || '') === place && onSchedule([night], game));
   const next = own.map((night) => night.date).sort()[0];
   const starts = own.filter((night) => night.date === next).map((night) => night.time);
   const minutes = (time) => { const [, hour, minute, half] = /^(\d+):(\d\d) ([AP])/.exec(time); return (Number(hour) % 12 + (half === 'P' ? 12 : 0)) * 60 + Number(minute); };
-  return startIn(game.name) && starts.length && !starts.includes(startIn(game.name)) ? starts.sort((a, b) => minutes(a) - minutes(b))[0] : null;
+  return startIn(game.name) && starts.length && !own.some((night) => night.time === startIn(game.name)) ? starts.sort((a, b) => minutes(a) - minutes(b))[0] : null;
 }
 // Two bars of one town may share a word. A street goes to the bar with the whole name, or to the only one it can be.
 function ownNight(found, game) {

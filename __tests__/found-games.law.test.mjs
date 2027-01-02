@@ -758,13 +758,14 @@ test('Rock N Roll prints its bars on one page and its week on another, and no pl
 
 test('a bar that moved its start is shown at the new one, unless the whole page moved', async () => {
   const game = (i, time) => ({ id: 'g' + i, name: `Global Poker Federation At Number${i} Tap, Saturday ${time}`, city: 'Largo', state: 'FL', source_id: 's', status: 'published', expires_at: '2027-01-31T00:00:00.000Z', 'pnm_game_contacts.organizer': 'Global Poker Federation', pnm_game_contacts: { address: 'x', phone: null }, pnm_game_sources: { url: 'https://www.gpf.poker/', created_by: ACTOR, state: 'FL' } });
-  const after = async (times) => {
+  const after = async (times, more = []) => {
     const db = memory({ pnm_game_sources: [], pnm_game_contacts: [], pnm_game_imports: times.map((time, i) => game(i, time)) });
-    const rows = times.map((_, i) => ({ gameAt: '2027-01-02 18:30:00', eventType: 1, venueName: `Number${i} Tap`, venueAddress: '1 Main St', venueCity: 'Largo', venueState: 'FL' }));
+    const rows = times.map((_, i) => ({ gameAt: '2027-01-02 18:30:00', eventType: 1, venueName: `Number${i} Tap`, venueAddress: '1 Main St', venueCity: 'Largo', venueState: 'FL' })).concat(more);
     const { retimed } = await confirmLeagueNights(db, { now: NOW.getTime(), schedules: {}, feeds: { 'Global Poker Federation': LEAGUE_FEEDS['Global Poker Federation'] }, readFeed: async () => JSON.stringify({ rows }), zipOf: async () => null });
     return [retimed, db.tables.pnm_game_imports[0].name.split(', ')[1]];
   };
   assert.deepEqual(await after(['7:00 PM', '6:30 PM', '6:30 PM']), [1, 'Saturday 6:30 PM']);
+  assert.deepEqual(await after(['7:00 PM', '6:30 PM', '6:30 PM'], [{ gameAt: '2027-01-09 19:00:00', eventType: 1, venueName: 'Number0 Tap', venueAddress: '1 Main St', venueCity: 'Largo', venueState: 'FL' }]), [0, 'Saturday 7:00 PM'], 'a start still printed on another date stays');
   assert.deepEqual(await after(['7:00 PM', '7:00 PM', '7:00 PM']), [0, 'Saturday 7:00 PM']);
 });
 
