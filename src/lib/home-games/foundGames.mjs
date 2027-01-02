@@ -741,19 +741,19 @@ async function twiceSaid(db, moved, alive, now) {
   const { data: hints, error } = await db.from('pnm_game_start_hints').select('listing_id,start,first_seen').limit(1000);
   if (error) throw error;
   const today = new Date(now).toISOString().slice(0, 10);
-  const held = (id) => hints.find((hint) => hint.listing_id === id);
-  const refused = ({ game, time }) => held(game.id)?.start === time && held(game.id).first_seen === 'infinity';
+  const held = ({ game, time }) => hints.find((hint) => hint.listing_id === game.id && hint.start === time);
+  const refused = (one) => held(one)?.first_seen === 'infinity';
   // A page that says the old start again takes its doubt back.
-  const settled = hints.filter((hint) => alive.some((game) => game.id === hint.listing_id) && !moved.some(({ game }) => game.id === hint.listing_id)).map((hint) => hint.listing_id).slice(0, 100);
+  const settled = hints.filter((hint) => hint.first_seen !== 'infinity' && alive.some((game) => game.id === hint.listing_id) && !moved.some(({ game }) => game.id === hint.listing_id)).map((hint) => hint.listing_id).slice(0, 100);
   // in-list: bounded to 100 ids
-  const { error: kept } = settled.length ? await db.from('pnm_game_start_hints').delete().in('listing_id', settled) : {};
+  const { error: kept } = settled.length ? await db.from('pnm_game_start_hints').delete().in('listing_id', settled).neq('first_seen', 'infinity') : {};
   if (kept) throw kept;
   const sure = [];
   for (const one of far) {
-    const hint = held(one.game.id);
-    if (hint?.start === one.time && hint.first_seen < today) { sure.push(one); continue; }
-    if (hint?.start === one.time) continue;
-    const { error: unsaved } = await db.from('pnm_game_start_hints').upsert({ listing_id: one.game.id, start: one.time, first_seen: today }, { onConflict: 'listing_id' });
+    const hint = held(one);
+    if (hint && hint.first_seen < today) sure.push(one);
+    if (hint) continue;
+    const { error: unsaved } = await db.from('pnm_game_start_hints').upsert({ listing_id: one.game.id, start: one.time, first_seen: today }, { onConflict: 'listing_id,start' });
     if (unsaved) throw unsaved;
   }
   return moved.filter((one) => !refused(one) && (!far.includes(one) || sure.includes(one)));
@@ -798,9 +798,9 @@ async function addNewNights(db, { organizer, page, nights, data, now, counts, lo
   };
   const publish = async (id) => {
     // reviewed_at stays empty: the schedule proved it, and no person is said to have looked.
-    const { error } = await db.from('pnm_game_imports').update({ status: 'published', reviewed_by: home.created_by }).eq('id', id).eq('status', 'review').is('reviewed_at', null);
+    const { data: shown, error } = await db.from('pnm_game_imports').update({ status: 'published', reviewed_by: home.created_by }).eq('id', id).eq('status', 'review').is('reviewed_at', null).select('id');
     if (error) throw error;
-    counts.published += 1;
+    counts.published += shown.length;
   };
   const { data: waiting, error: unread } = await db.from('pnm_game_imports').select('id,name,city,state,first_seen_at,pnm_game_sources!inner(permission),pnm_game_votes(vote)')
     .eq('status', 'review').eq('pnm_game_sources.permission', FOUND_BY_SCHEDULE).gt('expires_at', new Date(now).toISOString()).limit(500);
@@ -1259,27 +1259,36 @@ export async function tellNewGames(db, now = new Date()) {
 }
 
 const WEEK_MINUTE = 42;
-/** Thursday before noon, the nearest public nights of the coming week, for players who asked for it. `list` reads them. */
+/** Thursday in the eighteen minutes before noon, the nearest public nights of the coming week, for players who asked for it. `list` reads them. */
 export async function tellPokerWeek(db, list, now = new Date()) {
   const day = localDay('America/Chicago', now);
-  if (now.getUTCMinutes() !== WEEK_MINUTE || localHour('America/Chicago', now) !== ALERT_HOUR || new Date(day + 'T12:00:00Z').getUTCDay() !== 4) return { due: false };
+  if (now.getUTCMinutes() < WEEK_MINUTE || localHour('America/Chicago', now) !== ALERT_HOUR || new Date(day + 'T12:00:00Z').getUTCDay() !== 4) return { due: false };
   const counts = { due: true, sent: 0 };
   try {
     const { data: wanted, error } = await db.from('pnm_game_area_alerts').select('user_id,city,state,lat,lng,weekly_on').eq('weekly', true).order('user_id').limit(1000);
     if (error || !Array.isArray(wanted)) throw error || Error('Town Alerts Unavailable');
-    for (const alert of wanted) {
+    const towns = new Map();
+    // One town is read once, and one player's trouble never ends the note for the rest.
+    for (const alert of wanted) try {
       if (alert.weekly_on >= day) continue;
-      const { listings, total } = await list(db, { from: { lat: alert.lat, lng: alert.lng }, radius: ALERT_MILES, bars: true, offset: 0, limit: 3 }, now);
-      if (!listings.length || !await mayTell(db, alert.user_id, now)) continue;
+      const town = alert.lat + ',' + alert.lng;
+      if (!towns.has(town)) towns.set(town, (await list(db, { from: { lat: alert.lat, lng: alert.lng }, radius: ALERT_MILES, bars: true, offset: 0, limit: 200 }, now)).listings
+        .filter((row) => Date.parse(row.starts) < now.getTime() + 7 * DATE));
+      const week = towns.get(town);
+      const listings = week.slice(0, 3);
+      if (!week.length || !await mayTell(db, alert.user_id, now)) continue;
       const { data: mine, error: refused } = await db.from('pnm_game_area_alerts').update({ weekly_on: day }).eq('user_id', alert.user_id)
         .or(`weekly_on.is.null,weekly_on.lt.${day}`).select('user_id');
       if (refused) throw refused;
       if (!mine.length) continue;
       const { error: unsent } = await db.from('notifications').insert({ user_id: alert.user_id, type: 'venue_alert', title: 'Poker Near You This Week',
-        message: `${listings.map((row) => [row.title, row.when].filter(Boolean).join(', ')).join('. ')}.${total > 3 ? ` And ${total - 3} More Within ${ALERT_MILES} Miles Of ${alert.city}.` : ''} Call Before You Go.`,
+        message: `${listings.map((row) => [row.title, row.when].filter(Boolean).join(', ')).join('. ')}.${week.length > 3 ? ` And ${week.length - 3} More Within ${ALERT_MILES} Miles Of ${alert.city}.` : ''} Call Before You Go.`,
         link: '/hub/home-games/imported/' + listings[0].id, data: { kind: 'poker_week', date: day } });
       if (unsent) throw unsent;
       counts.sent += 1;
+    } catch (error) {
+      counts.failed = (counts.failed || 0) + 1;
+      console.warn('[home-games] one weekly note failed:', String(error?.message || error).slice(0, 160));
     }
   } catch (error) {
     counts.error = String(error?.message || error).slice(0, 160);

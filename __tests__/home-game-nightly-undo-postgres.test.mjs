@@ -89,13 +89,21 @@ test('one night of changes is put back word by word, and nothing a person did si
 
     // A run that was cut off has no last word, and can still be put back.
     asService(`select public.pnm_game_nightly_begin('2027-01-04'); update public.pnm_game_imports set name = 'League At Bar 6, Monday 1:00 PM' where id = '${id(6)}';
-      insert into public.pnm_game_imports(id, name, city, state, status, reviewed_by, first_seen_at) values ('${id(8)}', 'League At Bar 8, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', '2027-01-04 23:21 America/Chicago')`);
+      insert into public.pnm_game_imports(id, name, city, state, status, reviewed_by, first_seen_at) values ('${id(8)}', 'League At Bar 8, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', now())`);
     const night = (date) => JSON.parse(asService('select public.pnm_game_scorecard()')).nightly.find((row) => row.day === date);
     assert.equal(night('2027-01-04').cut_off, true, 'staff see a night that was cut off');
     assert.deepEqual(JSON.parse(asService(`select public.pnm_game_nightly_undo('2027-01-04')`)), { kept: 0, hidden: 1, put_back: 1 });
     assert.deepEqual([one('name', 6), one('status', 8)], ['League At Bar 6, Monday 7:00 PM', 'review']);
 
-    assert.throws(() => asService(`select public.pnm_game_nightly_finish('2027-01-05')`), /never begun/);
+    // Undone a day late, it leaves alone what staff and the next run did since.
+    asService(`update public.pnm_game_imports set first_seen_at = '2026-12-01' where id = '${id(8)}'; select public.pnm_game_nightly_begin('2027-01-05'); update public.pnm_game_imports set name = 'League At Bar 6, Monday 1:00 PM' where id = '${id(6)}'`);
+    asService(`update public.pnm_game_contacts set phone = '+13125550177' where listing_id = '${id(6)}'; update public.pnm_game_nightly set begun_at = now() - interval '1 day' where day = '2027-01-05';
+      insert into public.pnm_game_imports(id, name, city, state, status, reviewed_by, first_seen_at) values ('${id(9)}', 'League By Hand, Monday 7:00 PM', 'Town', 'TX', 'published', '${id(80)}', now());
+      select public.pnm_game_nightly_begin('2027-01-06'); update public.pnm_game_imports set expires_at = '2027-07-06' where id = '${id(3)}'; select public.pnm_game_nightly_finish('2027-01-06')`);
+    asService(`select public.pnm_game_nightly_undo('2027-01-05')`);
+    assert.deepEqual([one('name', 6), one('phone', 6), one('status', 9), one('expires_at::date', 3)], ['League At Bar 6, Monday 7:00 PM', '+13125550177', 'published', '2027-07-06']);
+
+    assert.throws(() => asService(`select public.pnm_game_nightly_finish('2027-01-07')`), /never begun/);
     asService(`select public.pnm_game_nightly_begin('2027-01-20')`);
     assert.equal(sql(`select count(*) from public.pnm_game_nightly where day = '2027-01-02'`), '0', 'fourteen days are kept');
 

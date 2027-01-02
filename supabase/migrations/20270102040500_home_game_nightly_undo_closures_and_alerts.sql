@@ -1,4 +1,4 @@
--- TIER: 3. Nine new service-only tables, eight new functions, two triggers, three new columns and a wider list of tap kinds. No existing row changes.
+-- TIER: 3. Nine new service-only tables, ten new functions, two triggers, three new columns and a wider list of tap kinds. No existing row changes.
 -- @live-proof: to_regclass('public.pnm_game_nightly') IS NOT NULL
 --
 -- Why. 2027-01-01: the nightly job began to change times, addresses and listings by itself, and a
@@ -10,7 +10,7 @@
 --
 -- ROLLBACK:
 -- BEGIN;
--- DROP FUNCTION public.pnm_game_nightly_begin(date), public.pnm_game_nightly_finish(date), public.pnm_game_nightly_undo(date), public.pnm_game_facts(uuid), public.pnm_game_gap(text, text), public.pnm_game_scorecard(), public.pnm_game_nightly_changes(date);
+-- DROP FUNCTION public.pnm_game_nightly_begin(date), public.pnm_game_nightly_finish(date), public.pnm_game_nightly_undo(date), public.pnm_game_facts(uuid), public.pnm_game_gap(text, text), public.pnm_game_scorecard(), public.pnm_game_nightly_changes(date), public.pnm_game_nightly_close(date, date);
 -- DROP TABLE public.pnm_game_nightly, public.pnm_league_reads, public.pnm_game_closures, public.pnm_game_area_alerts, public.pnm_game_visits, public.pnm_game_gaps, public.pnm_game_start_hints, public.pnm_game_going, public.pnm_game_player_settings;
 -- DROP FUNCTION public.pnm_game_photo_tells_staff();
 -- DROP TRIGGER pnm_game_first_published ON public.pnm_game_imports; DROP FUNCTION public.pnm_game_first_published(); ALTER TABLE public.pnm_game_imports DROP COLUMN published_at;
@@ -39,6 +39,8 @@ CREATE TABLE public.pnm_game_nightly (
  before jsonb,
  after jsonb,
  undone_at timestamptz,
+ begun_at timestamptz NOT NULL DEFAULT now(),
+ cut_off boolean NOT NULL DEFAULT false,
  PRIMARY KEY (day, listing_id)
 );
 CREATE INDEX pnm_game_nightly_listing_idx ON public.pnm_game_nightly(listing_id);
@@ -99,9 +101,10 @@ CREATE TABLE public.pnm_game_gaps (
 -- A start that moved by more than ninety minutes waits here until a second night's page says the same.
 -- One that staff put back is kept with no end date, and is never believed again.
 CREATE TABLE public.pnm_game_start_hints (
- listing_id uuid PRIMARY KEY REFERENCES public.pnm_game_imports(id) ON DELETE CASCADE,
+ listing_id uuid NOT NULL REFERENCES public.pnm_game_imports(id) ON DELETE CASCADE,
  start text NOT NULL CHECK (start ~ '^[0-9]{1,2}:[0-9]{2} [AP]M$'),
- first_seen date NOT NULL
+ first_seen date NOT NULL,
+ PRIMARY KEY (listing_id, start)
 );
 -- Players who say they are going to one night. Only the number is ever shown.
 CREATE TABLE public.pnm_game_going (
@@ -164,12 +167,24 @@ LANGUAGE sql STABLE SET search_path TO '' SET timezone TO 'UTC' AS $fn$
  FROM public.pnm_game_imports i LEFT JOIN public.pnm_game_contacts c ON c.listing_id = i.id WHERE i.id = p_listing;
 $fn$;
 
+-- A run that was cut off never wrote its last words or what it added. This writes them as they stand: games first
+-- seen within ten minutes of its start are its own. The next run does this first, so later work is never taken for it.
+CREATE FUNCTION public.pnm_game_nightly_close(p_from date, p_to date) RETURNS void
+LANGUAGE sql SET search_path TO '' SET timezone TO 'UTC' AS $fn$
+ INSERT INTO public.pnm_game_nightly(day, listing_id, begun_at, cut_off)
+ SELECT d.day, i.id, d.began, true FROM (SELECT day, min(begun_at) AS began FROM public.pnm_game_nightly WHERE day BETWEEN p_from AND p_to AND after IS NULL AND undone_at IS NULL GROUP BY day) d
+ JOIN public.pnm_game_imports i ON i.first_seen_at BETWEEN d.began AND d.began + interval '10 minutes' AND i.status IN ('published','review')
+ ON CONFLICT (day, listing_id) DO NOTHING;
+ UPDATE public.pnm_game_nightly SET after = public.pnm_game_facts(listing_id), cut_off = true WHERE day BETWEEN p_from AND p_to AND after IS NULL AND undone_at IS NULL;
+$fn$;
+
 -- Before the job: what every listing says now. A second run on one day keeps the first run's words, unless that run was undone.
 CREATE FUNCTION public.pnm_game_nightly_begin(p_day date) RETURNS integer
 LANGUAGE plpgsql SET search_path TO '' SET timezone TO 'UTC' AS $fn$
 DECLARE n integer;
 BEGIN
  DELETE FROM public.pnm_game_nightly WHERE day < p_day - 14;
+ PERFORM public.pnm_game_nightly_close(p_day - 14, p_day - 1);
  DELETE FROM public.pnm_game_nightly WHERE day = p_day AND undone_at IS NOT NULL;
  INSERT INTO public.pnm_game_nightly(day, listing_id, before)
  SELECT p_day, i.id, public.pnm_game_facts(i.id) FROM public.pnm_game_imports i WHERE i.status IN ('published','review')
@@ -196,18 +211,14 @@ BEGIN
 END $fn$;
 
 -- Puts one night back. Only a word the job itself wrote, and that nobody has changed since, is
--- put back. A run that was cut off left no last word, so what stands now counts as its own. A start that is
+-- put back. A start that is
 -- put back is remembered, or the same page would move it again the next night. A listing the job added goes out of sight for a person to look at; none is deleted.
 CREATE FUNCTION public.pnm_game_nightly_undo(p_day date) RETURNS jsonb
 LANGUAGE plpgsql SET search_path TO '' SET timezone TO 'UTC' AS $fn$
 DECLARE r record; v_now jsonb; v_old jsonb; v_start text; n_back integer := 0; n_hidden integer := 0; n_kept integer := 0;
 BEGIN
- -- A run that was cut off never wrote down what it added. The games first seen that night are its own.
- IF EXISTS (SELECT 1 FROM public.pnm_game_nightly WHERE day = p_day AND after IS NULL) THEN
-  INSERT INTO public.pnm_game_nightly(day, listing_id) SELECT p_day, i.id FROM public.pnm_game_imports i
-  WHERE i.status IN ('published','review') AND (i.first_seen_at AT TIME ZONE 'America/Chicago')::date = p_day ON CONFLICT (day, listing_id) DO NOTHING;
- END IF;
- FOR r IN SELECT day, listing_id, before, COALESCE(after, public.pnm_game_facts(listing_id)) AS after FROM public.pnm_game_nightly WHERE day = p_day AND undone_at IS NULL ORDER BY listing_id FOR UPDATE LOOP
+ PERFORM public.pnm_game_nightly_close(p_day, p_day);
+ FOR r IN SELECT day, listing_id, before, after, cut_off FROM public.pnm_game_nightly WHERE day = p_day AND undone_at IS NULL ORDER BY listing_id FOR UPDATE LOOP
   PERFORM 1 FROM public.pnm_game_imports WHERE id = r.listing_id FOR UPDATE;
   v_now := public.pnm_game_facts(r.listing_id);
   IF v_now ->> 'status' NOT IN ('published','review') THEN n_kept := n_kept + 1; CONTINUE; END IF;
@@ -220,6 +231,8 @@ BEGIN
   ELSE
    SELECT jsonb_object_agg(k.key, r.before -> k.key) INTO v_old FROM jsonb_object_keys(r.before) AS k(key)
     WHERE r.before -> k.key IS DISTINCT FROM r.after -> k.key AND v_now -> k.key = r.after -> k.key;
+   -- The job never writes a phone or an email, so after a cut off night those are somebody else's.
+   IF r.cut_off THEN v_old := v_old - 'phone' - 'email' - 'other_phone'; END IF;
    -- A pin belongs to its street: the three go back together or not at all.
    IF v_now -> 'address' IS DISTINCT FROM r.after -> 'address' OR v_now -> 'lat' IS DISTINCT FROM r.after -> 'lat' OR v_now -> 'lng' IS DISTINCT FROM r.after -> 'lng' THEN v_old := v_old - 'address' - 'lat' - 'lng'; END IF;
    IF v_old IS NULL OR v_old = '{}'::jsonb THEN
@@ -229,7 +242,7 @@ BEGIN
    v_start := substring(v_now ->> 'name' FROM '([0-9]{1,2}:[0-9]{2} [AP]M)$');
    IF v_old ? 'name' AND v_start IS NOT NULL THEN
     INSERT INTO public.pnm_game_start_hints(listing_id, start, first_seen) VALUES (r.listing_id, v_start, 'infinity')
-    ON CONFLICT (listing_id) DO UPDATE SET start = EXCLUDED.start, first_seen = EXCLUDED.first_seen;
+    ON CONFLICT (listing_id, start) DO UPDATE SET first_seen = EXCLUDED.first_seen;
    END IF;
    v_now := v_now || v_old;
    UPDATE public.pnm_game_imports SET name = v_now ->> 'name', expires_at = (v_now ->> 'expires_at')::timestamptz, last_seen_at = (v_now ->> 'last_seen_at')::timestamptz,
@@ -286,7 +299,7 @@ LANGUAGE sql STABLE SET search_path TO '' SET timezone TO 'America/Chicago' AS $
   'towns', COALESCE((SELECT jsonb_agg(to_jsonb(towns)) FROM towns), '[]'::jsonb),
   'gaps', COALESCE((SELECT jsonb_agg(to_jsonb(gaps)) FROM gaps), '[]'::jsonb),
   'leagues', COALESCE((SELECT jsonb_agg(to_jsonb(l) ORDER BY l.failing_since NULLS LAST, l.organizer) FROM public.pnm_league_reads l), '[]'::jsonb),
-  'nightly', COALESCE((SELECT jsonb_agg(to_jsonb(d) ORDER BY d.day DESC) FROM (SELECT day, bool_or(after IS NULL) AS cut_off, count(*) FILTER (WHERE before IS NULL) AS added, count(*) FILTER (WHERE before IS NOT NULL) AS changed,
+  'nightly', COALESCE((SELECT jsonb_agg(to_jsonb(d) ORDER BY d.day DESC) FROM (SELECT day, bool_or(after IS NULL OR cut_off) AS cut_off, count(*) FILTER (WHERE before IS NULL) AS added, count(*) FILTER (WHERE before IS NOT NULL) AS changed,
     count(*) FILTER (WHERE before ->> 'name' IS DISTINCT FROM after ->> 'name' AND before IS NOT NULL AND after IS NOT NULL) AS renamed, max(undone_at) AS undone_at FROM public.pnm_game_nightly GROUP BY day) d), '[]'::jsonb));
 $fn$;
 
@@ -308,8 +321,8 @@ END $fn$;
 REVOKE ALL ON FUNCTION public.pnm_game_photo_tells_staff() FROM PUBLIC, anon, authenticated;
 CREATE TRIGGER pnm_game_photo_tells_staff AFTER UPDATE OF photo_url ON public.pnm_game_visits FOR EACH ROW WHEN (NEW.photo_status = 'review') EXECUTE FUNCTION public.pnm_game_photo_tells_staff();
 
-REVOKE ALL ON FUNCTION public.pnm_game_facts(uuid), public.pnm_game_nightly_begin(date), public.pnm_game_nightly_finish(date), public.pnm_game_nightly_undo(date), public.pnm_game_gap(text, text), public.pnm_game_scorecard(), public.pnm_game_nightly_changes(date) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.pnm_game_facts(uuid), public.pnm_game_nightly_begin(date), public.pnm_game_nightly_finish(date), public.pnm_game_nightly_undo(date), public.pnm_game_gap(text, text), public.pnm_game_scorecard(), public.pnm_game_nightly_changes(date) TO service_role;
+REVOKE ALL ON FUNCTION public.pnm_game_facts(uuid), public.pnm_game_nightly_begin(date), public.pnm_game_nightly_finish(date), public.pnm_game_nightly_undo(date), public.pnm_game_gap(text, text), public.pnm_game_scorecard(), public.pnm_game_nightly_changes(date), public.pnm_game_nightly_close(date, date) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.pnm_game_facts(uuid), public.pnm_game_nightly_begin(date), public.pnm_game_nightly_finish(date), public.pnm_game_nightly_undo(date), public.pnm_game_gap(text, text), public.pnm_game_scorecard(), public.pnm_game_nightly_changes(date), public.pnm_game_nightly_close(date, date) TO service_role;
 
 DO $post$
 DECLARE t text;

@@ -867,7 +867,7 @@ test('a town searched and found empty is counted, and nothing else is', async ()
   const db = { rpc: async (name, args) => { calls.push([name, args]); return { error: null }; } };
   const search = { city: 'TULSA', state: 'ok', offset: 0 };
   await countGap(db, search, 0);
-  for (const [over, total] of [[{}, 3], [{ offset: 20 }, 0], [{ day: 'Friday' }, 0], [{ city: '' }, 0], [{}, null]]) await countGap(db, { ...search, ...over }, total);
+  for (const [over, total] of [[{}, 3], [{ offset: 20 }, 0], [{ day: 'Friday' }, 0], [{ prize: 'cash' }, 0], [{ start: 'late' }, 0], [{ city: '' }, 0], [{}, null]]) await countGap(db, { ...search, ...over }, total);
   assert.deepEqual(calls, [['pnm_game_gap', { p_state: 'OK', p_city: 'tulsa' }]]);
 });
 
@@ -906,13 +906,13 @@ test('a player who went says how it was, for a night that really met, and it cou
   assert.deepEqual([await filtered({ prize: 'gift' }), await filtered({ prize: 'cash' }), await filtered({ start: 'late' }), await filtered({ start: 'day' })], [1, 0, 1, 0]);
   for (const bad of [{ start: 'noon' }, { prize: 'x' }, { start: 'constructor' }]) assert.equal(publicFilters(bad), null);
 
-  assert.deepEqual(await goToGame(db, { id: ID(1), on: true, user: ACTOR }, now), { going: true, on_date: '2027-01-11' });
+  assert.deepEqual(await goToGame(db, { id: ID(1), on: true, user: ACTOR }, now), { going: true, on_date: '2027-01-11', players: 1 });
   await goToGame(db, { id: ID(1), on: true, user: ACTOR }, now);
   assert.equal(db.tables.pnm_game_going.length, 1);
   row.pnm_game_going = [{ on_date: '2027-01-11' }, { on_date: '2027-01-11' }, { on_date: '2027-01-04' }];
   assert.equal((await publicImports(db, { id: ID(1), bars: true, offset: 0, limit: 1 }, now)).listings[0].going, 2, 'only the next night is counted');
-  assert.deepEqual((await mySettings(db, ACTOR, now)).going, [ID(1)]);
-  await goToGame(db, { id: ID(1), on: false, user: ACTOR }, now);
+  assert.deepEqual((await mySettings(db, ACTOR, now)).going, [[ID(1), '2027-01-11']], 'the date says which night, so last week is not next week');
+  assert.deepEqual(await goToGame(db, { id: ID(1), on: false, user: ACTOR }, now), { going: false, on_date: '2027-01-11', players: 0 });
   assert.equal(db.tables.pnm_game_going.length, 0);
   assert.equal((await goToGame(db, { id: ID(2), on: true, user: ACTOR }, now)).missing, true);
 });
@@ -960,11 +960,11 @@ test('a player who names a town hears once about each new game within 25 miles',
   assert.equal((await at('2027-01-13T17:32:00Z')).sent, 1, 'and it is told once there is room');
   const weekly = { on: true, city: 'Largo', state: 'FL', user: ACTOR, weekly: true, newGames: false };
   assert.deepEqual((await townAlert(db, weekly)).alert, { city: 'Largo', state: 'FL', new_games: false, weekly: true });
-  const list = async (_, filters) => { assert.deepEqual([filters.radius, filters.limit], [25, 3]); return { listings: [{ id: 'n', title: 'League At Near', when: 'Tonight 7:00 PM' }], total: 5 }; };
+  const list = async (_, filters) => { assert.deepEqual([filters.radius, filters.limit], [25, 200]); return { listings: [...Array.from({ length: 5 }, (_, i) => ({ id: 'n' + i, title: 'League At Near ' + i, when: 'Tonight 7:00 PM', starts: '2027-01-15T19:00:00-05:00' })), { id: 'z', title: 'Far Away', when: 'Fri, Jan 29', starts: '2027-01-29T19:00:00-05:00' }] }; };
   assert.deepEqual(await tellPokerWeek(db, list, new Date('2027-01-13T17:42:00Z')), { due: false }, 'Thursday only');
   assert.equal((await tellPokerWeek(db, list, new Date('2027-01-14T17:42:00Z'))).sent, 1);
-  assert.equal((await tellPokerWeek(db, list, new Date('2027-01-14T17:42:30Z'))).sent, 0, 'once a week');
-  assert.equal(db.tables.notifications.at(-1).message, 'League At Near, Tonight 7:00 PM. And 2 More Within 25 Miles Of Largo. Call Before You Go.');
+  assert.equal((await tellPokerWeek(db, list, new Date('2027-01-14T17:59:00Z'))).sent, 0, 'once a week');
+  assert.equal(db.tables.notifications.at(-1).message, 'League At Near 0, Tonight 7:00 PM. League At Near 1, Tonight 7:00 PM. League At Near 2, Tonight 7:00 PM. And 2 More Within 25 Miles Of Largo. Call Before You Go.');
   assert.equal((await townAlert(db, { ...weekly, weekly: false })).alert, null, 'both switched off is off');
   await townAlert(db, { on: false, user: ACTOR });
   assert.ok(!db.tables.pnm_game_area_alerts.some((row) => row.user_id === ACTOR));
@@ -991,6 +991,8 @@ test('a start that jumps by hours waits for a second night, and one staff put ba
   assert.deepEqual(starts(), ['7:00 PM', '7:00 PM'], 'staff put this one back');
   await run('7:00 PM', '8:00 PM', 5);
   assert.equal(starts()[1], '8:00 PM', 'a new start is a new question');
+  await run('7:00 PM', '6:30 PM', 6); await run('7:00 PM', '6:30 PM', 7);
+  assert.equal(starts()[1], '8:00 PM', 'and the refusal is still remembered');
 });
 
 test('a night called off stays off until it has passed, on a page that no longer prints it', async () => {

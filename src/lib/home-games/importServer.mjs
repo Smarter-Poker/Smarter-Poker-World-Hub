@@ -457,8 +457,8 @@ export async function nightCalendar(db, id, now = new Date()) {
 }
 
 /** Counts a town somebody searched that had no game at all, so we know where to look next. Who asked is not written. */
-export async function countGap(db, { city, state, day, offset }, total) {
-  if (total !== 0 || offset || day || !city || !state) return;
+export async function countGap(db, { city, state, day, start, prize, offset }, total) {
+  if (total !== 0 || offset || day || start || prize || !city || !state) return;
   await db.rpc('pnm_game_gap', { p_state: state.toUpperCase(), p_city: city.toLowerCase() });
 }
 
@@ -518,25 +518,30 @@ async function notYet(db, user, closing, now) {
   return votes.count >= A_DAY ? 'That Is Enough Answers For One Day. Come Back Tomorrow.' : null;
 }
 
+async function goers(db, id, date) {
+  const { count, error } = await db.from('pnm_game_going').select('listing_id', { count: 'exact', head: true }).eq('listing_id', id).eq('on_date', date);
+  if (error) throw error;
+  return { on_date: date, players: count };
+}
 /** A player says they are going to the next night of one game, or takes it back. */
 export async function goToGame(db, { id, on, user }, now = new Date()) {
   if (!isId(id)) return { error: 'Choose A Game' };
   if (!on) {
     const { error } = await db.from('pnm_game_going').delete().eq('listing_id', id).eq('user_id', user);
     if (error) throw error;
-    return { going: false };
   }
   const { data: row, error } = await db.from('pnm_game_imports').select('id,name,state,frequency,pnm_game_sources!inner(state,timezone),pnm_game_closures(off_on)').eq('id', id).eq('status', 'published').gt('expires_at', now.toISOString()).maybeSingle();
   if (error) throw error;
   if (!row) return { missing: true };
   const night = nextNight({ ...row, timezone: zoneOf(row), closed: closedDates(row) }, now);
   if (!night?.sure) return { error: 'Call This Game For Its Next Date' };
+  if (!on) return { going: false, ...(await goers(db, id, night.date)) };
   const { count, error: uncounted } = await db.from('pnm_game_going').select('listing_id', { count: 'exact', head: true }).eq('user_id', user).gte('on_date', now.toISOString().slice(0, 10)).neq('listing_id', id);
   if (uncounted) throw uncounted;
   if (count >= 14) return { error: 'You Are Going To Fourteen Games Already. Take One Back First.' };
   const { error: unsaved } = await db.from('pnm_game_going').upsert({ listing_id: id, user_id: user, on_date: night.date, created_at: now.toISOString() }, { onConflict: 'listing_id,user_id' });
   if (unsaved) throw unsaved;
-  return { going: true, on_date: night.date };
+  return { going: true, ...(await goers(db, id, night.date)) };
 }
 
 const VISIT_LIFE = 120 * 86400000;
@@ -582,7 +587,11 @@ export async function townAlert(db, { on, city, state, weekly, newGames, user },
   const [name, [lat, lng]] = town;
   const kinds = { new_games: newGames !== false, weekly: weekly === true };
   if (!kinds.new_games && !kinds.weekly) return townAlert(db, { on: false, user }, now);
-  const { error } = await db.from('pnm_game_area_alerts').upsert({ user_id: user, state: code, city: name, lat, lng, told_through: now.toISOString(), ...kinds }, { onConflict: 'user_id' });
+  // News that is already waiting for this town is not lost by changing another switch.
+  const { data: old, error: unread } = await db.from('pnm_game_area_alerts').select('city,state,new_games,told_through').eq('user_id', user).maybeSingle();
+  if (unread) throw unread;
+  const told = old?.new_games && old.city === name && old.state === code ? old.told_through : now.toISOString();
+  const { error } = await db.from('pnm_game_area_alerts').upsert({ user_id: user, state: code, city: name, lat, lng, told_through: told, ...kinds }, { onConflict: 'user_id' });
   if (error) throw error;
   return { alert: { city: name, state: code, ...kinds } };
 }
@@ -595,10 +604,10 @@ export async function myTownAlert(db, user) {
 export async function mySettings(db, user, now = new Date()) {
   const [settings, going] = await Promise.all([
     db.from('pnm_game_player_settings').select('remind,ask_after').eq('user_id', user).maybeSingle(),
-    db.from('pnm_game_going').select('listing_id').eq('user_id', user).gte('on_date', new Date(now.getTime() - 86400000).toISOString().slice(0, 10)).limit(20),
+    db.from('pnm_game_going').select('listing_id,on_date').eq('user_id', user).gte('on_date', new Date(now.getTime() - 86400000).toISOString().slice(0, 10)).limit(20),
   ]);
   if (settings.error || going.error) throw settings.error || going.error;
-  return { settings: { remind: settings.data?.remind ?? true, ask_after: settings.data?.ask_after ?? true }, going: going.data.map((row) => row.listing_id) };
+  return { settings: { remind: settings.data?.remind ?? true, ask_after: settings.data?.ask_after ?? true }, going: going.data.map((row) => [row.listing_id, row.on_date]) };
 }
 export async function saveSettings(db, { remind, ask_after, user }) {
   if (![remind, ask_after].every((one) => typeof one === 'boolean')) return { error: 'Check Your Answers' };

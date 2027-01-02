@@ -29,6 +29,8 @@ export async function getServerSideProps({ params, res }) {
     return { props: { bar: { title: row.title, town: `${row.city}, ${row.state}`, nights: row.nights.map((night) => night.name), street: row.contact.address || null, page, events: pokerNightEvents([row], page) } } };
   } catch (error) {
     console.warn('[home-games/imported] preview failed:', error?.message || error);
+    // Not a page that lost its game: a search engine that reads 503 comes back.
+    res.statusCode = 503;
     res.setHeader('Cache-Control', 'private, no-store');
     return { props: { bar: null } };
   }

@@ -204,12 +204,12 @@ function WentLine({ went }) {
 }
 /** Who is going to the next night, as a number. Nobody's name is shown. */
 function GoingTonight({ row, mine }) {
+  // The server's own answer, which counts this player once.
   const [pressed, setPressed] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const on = pressed ?? mine;
-  const others = Math.max(0, (row.going || 0) - (mine ? 1 : 0));
-  const total = others + (on ? 1 : 0);
+  const on = pressed?.going ?? mine;
+  const total = pressed?.players ?? row.going ?? 0;
   if (!row.starts) return null;
   async function press() {
     if (busy) return;
@@ -217,7 +217,7 @@ function GoingTonight({ row, mine }) {
     setNote('');
     const { answer, note: problem } = await ask({ action: on ? 'notgoing' : 'going', id: row.id }, listingPath(row.id));
     setBusy(false);
-    if (answer) setPressed(answer.going);
+    if (answer) setPressed(answer);
     setNote(answer ? (answer.going ? 'You Are Counted. Call Before You Go.' : 'You Were Taken Off.') : problem);
   }
   return <section className="grid gap-2 border-t border-slate-600 py-3" aria-label="Who Is Going">
@@ -390,7 +390,7 @@ function useSaved(wanted) {
   const [ids, setIds] = useState(() => new Set());
   const [alert, setAlert] = useState(null);
   const [settings, setSettings] = useState(null);
-  const [going, setGoing] = useState(() => new Set());
+  const [going, setGoing] = useState(() => new Map());
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const token = wanted && getAccessToken();
@@ -403,7 +403,7 @@ function useSaved(wanted) {
         setRows(body.listings);
         setAlert(body.alert || null);
         setSettings(body.settings || null);
-        setGoing(new Set(body.going || []));
+        setGoing(new Map(body.going || []));
         setIds(new Set(body.listings.flatMap(row => (row.nights || [row]).map(night => night.id))));
       }).catch(() => { /* The directory stands without it. */ });
     return () => controller.abort();
@@ -526,7 +526,7 @@ export function ImportedListing({ id, userId }) {
     <Status reply={reply} refresh={refresh} />
     {reply?.rows && <>
       <ListingCard row={reply.rows[0]} detail saved={saved.ids.has(id)} onSaved={saved.mark} />
-      <GoingTonight row={reply.rows[0]} mine={saved.going.has(id)} />
+      <GoingTonight row={reply.rows[0]} mine={Boolean(reply.rows[0].starts) && saved.going.get(id) === reply.rows[0].starts.slice(0, 10)} />
       <WentForm row={reply.rows[0]} />
       <p className="border-t border-slate-600 py-3 text-sm text-slate-200">No Game Tonight? Play Online With Your Friends In Club Arena. <a className={ACT} href="/hub/club-arena/" onClick={() => tap(id, 'arena')}>Open Club Arena</a></p>
       <BarPokerHelp />
