@@ -78,6 +78,6 @@ test('Poker Near Me is opened on a phone every four hours, and a failure raises 
   assert.match(job, /node scripts\/qualification\/pokerNearMeLive\.mjs/);
   assert.match(job, /gh issue create --title "\$title" --label pnm-live/);
   const check = read('scripts/qualification/pokerNearMeLive.mjs');
-  for (const name of ['Rooms appear on the map', 'A tapped map fills the screen', 'Search finds rooms in a named city', 'Today has tournaments', 'A room page opens']) assert.ok(check.includes(name), name);
+  for (const name of ['Rooms appear on the map', 'A tapped map fills the screen', 'Search finds rooms in a named city', 'Today has tournaments', 'A room page answers on its first screen', 'The front page names a place to play', 'The Live Games map has pins on a first visit']) assert.ok(check.includes(name), name);
   assert.match(check, /search-telemetry\|search-gaps/, 'the check must not count itself as a player');
 });
