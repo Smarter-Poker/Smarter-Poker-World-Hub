@@ -35,7 +35,7 @@
       "label": "Training Games",
       "theme": "dark",
       "accent": "#7cc9ff",
-      "artwork": { "src": "/images/footers/world-hub/footer-training-games-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-training-games-v2-640.e4f2080787.webp 640w, /images/footers/world-hub/footer-training-games-v2-960.1bf0ec0529.webp 960w, /images/footers/world-hub/footer-training-games-v2-1280.42f1ba1384.webp 1280w, /images/footers/world-hub/footer-training-games-v2-2081.28742e5649.webp 2081w", "sizes": "100.9vw" }], "generatedSources": true, "width": 2081, "height": 755, "sha256": "c8742ca56ba1e364c0af577fe938cbfe7794539a004f2353081580a76220e3a8", "cropToContentBounds": true, "contentBounds": { "x": 8, "y": 191, "width": 2063, "height": 347 } },
+      "artwork": { "src": "/images/footers/world-hub/footer-training-games-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-training-games-v2-640.9f1b821df8.webp 640w, /images/footers/world-hub/footer-training-games-v2-960.36be323b80.webp 960w, /images/footers/world-hub/footer-training-games-v2-1280.a854fe3213.webp 1280w, /images/footers/world-hub/footer-training-games-v2-2081.4f10e4fb1b.webp 2081w", "sizes": "100.9vw" }], "generatedSources": true, "width": 2081, "height": 755, "sha256": "8e666dd3c7c623cc153b08a1499b3180611259dc33b70500268b862252163a6c", "cropToContentBounds": true, "contentBounds": { "x": 8, "y": 191, "width": 2063, "height": 347 } },
       "routePrefixes": ["/hub/training", "/hub/gto-trainer", "/pokerbrain"],
       "items": [
         { "href": "/hub/training", "label": "Library", "title": "Training Library", "icon": "graduation" },
@@ -67,7 +67,7 @@
       "label": "Poker Trivia",
       "theme": "dark",
       "accent": "#20d6ff",
-      "artwork": { "src": "/images/footers/world-hub/footer-poker-trivia-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-poker-trivia-v2-640.8127741cce.webp 640w, /images/footers/world-hub/footer-poker-trivia-v2-960.ce11e590da.webp 960w, /images/footers/world-hub/footer-poker-trivia-v2-1916.d526120ec9.webp 1916w", "sizes": "100.1vw" }], "width": 1916, "height": 821, "sha256": "11953ff98260cd80a40496a91df14e7c39b54d3b19f41a669590ba7b72675a04", "cropToContentBounds": true, "contentBounds": { "x": 1, "y": 229, "width": 1914, "height": 286 } },
+      "artwork": { "src": "/images/footers/world-hub/footer-poker-trivia-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-poker-trivia-v2-640.20e2e33888.webp 640w, /images/footers/world-hub/footer-poker-trivia-v2-960.b7e48b919e.webp 960w, /images/footers/world-hub/footer-poker-trivia-v2-1916.5756cca858.webp 1916w", "sizes": "100.1vw" }], "width": 1916, "height": 821, "sha256": "f33f1ced458dad6c017097a41151d4a1ea280652adba93d047c492c04f74c876", "cropToContentBounds": true, "contentBounds": { "x": 1, "y": 229, "width": 1914, "height": 286 } },
       "routePrefixes": ["/hub/trivia"],
       "items": [
         { "href": "/hub/trivia", "label": "Lobby", "title": "Trivia Lobby", "icon": "help" },
@@ -147,7 +147,7 @@
       "label": "Bankroll Manager",
       "theme": "dark",
       "accent": "#f15aff",
-      "artwork": { "src": "/images/footers/world-hub/footer-bankroll-manager-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-bankroll-manager-v2-640.b3e16e65bd.webp 640w, /images/footers/world-hub/footer-bankroll-manager-v2-960.6da11d7854.webp 960w, /images/footers/world-hub/footer-bankroll-manager-v2-1280.9db36d0959.webp 1280w, /images/footers/world-hub/footer-bankroll-manager-v2-2172.5d623174be.webp 2172w", "sizes": "100vw" }], "generatedSources": true, "width": 2172, "height": 724, "sha256": "fa0640e716d2c0bc2e92d3238281e8c0170783214ea619cc4b6924c93c54d7bb", "cropToContentBounds": true, "contentBounds": { "x": 0, "y": 188, "width": 2172, "height": 348 } },
+      "artwork": { "src": "/images/footers/world-hub/footer-bankroll-manager-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-bankroll-manager-v2-640.5d9a49e1fd.webp 640w, /images/footers/world-hub/footer-bankroll-manager-v2-960.7ea4f664d8.webp 960w, /images/footers/world-hub/footer-bankroll-manager-v2-1280.9d70147fa6.webp 1280w, /images/footers/world-hub/footer-bankroll-manager-v2-2172.b7fc9c2f32.webp 2172w", "sizes": "100vw" }], "generatedSources": true, "width": 2172, "height": 724, "sha256": "63f240684acb115173e53ae4b6cc74264c12cecb2432b81f8a13f2d92928b9bc", "cropToContentBounds": true, "contentBounds": { "x": 0, "y": 188, "width": 2172, "height": 348 } },
       "routePrefixes": ["/hub/bankroll-manager", "/hub/bankroll"],
       "items": [
         { "href": "/hub/bankroll-manager?view=dashboard", "label": "Summary", "title": "Bankroll Dashboard", "icon": "wallet", "defaultForPath": true },

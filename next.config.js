@@ -1060,6 +1060,7 @@ const nextConfig = {
       { pathname: '/**', search: '' },
       { pathname: '/cards/**', search: '?v=approved-v5-20261201' },
       { pathname: '/cards/**', search: '?v=graduate-black-chips-v1' },
+      { pathname: '/cards/**', search: '?v=no-green-v1' },
       { pathname: '/cards/**', search: '?v=splash1' },
       { pathname: '/cards/**', search: '?v=4a95a6dd5064' },
     ],

@@ -10,7 +10,7 @@ const ReportedSpotPreview = dynamic(
   { ssr: false }
 );
 
-const scene = '/images/academy/graduate-poker-room.webp';
+const scene = '/images/academy/graduate-poker-room-blue.webp';
 const courseCounts = { chapters: 5, courses: 20, lessons: 100 };
 
 export default function AcademyShellHeader({

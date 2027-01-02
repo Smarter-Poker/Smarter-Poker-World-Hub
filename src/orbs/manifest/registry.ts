@@ -20,7 +20,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#38bdf8',
     label: 'Poker Arena',
     gradient: ['#7dd3fc', '#0369a1'],
-    imageUrl: '/cards/poker-arena.webp?v=approved-v5-20261201',
+    imageUrl: '/cards/poker-arena.webp?v=no-green-v1',
     description: 'KINGS CLUB, DIAMOND ARENA AND YOUR JOINED CLUBS',
   },
   {
@@ -28,7 +28,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#1e547d',
     label: 'Bankroll Manager',
     gradient: ['#217fb5', '#1a3650'],
-    imageUrl: '/cards/bankroll-manager.webp?v=approved-v5-20261201',
+    imageUrl: '/cards/bankroll-manager.webp?v=no-green-v1',
     description: 'PROFESSIONAL TRACKING - MANAGE AND GROW YOUR POKER BANKROLL',
   },
   {
@@ -36,7 +36,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#00ffff',
     label: 'Preflop Charts',
     gradient: ['#84ffff', '#00bcd4'],
-    imageUrl: '/cards/preflop-charts.webp?v=approved-v5-20261201',
+    imageUrl: '/cards/preflop-charts.webp?v=no-green-v1',
     description: 'MASTER GTO RANGES - TRAIN PREFLOP DECISIONS UNDER PRESSURE',
   },
   {
@@ -76,7 +76,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#86daff',
     label: 'Poker Academy',
     gradient: ['#087cfa', '#002b68'],
-    imageUrl: '/cards/poker-academy.webp?v=graduate-black-chips-v1',
+    imageUrl: '/cards/poker-academy.webp?v=no-green-v1',
     description: 'ZERO TO HERO POKER COURSE - 100 LESSONS, 54 CLUB ARENA VIDEOS & LIVE PRACTICE',
   },
   {

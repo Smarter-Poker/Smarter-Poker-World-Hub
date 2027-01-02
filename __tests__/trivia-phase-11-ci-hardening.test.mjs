@@ -270,9 +270,9 @@ test('approved shared chrome is responsive and below-fold lobby art waits for th
 
     for (const relativePath of [
         ...headerArt.flatMap((formats) => Object.values(formats).map((url) => `public${url}`)),
-        'public/images/footers/world-hub/footer-poker-trivia-v2-640.8127741cce.webp',
-        'public/images/footers/world-hub/footer-poker-trivia-v2-960.ce11e590da.webp',
-        'public/images/footers/world-hub/footer-poker-trivia-v2-1916.d526120ec9.webp',
+        'public/images/footers/world-hub/footer-poker-trivia-v2-640.20e2e33888.webp',
+        'public/images/footers/world-hub/footer-poker-trivia-v2-960.b7e48b919e.webp',
+        'public/images/footers/world-hub/footer-poker-trivia-v2-1916.5756cca858.webp',
     ]) {
         const hashToken = basename(relativePath).match(/\.([0-9a-f]{10})\.(?:avif|webp)$/)?.[1];
         assert.ok(hashToken, `${relativePath} carries a content hash`);
@@ -281,9 +281,9 @@ test('approved shared chrome is responsive and below-fold lobby art waits for th
     }
 
     assert.equal(footer?.src, '/images/footers/world-hub/footer-poker-trivia-v2.png');
-    assert.match(footer?.sources?.[0]?.srcSet || '', /footer-poker-trivia-v2-640\.8127741cce\.webp 640w/);
+    assert.match(footer?.sources?.[0]?.srcSet || '', /footer-poker-trivia-v2-640\.20e2e33888\.webp 640w/);
     assert.ok(
-        statSync(join(ROOT, 'public/images/footers/world-hub/footer-poker-trivia-v2-640.8127741cce.webp')).size <= 80 * 1024,
+        statSync(join(ROOT, 'public/images/footers/world-hub/footer-poker-trivia-v2-640.20e2e33888.webp')).size <= 80 * 1024,
         'the phone footer derivative must stay below 80KB',
     );
     assert.match(bottomNav, /\(artwork\.sources \|\| \[\]\)\.map/);
