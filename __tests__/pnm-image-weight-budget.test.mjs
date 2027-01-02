@@ -95,10 +95,12 @@ test('the header scene is the first screen: eager, high priority and sized', () 
   assert.match(scene[0], /height="240"/);
 });
 
-test('no logo on our own site is bigger than a phone can use', () => {
-  // The Phoenix's was 676 KB and Ship It's 1.8 MB, shown 64 pixels wide (2027-01-02).
-  const folder = path.join(ROOT, 'public/images/venues/logos');
-  const heavy = fs.readdirSync(folder).filter((name) => fs.statSync(path.join(folder, name)).size > 60 * 1024);
-  assert.deepEqual(heavy, [], 'resize to 360px: sharp(file).resize(360, 360, { fit: "inside" }).png({ palette: true })');
+test('a logo we keep ourselves is sent at the size it is shown', async () => {
+  // Ship It's original is 1.8 MB and The Phoenix's 676 KB, both shown 64 pixels wide (2027-01-02).
+  const { roomLogo } = await import('../src/lib/poker-near-me/roomLogo.mjs');
+  for (const name of fs.readdirSync(path.join(ROOT, 'public/images/venues/logos')).filter((file) => /\.(png|jpe?g|webp)$/.test(file))) {
+    const sent = `/_next/image?url=${encodeURIComponent(`/images/venues/logos/${name}`)}&w=128&q=75`;
+    assert.equal(roomLogo(`https://smarter.poker/images/venues/logos/${name}`), sent);
+  }
   for (const [file, budget] of [['default-avatar.png', 30], ['icons/smarter-crest-192.png', 20]]) assert.ok(fs.statSync(path.join(ROOT, 'public', file)).size <= budget * 1024, file);
 });
