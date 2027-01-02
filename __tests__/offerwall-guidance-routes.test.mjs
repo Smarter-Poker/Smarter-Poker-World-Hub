@@ -60,13 +60,13 @@ function memoryDb(tables = {}) {
   };
 }
 
-test('You Got Paid names the task and the amount, once for each payment', async () => {
-  const paid = { userId: USER, title: 'Pin Jam: Puzzle Game - Android - CPE - US', diamonds: 1234, provider: 'offerwallgg', transactionId: 'T1' };
+test('You Got Paid says the Diamonds we paid and never the partner prize, once for each payment', async () => {
+  const paid = { userId: USER, title: 'eBay $500 Gift Card', diamonds: 1234, provider: 'offerwallgg', transactionId: 'T1' };
   const sent = [];
   const notify = async (_db, args) => { sent.push(args); return { ok: true }; };
   assert.deepEqual(await notifyTaskPaid({}, paid, { notify }), { ok: true });
   assert.equal(sent[0].title, 'You Got Paid');
-  assert.equal(sent[0].body, 'Pin Jam: Puzzle Game Paid You 1,234 Diamonds.');
+  assert.equal(sent[0].body, 'You Received 1,234 Diamonds For Completing A Micro Task Step.');
   // A registered type, so the player's own switch governs it; push is on by default.
   assert.equal(sent[0].type, 'diamond_received');
   assert.notEqual(sent[0].withPush, false);
@@ -74,8 +74,8 @@ test('You Got Paid names the task and the amount, once for each payment', async 
   // The gateway answers that index by sending no push.
   assert.match(read('src/lib/notify.js'), /'23505'\) \{\s+duplicateConflict = true/);
 
-  assert.equal(buildPaidNotice({ userId: USER, title: '', diamonds: 1 }).body, 'Your Micro Task Paid You 1 Diamond.');
-  assert.doesNotMatch(buildPaidNotice({ ...paid, title: 'Win \u2014 Big' }).body, /[\u2013\u2014]/);
+  assert.equal(buildPaidNotice({ userId: USER, diamonds: 1 }).body, 'You Received 1 Diamond For Completing A Micro Task Step.');
+  assert.doesNotMatch(JSON.stringify(sent[0]), /ebay|gift|500/i);
   for (const nothing of [{ diamonds: 0 }, { diamonds: 0.6 }, { userId: '' }]) assert.equal(buildPaidNotice({ ...paid, ...nothing }), null);
 });
 

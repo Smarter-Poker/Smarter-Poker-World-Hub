@@ -14,7 +14,7 @@ import { gateDecision, loadGateContext } from '../push/push-gate.js';
 import { publishableTask } from './campaignScreen.mjs';
 import { publishedReviewedOffer } from './reviewedTasks.mjs';
 import { chicagoDay } from './streakBonus.mjs';
-import { microTaskLink, taskWords } from './sendToPhone.mjs';
+import { microTaskLink, namesPartnerPrize, taskWords } from './sendToPhone.mjs';
 import { buildPlayerRatings, playerRatingOf, ratingKeyOf } from './ratings.mjs';
 
 export const BIG_OFFER_TYPE = 'micro_task_big_offer';
@@ -63,7 +63,7 @@ export function pickBigOffer(rows, { ratings = new Map(), already = new Set(), n
 
 export function alertWords(row) {
   const diamonds = publishedPayout(row);
-  const name = taskWords(row.title);
+  const name = namesPartnerPrize(row.title) ? 'A New Micro Task' : taskWords(row.title);
   return {
     title: `New High Pay Task: ${diamonds.toLocaleString('en-US')} Diamonds`,
     body: `${name} Is Live. Never Pay To Earn Diamonds.`,

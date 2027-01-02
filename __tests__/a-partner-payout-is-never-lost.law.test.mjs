@@ -119,7 +119,7 @@ test('a message the database refused is stored, and the next feed load pays it o
   assert.equal(w.inbox()[0].outcome, 'credited');
   assert.equal(w.out.alerts.at(-1).status, 'credited', 'the open alert is told');
   assert.equal(w.out.activity.length, 1, 'a late settlement has everything a prompt one has');
-  assert.deepEqual(w.out.notices, [{ userId: PLAYER, title: '', diamonds: 10, provider: 'offery', transactionId: 'lost' }]);
+  assert.deepEqual(w.out.notices, [{ userId: PLAYER, diamonds: 10, provider: 'offery', transactionId: 'lost' }]);
 
   await w.unfinished();
   assert.equal((await w.receive({ transactionId: 'lost', kind: 'credit', diamonds: 10 })).status, 'duplicate');
@@ -254,7 +254,7 @@ test('due rewards are released for one player on their feed load, and for everyo
   const deps = { notify: async (_db, notice) => { notices.push(notice); throw new Error('push is down'); }, report: async (event, result) => { reports.push([event.userId, result.status]); } };
   await releaseDueHolds(db, { userId: PLAYER }, deps);
   assert.deepEqual(db.calls.map((call) => call.args.p_user_id), [PLAYER]);
-  assert.deepEqual(notices, [{ userId: PLAYER, title: 'Long Game', diamonds: 5000, provider: 'offery', transactionId: 'big' }]);
+  assert.deepEqual(notices, [{ userId: PLAYER, diamonds: 5000, provider: 'offery', transactionId: 'big' }]);
 
   db.calls.length = 0;
   const everyone = await releaseDueHolds(db, {}, deps);

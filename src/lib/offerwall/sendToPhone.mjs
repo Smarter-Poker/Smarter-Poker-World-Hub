@@ -18,8 +18,16 @@ export function microTaskLink(offerKey) {
   return `/hub/club-arena/promotions?view=micro&task=${encodeURIComponent(offerKey)}`;
 }
 
-/** What a player reads as the task's name, without partner dashes. */
+const PARTNER_PRIZE_RE = /[$\u20ac\u00a3]\s*\d|\bgift\s*-?cards?\b|\bvouchers?\b|\bcash\s?app\b|\bapple\s(?:cash|pay)\b|\bpaypal\b|\bvenmo\b|\bsweep(?:s|stakes?)\b|\bwin\s(?:an?|up\sto|free|cash|prizes?)\b|\bfree\s(?:samples?|cash|money|gifts?)\b|\b(?:rewarded|earn|real)\s(?:real\s)?(?:cash|money)\b/i;
+
+/** Words that read as a prize from the partner. We cannot prove one, so no notice of ours repeats it. */
+export function namesPartnerPrize(text) {
+  return PARTNER_PRIZE_RE.test(String(text || ''));
+}
+
+/** What a player reads as the task's name in a notice, without partner dashes or a partner's prize. */
 export function taskWords(title) {
+  if (namesPartnerPrize(title)) return 'Your Micro Task';
   return cleanMicroTaskTitle(title).replace(/\s*[\u2013\u2014]\s*/g, ' - ').slice(0, 80);
 }
 
