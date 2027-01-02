@@ -1,7 +1,5 @@
 import PokerNearMeLocationPage from '../../../../../src/components/poker-near-me/PokerNearMeLocationPage';
 import SmarterAccountUnlockGate from '../../../../../src/components/seo/SmarterAccountUnlockGate';
-import SmarterConversionCta from '../../../../../src/components/seo/SmarterConversionCta';
-import SmarterLocalGeoActionBar from '../../../../../src/components/seo/SmarterLocalGeoActionBar';
 import { cityTitleToSlug, citySlugToTitle } from '../../../../../src/lib/home-games/locationUtils';
 import { fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
@@ -59,8 +57,8 @@ export async function getServerSideProps({ params, req, res, query }) {
       const mdContent = renderLocationDirectoryMarkdown({
         title: `${metroPage ? 'Poker Rooms Near' : 'Poker Rooms In'} ${canonicalCity}, ${state.name}`,
         description: metroPage
-          ? `Find Casino Poker Rooms And Cardrooms Near ${canonicalCity}, ${state.name}. The Live Directory Lists Nearby Rooms And Invents None.`
-          : `Find Casino Poker Rooms And Cardrooms In ${canonicalCity}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And Current Discovery Signals.`,
+          ? `Find Casino Poker Rooms And Cardrooms Near ${canonicalCity}, ${state.name}. Every Room Listed Is Real.`
+          : `Find Casino Poker Rooms And Cardrooms In ${canonicalCity}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And What Players Report.`,
         canonicalUrl: venueLocationCanonical(state.code, canonicalCity),
         stateCode: state.code,
         stateName: state.name,
@@ -122,32 +120,15 @@ export default function PokerCityPage({ state, city, ...props }) {
           place: `${city}, ${state.code}`,
           facts: props.locationIntro.stakes?.length ? props.locationIntro.stakes : props.locationIntro.games,
         })
-        : `Find Casino Poker Rooms And Cardrooms ${props.metroPage ? 'Near' : 'In'} ${city}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And Current Discovery Signals.`}
+        : `Find Casino Poker Rooms And Cardrooms ${props.metroPage ? 'Near' : 'In'} ${city}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And What Players Report.`}
       canonical={venueLocationCanonical(state.code, city)}
       conversionCta={(
         <div style={{ display: 'grid', gap: 18 }}>
-          <SmarterLocalGeoActionBar
-            locationLabel={`${city}, ${state.code}`}
-            slug={`${state.slug}-${cityTitleToSlug(city)}`}
-            redirectPath={cityPath}
-            venueCount={Array.isArray(props.venues) ? props.venues.length : 0}
-            vertical="pnm-city"
-          />
-          <SmarterAccountUnlockGate
+          <SmarterAccountUnlockGate compact
             variant="live-venue-intel"
             context={`pnm-city-${state.slug}-${cityTitleToSlug(city)}`}
             title={`Save ${city} Rooms & Get Tournament Alerts Free`}
             redirectPath={cityPath}
-          />
-          <SmarterConversionCta
-            eyebrow={`Free ${city} Poker Directory Account`}
-            title={`Find Live Games & Track Sessions In ${city}, ${state.name} Free`}
-            description={`Create A Free Smarter.Poker Account To Save Favorite ${city} Poker Rooms, Check In Live, And Track Your Cash Game Profit.`}
-            primaryLabel="Create Free Account"
-            primaryHref={`/auth/signup?redirect=${encodeURIComponent(cityPath)}&src=pnm-city`}
-            secondaryLabel="Sign In"
-            secondaryHref={`/auth/login?redirect=${encodeURIComponent(cityPath)}`}
-            highlights={['Free Account', 'Live Room Check-Ins', 'Bankroll Tracker']}
           />
         </div>
       )}

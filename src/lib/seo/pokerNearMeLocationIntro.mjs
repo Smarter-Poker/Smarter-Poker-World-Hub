@@ -29,7 +29,7 @@ export function pokerNearMeLocationIntro({
   if (!rows.length) {
     return {
       heading,
-      intro: `${heading}. The Live Directory Currently Lists No Poker Rooms For ${place}.`,
+      intro: `${heading}. We List No Poker Rooms For ${place}.`,
       venueCount: 0,
       games: [],
       stakes: [],
@@ -46,11 +46,11 @@ export function pokerNearMeLocationIntro({
 
   const parts = metro
     ? [
-      `${heading}. The Live Directory Lists No Poker Room In ${String(city).trim()} Itself.`,
-      `Smarter.Poker Lists ${count} ${roomWord} Within ${radiusMiles || 60} Miles Of ${place} From The Live Directory.`,
+      `${heading}. We List No Poker Room In ${String(city).trim()} Itself.`,
+      `Smarter.Poker Lists ${count} ${roomWord} Within ${radiusMiles || 60} Miles Of ${place}.`,
     ]
     : [
-      `${heading}. Smarter.Poker Lists ${count} ${roomWord} In ${place} From The Live Directory.`,
+      `${heading}. Smarter.Poker Lists ${count} ${roomWord} In ${place}.`,
     ];
   if (!city && cities.length) {
     parts.push(`${cities.length} ${cities.length === 1 ? 'City Has' : 'Cities Have'} At Least One Listed Room.`);

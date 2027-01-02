@@ -1,6 +1,5 @@
 import PokerNearMeLocationPage from '../../../../src/components/poker-near-me/PokerNearMeLocationPage';
 import SmarterAccountUnlockGate from '../../../../src/components/seo/SmarterAccountUnlockGate';
-import SmarterConversionCta from '../../../../src/components/seo/SmarterConversionCta';
 import { aggregateVenueStates, fetchPokerVenueLocation, venueLocationCanonical, venuesWithoutAState } from '../../../../src/lib/poker-near-me/locationPages';
 import { useRoomLabel, withPageVenueStats } from '../../../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../../../src/lib/server/venueStats.mjs';
@@ -18,7 +17,7 @@ export async function getServerSideProps({ req, res, query }) {
       const { renderLocationDirectoryMarkdown } = await import('../../../../src/lib/seo/markdownIngestion.mjs');
       const mdContent = renderLocationDirectoryMarkdown({
         title: 'Live Poker Rooms By State And City',
-        description: 'Browse Casino Poker Rooms And Cardrooms By State, Then Move Into City-Level Venue Profiles, Schedules, And Live Player Signals.',
+        description: 'Browse Casino Poker Rooms And Cardrooms By State, Then Move Into City-Level Venue Profiles, Schedules, And What Players Report.',
         canonicalUrl: venueLocationCanonical(),
         states,
         resultCount: result.venues.length,
@@ -62,21 +61,11 @@ function PokerLocationsIndex({ venueStats: _venueStats, ...props }) {
       canonical={venueLocationCanonical()}
       conversionCta={(
         <div style={{ display: 'grid', gap: 18 }}>
-          <SmarterAccountUnlockGate
+          <SmarterAccountUnlockGate compact
             variant="live-venue-intel"
             context="pnm-locations-index"
             title="Save Rooms & Get Tournament Alerts Across All 50 States"
             redirectPath="/hub/poker-near-me/in"
-          />
-          <SmarterConversionCta
-            eyebrow="Free US Poker Directory Account"
-            title="Find Live Poker Rooms & Track Sessions Nationwide Free"
-            description="Create A Free Smarter.Poker Account To Save Favorite Cardrooms, Check In Live, And Track Your Cash Game Profit."
-            primaryLabel="Create Free Account"
-            primaryHref="/auth/signup?redirect=%2Fhub%2Fpoker-near-me%2Fin&src=pnm-locations-index"
-            secondaryLabel="Sign In"
-            secondaryHref="/auth/login?redirect=%2Fhub%2Fpoker-near-me%2Fin"
-            highlights={['Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
       )}

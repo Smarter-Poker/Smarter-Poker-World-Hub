@@ -1494,7 +1494,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         </div>
 
                         <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
-                            <SmarterAccountUnlockGate
+                            <SmarterAccountUnlockGate compact
                                 variant="live-venue-intel"
                                 context="hub-poker-series"
                                 redirectPath="/hub/poker-series"

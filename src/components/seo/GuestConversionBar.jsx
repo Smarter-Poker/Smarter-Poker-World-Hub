@@ -12,6 +12,7 @@ import {
   getGuestOfferSpotlight,
   guestOfferForPath,
   isGuestOfferCheckoutRoute,
+  isPokerNearMePath,
   readGuestOffersDismissed,
   setGuestOfferReady,
   subscribeGuestOffers,
@@ -67,6 +68,7 @@ export function isGuestBarHiddenRoute(rawPath) {
   if (path === '/jurisdiction-blocked' || path.startsWith('/jurisdiction-blocked/')) return true;
   if (path.startsWith('/i/') || path.startsWith('/r/') || path.startsWith('/join/')) return true;
   if (path === '/auth' || path.startsWith('/auth/')) return true;
+  if (isPokerNearMePath(path)) return true;
   if (path === '/hub/club-arena' || path.startsWith('/hub/club-arena/')) return true;
   if (path === '/hub/poker-academy' || path === '/hub/training/academy' || path.startsWith('/hub/training/academy/')) return true;
   if (path === '/commander' || path.startsWith('/commander/')) return true;

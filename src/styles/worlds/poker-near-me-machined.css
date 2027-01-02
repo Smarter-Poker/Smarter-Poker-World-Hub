@@ -127,15 +127,7 @@ body.world-poker-near-me .vc3-badge-modeled .vc3-live-dot {
   box-shadow: 0 0 8px rgba(90, 164, 201, 0.52) !important;
 }
 
-body.world-poker-near-me .vc3-cash-count {
-  padding: 3px 7px;
-  color: #bae6fd;
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  border-radius: 2px;
-  background: rgba(20, 45, 62, 0.36);
-  font: 750 12px/1 var(--font-premium-body);
-  letter-spacing: 0.06em;
-}
+
 
 body.world-poker-near-me .pnm-location-card__cash[data-modeled='true'] {
   color: #a8d4ea;
@@ -1133,12 +1125,7 @@ body.world-poker-near-me :is(
     height: 44px;
   }
 
-  body.world-poker-near-me .vc3-cash-count {
-    max-width: 48%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+
 
   body.world-poker-near-me :is(.map-tab-container, .venue-map-container, .vmp-map-container) {
     max-width: 100%;

@@ -332,7 +332,7 @@ test('batched check-ins answer every listed venue in one query with the single-v
   assert.equal(single.body.count, 100);
 });
 
-test('the Discovery Tools no longer fan out one check-in request per venue', async () => {
+test('the More Tools no longer fan out one check-in request per venue', async () => {
   const feed = await readFile(new URL('../src/components/poker-near-me/NearMeNowFeed.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(feed, /checkins\?venue_id=\$\{/);
   const live = await readFile(new URL('../src/components/poker-near-me/LiveGamesFeed.jsx', import.meta.url), 'utf8');

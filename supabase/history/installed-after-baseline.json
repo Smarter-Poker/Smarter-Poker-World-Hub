@@ -4111,6 +4111,12 @@
       "sha256": "36e38b87652b2cce8cfa58b69f66be686c4f14ba34cb87e4fd000b762bc0eed2",
       "installedVersion": "20270102154055",
       "installedName": "a_table_report_says_if_the_player_was_there"
+    },
+    {
+      "path": "supabase/migrations/20270102163527_a_saved_room_says_when_it_changes.sql",
+      "sha256": "1a74c045bb762fed7066f6821072950ea09b2dfc1d49dbaed0f9cbefe83990bd",
+      "installedVersion": "20270102163527",
+      "installedName": "a_saved_room_says_when_it_changes"
     }
   ]
 }

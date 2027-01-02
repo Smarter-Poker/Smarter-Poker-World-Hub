@@ -10,8 +10,6 @@ import { roomLogo } from '../../../src/lib/poker-near-me/roomLogo.mjs';
 import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
-import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
-import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import {
@@ -35,12 +33,11 @@ import { TournamentReminderButton } from '../../../src/components/poker-near-me/
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-utils';
-import DeepRouteSignalDeck, { DeepRouteNotice } from '../../../src/components/poker-near-me/DeepRouteSignalDeck';
+import { DeepRouteNotice } from '../../../src/components/poker-near-me/DeepRouteSignalDeck';
 import PokerNearMeRecentRail from '../../../src/components/poker-near-me/PokerNearMeRecentRail';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 import PokerIdentityMark from '../../../src/components/poker-near-me/PokerIdentityMark';
 import { getVenueLogoUrl } from '../../../src/components/poker-near-me/pnm-utils';
-import { venuePlateUrl, venuePlateTone } from '../../../src/components/poker-near-me/venuePlates';
 import MapSurfaceFrame from '../../../src/components/poker-near-me/MapSurfaceFrame';
 import {
   createPokerVenueIcon,
@@ -74,7 +71,6 @@ import PreSessionWarmupCard from '../../../src/components/training/PreSessionWar
 import { createClient } from '@supabase/supabase-js';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../../src/lib/poker-near-me/activity';
 import {
-  cashGameCountLabel,
   buildLiveCashGameIndex,
   findLiveCashGameEntry,
 } from '../../../src/lib/poker-near-me/liveCashGameData';
@@ -95,6 +91,7 @@ import { rememberHeading } from '../../../src/lib/poker-near-me/arrivalAsk.mjs';
 import ReportTables from '../../../src/components/poker-near-me/ReportTables';
 import NearestRooms, { ROOM_IS_SHUT } from '../../../src/components/poker-near-me/NearestRooms';
 import { detectHolidayScheduleWarning } from '../../../src/lib/poker-near-me/scheduleIntelligence.mjs';
+import RoomAnswer from '../../../src/components/poker-near-me/RoomAnswer';
 import UsualDay from '../../../src/components/poker-near-me/UsualDay';
 import { ESTIMATE_BASIS_NOTE, USUAL_TABLES_NOTE } from '../../../src/lib/poker-near-me/usualTablesNote.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
@@ -884,25 +881,6 @@ const VENUE_TYPE_LABELS = {
   charity: 'Charity',
 };
 
-/* ONE PLATE PER KIND OF ROOM (2026-09-30).
-
-   No venue in the directory carries a cover photograph - 478 rows in the
-   bundled snapshot, zero cover_photo_url - so every venue profile in the
-   catalog drew the same hero: venue-signal-fallback-v1.webp, measured
-   identical on /hub/venues/2802 (charity) and /hub/venues/1832 (casino).
-   The plate now follows venue_type, using master art that already ships and
-   the same mapping the directory cards took in
-   poker-near-me-console-surfaces.css: a casino gets the floor-and-skyline
-   plate, a poker club gets the club table bay, and the table bay stays the
-   plate for every other kind of room. A real photograph still wins over all
-   three. The nearby-rooms cards on this page carry no picture, so none of
-   these can repeat against a card on the same screen. */
-const VENUE_HERO_PLATES = {
-  casino: '/images/pnm-phase-4/location-command-grid-v1.webp',
-  poker_club: '/images/pnm-redesign/casino-command-map-v1.webp',
-};
-
-
 function formatScheduleOccurrenceDate(value) {
   if (typeof value !== 'string') return null;
   var match = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(value);
@@ -1055,36 +1033,6 @@ function PlayerRatingDisplay({ avgRating, totalReviews }) {
   );
 }
 
-function VenueTypeBadge({ type }) {
-  const label = VENUE_TYPE_LABELS[type] || type || 'Venue';
-  const colorMap = {
-    casino: { bg: 'rgba(255, 255, 255, 0.12)', border: 'rgba(148, 184, 224, 0.45)', text: '#ffffff' },
-    card_room: { bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.5)', text: '#38bdf8' },
-    poker_club: { bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.5)', text: '#7dd3fc' },
-    home_game: { bg: 'rgba(148, 184, 224, 0.14)', border: 'rgba(148, 184, 224, 0.45)', text: '#e2e8f0' },
-    charity: { bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.5)', text: '#38bdf8' },
-  };
-  const colors = colorMap[type] || { bg: 'rgba(255,255,255,0.1)', border: '#6b7280', text: '#9ca3af' };
-
-  return (
-    <span className="venue-type-badge">
-      {label}
-      <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `
-        .venue-type-badge {
-          display: inline-block;
-          padding: 4px 14px;
-          border-radius: 0;
-          font-size: 12px;
-          font-weight: 700;
-          letter-spacing: 0.5px;
-          background: ${colors.bg};
-          border: 1px solid ${colors.border};
-          color: ${colors.text};
-        }
-      ` }} />
-    </span>
-  );
-}
 
 function StarRating({ rating, size, interactive, onRate }) {
   const sz = size || 16;
@@ -1340,7 +1288,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Related tours/series state
   const [relatedSeries, setRelatedSeries] = useState([]);
-  const [venuePlateFailed, setVenuePlateFailed] = useState(false);
 
   // Bravo Live Tables state (scraped real-time data)
   const [bravoLiveTables, setBravoLiveTables] = useState(null);
@@ -1361,6 +1308,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const [tournamentScheduleCheckedAt, setTournamentScheduleCheckedAt] = useState(null);
   // Report A Problem: null when closed, else { field, tournament }.
   const [reportTarget, setReportTarget] = useState(null);
+  // The staff code on the card at the poker desk opens the correction form.
+  useEffect(() => { if (ask === 'fix') setReportTarget({ field: 'hours', tournament: null }); }, [ask]);
   const [allGames, setAllGames] = useState(false);
   const closeVenueReport = useCallback(function () { setReportTarget(null); }, []);
   const [tournamentScheduleLoading, setTournamentScheduleLoading] = useState(false);
@@ -2815,7 +2764,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             }}
           />
           <PokerNearMeFamilyNav />
-          <div className="smarterdesign pnm-sd-top">
+          <div className="smarterdesign pnm-sd-top" data-phone="none">
             <PnmImageHeader route="venues" title="Poker Room" heading="p" />
           </div>
         </>
@@ -2834,13 +2783,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         {loading && !venue && (
           <div className="loading-state" role="status" aria-live="polite">
             <DeepRouteNotice
-              eyebrow="Venue Intelligence"
+              eyebrow="Poker Room"
               title="Loading Venue"
               titleId="venue-loading-title"
               pill="Working"
               pillInk="blue"
               crest="locator"
-              body="Reading this room's profile, schedules and current player signals."
+              body="Reading this room's profile, schedules and what players report."
               links={[
                 { href: '/hub/poker-near-me/venues', label: 'All Poker Venues' },
                 { href: '/hub/poker-near-me/map', label: 'Live Map' },
@@ -2856,7 +2805,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 seeded into SWR, a failed background revalidation must not
                 stack a "not found" banner on top of a populated page. */}
             <DeepRouteNotice
-              eyebrow="Venue Intelligence"
+              eyebrow="Poker Room"
               title="Venue Not Found"
               titleId="venue-error-title"
               pill={isGone ? 'Withdrawn' : 'Not Found'}
@@ -2896,26 +2845,17 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               />
             )}
 
-            <DeepRouteSignalDeck
-              eyebrow="Venue Intelligence"
-              title={venue.name}
-              description={venue.about || venue.description || venue.tagline || ('Live poker details, schedules, player signals, and room information for ' + venue.name + '.')}
-              /* A LOGO IS NOT A ROOM (2026-09-29). The hero is a full bleed
-                 photographic stage that crops to fill. A profile photo is
-                 the venue's wordmark, and the bundled directory holds 398
-                 venues with ZERO cover photos and 191 profile photos, so the
-                 hero was almost always a wordmark blown past the stage and
-                 cropped: venue 1828 printed "LODGE CARD CLUB" at four times
-                 its own size behind the breadcrumbs and the summary, with
-                 the logo's own brown band showing through the copy. Only a
-                 real photograph goes on the stage; without one the deck
-                 falls back to the approved painted venue plate. */
-              image={venue.cover_photo_url || null}
-              plate={VENUE_HERO_PLATES[venue.venue_type] || null}
-              imageAlt={venue.name + ' poker venue'}
-              kind="venue"
-              collapseDescription
-              breadcrumbs={[
+            <RoomAnswer
+              venue={venue}
+              type={({ casino: 'Casino', card_room: 'Card Room', poker_club: 'Poker Club', charity: 'Charity Room', home_game: 'Home Game' })[venue.venue_type] || 'Poker Room'}
+              logo={<PokerIdentityMark src={roomLogo(getVenueLogoUrl(venue), 256)} name={venue.name} size={52} priority />}
+              entry={bravoLiveTables}
+              loading={bravoLiveLoading}
+              openStatus={openStatus}
+              hours={venueHours?.rows?.[0]?.value || null}
+              tournaments={tournamentSchedule.length > 0 ? tournamentSchedule : Object.values(groupedSchedules || {}).flat()}
+              timeZone={venueZone}
+              crumbs={[
                 { label: 'Hub', href: '/hub' },
                 { label: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
                 ...(venue.state ? [{
@@ -2928,191 +2868,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 }] : []),
                 { label: venue.name },
               ]}
-              status={bravoLiveTables?.data_mode === 'live'
-                ? ((bravoLiveTables?.games || []).some(function (game) { return (game.tables_running || 0) > 0; })
-                  ? 'Running Now'
-                  : 'No Live Tables Reported Right Now')
-                : bravoLiveTables?.data_mode === 'mixed'
-                  ? 'Live And Estimated Activity'
-                  : bravoLiveTables?.data_mode === 'estimated'
-                    ? cashGameCountLabel({ ...bravoLiveTables, tables_running: venueLiveGameSections(bravoLiveTables).tablesEstimated })
-                    : bravoLiveTables?.data_mode === 'catalog'
-                      ? 'Games Spread'
-                      : 'Poker Room Profile'}
-              statusTone={bravoLiveTables?.data_mode === 'live'
-                ? 'live'
-                : ['mixed', 'estimated'].includes(bravoLiveTables?.data_mode) ? 'modeled' : 'neutral'}
-              freshness={bravoLiveTables?.last_updated
-                ? { label: 'Updated', dateTime: bravoLiveTables.last_updated }
-                : null}
-              metrics={[
-                { label: 'Location', value: [venue.city, venue.state].filter(Boolean).join(', ') || 'See venue details' },
-                { label: 'Room Type', value: String(venue.venue_type || 'Poker room').replace(/_/g, ' ') },
-                { label: 'Schedules', value: String(countSchedules(venue)) },
-                /* ONE COPY OF EACH FACT (2026-11-28): the player rating is the
-                   venue header's PlayerRatingDisplay (stars, count and trust
-                   score), so the deck no longer repeats it as a bare number. */
-              ]}
               actions={(
                 <>
-                  <button type="button" className={isSaved ? 'is-active' : ''} onClick={handleSaveVenue}>
-                    {isSaved ? 'Saved' : 'Save Venue'}
-                  </button>
-                  {/^[1-9]\d*$/.test(String(venue.id)) && <PinToHubButton place={roomPlace(venue)} userId={clientAuthUser?.id} starColor="#86daff" />}
-                  {!locationConflict && <button type="button" onClick={function () { openNativeMaps('directions'); }}>Get Directions</button>}
-                </>
-              )}
-            />
-
-
-            {locationConflict && (
-              <section className="venue-location-integrity" role="status" aria-label="Venue Location Under Review">
-                <span className="venue-location-integrity__signal" aria-hidden="true" />
-                <div>
-                  <strong>Location Signal Held For Review</strong>
-                  <p>This Venue’s Coordinates Do Not Match Its Listed State. Map Placement And Directions Are Paused Until The Source Record Is Verified.</p>
-                </div>
-              </section>
-            )}
-
-            {/* ONE SET OF CRUMBS (2026-09-30). The painted deck above prints
-                Hub / Poker Near Me / <venue> as real links, with the same
-                aria-label, in the server HTML. A second copy below it was a
-                plain 1px rounded rectangle 83px tall at 375 saying exactly
-                the same three words, so the trail stays where it is painted
-                and the rectangle goes. */}
-
-            {/* Header Section */}
-            <PokerNearMePanelShell as="header" className="venue-header" bodyClassName="venue-header__body">
-              {/* The venue's logo plate leads the header at full size
-                  (scripts/build_venue_logo_plates.py). Without one, the
-                  compact identity mark below carries the mirrored logo. */}
-              {venuePlateUrl(venue.id) && !venuePlateFailed && (
-                <div className="venue-logo-plate" data-plate-tone={venuePlateTone(venue.id)}>
-                  <img
-                    src={venuePlateUrl(venue.id)}
-                    alt={venue.name + ' Logo'}
-                    width={640}
-                    height={400}
-                    fetchPriority="high"
-                    decoding="async"
-                    onError={function () { setVenuePlateFailed(true); }}
-                  />
-                </div>
-              )}
-              <div className="venue-header-top">
-                <div className="venue-name-group" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  {/* Venue Logo */}
-                  {!(venuePlateUrl(venue.id) && !venuePlateFailed) && <PokerIdentityMark
-                    /* getVenueLogoUrl prefers the mirrored venue-logos bucket copy.
-                       Reading profile_photo_url first, as this did, hotlinked the
-                       casino's own server even for venues we had already mirrored. */
-                    src={roomLogo(getVenueLogoUrl(venue), 256)}
-                    name={venue.name}
-                    size={56}
-                    className="venue-profile-identity"
-                  />}
-                  <div>
-                  <h2 className="venue-name">{venue.name}</h2>
-                  <div className="venue-meta">
-                    <VenueTypeBadge type={venue.venue_type} />
-                    {openStatus?.label && (
-                      <span
-                        data-testid="venue-open-status-badge"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          padding: '3px 9px',
-                          borderRadius: '999px',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          border: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
-                            ? '1px solid rgba(248, 113, 113, 0.45)'
-                            : '1px solid rgba(56, 189, 248, 0.45)',
-                          background: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
-                            ? 'rgba(127, 29, 29, 0.25)'
-                            : 'rgba(20, 57, 83, 0.35)',
-                          color: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
-                            ? '#fca5a5'
-                            : '#bae6fd',
-                        }}
-                      >
-                        {openStatus.label}
-                      </span>
-                    )}
-                    {venue.is_featured && (
-                      <span className="featured-badge">Featured</span>
-                    )}
-                    {(venue.is_claimed === true || venueContributionAccess?.is_claimed === true || claimStatus === 'approved') && (
-                      <span className="verified-inline-badge">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                        Claimed By The Room
-                      </span>
-                    )}
-                  </div>
-                  </div>
-                </div>
-              </div>
-              {/* City and state are the deck's Location readout and the
-                  address is in Quick Facts; the header no longer repeats them. */}
-              <div className="venue-trust">
-                <span className="trust-text">Player Rating</span>
-                <PlayerRatingDisplay avgRating={avgRating} totalReviews={totalReviews} />
-              </div>
-
-              {/* AEO Fact Kernel */}
-              <div className="venue-aeo-kernel" style={{
-                marginTop: '12px',
-                padding: '12px 14px',
-                background: 'rgba(0, 212, 255, 0.04)',
-                border: '1px solid rgba(0, 212, 255, 0.15)',
-                borderRadius: 0,
-                fontSize: '13px',
-                lineHeight: '1.5',
-                color: '#cbd5e1'
-              }}>
-                <strong style={{ color: '#38bdf8', display: 'block', marginBottom: '4px', fontSize: '12px', letterSpacing: '0.5px' }}>
-                  Quick Overview
-                </strong>
-                <p style={{ margin: 0 }}>{buildVenueFactKernel(venue)}</p>
-              </div>
-
-              <VenuePersonalStatsBadge venue={venue} />
-              <VenueMembershipRewards venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
-              <VenueActiveLeagues venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
-              {(() => {
-                const activeSeries = detectActiveSeriesConflict(venue.id, relatedSeries, new Date(), venueZone);
-                if (!activeSeries) return null;
-                return (
-                  <div
-                    role="status"
-                    data-testid="active-series-conflict-banner"
-                    style={{
-                      margin: '10px 0 14px',
-                      padding: '10px 14px',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(56, 189, 248, 0.45)',
-                      background: 'rgba(15, 23, 42, 0.92)',
-                      color: '#e0f2fe',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {activeSeries.message}
-                  </div>
-                );
-              })()}
-
-              {/* Action Buttons */}
-              <div className="action-buttons">
-                {/* Save lives once, in the deck's actions above. */}
-                {/* One button. Following a room is how a player is told a game is on; a home
-                    game has no such alert, so there it is only Follow. */}
-                {venue.venue_type === 'home_game' ? (
+                  {!locationConflict && <button type="button" data-main="true" data-on-bar="true" onClick={function () { openNativeMaps('directions'); }}>Get Directions</button>}
+                  <button type="button" data-main={isSaved ? undefined : 'true'} aria-pressed={isSaved} onClick={handleSaveVenue}>{isSaved ? 'Saved' : 'Save Room'}</button>
+                  {venue.venue_type === 'home_game' ? (
                   <button
-                    className={'action-btn follow-btn' + (isFollowed ? ' followed' : '')}
+                    aria-pressed={isFollowed}
                     onClick={handleFollow}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={isFollowed ? '#00D4FF' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -3132,7 +2894,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <button
                     type="button"
                     data-testid="venue-stake-alert-btn"
-                    className={'action-btn stake-alert-btn' + (isFollowed ? ' active' : '')}
+                    aria-pressed={isFollowed}
                     onClick={handleStakeAlert}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={isFollowed ? '#7dd3fc' : '#38bdf8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -3143,152 +2905,21 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     {followerCount > 0 && <span className="follow-count">{followerCount}</span>}
                   </button>
                 )}
-                {venue.venue_type === 'home_game' && venue.owner_id && (clientAuthUser?.id !== venue.owner_id) && (
-                  <>
-                    <button
-                      className="action-btn"
-                      onClick={handleAddFriend}
-                      disabled={friendBusy || friendState !== 'none'}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                        <circle cx="8.5" cy="7" r="4" />
-                        <line x1="20" y1="8" x2="20" y2="14" />
-                        <line x1="23" y1="11" x2="17" y2="11" />
-                      </svg>
-                      {friendBusy ? '...' : friendState === 'friends' ? 'Friends' : friendState === 'pending' ? 'Request Sent' : 'Add Friend'}
-                    </button>
-                    {/* /hub/messages is not a route (the messenger lives at
-                        /hub/messenger and there is no rewrite for it), so this
-                        used to land on the 404 page. Matches the working call
-                        in pages/hub/home-games/[slug].js. */}
-                    <button
-                      className="action-btn"
-                      onClick={() => router.push(`/hub/messenger?recipientId=${venue.owner_id}`)}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                      </svg>
-                      Message Host
-                    </button>
-                  </>
-                )}
-                {shareUrl && <button className="action-btn share-btn" onClick={handleShare}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="18" cy="5" r="3" />
-                    <circle cx="6" cy="12" r="3" />
-                    <circle cx="18" cy="19" r="3" />
-                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                  </svg>
-                  {copySuccess ? 'Copied!' : 'Share'}
-                </button>}
-                {shareUrl && manualCopyUrl === shareUrl && (
-                  <input aria-label="Copy Venue Link" readOnly value={shareUrl}
-                    onFocus={(event) => event.target.select()} />
-                )}
-              </div>
-              {(() => {
-                const visitorRules = describeVenueVisitorRules(venue);
-                if (!visitorRules) return null;
-                return (
-                  <p className="venue-visitor-rules" role="note" style={{ margin: '10px 0 0', fontSize: '12px', color: 'rgba(226, 232, 240, 0.78)' }}>
-                    <strong>{visitorRules.badge}:</strong> {visitorRules.detail}
-                  </p>
-                );
-              })()}
-              <details className="pnm-about venue-more" data-testid="venue-more">
-                <summary>More About This Room</summary>
-                <VenuePersonalStatsBadge venue={venue} part="tools" />
-                <div className="action-buttons">
-                {socialPageSlug && (
-                  <button className="action-btn social-page-btn" onClick={function () { router.push('/hub/social-pages/' + socialPageSlug); }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                      <circle cx="9" cy="7" r="4" />
-                      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                    </svg>
-                    Social Page
-                  </button>
-                )}
-                {/^\d+$/.test(String(venue?.id || '')) && venue?.venue_type !== 'home_game' && (
-                  <CalendarSubscribeMenu
-                    webcalHref={`webcal://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}
-                    httpsHref={`https://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}
-                    label="Subscribe Schedule (ICS)"
-                    venueId={venue.id}
-                    surface="venue_detail"
-                    buttonClassName="action-btn"
-                  />
-                )}
-                {!locationConflict && (() => {
-                  const navLinks = buildVenueNavigationLinks(venue);
-                  if (!navLinks) return null;
-                  return (
-                    <>
-                      <a href={navLinks.waze} target="_blank" rel="noopener noreferrer" className="action-btn" style={{ textDecoration: 'none' }}>
-                        Waze
-                      </a>
-                      {navLinks.uber && (
-                        <a href={navLinks.uber} target="_blank" rel="noopener noreferrer" className="action-btn venue-more__ride" style={{ textDecoration: 'none' }}>
-                          Uber
-                        </a>
-                      )}
-                    </>
-                  );
-                })()}
-                </div>
-              <VenueTrustBreakdown venue={venue} promotions={promotions} totalReviews={totalReviews} avgRating={avgRating} />
-              <VenueProvenanceDrawer
-                venue={venue}
-                scheduleFreshness={venue.schedule_freshness}
-                liveUpdatedAt={bravoLiveTables?.last_updated || null}
-              />
-              <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
-              <VenueFloorRulesSheet venue={venue} />
-              <FloorTruthMicroReport
-                venueId={venue.id}
-                onReportWithReason={(reason) => openVenueReport(reason || 'other', null)}
-              />
-              <div style={{ margin: '10px 0', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                <CasinoFloorModeToggle />
-                {clientAuthUser?.id && venue.commander_enabled && venue.is_active && !['home_group', 'home_game'].includes(venue.venue_type) && /^[1-9]\d{0,11}$/.test(String(venue.id)) && (
-                  <Link href={`/room-live?venue=${encodeURIComponent(venue.id)}`}
-                    className="inline-flex items-center min-h-11 px-4 rounded-lg border border-sky-400 text-sky-100 text-sm font-bold">
-                    Room Camera
-                  </Link>
-                )}
-                {venue?.id && (
-                  <Link
-                    href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(venue.id)}`}
-                    data-testid="venue-compare-room-link"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      minHeight: '44px',
-                      padding: '0 14px',
-                      borderRadius: '8px',
-                      border: '1px solid rgba(56, 189, 248, 0.45)',
-                      background: 'rgba(15, 23, 42, 0.82)',
-                      color: '#e0f2fe',
-                      fontSize: '13px',
-                      fontWeight: 700,
-                      textDecoration: 'none',
-                    }}
-                  >
-                    Compare This Room
-                  </Link>
-                )}
-              </div>
-              </details>
-              {friendNotice && (
-                <div className="venue-action-notice" role="status">
-                  <span>{friendNotice}</span>
-                  <button type="button" onClick={() => setFriendNotice('')} aria-label="Dismiss Friend Request Notice">Dismiss</button>
-                </div>
+                  {/^[1-9]\d*$/.test(String(venue.id)) && <PinToHubButton place={roomPlace(venue)} userId={clientAuthUser?.id} starColor="#86daff" />}
+                </>
               )}
-            </PokerNearMePanelShell>
+            />
+
+
+            {locationConflict && (
+              <section className="venue-location-integrity" role="status" aria-label="Venue Location Under Review">
+                <span className="venue-location-integrity__signal" aria-hidden="true" />
+                <div>
+                  <strong>Location Being Checked</strong>
+                  <p>This Venue’s Coordinates Do Not Match Its Listed State. Map Placement And Directions Are Paused Until The Source Record Is Verified.</p>
+                </div>
+              </section>
+            )}
 
             {/* A closed room is not a dead end. */}
             {ROOM_IS_SHUT.test(venue.hours || '') && (
@@ -3315,7 +2946,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               };
               var blockRule = { borderTop: '1px solid rgba(255,255,255,0.06)', marginTop: 8, paddingTop: 8 };
               return (
-              <section className="bravo-live-banner" aria-label="Live Games" data-venue-live-games="true">
+              <section id="room-games" className="bravo-live-banner" aria-label="Live Games" data-venue-live-games="true">
                 {(live.running.length > 0 || live.waitlist.length > 0) && (
                   <div data-live-block="running">
                     <div className="bravo-live-header">
@@ -3436,252 +3067,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </div>
             )}
 
-            {/* ============================================ */}
-            {/* MAP & DIRECTIONS SECTION                     */}
-            {/* ============================================ */}
-            {Boolean(toLeafletLatLng(venue.latitude, venue.longitude)) && !locationConflict && (
-              <section className="map-section">
-                <h2 className="section-title" ref={mapMark}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                  Location
-                </h2>
-                <MapSurfaceFrame
-                  eyebrow="Venue Coordinates"
-                  title={venue.name + ' location'}
-                  detail={buildVenueAddress(venue) || 'Select full screen for detailed map navigation'}
-                  onLayoutChange={handleVenueMapLayoutChange}
-                >
-                  <div className="venue-map-wrapper pnm-map-stage">
-                    {(tileStatus === 'degraded' || tileStatus === 'unavailable') && (
-                      <PokerNearMePanelShell as="aside" className="pnm-map-tile-warning" bodyClassName="pnm-map-status__copy" data-map-tile-warning="true" data-map-tile-status={tileStatus} role="status">
-                        <p>Map Background Unavailable Or Incomplete. Venue Marker And Directions Remain Available.</p>
-                        <button type="button" className="pnm-map-status__action" data-map-tile-retry="true" onClick={() => mapSessionRef.current?.retryTiles()}>Retry Map Background</button>
-                        <a className="pnm-map-status__action" data-map-tile-list="true" href="/hub/poker-near-me/venues">Browse Venue List</a>
-                      </PokerNearMePanelShell>
-                    )}
-                    <div
-                      ref={mapContainerRef}
-                      className="venue-map-container pnm-leaflet-map"
-                      role="region"
-                      aria-label={venue.name + ' interactive location map'}
-                      aria-busy={!mapReady && !mapError}
-                      tabIndex={0}
-                      data-map-foundation="shared-v3"
-                      data-map-ready={mapReady ? 'true' : 'false'}
-                    />
-                    {mapError && (
-                      <div className="pnm-map-error-state" role="alert">
-                        <p>{mapError}</p>
-                        <button
-                          type="button"
-                          onClick={function () {
-                            resetPokerMapRuntime();
-                            setMapLoadAttempt(function (value) { return value + 1; });
-                          }}
-                        >Retry Map</button>
-                      </div>
-                    )}
-                  </div>
-                </MapSurfaceFrame>
-                <div className="map-actions">
-                  <button
-                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('directions'); }}
-                    className="directions-btn"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <polygon points="3 11 22 2 13 21 11 13 3 11" />
-                    </svg>
-                    Get Directions
-                  </button>
-                  <button
-                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
-                    className="viewmap-btn"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z" />
-                      <line x1="8" y1="2" x2="8" y2="18" />
-                      <line x1="16" y1="6" x2="16" y2="22" />
-                    </svg>
-                    View On Map
-                  </button>
-                  {venue.address && (
-                    <span className="map-address-text">
-                      {buildVenueAddress(venue)}
-                    </span>
-                  )}
-                </div>
-              </section>
-            )}
-
-            <SmarterScheduleAlertBar
-              variant="venue"
-              label={venue.name}
-              redirectPath={`/hub/venues/${encodeURIComponent(String(venue.id || id || ''))}`}
-            />
-
-            <div
-              data-testid="venue-claim-embed-cta"
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 10,
-                padding: '12px 16px',
-                margin: '0 0 18px',
-                background: 'rgba(10, 26, 43, 0.85)',
-                border: '1px solid rgba(56, 189, 248, 0.28)',
-                borderRadius: 0,
-              }}
-            >
-              <span style={{ fontSize: 13.5, color: '#cbd5e1', fontWeight: 600 }}>
-                Own Or Manage {venue.name}? Claim Or Update This Room, Then Embed A Free Widget On Your Site.
-              </span>
-              <Link
-                href={`/hub/poker-near-me/claim-venue?venue_id=${encodeURIComponent(String(venue.id || ''))}`}
-                style={{
-                  fontSize: 13,
-                  fontWeight: 800,
-                  color: '#00d4ff',
-                  textDecoration: 'underline',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                Claim Or Update This Room
-              </Link>
-              <Link
-                href={`/tools/embeds?venue=${encodeURIComponent(String(venue.id || ''))}#poker-room-schedule-badge`}
-                style={{
-                  fontSize: 13,
-                  fontWeight: 800,
-                  color: '#00d4ff',
-                  textDecoration: 'underline',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                Get Free Embed
-              </Link>
-            </div>
-
-            {/* Contact & Info Section */}
-            <section className="info-section" aria-label="Venue Quick Facts And Contact Information">
-              <div className="section-header-row">
-                <h2 className="section-title">Contact &amp; Quick Facts</h2>
-                <button type="button" className="section-action-btn" data-venue-report-open="true" onClick={function () { openVenueReport('other', null); }}>
-                  Report A Problem
-                </button>
-              </div>
-              {/* COMPACT QUICK FACTS (2026-11-28). Seven framed cards with an
-                  icon each, then a four-row "amenities matrix" that repeated
-                  the same hours, phone and tournaments (and printed "Verified"
-                  for any phone, "Standard Hours" when none were on file and
-                  a daily or weekly schedule for a room with nothing
-                  listed). Venue Type and Active Schedules repeated the deck's
-                  Room Type and Schedules readouts. Every distinct fact is now
-                  one label/value pair in a two-column grid, and the claims
-                  follow venueSeoFacts. */}
-              <dl className="info-grid venue-facts">
-                <div className="venue-fact venue-fact--wide">
-                  <dt className="info-label">Address</dt>
-                  {venue.address && !locationConflict ? (
-                    <dd className="info-value">
-                      <button
-                        type="button"
-                        onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
-                        className="info-link venue-fact__link"
-                      >
-                        {buildVenueAddress(venue)}
-                      </button>
-                    </dd>
-                  ) : (
-                    <dd className={'info-value' + (venue.city && venue.state ? '' : ' muted')}>
-                      {venue.city && venue.state ? venue.city + ', ' + venue.state : 'Not Available'}
-                    </dd>
-                  )}
-                </div>
-                <div className="venue-fact">
-                  <dt className="info-label">Phone</dt>
-                  {venue.phone ? (
-                    <dd className="info-value">
-                      <a href={'tel:' + String(venue.phone).replace(/[^0-9+]/g, '')} className="info-link venue-fact__link" onClick={() => trackPnmAttribution('call_click', { surface: 'venue-page', venueId: venue.id })}>{venue.phone}</a>
-                    </dd>
-                  ) : (
-                    <dd className="info-value muted">Not Available</dd>
-                  )}
-                </div>
-                <div className="venue-fact">
-                  <dt className="info-label">Website</dt>
-                  {/* Stored websites are often protocol-less ('bellagio.com').
-                      A raw href resolves relative to this page and navigates
-                      to /hub/venues/bellagio.com, a 404 — normalize first. */}
-                  {toAbsoluteUrl(venue.website) ? (
-                    <dd className="info-value">
-                      <a href={toAbsoluteUrl(venue.website)} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link" onClick={() => trackPnmAttribution('website_click', { surface: 'venue-page', venueId: venue.id })}>
-                        {String(venue.website).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
-                      </a>
-                    </dd>
-                  ) : (
-                    <dd className="info-value muted">Not Available</dd>
-                  )}
-                </div>
-                <div className="venue-fact">
-                  <dt className="info-label">Hours</dt>
-                  {/* Stored hours only, and only those that are not a bulk
-                      default or an impossible span (venueHours.mjs). */}
-                  {venueHours ? (
-                    <dd className="info-value" data-venue-hours="listed">
-                      {venueHours.rows.map(function (row) {
-                        return <span key={row.label} style={{ display: 'block' }}>{row.label + ': ' + row.value}</span>;
-                      })}
-                      {/* Hours, phone and stakes are checked together, so one date answers for all three. */}
-                      {venue.venue_type !== 'home_game' && (
-                        <small data-testid="facts-checked" style={{ display: 'block', marginTop: 4, fontSize: 13, color: '#b9c8d7' }}>{factsCheckedLine(venue.last_verified_at, venueZone)}</small>
-                      )}
-                    </dd>
-                  ) : (
-                    <dd className="info-value muted" data-venue-hours="unknown">Not Listed</dd>
-                  )}
-                </div>
-                <div className="venue-fact">
-                  <dt className="info-label">Poker Tables</dt>
-                  <dd className={'info-value' + (venueFacts.tables ? '' : ' muted')}>{venueFacts.tables ? venueFacts.tables.toLocaleString() : 'Not Listed'}</dd>
-                </div>
-                <div className="venue-fact">
-                  <dt className="info-label">Tournaments</dt>
-                  <dd className={'info-value' + (venueFacts.tournamentCount > 0 ? '' : ' muted')}>
-                    {venueFacts.tournamentCount > 0
-                      ? venueFacts.tournamentCount.toLocaleString() + ' Listed'
-                      : venueFacts.reportsTournaments ? 'No Current Schedule' : 'None Listed'}
-                  </dd>
-                </div>
-                <div className="venue-fact">
-                  <dt className="info-label">Open For Poker</dt>
-                  <dd className="info-value" data-room-proof={roomProof(venue).confirmed ? 'confirmed' : 'unconfirmed'}>{roomProof(venue).label}</dd>
-                </div>
-                <div className="venue-fact">
-                  <dt className="info-label">External Listing</dt>
-                  {calendar ? (
-                    <dd className="info-value">
-                      <a href={calendar.href} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link">
-                        {calendar.label}
-                      </a>
-                    </dd>
-                  ) : venue.poker_atlas_url ? (
-                    <dd className="info-value">
-                      <a href={venue.poker_atlas_url} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link">
-                        View Details
-                      </a>
-                    </dd>
-                  ) : (
-                    <dd className="info-value muted">Not Listed</dd>
-                  )}
-                </div>
-              </dl>
-            </section>
-
+            <div id="room-tournaments" />
             {/* ============================================ */}
             {/* LIVE CLUB COMMANDER ACTIVE TOURNAMENTS       */}
             {/* ============================================ */}
@@ -4011,8 +3397,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
 
-            <div ref={lowerMark} aria-hidden="true" />
-
             {/* Daily Tournaments Section */}
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
@@ -4261,6 +3645,402 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               );
             })()}
+
+            {/* ============================================ */}
+            {/* MAP & DIRECTIONS SECTION                     */}
+            {/* ============================================ */}
+            {/* Once the games are in: before them everything below is briefly near the top. */}
+            {!bravoLiveLoading && <div ref={lowerMark} aria-hidden="true" />}
+            {Boolean(toLeafletLatLng(venue.latitude, venue.longitude)) && !locationConflict && (
+              <section className="map-section">
+                <h2 className="section-title" ref={mapMark}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  Location
+                </h2>
+                <MapSurfaceFrame
+                  eyebrow="Venue Coordinates"
+                  title={venue.name + ' location'}
+                  detail={buildVenueAddress(venue) || 'Select full screen for detailed map navigation'}
+                  onLayoutChange={handleVenueMapLayoutChange}
+                >
+                  <div className="venue-map-wrapper pnm-map-stage">
+                    {(tileStatus === 'degraded' || tileStatus === 'unavailable') && (
+                      <PokerNearMePanelShell as="aside" className="pnm-map-tile-warning" bodyClassName="pnm-map-status__copy" data-map-tile-warning="true" data-map-tile-status={tileStatus} role="status">
+                        <p>Map Background Unavailable Or Incomplete. Venue Marker And Directions Remain Available.</p>
+                        <button type="button" className="pnm-map-status__action" data-map-tile-retry="true" onClick={() => mapSessionRef.current?.retryTiles()}>Retry Map Background</button>
+                        <a className="pnm-map-status__action" data-map-tile-list="true" href="/hub/poker-near-me/venues">Browse Venue List</a>
+                      </PokerNearMePanelShell>
+                    )}
+                    <div
+                      ref={mapContainerRef}
+                      className="venue-map-container pnm-leaflet-map"
+                      role="region"
+                      aria-label={venue.name + ' interactive location map'}
+                      aria-busy={!mapReady && !mapError}
+                      tabIndex={0}
+                      data-map-foundation="shared-v3"
+                      data-map-ready={mapReady ? 'true' : 'false'}
+                    />
+                    {mapError && (
+                      <div className="pnm-map-error-state" role="alert">
+                        <p>{mapError}</p>
+                        <button
+                          type="button"
+                          onClick={function () {
+                            resetPokerMapRuntime();
+                            setMapLoadAttempt(function (value) { return value + 1; });
+                          }}
+                        >Retry Map</button>
+                      </div>
+                    )}
+                  </div>
+                </MapSurfaceFrame>
+                <div className="map-actions">
+                  <button
+                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('directions'); }}
+                    className="directions-btn"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="3 11 22 2 13 21 11 13 3 11" />
+                    </svg>
+                    Get Directions
+                  </button>
+                  <button
+                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
+                    className="viewmap-btn"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z" />
+                      <line x1="8" y1="2" x2="8" y2="18" />
+                      <line x1="16" y1="6" x2="16" y2="22" />
+                    </svg>
+                    View On Map
+                  </button>
+                  {venue.address && (
+                    <span className="map-address-text">
+                      {buildVenueAddress(venue)}
+                    </span>
+                  )}
+                </div>
+              </section>
+            )}
+
+
+            {/* Contact & Info Section */}
+            <section className="info-section" aria-label="Venue Quick Facts And Contact Information">
+              <div className="section-header-row">
+                <h2 className="section-title">Contact &amp; Quick Facts</h2>
+                <button type="button" className="section-action-btn" data-venue-report-open="true" onClick={function () { openVenueReport('other', null); }}>
+                  Report A Problem
+                </button>
+              </div>
+              {/* COMPACT QUICK FACTS (2026-11-28). Seven framed cards with an
+                  icon each, then a four-row "amenities matrix" that repeated
+                  the same hours, phone and tournaments (and printed "Verified"
+                  for any phone, "Standard Hours" when none were on file and
+                  a daily or weekly schedule for a room with nothing
+                  listed). Venue Type and Active Schedules repeated the deck's
+                  Room Type and Schedules readouts. Every distinct fact is now
+                  one label/value pair in a two-column grid, and the claims
+                  follow venueSeoFacts. */}
+              <dl className="info-grid venue-facts">
+                <div className="venue-fact venue-fact--wide">
+                  <dt className="info-label">Address</dt>
+                  {venue.address && !locationConflict ? (
+                    <dd className="info-value">
+                      <button
+                        type="button"
+                        onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
+                        className="info-link venue-fact__link"
+                      >
+                        {buildVenueAddress(venue)}
+                      </button>
+                    </dd>
+                  ) : (
+                    <dd className={'info-value' + (venue.city && venue.state ? '' : ' muted')}>
+                      {venue.city && venue.state ? venue.city + ', ' + venue.state : 'Not Available'}
+                    </dd>
+                  )}
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Phone</dt>
+                  {venue.phone ? (
+                    <dd className="info-value">
+                      <a href={'tel:' + String(venue.phone).replace(/[^0-9+]/g, '')} className="info-link venue-fact__link" onClick={() => trackPnmAttribution('call_click', { surface: 'venue-page', venueId: venue.id })}>{venue.phone}</a>
+                    </dd>
+                  ) : (
+                    <dd className="info-value muted">Not Available</dd>
+                  )}
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Website</dt>
+                  {/* Stored websites are often protocol-less ('bellagio.com').
+                      A raw href resolves relative to this page and navigates
+                      to /hub/venues/bellagio.com, a 404 — normalize first. */}
+                  {toAbsoluteUrl(venue.website) ? (
+                    <dd className="info-value">
+                      <a href={toAbsoluteUrl(venue.website)} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link" onClick={() => trackPnmAttribution('website_click', { surface: 'venue-page', venueId: venue.id })}>
+                        {String(venue.website).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
+                      </a>
+                    </dd>
+                  ) : (
+                    <dd className="info-value muted">Not Available</dd>
+                  )}
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Hours</dt>
+                  {/* Stored hours only, and only those that are not a bulk
+                      default or an impossible span (venueHours.mjs). */}
+                  {venueHours ? (
+                    <dd className="info-value" data-venue-hours="listed">
+                      {venueHours.rows.map(function (row) {
+                        return <span key={row.label} style={{ display: 'block' }}>{row.label + ': ' + row.value}</span>;
+                      })}
+                      {/* Hours, phone and stakes are checked together, so one date answers for all three. */}
+                      {venue.venue_type !== 'home_game' && (
+                        <small data-testid="facts-checked" style={{ display: 'block', marginTop: 4, fontSize: 13, color: '#b9c8d7' }}>{factsCheckedLine(venue.last_verified_at, venueZone)}</small>
+                      )}
+                    </dd>
+                  ) : (
+                    <dd className="info-value muted" data-venue-hours="unknown">Not Listed</dd>
+                  )}
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Poker Tables</dt>
+                  <dd className={'info-value' + (venueFacts.tables ? '' : ' muted')}>{venueFacts.tables ? venueFacts.tables.toLocaleString() : 'Not Listed'}</dd>
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Tournaments</dt>
+                  <dd className={'info-value' + (venueFacts.tournamentCount > 0 ? '' : ' muted')}>
+                    {venueFacts.tournamentCount > 0
+                      ? venueFacts.tournamentCount.toLocaleString() + ' Listed'
+                      : venueFacts.reportsTournaments ? 'No Current Schedule' : 'None Listed'}
+                  </dd>
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Open For Poker</dt>
+                  <dd className="info-value" data-room-proof={roomProof(venue).confirmed ? 'confirmed' : 'unconfirmed'}>{roomProof(venue).label}</dd>
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">External Listing</dt>
+                  {calendar ? (
+                    <dd className="info-value">
+                      <a href={calendar.href} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link">
+                        {calendar.label}
+                      </a>
+                    </dd>
+                  ) : venue.poker_atlas_url ? (
+                    <dd className="info-value">
+                      <a href={venue.poker_atlas_url} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link">
+                        View Details
+                      </a>
+                    </dd>
+                  ) : (
+                    <dd className="info-value muted">Not Listed</dd>
+                  )}
+                </div>
+              </dl>
+            </section>
+
+            {/* Header Section */}
+            <PokerNearMePanelShell as="header" className="venue-header" bodyClassName="venue-header__body">
+              <div className="venue-meta">
+                    {venue.is_featured && (
+                      <span className="featured-badge">Featured</span>
+                    )}
+                    {(venue.is_claimed === true || venueContributionAccess?.is_claimed === true || claimStatus === 'approved') && (
+                      <span className="verified-inline-badge">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        Claimed By The Room
+                      </span>
+                    )}
+              </div>
+              <div className="venue-trust">
+                <span className="trust-text">Player Rating</span>
+                <PlayerRatingDisplay avgRating={avgRating} totalReviews={totalReviews} />
+              </div>
+
+              <VenuePersonalStatsBadge venue={venue} />
+              <VenueMembershipRewards venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
+              <VenueActiveLeagues venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
+              {(() => {
+                const activeSeries = detectActiveSeriesConflict(venue.id, relatedSeries, new Date(), venueZone);
+                if (!activeSeries) return null;
+                return (
+                  <div
+                    role="status"
+                    data-testid="active-series-conflict-banner"
+                    style={{
+                      margin: '10px 0 14px',
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(15, 23, 42, 0.92)',
+                      color: '#e0f2fe',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {activeSeries.message}
+                  </div>
+                );
+              })()}
+
+              {/* Action Buttons */}
+              <div className="action-buttons">
+                {venue.venue_type === 'home_game' && venue.owner_id && (clientAuthUser?.id !== venue.owner_id) && (
+                  <>
+                    <button
+                      className="action-btn"
+                      onClick={handleAddFriend}
+                      disabled={friendBusy || friendState !== 'none'}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="8.5" cy="7" r="4" />
+                        <line x1="20" y1="8" x2="20" y2="14" />
+                        <line x1="23" y1="11" x2="17" y2="11" />
+                      </svg>
+                      {friendBusy ? '...' : friendState === 'friends' ? 'Friends' : friendState === 'pending' ? 'Request Sent' : 'Add Friend'}
+                    </button>
+                    {/* /hub/messages is not a route (the messenger lives at
+                        /hub/messenger and there is no rewrite for it), so this
+                        used to land on the 404 page. Matches the working call
+                        in pages/hub/home-games/[slug].js. */}
+                    <button
+                      className="action-btn"
+                      onClick={() => router.push(`/hub/messenger?recipientId=${venue.owner_id}`)}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                      </svg>
+                      Message Host
+                    </button>
+                  </>
+                )}
+                {shareUrl && <button className="action-btn share-btn" onClick={handleShare}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="18" cy="5" r="3" />
+                    <circle cx="6" cy="12" r="3" />
+                    <circle cx="18" cy="19" r="3" />
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                  </svg>
+                  {copySuccess ? 'Copied!' : 'Share'}
+                </button>}
+                {shareUrl && manualCopyUrl === shareUrl && (
+                  <input aria-label="Copy Venue Link" readOnly value={shareUrl}
+                    onFocus={(event) => event.target.select()} />
+                )}
+              </div>
+              {(() => {
+                const visitorRules = describeVenueVisitorRules(venue);
+                if (!visitorRules) return null;
+                return (
+                  <p className="venue-visitor-rules" role="note" style={{ margin: '10px 0 0', fontSize: '12px', color: 'rgba(226, 232, 240, 0.78)' }}>
+                    <strong>{visitorRules.badge}:</strong> {visitorRules.detail}
+                  </p>
+                );
+              })()}
+              <details className="pnm-about venue-more" data-testid="venue-more">
+                <summary>More About This Room</summary>
+                {(venue.about || venue.description || venue.tagline) && <p className="venue-blurb">{venue.about || venue.description || venue.tagline}</p>}
+                <p className="venue-blurb" data-testid="venue-fact-kernel">{buildVenueFactKernel(venue)}</p>
+                <VenuePersonalStatsBadge venue={venue} part="tools" />
+                <div className="action-buttons">
+                {socialPageSlug && (
+                  <button className="action-btn social-page-btn" onClick={function () { router.push('/hub/social-pages/' + socialPageSlug); }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                    Social Page
+                  </button>
+                )}
+                {/^\d+$/.test(String(venue?.id || '')) && venue?.venue_type !== 'home_game' && (
+                  <CalendarSubscribeMenu
+                    webcalHref={`webcal://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}
+                    httpsHref={`https://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}
+                    label="Subscribe Schedule (ICS)"
+                    venueId={venue.id}
+                    surface="venue_detail"
+                    buttonClassName="action-btn"
+                  />
+                )}
+                {!locationConflict && (() => {
+                  const navLinks = buildVenueNavigationLinks(venue);
+                  if (!navLinks) return null;
+                  return (
+                    <>
+                      <a href={navLinks.waze} target="_blank" rel="noopener noreferrer" className="action-btn" style={{ textDecoration: 'none' }}>
+                        Waze
+                      </a>
+                      {navLinks.uber && (
+                        <a href={navLinks.uber} target="_blank" rel="noopener noreferrer" className="action-btn venue-more__ride" style={{ textDecoration: 'none' }}>
+                          Uber
+                        </a>
+                      )}
+                    </>
+                  );
+                })()}
+                </div>
+              <VenueTrustBreakdown venue={venue} promotions={promotions} totalReviews={totalReviews} avgRating={avgRating} />
+              <VenueProvenanceDrawer
+                venue={venue}
+                scheduleFreshness={venue.schedule_freshness}
+                liveUpdatedAt={bravoLiveTables?.last_updated || null}
+              />
+              <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
+              <VenueFloorRulesSheet venue={venue} />
+              <FloorTruthMicroReport
+                venueId={venue.id}
+                onReportWithReason={(reason) => openVenueReport(reason || 'other', null)}
+              />
+              <div style={{ margin: '10px 0', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                <CasinoFloorModeToggle />
+                {clientAuthUser?.id && venue.commander_enabled && venue.is_active && !['home_group', 'home_game'].includes(venue.venue_type) && /^[1-9]\d{0,11}$/.test(String(venue.id)) && (
+                  <Link href={`/room-live?venue=${encodeURIComponent(venue.id)}`}
+                    className="inline-flex items-center min-h-11 px-4 rounded-lg border border-sky-400 text-sky-100 text-sm font-bold">
+                    Room Camera
+                  </Link>
+                )}
+                {venue?.id && (
+                  <Link
+                    href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(venue.id)}`}
+                    data-testid="venue-compare-room-link"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      minHeight: '44px',
+                      padding: '0 14px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(15, 23, 42, 0.82)',
+                      color: '#e0f2fe',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Compare This Room
+                  </Link>
+                )}
+              </div>
+              </details>
+              {friendNotice && (
+                <div className="venue-action-notice" role="status">
+                  <span>{friendNotice}</span>
+                  <button type="button" onClick={() => setFriendNotice('')} aria-label="Dismiss Friend Request Notice">Dismiss</button>
+                </div>
+              )}
+            </PokerNearMePanelShell>
 
             {/* Venue News & Updates Section */}
             {venue.venue_news && venue.venue_news.length > 0 && (
@@ -5136,23 +4916,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
             {/* The sign-up invitation comes after the room itself. It used to sit above the games. */}
-            <SmarterAccountUnlockGate
+            <SmarterAccountUnlockGate compact
               variant="live-venue-intel"
               context={`venue-${String(id || 'detail')}`}
               title={`Save ${venue?.name || 'This Poker Room'} & Hear When A Game Is On, Free`}
               redirectPath={`/hub/venues/${id || ''}`}
             />
-            <SmarterConversionCta
-              eyebrow="Free Live Poker Room Companion"
-              title="Check In Live, Track Waitlists & Log Sessions Free"
-              description="Join Smarter.Poker Free To Check In, Save Rooms, See Which Friends Are Going, And Track Your Results."
-              primaryLabel="Create Free Account"
-              primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}&src=venue`}
-              secondaryLabel="Sign In"
-              secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}`}
-              highlights={['Free Account', 'Room Alerts', 'Bankroll Tracker']}
-            />
-
             {/* Conversational People Also Ask (AEO FAQ Section).
                 AN ACCORDION, ONE OPEN AT A TIME (2026-11-28). Every question
                 starts closed and opening one closes the last. Each toggle is
@@ -5244,6 +5013,57 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* CLAIM THIS PAGE SECTION                      */}
             {/* ============================================ */}
+            <details className="pnm-about" data-testid="venue-staff" open={Object.values(venueContributionAccess?.permissions || {}).some(Boolean) || undefined}>
+              <summary>Run This Room, Or Spot Something Wrong?</summary>
+            <div
+              data-testid="venue-claim-embed-cta"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
+                padding: '12px 16px',
+                margin: '0 0 18px',
+                background: 'rgba(10, 26, 43, 0.85)',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                borderRadius: 0,
+              }}
+            >
+              <span style={{ fontSize: 13.5, color: '#cbd5e1', fontWeight: 600 }}>
+                Own Or Manage {venue.name}? Claim Or Update This Room, Then Embed A Free Widget On Your Site.
+              </span>
+              <Link
+                href={`/hub/poker-near-me/claim-venue?venue_id=${encodeURIComponent(String(venue.id || ''))}`}
+                style={{
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: '#00d4ff',
+                  textDecoration: 'underline',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Claim Or Update This Room
+              </Link>
+              <Link
+                href={`/tools/embeds?venue=${encodeURIComponent(String(venue.id || ''))}#poker-room-schedule-badge`}
+                style={{
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: '#00d4ff',
+                  textDecoration: 'underline',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Get Free Embed
+              </Link>
+              <Link
+                href={`/hub/poker-near-me/desk-card?venue=${encodeURIComponent(String(venue.id || ''))}`}
+                style={{ fontSize: 13, fontWeight: 800, color: '#00d4ff', textDecoration: 'underline', whiteSpace: 'nowrap' }}
+              >
+                Print A Desk Card
+              </Link>
+            </div>
             {lowerNear && venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
               <VenueOwnerClaimCard venue={venue} views={pageViews} />
             )}
@@ -5263,7 +5083,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 }} />
               </div>
             )}
+            </details>
 
+            <details className="pnm-about" data-testid="venue-before-you-play">
+              <summary>Get Ready To Play</summary>
             <div style={{ margin: '18px 0' }}>
               <PreSessionWarmupCard
                 contextLabel="Warm Up For Tonight's Room"
@@ -5319,6 +5142,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </span>
               </Link>
             </div>
+            </details>
 
             <VenueMobileActionBar
               venue={venue}

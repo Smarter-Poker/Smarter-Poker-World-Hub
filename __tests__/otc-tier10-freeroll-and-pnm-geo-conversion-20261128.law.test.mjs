@@ -21,7 +21,7 @@ test('OTC TIER 10A LAW 1: pages/freerolls.js wires 1-tap Remind Me on countdown 
   assert.match(src, /seo_local_action_bar_click/, 'must emit canonical seo_local_action_bar_click telemetry');
 });
 
-test('OTC TIER 10A LAW 2: SmarterLocalGeoActionBar is mounted on both /hub/poker-near-me/in/[state] and /in/[state]/[city] with auth awareness and spot persistence', () => {
+test('OTC TIER 10A LAW 2: SmarterLocalGeoActionBar keeps auth awareness and spot persistence, and the state and city pages ask once', () => {
   const barSrc = read('src/components/seo/SmarterLocalGeoActionBar.jsx');
   const citySrc = read('pages/hub/poker-near-me/in/[state]/[city].js');
   const stateSrc = read('pages/hub/poker-near-me/in/[state]/index.js');
@@ -36,8 +36,8 @@ test('OTC TIER 10A LAW 2: SmarterLocalGeoActionBar is mounted on both /hub/poker
   assert.match(barSrc, /data-testid="pnm-geo-weekend-cta"/, 'must expose pnm-geo-weekend-cta testid');
   assert.doesNotMatch(barSrc, /lib\/analytics/, 'must never statically import lib/analytics');
 
-  assert.match(citySrc, /<SmarterLocalGeoActionBar/, 'PNM city page must mount SmarterLocalGeoActionBar');
-  assert.match(stateSrc, /<SmarterLocalGeoActionBar/, 'PNM state page must mount SmarterLocalGeoActionBar');
+  // Owner order 2027-01-02: these pages answer first and ask once, in one short box at the foot.
+  for (const src of [citySrc, stateSrc]) assert.equal(src.split('<SmarterAccountUnlockGate compact').length, 2);
 });
 
 test('OTC TIER 10A LAW 3: Cross-surface parity across NewsletterCaptureBar, verify-phone, SmarterUnlockedWelcomeBanner, and PWAInstallPrompt', () => {

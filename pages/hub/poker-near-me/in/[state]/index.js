@@ -1,7 +1,5 @@
 import PokerNearMeLocationPage from '../../../../../src/components/poker-near-me/PokerNearMeLocationPage';
 import SmarterAccountUnlockGate from '../../../../../src/components/seo/SmarterAccountUnlockGate';
-import SmarterConversionCta from '../../../../../src/components/seo/SmarterConversionCta';
-import SmarterLocalGeoActionBar from '../../../../../src/components/seo/SmarterLocalGeoActionBar';
 import { aggregateVenueCities, fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
 import { firstThatFits, roomsDescription } from '../../../../../src/lib/seo/titleFit';
@@ -47,7 +45,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       const { renderLocationDirectoryMarkdown } = await import('../../../../../src/lib/seo/markdownIngestion.mjs');
       const mdContent = renderLocationDirectoryMarkdown({
         title: `Poker Rooms In ${state.name}`,
-        description: `Explore Casino Poker Rooms And Cardrooms Across ${state.name}, With Direct Venue Profiles, Room Details, Schedules, And Live Discovery Tools.`,
+        description: `Explore Casino Poker Rooms And Cardrooms Across ${state.name}, With Direct Venue Profiles, Room Details, Schedules, And Live More Tools.`,
         canonicalUrl: venueLocationCanonical(state.code),
         stateCode: state.code,
         stateName: state.name,
@@ -92,32 +90,15 @@ function PokerStatePage({ state, venueStats: _venueStats, ...props }) {
       ])}
       description={props.locationIntro?.venueCount
         ? roomsDescription({ count: props.locationIntro.venueCount, place: state.name, facts: props.locationIntro.games })
-        : `Explore Casino Poker Rooms And Cardrooms Across ${state.name}, With Direct Venue Profiles, Room Details, Schedules, And Live Discovery Tools.`}
+        : `Explore Casino Poker Rooms And Cardrooms Across ${state.name}, With Direct Venue Profiles, Room Details, Schedules, And Live More Tools.`}
       canonical={venueLocationCanonical(state.code)}
       conversionCta={(
         <div style={{ display: 'grid', gap: 18 }}>
-          <SmarterLocalGeoActionBar
-            locationLabel={state.name}
-            slug={state.slug}
-            redirectPath={statePath}
-            venueCount={Array.isArray(props.venues) ? props.venues.length : 0}
-            vertical="pnm-state"
-          />
-          <SmarterAccountUnlockGate
+          <SmarterAccountUnlockGate compact
             variant="live-venue-intel"
             context={`pnm-state-${state.slug}`}
             title={`Save ${state.name} Rooms & Get Tournament Alerts Free`}
             redirectPath={statePath}
-          />
-          <SmarterConversionCta
-            eyebrow={`Free ${state.name} Poker Directory Account`}
-            title={`Find Live Games & Track Sessions In ${state.name} Free`}
-            description={`Create A Free Smarter.Poker Account To Save Favorite ${state.name} Poker Rooms, Check In Live, And Track Your Cash Game Profit.`}
-            primaryLabel="Create Free Account"
-            primaryHref={`/auth/signup?redirect=${encodeURIComponent(statePath)}&src=pnm-state`}
-            secondaryLabel="Sign In"
-            secondaryHref={`/auth/login?redirect=${encodeURIComponent(statePath)}`}
-            highlights={['Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
       )}

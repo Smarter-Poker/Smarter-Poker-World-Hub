@@ -145,7 +145,7 @@ const LOBBY_FAQS = [
     },
     {
         question: 'Where Can I Browse Poker Rooms By City?',
-        answer: 'Open The State And City Directory. Each City Page Lists Only The Real Rooms The Live Directory Holds For That City.',
+        answer: 'Open The State And City Directory. Each City Page Lists Only Real Rooms In That City.',
     },
     {
         question: 'Does A Listed Game Mean The Table Is Running Right Now?',
@@ -3887,7 +3887,7 @@ export default function PokerNearMeLobby() {
         head / mid / foot). The words, the links and the schema are
         untouched; only the dress follows the page. */}
     <div className="pnm-lobby-summary" style={{ marginBottom: 20 }}>
-      <SmarterAccountUnlockGate
+      <SmarterAccountUnlockGate compact
         variant="live-venue-intel"
         context="poker-near-me-lobby"
         title="Save Your Poker Rooms & Get Tournament Alerts Free"

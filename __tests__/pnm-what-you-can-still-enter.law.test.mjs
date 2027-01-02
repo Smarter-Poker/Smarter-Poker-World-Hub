@@ -98,7 +98,7 @@ test('a search with no home game offers hosting first and then the closest rooms
 test('a room page asks its owner once, and asks for a sign-up after the games and not before', () => {
   const page = read('pages/hub/venues/[id].js');
   assert.equal(page.match(/<(?:VenueOwnerClaimCard|UnclaimedVenueB2BClaimCard)/g).length, 1);
-  for (const ask of ['<SmarterAccountUnlockGate', '<SmarterConversionCta']) {
+  for (const ask of ['<SmarterAccountUnlockGate']) {
     assert.equal(page.split(ask).length, 2, ask);
     assert.ok(page.indexOf(ask) > page.indexOf('Daily Tournament Schedule</h2>'), ask);
   }

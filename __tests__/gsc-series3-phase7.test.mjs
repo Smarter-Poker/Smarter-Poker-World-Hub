@@ -17,7 +17,6 @@ test('Phase 7: PokerNearMeLocationPage renders Nearby Poker Rooms section for th
   assert.ok(content.includes('nearbyVenues = []'), 'Component must accept nearbyVenues prop');
   assert.ok(content.includes('pnm-nearby-venues-heading'), 'Component must render nearby-venues heading');
   assert.ok(content.includes('Nearby Poker Rooms In'), 'Component must display Title-Cased section title');
-  assert.ok(content.includes('Regional Coverage'), 'Component must display Regional Coverage chip');
 });
 
 test('Phase 7: City SSR route passes nearbyVenues to page props', async () => {

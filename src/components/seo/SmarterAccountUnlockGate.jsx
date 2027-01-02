@@ -178,6 +178,8 @@ export default function SmarterAccountUnlockGate({
   // .sd-panel rim and .sd-button controls) so the box matches the sections
   // around it. Opt-in per page, so a page changes only once its look is approved.
   finish = '',
+  // One line and a button, for a page a player came to for something else. A member sees nothing.
+  compact = false,
 }) {
   const sd = finish === 'smarterdesign';
   const resolvedContext = context || surface || 'seo-unlock-gate';
@@ -224,6 +226,7 @@ export default function SmarterAccountUnlockGate({
     });
   };
 
+  if (signedIn && compact) return null;
   if (signedIn) {
     return (
       <aside
@@ -256,13 +259,13 @@ export default function SmarterAccountUnlockGate({
     >
       <div className={styles.unlockHeader}>
         <div>
-          <span className={styles.eyebrowTag}>{resolvedEyebrow}</span>
+          {!compact && <span className={styles.eyebrowTag}>{resolvedEyebrow}</span>}
           <h2 className={styles.unlockTitle}>{resolvedTitle}</h2>
           <p className={styles.unlockSubtitle}>{resolvedSubtitle}</p>
         </div>
       </div>
 
-      <div className={styles.unlockLockedWrap}>
+      {!compact && <><div className={styles.unlockLockedWrap}>
         <span className={styles.unlockLockBadge}>Unlocks With A Free Account</span>
         <ul className={styles.unlockLockedList} aria-label="Features A Free Account Unlocks">
           {preset.locked.map((feature) => (
@@ -283,7 +286,7 @@ export default function SmarterAccountUnlockGate({
       <div data-testid="unlock-gate-welcome-ribbon" className={styles.unlockRibbon}>
         <span className={styles.unlockRibbonMark} aria-hidden="true">▸</span>
         <span>Bonus: 500 Free Diamonds On Phone Verify</span>
-      </div>
+      </div></>}
 
       <div className={styles.unlockActions}>
         <a
@@ -293,7 +296,7 @@ export default function SmarterAccountUnlockGate({
           className={sd ? `sd-button sd-primary ${styles.sdCta}` : styles.ctaPrimary}
           data-testid={`unlock-gate-cta-${resolvedContext}`}
         >
-          <span>{resolvedCta}</span>
+          <span>{compact ? 'Create Free Account' : resolvedCta}</span>
         </a>
         <Link href={loginHref} rel="nofollow" prefetch={false} className={sd ? `sd-button ${styles.sdCta}` : styles.ctaSecondary}>
           <span>Sign In To Existing Account</span>

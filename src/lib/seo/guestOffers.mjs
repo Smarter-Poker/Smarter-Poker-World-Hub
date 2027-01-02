@@ -276,3 +276,14 @@ export function guestOfferForPath(rawPath, currentSpot = null) {
   if (currentSpot && spotLine) return { ...offer, line: spotLine, cta: spotCta };
   return offer;
 }
+
+/**
+ * Poker Near Me asks for an account when a player taps Save or an alert, and once at the foot of
+ * a page. The bar above every screen and the email box over it took the place of the answer a
+ * player came for (owner order 2027-01-02), so neither shows on these pages.
+ */
+const POKER_NEAR_ME = ['/hub/poker-near-me', '/hub/venues', '/hub/daily-tournaments', '/hub/events-calendar', '/hub/poker-series', '/hub/series', '/hub/poker-tours', '/hub/tours'];
+export function isPokerNearMePath(rawPath) {
+  const path = String(rawPath || '').split(/[?#]/, 1)[0];
+  return POKER_NEAR_ME.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}

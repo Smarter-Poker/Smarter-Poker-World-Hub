@@ -72,7 +72,7 @@ export default function PodSeries({
 
       {!seriesLoaded && filteredSeries.length === 0 ? (
         <LobbyPodState kind="loading" title="Loading Poker Series">
-          <p>Connecting To The National Series Directory.</p>
+          <p>Loading Poker Series.</p>
         </LobbyPodState>
       ) : null}
 

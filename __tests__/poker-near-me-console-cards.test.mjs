@@ -149,7 +149,7 @@ test('cash-game provenance prints as honest HTML text (law 7)', () => {
   assert.match(card, /<div className="pnm-console-card__provenance" data-mode=\{cashGameMode\}>\s*\{cashGameMode === 'live' && <span className="pnm-console-card__signal" aria-hidden="true" \/>\}/);
   assert.doesNotMatch(card, /vc3-live-dot|vc3-badge-live|vc3-badge-modeled/, 'no live dot on catalog or modeled data');
   assert.match(card, /modeledCashGames && hasLiveData \? `Estimated: \$\{crowd\.label\}` : crowd\.label/);
-  assert.match(card, /'Live Count Unknown'/);
+  assert.match(card, /'Ask For Tables'/);
   assert.match(card, /\{g\?\.is_simulated \? 'Approx\. ' : ''\}/);
 
   const css = read(CSS_PATH);

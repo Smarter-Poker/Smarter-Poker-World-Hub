@@ -1276,7 +1276,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         )}
 
                         <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
-                            <SmarterAccountUnlockGate
+                            <SmarterAccountUnlockGate compact
                                 variant="live-venue-intel"
                                 context="hub-poker-tours"
                                 redirectPath="/hub/poker-tours"

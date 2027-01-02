@@ -131,7 +131,7 @@ test('shared cash-game adapter preserves an unknown catalog count', () => {
   assert.equal(entry.players_waiting, null);
   assert.equal(entry.live_count_known, false);
   assert.equal(entry.data_mode, 'catalog');
-  assert.equal(cashGameCountLabel(entry), 'Games Listed, Live Count Unknown');
+  assert.equal(cashGameCountLabel(entry), 'Games Listed, Ask For Tables');
 });
 
 test('stale observed data stays distinct from catalog identity', () => {

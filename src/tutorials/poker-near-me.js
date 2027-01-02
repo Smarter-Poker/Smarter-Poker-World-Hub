@@ -76,7 +76,7 @@ export const POKER_NEAR_ME_TUTORIAL = {
     {
       id: 'saved',
       title: 'Saved And More',
-      body: 'Saved Keeps Every Room, Tour And Series You Favourited In One Place, And The State Directory Browses Rooms By Location. Discovery Tools Adds Road Trips, Game Alerts, Near Me Now And Trip Costs. Replay This Tour Any Time From Page Tutorial In The Hamburger Menu.',
+      body: 'Saved Keeps Every Room, Tour And Series You Favourited In One Place, And The State Directory Browses Rooms By Location. More Tools Adds Road Trips, Game Alerts, Near Me Now And Trip Costs. Replay This Tour Any Time From Page Tutorial In The Hamburger Menu.',
       target: 'saved|nav',
     },
   ],

@@ -186,12 +186,10 @@ test('map-bearing results keep discovery before subordinate content without losi
     assert.match(page, /<details className="pnm-map-directory-filters">/);
     assert.ok(page.indexOf('<details className="pnm-map-directory-filters">') < page.indexOf('<VenueMap'));
   }
-  // Venue detail (2026-11-28): the room's name (the DeepRouteSignalDeck hero, its H1)
-  // and the venue-header panel come first; the Location map follows them, so a phone
-  // reader is not shown a street map with no room name for a whole screen of scroll.
-  assert.ok(venue.indexOf('<DeepRouteSignalDeck') > 0);
-  assert.ok(venue.indexOf('<DeepRouteSignalDeck') < venue.indexOf('className="venue-header"'));
-  assert.ok(venue.indexOf('className="venue-header"') < venue.indexOf('<section className="map-section">'));
+  // Venue detail (2027-01-02): the room's name and its four answers, its games, its
+  // tournaments, and then the street map.
+  const order = ['<RoomAnswer', 'id="room-games"', 'id="room-tournaments"', '<section className="map-section">'].map((part) => venue.indexOf(part));
+  assert.ok(order.every((at, index) => at > (order[index - 1] ?? 0)), order.join(' '));
   assert.ok(venue.indexOf('<section className="map-section">') < venue.indexOf('<MapSurfaceFrame'));
   assert.ok(planner.indexOf('<MapSurfaceFrame') < planner.indexOf('className="rtp-stats-bar"'));
   assert.ok(search.indexOf('className="pnm-global-search-map gso-map"') < search.indexOf('className="gso-summary"'));

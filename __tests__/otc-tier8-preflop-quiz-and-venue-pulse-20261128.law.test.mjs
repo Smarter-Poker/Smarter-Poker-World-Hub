@@ -342,7 +342,7 @@ test('OTC TIER 8 LAW 2: /hub/venues/[id] mounts venue-stake-alert-btn beside Fol
   const venueSrc = read('pages/hub/venues/[id].js');
 
   // Button placement: right beside the Follow button inside .action-buttons
-  const followBtnIdx = venueSrc.indexOf("className={'action-btn follow-btn'");
+  const followBtnIdx = venueSrc.indexOf('onClick={handleFollow}');
   const stakeAlertBtnIdx = venueSrc.indexOf('data-testid="venue-stake-alert-btn"');
   const shareBtnIdx = venueSrc.indexOf('className="action-btn share-btn"');
   assert.ok(

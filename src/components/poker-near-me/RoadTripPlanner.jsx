@@ -779,7 +779,7 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                         <div className="rtp-map-shell" id={mapPanelId} hidden={!mapExpanded}>
                             <MapSurfaceFrame
                                 className="pnm-map-surface--road-trip"
-                                eyebrow="Route Intelligence"
+                                eyebrow="Your Route"
                                 title="Poker road trip map"
                                 detail={`${routeResult?.stops?.length || 0} stops · ${routeResult?.venues?.length || 0} rooms along this route`}
                                 onLayoutChange={handleMapLayoutChange}

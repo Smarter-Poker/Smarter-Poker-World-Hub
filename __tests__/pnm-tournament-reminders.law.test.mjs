@@ -108,6 +108,7 @@ test('a reminder that could not be sent is refused at once, and a failed save sa
 
 test('the button sets and cancels a reminder, and never claims one that was not saved', async () => {
   const calls = [];
+  const signups = [];
   let refuse = false;
   const fetch = async (url, options = {}) => {
     calls.push([options.method || 'GET', url]);
@@ -119,7 +120,7 @@ test('the button sets and cancels a reminder, and never claims one that was not 
   const window = { location: { pathname: '/hub/daily-tournaments', search: '' } };
   const mount = async (user, tournament) => {
     const { TournamentReminderButton } = load('src/components/poker-near-me/TournamentValueBadges.jsx', {
-      react: React, 'tournamentValue.mjs': value, authUtils: { getAuthUserId: () => user, getFreshAccessToken: async () => 'token' },
+      react: React, 'tournamentValue.mjs': value, authUtils: { getAuthUserId: () => user, getFreshAccessToken: async () => 'token' }, quickSignup: { openQuickSignup: (detail) => signups.push(detail) },
     }, { fetch, window });
     let tree;
     await renderer.act(async () => { tree = renderer.create(React.createElement(TournamentReminderButton, { tournament })); });
@@ -139,7 +140,12 @@ test('the button sets and cancels a reminder, and never claims one that was not 
   assert.match(tree.root.findByProps({ role: 'status' }).children.join(''), /Not Saved/);
   assert.deepEqual(calls.map(([method]) => method), ['GET', 'POST', 'DELETE', 'POST']);
 
-  assert.match((await mount(null, future)).root.findByType('a').props.href, /^\/auth\/login\?redirect=%2Fhub%2Fdaily-tournaments/);
+  // A guest sees the same button, and is asked to join by tapping it.
+  const guest = (await mount(null, future)).root.findByType('button');
+  assert.equal(guest.props.children, 'Remind Me');
+  guest.props.onClick();
+  assert.equal(signups[0].redirectPath, '/hub/daily-tournaments');
+  assert.equal(calls.length, 4, 'nothing is sent for a guest');
   for (const gone of [event({ event_date: '2020-01-05' }), event({ id: 'charity_4', event_date: '2099-01-05' }), event({ event_date: null })]) {
     assert.equal((await mount('me', gone)).toJSON(), null);
   }

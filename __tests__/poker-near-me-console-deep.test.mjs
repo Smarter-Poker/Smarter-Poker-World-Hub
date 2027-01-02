@@ -221,8 +221,6 @@ test('a long deck description folds behind a real Read More button, never out of
   assert.match(css, /\.pnm-deep-deck__description\[data-collapsed='true'\] \{[^}]*-webkit-line-clamp: 3;/);
   assert.match(css, /\.pnm-deep-deck__more \{[^}]*min-height: 44px;[^}]*chrome-row\.webp/);
   assert.doesNotMatch(css, /\.pnm-deep-deck__more:hover/);
-  const venue = read('pages/hub/venues/[id].js');
-  assert.match(venue, /kind="venue"\s+collapseDescription/);
 });
 
 test('a phrase heading prints on the stage, not inside the painted band', () => {
@@ -236,7 +234,7 @@ test('a phrase heading prints on the stage, not inside the painted band', () => 
   // One h1 per route either way: the painted band carries it when the
   // heading is a name, the stage carries it when the heading is a phrase.
   const page = read('src/components/poker-near-me/PokerNearMeLocationPage.jsx');
-  assert.match(page, /headTitle=\{placeLabel\}/);
+  assert.match(page, /<h1>\{title\}<\/h1>/);
 });
 
 test('the painted head keeps its own lines against the pre-console stylesheets', () => {
@@ -308,12 +306,11 @@ test('a venue logo never fills a photographic band', () => {
 
   const venue = read('pages/hub/venues/[id].js');
   assert.doesNotMatch(venue, /image=\{venue\.cover_photo_url \|\| venue\.profile_photo_url\}/);
-  assert.match(venue, /image=\{venue\.cover_photo_url \|\| null\}/);
 });
 
 test('the venue profile paints its waiting and not-found states', () => {
   const venue = read('pages/hub/venues/[id].js');
-  assert.match(venue, /import DeepRouteSignalDeck, \{ DeepRouteNotice \}/);
+  assert.match(venue, /import \{ DeepRouteNotice \}/);
   assert.match(venue, /title="Loading Venue"/);
   assert.match(venue, /title="Venue Not Found"/);
   assert.match(venue, /role="status" aria-live="polite"/);
@@ -333,8 +330,9 @@ test('a directory keeps every link while staying a readable length', () => {
   assert.match(page, /cities\.slice\(DIRECTORY_CARD_LIMIT\)/);
   assert.match(page, /venuesWithCashGames\.slice\(DIRECTORY_CARD_LIMIT\)/);
   assert.match(page, /venuesWithCashGames\.slice\(0, DIRECTORY_CARD_LIMIT\)/);
-  // Nothing is hidden behind a toggle.
-  assert.doesNotMatch(page, /<details/);
+  // No room, state or city is behind a toggle; the site-wide comparisons are, and come last.
+  assert.equal(page.split('<details').length, 2);
+  assert.ok(page.indexOf('<details') > page.lastIndexOf('<DirectoryIndex'));
   assert.doesNotMatch(page, /display:\s*none/);
 
   const series = read('pages/hub/poker-series.js');
@@ -438,7 +436,7 @@ test('the deep surfaces keep their routes, canonicals and crawlable links', () =
     assert.ok(exists(file), file);
   }
   const location = read('src/components/poker-near-me/PokerNearMeLocationPage.jsx');
-  assert.match(location, /breadcrumbs=\{\[/);
+  assert.match(location, /<nav aria-label="Breadcrumb">/);
   assert.match(location, /PokerNearMeFamilyNav/);
   assert.match(location, /serializePokerJsonLd/);
   assert.match(location, /canonical=\{canonical\}/);

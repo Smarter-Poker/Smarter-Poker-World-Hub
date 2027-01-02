@@ -273,7 +273,9 @@ async function scrollThrough(page: Page) {
 
 async function expectChrome(page: Page, path: string, viewportHeight: number) {
   const header = page.locator('[data-header-art]').first();
-  await expect(header, `${path} has a #SmarterDesign image header`).toBeVisible({ timeout: 30_000 });
+  // On a phone a room's own name is the title of its page, so the picture strip gives up its place.
+  const room = /^\/hub\/venues\//.test(path) && (page.viewportSize()?.width ?? 0) <= 768;
+  await expect(room ? page.getByTestId('room-answer') : header, `${path} has its header`).toBeVisible({ timeout: 30_000 });
   const help = header.locator('.sd-header-help');
   await expect(help, `${path} header carries the chrome "?"`).toHaveCount(1);
   await expect(help.locator('img')).toHaveAttribute('src', /\/images\/smarterdesign\/header-help\.webp/);
@@ -367,7 +369,7 @@ async function pageSpecificFixes(page: Page, key: string) {
   }
   if (key === 'more') {
     for (const tool of ['.road-trip-planner', '.trip-calc', '.near-me-feed', '.tournament-alerts', '.social-layer', '.peak-activity-heatmap']) {
-      await expect(page.locator(tool).first(), `Discovery Tools mounts ${tool}`).toBeAttached({ timeout: 30_000 });
+      await expect(page.locator(tool).first(), `More Tools mounts ${tool}`).toBeAttached({ timeout: 30_000 });
     }
   }
   if (key === 'venue') {
@@ -378,14 +380,13 @@ async function pageSpecificFixes(page: Page, key: string) {
     await expect(games.locator('.pnm-usual-day__bars i'), 'and the whole day').toHaveCount(24);
     await expect(games.getByText('Not A Live Count')).toBeVisible();
     await expect(page.locator('[data-live-block="spread"]').getByText('5/10 Pot Limit Omaha')).toBeVisible();
-    const deck = page.locator('.pnm-deep-deck').first();
-    await expect(deck, 'the venue hero renders').toBeVisible({ timeout: 30_000 });
-    const name = (await deck.locator('h1, .pnm-deep-deck__heading').first().innerText()).trim();
-    expect(name.length, 'the hero names the venue').toBeGreaterThan(2);
+    const answer = page.getByTestId('room-answer');
+    await expect(answer, 'the room answers first').toBeVisible({ timeout: 30_000 });
+    expect((await answer.locator('h1').innerText()).trim().length, 'and is named').toBeGreaterThan(2);
     const map = page.locator('.map-section').first();
     if (await map.count()) {
       const order = await page.evaluate(() => {
-        const d = document.querySelector('.pnm-deep-deck')!;
+        const d = document.querySelector('[data-testid="room-answer"]')!;
         const m = document.querySelector('.map-section')!;
         return {
           domFirst: !!(d.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -393,8 +394,8 @@ async function pageSpecificFixes(page: Page, key: string) {
           mapTop: m.getBoundingClientRect().top,
         };
       });
-      expect(order.domFirst, 'the hero comes before the map section in the document').toBe(true);
-      expect(order.deckTop, 'the hero is drawn above the map section').toBeLessThan(order.mapTop);
+      expect(order.domFirst, 'the answer comes before the map section in the document').toBe(true);
+      expect(order.deckTop, 'the answer is drawn above the map section').toBeLessThan(order.mapTop);
     }
   }
 }
@@ -426,8 +427,8 @@ for (const route of ROUTES) {
         await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
 
         await expectChrome(page, route.path, vp.height);
-        // Two of the five tabs are buttons, and a site-wide phone rule made those two larger.
-        const tabSizes = await page.locator('nav.pnm-explore > a, nav.pnm-explore > button').evaluateAll((tabs) => tabs.map((tab) => getComputedStyle(tab).font));
+        // The tabs on the screen: two are buttons, and a site-wide phone rule once made those two larger.
+        const tabSizes = await page.locator('nav.pnm-explore > a, nav.pnm-explore > button').evaluateAll((tabs) => tabs.filter((tab) => (tab as HTMLElement).offsetParent).map((tab) => getComputedStyle(tab).font));
         expect(new Set(tabSizes).size, `${route.path} top tabs share one type: ${tabSizes.join(' | ')}`).toBeLessThanOrEqual(1);
         await scrollThrough(page);
         await pageSpecificFixes(page, route.key);
@@ -1092,4 +1093,58 @@ test('a guest who checks in is asked to sign in, and is never told it worked', a
   }
   expect(sent).toEqual([]);
   await expect(page.locator('body')).not.toContainText('Checked In!');
+});
+
+// Owner order 2027-01-02: answer first. These hold the answer on the first screen of a phone.
+test('a room page answers on its first screen: tables, stakes, hours, next tournament, and what to do', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  const answer = page.getByTestId('room-answer');
+  await expect(answer.locator('h1')).toHaveCount(1);
+  await expect(page.locator('h1')).toHaveCount(1);
+  for (const label of ['Tables Now', 'Stakes', 'Hours', 'Next Tournament']) {
+    const tile = answer.locator('dt', { hasText: label });
+    await expect(tile).toBeVisible({ timeout: 30_000 });
+    const bottom = await tile.evaluate((el) => el.parentElement!.getBoundingClientRect().bottom);
+    expect(bottom, `${label} is on the first screen`).toBeLessThan(700);
+  }
+  await expect(answer.getByRole('button', { name: 'Save Room' })).toBeInViewport();
+  // Nothing floats over it asking for an account or an email.
+  await expect(page.getByTestId('guest-conversion-bar')).toHaveCount(0);
+  await expect(page.locator('[data-smarter-conversion-cta]')).toHaveCount(1);
+});
+
+test('the lobby says where to play, from the game the player saved, and remembers it for Daily Tournaments', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: VENUES[2].latitude, longitude: VENUES[2].longitude });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/poker-near-me/lobby', { waitUntil: 'load' });
+  const pick = page.getByTestId('tonight-pick');
+  await expect(async () => {
+    const find = page.locator('button.pnm-feature');
+    if (await find.isVisible()) await find.click({ timeout: 2000 });
+    await expect(pick).toBeVisible({ timeout: 4000 });
+  }).toPass({ timeout: 40_000 });
+  await expect(pick.locator('h2')).toBeInViewport();
+  await expect(pick.getByTestId('tonight-first').or(pick.getByTestId('tonight-online'))).toBeVisible({ timeout: 30_000 });
+  await pick.getByRole('button', { name: /Change/ }).click();
+  const mine = page.locator('#nearby-game-filters');
+  await mine.getByLabel('I Play').selectOption('TOURNAMENT');
+  await mine.getByLabel('Tournament Buy-In').selectOption('250');
+  await expect(pick).toContainText('Tournaments · Up To $250');
+  await page.goto('/hub/daily-tournaments', { waitUntil: 'load' });
+  await expect(page.locator('#dt-buyin-filter')).toHaveValue('Up To $250', { timeout: 30_000 });
+});
+
+test('the Live Games map shows rooms before an area is chosen', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.addInitScript(() => localStorage.removeItem('pnm_manual_area_v1'));
+  await page.goto('/hub/poker-near-me/live-games', { waitUntil: 'load' });
+  const toggle = page.locator('.pnm-live-map-toggle');
+  await expect(toggle).toBeVisible({ timeout: 30_000 });
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  await expect.poll(() => page.locator('#pnm-live-games-map :is(.pnm-painted-marker, .pnm-painted-cluster)').count(), { timeout: 30_000 }).toBeGreaterThan(0);
 });

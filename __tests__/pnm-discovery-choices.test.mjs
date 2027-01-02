@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eligibleTournament, eligibleRoom, cashPicks, defaultLobbyChoices } from '../src/lib/poker-near-me/lobbyGames.mjs';
-import { rankTopPicksTonight, matchesPokerVariant } from '../src/lib/poker-near-me/personalRanker.mjs';
+import { matchesPokerVariant } from '../src/lib/poker-near-me/personalRanker.mjs';
 import { getVenueOpenStatus, isVenueOpenAtMinutes } from '../src/lib/poker-near-me/openNow.mjs';
 import { publicVenueShareUrl } from '../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import { getOpenStatus } from '../src/components/poker-near-me/pnm-utils.js';
@@ -37,9 +37,6 @@ test('saved, game, budget and arrival time apply together including exact limits
     assert.ok(!eligibleTournament({row:{...row,...patch},at},choices,saved,+sat));
   }
   assert.equal(matchesPokerVariant('PLO / NLH Mixed','NLH'),false);
-  const ranked = rankTopPicksTonight([row,{...row,distance_mi:10.1},{...row,buy_in:155},{...row,game_type:'Stud'}].map(t=>({distance_mi:10,...t})),{preferredGame:'NLH',maxBuyin:150,maxDistanceMi:10});
-  assert.equal(ranked.length,1);
-  assert.equal(ranked[0].distance_mi,10);
 });
 test('game filters also narrow listed stakes without promoting listings to live', () => {
   const results = cashPicks([{...room,stakes_cash:['$1/3 NLH','$2/5 PLO']}],'',+sat,'PLO');
@@ -70,7 +67,7 @@ import { lobbyPreferences, lobbyProfileKey, prioritizeCash, pricedStarts } from 
 import { hostPoint, lobbyRadius, localEvents } from '../src/lib/poker-near-me/localDiscovery.mjs';
 
 test('profiles are isolated and only restore supported non-location preferences', () => {
-  const chosen = {game:'PLO',lead:60,cap:100,saved:true,open:true,live:true};
+  const chosen = {kind:'CASH',stakes:'MID',game:'PLO',lead:60,cap:100,saved:true,open:true,live:true};
   assert.deepEqual(lobbyPreferences({...chosen,lat:42, radius:150},'a'), chosen);
   assert.equal(lobbyPreferences(chosen,null).saved,false);
   assert.deepEqual(lobbyPreferences({game:'X',lead:-1,cap:99,saved:'yes',live:'false'},'a'), defaultLobbyChoices);

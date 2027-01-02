@@ -1,5 +1,5 @@
 /**
- * MoreTabPanel: the Discovery Tools section of Poker Near Me.
+ * MoreTabPanel: the More Tools section of Poker Near Me.
  *
  * Mobile phase 3 (docs/mobile-standard/ALWAYS-DISPLAYED-MOBILE-STANDARD.md):
  * this used to be a second tab set (overview / roadtrip / social / alerts /

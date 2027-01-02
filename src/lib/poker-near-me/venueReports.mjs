@@ -21,6 +21,8 @@
 
 export const VENUE_REPORT_FIELDS = Object.freeze([
   { id: 'time', label: 'Wrong Time' },
+  { id: 'hours', label: 'Wrong Hours' },
+  { id: 'stakes', label: 'Wrong Stakes' },
   { id: 'closed', label: 'Room Closed' },
   { id: 'phone', label: 'Wrong Phone' },
   { id: 'address', label: 'Wrong Address' },

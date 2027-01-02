@@ -16,10 +16,16 @@ export const isEnough = (rows) => rows.length >= ENOUGH.games && roomsIn(rows) >
 
 const COLUMNS = 'bravo_slug, venue_name, game_name, buyin_range, runs_schedule, source';
 
-/** Once a day, from the hourly job. A thin read never replaces a good copy. */
+/**
+ * Once a day, from a job that runs every few minutes. It asks once an hour whether today's copy is
+ * there, so a missed run or a thin read is made good within the hour. A thin read never replaces a good copy.
+ */
 export async function keepListings(sb, { nowMs = Date.now() } = {}) {
   const clock = new Date(nowMs);
-  if (clock.getUTCHours() !== 12 || clock.getUTCMinutes() < 10 || clock.getUTCMinutes() >= 15) return { skipped: true };
+  if (clock.getUTCMinutes() < 10 || clock.getUTCMinutes() >= 15) return { skipped: true };
+  const { data: copy, error: copyError } = await sb.from('scraper_watchdog_state').select('updated_at').eq('key', KEY).maybeSingle();
+  if (copyError) throw new Error(`listings copy: ${copyError.message}`);
+  if (copy && nowMs - Date.parse(copy.updated_at) < 23 * 60 * 60 * 1000) return { skipped: true };
   const rows = [];
   for (let page = 0; page < 12; page += 1) {
     const { data, error } = await sb.from('venue_live_tables').select(COLUMNS)

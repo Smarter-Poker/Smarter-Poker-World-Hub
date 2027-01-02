@@ -80,7 +80,7 @@ test('cash games match the live-tables catalog by stakes and game, and say when 
   ] };
   const nl = matchingCashGames(entry, { stakes: [2, 5], gameType: 'NLH' });
   assert.equal(nl.length, 1, 'modelled rows never count as a match');
-  assert.match(cashGameEvidenceLabel(nl), /Listed, Live Count Unknown/);
+  assert.match(cashGameEvidenceLabel(nl), /Listed, Ask For Tables/);
   assert.match(cashGameEvidenceLabel(matchingCashGames(entry, { stakes: [2, 5], gameType: 'PLO' })), /2 Tables Reported/);
 });
 

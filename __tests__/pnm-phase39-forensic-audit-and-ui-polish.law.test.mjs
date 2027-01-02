@@ -87,6 +87,5 @@ test('Phase 39 P1/P2: register.js, clock.js, commander/venues/[id], embeds, clai
   assert.match(claimSrc, /claim_venue_empty_search/);
 
   const locSrc = read('src/components/poker-near-me/PokerNearMeLocationPage.jsx');
-  assert.match(locSrc, /label: stateCode \? 'Cities Represented' : 'States Represented'/);
-  assert.match(locSrc, /label: degraded \? 'Snapshot Date' : 'Directory Check'/);
+  assert.match(locSrc, /<h1>\{title\}<\/h1>/);
 });

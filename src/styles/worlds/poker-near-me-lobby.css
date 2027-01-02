@@ -211,10 +211,7 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
     width: calc(100vw - 24px) !important;
   }
 
-  .pnm-lobby-page .lobby-card-scroll {
-    align-items: center !important;
-    padding: 8px 12px 18px !important;
-  }
+
 
   .pnm-lobby-page .lobby-card-scroll > div:first-child,
   .pnm-lobby-page .lobby-card-scroll > div:last-child {

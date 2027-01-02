@@ -78,10 +78,7 @@ body.world-poker-near-me .hgd-filter-console {
   min-width: 0;
 }
 
-body.world-poker-near-me .hgd-filter-console__body {
-  gap: 18px;
-  padding-inline: 10%;
-}
+
 
 body.world-poker-near-me .hgd-panel-heading,
 body.world-poker-near-me .hgd-location-readout,

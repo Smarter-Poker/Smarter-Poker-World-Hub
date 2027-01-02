@@ -43,6 +43,5 @@ test('the hero, header and facts no longer repeat each other', () => {
   assert.doesNotMatch(page, /\{ label: 'Player Rating', value:/, 'the header PlayerRatingDisplay is the one rating');
   assert.doesNotMatch(page, /className="venue-location"/, 'city and state are the deck Location readout');
   assert.doesNotMatch(page, /'action-btn save-btn'/, 'Save lives once, in the deck actions');
-  assert.match(page, /\{isSaved \? 'Saved' : 'Save Venue'\}/);
-  assert.match(page, /kind="venue"\s+collapseDescription/);
+  assert.match(page, /\{isSaved \? 'Saved' : 'Save Room'\}/);
 });

@@ -1,3 +1,4 @@
+import { openQuickSignup } from '../seo/quickSignup';
 import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 import React, { useEffect, useState } from 'react';
 import { computeTournamentValueBadges, tournamentReminderPlan } from '../../lib/poker-near-me/tournamentValue.mjs';
@@ -140,10 +141,10 @@ export function TournamentReminderButton({ tournament, timeZone, className, styl
 
   if (!account) {
     return (
-      <a className={className} style={style} data-testid="tournament-reminder"
-        href={`/auth/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}>
-        Sign In For A Reminder
-      </a>
+      <button type="button" className={className} style={style} data-testid="tournament-reminder"
+        onClick={() => openQuickSignup({ source: 'tournament_reminder', title: 'Get A Reminder Before It Starts, Free', redirectPath: window.location.pathname + window.location.search })}>
+        Remind Me
+      </button>
     );
   }
 

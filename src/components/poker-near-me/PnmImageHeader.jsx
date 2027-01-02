@@ -83,7 +83,7 @@ export const PNM_HEADERS = Object.freeze({
     ],
   },
   more: {
-    title: 'Discovery Tools',
+    title: 'More Tools',
     help: [
       'Plan a road trip, compare rooms, review game trends, set alerts and see what other players are sharing.',
     ],

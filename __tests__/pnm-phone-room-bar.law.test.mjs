@@ -18,9 +18,8 @@ test('the bar styles reach a Link and keep one row', () => {
   assert.match(bar, /font-size: clamp\(11px, 3\.3vw, 13px\) !important/, 'the label fits its button');
 });
 
-test('the bar takes the footer place when the footer is hidden, and only Explore is the filled nav button', () => {
+test('the bar takes the footer place when the footer is hidden, and no nav button looks permanently pressed', () => {
   assert.match(read('pages/hub/venues/[id].js'), /data-footer-hidden="true"\][\s\S]{0,160}\.venue-mobile-sticky-bar \{\s*bottom: 0;/);
   const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
-  assert.match(css, /nav\.pnm-explore > button\[aria-label="Explore Poker"\] \{/);
-  assert.doesNotMatch(css, /nav\.pnm-explore > button \{/);
+  assert.match(css, /nav\.pnm-explore > button\[aria-label="Explore Poker"\] \{[^}]*background:var\(--discovery-glass\)!important/);
 });

@@ -74,3 +74,19 @@ export const pokerMapBoundsContract = Object.freeze({
   coordinatePrecision: 4,
   supportsDateLine: true,
 });
+
+/**
+ * Where a map opens before a player has chosen an area: the part of the country their clock is
+ * set to. On a phone the whole country is an inch tall, between Canada and Colombia. A time zone
+ * is not a location, needs no permission and is never sent.
+ */
+export const US_BOUNDS = Object.freeze([[24.396308, -125.0], [49.384358, -66.93457]]);
+const REGIONS = [
+  [/^America\/(New_York|Detroit|Toronto|Kentucky\/|Indiana\/(Indianapolis|Marengo|Petersburg|Vevay|Vincennes|Winamac))/, [[30.0, -87.0], [44.5, -71.5]]],
+  [/^America\/(Chicago|Menominee|Winnipeg|Indiana\/(Knox|Tell_City)|North_Dakota\/)/, [[28.5, -99.5], [45.5, -85.5]]],
+  [/^America\/(Denver|Boise|Phoenix|Edmonton)/, [[31.5, -115.5], [47.5, -102.5]]],
+  [/^America\/(Los_Angeles|Vancouver|Tijuana)/, [[32.3, -124.5], [48.5, -112.5]]],
+];
+export function openingBounds(timeZone) {
+  return REGIONS.find(([zone]) => zone.test(String(timeZone || '')))?.[1] || US_BOUNDS;
+}

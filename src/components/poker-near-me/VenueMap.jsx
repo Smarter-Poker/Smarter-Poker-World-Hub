@@ -1,3 +1,4 @@
+import { US_BOUNDS, openingBounds } from '../../lib/poker-near-me/mapBounds';
 import { bindMapViewport, scopedMapRows } from '../../lib/poker-near-me/mapViewport.mjs';
 /**
  * Venue Map — Premium US-Only Leaflet Map with Neon Markers
@@ -381,8 +382,9 @@ export default function VenueMap({
     const { map } = session;
     mapSessionRef.current = session;
 
-    // Fit to US bounds
-    map.fitBounds(usBounds, { padding: [20, 20], maxZoom: 6 });
+    // A narrow screen opens on the player's side of the country until they choose an area.
+    const narrow = container.clientWidth < 600 && !homeGameDirectory && !userLocation && !centerLocation;
+    map.fitBounds(narrow ? openingBounds(Intl.DateTimeFormat().resolvedOptions().timeZone) : usBounds, { padding: narrow ? [4, 4] : [20, 20], maxZoom: 6 });
 
     mapInstanceRef.current = map;
 
@@ -774,7 +776,12 @@ export default function VenueMap({
       if (userLatLng && !homeGameDirectory) framePoints.push(userLatLng);
       if (framePoints.length > 0) {
         const resultBounds = L.latLngBounds(framePoints);
-        if (resultBounds.isValid()) {
+        // Every room in the country, Alaska and Puerto Rico included, is not a view a phone can use.
+        const nationwide = !homeGameDirectory && !userLatLng && resultBounds.getEast() - resultBounds.getWest() > 45;
+        if (nationwide) {
+          const phone = mapInstanceRef.current.getSize().x < 600;
+          mapInstanceRef.current.fitBounds(phone ? openingBounds(Intl.DateTimeFormat().resolvedOptions().timeZone) : US_BOUNDS, { padding: [4, 4], maxZoom: 6 });
+        } else if (resultBounds.isValid()) {
           mapInstanceRef.current.fitBounds(resultBounds, { padding: [34, 34], maxZoom: 12 });
         }
       }

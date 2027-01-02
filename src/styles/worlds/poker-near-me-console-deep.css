@@ -77,8 +77,8 @@ body.world-poker-near-me .venue-console-body :is(.form-input, .form-select) {
   border-radius: 0 !important;
 }
 body.world-poker-near-me .venue-console-body :is(button, a, input, select):focus-visible { outline: 2px solid #8fd4ff; outline-offset: -5px; }
-body.world-poker-near-me .venue-console-body .bttg-title-row { min-width: 0; }
-body.world-poker-near-me .venue-console-body .bttg-title-row .pnc-icon { width: 36px; height: 36px; flex: 0 0 36px; }
+
+
 body.world-poker-near-me .venue-console-body .section-title .pnc-icon { width: 32px; height: 32px; margin-right: 8px; vertical-align: middle; }
 body.world-poker-near-me .venue-console-body .empty-section-card .pnc-icon { width: 48px; height: 48px; }
 body.world-poker-near-me .venue-console-body :is(.bttg-header, .bttg-game-eta-row) { flex-wrap: wrap; }
