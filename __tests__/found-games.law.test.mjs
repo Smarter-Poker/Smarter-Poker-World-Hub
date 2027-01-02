@@ -1138,3 +1138,11 @@ test('a shared bar has its own name and one address, and a private host has neit
   assert.match(page, /: <SEOHead noindex/);
   assert.match(page, /map\(\(night\) => night\.id\)\.sort\(\)\[0\]/, 'every night of a bar names one page for search engines');
 });
+
+test('the bar poker list is as wide as the phone on Home Games Near Me', () => {
+  const page = readFileSync(new URL('../pages/hub/home-games/near-me.js', import.meta.url), 'utf8');
+  const centered = page.match(/style=\{\{[^}]*margin: '[^']*auto[^}]*\}\}/g);
+  assert.ok(centered.length >= 2);
+  for (const style of centered) assert.match(style, /width: '100%'|textAlign/, 'a centered child of a grid shrinks to its words');
+  assert.match(readFileSync(new URL('../scripts/qualification/pokerNearMeLive.mjs', import.meta.url), 'utf8'), /home-games\/near-me[\s\S]*width >= 280/, 'and the live phone check measures it');
+});

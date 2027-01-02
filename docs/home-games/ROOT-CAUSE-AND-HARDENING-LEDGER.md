@@ -354,6 +354,7 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | One Player's Failed Note Could Stop The Weekly Note For Everyone After Them. | One loop, one error, no second try: the job ran in a single minute. | Each player is tried alone, a town is read once, and the note has eighteen minutes. | `found-games.law.test.mjs` |
 | A Player Who Said "I'm Going" Could Be Counted Twice, Or Shown As Going Next Week Too. | The page added one to its own number, and the saved answer carried no date. | The server counts, and each answer names its night. | `found-games.law.test.mjs` |
 | A Start Time Staff Had Refused Could Come Back. | Only the last suggestion was remembered, so a newer one erased the refusal. | Every refused time is kept for its game. | `found-games.law.test.mjs` |
+| The Bar Poker List On Home Games Near Me Was 24 Pixels Wide On A Phone From January 1. | It was added as a centered child of a grid, and such a child is only as wide as its smallest word. The list opens with the page, and no check measured it: the page did not scroll sideways and every word was present. | The child is told its width, a test refuses a centered child of that page without one, and the check that opens Poker Near Me on a phone every four hours measures the list on all three pages that hold it. | `found-games.law.test.mjs`, `pokerNearMeLive.mjs` |
 
 ## Club Commander
 

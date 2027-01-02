@@ -839,6 +839,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             </div>
           </div>
         )}
+        {/* A centered child of this page's grid is only as wide as its words unless it is told its width. */}
         <div style={{ width: '100%', maxWidth: 980, margin: '24px auto', padding: '0 12px' }}>
           <ImportedHomeGames near={coords} startOpen />
         </div>
