@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { findFriends, friendSearchLength } from '../src/lib/store/friendSmartFind.mjs';
 
 const friends = [
@@ -31,4 +32,13 @@ test('accents are ignored and one slip is forgiven only when nothing matches', (
 test('a missing list or empty names never throw', () => {
   assert.deepEqual(ids('river', null), []);
   assert.deepEqual(ids('river', [{ id: 'x' }]), []);
+});
+
+test('a gift is the whole number typed, never a reading of "1.5" or "1e3"', () => {
+  const src = readFileSync(
+    new URL('../src/components/store/DiamondWalletModal.jsx', import.meta.url),
+    'utf8'
+  );
+  assert.ok(src.includes('/^\\d+$/.test(typedAmount)'));
+  assert.ok(!src.includes('parseInt(transferAmount'));
 });
