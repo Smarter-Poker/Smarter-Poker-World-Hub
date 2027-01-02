@@ -17722,7 +17722,7 @@ export async function recoverStrandedOwnerApprovalDrafts(
       const vRes = await supabase
         .from('poker_venues')
         .select('id, is_active, is_suppressed, website_health_status')
-        .in('id', venueIds);
+        .in('id', venueIds.slice(0, 100));
       if (!vRes?.error && Array.isArray(vRes?.data)) {
         for (const v of vRes.data) {
           if (v?.id != null) venueStateMap.set(Number(v.id), v);

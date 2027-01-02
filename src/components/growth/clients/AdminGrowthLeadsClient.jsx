@@ -6271,7 +6271,7 @@ export default function AdminGrowthLeadsConsole() {
                     !draftBatchReviewNote.trim()
                   }
                   onClick={() => {
-                    const selectedRows = (autoOutreachQueue || []).filter((r) =>
+                    const selectedRows = (resolvedAutoOutreach.items || []).filter((r) =>
                       selectedDraftIds.includes(r.id)
                     );
                     const first = selectedRows[0];
