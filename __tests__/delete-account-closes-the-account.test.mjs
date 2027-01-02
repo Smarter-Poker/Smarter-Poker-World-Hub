@@ -359,6 +359,17 @@ test('a financial refusal carries its blockers for support', async () => {
   assert.deepEqual(res.body.blockers, blockers);
 });
 
+test('an agent is told what is still open and in which club, and never to give up a role', async () => {
+  const closed = { ok: false, reason: 'club_agent', open: '40.00 Credit Owed, 7.00 Commission Unpaid', club: 'Aces' };
+  const { res, refusals } = await invoke({ closed });
+  assert.equal(res.statusCode, 400);
+  assert.equal(
+    res.body.error,
+    'Still open from your time as an agent in Aces: 40.00 Credit Owed, 7.00 Commission Unpaid. Settle it with the club, then close your account.'
+  );
+  assert.doesNotMatch(refusals.club_agent, /agent role/);
+});
+
 for (const reason of ['something_new', 'constructor', undefined]) {
   test(`an unknown refusal (${String(reason)}) answers 500 and closes nothing`, async () => {
     const { calls, res } = await invoke({ closed: { ok: false, reason } });
