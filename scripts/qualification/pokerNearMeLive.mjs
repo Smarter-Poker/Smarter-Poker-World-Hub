@@ -136,15 +136,47 @@ await step('Today has tournaments', async () => {
   need(rooms >= 40, `only ${rooms} rooms have a tournament today`);
   return `${rooms} rooms`;
 });
-await step('A room page opens', async () => {
+// Answers first is the whole redesign of 2027-01-02. It is measured, not only present: games, hours,
+// rake and distance were all on the page before, two screens down under a sign-up box.
+await step('A room page answers on its first screen', async () => {
   await open('/hub/venues/3096');
-  await page.waitForSelector('h1', { timeout: 20000 });
-  return (await page.locator('h1').first().innerText()).slice(0, 60);
+  const answers = page.locator('[data-testid="room-answer"] dl > div');
+  await answers.first().waitFor({ timeout: 30000 });
+  await page.waitForTimeout(3000);
+  const found = await answers.evaluateAll((all) => all.map((one) => ({ text: one.innerText.replace(/\s+/g, ' ').trim(), bottom: one.getBoundingClientRect().bottom })));
+  need(found.length === 4 && found.every((one) => one.text), `it gives ${found.length} answers of 4`);
+  const low = found.find((one) => one.bottom > 760);
+  need(!low, `"${low?.text}" is below the first screen`);
+  need(await page.locator('[data-testid="guest-conversion-bar"]').count() === 0, 'a sign-up bar covers it');
+  return found.map((one) => one.text).join(' | ').slice(0, 160);
+});
+await step('The front page names a place to play', async () => {
+  await open('/hub/poker-near-me/lobby');
+  const pick = page.locator('[data-testid="tonight-pick"]');
+  await pick.waitFor({ timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector('[data-testid="tonight-first"]'), null, { timeout: 30000 });
+  const words = (await pick.innerText()).replace(/\s+/g, ' ');
+  need(/Away/.test(words), `it does not say how far: ${words.slice(0, 120)}`);
+  return words.slice(0, 140);
+});
+await step('The Live Games map has pins on a first visit', async () => {
+  const visitor = await browser.newContext({ ...devices['iPhone 14 Pro'] });
+  try {
+    const first = await visitor.newPage();
+    await first.goto(`${base}/hub/poker-near-me/live-games`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    const toggle = first.locator('.pnm-live-map-toggle');
+    await toggle.waitFor({ timeout: 30000 });
+    await first.waitForTimeout(3000);
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    const pins = first.locator('#pnm-live-games-map :is(.pnm-painted-marker, .pnm-painted-cluster)');
+    await pins.first().waitFor({ state: 'attached', timeout: 30000 });
+    return `${await pins.count()} pins`;
+  } finally { await visitor.close(); }
 });
 await step('A table estimate says what it rests on', async () => {
   const feed = await (await context.request.get(`${base}/api/poker/live-tables`)).json();
-  const room = feed.venues?.find((one) => one.tables_running_total > 0 && one.venue_id);
-  if (!room) return 'no room has tables running right now';
+  const room = feed.venues?.find((one) => one.tables_running_simulated > 0 && one.venue_id);
+  if (!room) return 'no room has an estimate right now';
   await open(`/hub/venues/${room.venue_id}`);
   const line = page.locator('[data-testid="estimate-basis"]').first();
   for (let down = 0; down < 8 && !(await line.count()); down += 1) { await page.mouse.wheel(0, 700).catch(() => {}); await page.evaluate(() => window.scrollBy(0, 700)); await page.waitForTimeout(700); }

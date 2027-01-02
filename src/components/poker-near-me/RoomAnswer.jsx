@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { findNextStartingTournament } from '../../lib/poker-near-me/tournamentValue.mjs';
-import { venueLiveGameSections } from '../../lib/poker-near-me/venueLiveGameSections.mjs';
+import { stakesLine, venueLiveGameSections } from '../../lib/poker-near-me/venueLiveGameSections.mjs';
 import { ROOM_IS_SHUT } from '../../lib/poker-near-me/usualTables.mjs';
 import styles from './RoomAnswer.module.css';
 
@@ -21,15 +21,6 @@ export function tablesNow(entry, { loading = false, shut = false } = {}) {
   if (live.tablesEstimated > 0) return { value: `About ${many(live.tablesEstimated, 'Table')}`, note: 'From Its Usual Games' };
   if (live.hasEstimate) return { value: 'Usually None', note: 'At This Hour' };
   return { value: 'Ask The Room', note: 'Games Listed Below' };
-}
-
-/** The room's three steadiest stakes, as it lists them. */
-export function stakesLine(stakes) {
-  const listed = (Array.isArray(stakes) ? stakes : []).map((stake) => String(stake || '').trim()).filter((stake) => /[a-z]{2}/i.test(stake));
-  // "$1/$3, $2/$5 NLH" says it once.
-  const shown = listed.slice(0, 3).map((stake) => stake.match(/^(\S+)\s+(.+)$/) || [stake, stake, '']);
-  const value = shown.map(([, size, game], index) => (game && game !== shown[index + 1]?.[2] ? `${size} ${game}` : size)).join(', ');
-  return { value: value || 'Ask The Room', note: listed.length > 3 ? `And ${listed.length - 3} More Below` : listed.length ? 'Cash Games' : 'None Listed' };
 }
 
 const dayOf = (minutes, timeZone, now) => {
@@ -75,7 +66,7 @@ export default function RoomAnswer({ venue, logo, type, entry, loading, openStat
       </div>
       <dl className={styles.tiles}>
         <Tile label="Tables Now" {...tablesNow(entry, { loading, shut })} href="#room-games" />
-        <Tile label="Stakes" {...stakesLine(venue.stakes_cash)} href="#room-games" />
+        <Tile label="Stakes" {...stakesLine(venue.stakes_cash, entry)} href="#room-games" />
         <Tile label="Hours" value={shut ? 'Check First' : openStatus?.label || hours || 'Ask The Room'} note={shut ? venue.hours : openStatus?.label && hours && !/24/.test(hours) && hours !== openStatus.label ? hours : 'Poker Room'} />
         <Tile label="Next Tournament" {...nextTournament(tournaments, timeZone, now)} href="#room-tournaments" />
       </dl>

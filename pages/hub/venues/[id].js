@@ -2980,7 +2980,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         );
                       })}
                     </div>
-                    <p className="bravo-live-source">Source: Bravo Poker Live</p>
+                    <p className="bravo-live-source">{'Source: ' + live.observedSource}</p>
                   </div>
                 )}
                 {live.hasEstimate && (

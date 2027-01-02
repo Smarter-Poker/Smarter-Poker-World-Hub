@@ -4117,6 +4117,12 @@
       "sha256": "1a74c045bb762fed7066f6821072950ea09b2dfc1d49dbaed0f9cbefe83990bd",
       "installedVersion": "20270102163527",
       "installedName": "a_saved_room_says_when_it_changes"
+    },
+    {
+      "path": "supabase/migrations/20270102170738_a_bigger_guarantee_is_read_where_it_is_written.sql",
+      "sha256": "262c9628e916f45bd12615e346c976ca61b344396ceec0f0f2d91434c70a13ed",
+      "installedVersion": "20270102170738",
+      "installedName": "a_bigger_guarantee_is_read_where_it_is_written"
     }
   ]
 }
