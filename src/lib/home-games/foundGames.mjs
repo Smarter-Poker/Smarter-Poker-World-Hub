@@ -473,9 +473,9 @@ const zipClock = (state, zip) => (state === 'TN' ? /^37[46-9]/.test(zip) ? 'Amer
   : state === 'IN' && /^(?:46[34]|47[67])/.test(zip) ? 'America/Chicago' : null);
 // The page of one bar as lines of text, for the leagues that print a street and a phone only there.
 const lines = (html) => visible(html.replace(/<(?:br|\/p|\/div|\/td|\/tr|\/h\d|\/a|\/li)\b[^<>]*>/gi, '\n')).replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').split('\n').map(text).filter(Boolean);
-/** One bar and one start of a feed as the night a schedule page would print, or nothing. */
 // A league that files a bar under its weekday runs it every week.
 const NAMES_DAY = /\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b/i;
+/** One bar and one start of a feed as the night a schedule page would print, or nothing. */
 function feedNight({ bar, day, date, at, city, state, timezone, phone, ...place }) {
   const venue = tidyBar(bar);
   const typed = text(city).replace(/^N\. /, 'North ');
