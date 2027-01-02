@@ -205,6 +205,24 @@ test('a club that was declined or has left may apply again, to the union it is l
   assert.match(open.body.error, /Already Have An Open Application/);
 });
 
+test('an owner reads where his club stands, and what is left to do; nobody else does', async () => {
+  const ask = { action: 'status', clubId: CLUB };
+  const alone = await route('union-application', { door: { is_empty: false, steps: STEPS, rake_this_week: true } }).ask(ask);
+  assert.equal(alone.code, 200, JSON.stringify(alone.body));
+  assert.deepEqual(alone.body.union, { id: UNION, name: 'River Union' });
+  assert.equal(alone.body.inUnion, false);
+  assert.deepEqual(alone.body.toDo, { ready: false, steps: STEPS, rakeThisWeek: true });
+  const inside = route('union-application', { clubUnion: UNION });
+  const answer = await inside.ask(ask);
+  assert.equal(answer.body.inUnion, true);
+  assert.equal(answer.body.toDo, null);
+  assert.equal(answer.body.leaveRequest.status, 'pending');
+  assert.deepEqual(inside.called(), []);
+  assert.equal((await route('union-application', { clubOwner: OTHER_OWNER }).ask(ask)).code, 403);
+  // A check that did not answer is never shown as nothing left to do.
+  assert.equal((await route('union-application', { door: null }).ask(ask)).code, 500);
+});
+
 test('an owner withdraws only his own open request', async () => {
   for (const [what, table] of [['application', 'union_applications'], ['leave', 'union_leave_requests']]) {
     const body = { action: 'withdraw', what, unionId: UNION, clubId: CLUB };

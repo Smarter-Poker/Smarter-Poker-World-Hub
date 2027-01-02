@@ -231,23 +231,25 @@ export default async function handler(req, res) {
     if (action === 'status') {
       if (!clubId) return res.status(400).json({ success: false, error: 'clubId required' });
 
-      // UNION AUDIT FIX 2026-07-21: honor explicit unionId; Midway fallback for legacy.
-      let union = null;
-      if (bodyUnionId) {
-        const { data: target } = await getSupabase()
-          .from('unions').select('id, name').eq('id', bodyUnionId).maybeSingle();
-        union = target;
-      } else {
-        union = await getMidwayUnionId();
-      }
-      if (!union) return res.status(200).json({ success: true, application: null });
-
       // Somebody else's club is nobody's to ask about.
       const { data: mine } = await getSupabase()
         .from('clubs').select('id, owner_id, union_id').eq('id', clubId).maybeSingle();
       if (!mine || mine.owner_id !== user.id) {
         return res.status(403).json({ success: false, error: 'Only The Club Owner Can See This' });
       }
+
+      // The union the caller names, else the one the club is in, else Midway.
+      let union = null;
+      const askedUnion = bodyUnionId || mine.union_id;
+      if (askedUnion) {
+        const { data: target } = await getSupabase()
+          .from('unions').select('id, name').eq('id', askedUnion).maybeSingle();
+        union = target;
+      } else {
+        union = await getMidwayUnionId();
+      }
+      if (!union) return res.status(200).json({ success: true, application: null, union: null });
+      const inUnion = mine.union_id === union.id;
 
       const [{ data: app, error: appErr }, { data: leave, error: leaveErr }] = await Promise.all([
         getSupabase()
@@ -270,11 +272,26 @@ export default async function handler(req, res) {
       // A failed read is not "no application".
       if (appErr || leaveErr) throw appErr || leaveErr;
 
+      // What the club still has to do before it can join, in the database's own words.
+      let toDo = null;
+      if (!mine.union_id) {
+        const { data: holds, error: holdsErr } = await getSupabase()
+          .rpc('fn_club_union_join_blockers', { p_club_id: clubId });
+        if (holdsErr || typeof holds?.is_empty !== 'boolean') throw holdsErr || new Error('join check answered nothing');
+        toDo = {
+          ready: holds.is_empty && holds.rake_this_week !== true,
+          steps: Array.isArray(holds.steps) ? holds.steps : [],
+          rakeThisWeek: holds.rake_this_week === true,
+        };
+      }
+
       return res.status(200).json({
         success: true,
         application: app || null,
         leaveRequest: leave || null,
-        inUnion: mine.union_id === union.id,
+        inUnion,
+        union: { id: union.id, name: union.name },
+        toDo,
         unionName: union.name,
       });
     }
