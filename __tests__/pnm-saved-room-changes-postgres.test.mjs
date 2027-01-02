@@ -37,7 +37,8 @@ test('saving a room is asking: new events, a bigger guarantee and new hours reac
     await db.query(`create role anon; create role authenticated; create schema smarter_private;
       create table poker_venues(id integer primary key, name text, hours text, is_active boolean default true, is_suppressed boolean);
       create table venue_daily_tournaments(id uuid primary key default gen_random_uuid(), venue_id integer, tournament_name text, event_date date, start_time text, buy_in integer, guaranteed integer,
-        is_active boolean default true, is_suppressed boolean, created_at timestamptz default clock_timestamp());
+        is_active boolean default true, is_suppressed boolean, created_at timestamptz default clock_timestamp(),
+        unique(venue_id, event_date, start_time, buy_in)); -- the real table allows one row for a start, so a collector writes over it
       create table pnm_follow_alerts(user_id uuid, target_kind text, target_id bigint);
       create table poker_near_me_favorites(user_id uuid, venue_id text);
       create table pnm_follow_alert_deliveries(user_id uuid, alert_key text, notification_id uuid, primary key(user_id, alert_key));
@@ -49,6 +50,7 @@ test('saving a room is asking: new events, a bigger guarantee and new hours reac
     await db.query(piece('pnm_follow_alerts_on_tournaments', named('_pnm_follow_alerts_per_recipient.sql')));
     await db.query('create trigger on_add after insert on venue_daily_tournaments referencing new table as added for each statement execute function pnm_follow_alerts_on_tournaments()');
     await db.query(named('_a_saved_room_says_when_it_changes.sql'));
+    await db.query(named('_a_bigger_guarantee_is_read_where_it_is_written.sql'));
 
     const [saver, follower, off, stranger] = [0, 1, 2, 3].map(() => randomUUID());
     await db.query("insert into poker_venues(id,name,hours) values (7,'Test Room','24/7'),(8,'Other Room','Daily 10am-4am')");
@@ -56,7 +58,8 @@ test('saving a room is asking: new events, a bigger guarantee and new hours reac
     await db.query("insert into pnm_follow_alerts values ($1,'venue',7),($2,'venue',7)", [follower, saver]);
     await db.query('insert into user_notification_preferences values ($1,false)', [off]);
     const got = async (user) => (await db.query('select title, message from notifications where user_id=$1', [user])).rows;
-    const add = (guarantee, more = '') => db.query(`insert into venue_daily_tournaments(venue_id,tournament_name,event_date,start_time,buy_in,guaranteed) values (7,'Nightly',current_date+2,'7:00 PM',150,$1)${more}`, [guarantee]);
+    const add = (guarantee) => db.query(`insert into venue_daily_tournaments(venue_id,tournament_name,event_date,start_time,buy_in,guaranteed) values (7,'Nightly',current_date+2,'7:00 PM',150,$1)
+      on conflict (venue_id, event_date, start_time, buy_in) do update set guaranteed = excluded.guaranteed`, [guarantee]);
 
     await add(5000);
     assert.deepEqual((await got(saver)).map((row) => row.title), ['New Schedule At Test Room'], 'saved and followed: told once, not twice');
