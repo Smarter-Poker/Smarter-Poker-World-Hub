@@ -110,7 +110,7 @@ export function ReachGame({ id, contact }) {
     {address && <p>{address}</p>}
     <p className="flex flex-wrap items-center gap-x-4">
       {phone && <a className={ACT} href={'tel:' + contact.phone} onClick={() => tap(id, 'call')}>Call The {contact.whose || 'Organizer'} {phone}</a>}
-      {email && <a className={ACT} href={'mailto:' + email} onClick={() => tap(id, 'email')}>{email}</a>}
+      {email && <a className={ACT} href={'mailto:' + email} onClick={() => tap(id, 'email')}>Email The {contact.kind === 'bar_league' ? 'League' : 'Organizer'} <span data-preserve-case="true">{email}</span></a>}
       {address && <a className={ACT} target="_blank" rel="noopener noreferrer nofollow" onClick={() => tap(id, 'directions')}
         href={'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(address)}>Directions<span className="sr-only"> To {address}, Opens In A New Tab</span></a>}
       {page && <a className={ACT} href={page} target="_blank" rel="noopener noreferrer nofollow" onClick={() => tap(id, 'page')}>{contact.kind === 'home_group' ? 'Contact On Their Page' : 'Organizer Page'}<span className="sr-only"> For {contact.organizer}, Opens In A New Tab</span></a>}
