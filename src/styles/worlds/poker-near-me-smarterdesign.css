@@ -945,7 +945,7 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
   }
   body.world-poker-near-me .pnm-content > .sd-alert-bar {padding:0!important;margin:0 0 8px;display:block}
   body.world-poker-near-me .pnm-content > .sd-alert-bar button {width:100%;margin:0}
-  body.world-poker-near-me :is(.sd-alert-bar,[data-smarter-unlock-gate]) {--pnm-face:linear-gradient(110deg,#0b213dfc,#061527eb 64%,#07172cb3),url('/images/smarterdesign/headers/pnm-alerts-scene.webp') right center/cover}
+  body.world-poker-near-me :is(.sd-alert-bar,[data-smarter-unlock-gate]) {--pnm-face:linear-gradient(110deg,#0b213d,#061527 64%,#07172c)}
   body.world-poker-near-me :is([data-smarter-unlock-gate],.sd-alert-bar,.sd-conv-cta) :is(a,button) {
     background:var(--pnm-key) padding-box,var(--pnm-rim) border-box!important;
     border:1px solid transparent!important;border-radius:12px!important;min-height:44px;box-shadow:var(--pnm-lift)!important;
@@ -1487,6 +1487,9 @@ body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true
 .card-more-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 
 /* What a page is, in full in the document and one tap away on the screen. */
+/* Until the area is known the page is one waiting box as tall as what a first visit gets, and what
+   sits under it is not drawn. It used to be drawn at the top and pushed down 350px (2027-01-02). */
+body:has([data-area-loading]) :is(.pnm-lobby-summary,.pnm-about) {visibility:hidden}
 .pnm-about {box-sizing:border-box;width:100%;max-width:1120px;margin:12px auto;padding:0 16px}
 .pnm-about > summary {display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:4px 16px;border-radius:14px;color:#fff;font:650 16px/1.2 system-ui;list-style:none;cursor:pointer;background:linear-gradient(164deg,#1d3a5c,#0a1a2c);box-shadow:inset 0 1px #b7e7ff44,0 4px 10px #0005}
 .pnm-about > summary::-webkit-details-marker {display:none}

@@ -30,7 +30,7 @@ export default function TonightPick({ picks, choices, evening, checking, radius,
             <strong>{pick.name}</strong><span>{[pick.headline, ...pick.reasons.slice(0, 1), `${Math.round(pick.miles)} Mi`].join(' · ')}</span>
           </a>)}
         </div>}
-      </> : checking ? <p role="status">Checking The Rooms Around You…</p> : <div className={styles.first}>
+      </> : checking ? <p role="status" className={styles.checking}>Checking The Rooms Around You…</p> : <div className={styles.first}>
         <p role="status">No Game We Are Sure Of Within {radius} Mi Right Now.</p>
         <div className={styles.go}>
           <a data-main="true" href="/hub/club-arena/" data-testid="tonight-online">Play Online In Club Arena</a>

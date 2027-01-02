@@ -1148,3 +1148,54 @@ test('the Live Games map shows rooms before an area is chosen', async ({ page, c
   if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
   await expect.poll(() => page.locator('#pnm-live-games-map :is(.pnm-painted-marker, .pnm-painted-cluster)').count(), { timeout: 30_000 }).toBeGreaterThan(0);
 });
+
+// The first redesign put the answer first and made the page jump: the sign-up box was drawn at the top
+// and pushed down 350px, and a room's tournaments were pushed off the screen by its games. Every test
+// passed, because each looked only once the page had settled. This one measures the way there.
+for (const [name, path, area, ready] of [
+  ['a first visit to the lobby', '/hub/poker-near-me/lobby', false, '.pnm-feature'],
+  ['a player coming back to the lobby', '/hub/poker-near-me/lobby', true, '[data-testid="tonight-first"], [data-testid="tonight-online"]'],
+  ['a room page', `/hub/venues/${FIXTURE_VENUE_ID}`, false, '[data-testid="room-answer"]'],
+  ['Daily Tournaments', '/hub/daily-tournaments', true, '#dt-buyin-filter'],
+] as const) {
+  test(`nothing jumps while it loads: ${name}`, async ({ browser, baseURL }) => {
+    // A real phone: the lobby keeps a chosen area only on one.
+    const context = await browser.newContext({ baseURL, viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, bypassCSP: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' });
+    const page = await context.newPage();
+    await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+    await page.addInitScript((saved) => {
+      if (saved) localStorage.setItem('pnm_manual_area_v1', saved); else localStorage.removeItem('pnm_manual_area_v1');
+      const moved: unknown[] = [];
+      Object.assign(window, { pnmMoved: moved });
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as unknown as { value: number; startTime: number; hadRecentInput: boolean; sources: { node?: Element; previousRect: DOMRect; currentRect: DOMRect }[] }[]) {
+          if (!entry.hadRecentInput) moved.push({ value: entry.value, at: Math.round(entry.startTime), what: entry.sources.map(({ node, previousRect: a, currentRect: b }) => `${node?.id || String(node?.className || node?.nodeName || 'gone').slice(0, 50)} ${Math.round(a.top)}+${Math.round(a.height)} to ${Math.round(b.top)}+${Math.round(b.height)}`) });
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+    }, area ? JSON.stringify({ lat: VENUES[2].latitude, lng: VENUES[2].longitude, label: '89109', state: 'NV', source: 'zip', radius: 50, account: null, time: Date.now() }) : '');
+    // Rooms and tournaments arrive apart and late, as they do on a phone.
+    await page.route(/\/api\/poker\//, async (route) => { await new Promise((done) => { setTimeout(done, /tournament/.test(route.request().url()) ? 1600 : 900); }); await route.fallback(); });
+    if (path.startsWith('/hub/venues/')) {
+      // The server may know this room under its real name. Then the page keeps that name throughout.
+      const known = (await (await context.request.get(path)).text()).includes('data-testid="room-answer"');
+      const at = new Date().toISOString();
+      if (known) await page.route(/\/api\/poker\/venues\?/, (route) => route.abort());
+      await page.route(/\/api\/poker\/live-tables/, async (route) => {
+        await new Promise((done) => { setTimeout(done, 900); });
+        await route.fulfill({ json: { truncated: false, metadata: {}, venues: [{ venue_id: FIXTURE_VENUE_ID, bravo_slug: 'pa-fixture', last_updated: at, data_mode: 'estimated', live_count_known: true, is_simulated: true, tables_running_total: 5, tables_running_simulated: 5,
+          usual_tables_by_hour: Array(24).fill(3),
+          games: ['1/3 No Limit Holdem', '2/5 No Limit Holdem'].map((game) => ({ game, tables_running: 2, is_simulated: true, observation_kind: 'estimated', live_count_known: true, source: 'pokeratlas', scraped_at: at })) }] } });
+      });
+    }
+    const opened = await page.goto(path, { waitUntil: 'load' });
+    await page.waitForTimeout(7000);
+    // An error page is very still.
+    expect(opened?.ok(), `${path} answered ${opened?.status()}`).toBe(true);
+    await expect(page.locator(ready)).toBeVisible();
+    const moved = await page.evaluate(() => (window as unknown as { pnmMoved: { value: number; what: string[] }[] }).pnmMoved);
+    const total = moved.reduce((sum, one) => sum + one.value, 0);
+    expect(total, JSON.stringify(moved)).toBeLessThan(0.1);
+    if (path.startsWith('/hub/venues/')) await expect(page.locator('[data-venue-live-games]')).toBeVisible();
+    await context.close();
+  });
+}
