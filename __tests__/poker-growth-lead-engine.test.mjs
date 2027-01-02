@@ -3984,9 +3984,11 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
     );
     assert.equal(redirectStatus, 302);
     assert.ok(
-      redirectHeaders.Location.startsWith('/commander/demo?') &&
+      redirectHeaders.Location.startsWith('/commander/') &&
+        redirectHeaders.Location.includes('demo=jaqk') &&
+        redirectHeaders.Location.includes('fast=1') &&
         redirectHeaders.Location.includes(`outreach=${encodeURIComponent(validToken)}`),
-      `Expected enriched /commander/demo redirect carrying outreach token, received: ${redirectHeaders.Location}`
+      `Expected vertical-matched Club JAQK deep-link redirect carrying outreach token, received: ${redirectHeaders.Location}`
     );
     assert.equal(memTables.growth_auto_outreach_queue[0].outreach_status, 'clicked');
     assert.equal(memTables.growth_auto_outreach_queue[0].click_count, 1);
@@ -5796,4 +5798,704 @@ test('Phase 17 Master Suite: Entity-Domain Precision, Scanner-Only Click Isolati
   assert.ok(roiMcpJson.projectedAnnualSavingsDollars > 0);
   assert.match(roiMcpJson.live24x7ClubJaqkSandboxUrl, /commander\/demo/);
   assert.match(roiMcpJson.interactiveRoiCalculatorUrl, /poker-room-roi-calculator/);
+});
+
+test('Phase 22 Master Suite: Vertical-Matched Club JAQK Deep-Links (#9), In-Demo Clone Hand-Raiser Bridge (#7), 1-Tap Personalized JAQK Demo Link Generator (#15) & 3+ Screen Behavioral Follow-Up + Hot Demo Visitor Pinning (#16)', async () => {
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const scraper = await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
+  const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const tokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const { createRouteContext, loadModule } = await import('./helpers/api-route-vm.mjs');
+
+  // ── 1. Item #9: resolveVerticalClubJaqkDemoPath Vertical & Series Mapping ──
+  assert.equal(typeof engine.resolveVerticalClubJaqkDemoPath, 'function');
+  assert.equal(typeof scraper.resolveVerticalClubJaqkDemoPath, 'function');
+  assert.equal(typeof lifecycle.resolveVerticalClubJaqkDemoPath, 'function');
+
+  const charityPath = engine.resolveVerticalClubJaqkDemoPath('charities', {
+    orgName: 'Rotary Gala 2027',
+    outreachToken: 'ao_111122223333444455556666',
+  });
+  assert.equal(
+    charityPath,
+    '/commander/tournaments?demo=jaqk&fast=1&role=td&org=Rotary+Gala+2027&outreach=ao_111122223333444455556666'
+  );
+
+  const campusPath = engine.resolveVerticalClubJaqkDemoPath('college_corporate', {
+    orgName: 'UT Poker Society',
+  });
+  assert.equal(campusPath, '/commander/tournaments?demo=jaqk&fast=1&role=td&org=UT+Poker+Society');
+
+  const barLeaguePath = engine.resolveVerticalClubJaqkDemoPath('bar_leagues', {
+    orgName: 'Austin Pub League',
+    outreachToken: 'ao_aaaa22223333444455556666',
+  });
+  assert.equal(
+    barLeaguePath,
+    '/commander/leagues?demo=jaqk&fast=1&role=td&org=Austin+Pub+League&outreach=ao_aaaa22223333444455556666'
+  );
+
+  const vendorPath = engine.resolveVerticalClubJaqkDemoPath('casino_vendors', {
+    orgName: 'Vegas Nights Rentals',
+  });
+  assert.equal(
+    vendorPath,
+    '/commander/table-tablets?demo=jaqk&fast=1&role=tablets&org=Vegas+Nights+Rentals'
+  );
+
+  for (const ownerVert of ['poker_clubs', 'home_games', 'creators', 'unknown_vertical']) {
+    const p = engine.resolveVerticalClubJaqkDemoPath(ownerVert, {
+      orgName: 'Texas Card House',
+    });
+    assert.equal(
+      p,
+      '/commander/tables?demo=jaqk&fast=1&role=owner&org=Texas+Card+House',
+      `Expected /commander/tables + role=owner for ${ownerVert}`
+    );
+  }
+
+  // Series source_type or series_id overrides to /commander/tournaments + role=td
+  assert.equal(
+    engine.resolveVerticalClubJaqkDemoPath('poker_clubs', {
+      orgName: 'Mid-States Poker Tour',
+      sourceType: 'poker_series_website',
+    }),
+    '/commander/tournaments?demo=jaqk&fast=1&role=td&org=Mid-States+Poker+Tour'
+  );
+  assert.equal(
+    engine.resolveVerticalClubJaqkDemoPath('poker_clubs', {
+      orgName: 'Heartland Classic',
+      seriesId: 402,
+      roleOverride: 'td',
+    }),
+    '/commander/tournaments?demo=jaqk&fast=1&role=td&org=Heartland+Classic'
+  );
+
+  // Touch-1 / Touch-2 emails embed vertical-matched deep link
+  const barTouch1 = lifecycle.buildAutonomousProspectOutreachEmail(
+    {
+      organization_name: 'Lone Star Bar Poker',
+      city: 'Dallas',
+      state: 'TX',
+      vertical: 'bar_leagues',
+      tracking_token: 'ao_bbbb22223333444455556666',
+      prospect_email: 'td@lonestarbarpoker.com',
+    },
+    { touchNumber: 1 }
+  );
+  assert.match(decodeURIComponent(barTouch1.liveDemoClickUrl), /\/commander\/leagues\?demo=jaqk&fast=1&role=td/);
+
+  const clubTouch2 = lifecycle.buildAutonomousProspectOutreachEmail(
+    {
+      organization_name: 'Shuffle 512',
+      city: 'Austin',
+      state: 'TX',
+      vertical: 'poker_clubs',
+      tracking_token: 'ao_cccc22223333444455556666',
+      prospect_email: 'info@shuffle512.com',
+    },
+    { touchNumber: 2 }
+  );
+  assert.match(decodeURIComponent(clubTouch2.liveDemoClickUrl), /\/commander\/tables\?demo=jaqk&fast=1&role=owner/);
+
+  // ── In-memory Supabase harness for scraper + capture.js + behavioral follow-up + scheduled digest ──
+  const p22Tables = {
+    growth_auto_outreach_queue: [],
+    growth_captured_leads: [],
+    growth_suppressions: [],
+    newsletter_subscribers: [],
+    growth_social_leads: [],
+    notifications: [],
+    profiles: [{ id: '47965354-0e56-43ef-931c-ddaab82af765', email: 'dan@smarter.poker', phone: null }],
+  };
+
+  let idSeq = 1;
+  const makeMemSb = () => ({
+    from(table) {
+      const rows = p22Tables[table] || (p22Tables[table] = []);
+      const filters = [];
+      let pendingOp = 'select';
+      let payload = null;
+      let upsertOpts = null;
+      let headCountOnly = false;
+
+      const getVal = (row, col) => {
+        if (col === 'tool_config->>hourlyDigestIncludedAt') {
+          return row?.tool_config?.hourlyDigestIncludedAt ?? null;
+        }
+        if (col === 'data->>digestSlotKey') {
+          return row?.data?.digestSlotKey ?? null;
+        }
+        return row?.[col] ?? null;
+      };
+
+      const execute = () => {
+        if (pendingOp === 'insert') {
+          const items = (Array.isArray(payload) ? payload : [payload]).map((item) => ({
+            id: item.id || `${table}_${idSeq++}`,
+            created_at: item.created_at || new Date().toISOString(),
+            ...item,
+          }));
+          rows.push(...items);
+          return { data: items, error: null, count: items.length };
+        }
+        if (pendingOp === 'upsert') {
+          const items = Array.isArray(payload) ? payload : [payload];
+          const conflictCols = String(upsertOpts?.onConflict || 'id')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const out = [];
+          for (const item of items) {
+            const existing = rows.find((r) =>
+              conflictCols.every((c) => r[c] !== undefined && r[c] === item[c])
+            );
+            if (existing) {
+              if (!upsertOpts?.ignoreDuplicates) {
+                Object.assign(existing, item);
+              }
+              out.push(existing);
+            } else {
+              const created = {
+                id: item.id || `${table}_${idSeq++}`,
+                created_at: item.created_at || new Date().toISOString(),
+                ...item,
+              };
+              rows.push(created);
+              out.push(created);
+            }
+          }
+          return { data: out, error: null, count: out.length };
+        }
+        const matched = rows.filter((r) => filters.every((fn) => fn(r)));
+        if (pendingOp === 'update') {
+          matched.forEach((r) => Object.assign(r, payload));
+          return { data: matched.map((r) => ({ ...r })), error: null, count: matched.length };
+        }
+        if (headCountOnly) {
+          return { data: null, error: null, count: matched.length };
+        }
+        return { data: matched.map((r) => ({ ...r })), error: null, count: matched.length };
+      };
+
+      const chain = {
+        select(_cols, opts) {
+          if (opts?.head) headCountOnly = true;
+          return chain;
+        },
+        insert(val) {
+          pendingOp = 'insert';
+          payload = val;
+          return chain;
+        },
+        upsert(val, opts) {
+          pendingOp = 'upsert';
+          payload = val;
+          upsertOpts = opts || {};
+          return chain;
+        },
+        update(val) {
+          pendingOp = 'update';
+          payload = val;
+          return chain;
+        },
+        eq(col, val) {
+          filters.push((r) => getVal(r, col) === val);
+          return chain;
+        },
+        neq(col, val) {
+          filters.push((r) => getVal(r, col) !== val);
+          return chain;
+        },
+        is(col, val) {
+          filters.push((r) => (getVal(r, col) ?? null) === val);
+          return chain;
+        },
+        in(col, vals) {
+          filters.push((r) => Array.isArray(vals) && vals.includes(getVal(r, col)));
+          return chain;
+        },
+        gte(col, val) {
+          filters.push((r) => {
+            const v = getVal(r, col);
+            return v != null && String(v) >= String(val);
+          });
+          return chain;
+        },
+        lte(col, val) {
+          filters.push((r) => {
+            const v = getVal(r, col);
+            return v != null && String(v) <= String(val);
+          });
+          return chain;
+        },
+        not(col, op, val) {
+          if (op === 'is') filters.push((r) => (getVal(r, col) ?? null) !== val);
+          return chain;
+        },
+        contains() {
+          return chain;
+        },
+        order() {
+          return chain;
+        },
+        limit() {
+          return chain;
+        },
+        async maybeSingle() {
+          const res = execute();
+          return { data: Array.isArray(res.data) ? res.data[0] || null : null, error: res.error };
+        },
+        then(resolve, reject) {
+          return Promise.resolve().then(execute).then(resolve, reject);
+        },
+      };
+      return chain;
+    },
+    rpc: async () => ({ data: false, error: null }),
+  });
+
+  const memSb = makeMemSb();
+
+  // Verify scraper queues vertical-matched demo_url into growth_auto_outreach_queue
+  const enqCharity = await scraper.upsertScrapedLeadAndEnqueueOutreach(memSb, {
+    email: 'gala@austincharitypoker.org',
+    websiteUrl: 'https://austincharitypoker.org/',
+    sourceUrl: 'https://austincharitypoker.org/gala',
+    organizationName: 'Austin Charity Poker',
+    vertical: 'charities',
+    sourceType: 'charity_event_website',
+    city: 'Austin',
+    state: 'TX',
+    mxVerified: true,
+    extraMetadata: { extractionMethod: 'mailto' },
+  });
+  assert.equal(enqCharity.queued, true);
+  const queuedCharityRow = p22Tables.growth_auto_outreach_queue.find(
+    (r) => r.id === enqCharity.queueId
+  );
+  assert.ok(queuedCharityRow);
+  assert.match(
+    queuedCharityRow.demo_url,
+    /^https:\/\/smarter\.poker\/commander\/tournaments\?demo=jaqk&fast=1&role=td&org=Austin\+Charity\+Poker&outreach=ao_/
+  );
+  queuedCharityRow.touch1_sent_at = '2026-12-20T16:00:00.000Z';
+  queuedCharityRow.outreach_status = 'touch1_sent';
+
+  let whaleAlertCount = 0;
+  const captureMod = await loadModule(
+    'pages/api/growth/capture.js',
+    {
+      apiSupabase: { getServiceSupabase: () => memSb },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError() {} },
+      pokerLeadEngine: engine,
+      'pokerLeadTokens.server': tokens,
+      'growthReceiptDelivery.server': { sendGrowthCaptureReceipt: async () => ({ ok: true }) },
+      outreachIdentity: outreachIdentityDeps,
+      resendAccount: resendAccountDeps,
+      'growthEventLifecycle.server': {
+        ...lifecycle,
+        sendInstantOwnerWhaleAlert: async () => {
+          whaleAlertCount += 1;
+          return { ok: true };
+        },
+        notifyOwnerOnHighValueLead: async () => {
+          whaleAlertCount += 1;
+          return { ok: true };
+        },
+      },
+      indexingService: { submitToIndexNow: async () => ({ ok: true }) },
+    },
+    createRouteContext()
+  );
+  const captureRoute = captureMod.namespace.default;
+
+  // GET /api/growth/capture?outreach=<token> (no explicit non-default dest -> redirects to vertical-matched deep link + sets cookie)
+  let getRedirectCode = 0;
+  let getRedirectLocation = '';
+  const clickCookies = [];
+  await captureRoute(
+    {
+      method: 'GET',
+      headers: {
+        host: 'smarter.poker',
+        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15',
+        'accept-language': 'en-US,en;q=0.9',
+      },
+      query: { outreach: queuedCharityRow.tracking_token, dest: '/commander/demo' },
+    },
+    {
+      setHeader(k, v) {
+        if (String(k).toLowerCase() === 'set-cookie') clickCookies.push(String(v));
+      },
+      writeHead(code, hdrs) {
+        getRedirectCode = code;
+        getRedirectLocation = hdrs.Location;
+      },
+      end() {},
+    }
+  );
+  assert.equal(getRedirectCode, 302);
+  assert.match(getRedirectLocation, /^\/commander\/tournaments\?demo=jaqk&fast=1&role=td/);
+  assert.match(getRedirectLocation, new RegExp(`outreach=${queuedCharityRow.tracking_token}`));
+  assert.equal(
+    clickCookies.some((c) => c.includes(`sp_jaqk_outreach=${queuedCharityRow.tracking_token}`)),
+    true
+  );
+
+  // Explicit non-default allowlisted dest override is honored
+  let explicitLocation = '';
+  await captureRoute(
+    {
+      method: 'GET',
+      headers: {
+        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7)',
+        'accept-language': 'en-US',
+      },
+      query: { outreach: queuedCharityRow.tracking_token, dest: '/start/charity-poker' },
+    },
+    {
+      setHeader() {},
+      writeHead(_code, hdrs) {
+        explicitLocation = hdrs.Location;
+      },
+      end() {},
+    }
+  );
+  assert.match(explicitLocation, /^\/start\/charity-poker\?/);
+
+  // ── 2. Item #7 Hub Bridge: action === 'capture_jaqk_demo_handraiser' ──
+  const invokePostCapture = async (body) => {
+    let statusCode = 200;
+    let jsonPayload = null;
+    await captureRoute(
+      {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '198.51.100.77' },
+        body,
+      },
+      {
+        setHeader() {},
+        status(c) {
+          statusCode = c;
+          return this;
+        },
+        json(p) {
+          jsonPayload = p;
+          return this;
+        },
+      }
+    );
+    return { statusCode, jsonPayload };
+  };
+
+  // Rejects synthetic / protected emails & missing fields
+  for (const badEmail of ['demo@clubjaqk.com', 'ops@audit.smarter.poker', 'test@probe.smarter.poker']) {
+    const rej = await invokePostCapture({
+      action: 'capture_jaqk_demo_handraiser',
+      venueName: 'Riverfront Card Club',
+      contactName: 'Alex Mercer',
+      email: badEmail,
+    });
+    assert.equal(rej.statusCode, 400, `Expected 400 for synthetic email ${badEmail}`);
+    assert.equal(rej.jsonPayload.ok, false);
+  }
+  const missingVenue = await invokePostCapture({
+    action: 'capture_jaqk_demo_handraiser',
+    venueName: '',
+    email: 'owner@riverfrontpoker.com',
+  });
+  assert.equal(missingVenue.statusCode, 400);
+  const missingContact = await invokePostCapture({
+    action: 'capture_jaqk_demo_handraiser',
+    venueName: 'Riverfront Card Club',
+  });
+  assert.equal(missingContact.statusCode, 400);
+
+  // Valid hand-raiser upserts growth_captured_leads + claims outreach row + fires ZERO off-schedule push spam
+  const alertsBeforeHandraiser = whaleAlertCount;
+  const handraiserQueueTok = 'ao_7777888899990000aaaabbbbcccc';
+  p22Tables.growth_auto_outreach_queue.push({
+    id: 'q_handraiser_1',
+    tracking_token: handraiserQueueTok,
+    prospect_email: 'gm@riverfrontpoker.com',
+    prospect_name: 'Riverfront Card Club',
+    organization_name: 'Riverfront Card Club',
+    vertical: 'poker_clubs',
+    source_type: 'poker_venue_website',
+    website_url: 'https://riverfrontpoker.com/',
+    city: 'Houston',
+    state: 'TX',
+    outreach_status: 'clicked',
+    demo_launched_at: null,
+    demo_surfaces_explored: ['/commander/tables'],
+    metadata: { extractionMethod: 'mailto' },
+  });
+
+  const okHandraiser = await invokePostCapture({
+    action: 'capture_jaqk_demo_handraiser',
+    venueName: 'Riverfront Card Club',
+    contactName: 'Jordan Vance',
+    email: 'gm@riverfrontpoker.com',
+    phone: '(713) 555-0148',
+    city: 'Houston',
+    state: 'tx',
+    tableCount: 18,
+    rolePersona: 'owner',
+    exploredSurfaces: ['/commander/tables', '/commander/cashier', '/commander/close-day'],
+    outreachToken: handraiserQueueTok,
+  });
+  assert.equal(okHandraiser.statusCode, 200);
+  assert.equal(okHandraiser.jsonPayload.ok, true);
+  assert.equal(okHandraiser.jsonPayload.outreachClaimed, true);
+  assert.equal(whaleAlertCount, alertsBeforeHandraiser, 'Must NOT fire off-schedule push spam');
+
+  const savedCloneLead = p22Tables.growth_captured_leads.find(
+    (r) => r.email === 'gm@riverfrontpoker.com'
+  );
+  assert.ok(savedCloneLead);
+  assert.equal(savedCloneLead.vertical, 'poker_clubs');
+  assert.equal(savedCloneLead.organization_name, 'Riverfront Card Club');
+  assert.equal(savedCloneLead.display_name, 'Jordan Vance');
+  assert.equal(savedCloneLead.phone_e164, '+17135550148');
+  assert.equal(savedCloneLead.city, 'Houston');
+  assert.equal(savedCloneLead.state, 'TX');
+  assert.equal(savedCloneLead.utm_source, 'jaqk_in_demo_clone');
+  assert.equal(savedCloneLead.triage_status, 'vip_starred');
+  assert.equal(savedCloneLead.whale_score, 96);
+  assert.equal(savedCloneLead.table_count, 18);
+  assert.match(savedCloneLead.capture_token_hash, /^[0-9a-f]{64}$/);
+  assert.equal(savedCloneLead.tool_config.vip_starred, true);
+  assert.equal(savedCloneLead.tool_config.tableCount, 18);
+  assert.equal(savedCloneLead.tool_config.rolePersona, 'owner');
+  assert.deepEqual([...savedCloneLead.tool_config.exploredSurfaces], [
+    '/commander/tables',
+    '/commander/cashier',
+    '/commander/close-day',
+  ]);
+  assert.match(savedCloneLead.tool_config.adminNotes, /End-Of-Day Z-Report/);
+
+  const updatedHandraiserQueue = p22Tables.growth_auto_outreach_queue.find(
+    (r) => r.id === 'q_handraiser_1'
+  );
+  assert.equal(updatedHandraiserQueue.outreach_status, 'claimed');
+  assert.equal(Boolean(updatedHandraiserQueue.demo_launched_at), true);
+  assert.deepEqual([...updatedHandraiserQueue.demo_surfaces_explored], [
+    '/commander/tables',
+    '/commander/cashier',
+    '/commander/close-day',
+  ]);
+
+  // Scheduled 8 AM / 12 PM / 5 PM CT Owner Digest highlights jaqk_in_demo_clone hand-raisers & includes topProspectJaqkDemoUrl (#7 + #15)
+  const sentDigestEmails = [];
+  const savedResendEnv = process.env.RESEND_API_KEY;
+  process.env.RESEND_API_KEY = 're_test_digest_p22';
+  try {
+    const noonChicagoDate = new Date('2026-12-30T18:05:00.000Z'); // 12:05 PM America/Chicago
+    const digestNotifications = [];
+    const digestRes = await lifecycle.maybeTriggerScheduledOwnerDigestFromEvents(memSb, {
+      referenceDate: noonChicagoDate,
+      notifyFn: async (_sb, payload) => {
+        digestNotifications.push(payload);
+        return { ok: true };
+      },
+      fetchImpl: async (_url, init) => {
+        sentDigestEmails.push(JSON.parse(init.body));
+        return new Response(JSON.stringify({ id: 'msg_digest_p22' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+    assert.equal(digestRes.ok, true);
+    assert.equal(digestRes.jaqkDemoHandraisersCount, 1);
+    assert.match(
+      digestRes.topProspectJaqkDemoUrl,
+      /^https:\/\/smarter\.poker\/commander\/tables\?demo=jaqk&fast=1&role=owner&org=Riverfront\+Card\+Club/
+    );
+    assert.equal(digestNotifications.length, 1);
+    assert.equal(digestNotifications[0].data.jaqkDemoHandraisersCount, 1);
+    assert.equal(digestNotifications[0].data.topProspectJaqkDemoUrl, digestRes.topProspectJaqkDemoUrl);
+    assert.equal(sentDigestEmails.length, 1);
+    assert.match(sentDigestEmails[0].html, /\[CLUB JAQK CLONE HAND-RAISER\]/);
+  } finally {
+    if (savedResendEnv === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = savedResendEnv;
+  }
+
+  // ── 3. Item #15: buildPersonalizedProspectJaqkUrl & AdminGrowthLeadsClient contracts ──
+  assert.equal(
+    engine.buildPersonalizedProspectJaqkUrl({
+      organization_name: 'Lodge Card Club',
+      vertical: 'poker_clubs',
+      tracking_token: 'ao_99887766554433221100aabb',
+    }),
+    'https://smarter.poker/commander/tables?demo=jaqk&fast=1&role=owner&org=Lodge+Card+Club&outreach=ao_99887766554433221100aabb'
+  );
+  assert.equal(
+    engine.buildPersonalizedProspectJaqkUrl({
+      organization_name: 'Knights Gala',
+      vertical: 'charities',
+    }),
+    'https://smarter.poker/commander/tournaments?demo=jaqk&fast=1&role=td&org=Knights+Gala'
+  );
+
+  // ── 4. Item #16: describeExploredCommanderSurfaces & 3+ Screen Behavioral Follow-Up + Suppression + Idempotency ──
+  const mappedLabels = engine.describeExploredCommanderSurfaces([
+    '/commander/cashier',
+    '/commander/tournaments',
+    '/commander/close-day',
+    '/commander/waitlist',
+    '/commander/tables',
+    '/commander/kiosk',
+    '/commander/churn-prediction',
+    'cashier', // duplicate alias must deduplicate
+  ]);
+  assert.deepEqual(mappedLabels, [
+    'Cashier Cage',
+    'Live Tournament Clock',
+    'End-Of-Day Z-Report',
+    'Waitlist Desk',
+    'Tables & Floor',
+    'Player Kiosk',
+    'AI Churn Prediction',
+  ]);
+
+  const hotOutreachTok = 'ao_3333444455556666777788889999';
+  const hotQueueRow = {
+    id: 'q_behavioral_1',
+    tracking_token: hotOutreachTok,
+    prospect_email: 'director@oakscardclub.com',
+    prospect_name: 'Oaks Card Club',
+    organization_name: 'Oaks Card Club',
+    vertical: 'poker_clubs',
+    source_type: 'poker_venue_website',
+    website_url: 'https://oakscardclub.com/',
+    city: 'Emeryville',
+    state: 'CA',
+    outreach_status: 'clicked',
+    demo_launched_at: null,
+    demo_surfaces_explored: [],
+    demo_followup_sent_at: null,
+    replied_at: null,
+    trial_provisioned_at: null,
+    metadata: { extractionMethod: 'mailto', pokerTables: 22 },
+  };
+  p22Tables.growth_auto_outreach_queue.push(hotQueueRow);
+
+  // Screen 1 & Screen 2: must NOT dispatch behavioral follow-up yet
+  await invokePostCapture({
+    action: 'record_demo_engagement',
+    outreachToken: hotOutreachTok,
+    surface: '/commander/cashier',
+  });
+  await invokePostCapture({
+    action: 'record_demo_engagement',
+    outreachToken: hotOutreachTok,
+    surface: '/commander/tournaments',
+  });
+  assert.equal(hotQueueRow.demo_surfaces_explored.length, 2);
+  assert.equal(hotQueueRow.demo_followup_sent_at, null);
+
+  // When RESEND_API_KEY is absent: 3rd screen queues for next outreach pacer tick without crashing
+  const prevResend = process.env.RESEND_API_KEY;
+  const prevBulkResend = process.env.RESEND_BULK_API_KEY;
+  delete process.env.RESEND_API_KEY;
+  delete process.env.RESEND_BULK_API_KEY;
+  try {
+    const queuedThird = await invokePostCapture({
+      action: 'record_demo_engagement',
+      outreachToken: hotOutreachTok,
+      surface: '/commander/close-day',
+    });
+    assert.equal(queuedThird.statusCode, 200);
+    assert.equal(queuedThird.jsonPayload.behavioralFollowup.queuedForPacer, true);
+    assert.equal(hotQueueRow.demo_followup_sent_at, null);
+  } finally {
+    if (prevResend !== undefined) process.env.RESEND_API_KEY = prevResend;
+    if (prevBulkResend !== undefined) process.env.RESEND_BULK_API_KEY = prevBulkResend;
+  }
+
+  // With RESEND_API_KEY present: dispatches tailored behavioral follow-up with Reply-To + RFC 8058 List-Unsubscribe & stamps demo_followup_sent_at ONCE
+  const behavioralPayloads = [];
+  const dispatchRes = await lifecycle.maybeDispatchBehavioralDemoFollowup(memSb, hotQueueRow, {
+    nowIso: '2026-12-31T19:00:00.000Z',
+    env: { RESEND_API_KEY: 're_test_behavioral_p22', CRON_SECRET: 'test-secret' },
+    fetchImpl: async (_url, init) => {
+      behavioralPayloads.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ id: 'msg_behav_1' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  assert.equal(dispatchRes.ok, true);
+  assert.equal(dispatchRes.dispatched, true);
+  assert.equal(hotQueueRow.demo_followup_sent_at, '2026-12-31T19:00:00.000Z');
+  assert.equal(behavioralPayloads.length, 1);
+  assert.equal(behavioralPayloads[0].reply_to, 'organizers@smarter.poker');
+  assert.equal(behavioralPayloads[0].headers['Reply-To'], 'organizers@smarter.poker');
+  assert.match(behavioralPayloads[0].headers['List-Unsubscribe'], /^<https:\/\/smarter\.poker\/api\/growth\/unsubscribe\?t=/);
+  assert.equal(
+    behavioralPayloads[0].headers['List-Unsubscribe-Post'],
+    'List-Unsubscribe=One-Click'
+  );
+  assert.match(behavioralPayloads[0].text, /Cashier Cage, Live Tournament Clock, and End-Of-Day Z-Report/);
+  assert.match(
+    behavioralPayloads[0].text,
+    /https:\/\/smarter\.poker\/commander\/register\?tier=club&org=Oaks\+Card\+Club&city=Emeryville&state=CA&tables=22&outreach=ao_3333444455556666777788889999/
+  );
+
+  // Repeat call (idempotency): NEVER sends twice once demo_followup_sent_at is stamped
+  const repeatDispatch = await lifecycle.maybeDispatchBehavioralDemoFollowup(memSb, hotQueueRow, {
+    nowIso: '2026-12-31T19:05:00.000Z',
+    env: { RESEND_API_KEY: 're_test_behavioral_p22', CRON_SECRET: 'test-secret' },
+    fetchImpl: async () => {
+      throw new Error('Should never fetch twice after demo_followup_sent_at is stamped');
+    },
+  });
+  assert.equal(repeatDispatch.dispatched, false);
+  assert.equal(repeatDispatch.reason, 'already_sent');
+
+  // Opt-out suppression check prevents behavioral follow-up & marks row unsubscribed
+  p22Tables.growth_suppressions.push({
+    id: 'sup_1',
+    normalized_value: 'optedout@baypoker.com',
+  });
+  const suppressedRow = {
+    id: 'q_behavioral_sup',
+    tracking_token: 'ao_555566667777888899990000aaaa',
+    prospect_email: 'optedout@baypoker.com',
+    prospect_name: 'Bay Poker Room',
+    organization_name: 'Bay Poker Room',
+    vertical: 'poker_clubs',
+    website_url: 'https://baypoker.com/',
+    outreach_status: 'clicked',
+    demo_surfaces_explored: ['/commander/cashier', '/commander/tournaments', '/commander/waitlist'],
+    demo_followup_sent_at: null,
+    metadata: { extractionMethod: 'mailto' },
+  };
+  p22Tables.growth_auto_outreach_queue.push(suppressedRow);
+  const suppressedRes = await lifecycle.maybeDispatchBehavioralDemoFollowup(memSb, suppressedRow, {
+    env: { RESEND_API_KEY: 're_test_behavioral_p22' },
+    fetchImpl: async () => {
+      throw new Error('Must never email an opted-out prospect');
+    },
+  });
+  assert.equal(suppressedRes.dispatched, false);
+  assert.equal(suppressedRes.reason, 'suppressed');
+  assert.equal(suppressedRow.outreach_status, 'unsubscribed');
+
+  // AdminGrowthLeadsClient.jsx UI contract verification (#15 + #16)
+  const adminGrowthSrc = readFileSync(
+    join(REPO_ROOT, 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'),
+    'utf8'
+  );
+  assert.match(adminGrowthSrc, /copy-personalized-jaqk-link-btn/);
+  assert.match(adminGrowthSrc, /Copy JAQK Demo Link/);
+  assert.match(adminGrowthSrc, /Copied JAQK Link/);
+  assert.match(adminGrowthSrc, /filter-explored-live-demo/);
+  assert.match(adminGrowthSrc, /Explored Live Demo/);
+  assert.match(adminGrowthSrc, /Hot Demo Visitor \(\$\{exploredScreenCount\} Screens\)/);
 });

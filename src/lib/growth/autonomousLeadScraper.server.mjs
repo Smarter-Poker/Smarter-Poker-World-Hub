@@ -34,8 +34,10 @@ import {
   ALLOWED_OUTREACH_STATUSES,
   US_POKER_METRO_ROTATION_SHARDS,
   US_STATE_IANA_TIMEZONES,
+  buildPersonalizedProspectJaqkUrl,
   buildPersonalizedStartAssetPath,
   cleanXmlOrHtmlToPlainText,
+  describeExploredCommanderSurfaces,
   extractGeoFromPokerText,
   extractOrganizationTitleFromLead,
   generateRefCode,
@@ -53,12 +55,19 @@ import {
   normalizeUsStateCode,
   resolveCommercialOrCharityVertical,
   resolveProspectTimezoneFromState,
+  resolveVerticalClubJaqkDemoPath,
   sanitizeHttpUrl,
   scorePreEventBuyingWindowPriority,
   selectHourlyMetroQueryShard,
   toDbGrowthRoleType,
   toDbGrowthVertical,
 } from './pokerLeadEngine.mjs';
+
+export {
+  buildPersonalizedProspectJaqkUrl,
+  describeExploredCommanderSurfaces,
+  resolveVerticalClubJaqkDemoPath,
+};
 
 export const CURRENT_OUTREACH_EXTRACTOR_VERSION = 17;
 // A room changes its email, its website or its doors. Each is read again after this long.
@@ -4978,7 +4987,13 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     };
   }
 
-  const demoUrl = `${SITE_ORIGIN}/commander/demo`;
+  const trackingToken = `ao_${randomBytes(14).toString('hex')}`;
+  const demoUrl = `${SITE_ORIGIN}${resolveVerticalClubJaqkDemoPath(dbVertical, {
+    orgName: cleanOrg,
+    outreachToken: trackingToken,
+    sourceType: safeSourceType,
+    seriesId: normalizedSeriesId,
+  })}`;
   const prebuiltAssetUrl = buildPrebuiltDestinationForProspect({
     vertical: dbVertical,
     organizationName: cleanOrg,
@@ -4988,7 +5003,6 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     state: cleanState,
     prebuiltAssetPath,
   });
-  const trackingToken = `ao_${randomBytes(14).toString('hex')}`;
 
   const { data: queuedRow, error: queueErr } = await supabase
     .from('growth_auto_outreach_queue')
@@ -6460,13 +6474,16 @@ function buildZeroEmailVenueContactPacket(
 ) {
   const cleanOrg = sanitizeProspectOrganizationName(venue?.name, '', normalizedSite);
   const tables = Number(venue?.poker_tables) > 0 ? Math.round(Number(venue.poker_tables)) : 10;
-  const demoParams = new URLSearchParams({ org: cleanOrg });
-  if (venue?.slug) demoParams.set('venue', String(venue.slug));
-  if (venue?.id != null) demoParams.set('venueId', String(venue.id));
-  if (venue?.city) demoParams.set('city', String(venue.city));
-  if (venue?.state) demoParams.set('state', String(venue.state));
-  demoParams.set('tables', String(tables));
-  const demoUrl = `${SITE_ORIGIN}/commander/demo?${demoParams.toString()}`;
+  const verticalDemoBase = resolveVerticalClubJaqkDemoPath(targetVertical, {
+    orgName: cleanOrg,
+  });
+  const parsedVerticalDemo = new URL(verticalDemoBase, SITE_ORIGIN);
+  if (venue?.slug) parsedVerticalDemo.searchParams.set('venue', String(venue.slug));
+  if (venue?.id != null) parsedVerticalDemo.searchParams.set('venueId', String(venue.id));
+  if (venue?.city) parsedVerticalDemo.searchParams.set('city', String(venue.city));
+  if (venue?.state) parsedVerticalDemo.searchParams.set('state', String(venue.state));
+  parsedVerticalDemo.searchParams.set('tables', String(tables));
+  const demoUrl = parsedVerticalDemo.href;
 
   const roiParams = new URLSearchParams({ org: cleanOrg, tables: String(tables) });
   if (venue?.city) roiParams.set('city', String(venue.city));

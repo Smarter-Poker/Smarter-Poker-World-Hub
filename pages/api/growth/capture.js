@@ -37,23 +37,34 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import {
   ALLOWED_VERTICALS,
   assignAndBalanceMultiTableSeats,
+  buildPersonalizedProspectJaqkUrl,
   calculateCharityPlan,
   classifyB2BDomainAndScore,
   classifyEmailDomainTier,
+  describeExploredCommanderSurfaces,
   detectEventMonthAndAnniversary,
   evaluateCaptureBotSignals,
   generateCreatorCode,
   generateTableCode,
   isSyntheticGrowthRecord,
+  isSyntheticOrInternalLeadContact,
   normalizeCircuitCode,
+  normalizeCommanderDemoSurfaceToken,
   normalizeGrowthLang,
   parseOptedInRosterText,
   rankB2BDomainTier,
+  resolveVerticalClubJaqkDemoPath,
   slugifyCharityEvent,
   toDbGrowthRoleType,
   toDbGrowthVertical,
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+
+export {
+  buildPersonalizedProspectJaqkUrl,
+  describeExploredCommanderSurfaces,
+  resolveVerticalClubJaqkDemoPath,
+};
 import {
   hashHostPin,
   hashProgressiveCaptureToken,
@@ -962,17 +973,41 @@ export default async function handler(req, res) {
           const { data: qRows } = await adm
             .from('growth_auto_outreach_queue')
             .select(
-              'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, city, state, prebuilt_asset_url, demo_url, captured_lead_id, social_lead_id, outreach_status, click_count, human_click_count, scanner_prefetch_count, metadata, touch3_sent_at, next_touch_after, first_clicked_at, touch1_sent_at, touch2_sent_at'
+              'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, series_id, venue_id, city, state, prebuilt_asset_url, demo_url, captured_lead_id, social_lead_id, outreach_status, click_count, human_click_count, scanner_prefetch_count, metadata, touch3_sent_at, next_touch_after, first_clicked_at, touch1_sent_at, touch2_sent_at'
             )
             .eq('tracking_token', rawOutreachToken)
             .limit(1);
           const qRow = Array.isArray(qRows) ? qRows[0] || null : null;
           if (qRow) {
+            const rawDestQuery =
+              typeof req.query?.dest === 'string' ? req.query.dest.trim() : '';
+            const sanitizedExplicitDest = rawDestQuery
+              ? sanitizeAllowlistedOutreachDestination(rawDestQuery, null)
+              : '';
+            let explicitDestPathname = '/commander/demo';
+            if (sanitizedExplicitDest) {
+              try {
+                explicitDestPathname = new URL(
+                  sanitizedExplicitDest,
+                  'https://smarter.poker'
+                ).pathname;
+              } catch {
+                explicitDestPathname = '/commander/demo';
+              }
+            }
+            const hasExplicitNonDefaultDest =
+              Boolean(rawDestQuery) && explicitDestPathname !== '/commander/demo';
+            const verticalMatchedPath = resolveVerticalClubJaqkDemoPath(qRow.vertical, {
+              orgName: qRow.organization_name || '',
+              outreachToken: rawOutreachToken,
+              sourceType: qRow.source_type || '',
+              seriesId: qRow.series_id ?? null,
+            });
+            const resolvedTargetDest = hasExplicitNonDefaultDest
+              ? sanitizedExplicitDest
+              : verticalMatchedPath;
             redirectDest = enrichOutreachRedirectDestination(
-              sanitizeAllowlistedOutreachDestination(
-                req.query?.dest,
-                qRow.prebuilt_asset_url || qRow.demo_url
-              ),
+              resolvedTargetDest,
               qRow,
               rawOutreachToken
             );
@@ -1807,7 +1842,299 @@ export default async function handler(req, res) {
       });
     }
 
-    // ── Action: Record Interactive Club JAQK Demo Launch & Surface Engagement (#5a, #10a) ──
+    // ── Action: Club JAQK In-Demo Clone Hand-Raiser Bridge (`capture_jaqk_demo_handraiser`) (#7) ──
+    if (body.action === 'capture_jaqk_demo_handraiser') {
+      const cleanVenueName = cleanStr(
+        body.venueName ?? body.organizationName ?? body.roomName,
+        140
+      );
+      if (!cleanVenueName || cleanVenueName.length < 2) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Valid venueName Is Required.',
+        });
+      }
+
+      const rawHandraiserEmail =
+        typeof body.email === 'string'
+          ? body.email.trim()
+          : typeof body.contactEmail === 'string'
+            ? body.contactEmail.trim()
+            : '';
+      const rawHandraiserPhone =
+        typeof body.phone === 'string'
+          ? body.phone.trim()
+          : typeof body.phoneE164 === 'string'
+            ? body.phoneE164.trim()
+            : typeof body.contactPhone === 'string'
+              ? body.contactPhone.trim()
+              : '';
+      const cleanContactName = cleanStr(
+        body.contactName ?? body.displayName ?? body.name,
+        120
+      );
+
+      const botCheck = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: null,
+        email: rawHandraiserEmail || undefined,
+      });
+      if (!botCheck.ok) {
+        return res.status(400).json({ ok: false, error: botCheck.error, reason: botCheck.reason });
+      }
+
+      const lowerEmail = rawHandraiserEmail.toLowerCase();
+      const isProtectedJaqkOrSyntheticEmail =
+        Boolean(body.isSyntheticProbe) ||
+        lowerEmail === 'demo@clubjaqk.com' ||
+        lowerEmail.endsWith('@clubjaqk.com') ||
+        /@audit\./i.test(lowerEmail) ||
+        /@probe\./i.test(lowerEmail) ||
+        isSyntheticGrowthRecord({
+          email: rawHandraiserEmail,
+          organization_name: cleanVenueName,
+          display_name: cleanContactName,
+        }) ||
+        (lowerEmail
+          ? isSyntheticOrInternalLeadContact({
+              email: lowerEmail,
+              displayName: cleanContactName || '',
+              organizationName: cleanVenueName,
+            })
+          : false);
+
+      if (isProtectedJaqkOrSyntheticEmail) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Protected Or Synthetic Demo Email Cannot Be Captured As A Live Lead.',
+          reason: 'synthetic_or_protected_email',
+        });
+      }
+
+      const contact = validateAndNormalizeContact({
+        email: rawHandraiserEmail || undefined,
+        phone: rawHandraiserPhone || undefined,
+      });
+      if (!contact.ok || (!contact.email && !contact.phoneE164)) {
+        return res.status(400).json({
+          ok: false,
+          error: contact.error || 'Enter A Valid Work Email Or Mobile Phone Number.',
+          ...(contact.suggestion ? { suggestion: contact.suggestion } : {}),
+        });
+      }
+
+      if (
+        await isContactSuppressed(
+          adm,
+          { email: contact.email, phoneE164: contact.phoneE164 },
+          { whenUnread: false }
+        )
+      ) {
+        return res.status(403).json({
+          ok: false,
+          error: 'This Contact Has Opted Out Of Communications.',
+        });
+      }
+
+      const cleanCity = cleanStr(body.city, 80);
+      const rawHandraiserState = cleanStr(body.state, 16);
+      const cleanState = rawHandraiserState ? rawHandraiserState.toUpperCase() : null;
+      const cleanTableCount = cleanInt(
+        body.tableCount ?? body.pokerTables ?? body.tables,
+        1,
+        500
+      );
+      const cleanRolePersona = cleanStr(body.rolePersona ?? body.role, 32);
+      const rawExploredList = Array.isArray(body.exploredSurfaces)
+        ? body.exploredSurfaces
+        : Array.isArray(body.demoSurfacesExplored)
+          ? body.demoSurfacesExplored
+          : [];
+      const cleanExploredSurfaces = [
+        ...new Set(
+          rawExploredList
+            .map((s) => normalizeCommanderDemoSurfaceToken(String(s ?? '')))
+            .filter(Boolean)
+        ),
+      ].slice(0, 16);
+      const exploredModuleLabels = describeExploredCommanderSurfaces(cleanExploredSurfaces);
+
+      const rawOutreachTok =
+        String(body.outreachToken || body.outreach || body.trackingToken || '').trim() ||
+        extractOutreachCookieToken(req);
+      const validOutreachTok = OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachTok)
+        ? rawOutreachTok
+        : '';
+      const nowIso = new Date().toISOString();
+
+      const { data: existingHandraiser } = await adm
+        .from('growth_captured_leads')
+        .select(
+          'id, capture_token_hash, table_code, organization_name, display_name, email, phone_e164, city, state, table_count, triage_status, whale_score, utm_source, tool_config'
+        )
+        .eq('vertical', 'poker_clubs')
+        .eq('contact_key', contact.contactKey)
+        .maybeSingle();
+
+      const { tokenHash } = issueProgressiveCaptureToken(contact.contactKey, 'poker_clubs');
+      const tableCode = existingHandraiser?.table_code || generateTableCode('poker_clubs');
+      const nextTriage =
+        existingHandraiser?.triage_status === 'converted' ? 'converted' : 'vip_starred';
+      const nextWhaleScore = Math.max(96, Number(existingHandraiser?.whale_score || 96));
+      const prevTc =
+        existingHandraiser?.tool_config &&
+        typeof existingHandraiser.tool_config === 'object' &&
+        !Array.isArray(existingHandraiser.tool_config)
+          ? existingHandraiser.tool_config
+          : {};
+      const mergedTcSurfaces = [
+        ...new Set([
+          ...(Array.isArray(prevTc.exploredSurfaces) ? prevTc.exploredSurfaces : []),
+          ...(Array.isArray(prevTc.demoSurfacesExplored) ? prevTc.demoSurfacesExplored : []),
+          ...cleanExploredSurfaces,
+        ]),
+      ].slice(0, 16);
+      const adminNotesSummary = [
+        `Club JAQK In-Demo Clone Hand-Raiser (${cleanVenueName})`,
+        cleanRolePersona ? `Persona: ${cleanRolePersona}` : null,
+        cleanTableCount ? `Tables: ${cleanTableCount}` : null,
+        exploredModuleLabels.length > 0
+          ? `Explored: ${exploredModuleLabels.join(', ')}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
+      const nextTc = {
+        ...prevTc,
+        vip_starred: true,
+        triageStatus: nextTriage,
+        whaleScore: nextWhaleScore,
+        jaqkDemoHandraiserAt: prevTc.jaqkDemoHandraiserAt || nowIso,
+        demoLaunchedAt: prevTc.demoLaunchedAt || nowIso,
+        ...(cleanTableCount
+          ? {
+              tableCount: cleanTableCount,
+              pokerTables: cleanTableCount,
+              modeledPokerTables: cleanTableCount,
+            }
+          : {}),
+        ...(cleanRolePersona ? { rolePersona: cleanRolePersona } : {}),
+        ...(mergedTcSurfaces.length > 0
+          ? {
+              exploredSurfaces: mergedTcSurfaces,
+              demoSurfacesExplored: mergedTcSurfaces,
+              exploredModuleLabels: describeExploredCommanderSurfaces(mergedTcSurfaces),
+            }
+          : {}),
+        ...(validOutreachTok ? { outreachToken: validOutreachTok } : {}),
+        adminNotes: adminNotesSummary,
+      };
+
+      const handraiserLeadPayload = {
+        capture_token_hash: existingHandraiser?.capture_token_hash || tokenHash,
+        table_code: tableCode,
+        vertical: 'poker_clubs',
+        role_type: 'club_manager',
+        email: contact.email || existingHandraiser?.email || null,
+        phone_e164: contact.phoneE164 || existingHandraiser?.phone_e164 || null,
+        contact_key: contact.contactKey,
+        display_name: cleanContactName || existingHandraiser?.display_name || null,
+        organization_name: cleanVenueName,
+        city: cleanCity || existingHandraiser?.city || null,
+        state: cleanState || existingHandraiser?.state || null,
+        ...(cleanTableCount ? { table_count: cleanTableCount } : {}),
+        triage_status: nextTriage,
+        whale_score: nextWhaleScore,
+        step_completed: 2,
+        utm_source: 'jaqk_in_demo_clone',
+        tool_config: nextTc,
+        updated_at: nowIso,
+      };
+
+      const { data: savedHandraiserLead, error: saveHandraiserErr } = await adm
+        .from('growth_captured_leads')
+        .upsert(handraiserLeadPayload, { onConflict: 'vertical,contact_key' })
+        .select(
+          'id, capture_token_hash, table_code, vertical, organization_name, display_name, email, phone_e164, city, state, table_count, whale_score, triage_status, utm_source, tool_config'
+        )
+        .maybeSingle();
+
+      if (saveHandraiserErr || !savedHandraiserLead) {
+        return res.status(500).json({
+          ok: false,
+          error: 'Failed To Save Club JAQK Hand-Raiser Lead.',
+        });
+      }
+
+      let matchedOutreachUpdated = false;
+      if (validOutreachTok) {
+        const { data: qRows } = await adm
+          .from('growth_auto_outreach_queue')
+          .select(
+            'id, tracking_token, outreach_status, demo_launched_at, demo_surfaces_explored, captured_lead_id, prospect_phone, metadata'
+          )
+          .eq('tracking_token', validOutreachTok)
+          .limit(1);
+        const qRow = Array.isArray(qRows) ? qRows[0] || null : null;
+        if (qRow) {
+          const existingQueueSurfaces = Array.isArray(qRow.demo_surfaces_explored)
+            ? qRow.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
+            : [];
+          const mergedQueueSurfaces = [
+            ...new Set([...existingQueueSurfaces, ...cleanExploredSurfaces]),
+          ].slice(0, 16);
+          const nextQueueStatus =
+            qRow.outreach_status === 'converted' ? 'converted' : 'claimed';
+          const prevQueueMeta =
+            qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+              ? qRow.metadata
+              : {};
+          await Promise.resolve(
+            adm
+              .from('growth_auto_outreach_queue')
+              .update({
+                outreach_status: nextQueueStatus,
+                demo_launched_at: qRow.demo_launched_at || nowIso,
+                demo_surfaces_explored: mergedQueueSurfaces,
+                next_touch_after: null,
+                ...(savedHandraiserLead.id && !qRow.captured_lead_id
+                  ? { captured_lead_id: savedHandraiserLead.id }
+                  : {}),
+                ...(contact.phoneE164 && !qRow.prospect_phone
+                  ? { prospect_phone: contact.phoneE164 }
+                  : {}),
+                metadata: {
+                  ...prevQueueMeta,
+                  jaqkDemoHandraiserAt: nowIso,
+                  ...(cleanTableCount ? { pokerTables: cleanTableCount } : {}),
+                  ...(cleanRolePersona ? { rolePersona: cleanRolePersona } : {}),
+                },
+                updated_at: nowIso,
+              })
+              .eq('id', qRow.id)
+              .select('id')
+          ).catch(() => null);
+          matchedOutreachUpdated = true;
+        }
+      }
+
+      // Strictly NO off-schedule push notification spam: utm_source = 'jaqk_in_demo_clone'
+      // hand-raisers consolidate into the 8:00 AM / 12:00 PM / 5:00 PM America/Chicago owner digest.
+      return res.status(200).json({
+        ok: true,
+        captured: true,
+        leadId: savedHandraiserLead.id,
+        tableCode: savedHandraiserLead.table_code,
+        utmSource: 'jaqk_in_demo_clone',
+        whaleScore: nextWhaleScore,
+        vipStarred: true,
+        outreachClaimed: matchedOutreachUpdated,
+        exploredModules: describeExploredCommanderSurfaces(mergedTcSurfaces),
+      });
+    }
+
+    // ── Action: Record Interactive Club JAQK Demo Launch & Surface Engagement (#5a, #10a, #16) ──
     if (body.action === 'record_demo_engagement') {
       const rawOutreachTok = String(
         body.outreachToken || body.outreach || body.trackingToken || ''
@@ -1819,7 +2146,7 @@ export default async function handler(req, res) {
       const { data: qRows, error: qErr } = await adm
         .from('growth_auto_outreach_queue')
         .select(
-          'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, captured_lead_id, city, state, demo_launched_at, demo_surfaces_explored, outreach_status, metadata'
+          'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, source_url, website_url, venue_id, series_id, captured_lead_id, city, state, demo_launched_at, demo_surfaces_explored, demo_followup_sent_at, replied_at, trial_provisioned_at, outreach_status, metadata'
         )
         .eq('tracking_token', rawOutreachTok)
         .limit(1);
@@ -1828,18 +2155,26 @@ export default async function handler(req, res) {
         return res.status(404).json({ ok: false, error: 'Outreach Prospect Session Not Found.' });
       }
 
-      const rawSurface = typeof body.surface === 'string' ? body.surface.trim().toLowerCase() : '';
-      const cleanSurface = DEMO_SURFACE_KEY_RE.test(rawSurface) ? rawSurface : null;
+      const incomingSurfacesRaw = [
+        ...(typeof body.surface === 'string' ? [body.surface] : []),
+        ...(Array.isArray(body.surfaces) ? body.surfaces : []),
+        ...(Array.isArray(body.exploredSurfaces) ? body.exploredSurfaces : []),
+      ];
+      const normalizedIncomingSurfaces = incomingSurfacesRaw
+        .map((item) => normalizeCommanderDemoSurfaceToken(String(item ?? '')))
+        .filter(Boolean);
       const existingSurfaces = Array.isArray(qRow.demo_surfaces_explored)
         ? qRow.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
         : [];
       const nextSurfaces = [
-        ...new Set([...existingSurfaces, ...(cleanSurface ? [cleanSurface] : [])]),
-      ].slice(0, 12);
+        ...new Set([...existingSurfaces, ...normalizedIncomingSurfaces]),
+      ].slice(0, 16);
 
       const nowIso = new Date().toISOString();
       const isFirstDemoLaunch = !qRow.demo_launched_at;
-      const nextOutreachStatus = ['replied', 'claimed', 'converted'].includes(qRow.outreach_status)
+      const nextOutreachStatus = ['replied', 'claimed', 'converted', 'bounced', 'unsubscribed'].includes(
+        String(qRow.outreach_status || '').trim().toLowerCase()
+      )
         ? qRow.outreach_status
         : 'clicked';
 
@@ -1917,6 +2252,31 @@ export default async function handler(req, res) {
         }
       }
 
+      const exploredModules = describeExploredCommanderSurfaces(nextSurfaces);
+      let behavioralFollowup = null;
+      if (
+        exploredModules.length >= 3 &&
+        !qRow.demo_followup_sent_at &&
+        typeof growthLifecycleMod.maybeDispatchBehavioralDemoFollowup === 'function'
+      ) {
+        behavioralFollowup = await Promise.resolve(
+          growthLifecycleMod.maybeDispatchBehavioralDemoFollowup(
+            adm,
+            {
+              ...qRow,
+              demo_launched_at: qRow.demo_launched_at || nowIso,
+              demo_surfaces_explored: nextSurfaces,
+              outreach_status: nextOutreachStatus,
+            },
+            {
+              nowIso,
+              env: process.env,
+              ...(typeof fetch === 'function' ? { fetchImpl: fetch } : {}),
+            }
+          )
+        ).catch(() => null);
+      }
+
       const meta =
         qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
           ? qRow.metadata
@@ -1925,6 +2285,8 @@ export default async function handler(req, res) {
         ok: true,
         isFirstDemoLaunch,
         surfacesExplored: nextSurfaces,
+        exploredModules,
+        ...(behavioralFollowup ? { behavioralFollowup } : {}),
         prefill: {
           outreachToken: qRow.tracking_token,
           organizationName: qRow.organization_name || null,
