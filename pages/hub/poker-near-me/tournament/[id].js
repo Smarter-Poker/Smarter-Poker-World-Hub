@@ -69,7 +69,7 @@ export default function TournamentPage({ tournament: t, unavailable }) {
 
   const title = t ? tournamentTitle(t) : unavailable ? 'The Schedule Is Not Answering' : 'This Tournament Is Not Listed Any More';
   const when = now && t ? describeLateRegWindow(t, t.venue_timezone, now) : null;
-  const status = !when ? '' : when.label || (['upcoming', 'scheduled'].includes(when.status) && Date.parse(`${t.event_date}T23:59:59Z`) >= now.getTime() ? 'Not Started Yet' : 'Registration Is Closed Or Not Published');
+  const status = !when ? '' : when.label || (['upcoming', 'scheduled'].includes(when.status) ? 'Not Started Yet' : 'Registration Is Closed Or Not Published');
   const room = t ? `/hub/venues/${encodeURIComponent(t.venue_slug || t.venue_id)}` : '/hub/daily-tournaments';
   const go = t ? buildVenueNavigationLinks({ name: t.venue_name, address: t.venue_address, city: t.city, state: t.state, latitude: t.latitude, longitude: t.longitude }) : null;
   const calendar = t ? calendarLinkForMatch(t) : null;

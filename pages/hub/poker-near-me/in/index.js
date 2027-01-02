@@ -65,7 +65,7 @@ function PokerLocationsIndex({ venueStats: _venueStats, ...props }) {
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context="pnm-locations-index"
-            title="See Live Waitlists, Peak Hours & Room Alerts Across All 50 States"
+            title="Save Rooms & Get Tournament Alerts Across All 50 States"
             redirectPath="/hub/poker-near-me/in"
           />
           <SmarterConversionCta

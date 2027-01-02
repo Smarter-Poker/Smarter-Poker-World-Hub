@@ -41,7 +41,16 @@ function getSupabase() {
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_VENUE_IDS = 12;
-const MAX_EVENTS = 120;
+// Whole days only: 120 events ended a Nevada subscription two days out and said nothing.
+const MAX_EVENTS = 1500;
+
+/** The rows that fit, cut at the end of a day, and the last day they cover when cut. */
+export function wholeDays(rows, most = MAX_EVENTS) {
+  if (rows.length <= most) return { rows, through: null };
+  const cutDay = calendarDay(rows[most].event_date);
+  const kept = rows.slice(0, most).filter((row) => calendarDay(row.event_date) < cutDay);
+  return kept.length ? { rows: kept, through: calendarDay(kept.at(-1).event_date) } : { rows: rows.slice(0, most), through: cutDay };
+}
 
 // Hash the complete rendered schedule except its per-request generation stamp.
 // Changes to venue, timezone, structure and cancellation must invalidate 304s too.
@@ -53,7 +62,8 @@ async function commanderCancellations(sb, venuesById, startIso) {
   const {data,error} = await sb.from('commander_tournaments')
     .select('id, venue_id, scheduled_start, updated_at, settings')
     .eq('broadcast_to_smarter',true).eq('status','cancelled')
-    .in('venue_id',[...venuesById.keys()].slice(0,50))
+    // in-list: bounded to 200 rooms that run Club Commander
+    .in('venue_id',[...venuesById.values()].filter(venue => venue.commander_enabled).map(venue => Number(venue.id)).slice(0,200))
     .gte('scheduled_start',startIso).order('scheduled_start',{ascending:true}).limit(MAX_EVENTS);
   if (error) throw error;
   return (data || []).flatMap(row => {
@@ -67,6 +77,7 @@ async function commanderCancellations(sb, venuesById, startIso) {
 }
 
 export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments, generatedAt = new Date() }) {
+  const { rows, through } = wholeDays(tournaments || []);
   const dtstamp = generatedAt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   const lines = [
     'BEGIN:VCALENDAR',
@@ -75,13 +86,12 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${cleanIcsText(calendarName || 'Smarter.Poker Schedule')}`,
-    'X-WR-CALDESC:Live poker tournament schedule from Smarter.Poker Poker Near Me',
+    `X-WR-CALDESC:Live poker tournament schedule from Smarter.Poker Poker Near Me${through ? `. Shows dates through ${through} and adds later days as they come` : ''}`,
     'REFRESH-INTERVAL;VALUE=DURATION:PT6H',
     'X-PUBLISHED-TTL:PT6H',
   ];
 
   const seen = new Set();
-  const rows = tournaments || [];
   for (const t of rows) {
     if (seen.size >= MAX_EVENTS) break;
     const eventDate = calendarDay(t.event_date);
@@ -460,7 +470,7 @@ export default async function handler(req, res) {
       }
       const { data: stateVenues, error: svErr } = await stateQuery
         .order('id', { ascending: true })
-        .limit(50);
+        .limit(1000);
       if (svErr) throw svErr;
       activeVenues = (stateVenues || []).filter(v => isListedRoom(v) && !privateCalendarEntry(v));
       if (activeVenues.length === 0) {

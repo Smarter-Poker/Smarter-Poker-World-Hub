@@ -198,16 +198,6 @@ test('trend snapshots compare only under the current truth contract', () => {
   assert.equal(sameTrendSnapshotContract({ counts: { NLH: 2 } }), false);
 });
 
-test('trend endpoint bounds future rows and never infers zero from prior-only games', async () => {
-  const source = await readFile(new URL('../pages/api/poker/game-trends.js', import.meta.url), 'utf8');
-  assert.match(source, /\.lte\('scrape_timestamp', responseNowIso\)/);
-  assert.match(source, /basis === 'catalog' \|\| isCurrentActivityRow\(row/);
-  assert.match(source, /maxCurrentAgeMs: MAX_AGE_MS/);
-  assert.match(source, /previousAge <= MAX_SNAPSHOT_AGE_MS/);
-  assert.match(source, /new Set\(Object\.keys\(current\.counts\)\)/);
-  assert.doesNotMatch(source, /\.\.\.Object\.keys\(previousCounts\)/);
-});
-
 test('Bravo persistence is idempotent, provenance-stamped, and output-confirmed', async () => {
   const source = await readFile(new URL('../scripts/bravo-live-daemon.py', import.meta.url), 'utf8');
   assert.match(source, /stable_live_row_id\('bravo', batch_id/);

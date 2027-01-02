@@ -53,7 +53,7 @@ test('Lobby and GlobalSearchOverlay merge home_groups and fix daily/alerts/calen
   const lobby = read('pages/hub/poker-near-me/lobby.js');
   assert.match(lobby, /Array\.isArray\(data\?\.home_groups\)/, 'lobby merges home_groups');
   assert.match(lobby, /if \(loading && dailyTournaments\.length === 0\)/, 'daily pod loading check is not inverted');
-  assert.match(lobby, /<SeasonalCalendar[\s\S]{0,250}onEventClick=/, 'lobby SeasonalCalendar wires onEventClick');
+  assert.match(lobby, /<SeasonalCalendar[\s\S]{0,600}onEventClick=/, 'lobby SeasonalCalendar wires onEventClick');
   assert.match(lobby, /<TournamentAlerts dailyTournaments=\{dailyTournaments\} venues=\{venues\}/, 'lobby passes venues to TournamentAlerts');
   assert.match(lobby, /\/hub\/series\/\$\{encodeURIComponent\(rawId\)\}/, 'lobby favorites link directly to series detail');
   assert.match(lobby, /\/hub\/tours\/\$\{encodeURIComponent\(/, 'lobby favorites link directly to tour detail');

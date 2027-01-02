@@ -82,6 +82,7 @@ import {
 // Dynamic import — 2D lobby background (client-only, no SSR)
 import LobbyOverlay from '../../../src/components/poker-near-me/lobby/LobbyOverlay';
 import { previewTime, loadPreview, storePreview, scheduleRows, upcomingPicks } from '../../../src/lib/poker-near-me/lobbyGames.mjs';
+import { ChooseAreaPrompt } from '../../../src/components/poker-near-me/DiscoveryNextSteps';
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
 import { areaName, manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
@@ -105,7 +106,7 @@ const VenueReviews = dynamic(() => import('../../../src/components/poker-near-me
 const VenueMapPanel = dynamic(() => import('../../../src/components/poker-near-me/VenueMapPanel'), { ssr: false });
 const ScraperHealthDashboard = dynamic(() => import('../../../src/components/poker-near-me/ScraperHealthDashboard'), { ssr: false });
 const PeakActivityHeatmap = dynamic(() => import('../../../src/components/poker-near-me/PeakActivityHeatmap'), { ssr: false });
-const GameTrendsDashboard = dynamic(() => import('../../../src/components/poker-near-me/GameTrendsDashboard'), { ssr: false });
+const GamesBeingPlayed = dynamic(() => import('../../../src/components/poker-near-me/GamesBeingPlayed'), { ssr: false });
 const DailyTournamentsPanel = dynamic(() => import('../../../src/components/poker-near-me/DailyTournamentsPanel'), { ssr: false });
 const VenueGameAlerts = dynamic(() => import('../../../src/components/poker-near-me/VenueGameAlerts'), { ssr: false });
 const GeofenceAlertBanner = dynamic(() => import('../../../src/components/poker-near-me/GeofenceAlertBanner'), { ssr: false });
@@ -692,6 +693,9 @@ export default function PokerNearMeLobby() {
     }
   }, []);
 
+  // A read that failed is not an empty schedule.
+  const [eventsFailed, setEventsFailed] = useState({ tours: false, series: false });
+
   // ─── Fetch tours (traveling tours from poker_tours API) ───
   const fetchTours = useCallback(async () => {
     try {
@@ -700,8 +704,10 @@ export default function PokerNearMeLobby() {
       const data = await cachedFetch(url);
       const tourData = data?.data || data?.tours || (Array.isArray(data) ? data : []);
       setTours(tourData);
+      setEventsFailed((was) => ({ ...was, tours: false }));
     } catch (err) {
       console.warn('Failed to fetch tours:', err);
+      setEventsFailed((was) => ({ ...was, tours: true }));
     } finally {
       setToursLoaded(true);
     }
@@ -768,8 +774,10 @@ export default function PokerNearMeLobby() {
       const data = await cachedFetch(url);
       const seriesData = data?.data || data?.series || (Array.isArray(data) ? data : []);
       setSeries(seriesData);
+      setEventsFailed((was) => ({ ...was, series: false }));
     } catch (err) {
       console.warn('Failed to fetch series:', err);
+      setEventsFailed((was) => ({ ...was, series: true }));
     } finally {
       setSeriesLoaded(true);
     }
@@ -1007,6 +1015,8 @@ export default function PokerNearMeLobby() {
   // ─── Fetch live game count + build live data map for VenueCards ───
   // FIXED: was one-shot on mount. Now refreshes every 15 minutes to match scraper cadence.
   const [liveDataMap, setLiveDataMap] = useState({});
+  const [liveRooms, setLiveRooms] = useState(null);
+  const [liveRoomsFailed, setLiveRoomsFailed] = useState(false);
   const buildLobbyLiveDataMap = useCallback(() => {
     fetch('/api/poker/live-tables')
       .then(r => {
@@ -1028,9 +1038,10 @@ export default function PokerNearMeLobby() {
         // Build name-keyed map for card injection
         if (Array.isArray(j.venues)) {
           setLiveDataMap(buildLiveCashGameIndex(j));
+          setLiveRooms(j.venues);
         }
       })
-      .catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); });
+      .catch(e => { setLiveRoomsFailed(true); console.warn('[App] Handled promise rejection:', e?.message || e); });
   }, []);
   useEffect(() => {
     buildLobbyLiveDataMap(); // Initial fetch on mount
@@ -1090,12 +1101,7 @@ export default function PokerNearMeLobby() {
         setTotalVenueCount(publicPlayable);
       }
 
-      const tableSourceFailed = payload?.degraded_sources?.includes('current_tables');
-      const tables = payload?.current_tables;
-      if (!tableSourceFailed && tables) {
-        setLiveDataMode(tables.data_mode || 'none');
-        if (Number.isFinite(tables.published)) setLiveGameCount(tables.published);
-      }
+      // Table counts come from the live games feed alone: two writers made the number flip.
       setPlatformCountsStatus('ready');
     } catch (error) {
       console.warn('[PokerNearMeLobby] Platform count contract unavailable:', error?.message || error);
@@ -1515,6 +1521,8 @@ export default function PokerNearMeLobby() {
     setLocationState(point.state || '');
     setSortBy('distance');
   }, nearbyRadius);
+  // Each of these lists is limited to an area, so with none chosen it asks for one.
+  const podAreaPrompt = (what) => (userLocation ? null : <ChooseAreaPrompt what={what} manual onChoose={open} />);
   const handleGpsClick = useCallback((options = {}) => {
     if (manualOnly()) return open();
     haptic('light');
@@ -2085,6 +2093,7 @@ export default function PokerNearMeLobby() {
       case 'livegames':
         component = <LiveGamesFeed
           globalFilters={{...filters, radius:nearbyRadius}} setGlobalFilters={setFilters}
+          areaPrompt={podAreaPrompt('Cash Games')}
           venues={venues} 
           userLocation={userLocation} 
           favorites={favorites} 
@@ -2098,7 +2107,8 @@ export default function PokerNearMeLobby() {
 
       case 'mapview': {
         const mapStateFilter = filters.mapState || 'all';
-        const allMapItems = scopedMapItems;
+        // With no area chosen a map shows the country; only lists ask for one.
+        const allMapItems = userLocation ? scopedMapItems : venues;
         const mapVenues = mapStateFilter !== 'all'
           ? allMapItems.filter(v => v.state === mapStateFilter)
           : allMapItems;
@@ -2123,7 +2133,7 @@ export default function PokerNearMeLobby() {
             <VenueMapPanel
               venues={mapVenues}
               userLocation={userLocation}
-              radiusMiles={nearbyRadius}
+              radiusMiles={userLocation ? nearbyRadius : null}
               enableViewportSearch
               viewportState={mapStateFilter === 'all' ? '' : mapStateFilter}
             />
@@ -2136,7 +2146,8 @@ export default function PokerNearMeLobby() {
         component = (
           <PodTours
             filters={filters} setFilters={setFilters}
-            tours={tours} toursLoaded={toursLoaded}
+            tours={tours} toursLoaded={toursLoaded} failed={eventsFailed.tours}
+            areaPrompt={podAreaPrompt('Poker Tours')}
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
             router={router}
           />
@@ -2148,7 +2159,8 @@ export default function PokerNearMeLobby() {
         component = (
           <PodSeries
             filters={filters} setFilters={setFilters}
-            series={series} seriesLoaded={seriesLoaded}
+            series={series} seriesLoaded={seriesLoaded} failed={eventsFailed.series}
+            areaPrompt={podAreaPrompt('Poker Series')}
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
             router={router}
           />
@@ -2183,6 +2195,9 @@ export default function PokerNearMeLobby() {
           <SeasonalCalendar
             series={series}
             tours={tours}
+            everywhere={{ series: rawSeries, tours: rawTours }}
+            areaPrompt={podAreaPrompt('Poker Events')}
+            loadState={eventsFailed.series || eventsFailed.tours ? 'failed' : seriesLoaded && toursLoaded ? 'ready' : 'loading'}
             onEventClick={(ev) => {
               if (!ev) return;
               if (ev.eventType === 'tour_stop' && ev.tour_code) {
@@ -2411,7 +2426,7 @@ export default function PokerNearMeLobby() {
         break;
 
       case 'gametrends':
-        component = <GameTrendsDashboard />;
+        component = <GamesBeingPlayed rooms={liveRooms} estimated={liveDataMode !== 'live' && liveDataMode !== 'mixed'} failed={liveRoomsFailed} />;
         break;
 
       case 'gamealerts':
@@ -2437,7 +2452,7 @@ export default function PokerNearMeLobby() {
     // VenueCards with reviewStats={undefined} until an unrelated state change
     // forced a recompute. podSearchVenues/podHomeGames only worked by accident
     // because their fetches also toggle `loading`.
-  }, [activePod, scopedMapItems, nearbyRadius, venues, tours, series, dailyTournaments, favorites, loading, userLocation, userId, router, handleToggleFavorite, sortBy, filters, hasMore, page, fetchDaily, loadMore, favoritedVenues, fetchError, fetchVenues, searchQuery, toursLoaded, seriesLoaded, checkinCounts, podSearchVenues, podHomeGames, reviewStatsMap, gpsLoading, gpsError, liveGps, manual, rememberRadius, handleGpsClick, handleVenueNavigate, locationCity, locationState, user, setPodHomeGames, applyWideVenueFetch]);
+  }, [liveRooms, liveRoomsFailed, liveDataMode, activePod, scopedMapItems, nearbyRadius, venues, tours, series, dailyTournaments, favorites, loading, userLocation, userId, router, handleToggleFavorite, sortBy, filters, hasMore, page, fetchDaily, loadMore, favoritedVenues, fetchError, fetchVenues, searchQuery, toursLoaded, seriesLoaded, checkinCounts, podSearchVenues, podHomeGames, reviewStatsMap, gpsLoading, gpsError, liveGps, manual, rememberRadius, handleGpsClick, handleVenueNavigate, locationCity, locationState, user, setPodHomeGames, applyWideVenueFetch]);
 
   // Keep the share-sheet title current without adding panelContent to the
   // (deliberately empty) handleShareClick dep list.
@@ -2874,7 +2889,7 @@ export default function PokerNearMeLobby() {
                 </div>
               )}
               {/* Content — full remaining height with error recovery */}
-              <div id="pnm-panel-scroll" style={{ flex: 1, overflowY: 'auto', padding: '16px 20px 90px', WebkitOverflowScrolling: 'touch', position: 'relative' }}>
+              <div id="pnm-panel-scroll" onScroll={(event) => { event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 600); }} style={{ flex: 1, overflowY: 'auto', padding: '16px 20px 90px', WebkitOverflowScrolling: 'touch', position: 'relative' }}>
                 <PodErrorBoundary podName={panelContent?.title || activePod} onReset={() => setActivePod(null)}>
                   {panelContent.component}
                 </PodErrorBoundary>
@@ -3875,7 +3890,7 @@ export default function PokerNearMeLobby() {
       <SmarterAccountUnlockGate
         variant="live-venue-intel"
         context="poker-near-me-lobby"
-        title="Unlock Live Room Waitlists, Peak Hours & Saved Poker Rooms Free"
+        title="Save Your Poker Rooms & Get Tournament Alerts Free"
         redirectPath="/hub/poker-near-me/lobby"
       />
     </div>

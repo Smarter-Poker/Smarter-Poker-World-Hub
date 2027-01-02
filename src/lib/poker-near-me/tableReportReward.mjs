@@ -9,6 +9,7 @@
  * The same two players are paid together at most three times in thirty days: friends who play
  * together are welcome, two accounts confirming each other for a living are not.
  */
+import { normalizeGameName } from '../../components/poker-near-me/normalize-game.js';
 import { milesBetween } from './nearbyRooms.mjs';
 
 export const REPORT_ACTION = 'table_report_confirmed';
@@ -24,7 +25,13 @@ export function inLaunch(room, now = new Date()) {
   const lat = Number(room?.latitude ?? room?.lat); const lng = Number(room?.longitude ?? room?.lng);
   return Boolean(lat && lng) && chicagoDay(now) <= LAUNCH.through && milesBetween(LAUNCH, { lat, lng }) <= LAUNCH.miles;
 }
-const named = (report) => `${report.stakes || ''} ${report.game_type || ''}`.toLowerCase().replace(/\$/g, '').replace(/\s+/g, ' ').trim();
+/** One game, however a form spelled it: "NL Holdem", "nlh" and "No Limit Hold'em" are the same, 1/2 and 1/2/5 are not. */
+const named = (report) => {
+  const stakes = String(report.stakes || '').toLowerCase().replace(/[$\s]/g, '').replace(/-/g, '/');
+  const words = String(report.game_type || '').toLowerCase().trim();
+  const known = normalizeGameName(({ nlh: 'No Limit Holdem', plo: 'Pot Limit Omaha', lhe: 'Limit Holdem' })[words] || words.replace(/hold'?\s*'?em/, 'holdem')).type;
+  return `${stakes} ${known === 'Unknown' ? words : known}`.trim();
+};
 
 /** The newest report by somebody else that agrees with this one, or null. */
 export function agreeingReport(mine, others) {

@@ -1775,3 +1775,10 @@
   min-height: 36px;
   cursor: pointer;
 }
+
+/* Games Being Played Now */
+.games-being-played .gbp-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.games-being-played .gbp-list li { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: baseline; color: #e6e9ee; font-size: 14px; }
+.games-being-played .gbp-list span { color: #aebdca; font-size: 13px; }
+.games-being-played .gbp-list i { grid-column: 1 / -1; height: 6px; background: rgb(255 255 255 / 8%); }
+.games-being-played .gbp-list b { display: block; height: 100%; background: #38a9f0; }

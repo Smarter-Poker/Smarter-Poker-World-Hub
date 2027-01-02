@@ -578,7 +578,7 @@ function PokerMarketCityGuidePage({ guide }) {
         <div style={{ margin: '24px 0' }}>
           <AiQuickAnswerBox
             label={`Quick Answer (2027) - ${guide.regionName} Live Poker Guide`}
-            summary={`Explore ${guide.regionName} (${guide.stateCode}) Live Cash Game Rake Caps, Peak Hours, Listed Poker Rooms, And Nightly Tournament Action On Smarter.Poker.`}
+            summary={`Explore ${guide.regionName} (${guide.stateCode}) Live Cash Game Rake Caps, Listed Poker Rooms, And Nightly Tournament Action On Smarter.Poker.`}
             links={[
               { label: 'U.S. Daily Tournaments', href: '/daily-tournaments' },
               { label: 'Club Commander Room Software', href: '/club-commander/best-poker-room-management-software' },
@@ -603,7 +603,7 @@ function PokerMarketCityGuidePage({ guide }) {
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={`poker-rooms-guide-${guide.slug}`}
-            title={`See Live ${guide.regionName} Waitlists, Peak Hours & Seat Alerts Free`}
+            title={`Save ${guide.regionName} Rooms & Get Tournament Alerts Free`}
             redirectPath={canonicalPath}
           />
         </div>

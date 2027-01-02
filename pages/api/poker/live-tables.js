@@ -47,7 +47,7 @@ import {
 import { operatorRows } from '../../../src/lib/poker-near-me/operatorRows.server.mjs';
 import { fetchCommanderLiveBridge } from '../../../src/lib/poker-near-me/commanderBridge.mjs';
 import { LEARN_DAYS, learnedScales } from '../../../src/lib/poker-near-me/learnedTables.mjs';
-import { SHUT_WORDS, estimateBasis, usualTablesThroughTheDay, withUsualTables } from '../../../src/lib/poker-near-me/usualTables.mjs';
+import { SHUT_WORDS, estimateBasis, usualTablesThroughTheDay, usualWeek, withUsualTables } from '../../../src/lib/poker-near-me/usualTables.mjs';
 
 // Decode HTML entities and fix pipe separators in venue names
 function cleanVenueName(str) {
@@ -253,6 +253,7 @@ export default async function handler(req, res) {
     }
     const compactMode = compactParam === '1' || compactParam === 'true';
     const countsOnlyMode = countsOnlyParam === '1' || countsOnlyParam === 'true';
+    const weekMode = safeParam(req.query.week) === '1';
     const targetVenueMeta = venueIdParam && /^\d+$/.test(String(venueIdParam).trim())
       ? VENUE_META_BY_ID.get(String(venueIdParam).trim()) || null
       : null;
@@ -269,6 +270,7 @@ export default async function handler(req, res) {
           parsedBbox ? `${parsedBbox.west},${parsedBbox.south},${parsedBbox.east},${parsedBbox.north}` : '',
           compactMode ? 1 : 0,
           countsOnlyMode ? 1 : 0,
+          weekMode ? 1 : 0,
         ])
       : null;
     if (ltCacheKey && ltRouteCache.has(ltCacheKey)) {
@@ -968,6 +970,12 @@ export default async function handler(req, res) {
     const totalVenuesMatching = outputVenues.length;
     if (parsedLimit && parsedLimit > 0) {
       outputVenues = outputVenues.slice(0, parsedLimit);
+    }
+    // The usual week at every listed room. It is made of listings, so it may be kept for an hour.
+    if (weekMode) {
+      const week = usualWeek(outputVenues.map((v) => ({ games: v.games || [], room: withLearned(learned)(v) })).filter(({ room }) => room), now);
+      res.setHeader('Cache-Control', week ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'private, no-store');
+      return res.status(200).json({ data_mode: week ? 'estimated' : 'none', week });
     }
     // One room asked for by name also says how its day usually goes.
     if ((venue || venueIdParam) && !countsOnlyMode && !compactMode) {

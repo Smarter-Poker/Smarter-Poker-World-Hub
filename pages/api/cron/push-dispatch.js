@@ -611,6 +611,8 @@ async function processClaimedRows(supabase, claimedRows, {
 
             const entry = gateCtx.get(row.recipient_user_id) || { prefs: null, legacy: null };
             const gateOpts = row.confirmedJoin ? { confirmedJoin: true } : {};
+            // Set by the player for one tournament: a reminder, or word that it moved.
+            if (row.event === 'pnm_follow_update' && /^\/hub\/poker-near-me\/tournament\//.test(row.url || '')) gateOpts.askedFor = true;
             if (needsDailyCount(entry, row.event)) {
                 // Precomputed in ONE query before the loop. This used to be a
                 // per-row `count: exact` awaited inside the send loop -- up to

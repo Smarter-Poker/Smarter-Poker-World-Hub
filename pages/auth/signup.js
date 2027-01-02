@@ -169,7 +169,7 @@ function formatUnlockPromise(rawUnlock) {
     return 'Unlocking Free: Full Multi-Position GTO Solver Matrix & 107 Drills';
   }
   if (key.includes('venue') || key.includes('pnm') || key.includes('room') || key.includes('series') || key.includes('tour') || key.includes('calendar') || key.includes('weekend')) {
-    return 'Unlocking Free: Live Waitlists, Peak Hours & Tournament Seat Alerts';
+    return 'Unlocking Free: Saved Rooms, Game Alerts & Tournament Alerts';
   }
   if (key.includes('tool') || key.includes('calc') || key.includes('icm') || key.includes('odds')) {
     return 'Unlocking Free: Cloud Scenario Saves, CSV Exports & GTO Drills';

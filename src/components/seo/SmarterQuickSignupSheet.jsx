@@ -144,7 +144,7 @@ export default function SmarterQuickSignupSheet() {
           : [
               'Free Account, No Card Needed',
               '107 Interactive GTO Training Games & Saved Ranges',
-              'Live Poker Room Waitlists, Peak Hours & Bankroll Tracker',
+              'Saved Poker Rooms, Game Alerts & Bankroll Tracker',
             ],
         redirectPath: sanitizeRedirect(detail.redirectPath || router?.asPath || '/hub'),
         source: detail.source || 'quick-signup-sheet',

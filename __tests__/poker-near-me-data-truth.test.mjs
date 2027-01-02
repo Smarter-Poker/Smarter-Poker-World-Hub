@@ -53,10 +53,10 @@ test('daily producer preserves authoritative venue zones through the actual enri
   // the public-venue privacy rule (PNM search visibility, 2026-12-01).
   assert.match(api, /\.select\('id, (?:slug, )?state, city, timezone, venue_type, address, zip, (?:latitude, longitude, commander_enabled, )?source, data_quality, logo_url, profile_photo_url'\)/);
   assert.match(api, /dbVenueInfoById\.set\(Number\(v\.id\), redactPublicVenue\(v\)\)/);
-  const start = api.indexOf('tournaments = clusteredTournaments.map(t => {');
+  const start = api.indexOf('tournaments = dedupedTournaments.map(t => {');
   const end = api.indexOf('}).filter(Boolean);', start) + '}).filter(Boolean);'.length;
   assert.ok(start >= 0 && end > start);
-  const enrich = new Function('clusteredTournaments', 'dbVenueInfoById', 'venueMap', 'decodeScrapedTournamentText', 'plainTournamentName',
+  const enrich = new Function('dedupedTournaments', 'dbVenueInfoById', 'venueMap', 'decodeScrapedTournamentText', 'plainTournamentName',
     `let tournaments; ${api.slice(start, end)} return tournaments;`);
   const rows = enrich([
     { venue_id: 1, venue_name: 'Florida West Room', tournament_name: 'NLH', start_time: '10:00AM' },

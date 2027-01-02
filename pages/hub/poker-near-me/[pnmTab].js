@@ -669,6 +669,11 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         if (json && json.metadata && typeof json.metadata.stale_threshold_hours === 'number') {
           liveStaleMsRef.current = json.metadata.stale_threshold_hours * 3600000;
         }
+        if (json?.metadata) {
+          if (json.metadata.data_mode) setLiveDataMode(json.metadata.data_mode);
+          if (Number.isFinite(json.metadata.total_tables_running)) setLiveTableCount(json.metadata.total_tables_running);
+          setLiveDataAgeMinutes(json.metadata.data_age_minutes ?? null);
+        }
         if (!json.venues) return;
         const map = buildLiveCashGameIndex(json);
         setLiveDataMap((prev) => {
@@ -1051,7 +1056,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     const matchingIds = new Set(venues.map(v => String(v.id)));
     const list = localRows(candidates, discoveryCenter, filters.radius).filter(v =>
       v.venue_type === 'tour_stop'
-        ? !searchQuery && (!filters.venueType || filters.venueType === 'all') &&
+        ? !searchQuery && (!filters.venueType || ['all', 'tour_stop'].includes(filters.venueType)) &&
           (!filters.selectedState || filters.selectedState === 'all' || v.state === filters.selectedState)
         : matchingIds.has(String(v.id)));
     if (
@@ -1070,8 +1075,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // an empty map and "0 Matching Listings" until 2027-01-02.
   const roomsOnMap = useMemo(() => discoveryCenter ? allVenuesWithTours
     : allVenuesForMap.filter((v) => v.venue_type !== 'series' && v.venue_type !== 'tour' &&
+      (!filters.venueType || filters.venueType === 'all' || v.venue_type === filters.venueType ||
+        (filters.venueType === 'poker_club' && v.venue_type === 'card_room')) &&
       venueMatchesGameType(v, filters.gameType) && venueMatchesStakes(v, filters.stakes)),
-  [discoveryCenter, allVenuesWithTours, allVenuesForMap, filters.gameType, filters.stakes]);
+  [discoveryCenter, allVenuesWithTours, allVenuesForMap, filters.gameType, filters.stakes, filters.venueType]);
 
   const filterSyncPrevStrRef = useRef(null);
   useEffect(() => {
@@ -1458,30 +1465,49 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       return [...byId.values()];
     };
 
-    const loadDirectoryPage = async (offset = 0, accumulated = []) => {
+    const readDirectoryPage = async (offset) => {
+      const response = await fetch(
+        `/api/poker/venues?view=directory&limit=${DIRECTORY_PAGE_SIZE}&offset=${offset}&compact=1`,
+        { signal: controller.signal }
+      );
+      if (!response.ok) throw new Error(`Venue directory returned ${response.status}`);
+      const json = await response.json();
+      const directory = Array.isArray(json.data) ? json.data : [];
+      if (!json.success || !json.data_integrity || !directory.every((venue) => venue?.location_quality?.status)) {
+        throw new Error('Venue directory did not include signal integrity metadata');
+      }
+      return { json, rows: activeVenues(directory) };
+    };
+    // One failed page is asked for once more; it used to leave those rooms out for the whole visit.
+    const directoryPage = (offset) => readDirectoryPage(offset).catch((error) => {
+      if (error?.name === 'AbortError' || cancelled) throw error;
+      return readDirectoryPage(offset);
+    });
+
+    // The first page draws at once and the rest arrive together, so the map counts 160 rooms and
+    // then all of them. One page after another, it stood at 320 of 518 (2027-01-02).
+    const loadDirectoryPage = async () => {
+      let accumulated = [];
       try {
-        const response = await fetch(
-          `/api/poker/venues?view=directory&limit=${DIRECTORY_PAGE_SIZE}&offset=${offset}&compact=1`,
-          { signal: controller.signal }
-        );
-        if (!response.ok) throw new Error(`Venue directory returned ${response.status}`);
-        const json = await response.json();
-        const directory = Array.isArray(json.data) ? json.data : [];
-        const carriesIntegrity = directory.every((venue) => venue?.location_quality?.status);
-        if (!json.success || !json.data_integrity || !carriesIntegrity) {
-          throw new Error('Venue directory did not include signal integrity metadata');
-        }
-        const next = mergePages(accumulated, activeVenues(directory));
+        const { json, rows } = await directoryPage(0);
+        let next = mergePages([], rows);
         const candidateTotal = Math.max(Number(json.total) || 0, next.length);
-        const nextOffset = offset + DIRECTORY_PAGE_SIZE;
-        const complete = nextOffset >= candidateTotal;
+        const later = [];
+        for (let offset = DIRECTORY_PAGE_SIZE; offset < candidateTotal; offset += DIRECTORY_PAGE_SIZE) later.push(offset);
         const source = json.degraded ? 'static_snapshot' : 'supabase';
         setGlobalVenues(next);
         setDirectorySource(source);
         setDirectorySnapshot(json.snapshot || null);
-        setDirectoryProgress({ loaded: next.length, total: candidateTotal, complete });
-
-        if (complete) {
+        setDirectoryProgress({ loaded: next.length, total: candidateTotal, complete: !later.length });
+        accumulated = next;
+        if (later.length) {
+          const answers = await Promise.all(later.map(directoryPage));
+          for (const answer of answers) next = mergePages(next, answer.rows);
+          if (cancelled) return;
+          setGlobalVenues(next);
+          setDirectoryProgress({ loaded: next.length, total: candidateTotal, complete: true });
+        }
+        {
           scheduleCacheWrite(next, json.data_revision, json.snapshot);
           capturePokerNearMeEvent('directory_loaded', {
             route: window.location.pathname,
@@ -1493,9 +1519,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             snapshot_age_days: snapshotAgeDays(json.snapshot?.generated_at),
             complete: true,
           });
-          return;
         }
-        scheduleIdle(() => loadDirectoryPage(nextOffset, next), 1000);
       } catch (error) {
         if (error?.name === 'AbortError' || cancelled) return;
         console.warn('[Poker Near Me] Integrity directory unavailable:', error?.message || error);
@@ -1547,27 +1571,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         if (Number.isFinite(directory.mapped_public)) setMappedVenueCount(directory.mapped_public);
       }
 
-      const tableSourceFailed = json?.degraded_sources?.includes('current_tables');
-      const tables = json?.current_tables;
-      if (!tableSourceFailed && tables) {
-        if (tables.data_mode) setLiveDataMode(tables.data_mode);
-        if (typeof tables.age_minutes === 'number' || tables.age_minutes === null) {
-          setLiveDataAgeMinutes(tables.age_minutes);
-        }
-        if (typeof tables.published === 'number') {
-          // POLICY (retained): a transient scraper blip does not blank the badge.
-          // BUG FIX: but 'none' data must be allowed to fall to 0. The old
-          // rule "never decrease to 0" kept a stale non-zero figure on screen under
-          // the plain "Live Tables" label indefinitely after the feed had emptied,
-          // because setLiveDataMode always overwrote while the count never could.
-          const feedEmpty = tables.data_mode === 'none';
-          setLiveTableCount((prev) => {
-            if (tables.published > 0) return tables.published;
-            if (feedEmpty) return 0;
-            return prev > 0 ? prev : 0; // transient 0 — keep last known
-          });
-        }
-      }
+      // Table counts come from the live games feed alone (below). This endpoint counts only what
+      // rooms report, so the same page said "Not Reported" beside 889 estimated tables.
     } catch (e) {
       console.warn('[App] Handled exception:', e?.message || e);
     }
@@ -2228,7 +2233,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       case 'trust-asc':
         return sorted.sort((a, b) => (a.trust_score || 0) - (b.trust_score || 0));
       case 'distance':
-        return sorted.sort((a, b) => (a.distance_mi || 9999) - (b.distance_mi || 9999));
+        return sorted.sort((a, b) => (a.distance_mi ?? 9999) - (b.distance_mi ?? 9999));
       case 'name-az':
         return sorted.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       case 'name-za':
@@ -2566,7 +2571,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                 0,
                 SEARCH_HISTORY_MAX
               );
-              localStorage.setItem('sp-search-history', JSON.stringify(merged));
+              safeSetItem('sp-search-history', JSON.stringify(merged));
               return merged;
             });
           }
@@ -2803,7 +2808,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           return { ...prev, states: newStates };
         });
       }
-      if (filteredData.length > 0 && filteredData[0].distance_mi) {
+      if (filteredData.length > 0 && filteredData[0].distance_mi != null) {
         setNearestDistance(filteredData[0].distance_mi);
       }
     } catch (e) {
@@ -2817,7 +2822,11 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       if (!silent) setLoading(false);
       console.warn('Fetch venues error:', e);
       setFetchError('Failed to load venues. Tap to retry.');
-      setVenues([]);
+      // The directory in hand still answers for this area. Clearing it told a player with no
+      // signal that no rooms were found (2027-01-02).
+      const narrowed = searchQuery || filters.hasNLH || filters.hasPLO || filters.hasMixed
+        || ![undefined, '', 'all'].includes(filters.venueType) || ![undefined, '', 'all'].includes(filters.selectedState);
+      setVenues((kept) => localRows(narrowed || !allVenuesForMap.length ? kept : allVenuesForMap, userLocation, filters.radius));
     }
     if (!silent) setVenueLoading(false);
   };
@@ -3487,6 +3496,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             openVenueModal={openVenueModal}
             setSelectedVenueForReview={setReviewVenue}
             user={user}
+            areaPrompt={areaPrompt('Cash Games')}
           />
         </TabErrorBoundary>
       </LazyPanel>
@@ -3716,7 +3726,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                       daily schedule that was never rendered. Removed rather than faked;
                       folding daily tournaments into the calendar needs a change in
                       SeasonalCalendar.jsx, which is outside this file. */}
-                  <SeasonalCalendar series={series} tours={tours} />
+                  <SeasonalCalendar series={series} tours={tours} areaPrompt={areaPrompt('Poker Events')} everywhere={{ series: rawSeries, tours: rawTours }}
+                    loadState={[eventLoad.series, eventLoad.tours].find((state) => state !== 'ready') || 'ready'} />
                 </LazyPanel>
               </TabErrorBoundary>
             </div>
@@ -3763,7 +3774,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           setPushPermission={setPushPermission}
           guardAction={guardAction}
           manual={manual} requestGpsLocation={requestGpsLocation}
-          setActiveTab={navigateActiveTab}
+          setActiveTab={activateTab}
           router={router}
           openVenueModal={openVenueModal}
           authToken={user?.access_token || sessionToken || undefined}
@@ -4488,8 +4499,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               <SmarterAccountUnlockGate
                 variant="live-venue-intel"
                 context={`pnm-tab-${canonicalSlug}`}
-                title="See Live Waitlists, Peak Hours & Seat Alerts With A Free Account"
-                signedInTitle="See Live Waitlists, Peak Hours And Seat Alerts"
+                title="Save Your Rooms & Hear When A Game Is On With A Free Account"
+                signedInTitle="Save Your Rooms And Hear When A Game Is On"
                 redirectPath={`/hub/poker-near-me/${canonicalSlug}`}
               />
             </div>
@@ -4571,15 +4582,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           }}
           onManualEntry={() => {
             setShowLocationModal(false);
-            setTimeout(() => {
-              const searchEl = document.querySelector('input[type="search"], input[aria-label*="Search" i], input[placeholder*="Search" i], input[placeholder*="City" i]');
-              if (searchEl) {
-                searchEl.focus();
-                searchEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              } else if (typeof setShowGlobalSearch === 'function') {
-                setShowGlobalSearch(true);
-              }
-            }, 150);
+            open('zip');
           }}
         />
       </HubPageShell>

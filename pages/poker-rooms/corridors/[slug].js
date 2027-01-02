@@ -515,7 +515,7 @@ export default function PokerTravelCorridorDetailPage({ corridor, peerCorridors 
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={`poker-rooms-corridor-${corridor.slug}`}
-            title={`See Live Waitlists & Peak Hours For ${corridor.originCity} Cardrooms Free`}
+            title={`Save ${corridor.originCity} Cardrooms & Get Tournament Alerts Free`}
             redirectPath={canonicalPath}
           />
         </div>

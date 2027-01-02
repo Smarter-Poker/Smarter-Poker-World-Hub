@@ -105,16 +105,15 @@ export default function PokerNearMeIntentPage({
 
   const calendarFeedPath = useMemo(() => {
     if (!Array.isArray(tournaments) || tournaments.length === 0) return null;
-    const uniqueIds = [...new Set(tournaments.map((t) => String(t.venue_id)).filter((id) => /^\d+$/.test(id)))].slice(0, 12);
-    if (uniqueIds.length === 0) return null;
-    const dates = tournaments.map((t) => String(t.event_date || '').slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
-    const qs = new URLSearchParams({ venue_ids: uniqueIds.join(',') });
-    if (dates.length > 0) {
-      qs.set('start', dates[0]);
-      qs.set('end', dates[dates.length - 1]);
-    }
+    // A feed has to hold what the page lists and keep going after this week: the page's own rooms
+    // when there are twelve or fewer, else its whole state. Under $100 has no such feed.
+    if (/under-100/.test(canonical || '')) return null;
+    const uniqueIds = [...new Set(tournaments.map((t) => String(t.venue_id)).filter((id) => /^\d+$/.test(id)))];
+    const states = new Set(tournaments.map((t) => t.state).filter(Boolean));
+    if (!uniqueIds.length || (uniqueIds.length > 12 && states.size !== 1)) return null;
+    const qs = new URLSearchParams(uniqueIds.length <= 12 ? { venue_ids: uniqueIds.join(',') } : { state: [...states][0] });
     return `/api/poker/calendar-feed?${qs.toString()}`;
-  }, [tournaments]);
+  }, [tournaments, canonical]);
 
   const ogImage = `https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(title || 'Live Poker Near Me')}&subtitle=${encodeURIComponent(summary || description || '')}&statLabel=${encodeURIComponent(Array.isArray(rooms) ? 'LISTED POKER ROOMS' : 'LIVE TOURNAMENTS')}&statValue=${encodeURIComponent(Array.isArray(rooms) ? `${rooms.length} ROOMS` : `${(tournaments || []).length} EVENTS`)}`;
   const markdownUrl = canonical ? `${canonical}?format=md` : undefined;

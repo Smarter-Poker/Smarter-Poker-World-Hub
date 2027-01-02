@@ -185,7 +185,7 @@ export default function VenuesTabPanel({
                         radiusMiles={filters.radius}
                         isFavorited={isFavorited}
                         mapTitle="Rooms in Your Search Area"
-                        mapDetail={`${sorted.length} matching locations · select a marker for details`}
+                        mapDetail={`${sorted.length} matching ${sorted.length === 1 ? 'location' : 'locations'} · select a marker for details`}
                         onOpenIframeModal={(url, title) => setIframeModal({ isOpen: true, url, title })}
                     />
                 </MapErrorBoundary>

@@ -25,6 +25,7 @@ import { completeMarketingEmail, marketingFooter, optedOutOfEmail } from '../ema
 import { createPromoLimit } from '../promoCampaigns/promoLimit.mjs';
 import { hashClaimIpAddress } from '../email/emailVerifyCode.mjs';
 import { hashEmailForCrm, sendMetaActivationEvent } from '../meta/conversionsApi.mjs';
+import { claimMetaConversionReceipt, markMetaConversionReceiptSent } from '../meta/capiReceipts.mjs';
 import { isDecemberSignup } from '../decemberSignupChips.mjs';
 import { hashPhoneForLeadMatch } from '../meta/leadPhoneMatch.mjs';
 import {
@@ -63,6 +64,28 @@ export function isDualVerifiedOfferStalled({
   const refMs = refIso ? Date.parse(refIso) : NaN;
   if (Number.isFinite(refMs) && (nowMs - refMs) < graceMs) return false;
   return true;
+}
+
+export function buildStalledBreakdown(stalledOffers = [], nowMs = Date.now()) {
+  const stalledBreakdown = {};
+  let oldestStalledMinutes = null;
+  for (const offer of stalledOffers || []) {
+    const key = String(offer?.hold_reason || 'pending_unsettled').trim() || 'pending_unsettled';
+    stalledBreakdown[key] = (stalledBreakdown[key] || 0) + 1;
+    const refIso = offer?.updated_at || offer?.created_at;
+    const refMs = refIso ? Date.parse(refIso) : NaN;
+    if (Number.isFinite(refMs)) {
+      const mins = Math.max(0, Math.floor((nowMs - refMs) / 60000));
+      if (oldestStalledMinutes === null || mins > oldestStalledMinutes) {
+        oldestStalledMinutes = mins;
+      }
+    }
+  }
+  return { stalledBreakdown, oldestStalledMinutes };
+}
+
+export function shouldSkipRedundantAdOfferRpc({ offerType, alreadySettledBySignupBonus = false } = {}) {
+  return normalizeKingsClubAdOffer(offerType) === 'chips25' && alreadySettledBySignupBonus === true;
 }
 export const MIDWAY_UNION_UUID = 'fade0000-0000-0000-0000-000000000001';
 export const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
@@ -639,6 +662,8 @@ export async function attemptKingsClubAdOfferAutoPayout(
     clientIp = '',
     carrierType = null,
     adminOverride = false,
+    alreadySettledBySignupBonus = false,
+    settledReceipt = null,
     sendEmail = sendTransactionalEmail,
     sendSms = null,
     sendCapi = sendMetaActivationEvent,
@@ -707,17 +732,36 @@ export async function attemptKingsClubAdOfferAutoPayout(
   // Google OAuth & Supabase-confirmed email signups never stall on waiting_email_verification.
   await syncEmailVerifiedFromAuth(supabase, userId);
 
-  const { data, error } = await supabase.rpc('fn_claim_kings_club_ad_offer', {
-    p_user_id: userId,
-    p_offer_type: resolved.offerType,
-    p_invite_code: resolved.inviteCode || 'ZG9YGMZ',
-    p_ad_id: resolved.adId || null,
-    p_form_id: resolved.formId || null,
-    p_utm_campaign: resolved.utmCampaign || null,
-    p_offer_source: resolved.offerSource || null,
-    p_device_id: deviceId || null,
-    p_admin_override: adminOverride === true,
-  });
+  let data = null;
+  let error = null;
+  if (shouldSkipRedundantAdOfferRpc({ offerType: resolved.offerType, alreadySettledBySignupBonus })) {
+    // The profiles.phone_verified trigger already awarded chips25 via fn_ca_signup_bonus
+    // and the atomic trigger synced club_invite_promo_offers + club_invite_ticket_queue.
+    // Skip the redundant fn_claim_kings_club_ad_offer RPC while keeping welcome SMS/email/CAPI/DM.
+    data = {
+      success: true,
+      replayed: false,
+      status: 'auto_issued',
+      offer_type: 'chips25',
+      amount: Number(settledReceipt?.amount || 25),
+      transaction_id: settledReceipt?.transactionId || null,
+      skipped_redundant_rpc: true,
+    };
+  } else {
+    const rpcRes = await supabase.rpc('fn_claim_kings_club_ad_offer', {
+      p_user_id: userId,
+      p_offer_type: resolved.offerType,
+      p_invite_code: resolved.inviteCode || 'ZG9YGMZ',
+      p_ad_id: resolved.adId || null,
+      p_form_id: resolved.formId || null,
+      p_utm_campaign: resolved.utmCampaign || null,
+      p_offer_source: resolved.offerSource || null,
+      p_device_id: deviceId || null,
+      p_admin_override: adminOverride === true,
+    });
+    data = rpcRes?.data ?? null;
+    error = rpcRes?.error ?? null;
+  }
 
   if (error) {
     return { attempted: true, success: false, status: 'rpc_error', error: error.message, offerType: resolved.offerType };
@@ -817,22 +861,40 @@ export async function attemptKingsClubAdOfferAutoPayout(
             if (leadRow?.leadgen_id) offerLeadId = String(leadRow.leadgen_id).trim();
           } catch { /* non-blocking lead_id lookup */ }
         }
-        await sendCapi({
-          eventName: 'OfferAutoIssued',
-          eventId: `kc_offer_paid_${userId}_${offerType}`,
+        const canonicalEventId = `kc_offer_paid_${userId}_${offerType}`;
+        const dedupeKey = `offer_auto_issued:${offerType}`;
+        const receiptClaim = await claimMetaConversionReceipt(supabase, {
           userId,
-          email: playerEmail,
-          phone: playerPhone,
-          leadId: offerLeadId || undefined,
-          clientIp: cleanShort(clientIp, 64) || undefined,
-          eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
-          customData: {
-            offer_type: offerType,
-            amount: Number(data?.amount || (offerType === 'ticket35' ? 35 : 25)),
-            club_id: KINGS_CLUB_UUID,
-            invite_code: resolved.inviteCode || 'ZG9YGMZ',
-          },
+          eventName: 'OfferAutoIssued',
+          dedupeKey,
+          eventId: canonicalEventId,
+          leadId: offerLeadId || null,
         });
+        if (!receiptClaim.duplicate) {
+          const capiRes = await sendCapi({
+            eventName: 'OfferAutoIssued',
+            eventId: receiptClaim.existingEventId || canonicalEventId,
+            userId,
+            email: playerEmail,
+            phone: playerPhone,
+            leadId: offerLeadId || undefined,
+            clientIp: cleanShort(clientIp, 64) || undefined,
+            eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
+            customData: {
+              offer_type: offerType,
+              amount: Number(data?.amount || (offerType === 'ticket35' ? 35 : 25)),
+              club_id: KINGS_CLUB_UUID,
+              invite_code: resolved.inviteCode || 'ZG9YGMZ',
+            },
+          });
+          if (capiRes?.sent === true) {
+            await markMetaConversionReceiptSent(supabase, {
+              userId,
+              eventName: 'OfferAutoIssued',
+              dedupeKey,
+            });
+          }
+        }
       } catch { /* non-blocking CAPI feedback */ }
     }
 
@@ -1585,6 +1647,122 @@ export async function runKingsClubAdOfferSweep(
     }
   } catch (err) {
     log(`[kings-club-ad-offers] queue reconciliation failed: ${err?.message || err}`);
+  }
+
+  // 5c. Post-thaw / DB-settled player welcome SMS, Meta CAPI OfferAutoIssued & KingFish DM catch-up.
+  // Players settled by Postgres thaw (fn_ca_finish_break_held_signup_chips) or 30m reconcile
+  // bypass the HTTP route; dispatch deduplicated comms + CAPI once here.
+  out.postThawNotifiedCount = 0;
+  try {
+    const since6h = new Date(nowMs - 6 * 60 * 60 * 1000).toISOString();
+    const { data: recentAwards } = await supabase
+      .from('sp_signup_welcome_back_awards')
+      .select('user_id, amount, phone, sms_sent_at, awarded_at')
+      .eq('status', 'awarded')
+      .gte('awarded_at', since6h)
+      .order('awarded_at', { ascending: false })
+      .limit(30);
+    if (Array.isArray(recentAwards) && recentAwards.length > 0) {
+      const awUids = [...new Set(recentAwards.map((r) => r.user_id).filter(Boolean))];
+      const [{ data: awOffers }, { data: existingCapi }, { data: awProfs }] = await Promise.all([
+        supabase
+          .from('club_invite_promo_offers')
+          .select('user_id, offer_type, offer_source, invite_code, ad_id, amount, status')
+          .in('user_id', awUids.slice(0, 30))
+          .in('status', ['already_claimed', 'auto_issued']),
+        supabase
+          .from('meta_conversion_receipts')
+          .select('user_id')
+          .eq('event_name', 'OfferAutoIssued')
+          .in('user_id', awUids.slice(0, 30)),
+        supabase
+          .from('profiles')
+          .select('id, username, email, phone')
+          .in('id', awUids.slice(0, 30)),
+      ]);
+      const offerByUid = new Map((awOffers || []).map((o) => [o.user_id, o]));
+      const capiDoneSet = new Set((existingCapi || []).map((c) => c.user_id));
+      const profByUid = new Map((awProfs || []).map((p) => [p.id, p]));
+      for (const aw of recentAwards) {
+        const uid = aw.user_id;
+        const off = offerByUid.get(uid);
+        if (!off || capiDoneSet.has(uid)) continue;
+        const prof = profByUid.get(uid) || {};
+        const offerType = normalizeKingsClubAdOffer(off.offer_type) || 'chips25';
+        const playerPhone = cleanShort(aw.phone || prof.phone || '', 32);
+        const playerEmail = cleanShort(prof.email || '', 254);
+
+        if (typeof sendCapi === 'function') {
+          const canonicalEventId = `kc_offer_paid_${uid}_${offerType}`;
+          const dedupeKey = `offer_auto_issued:${offerType}`;
+          const receiptClaim = await claimMetaConversionReceipt(supabase, {
+            userId: uid,
+            eventName: 'OfferAutoIssued',
+            dedupeKey,
+            eventId: canonicalEventId,
+          });
+          if (!receiptClaim.duplicate) {
+            const capiRes = await sendCapi({
+              eventName: 'OfferAutoIssued',
+              eventId: receiptClaim.existingEventId || canonicalEventId,
+              userId: uid,
+              email: playerEmail,
+              phone: playerPhone,
+              eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
+              customData: {
+                offer_type: offerType,
+                amount: Number(off.amount || aw.amount || 25),
+                club_id: KINGS_CLUB_UUID,
+                invite_code: off.invite_code || 'ZG9YGMZ',
+                ...(off.ad_id ? { ad_id: off.ad_id } : {}),
+              },
+            }).catch(() => ({ sent: false }));
+            if (capiRes?.sent === true) {
+              await markMetaConversionReceiptSent(supabase, {
+                userId: uid,
+                eventName: 'OfferAutoIssued',
+                dedupeKey,
+              });
+            }
+          }
+        }
+
+        if (playerPhone && !aw.sms_sent_at && sendSms !== false) {
+          try {
+            const dispatchSms = typeof sendSms === 'function'
+              ? sendSms
+              : await import('../dailyDigest/delivery.mjs')
+                .then((m) => (typeof m?.sendSms === 'function' ? createPromoLimit(supabase, { sendSms: m.sendSms }).sendSms : null))
+                .catch(() => null);
+            if (typeof dispatchSms === 'function') {
+              const smsBody = buildAutoPayoutWelcomeSms({
+                offerType,
+                offerSource: off.offer_source || null,
+                username: prof.username || '',
+              });
+              if (smsBody) {
+                await dispatchSms(smsBody, {
+                  to: playerPhone,
+                  sb: supabase,
+                  userId: uid,
+                  messageKey: `kc-ad-offer-welcome-sms:${uid}:${offerType}`,
+                });
+              }
+            }
+          } catch { /* non-blocking post-thaw welcome SMS */ }
+        }
+
+        await openKingFishWelcomeThread(supabase, {
+          userId: uid,
+          offerType,
+          offerSource: off.offer_source || null,
+        }).catch(() => null);
+
+        out.postThawNotifiedCount += 1;
+      }
+    }
+  } catch (err) {
+    log(`[kings-club-ad-offers] post-thaw notification catch-up failed: ${err?.message || err}`);
   }
 
   // 6. Downstream Meta CAPI `ActivatedPlayer` (50+ hands played) for auto-paid ad players

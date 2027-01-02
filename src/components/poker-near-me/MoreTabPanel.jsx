@@ -25,7 +25,7 @@ const TripCostCalculator = dynamic(() => import('./TripCostCalculator'), { ssr: 
 const PeakActivityHeatmap = dynamic(() => import('./PeakActivityHeatmap'), { ssr: false });
 
 const TOOL_CARDS = [
-    { id: 'besttime', title: 'Best Time To Go', desc: 'Busiest Hours When Enough Qualified Observed History Is Available', icon: 'calendar' },
+    { id: 'besttime', title: 'Best Time To Go', desc: 'The Busiest Hours Of The Week, From Every Room And Its Usual Games', icon: 'calendar' },
     { id: 'roadtrip', title: 'Road Trip Planner', desc: 'Plan Multi-Stop Poker Road Trips Along Your Travel Route', icon: 'roadtrip' },
     { id: 'social', title: 'Social Feed', desc: 'Connect With Players At Nearby Venues And Share Updates', icon: 'globe' },
     { id: 'alerts', title: 'Game Alerts', desc: 'Match Published Tournaments And Review Notification Availability', icon: 'saved' },
@@ -135,8 +135,7 @@ export default function MoreTabPanel({
 
     const toolSections = {
         besttime: (
-            /* BEST TIME TO GO publishes only when qualified observed history is
-               available. Catalog/schedule rows never become activity counts. */
+            /* The usual week, from the same estimate as the table counts. */
             <div id={sectionId('besttime')} className="pnm-subsection" data-tutorial="best-time">
                 <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
                     <h3 className="pnm-subsection__title">Best Time To Go</h3>

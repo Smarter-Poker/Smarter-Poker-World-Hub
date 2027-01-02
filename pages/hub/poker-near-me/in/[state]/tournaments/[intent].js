@@ -35,7 +35,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   if (dates.length === 0) return { notFound: true };
   const origin = requestOrigin(req);
   const { complete, rows } = await fetchIntentRows({ origin, dates, state: state.code, budgetOnly: intent === 'under-100' });
-  const tournaments = tournamentsForIntent(rows, { state: state.code, intent, dates });
+  const tournaments = tournamentsForIntent(rows, { state: state.code, intent, dates, now: new Date() });
   const qualifies = tournamentPageQualifies(tournaments);
   if (!qualifies && complete) return sparseIntentResponse(res, state);
   const publicRows = complete ? tournaments.map(publicTournamentRow) : [];

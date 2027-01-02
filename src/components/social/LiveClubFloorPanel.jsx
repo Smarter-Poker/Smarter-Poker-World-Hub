@@ -342,7 +342,7 @@ export default function LiveClubFloorPanel({
         const json = await res.json().catch(() => ({}));
         if (res.ok && json.alert?.id) {
           setWatchAlert({ id: json.alert.id, active: true });
-          setWatchNotice('Watching This Room For Open Seats And Game Launches.');
+          setWatchNotice('Watching This Room. We Will Tell You When Two Players Report A Game.');
         } else {
           setWatchNotice(json.error || 'Could Not Save Alert Preference.');
         }

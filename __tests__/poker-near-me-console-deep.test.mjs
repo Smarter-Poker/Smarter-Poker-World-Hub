@@ -135,14 +135,13 @@ test('actual Series restores favorites after mount and refreshes every status at
   });
 });
 
-test('venue map and premium actions retain full painted touch targets', () => {
+test('venue map actions retain full painted touch targets', () => {
   const css = read('src/styles/worlds/poker-near-me-console-deep.css');
-  const owner = css.match(/body\.world-poker-near-me \.map-actions :is\(\.directions-btn, \.viewmap-btn\),\s*body\.world-poker-near-me \.peak-analytics-upgrade \{([^}]+)\}/);
-  assert.ok(owner, 'both map actions and the premium overlay share the painted control owner');
+  const owner = css.match(/body\.world-poker-near-me \.map-actions :is\(\.directions-btn, \.viewmap-btn\) \{([^}]+)\}/);
+  assert.ok(owner, 'both map actions share the painted control owner');
   assert.match(owner[1], /min-height: 52px/);
   assert.match(owner[1], /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
   assert.match(owner[1], /max-width: 100%/);
-  assert.match(read('pages/hub/venues/[id].js'), /className="peak-analytics-upgrade"/);
 });
 
 test('venue live-detail disclosure keeps a 44px target on desktop and mobile', () => {
@@ -198,14 +197,6 @@ test('venue schedule and live report states use complete painted panels without 
   const css = read('src/styles/worlds/poker-near-me-console-deep.css');
   assert.match(css, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
   assert.match(css, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
-});
-
-test('observed intelligence carries painted rails in loading, empty and populated states', () => {
-  const widget = read('src/components/poker-near-me/BestTimeToGoWidget.jsx');
-  assert.equal((widget.match(/<PokerNearMePanelShell className="bttg-widget/g) || []).length, 3);
-  assert.match(widget, /Modeled Estimates Are Excluded/);
-  assert.match(widget, /heatData\?\.data_mode === 'observed_history'/);
-  assert.match(widget, /className="bttg-widget bttg-empty venue-console-body" role="status"/);
 });
 
 test('the signal deck prints its description once', () => {
@@ -477,8 +468,11 @@ test('empty venue sections fold into one Not Yet Available group and keep their 
   assert.match(page, /\{!checkinsQuiet && \(\s*<section id="checkins-section" className="checkins-section">/);
   assert.match(page, /\{!activityQuiet && \(\s*<section className="activity-section" id="activity-section">/);
   assert.match(page, /<section id=\{reviewsQuiet \? undefined : 'reviews-section'\} hidden=\{reviewsQuiet \|\| undefined\}/);
-  assert.match(page, /<BestTimeToGoWidget venueId=\{id\} venueName=\{venue.name\} onAvailabilityChange=\{onBestTimeAvailability\} \/>/);
-  assert.equal((page.match(/<PeakHoursHeatmap venueId=\{id\}( behindLock)? onAvailabilityChange=\{onPopularTimesAvailability\} \/>/g) || []).length, 2);
+  // "Best Time To Go" could never fill in; the room's usual day is drawn from the estimate instead.
+  assert.doesNotMatch(page, /BestTimeToGo|VenueActivityTrends/);
+  assert.match(page, /<UsualDay hours=/);
+  // It offered VIP for a chart with no data at any room; the same facts are free above it (2027-01-02).
+  assert.doesNotMatch(page, /PeakHoursHeatmap|Unlock Peak Analytics/);
   // A quiet row that took the section's anchor still answers ?action= links.
   assert.match(page, /key: 'checkins', anchor: 'checkins-section'/);
   assert.match(page, /key: 'reviews', anchor: 'reviews-section'/);
@@ -489,10 +483,6 @@ test('empty venue sections fold into one Not Yet Available group and keep their 
   // A section open for input is never folded away.
   assert.match(page, /var checkinsQuiet = checkins.length === 0 && !showCheckinForm && !hasCheckedIn/);
   assert.match(page, /var liveGamesQuiet = liveGames.length === 0 && !showReportGame;/);
-  const widget = read('src/components/poker-near-me/BestTimeToGoWidget.jsx');
-  assert.match(widget, /if \(isEmpty\) \{\s*if \(onAvailabilityChange\) return null;/);
-  const heat = read('src/components/poker/PeakHoursHeatmap.js');
-  assert.match(heat, /if \(!onAvailabilityChange \|\| loading \|\| !allowed\) return;/, 'a gated read is never reported as empty');
   const reviews = read('src/components/poker/VenueReviews.js');
   assert.match(reviews, /if \(openFormRequest\) \{ setShowForm\(true\); setError\(''\); \}/);
   assert.match(reviews, /onAvailabilityChange\(reviewsQuiet \? \{ canWrite \} : false\)/);

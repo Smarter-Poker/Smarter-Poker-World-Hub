@@ -543,47 +543,9 @@ async function handler(req, res) {
               const dedupedTournaments = collapsed.rows;
               dedupedCount = collapsed.removed;
 
-              // ═══════════════════════════════════════════════════════════
-              // FLIGHT CLUSTERING LAYER: Group multi-flights / recurring days
-              // ═══════════════════════════════════════════════════════════
-              const clusteredTournaments = [];
-              const groupMap = new Map();
-              
-              for (const t of dedupedTournaments) {
-                  let clusterKey = t.parent_tournament_id || null;
-                  
-                  if (!clusterKey && t.tournament_name) {
-                      const name = t.tournament_name.toLowerCase();
-                      const hasFlight = name.match(/\b(flight[s]?\s*[a-z0-9]+|day\s*1[a-z]?)\b/i);
-                      if (hasFlight) {
-                          const baseName = name.replace(/\b(flight[s]?\s*[a-z0-9]+|day\s*1[a-z]?)\b/gi, '').trim();
-                          clusterKey = `heuristic_${t.venue_id}_${t.buy_in}_${baseName}`;
-                      }
-                  }
-                  
-                  if (clusterKey) {
-                      if (!groupMap.has(clusterKey)) {
-                          groupMap.set(clusterKey, {
-                              ...t,
-                              is_clustered: true,
-                              flights: [t]
-                          });
-                      } else {
-                          groupMap.get(clusterKey).flights.push(t);
-                      }
-                  } else {
-                      clusteredTournaments.push(t);
-                  }
-              }
-              
-              for (const group of groupMap.values()) {
-                  if (group.flights.length > 1) {
-                      group.flights.sort((a,b) => parseTime(a.start_time) - parseTime(b.start_time));
-                      clusteredTournaments.push(group);
-                  } else {
-                      clusteredTournaments.push(group.flights[0]); // Don't cluster singletons
-                  }
-              }
+              // Every dated row is its own tournament, with its own page, reminder and start time.
+              // A layer here folded flights and weekly repeats into one row with a `flights` list
+              // that compact readers never received: 2,002 coming dates were missing (2027-01-02).
               
               // Enrich with venue data.
               //
@@ -602,7 +564,7 @@ async function handler(req, res) {
                   venueMap.set(v.name.toLowerCase(), v);
               });
 
-              tournaments = clusteredTournaments.map(t => {
+              tournaments = dedupedTournaments.map(t => {
                   const tournamentName = plainTournamentName(t.tournament_name);
                   const venueName = decodeScrapedTournamentText(t.venue_name);
                   if (!tournamentName || !venueName) return null;
@@ -612,14 +574,6 @@ async function handler(req, res) {
                       ...t,
                       venue_name: venueName,
                       tournament_name: tournamentName,
-                      flights: Array.isArray(t.flights)
-                          ? t.flights
-                              .map(flight => {
-                                  const flightName = plainTournamentName(flight.tournament_name);
-                                  return flightName ? { ...flight, tournament_name: flightName } : null;
-                              })
-                              .filter(Boolean)
-                          : t.flights,
                       state: dbInfo.state || venueInfo.state || null,
                       city: dbInfo.city || venueInfo.city || null,
                       venue_timezone: dbInfo.timezone || null,
@@ -954,7 +908,8 @@ async function handler(req, res) {
 
           // Filter by venue type (normalizes card_room <-> poker_club and home_game <-> Home Game)
           if (type) {
-              const normType = String(type).toLowerCase().trim();
+              // "Card Room", "card-room" and card_room are one type.
+              const normType = String(type).toLowerCase().trim().replace(/[\s-]+/g, '_');
               tournaments = tournaments.filter(t => {
                   const vt = String(t.venueType || '').toLowerCase().trim();
                   if (normType === 'card_room' || normType === 'poker_club' || normType === 'club') {
@@ -963,7 +918,7 @@ async function handler(req, res) {
                   if (normType === 'home_game' || normType === 'home_games' || normType === 'home game') {
                       return Boolean(t.is_home_game) || vt.includes('home_game') || vt.includes('home game');
                   }
-                  return vt.includes(normType);
+                  return vt.replace(/[\s-]+/g, '_').includes(normType);
               });
           }
 

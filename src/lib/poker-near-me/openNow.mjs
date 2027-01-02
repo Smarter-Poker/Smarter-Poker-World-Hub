@@ -71,17 +71,15 @@ export function parseVenueHoursRange(rawText) {
   };
 }
 
+const clocks = new Map();
 function getLocalClock(timeZone, now) {
   if (!timeZone) return null;
   const tz = timeZone;
   try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: tz,
-      weekday: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).formatToParts(now);
+    if (!clocks.has(tz)) {
+      clocks.set(tz, new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }));
+    }
+    const parts = clocks.get(tz).formatToParts(now);
     const map = {};
     for (const p of parts) map[p.type] = p.value;
     const h = parseInt(map.hour, 10) % 24;

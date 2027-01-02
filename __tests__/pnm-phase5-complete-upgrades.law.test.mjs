@@ -100,10 +100,6 @@ test('Phase 5 Law 4: Self-serve Embed Configurator, Poker Passport OG Card & Bes
   const passportCard = read('src/components/poker-near-me/PokerPassportCard.jsx');
   assert.match(passportCard, /\/api\/og\/passport-card\?/);
   assert.match(passportCard, /data-testid="share-passport-btn"/);
-
-  const trends = read('src/components/poker-near-me/VenueActivityTrendsChart.jsx');
-  assert.match(trends, /data-testid="pnm-trends-forecast"/);
-  assert.match(trends, /Best Night &amp; Best Time:/);
 });
 
 test('Phase 5 Law 5: Tournament duration, overlay indicator, Compare 2.0 & ?format=md markdown work', () => {

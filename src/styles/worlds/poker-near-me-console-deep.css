@@ -36,8 +36,7 @@ body.world-poker-near-me .venue-console-body :is(.empty-tournaments, .empty-sect
 body.world-poker-near-me .venue-console-body :is(.empty-tournaments p, .empty-section-card p, .bttg-loading span, .bttg-empty small) { color: #aebdca; }
 body.world-poker-near-me .venue-console-body .section-header-row { flex-wrap: wrap; align-items: center; }
 body.world-poker-near-me .venue-console-body :is(.section-action-btn, .form-submit-btn, .bttg-game-tab, .bttg-heatmap-toggle, .pa-link),
-body.world-poker-near-me .map-actions :is(.directions-btn, .viewmap-btn),
-body.world-poker-near-me .peak-analytics-upgrade {
+body.world-poker-near-me .map-actions :is(.directions-btn, .viewmap-btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -593,3 +592,6 @@ body.world-poker-near-me .venue-quiet-row__action:focus-visible {
   outline: 2px solid #8fd4ff !important;
   outline-offset: 2px;
 }
+
+/* "Back to top" covered the words on a panel nobody had scrolled (2027-01-02). */
+#pnm-panel-scroll:not([data-scrolled]) #pnm-scroll-top { visibility: hidden; }

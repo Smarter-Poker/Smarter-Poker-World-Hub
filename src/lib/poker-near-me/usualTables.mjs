@@ -43,10 +43,11 @@ const RUNS = {
 const pattern = (runs) => RUNS[String(runs || '').trim().toLowerCase()] || null;
 
 /** The room's own hour and poker day: 1 AM on Saturday is still Friday night. */
+const clocks = new Map();
 export function roomClock(timeZone, now) {
   try {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: 'numeric', hourCycle: 'h23' })
-      .formatToParts(new Date(now)).map((part) => [part.type, part.value]));
+    if (!clocks.has(timeZone)) clocks.set(timeZone, new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: 'numeric', hourCycle: 'h23' }));
+    const parts = Object.fromEntries(clocks.get(timeZone).formatToParts(new Date(now)).map((part) => [part.type, part.value]));
     const hour = Number(parts.hour);
     const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
     return timeZone && day >= 0 ? { hour, day: hour < 6 ? (day + 6) % 7 : day } : null;
@@ -107,6 +108,32 @@ export function usualTablesThroughTheDay(games, room, now = Date.now()) {
     if (counted.length) hours[roomClock(room.timezone, when).hour] = counted.reduce((sum, count) => sum + count, 0);
   }
   return hours.some((count) => count > 0) ? hours : null;
+}
+
+/**
+ * Every room's usual week added together: tables going at each hour of each poker day, in each
+ * room's own time. The same estimate as the counts, so "busiest" and "how many now" agree.
+ */
+export function usualWeek(rooms, now = Date.now()) {
+  const totals = Array.from({ length: 7 }, () => Array(24).fill(0));
+  let counted = 0;
+  for (const { games, room } of rooms) {
+    let used = false;
+    for (let step = 0; step < 7; step += 1) {
+      const when = now + step * 24 * 60 * 60 * 1000;
+      const hours = usualTablesThroughTheDay(games, room, when);
+      if (!hours) continue;
+      used = true;
+      const { day } = roomClock(room.timezone, when);
+      hours.forEach((count, hour) => { totals[day][hour] += count || 0; });
+    }
+    if (used) counted += 1;
+  }
+  const most = Math.max(0, ...totals.flat());
+  if (!most) return null;
+  const cells = totals.flatMap((hours, day) => hours.map((tables, hour) => ({ day, hour, tables, intensity: Math.round((tables / most) * 100) })));
+  const { day, hour } = cells.find((cell) => cell.tables === most);
+  return { rooms: counted, cells, busiest: { day, hour, tables: most } };
 }
 
 /**

@@ -36,14 +36,9 @@ test('2. vercel.json overrides /api/(.*) no-store for all 28 verified public rea
     '/api/poker/calendar-feed',
     '/api/poker/checkins/activity',
     '/api/poker/checkins/batch-counts',
-    '/api/poker/checkins/heatmap',
-    '/api/poker/checkins/popular-hours',
     '/api/poker/checkins/trending',
     '/api/poker/events-calendar',
-    '/api/poker/game-predictions',
-    '/api/poker/game-trends',
     '/api/poker/live-tables',
-    '/api/poker/peak-activity',
     '/api/poker/platform-counts',
     '/api/poker/results',
     '/api/poker/reviews',
@@ -85,7 +80,7 @@ test('2. vercel.json overrides /api/(.*) no-store for all 28 verified public rea
     assert.equal(expires, '', `${route} must clear Expires header`);
   }
 
-  for (const forbidden of ['/api/poker/engine', '/api/poker/venue-predictions-batch']) {
+  for (const forbidden of ['/api/poker/engine']) {
     const match = headers.find((h) => h.source === forbidden || h.source.startsWith(`${forbidden}/`));
     assert.equal(match, undefined, `vercel.json must NOT cache ${forbidden}`);
   }

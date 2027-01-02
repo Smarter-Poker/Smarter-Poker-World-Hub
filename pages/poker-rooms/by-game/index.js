@@ -344,7 +344,7 @@ export default function PokerRoomsByGameIndexPage() {
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-rooms-by-game-index"}
-            title={"See Live Game Tables, PLO Waitlists & Peak Hours With A Free Account"}
+            title={"Save Rooms & Get Alerts For The Games You Play With A Free Account"}
             redirectPath={BY_GAME_BASE_PATH}
           />
         </div>

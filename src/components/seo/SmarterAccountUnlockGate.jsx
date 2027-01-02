@@ -70,15 +70,15 @@ const PRESETS = {
   },
   'live-venue-intel': {
     eyebrow: 'Free Live Room Intel',
-    title: 'Track Peak Hours, Favorite Rooms & Series Alerts With A Free Account',
+    title: 'Save Favorite Rooms & Get Series Alerts With A Free Account',
     subtitle:
-      'Unlock Peak-Hour Trends, Favorite Room Tracking, And Tournament Series Alerts For Listed Poker Rooms.',
+      'Save Rooms, Hear When A Game Is On, And Get Tournament And Series Alerts For Listed Poker Rooms.',
     ctaLabel: 'Unlock Live Room Intel Free',
     unlockedHref: '/hub/poker-near-me/lobby',
     unlockedLabel: 'Open Live Poker Near Me',
-    locked: ['Peak-Hour Trends', 'Favorite Rooms', 'Series Alerts', 'Schedule Sync', 'Session Logging'],
+    locked: ['Game Alerts', 'Favorite Rooms', 'Series Alerts', 'Schedule Sync', 'Session Logging'],
     benefits: [
-      'Unlock Peak-Hour Trends & Busiest-Day Patterns',
+      'Hear When A Cash Game Is On At Your Rooms',
       'Save Favorite Poker Rooms & Sync Tournament Schedules',
       'Log Live Cash & MTT Sessions Into Free Bankroll Manager',
     ],

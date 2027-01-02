@@ -678,8 +678,8 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Saved', '/hub/poker-near-me/saved'),
             createMenuItem.divider(),
             createMenuItem.section('More Tools'),
-            // Game Trends / Peak Activity / Compare Venues are lobby pods — the only
-            // place GameTrendsDashboard, PeakActivityHeatmap and VenueCompare are
+            // Games Being Played / Busiest Hours / Compare Venues are lobby pods — the only
+            // place GamesBeingPlayed, PeakActivityHeatmap and VenueCompare are
             // mounted. They are NOT More-tab sub-tabs (MORE_SUB_TABS in
             // pages/hub/poker-near-me/[pnmTab].js is overview/roadtrip/social/alerts/
             // nearmenow/tripcost), so the old '/more?feature=' links landed on the
@@ -695,8 +695,8 @@ export const MENU_CONFIGS = {
             // reader never re-runs, and the item is a dead click. A real document
             // load remounts the page so the pod panel actually opens. Same reason the
             // club-arena deep links below opt in.
-            createMenuItem.navigation('Game Trends', '/hub/poker-near-me/lobby?pod=gametrends', null, null, null, { hardNav: true }),
-            createMenuItem.navigation('Peak Activity', '/hub/poker-near-me/lobby?pod=peakheatmap', null, null, null, { hardNav: true }),
+            createMenuItem.navigation('Games Being Played', '/hub/poker-near-me/lobby?pod=gametrends', null, null, null, { hardNav: true }),
+            createMenuItem.navigation('Busiest Hours', '/hub/poker-near-me/lobby?pod=peakheatmap', null, null, null, { hardNav: true }),
             createMenuItem.navigation('Compare Venues', '/hub/poker-near-me/lobby?pod=compare', null, null, null, { hardNav: true }),
             createMenuItem.navigation('Trip Cost Calculator', '/hub/poker-near-me/roadtrip'),
             createMenuItem.navigation('Game Alerts', '/hub/poker-near-me/alerts'),
@@ -706,12 +706,11 @@ export const MENU_CONFIGS = {
             // page tour is registered in src/tutorials/poker-near-me.js and
             // HamburgerMenu adds its own "Page Tutorial" row for every registered
             // route, so a second row here would be a duplicate.
-            createMenuItem.section('Preferences'),
             ...(state.manualOnly ? [] : [
+            createMenuItem.section('Preferences'),
             createMenuItem.toggle('Geofence Alerts', state.geofenceAlerts !== false, handlers.setGeofenceAlerts, 'Get Notified When Near Poker Venues'),
             createMenuItem.toggle('Location Services', state.locationEnabled !== false, handlers.setLocationEnabled),
             ]),
-            createMenuItem.toggle('Show Newcomer-Friendly', state.showNewcomerFriendly !== false, handlers.setShowNewcomerFriendly)
         ],
         bottomLinks: [
             { label: 'Help', href: '/hub/help', icon: MenuIcons.help }

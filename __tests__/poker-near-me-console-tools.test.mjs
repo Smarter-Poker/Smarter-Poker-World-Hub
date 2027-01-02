@@ -97,8 +97,7 @@ test('painted conversion preserves each tool data and interaction contract', () 
   assert.match(tripCost, /disabled=\{!selectedVenue\}/);
 
   const heatmap = sources['PeakActivityHeatmap.jsx'];
-  assert.match(heatmap, /fetch\(url, \{ signal: controller\.signal \}\)/);
-  assert.match(heatmap, /eventBus\.on\(EventType\.DATA_MUTATED/);
+  assert.match(heatmap, /fetch\('\/api\/poker\/live-tables\?week=1', \{ signal: controller\.signal \}\)/);
   assert.match(heatmap, /role="grid"/);
   assert.match(heatmap, /role="gridcell"/);
   assert.match(heatmap, /data-allow-small-target="true"/);
@@ -171,7 +170,9 @@ test('empty months render one weekday header and only event days carry agenda la
     : require(id), exports);
   const render = series => renderToStaticMarkup(React.createElement(exports.default, { series }));
   const empty = render([]);
-  assert.equal(empty.match(/class="sc-dh"/g)?.length, 7);
+  // Nothing at all says so; twelve blank months used to read as "no poker anywhere" (2027-01-02).
+  assert.match(empty, /data-testid="calendar-empty"/);
+  assert.doesNotMatch(empty, /class="sc-dh"/);
   assert.doesNotMatch(empty, /sc-agenda-label/);
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -180,4 +181,5 @@ test('empty months render one weekday header and only event days carry agenda la
   const day = first.toLocaleDateString('en-US', {weekday:'short'});
   assert.ok(populated.includes(`class="sc-agenda-label">${day}</span>`));
   assert.equal(populated.match(/class="sc-agenda-label"/g)?.length, 2);
+  assert.equal(populated.match(/class="sc-dh"/g)?.length, 7);
 });

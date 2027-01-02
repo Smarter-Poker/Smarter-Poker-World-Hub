@@ -127,7 +127,7 @@ test('3. RichTourCard.jsx does not trap prefetchedTour cards on TourCardSkeleton
   );
 });
 
-test('4. vercel.json un-stomps completeness-health after /api/(.*) while keeping venue-predictions-batch dynamic', () => {
+test('4. vercel.json un-stomps completeness-health after /api/(.*)', () => {
   const vercel = JSON.parse(read('vercel.json'));
   const headers = vercel.headers || [];
   const apiBlanketIdx = headers.findIndex((e) => e.source === '/api/(.*)');
@@ -146,13 +146,6 @@ test('4. vercel.json un-stomps completeness-health after /api/(.*) while keeping
   assert.equal(cc, 'public, s-maxage=300, stale-while-revalidate=600');
   assert.ok((entry.headers || []).some((h) => h.key === 'Pragma' && h.value === ''), '/api/poker/completeness-health must clear Pragma');
   assert.ok((entry.headers || []).some((h) => h.key === 'Expires' && h.value === ''), '/api/poker/completeness-health must clear Expires');
-
-  // venue-predictions-batch dynamically sets 'private, no-store' on anyChunkFailed, so vercel.json must NOT statically override it
-  assert.equal(
-    headers.find((e) => e.source === '/api/poker/venue-predictions-batch'),
-    undefined,
-    'vercel.json must NOT statically cache /api/poker/venue-predictions-batch',
-  );
 });
 
 test('5. pages/api/poker/events-calendar.js marks degraded tournament_series, falls back buy-in to main_event_buyin, and uses only the host venue logo', () => {
