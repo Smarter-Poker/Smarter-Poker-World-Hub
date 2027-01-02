@@ -64,6 +64,11 @@ import {
   getOrCreateCommerceRequestId,
 } from '../../lib/store/checkoutIntentStore';
 import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
+import {
+  FRIEND_SEARCH_MIN,
+  findFriends,
+  friendSearchLength,
+} from '../../lib/store/friendSmartFind.mjs';
 import { formatWalletDescriptionParts } from '../../lib/store/walletDescription.mjs';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 // #SMARTERDESIGN: chrome nine-slice surfaces, cobalt selection; see the header.
@@ -2042,7 +2047,7 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                           autoComplete="off"
                           spellCheck={false}
                           onKeyDown={(e) => { if (e.key === 'Escape' && (friendSearch)) { e.preventDefault(); e.stopPropagation(); setFriendSearch(''); } }}
-                          placeholder="Type A Friend's Name..."
+                          placeholder="Type 2 Letters To Find A Friend"
                           aria-label="Search Your Friends"
                           autoFocus
                           className={styles.sendInput}
@@ -2058,8 +2063,8 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                           </button>
                         )}
                       </div>
-                      {/* Autocomplete dropdown: shows after 3 chars typed */}
-                      {friendSearch.trim().length >= 3 && (
+                      {/* Autocomplete dropdown: shows after 2 letters typed */}
+                      {friendSearchLength(friendSearch) >= FRIEND_SEARCH_MIN && (
                         <div className={styles.sendDropdown}>
                           {friendsLoading ? (
                             <div className={styles.sendDropdownNote}>Finding Friends...</div>
@@ -2069,20 +2074,15 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                             </div>
                           ) : (
                             (() => {
-                              const q = friendSearch.trim().toLowerCase();
-                              const matches = transferFriends.filter(
-                                (f) =>
-                                  (f.display_name || '').toLowerCase().includes(q) ||
-                                  (f.username || '').toLowerCase().includes(q)
-                              );
+                              const matches = findFriends(transferFriends, friendSearch);
                               if (matches.length === 0) {
                                 return (
                                   <div className={styles.sendDropdownNote}>
-                                    No Matching Friends Found
+                                    No Friend Matches That Name Or Player Number.
                                   </div>
                                 );
                               }
-                              return matches.slice(0, 10).map((f) => (
+                              const rows = matches.slice(0, 10).map((f) => (
                                 <button
                                   key={f.id}
                                   type="button"
@@ -2115,18 +2115,25 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                                         @{f.username}
                                       </div>
                                     )}
+                                    {f.player_number && (
+                                      <div className={styles.sendMatchHandle}>
+                                        Player #{f.player_number}
+                                      </div>
+                                    )}
                                   </div>
                                   {f.is_vip && <span className={styles.vipMark}>VIP</span>}
                                 </button>
                               ));
+                              if (matches.length > rows.length) {
+                                rows.push(
+                                  <div key="more" className={styles.sendDropdownNote}>
+                                    {`Showing ${rows.length} Of ${matches.length.toLocaleString()}. Keep Typing To Narrow It Down.`}
+                                  </div>
+                                );
+                              }
+                              return rows;
                             })()
                           )}
-                        </div>
-                      )}
-                      {/* Hint text when less than 3 chars */}
-                      {friendSearch.trim().length > 0 && friendSearch.trim().length < 3 && (
-                        <div className={styles.sendHint}>
-                          Type At Least 3 Characters To Search...
                         </div>
                       )}
                     </>
