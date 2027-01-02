@@ -687,10 +687,47 @@ test('a printed street is put on the map, and one the map does not know is left 
 test('a door the Census does not know is asked of OpenStreetMap, and only the same house number there counts', async () => {
   const at = async (found) => {
     const db = memory({ pnm_game_contacts: [{ listing_id: 1, kind: 'bar', address: '518 Main St, Cando, ND 58324', lat: null }] });
-    await placeAddresses(db, { rest: 0, fetcher: async (url) => ({ ok: true, json: async () => (url.includes('census') ? { result: { addressMatches: [] } } : [{ lat: '48.4898085', lon: '-99.2033675', address: { house_number: '518', 'ISO3166-2-lvl4': 'US-ND', postcode: '58324', ...found } }]) }) });
+    await placeAddresses(db, { rest: 0, fetcher: async (url) => ({ ok: true, json: async () => (url.includes('census') ? { result: { addressMatches: [] } } : [{ lat: '48.4898085', lon: '-99.2033675', address: { house_number: '518', road: 'Main Street', 'ISO3166-2-lvl4': 'US-ND', postcode: '58324', ...found } }]) }) });
     return db.tables.pnm_game_contacts[0].lat;
   };
-  assert.deepEqual([await at({}), await at({ house_number: '51' }), await at({ 'ISO3166-2-lvl4': 'US-SD' }), await at({ postcode: '56501' })], [48.48981, null, null, null]);
+  assert.deepEqual([await at({}), await at({ house_number: '51' }), await at({ 'ISO3166-2-lvl4': 'US-SD' }), await at({ postcode: '56501' }), await at({ road: 'South 12th Street' })], [48.48981, null, null, null, null]);
+});
+
+test('a street is never cut by the word for a unit, and a door with a letter is still looked up', async () => {
+  const asked = [];
+  const known = (road, house_number) => ({ rest: 0, fetcher: async (url) => { asked.push(new URL(url).searchParams.get('address') || new URL(url).searchParams.get('q')); return { ok: true, json: async () => (url.includes('census') ? {} : [{ lat: '47.6', lon: '-122.3', address: { road, house_number, 'ISO3166-2-lvl4': 'US-WA', postcode: '98101' } }]) }; } });
+  for (const [street, number] of [['1700 Stewart St', '1700'], ['12 Steele Ave', '12'], ['9 Unity Rd', '9'], ['12B Main St', '12B'], ['N6356 Lake Rd', 'N6356']]) {
+    const found = await streetWithZip({ street, city: 'Seattle', state: 'WA' }, known(street.slice(street.indexOf(' ') + 1), number));
+    assert.equal(asked.at(-1), street + ', Seattle, WA');
+    assert.equal(found, /^\d/.test(street) ? street + ', Seattle, WA 98101' : null, street);
+  }
+  assert.equal(await streetWithZip({ street: '1700 Stewart St', city: 'Seattle', state: 'WA' }, known('Southwest 107th Street', '1700')), null, 'the same number on another road is another door');
+  await streetWithZip({ street: '5 Main St, Ste 400', city: 'Seattle', state: 'WA' }, known('Main Street', '5'));
+  assert.equal(asked.at(-1), '5 Main St, Seattle, WA');
+});
+
+test('a league page cannot lend one bar the street, the town or the week of another', async () => {
+  const now = NOW.getTime();
+  const names = (organizer, body) => LEAGUE_FEEDS[organizer].nights(body, '', now).map((night) => night.venue);
+  assert.deepEqual(names('Shenanigans Events', '<p>Mondays</p><p>Oak Tap @ 7pm</p><p>Address TBA</p><p>Elm Bar @ 7pm</p><p>110 Peabody Rd, Vacaville, CA</p><p>Fridays</p><p>12/19/26 - Ash Bar @ 1pm</p><p>5 Main St, Vallejo, CA</p><p>Specialty Games</p><p>Fir Bar @ 1pm</p><p>6 Main St, Vallejo, CA</p>'), ['Elm Bar']);
+  assert.deepEqual(names('MAD Poker', '<p>Monday</p><p>Oak Tap, game starts at 6:30. 1 Main St, Salem, OR</p><p>Jo Dealer</p><p>ON HOLD</p><p>Elm Bar, game starts at 6:30. 2 Main St, Salem, OR</p>'), ['Elm Bar']);
+  const lodge = LEAGUE_FEEDS['Missouri Legends Poker League'].nights('<h5>Thursdays</h5><p>Eagles Lodge<br>1 Main St<br>La Plata, MO</p>', '', now);
+  for (const [city, here] of [['LaPlata', true], ['Mexico', false]]) assert.equal(onSchedule(lodge, { name: 'Missouri Legends Poker League At Eagles Lodge, Thursday 6:30 PM', city, state: 'MO' }), here, city);
+  const rows = [{ gameAt: null }, { gameAt: 5 }, { gameAt: '2027-01-02 14:00:00', venueCity: 'Largo (N' }, { gameAt: '2027-01-02 14:00:00', venueCity: 'Largo' }].map((row) => ({ eventType: 1, venueName: 'Corner Tap', venueAddress: '12 Main St', venueState: 'FL', venueCity: 'Largo', ...row }));
+  assert.ok(names('Global Poker Federation', JSON.stringify({ rows })).length >= 1, 'one broken row does not lose the league');
+});
+
+test('a league page built to be slow is read in a moment, and a slow map service stops at the end of its time', async () => {
+  for (const piece of [' game starts at 1.', '<br', '<script', '<']) {
+    const began = Date.now();
+    LEAGUE_FEEDS['MAD Poker'].nights('<p>Monday</p>' + piece.repeat(Math.floor(500000 / piece.length)), '', NOW.getTime());
+    assert.ok(Date.now() - began < 3000, piece + ' took ' + (Date.now() - began));
+  }
+  const games = Array.from({ length: 7 }, (_, i) => ({ id: 'g' + i, name: `Global Poker Federation At Tap Number${i}, Saturday 2:00 PM`, city: 'Largo', state: 'FL', source_id: 's', status: 'published', expires_at: '2027-01-31T00:00:00.000Z', 'pnm_game_contacts.organizer': 'Global Poker Federation', pnm_game_contacts: { address: null, phone: null }, pnm_game_sources: { url: 'https://www.gpf.poker/', created_by: ACTOR, state: 'FL' } }));
+  const body = JSON.stringify({ rows: games.map((_, i) => ({ gameAt: '2027-01-02 14:00:00', eventType: 1, venueName: 'Tap Number' + i, venueAddress: i + ' Main St', venueCity: 'Largo', venueState: 'FL' })) });
+  const tried = async (day, until) => { const asked = []; await confirmLeagueNights(memory({ pnm_game_sources: [], pnm_game_contacts: [], pnm_game_imports: structuredClone(games) }), { now: NOW.getTime() + day * 86400000, until, schedules: {}, feeds: { 'Global Poker Federation': LEAGUE_FEEDS['Global Poker Federation'] }, readFeed: async () => body, zipOf: async ({ street }) => { asked.push(street); return null; } }); return asked; };
+  assert.deepEqual(await tried(0, 0), []);
+  assert.equal(new Set([...await tried(0), ...await tried(1)]).size, 7, 'streets nobody can complete never hold back the others');
 });
 
 test('a town with only bar nights never tells a player to request a seat, and both copies of the questions are one', () => {

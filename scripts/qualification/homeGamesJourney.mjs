@@ -113,6 +113,20 @@ try {
         assert.match(draft,/"game_type":"plo"/);
         assert.doesNotMatch(draft,/555-0142/);
         await page.getByRole('button',{name:/^Undo Import$/i}).click();
+        // The link a listing's owner follows brings that night along. A saved draft would win,
+        // so both copies are kept out of the way, and one typed letter writes the new one here only.
+        await page.route(/\/rpc\/hg_setup_draft_/,route=>route.fulfill({status:200,contentType:'application/json',body:'null'}));
+        await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('home-game-setup:')).forEach(key=>localStorage.removeItem(key)));
+        await page.goto(SITE_ORIGIN+'/hub/commander/home-games/create?from=listing&name=Journey+Check+Night&city=Oak+Lawn&state=IL&days=friday&time=19.00',{waitUntil:'domcontentloaded'});
+        const name=page.getByPlaceholder('Friday Night Poker Club');
+        await name.waitFor();
+        assert.equal(await name.inputValue(),'Journey Check Night');
+        await name.fill('Journey Check Nights');
+        await page.waitForFunction(()=>Object.keys(localStorage).some(key=>key.startsWith('home-game-setup:')&&localStorage.getItem(key).includes('Journey Check Nights')));
+        const brought=await page.evaluate(()=>Object.keys(localStorage)
+          .filter(key=>key.startsWith('home-game-setup:')).map(key=>localStorage.getItem(key)).join());
+        for (const part of [/"city":"Oak Lawn"/,/"state":"IL"/,/"schedule_days":\["friday"\]/,/"start_time":"19:00"/]) assert.match(brought,part);
+        await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('home-game-setup:')).forEach(key=>localStorage.removeItem(key)));
         assert.deepEqual(writes,[]);
         await page.unrouteAll({behavior:'ignoreErrors'});
       });

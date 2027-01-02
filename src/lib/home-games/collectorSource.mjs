@@ -96,11 +96,12 @@ export async function readSource(source, run = new Map()) {
 /**
  * A league's own published week, at an address written in our code and never one anybody typed.
  * Two leagues have no secure website. Theirs is read as it is, and may only keep a night we
- * already list: anybody on the way could have changed the page, so nothing on it is copied.
+ * already list: anybody on the way could have changed the page, so nothing on it is copied
+ * and it gets no larger limit.
  */
 export async function readLeagueFeed(url, format, run = new Map()) {
   await robotsAllow(url, run, 'league');
-  return readPublicSource(url, format, GAME_AGENT, false, MAX_PAGE_BYTES);
+  return readPublicSource(url, format, GAME_AGENT, false, url.startsWith('http:') ? MAX_BYTES : MAX_PAGE_BYTES);
 }
 
 // Contact discovery uses the same socket-bound public resolver and body limits.

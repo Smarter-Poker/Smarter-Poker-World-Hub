@@ -265,8 +265,8 @@ export async function addFoundGame(db, input, actor, now = new Date()) {
   return { id: listing.id };
 }
 
-const visible = (html) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^<>]*>/g, ' ')
-  .replace(/&#(\d{2,5});/g, (_, code) => String.fromCharCode(code)).replace(/&#x27;|&rsquo;|’/gi, "'").replace(/[\u200b-\u200d\ufeff]/g, '');
+const visible = (html) => html.replace(/<(script|style)\b[\s\S]*?(?:<\/\1>|$)/gi, ' ').replace(/<[^<>]*>/g, ' ')
+  .replace(/&#(\d{2,5});/g, (_, code) => (code < 32 ? ' ' : String.fromCharCode(code))).replace(/&#x27;|&rsquo;|’/gi, "'").replace(/[\u200b-\u200d\ufeff]/g, '');
 const PLAIN = /^(?:the|a|an|at|of|and|bar|grill|pub|club|sports|restaurant|lounge|tavern|league|free|poker|network|post|lodge|american|center|senior)$/i;
 // Free Poker Network draws its week in the browser from data inside the page, so the words a
 // reader sees name no day. 115 good nights would have ended on January 31, 2027 over that.
@@ -383,7 +383,7 @@ export const LEAGUE_SCHEDULES = Object.freeze({
 });
 const core = (words) => words.split(/[^A-Za-z0-9']+/).filter((word) => !PLAIN.test(word)).map(letters).join('');
 const LAST_WEEK = 7 * 86400000, THREE_WEEKS = 21 * 86400000;
-const STREET = /^(\d[^,]{2,60}(?:, (?:#|Suite|Ste|Unit|Bldg) ?[\w-]+)?),{1,2} ([A-Z][A-Za-z.' -]{1,40}), ([A-Z]{2}) (\d{5})$/;
+const STREET = /^(\d[^,]{2,60}(?:, (?:#|(?:Suite|Ste|Unit|Bldg)(?![a-z])) ?[\w-]+)?),{1,2} ([A-Z][A-Za-z.' -]{1,40}), ([A-Z]{2}) (\d{5})$/;
 const DAY_NOTE = /\s*[-–]\s*(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?s?\s*$/i;
 /** The bar, town and street of one schedule row, when it prints all three. */
 function rowPlace(cells) {
@@ -417,7 +417,8 @@ export function onSchedule(nights, { name, city, state }) {
   const whole = core(place);
   const mark = letters(place.split(/[^A-Za-z0-9']+/).find((word) => word.length > 2 && !PLAIN.test(word)) || '');
   const town = letters(city.split(' ')[0]);
-  return nights.some((night) => night.day === day && (!state || !night.state || night.state === state) && ((night.venue && letters(night.venue) === letters(place) && letters(night.city || '').startsWith(town)) || (whole.length > 3 && core(night.words).includes(whole))
+  // An "Eagles Lodge" in one town says nothing about the one in the next, where a page prints every town.
+  return nights.some((night) => night.day === day && (!state || !night.state || night.state === state) && (!night.exact || letters(night.city) === letters(city)) && ((night.venue && letters(night.venue) === letters(place) && letters(night.city || '').startsWith(town)) || (whole.length > 3 && core(night.words).includes(whole))
     || (mark && town && night.words.split(/[\s,]+/).some((word) => letters(word) === mark) && letters(night.words).includes(town))));
 }
 const WEEKDAY_TAIL = /[\s.–-]*\b(?:(?:mon|tues?|wed(?:nes)?|thur?s?|fri|sat(?:ur)?|sun)(?:day)?'?s?\.?|nooner|day(?: games)?)$/i;
@@ -432,9 +433,9 @@ export function tidyBar(name) {
 /** "12 Main St, Ste 4, Town, ST 12345", or null when a league prints no street. */
 function feedStreet({ street, more, city, state, zip }) {
   // Some bars type the town again after the street, "565 S, Jefferson St", or a bare unit "C-11".
-  const line1 = text(street).replace(RegExp(`,\\s*${city}\\b.*$`, 'i'), '').replace(/\b([NSEW]), /g, '$1 ').replace(/~/g, '');
+  const line1 = text(street).replace(RegExp(`,\\s*${city.replace(/[^\w\s]/g, '\\$&')}\\b.*$`, 'i'), '').replace(/\b([NSEW]), /g, '$1 ').replace(/~/g, '');
   const unit = text(more);
-  const whole = [line1, /^[A-Z]?-?\d*$/i.test(unit) && unit ? 'Unit ' + unit : unit].filter(Boolean).join(', ').replace(/\b(Ste|Suite|Unit)\.? ?#?/gi, (_, word) => word + ' ').replace(/([^,]) (#|Suite|Ste|Unit) ?(?=[\w-]+$)/i, '$1, $2 ').replace(/[.,\s]+$/, '').replace(/\s+/g, ' ');
+  const whole = [line1, /^[A-Z]?-?\d*$/i.test(unit) && unit ? 'Unit ' + unit : unit].filter(Boolean).join(', ').replace(/\b(Ste|Suite|Unit)(?![a-z])\.? ?#?/gi, (_, word) => word + ' ').replace(/([^,]) (#|(?:Suite|Ste|Unit)(?![a-z])) ?(?=[\w-]+$)/i, '$1, $2 ').replace(/[.,\s]+$/, '').replace(/\s+/g, ' ');
   const line = `${whole}, ${city}, ${state} ${zip}`;
   return STREET.test(line) ? line : null;
 }
@@ -446,7 +447,7 @@ const TWO_CLOCKS = /^(?:AL|FL|ID|IN|KS|KY|MI|ND|NE|OR|SD|TN|TX)$/;
 const zipClock = (state, zip) => (state === 'TN' ? /^37[46-9]/.test(zip) ? 'America/New_York' : /^373/.test(zip) ? null : 'America/Chicago'
   : state === 'IN' && /^(?:46[34]|47[67])/.test(zip) ? 'America/Chicago' : null);
 // The page of one bar as lines of text, for the leagues that print a street and a phone only there.
-const lines = (html) => visible(html.replace(/<(?:br|\/p|\/div|\/td|\/tr|\/h\d|\/a|\/li)\b[^>]*>/gi, '\n')).replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').split('\n').map(text).filter(Boolean);
+const lines = (html) => visible(html.replace(/<(?:br|\/p|\/div|\/td|\/tr|\/h\d|\/a|\/li)\b[^<>]*>/gi, '\n')).replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').split('\n').map(text).filter(Boolean);
 /** One bar and one start of a feed as the night a schedule page would print, or nothing. */
 function feedNight({ bar, day, date, at, city, state, timezone, phone, ...place }) {
   const venue = tidyBar(bar);
@@ -458,14 +459,19 @@ function feedNight({ bar, day, date, at, city, state, timezone, phone, ...place 
     ...(place.detail && { detail: place.detail }), ...(place.street && !place.zip && { street: text(place.street) }), timezone: zipClock(state, place.zip) || (TWO_CLOCKS.test(state) && OFFSETS[timezone] ? OFFSETS[timezone] : US_STATE_TIME_ZONES[state]) }];
 }
 const dayOf = (date) => DAYS[(new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7];
-/** A page that prints its week under the names of the days, as [day, line, the four lines after it on that day]. */
-function underDays(html) {
+/**
+ * A page that prints its week under the names of the days, as [day, line, up to four lines after
+ * it that are still about that bar]. `bar` knows a line that names one. A list of single events
+ * ends the week, and a line longer than any bar's is not read at all.
+ */
+function underDays(html, bar = () => false) {
   const heading = (line) => DAYS.find((day) => RegExp(`^${day}s?:?$`).test(line));
   let day = null;
-  return lines(html).flatMap((line, i, all) => {
+  return lines(html).filter((line) => line.length < 300).flatMap((line, i, all) => {
     if (heading(line)) { day = heading(line); return []; }
+    if (/^special(?:ty)? (?:games|events)\b/i.test(line)) day = null;
     const after = all.slice(i + 1, i + 5);
-    const end = after.findIndex(heading);
+    const end = after.findIndex((next) => heading(next) || bar(next));
     return day ? [[day, line, ...(end < 0 ? after : after.slice(0, end))]] : [];
   });
 }
@@ -511,26 +517,26 @@ export const LEAGUE_FEEDS = Object.freeze({
   'Global Poker Federation': { page: 'https://www.gpf.poker/events/calendar', format: 'json',
     urls: (now) => ['https://www.gpf.poker/v1/game/list/0/0/0/' + [1, 8].map((days) => new Date(now + days * DATE).toISOString().slice(0, 10)).join('/')],
     // Its own site names 1 a weekly night and 5 an Omaha one. The others are satellites and finals.
-    nights: (body) => JSON.parse(body).rows.filter((row) => !row.canceled && [1, 5].includes(row.eventType)).flatMap((row) => feedNight({ bar: row.venueName, day: dayOf(row.gameAt.slice(0, 10)), date: row.gameAt.slice(0, 10),
+    nights: (body) => JSON.parse(body).rows.filter((row) => !row.canceled && typeof row.gameAt === 'string' && [1, 5].includes(row.eventType)).flatMap((row) => feedNight({ bar: row.venueName, day: dayOf(row.gameAt.slice(0, 10)), date: row.gameAt.slice(0, 10),
       at: row.gameAt.slice(11, 16), city: row.venueCity, state: stateCode(text(row.venueState)), street: row.venueAddress })) },
   'Shenanigans Events': { page: 'https://www.shenanigansevents.com/events', format: 'html',
     urls: () => ['https://www.shenanigansevents.com/events'],
-    nights: (body, _, now) => underDays(body).flatMap(([day, line, ...after]) => {
-      const [, bar, hour, minute, half] = /^(.+?) @ (\d{1,2})(?::(\d\d))? ?([ap])m$/i.exec(line) || [];
+    nights: (body, _, now) => underDays(body, (line) => / @ \d/.test(line)).flatMap(([day, line, ...after]) => {
+      const [, bar, hour, minute, half] = /^(?!\d+\/)(.+?) @ (\d{1,2})(?::(\d\d))? ?([ap])m$/i.exec(line) || [];
       const [, street, city] = after.map((next) => /^(\d.+?), ([A-Z][A-Za-z ]+), CA\b/.exec(next)).find(Boolean) || [];
       return bar && city ? feedNight({ bar, day, date: nextOn(now, day), at: String(Number(hour) % 12 + (/p/i.test(half) ? 12 : 0)).padStart(2, '0') + ':' + (minute || '00'), city, state: 'CA', street }) : [];
     }) },
   'MAD Poker': { page: 'http://www.madpoker.info/locations.html', format: 'html', keepOnly: true,
     urls: () => ['http://www.madpoker.info/locations.html'],
-    nights: (body, _, now) => underDays(body).flatMap(([day, line, next = '']) => {
+    nights: (body, _, now) => underDays(body, (line) => / starts at \d/.test(line)).flatMap(([day, line, ...after]) => {
       const [, bar, place] = /^(.+?) ?,? g ?ame starts at [\d: ]+\. ?(.+), OR$/.exec(line) || [];
-      return bar && !/on hold/i.test(next) ? [{ day, date: nextOn(now, day), venue: tidyBar(bar), words: bar + ' ' + place, city: place.split(', ').pop(), state: 'OR' }] : [];
+      return bar && !/on hold/i.test(line + after.join(' ')) ? [{ exact: true, day, date: nextOn(now, day), venue: tidyBar(bar), words: bar + ' ' + place, city: place.split(', ').pop(), state: 'OR' }] : [];
     }) },
   'Missouri Legends Poker League': { page: 'http://missourilegendspokerleague.com/venues.html', format: 'html', keepOnly: true,
     urls: () => ['http://missourilegendspokerleague.com/venues.html'],
     nights: (body, _, now) => underDays(body).flatMap(([day, bar, ...after]) => {
       const city = after.map((next) => /^(?:\d.*, )?([A-Z][A-Za-z. ]+?),? M[Oo]\b/.exec(next)?.[1]).find(Boolean);
-      return city && !/^\d/.test(bar) ? [{ day, date: nextOn(now, day), venue: tidyBar(bar), words: bar + ' ' + after.join(' '), city, state: 'MO' }] : [];
+      return city && !/^\d/.test(bar) ? [{ exact: true, day, date: nextOn(now, day), venue: tidyBar(bar), words: bar + ' ' + after.join(' '), city, state: 'MO' }] : [];
     }) },
   // One page prints the whole week. A night marked cancelled is off this week, so it waits.
   'High Stax Poker': { page: 'https://www.highstaxpoker.net/venues', format: 'html',
@@ -552,10 +558,12 @@ export const LEAGUE_FEEDS = Object.freeze({
     } },
 });
 /** Keeps the nights a league's public schedule still prints. Runs daily: one page shows only the next few days. */
-export async function confirmLeagueNights(db, { now = Date.now(), read = readSource, schedules = LEAGUE_SCHEDULES, feeds = LEAGUE_FEEDS, readFeed = readLeagueFeed, lookUp = lookUpTown, zipOf = streetWithZip } = {}) {
+export async function confirmLeagueNights(db, { now = Date.now(), read = readSource, schedules = LEAGUE_SCHEDULES, feeds = LEAGUE_FEEDS, readFeed = readLeagueFeed, lookUp = lookUpTown, zipOf = streetWithZip, until = Infinity, clockNow = Date.now } = {}) {
   const counts = { confirmed: 0, unread: 0, found: 0, published: 0 };
   const stamp = new Date(now).toISOString();
   const run = new Map();
+  // A slow map service may not use up the time of the steps after this one.
+  const stop = Math.min(clockNow() + TIME, until);
   const leagues = [
     ...Object.entries(schedules).map(([organizer, pages]) => ({ organizer, page: pages[0], urls: pages, print: (html) => scheduleNights(html, now),
       open: (url) => read({ url, format: 'html', city: 'Las Vegas', state: 'NV', country: 'US', timezone: 'America/Los_Angeles' }, run) })),
@@ -594,23 +602,26 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
       if (unsaved) throw unsaved;
     }
     counts.confirmed += alive.length;
-    let streets = 0;
-    for (const game of alive) {
-      const contact = [game.pnm_game_contacts].flat()[0];
-      const printed = contact && !contact.address && nights.find((night) => (night.address || night.street) && night.state === game.state && onSchedule([night], game));
-      if (!printed || keepOnly) continue;
-      // A street without its ZIP takes two lookups, so a few are finished each day.
-      if (!printed.address && (streets += 1) > 5) continue;
-      const address = printed.address || await zipOf(printed).catch(() => null);
+    const bare = alive.filter((game) => { const contact = [game.pnm_game_contacts].flat()[0]; return contact && !contact.address; })
+      .flatMap((game) => { const printed = ownNight(nights.filter((night) => (night.address || night.street) && night.state === game.state && onSchedule([night], game)), game); return printed ? [{ game, printed }] : []; });
+    // A street without its ZIP takes two lookups, so a few are finished each day, never the same few.
+    const finished = [...bare.filter(({ printed }) => printed.address), ...todaysShare(bare.filter(({ printed }) => !printed.address), 5, now)];
+    for (const { game, printed } of keepOnly ? [] : finished) {
+      const address = printed.address || (clockNow() < stop && await zipOf(printed).catch(() => null));
       if (!address) continue;
       const { error: unplaced } = await db.from('pnm_game_contacts').update({ address, lat: null, lng: null }).eq('listing_id', game.id).neq('kind', 'home_group');
       if (unplaced) throw unplaced;
     }
-    if (!keepOnly) await addNewNights(db, { organizer, page, nights, data, now, counts, lookUp, place });
+    if (!keepOnly) await addNewNights(db, { organizer, page, nights, data, now, counts, lookUp, place: clockNow() < stop && (async (night) => (clockNow() < stop ? place?.(night) : null)) });
   }
   return counts;
 }
 
+// Two bars of one town may share a word. A street goes to the bar with the whole name, or to the only one it can be.
+function ownNight(found, game) {
+  const place = letters(/ At (.+?)(?: Poker)?(?:, |$)/.exec(game.name)?.[1] || '');
+  return found.find((night) => letters(night.venue || '') === place) || (new Set(found.map((night) => night.venue)).size === 1 ? found[0] : undefined);
+}
 // A league typed a North Carolina ZIP for a bar in New Jersey. Its name, number and day still say which bar it is.
 function sameNumber(game, night) {
   const phone = [game.pnm_game_contacts].flat()[0]?.phone;
@@ -659,7 +670,9 @@ async function addNewNights(db, { organizer, page, nights, data, now, counts, lo
   const punctual = clocks.length > 4 && clocks.filter(Boolean).length >= clocks.length * 0.9;
   const seen = new Set();
   let opened = 0;
-  for (const night of nights) {
+  // Nights whose street nobody can complete would otherwise stand in front of every new one.
+  const start = Math.floor(now / DATE) * NEW_A_DAY % nights.length;
+  for (const night of [...nights.slice(start), ...nights.slice(0, start)]) {
     if (counts.found >= NEW_A_DAY) return;
     if (!night.venue || !(night.address || (place && (night.detail || night.street))) || /\bonline\b/i.test(night.words) || core(night.venue).length < 4 || core(night.venue).startsWith(core(organizer).slice(0, 8))) continue;
     const key = [night.venue, night.city, night.day].join('|').toLowerCase();
@@ -689,24 +702,33 @@ async function addNewNights(db, { organizer, page, nights, data, now, counts, lo
 }
 
 const CENSUS = 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?';
+// One word of the road's own name, never its direction or kind, must be in both.
+const ROAD_WORDS = /^(?:[nsew]|[ns][ew]|north|south|east|west|northeast|northwest|southeast|southwest|st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|ln|lane|hwy|highway|route|rt|us|state|county|co|pkwy|parkway|way|ct|court|pl|place|plaza|the)$/;
+function sameRoad(street, road) {
+  const own = (words) => (words || '').toLowerCase().match(/[a-z0-9]+/g)?.filter((word) => !ROAD_WORDS.test(word)) || [];
+  const asked = own(street.replace(/^\S+ /, ''));
+  return own(road).some((word) => asked.includes(word));
+}
 /**
  * One printed door as { lat, lng, zip }, or null. The Census misses new streets, highways and many
  * small towns, so OpenStreetMap is asked second, at most once a second as its rules ask. Its answer
- * counts only for the same house number in the same state and ZIP area: a street alone is not a door.
+ * counts only for the same house number on the same road in the same state and ZIP area: a street alone is not a door.
  */
 async function findDoor(address, { fetcher = fetch, rest = 1100 } = {}) {
-  const asked = address.replace(/,? (?:#|Suite|Ste|Unit) ?[\w-]+/i, '');
-  const [, number, state, zip] = /^(\d+)\b.*, ([A-Z]{2})(?: (\d{5}))?$/.exec(asked) || [];
-  if (!number) return null;
+  const asked = address.replace(/,? (?:#|(?:Suite|Ste|Unit)(?![a-z])) ?[\w-]+/i, '');
+  const [, street, state, zip] = /^([^,]+),.* ([A-Z]{2})(?: (\d{5}))?$/.exec(asked) || [];
+  if (!street) return null;
+  const number = /^[A-Z]?\d+[A-Z]?\b/i.exec(street)?.[0].toUpperCase();
   const ask = (url) => fetcher(url, { headers: { 'User-Agent': 'Smarter.Poker Home Games (+https://smarter.poker/)' }, signal: AbortSignal.timeout(6000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
   const near = (found) => !zip || found?.slice(0, 3) === zip.slice(0, 3);
   const point = (lat, lng, found) => (lat > 17 && lat < 72 && lng > -180 && lng < -64 && /^\d{5}$/.test(found || zip) ? { lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5, zip: found || zip } : null);
   const match = (await ask(CENSUS + new URLSearchParams({ address: asked, benchmark: 'Public_AR_Current', format: 'json' })))?.result?.addressMatches?.[0];
   const [, there, posted] = /, ([A-Z]{2}), (\d{5})$/.exec(match?.matchedAddress || '') || [];
   if (match && (!there || there === state)) return point(match.coordinates?.y, match.coordinates?.x, posted);
+  if (!number) return null;
   await new Promise((done) => setTimeout(done, rest));
   const places = await ask('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: asked, countrycodes: 'us', format: 'jsonv2', addressdetails: '1', limit: '3' }));
-  const door = Array.isArray(places) && places.find(({ address: at }) => at?.house_number === number && at['ISO3166-2-lvl4'] === 'US-' + state && near(at.postcode));
+  const door = Array.isArray(places) && places.find(({ address: at }) => at?.house_number?.toUpperCase() === number && sameRoad(street, at.road) && at['ISO3166-2-lvl4'] === 'US-' + state && near(at.postcode));
   return door ? point(Number(door.lat), Number(door.lon), door.address.postcode?.slice(0, 5)) : null;
 }
 /** The full address of a street a league prints without its ZIP, or null when nobody knows that door. */
