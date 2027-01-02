@@ -9,7 +9,8 @@
  *   list     - Union lead or platform admin lists applications for a union (POST)
  *   approve  - Union lead or platform admin approves + integrates club into union (POST)
  *   reject   - Union lead or platform admin rejects application (POST)
- *   status   - Club owner checks their own application status (POST)
+ *   status   - Club owner checks their own application and leave request (POST)
+ *   withdraw - Club owner takes back his own open application or leave request (POST)
  *
  * "Midway Union" is resolved dynamically - the union whose name ILIKE '%midway%'.
  * For list/approve/reject: if unionId is provided, scoped to that union.
@@ -25,6 +26,7 @@ import { auditOperatorAction } from '../../../src/lib/horses/operatorAudit.js';
 import { requestIdOf } from '../../../src/lib/horses/apiEnvelope.js';
 import { operatorHoldsPermission } from '../../../src/lib/horses/operatorGate.js';
 import { PERMISSIONS } from '../../../src/lib/horses/permissions.js';
+import { alreadyOpen, runUnionDoor } from '../../../src/lib/club-arena/unionDoors.js';
 
 // Lazy accessor - a module-scope createClient() throws at IMPORT time when the
 // service-role key is missing, which takes the whole route down before any
@@ -191,22 +193,8 @@ export default async function handler(req, res) {
         if (!union) return res.status(500).json({ success: false, error: 'Midway Union not found on this platform' });
       }
 
-      // Check for existing pending application
-      const { data: existing } = await getSupabase()
-        .from('union_applications')
-        .select('id, status')
-        .eq('club_id', clubId)
-        .eq('union_id', union.id)
-        .in('status', ['pending', 'approved'])
-        .maybeSingle();
-
-      if (existing?.status === 'pending') {
-        return res.status(409).json({ success: false, error: 'You already have a pending application for this union' });
-      }
-      if (existing?.status === 'approved') {
-        return res.status(409).json({ success: false, error: 'Application already approved - club should be in the union' });
-      }
-
+      // One OPEN application per union and club; the database holds that. A club that
+      // was declined, or has left, may ask again: answered applications are history.
       // Insert application
       const { data: app, error: insertErr } = await getSupabase()
         .from('union_applications')
@@ -224,6 +212,9 @@ export default async function handler(req, res) {
         .select()
         .maybeSingle();
 
+      if (alreadyOpen(insertErr)) {
+        return res.status(409).json({ success: false, error: 'You Already Have An Open Application To This Union' });
+      }
       if (insertErr) throw insertErr;
 
       return res.status(200).json({
@@ -251,16 +242,66 @@ export default async function handler(req, res) {
       }
       if (!union) return res.status(200).json({ success: true, application: null });
 
-      const { data: app } = await getSupabase()
-        .from('union_applications')
-        .select('id, club_id, union_id, status, applied_at, reviewed_at, review_note')
-        .eq('club_id', clubId)
-        .eq('union_id', union.id)
-        .order('applied_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      // Somebody else's club is nobody's to ask about.
+      const { data: mine } = await getSupabase()
+        .from('clubs').select('id, owner_id, union_id').eq('id', clubId).maybeSingle();
+      if (!mine || mine.owner_id !== user.id) {
+        return res.status(403).json({ success: false, error: 'Only The Club Owner Can See This' });
+      }
 
-      return res.status(200).json({ success: true, application: app || null, unionName: union.name });
+      const [{ data: app, error: appErr }, { data: leave, error: leaveErr }] = await Promise.all([
+        getSupabase()
+          .from('union_applications')
+          .select('id, club_id, union_id, status, applied_at, reviewed_at, review_note')
+          .eq('club_id', clubId)
+          .eq('union_id', union.id)
+          .order('applied_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        getSupabase()
+          .from('union_leave_requests')
+          .select('id, club_id, union_id, status, requested_at, reviewed_at')
+          .eq('club_id', clubId)
+          .eq('union_id', union.id)
+          .order('requested_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+      // A failed read is not "no application".
+      if (appErr || leaveErr) throw appErr || leaveErr;
+
+      return res.status(200).json({
+        success: true,
+        application: app || null,
+        leaveRequest: leave || null,
+        inUnion: mine.union_id === union.id,
+        unionName: union.name,
+      });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // WITHDRAW - Club owner takes back his own open request. While an
+    // application is open the club's Horses stay off, so an owner whose
+    // union never answers needs a way out of it.
+    // ═══════════════════════════════════════════════════════════════
+    if (action === 'withdraw') {
+      const { data: mine } = await getSupabase()
+        .from('clubs').select('id, owner_id').eq('id', clubId).maybeSingle();
+      if (!mine || mine.owner_id !== user.id) {
+        return res.status(403).json({ success: false, error: 'Only The Club Owner Can Withdraw This' });
+      }
+      const { data: closed, error: withdrawErr } = await getSupabase()
+        .from(validation.data.what === 'leave' ? 'union_leave_requests' : 'union_applications')
+        .update({ status: 'withdrawn', reviewed_by: user.id, reviewed_at: new Date().toISOString() })
+        .eq('club_id', clubId)
+        .eq('union_id', bodyUnionId)
+        .eq('status', 'pending')
+        .select('id');
+      if (withdrawErr) throw withdrawErr;
+      if (!closed?.length) {
+        return res.status(409).json({ success: false, error: 'There Is No Open Request To Withdraw. It May Have Been Answered Already.' });
+      }
+      return res.status(200).json({ success: true, message: 'Request Withdrawn' });
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -323,163 +364,23 @@ export default async function handler(req, res) {
 
       const rate = parseFloat(commissionRate) || 0.90;
 
-      // ASK BEFORE ANYTHING CLOSES (2027-01-01). A club joins a union with no chips
-      // left in it, and not in a week in which it took rake of its own. The
-      // database refuses both, and that refusal used to arrive after the club's
-      // tables were closed, and nobody saw its reason. A membership that is already
-      // there is not asked again: this is the approval being finished.
-      const { data: member, error: memberErr } = await getSupabase()
-        .from('union_clubs')
-        .select('id')
-        .eq('union_id', app.union_id)
-        .eq('club_id', app.club_id)
-        .maybeSingle();
-      const { data: holds, error: holdsErr } = member || memberErr
-        ? { data: null, error: memberErr }
-        : await getSupabase().rpc('fn_club_union_join_blockers', { p_club_id: app.club_id });
-      if (holdsErr || (!member && typeof holds?.is_empty !== 'boolean')) {
-        console.error('[union-application] could not ask what the club still holds:', holdsErr);
-        return res.status(500).json({
-          success: false,
-          error: `Could not check what ${app.club_name} still holds - approval aborted, nothing was changed.`,
-        });
-      }
-      if (holds?.rake_this_week === true) {
-        return res.status(409).json({
-          success: false,
-          error: `${app.club_name} Has Taken Rake Of Its Own This Week And Cannot Join A Union Until The Week Turns. `
-            + 'The Accounting Week Turns Monday At 12:00 AM Pacific. Nothing Was Changed.',
-        });
-      }
-      if (holds && !holds.is_empty) {
-        const steps = Array.isArray(holds.steps) ? holds.steps : [];
-        return res.status(409).json({
-          success: false,
-          error: [
-            `${app.club_name} Still Holds Chips And Cannot Join A Union Yet.`,
-            ...steps.map((step, n) => `${n + 1}. ${step}`),
-          ].join(' '),
-          steps,
-        });
-      }
-
-      // ── UNION GOVERNANCE (2026-08-19, hardened after audit) ───────────
-      // HARD RULE: a club closes all of its own (non-private) tables before
-      // joining a union. This was an inline JS loop; it is now a single
-      // SECURITY DEFINER transaction because the loop had four money bugs:
-      //   - non-atomic refunds (a mid-loop failure credited some wallets
-      //     while those players still held the same chips on a live table)
-      //   - closed tables were resurrected by the engine boot sweep and the
-      //     fleet name-match, coming back club-owned INSIDE a union
-      //   - it also closed the club's PRIVATE games, which the rules keep
-      //   - an unchecked seats query could close a table refunding nobody
-      // fn_union_close_club_tables_for_join does refund -> vacate -> close
-      // (with is_deleted so it survives the engine sweeps) in one transaction,
-      // and refuses outright if the club still has live public tournaments.
-      const { data: closeRes, error: closeErr } = await getSupabase().rpc(
-        'fn_union_close_club_tables_for_join',
-        { p_club_id: app.club_id }
-      );
-
-      if (closeErr) {
-        console.error('[union-application] fn_union_close_club_tables_for_join failed:', closeErr);
-        return res.status(500).json({
-          success: false,
-          error: `Could not close ${app.club_name}'s tables - approval aborted, nothing was changed.`,
-        });
-      }
-      if (closeRes && closeRes.success === false) {
-        if (closeRes.error === 'live_tournaments') {
-          return res.status(409).json({
-            success: false,
-            error: `${app.club_name} still has ${closeRes.live_tournaments} live tournament(s). They must finish or be cancelled before the club can join the union.`,
-          });
-        }
-        console.error('[union-application] close-tables RPC reported failure:', closeRes);
-        return res.status(500).json({
-          success: false,
-          error: `Could not close ${app.club_name}'s tables - approval aborted, nothing was changed.`,
-        });
-      }
-
-      const closedTables = closeRes?.tables_closed ?? 0;
-      const refundedSeats = closeRes?.seats_refunded ?? 0;
-
-      // Fully integrate club into union (same logic as manage-union add_club)
-      const { error: err_union_clubs_dam40 } = await getSupabase()
-        .from('union_clubs')
-        .upsert(
-          { union_id: app.union_id, club_id: app.club_id, club_commission_rate: rate },
-          { onConflict: 'union_id,club_id' }
-        );
-      if (err_union_clubs_dam40) {
-        // FAIL-LOUD 2026-08-19: union_clubs and clubs.union_id are a PAIR. If
-        // one lands and the other does not, the club is half-joined - and that
-        // exact divergence is what sent Club JAQK's rake to its own treasury
-        // for months instead of the union's, because rake routing reads the
-        // clubs mirror while settlement reads union_clubs. The club's tables
-        // have already been closed and refunded by this point, so say so.
-        console.error('[union-application] union_clubs upsert failed:', err_union_clubs_dam40);
-        if (err_union_clubs_dam40.code === '23514') {
-          return res.status(409).json({
-            success: false,
-            error: [err_union_clubs_dam40.message, err_union_clubs_dam40.hint].filter(Boolean).join(' '),
-            tablesAlreadyClosed: closedTables,
-          });
-        }
-        return res.status(500).json({
-          success: false,
-          error: `Could not add ${app.club_name} to the union. `
-            + `Its tables were already closed and players refunded - re-run the approval `
-            + `once the cause is fixed.`,
-          tablesAlreadyClosed: closedTables,
-        });
-      }
-
-      const { error: err_clubs_akfss } = await getSupabase()
-
-        .from('clubs')
-
-        .update({
-          union_id: app.union_id,
-          club_commission_rate: rate,
-          auto_settlement_enabled: true,
-        })
-        .eq('id', app.club_id);
-
-      if (err_clubs_akfss) {
-        // The membership row landed but the mirror did not. Leaving this to a
-        // console.warn is how the mirror drifts. trg_union_clubs_sync_mirror
-        // repairs the INSERT path, but an upsert that hits onConflict takes the
-        // UPDATE path where the trigger does not fire - so this must be loud.
-        console.error('[union-application] clubs mirror update failed:', err_clubs_akfss);
-        return res.status(500).json({
-          success: false,
-          error: `${app.club_name} was added to union_clubs but its club record could not `
-            + `be updated. The club is half-joined - rake would `
-            + `route to the wrong treasury. Re-run the approval.`,
-          halfJoined: true,
-        });
-      }
-
-      // Mark application approved
-      const { error: err_union_applications_0zcko } = await getSupabase()
-        .from('union_applications')
-        .update({ status: 'approved', reviewed_by: user.id, reviewed_at: new Date().toISOString(), review_note: reason || null })
-        .eq('id', applicationId);
-      if (err_union_applications_0zcko) {
-        // The club IS in the union at this point; only the paperwork failed.
-        // Report it rather than claiming success, or the application stays
-        // 'pending' and the whole approval replays - closing tables again.
-        console.error('[union-application] marking application approved failed:', err_union_applications_0zcko);
-        return res.status(500).json({
-          success: false,
-          error: `${app.club_name} was integrated into the union, but marking the `
-            + `application approved failed. `
-            + `Set it to 'approved' by hand - do NOT re-run the approval.`,
-          integrationComplete: true,
-        });
-      }
+      // ASK BEFORE ANYTHING CLOSES (2027-01-01), AND CHANGE EVERYTHING OR NOTHING
+      // (2027-01-02). The database asks what the club still holds and whether it took
+      // rake of its own this week, closes its games, writes the membership, the club
+      // record and the application, and tells both sides, in one transaction. It was
+      // four calls, and a failure between two of them left a club half in a union.
+      const joined = await runUnionDoor(getSupabase(), res, 'fn_union_admit_club', {
+        p_union_id: app.union_id,
+        p_club_id: app.club_id,
+        p_rate: rate,
+        p_actor_id: user.id,
+        p_application_id: applicationId,
+        p_note: reason || null,
+      });
+      if (!joined) return;
+      const closedTables = joined.tables_closed ?? 0;
+      // A club joins with no chips left in it, so no seat is ever paid out by a join.
+      const refundedSeats = 0;
 
       // Admin console audit trail - the club is now fully in the union and
       // its own tables have been closed and refunded.
@@ -509,7 +410,7 @@ export default async function handler(req, res) {
         message:
           `${app.club_name} approved and added to union with ${(rate * 100).toFixed(0)}% commission rate` +
           (closedTables > 0
-            ? `. ${closedTables} club table(s) were closed with ${refundedSeats} seat(s) refunded - union tables take over from here.`
+            ? `. ${closedTables} club table(s) were closed - union tables take over from here.`
             : ''),
       });
     }
@@ -537,12 +438,13 @@ export default async function handler(req, res) {
       if (platformAdmin && !(await isUnionLead(user.id, app.union_id))
           && !(await requirePlatformAuthoritySecondFactor(req, res, user.id))) return;
 
-      const { error: err_union_applications_wozws } = await getSupabase()
-
+      // Only an application still open is declined: an approval may have landed since it was read.
+      const { data: declined, error: err_union_applications_wozws } = await getSupabase()
         .from('union_applications')
-
         .update({ status: 'rejected', reviewed_by: user.id, reviewed_at: new Date().toISOString(), review_note: reason || null })
-        .eq('id', applicationId);
+        .eq('id', applicationId)
+        .eq('status', 'pending')
+        .select('id');
 
       if (err_union_applications_wozws) {
         console.error('[union-application] reject update failed:', err_union_applications_wozws);
@@ -550,6 +452,10 @@ export default async function handler(req, res) {
           success: false,
           error: 'Could not reject the application. Please try again.',
         });
+      }
+
+      if (!declined?.length) {
+        return res.status(409).json({ success: false, error: 'That Application Was Already Answered.' });
       }
 
       // Admin console audit trail.
@@ -651,48 +557,14 @@ export default async function handler(req, res) {
       if (platformAdmin && !(await isUnionLead(user.id, lr.union_id))
           && !(await requirePlatformAuthoritySecondFactor(req, res, user.id))) return;
 
-      const { error: unlinkErr } = await getSupabase()
-        .from('union_clubs')
-        .delete()
-        .eq('union_id', lr.union_id)
-        .eq('club_id', lr.club_id);
-      if (unlinkErr) {
-        console.error('[union-application] union_clubs delete failed:', unlinkErr);
-        return res.status(500).json({
-          success: false,
-          error: `Could not remove ${lr.club_name} from the union. Nothing was changed.`,
-        });
-      }
+      if (await refuseWhileFrozen(getSupabase(), res, { route: 'union-application' })) return;
 
-      const { error: mirrorErr } = await getSupabase()
-        .from('clubs')
-        .update({ union_id: null, auto_settlement_enabled: false })
-        .eq('id', lr.club_id);
-      if (mirrorErr) {
-        // Same pairing hazard as `approve`: the membership row is gone but
-        // the mirror still points at the union. Say so rather than warn.
-        console.error('[union-application] clubs mirror unlink failed:', mirrorErr);
-        return res.status(500).json({
-          success: false,
-          error: `${lr.club_name} was removed from union_clubs but its club record still `
-            + `points at the union. The club is half-out - re-run the approval.`,
-          halfLeft: true,
-        });
-      }
-
-      const { error: markErr } = await getSupabase()
-        .from('union_leave_requests')
-        .update({ status: 'approved', reviewed_by: user.id, reviewed_at: new Date().toISOString() })
-        .eq('id', leaveRequestId);
-      if (markErr) {
-        console.error('[union-application] marking leave request approved failed:', markErr);
-        return res.status(500).json({
-          success: false,
-          error: `${lr.club_name} has left the union, but marking the leave request approved `
-            + `failed. Set it to 'approved' by hand - do NOT re-run the approval.`,
-          integrationComplete: true,
-        });
-      }
+      // The same checks a removal makes: nobody of this club in a union game, and no
+      // union week of its own still open. Refused, the request stays open.
+      const left = await runUnionDoor(getSupabase(), res, 'fn_union_decide_leave', {
+        p_request_id: leaveRequestId, p_approve: true, p_actor_id: user.id, p_note: null,
+      });
+      if (!left) return;
 
       // Admin console audit trail - the club has been removed from the union
       // and its rake routing has moved back to its own treasury.
@@ -740,23 +612,12 @@ export default async function handler(req, res) {
       if (platformAdmin && !(await isUnionLead(user.id, lr.union_id))
           && !(await requirePlatformAuthoritySecondFactor(req, res, user.id))) return;
 
-      const { error: denyErr } = await getSupabase()
-        .from('union_leave_requests')
-        .update({ status: 'denied', reviewed_by: user.id, reviewed_at: new Date().toISOString() })
-        .eq('id', leaveRequestId);
-
-      if (denyErr) {
-        console.error('[union-application] leave request denial failed:', denyErr);
-        return res.status(500).json({
-          success: false,
-          error: 'Could not deny the leave request. Please try again.',
-        });
-      }
-
-      // NOTE: union_leave_requests has no review-note column - the club's own
-      // `reason` lives there and must not be overwritten. The reviewer's
-      // reason is echoed back and logged, not stored.
-      if (reason) console.warn(`[union-application] leave request ${leaveRequestId} denied, reason: ${reason}`);
+      // union_leave_requests has no review-note column: the club's own `reason` lives
+      // there. The reviewer's reason goes into the owner's notice and the audit row.
+      const denied = await runUnionDoor(getSupabase(), res, 'fn_union_decide_leave', {
+        p_request_id: leaveRequestId, p_approve: false, p_actor_id: user.id, p_note: reason || null,
+      });
+      if (!denied) return;
 
       // Admin console audit trail. The reviewer's reason has no column on
       // union_leave_requests, so the audit row is the only record of it.

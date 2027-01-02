@@ -11,6 +11,7 @@ import { validateManageUnion } from '../../../src/contracts/orb4_syndicate';
 const { checkIdempotency, cacheResponse } = require('../../../src/lib/club-arena/idempotency');
 import { refuseWhileFrozen } from '../../../src/lib/club-arena/platformFreeze';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { alreadyOpen, runUnionDoor } from '../../../src/lib/club-arena/unionDoors.js';
 
 let _supabase = null;
 function getSupabase() {
@@ -166,7 +167,7 @@ export default async function handler(req, res) {
 
         const { data: leaveClub } = await getSupabase()
           .from('clubs')
-          .select('id, name, owner_id, union_id')
+          .select('id, name, club_id, owner_id, union_id')
           .eq('id', clubId)
           .maybeSingle();
         if (!leaveClub) return res.status(404).json({ success: false, error: 'Club not found' });
@@ -177,17 +178,6 @@ export default async function handler(req, res) {
           return res.status(400).json({ success: false, error: 'Club is not in this union' });
         }
 
-        const { data: existingLeave } = await getSupabase()
-          .from('union_leave_requests')
-          .select('id')
-          .eq('union_id', unionId)
-          .eq('club_id', clubId)
-          .eq('status', 'pending')
-          .maybeSingle();
-        if (existingLeave) {
-          return res.status(409).json({ success: false, error: 'A leave request is already pending' });
-        }
-
         const safeReason = (payload.message?.trim() || '').replace(/[;'"\\<>]/g, '').slice(0, 500);
         const { data: leaveRow, error: leaveErr } = await getSupabase()
           .from('union_leave_requests')
@@ -195,12 +185,19 @@ export default async function handler(req, res) {
             union_id: unionId,
             club_id: clubId,
             club_name: leaveClub.name,
+            club_code: leaveClub.club_id ?? null,
+            // NOT NULL in the database, and never sent before 2027-01-02: every request
+            // an owner made failed.
+            requester_user_id: user.id,
             reason: safeReason || null,
             status: 'pending',
             requested_at: new Date().toISOString(),
           })
           .select('id')
           .maybeSingle();
+        if (alreadyOpen(leaveErr)) {
+          return res.status(409).json({ success: false, error: 'A Leave Request Is Already Open' });
+        }
         if (leaveErr) throw leaveErr;
 
         return res.status(200).json({
@@ -339,22 +336,24 @@ export default async function handler(req, res) {
         // annexing. Previously a union_lead could pull ANY unaffiliated club
         // (guessable 5-digit code) into their union at 90% commission with
         // auto-settlement on, with no owner approval. Allow the link only when
-        // the caller owns the club, OR an approved union application exists for
-        // (club, union). This is the consent handshake union-application.js
-        // implements (club owner applies -> union approves).
+        // the caller owns the club, OR its owner's application to this union is open.
+        // It asked for an APPROVED application until 2027-01-02, and those are kept as
+        // history: a club that had left could have been taken back without being asked.
+        let openApp = null;
         if (club.owner_id !== user.id) {
-          const { data: approvedApp } = await getSupabase()
+          const { data } = await getSupabase()
             .from('union_applications')
             .select('id')
             .eq('club_id', club.id)
             .eq('union_id', unionId)
-            .eq('status', 'approved')
+            .eq('status', 'pending')
             .maybeSingle();
-          if (!approvedApp) {
+          openApp = data;
+          if (!openApp) {
             return res.status(403).json({
               success: false,
               error:
-                'Club owner has not consented - an approved union application is required before adding this club',
+                'Club owner has not consented - the owner must apply to this union before you can add the club',
             });
           }
         }
@@ -362,42 +361,15 @@ export default async function handler(req, res) {
         // Add to union_clubs with commission rate
         const clubCommissionRate = payload.clubCommissionRate || 0.90;  // 90% default for clubs
 
-        const { error: linkErr } = await getSupabase()
-          .from('union_clubs')
-          .upsert({ union_id: unionId, club_id: club.id, club_commission_rate: clubCommissionRate }, { onConflict: 'union_id,club_id' });
-
-        // The database refuses a club that still holds chips and says what to empty.
-        // That is the owner's answer, not a fault of ours.
-        if (linkErr?.code === '23514') {
-          return res.status(409).json({
-            success: false,
-            error: [linkErr.message, linkErr.hint].filter(Boolean).join(' '),
-          });
-        }
-        if (linkErr) throw linkErr;
-
-        // Update club's union_id and commission rate
-        const { error: err_clubs_anag7 } = await getSupabase()
-          .from('clubs')
-          .update({
-            union_id: unionId,
-            club_commission_rate: clubCommissionRate,
-            auto_settlement_enabled: true,
-          })
-          .eq('id', club.id);
-        if (err_clubs_anag7) {
-          // FAIL-LOUD 2026-08-19: union_clubs and clubs.union_id are a PAIR.
-          // The membership row already landed; if the mirror does not, the club
-          // is half-joined and its rake routes to its own treasury instead of
-          // the union's — which is exactly what happened to Club JAQK for
-          // months before it was found.
-          return res.status(500).json({
-            success: false,
-            error: `${club.name} was added to union_clubs but its club record could not be `
-              + `updated: ${err_clubs_anag7.message}. The club is half-joined - re-run add_club.`,
-            halfJoined: true,
-          });
-        }
+        const joined = await runUnionDoor(getSupabase(), res, 'fn_union_admit_club', {
+          p_union_id: unionId,
+          p_club_id: club.id,
+          p_rate: clubCommissionRate,
+          p_actor_id: user.id,
+          p_application_id: openApp?.id ?? null,
+          p_note: null,
+        });
+        if (!joined) return;
 
         return res.status(200).json({ success: true, clubName: club.name, club_commission_rate: clubCommissionRate });
       }
@@ -409,40 +381,15 @@ export default async function handler(req, res) {
         if (!clubId) return res.status(400).json({ success: false, error: 'clubId required' });
         if (callerAdmin.role !== 'union_lead') return res.status(403).json({ success: false, error: 'Only union owner can remove clubs' });
 
-        const { error: err_union_clubs_zmfv7 } = await getSupabase()
-
-          .from('union_clubs')
-
-          .delete()
-          .eq('union_id', unionId)
-          .eq('club_id', clubId);
-
-        if (err_union_clubs_zmfv7) {
-          return res.status(500).json({
-            success: false,
-            error: `Could not remove the club from the union: ${err_union_clubs_zmfv7.message}. `
-              + `Nothing was changed.`,
-          });
-        }
-
-        // BUG-IDOR FIX: Only update clubs that actually belong to this union
-        // Prevents a union_lead from clearing another union's club.union_id
-        const { error: err_clubs_esutn } = await getSupabase()
-          .from('clubs')
-          .update({ union_id: null, auto_settlement_enabled: false, club_commission_rate: 0 })
-          .eq('id', clubId)
-          .eq('union_id', unionId);
-        if (err_clubs_esutn) {
-          // Membership is gone but the mirror still points at the union: the
-          // club would keep being treated as a member by anything reading
-          // clubs.union_id. Loud, so it is repaired rather than left drifting.
-          return res.status(500).json({
-            success: false,
-            error: `The club was removed from union_clubs but its club record still points at `
-              + `the union: ${err_clubs_esutn.message}. Re-run remove_club.`,
-            halfRemoved: true,
-          });
-        }
+        // The checks a removal makes on every screen: see fn_union_expel_club.
+        const removed = await runUnionDoor(getSupabase(), res, 'fn_union_release_club', {
+          p_union_id: unionId,
+          p_club_id: clubId,
+          p_actor_id: user.id,
+          p_reason: payload.message?.trim() || null,
+          p_force: false,
+        });
+        if (!removed) return;
 
         return res.status(200).json({ success: true });
       }
@@ -666,48 +613,13 @@ export default async function handler(req, res) {
 
         const newStatus = action === 'approve_leave' ? 'approved' : 'denied';
 
-        const { error: err_union_leave_requests_dc2c4 } = await getSupabase()
-
-          .from('union_leave_requests')
-
-          .update({ status: newStatus, reviewed_by: user.id, reviewed_at: new Date().toISOString() })
-          .eq('id', leaveRequestId);
-
-        if (err_union_leave_requests_dc2c4) {
-          // Nothing has been removed yet, so this is a clean failure.
-          return res.status(500).json({
-            success: false,
-            error: `Could not record the leave decision: ${err_union_leave_requests_dc2c4.message}. `
-              + `Nothing was changed.`,
-          });
-        }
-
-        if (action === 'approve_leave') {
-          // FAIL-LOUD 2026-08-19: union_clubs and clubs.union_id are a PAIR.
-          // Half-removing a club leaves it a member to anything reading the
-          // mirror and a non-member to anything reading union_clubs — the same
-          // divergence that misrouted Club JAQK's rake for months. The leave
-          // request has already been marked approved above, so say that too.
-          const { error: err_union_clubs_3g8br } = await getSupabase().from('union_clubs').delete().eq('union_id', unionId).eq('club_id', leaveReq.club_id);
-          if (err_union_clubs_3g8br) {
-            return res.status(500).json({
-              success: false,
-              error: `The leave request was approved but the club could not be removed from `
-                + `union_clubs: ${err_union_clubs_3g8br.message}. The club is still a union `
-                + `member - re-run approve_leave.`,
-              leaveApproved: true,
-            });
-          }
-          const { error: err_clubs_kcht8 } = await getSupabase().from('clubs').update({ union_id: null }).eq('id', leaveReq.club_id).eq('union_id', unionId);
-          if (err_clubs_kcht8) {
-            return res.status(500).json({
-              success: false,
-              error: `The club was removed from union_clubs but its club record still points at `
-                + `the union: ${err_clubs_kcht8.message}. Half-removed - re-run approve_leave.`,
-              halfRemoved: true,
-            });
-          }
-        }
+        const answered = await runUnionDoor(getSupabase(), res, 'fn_union_decide_leave', {
+          p_request_id: leaveRequestId,
+          p_approve: action === 'approve_leave',
+          p_actor_id: user.id,
+          p_note: payload.message?.trim() || null,
+        });
+        if (!answered) return;
 
         return res.status(200).json({ success: true, status: newStatus });
       }
