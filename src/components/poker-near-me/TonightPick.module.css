@@ -20,3 +20,4 @@
 .rest span { display: block; margin-top: 2px; color: #b9cbdc; font-size: 15px; line-height: 1.35; }
 .pick :is(a, button):focus-visible { outline: 3px solid #94deff; outline-offset: 2px; }
 @media (min-width: 769px) { .rest { grid-template-columns: 1fr 1fr; } .rest h3 { grid-column: 1 / -1; } .go a { flex: 0 1 auto; padding-inline: 22px; } }
+.checking {min-height:60svh}

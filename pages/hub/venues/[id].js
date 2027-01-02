@@ -1291,7 +1291,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Bravo Live Tables state (scraped real-time data)
   const [bravoLiveTables, setBravoLiveTables] = useState(null);
-  const [bravoLiveLoading, setBravoLiveLoading] = useState(false);
+  // A room whose games we list holds their place from the first paint. Without it the tournaments were
+  // drawn there and then pushed off the screen (measured 2027-01-02).
+  const gamesExpected = Boolean(venue?.pokeratlas_slug || venue?.bravo_slug || venue?.stakes_cash?.length);
+  const [bravoLiveLoading, setBravoLiveLoading] = useState(true);
 
   // Game Schedule state (per-day cash game listings)
   const [gameSchedule, setGameSchedule] = useState(null);
@@ -3060,8 +3063,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             })()}
 
             {/* Loading state for Bravo data */}
-            {bravoLiveLoading && (
-              <div className="bravo-live-loading">
+            {bravoLiveLoading && gamesExpected && (
+              <div className="bravo-live-loading" data-testid="games-coming" style={{ minHeight: '75svh', alignItems: 'flex-start' }}>
                 <div className="bravo-loading-pulse" />
                 <span>Checking For Live Games...</span>
               </div>

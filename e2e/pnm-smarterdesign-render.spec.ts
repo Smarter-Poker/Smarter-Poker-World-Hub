@@ -1148,3 +1148,35 @@ test('the Live Games map shows rooms before an area is chosen', async ({ page, c
   if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
   await expect.poll(() => page.locator('#pnm-live-games-map :is(.pnm-painted-marker, .pnm-painted-cluster)').count(), { timeout: 30_000 }).toBeGreaterThan(0);
 });
+
+// The first redesign put the answer first and made the page jump: the sign-up box was drawn at the top
+// and pushed down 350px, and a room's tournaments were pushed off the screen by its games. Every test
+// passed, because each looked only once the page had settled. This one measures the way there.
+for (const [name, path, area] of [
+  ['a first visit to the lobby', '/hub/poker-near-me/lobby', false],
+  ['a player coming back to the lobby', '/hub/poker-near-me/lobby', true],
+  ['a room page', `/hub/venues/${FIXTURE_VENUE_ID}`, false],
+  ['Daily Tournaments', '/hub/daily-tournaments', true],
+] as const) {
+  test(`nothing jumps while it loads: ${name}`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+    await page.addInitScript((saved) => {
+      if (saved) localStorage.setItem('pnm_manual_area_v1', saved); else localStorage.removeItem('pnm_manual_area_v1');
+      const moved: unknown[] = [];
+      Object.assign(window, { pnmMoved: moved });
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources: { node?: Element }[] }[]) {
+          if (!entry.hadRecentInput) moved.push({ value: entry.value, what: entry.sources.map(({ node }) => node?.id || String(node?.className || node?.nodeName || 'gone').slice(0, 50)) });
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+    }, area ? JSON.stringify({ lat: VENUES[2].latitude, lng: VENUES[2].longitude, label: 'Test', state: VENUES[2].state, source: 'zip', radius: 50, account: null, time: Date.now() }) : '');
+    // Rooms and tournaments arrive apart and late, as they do on a phone.
+    await page.route(/\/api\/poker\//, async (route) => { await new Promise((done) => { setTimeout(done, /tournament/.test(route.request().url()) ? 1600 : 900); }); await route.fallback(); });
+    await page.goto(path, { waitUntil: 'load' });
+    await page.waitForTimeout(7000);
+    const moved = await page.evaluate(() => (window as unknown as { pnmMoved: { value: number; what: string[] }[] }).pnmMoved);
+    const total = moved.reduce((sum, one) => sum + one.value, 0);
+    expect(total, JSON.stringify(moved)).toBeLessThan(0.1);
+  });
+}
